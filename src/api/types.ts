@@ -89,6 +89,26 @@ export interface AgentSkillSelection {
   library: string[]
 }
 
+/** The caller's Claude Code sign-in (`GET /agents/connectors/claude-code`); the token itself is never returned. */
+export interface ClaudeCodeStatus {
+  object: 'connector.claude_code'
+  /** The deployment turned the helper on. */
+  enabled: boolean
+  /** The server can store sign-in tokens. */
+  secrets_enabled: boolean
+  configured: boolean
+  updated_at: number | null
+  /** The id that stands for Claude Code in an agent's `delegation.agent_ids`. */
+  delegate_id: string
+}
+
+/** A started sign-in: Anthropic's page to open, and the id to finish with. */
+export interface ClaudeCodeSignInStart {
+  object: 'connector.claude_code.sign_in'
+  id: string
+  url: string
+}
+
 /** Which saved agents an agent may delegate to. `any` needs no ids; `off` never mounts the tool. */
 export type AgentDelegationMode = 'any' | 'choose' | 'off'
 export interface AgentDelegation {
@@ -346,6 +366,10 @@ export interface OAISubagent {
   closed_at?: number
   /** Model of the child's latest model request; `null` before its first (absent from older backends). */
   model?: string | null
+  /** Display name of an external helper such as `Claude Code` (it runs without a child session). */
+  name?: string
+  /** The external provider behind the helper (`claude-code`). */
+  provider?: string
 }
 
 /** The newest retained output of a background job (bounded by the route: 16 KiB in the list, 64 KiB for one job). */

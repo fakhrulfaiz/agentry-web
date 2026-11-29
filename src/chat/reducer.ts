@@ -203,6 +203,8 @@ export function applySubagents(s: ConversationState, children: SubagentActivity[
       startedAt: turns[0]?.started_at ?? turns[0]?.created_at ?? subagent.created_at,
       endedAt: endedAt ?? undefined,
       model: subagent.model ?? undefined,
+      // An external helper (Claude Code) has no child session; its resource carries the name to show.
+      name: subagent.name,
     })
   }
   return actionsLast(next)
@@ -487,7 +489,7 @@ const SUBAGENT_NAME = 'Subagent'
 function placeSubagentView(
   s: ConversationState,
   subagentId: string,
-  update: Pick<SubagentView, 'status' | 'startedAt' | 'endedAt' | 'model'>,
+  update: Pick<SubagentView, 'status' | 'startedAt' | 'endedAt' | 'model'> & { name?: string | undefined },
 ): ConversationState {
   const id = `subagent:${subagentId}`
   const current = find(s.items, id)
@@ -499,7 +501,7 @@ function placeSubagentView(
   const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
   // `delegate_to_agent` (a saved agent) names it by `agent` ("Echo helper (Yours)") and asks with `task`.
   const delegated = text(args?.agent)?.replace(/\s*\((?:Yours|Built in)[^)]*\)\s*$/u, '')
-  const name = text(args?.description) ?? delegated ?? previous?.name ?? SUBAGENT_NAME
+  const name = update.name ?? text(args?.description) ?? delegated ?? previous?.name ?? SUBAGENT_NAME
   const prompt = text(args?.prompt) ?? text(args?.task) ?? previous?.prompt
   const model = update.model ?? previous?.model ?? text(args?.model)
   const view: SubagentView = {
