@@ -10,6 +10,7 @@ const apiMock = vi.hoisted(() => ({
   listSkills: vi.fn(),
   listInstalledSkills: vi.fn(),
   listAgents: vi.fn(),
+  getLearning: vi.fn(),
   getSkill: vi.fn(),
   uploadSkill: vi.fn(),
   importSkill: vi.fn(),
@@ -114,5 +115,18 @@ describe('SkillsTab', () => {
     await user.type(within(dialog).getByLabelText(/^Instructions/u), 'Write notes.')
     await user.click(within(dialog).getByRole('button', { name: 'Save skill' }))
     await waitFor(() => expect(apiMock.createSkill).toHaveBeenCalledWith({ name: 'notes', description: 'Takes notes', body: 'Write notes.', scope: 'library' }))
+  })
+
+  it('lists what agents learned in a Learned tab, with the agent and the review state', async () => {
+    const user = userEvent.setup()
+    apiMock.listAgents.mockResolvedValue({ data: [{ id: 'agent_1', name: 'Inbox assistant', learning: { enabled: true, memory: false, auto_approve: false }, learning_pending: 1 }], has_more: false })
+    apiMock.getLearning.mockResolvedValue({ object: 'agent.learning', agent_id: 'agent_1', settings: {}, notes: [], skills: [
+      { id: `skill_${'c'.repeat(32)}`, name: 'inbox-triage', description: 'Sort mail', body: '', status: 'pending_review', source_session_id: null, used_count: 0, created_at: 1, updated_at: 1 },
+    ] })
+    render(<SkillsTab />)
+    await user.click(await screen.findByRole('button', { name: 'Learned · 1 to review' }))
+    expect(await screen.findByText('inbox-triage')).toBeInTheDocument()
+    expect(screen.getByText('Learned by Inbox assistant')).toBeInTheDocument()
+    expect(screen.getByText('To review')).toBeInTheDocument()
   })
 })

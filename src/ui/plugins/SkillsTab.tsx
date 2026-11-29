@@ -20,7 +20,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
-import type { AgentSkill, InstalledSkill, SkillManifest } from '@/api/types'
+import type { AgentSkill, InstalledSkill, LearnedSkill, OAIAgent, SkillManifest } from '@/api/types'
 import { announceSkillsChanged } from '@/skills/skills-store'
 import { CardGrid, EntityCard } from '@/ui/cards/EntityCard'
 import { IconTile } from '@/ui/shared/IconTile'
@@ -42,7 +42,10 @@ const bodyOf = (text: string): string => text.replace(/^---\r?\n[\s\S]*?\r?\n---
 export function SkillsTab() {
   const router = useRouter()
   const opened = useSearchParams().get('skill')
-  const [view, setView] = useState<'builtin' | 'library'>('builtin')
+  const [view, setView] = useState<'builtin' | 'library' | 'learned'>('builtin')
+  // Agents with learning on (or something waiting), and what they learned (read when the Learned tab opens).
+  const [learners, setLearners] = useState<OAIAgent[]>([])
+  const [learned, setLearned] = useState<{ agent: OAIAgent; skill: LearnedSkill }[] | null>(null)
   const [catalog, setCatalog] = useCachedState<AgentSkill[]>('skills.catalog')
   const [installed, setInstalled] = useCachedState<InstalledSkill[]>('skills.library')
   const [cachedNames, setAgentNames] = useCachedState<Map<string, string>>('skills.agentNames')
@@ -60,11 +63,26 @@ export function SkillsTab() {
       setCatalog(skills.data)
       setInstalled(rows)
       setAgentNames(new Map(agents.data.map((a) => [a.id, a.name ?? 'Untitled agent'])))
+      setLearners(agents.data.filter((a) => a.learning?.enabled || (a.learning_pending ?? 0) > 0))
     } catch (e) {
       setError(message(e))
     }
   }, [])
   useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    if (view !== 'learned') return
+    let alive = true
+    void (async () => {
+      try {
+        const all = await Promise.all(learners.map(async (agent) => (await api.getLearning(agent.id)).skills.map((skill) => ({ agent, skill }))))
+        if (alive) setLearned(all.flat())
+      } catch (e) {
+        if (alive) setError(message(e))
+      }
+    })()
+    return () => { alive = false }
+  }, [view, learners])
 
   const openReview = async (skill: InstalledSkill) => {
     try {
@@ -116,13 +134,15 @@ export function SkillsTab() {
   }
 
   const builtins = (catalog ?? []).filter((s) => s.kind === 'builtin' || s.kind === 'bundled' || s.kind === undefined)
+  const toReview = learners.reduce((n, a) => n + (a.learning_pending ?? 0), 0)
   const usedBy = (skill: InstalledSkill) => skill.used_by.map((id) => agentNames.get(id) ?? id)
 
   return (
     <VStack gap={4}>
-      <TabList value={view} onChange={(v) => setView(v === 'library' ? 'library' : 'builtin')} size="sm" aria-label="Skill groups">
+      <TabList value={view} onChange={(v) => setView(v === 'library' || v === 'learned' ? v : 'builtin')} size="sm" aria-label="Skill groups">
         <Tab value="builtin" label="Built-in" />
         <Tab value="library" label="Library" />
+        {learners.length > 0 && <Tab value="learned" label={toReview > 0 ? `Learned · ${String(toReview)} to review` : 'Learned'} />}
       </TabList>
       {error && <Banner status="error" title={error} />}
 
@@ -143,6 +163,33 @@ export function SkillsTab() {
             )
           })}
         </CardGrid>
+      ) : view === 'learned' ? (
+        learned === null ? null : learned.length === 0 ? (
+          <EmptyState title="Nothing learned yet" description="Skills your agents propose from your chats show up here, with the agent they belong to." />
+        ) : (
+          <CardGrid label="Learned skills">
+            {learned.map(({ agent, skill }) => {
+              const visual = skillVisual({ name: skill.name, kind: 'library' })
+              return (
+                <EntityCard
+                  key={skill.id}
+                  title={skill.name}
+                  leading={<IconTile icon={visual.icon} hue={visual.hue} />}
+                  trailing={<Token label={skill.status === 'pending_review' ? 'To review' : 'Approved'} size="sm" color={skill.status === 'pending_review' ? 'yellow' : 'default'} />}
+                  footer={
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <Text type="supporting" color="secondary">Learned by {agent.name ?? 'Untitled agent'}</Text>
+                      <StackItem size="fill" />
+                      <Button label="Open in agent" size="sm" variant="ghost" onClick={() => router.push(`/agents?agent=${encodeURIComponent(agent.id)}#learning`)} />
+                    </HStack>
+                  }
+                >
+                  <Text type="supporting" color="secondary" maxLines={2}>{skill.description}</Text>
+                </EntityCard>
+              )
+            })}
+          </CardGrid>
+        )
       ) : (
         <VStack gap={4}>
           <AddSkillMenu target={{ scope: 'library' }} onStaged={(s) => { void load(); void openReview(s) }} onCreated={() => { announceSkillsChanged(); void load() }} />
