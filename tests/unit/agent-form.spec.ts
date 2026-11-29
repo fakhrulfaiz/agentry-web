@@ -121,3 +121,13 @@ describe('delegation', () => {
     expect(delegationError({ mode: 'choose', agent_ids: 'agent_2' as never })).toBe('Choose valid delegate agents.')
   })
 })
+
+describe('learning field', () => {
+  it('is sent only when set, and read back from the agent', () => {
+    expect(formToParams(emptyForm('m')).learning).toBeUndefined()
+    const on = agentToForm(agent({ metadata: {}, learning: { enabled: true, memory: false, auto_approve: false } }))
+    expect(on.learning).toEqual({ enabled: true, memory: false, auto_approve: false })
+    expect(formToParams(on).learning).toEqual({ enabled: true, memory: false, auto_approve: false })
+    expect(agentToForm(agent({ metadata: {} })).learning).toBeNull()
+  })
+})

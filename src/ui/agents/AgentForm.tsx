@@ -42,6 +42,7 @@ import { AgentAvatar } from './AgentAvatar'
 import { AppsSection } from './AppsSection'
 import { AvatarPicker } from './AvatarPicker'
 import { DelegationSection } from './DelegationSection'
+import { LearningSection, NO_LEARNING } from './LearningSection'
 import { SkillsSection } from './SkillsSection'
 import { ToolsPicker } from './ToolsPicker'
 import { Entrance } from '@/ui/shared/Entrance'
@@ -52,13 +53,14 @@ const EFFORTS: { value: EffortChoice; label: string }[] = [
   { value: 'auto', label: 'Auto' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' },
 ]
 
-type Section = 'tools' | 'skills' | 'apps' | 'subagents'
+type Section = 'tools' | 'skills' | 'apps' | 'subagents' | 'learning'
 
 const SECTIONS: { value: Section; label: string }[] = [
   { value: 'tools', label: 'Tools' },
   { value: 'skills', label: 'Skills' },
   { value: 'apps', label: 'Apps' },
   { value: 'subagents', label: 'Subagents' },
+  { value: 'learning', label: 'Learning' },
 ]
 
 const WIDE = '@media (min-width: 900px)'
@@ -137,6 +139,7 @@ const INTROS: Record<Section, string> = {
   skills: 'Know-how the agent loads when a task calls for it, such as writing a Word document or using an app.',
   apps: 'Your connected accounts, such as Gmail or GitHub, that the agent may use for you.',
   subagents: 'Helpers the agent can start to work on parts of a task at the same time.',
+  learning: 'What this agent picks up from your chats with it. Nothing it learns is used until you approve it, and only this agent uses it.',
 }
 
 /** What blocks saving (`required`) and what is worth doing first. */
@@ -151,7 +154,7 @@ export function readiness(form: FormState): { label: string; ok: boolean; requir
 }
 
 /** The short note on a capability tab. */
-export function tabNote(section: Section, form: FormState): string {
+export function tabNote(section: Section, form: FormState, pending = 0): string {
   switch (section) {
     case 'tools':
       return form.allTools ? 'All' : String(form.tools.length)
@@ -161,6 +164,8 @@ export function tabNote(section: Section, form: FormState): string {
       return form.apps === null ? 'Any' : String(Object.keys(form.apps).length)
     case 'subagents':
       return form.subagents ? `Up to ${String(form.maxSubagents)}` : 'Off'
+    case 'learning':
+      return pending > 0 ? `${String(pending)} to review` : form.learning?.enabled ? 'On' : 'Off'
   }
 }
 
@@ -190,6 +195,28 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [draftInfo, setDraftInfo] = useState<PendingDraft | null>(null)
+  // Learning shows only when the server has it on; `pending` is how many proposals wait for review.
+  const [learningOn, setLearningOn] = useState(false)
+  const [pending, setPending] = useState(0)
+  const sections = learningOn ? SECTIONS : SECTIONS.filter((s) => s.value !== 'learning')
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      try {
+        const available = await api.learningAvailable()
+        if (alive) setLearningOn(available)
+      } catch {
+        // Older API or no access: the section stays hidden.
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [])
+  // The Agents page and chat notices open the editor at Learning with `#learning`.
+  useEffect(() => {
+    if (learningOn && typeof window !== 'undefined' && window.location.hash === '#learning') setSection('learning')
+  }, [learningOn])
 
   useEffect(() => {
     let alive = true
@@ -392,6 +419,9 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
         )}
       </VStack>
     )}
+    {capability === 'learning' && (
+      <LearningSection agentId={agentId} value={form.learning ?? NO_LEARNING} onChange={(learning) => set({ learning })} onPending={setPending} />
+    )}
     </VStack>
     </Entrance>
   )
@@ -444,7 +474,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
               onChange={setSection}
               sections={[
                 { value: 'basics', label: 'Basics', note: basicsNote },
-                ...SECTIONS.map((s) => ({ ...s, note: tabNote(s.value, form) })),
+                ...sections.map((s) => ({ ...s, note: tabNote(s.value, form, pending), tone: s.value === 'learning' && pending > 0 ? ('attention' as const) : undefined })),
               ]}
             />
           </div>
@@ -453,7 +483,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
               {profileFields}
             </section>
           ) : (
-            <section aria-label={SECTIONS.find((s) => s.value === section)?.label} {...stylex.props(ui.capabilities)}>
+            <section aria-label={sections.find((s) => s.value === section)?.label} {...stylex.props(ui.capabilities)}>
               <div {...stylex.props(ui.panel)}><VStack maxWidth={760}>{capabilityBody}</VStack></div>
             </section>
           )}
@@ -467,18 +497,18 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           <section aria-label="Capabilities" {...stylex.props(ui.capabilities)}>
             <div {...stylex.props(ui.tabs)}>
               <TabList value={capability} onChange={(v) => setSection(v as Section)} role="tablist" hasDivider aria-label="Capabilities">
-                {SECTIONS.map((s) => (
+                {sections.map((s) => (
                   <Tab
                     key={s.value}
                     value={s.value}
                     label={s.label}
                     panelId="agent-capability-panel"
-                    endContent={<Text type="supporting" color="secondary">{tabNote(s.value, form)}</Text>}
+                    endContent={<Text type="supporting" color="secondary">{tabNote(s.value, form, pending)}</Text>}
                   />
                 ))}
               </TabList>
             </div>
-            <div {...stylex.props(ui.panel)} role="tabpanel" id="agent-capability-panel" aria-label={SECTIONS.find((s) => s.value === capability)?.label}>
+            <div {...stylex.props(ui.panel)} role="tabpanel" id="agent-capability-panel" aria-label={sections.find((s) => s.value === capability)?.label}>
               {capabilityBody}
             </div>
           </section>

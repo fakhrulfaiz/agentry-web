@@ -6,6 +6,7 @@
  */
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
 
 /** From this width the editor dialogs show their sections in a side menu. */
@@ -18,7 +19,7 @@ export function SectionNav<T extends string>({
   onChange,
 }: {
   label: string
-  sections: readonly { value: T; label: string; note?: string }[]
+  sections: readonly { value: T; label: string; note?: string; /** `attention` shows the note as an amber token (something waits for you). */ tone?: 'attention' }[]
   value: T
   onChange(value: T): void
 }) {
@@ -31,7 +32,7 @@ export function SectionNav<T extends string>({
             label={s.label}
             isSelected={s.value === value}
             onClick={() => onChange(s.value)}
-            endContent={s.note ? <Text type="supporting" color="secondary">{s.note}</Text> : undefined}
+            endContent={s.note ? (s.tone === 'attention' ? <Token label={s.note} size="sm" color="yellow" /> : <Text type="supporting" color="secondary">{s.note}</Text>) : undefined}
           />
         ))}
       </List>

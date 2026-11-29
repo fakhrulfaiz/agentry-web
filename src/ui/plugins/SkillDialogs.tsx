@@ -75,7 +75,7 @@ export interface SkillDraft {
   body: string
 }
 
-export function SkillEditorDialog({ isOpen, initial, onSave, onClose, error, busy }: {
+export function SkillEditorDialog({ isOpen, initial, onSave, onClose, error, busy, actionLabel = 'Save skill' }: {
   isOpen: boolean
   /** Editing keeps the name fixed. */
   initial?: SkillDraft
@@ -83,6 +83,8 @@ export function SkillEditorDialog({ isOpen, initial, onSave, onClose, error, bus
   onClose(): void
   error?: string | null
   busy?: boolean
+  /** The footer button's text; defaults to "Save skill". */
+  actionLabel?: string
 }) {
   const [draft, setDraft] = useState<SkillDraft>(initial ?? { name: '', description: '', body: '' })
   const set = (patch: Partial<SkillDraft>) => setDraft((d) => ({ ...d, ...patch }))
@@ -93,7 +95,7 @@ export function SkillEditorDialog({ isOpen, initial, onSave, onClose, error, bus
       width={640}
       title={initial ? `Edit ${initial.name}` : 'Write a skill'}
       subtitle="A skill is a set of instructions your agents load when a task needs it."
-      action={{ label: 'Save skill', onClick: () => onSave(draft), isLoading: busy, isDisabled: !draft.name || !draft.description || !draft.body }}
+      action={{ label: actionLabel, onClick: () => onSave(draft), isLoading: busy, isDisabled: !draft.name || !draft.description || !draft.body }}
     >
       {error && <Banner status="error" title={error} />}
       <TextInput label="Name" description="Lowercase words joined by hyphens, such as weekly-report." value={draft.name} onChange={(name) => set({ name })} isDisabled={initial !== undefined} isRequired />
