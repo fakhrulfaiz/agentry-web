@@ -15,6 +15,7 @@ import { pluginsTabOf } from '@/ui/plugins/tab'
 import { ConnectorDirectory } from '@/ui/settings/ConnectorDirectory'
 import { AppTools } from '@/ui/settings/AppTools'
 import { ClaudeCodeSignIn } from '@/ui/settings/ClaudeCodeSignIn'
+import { LaterAgents } from '@/ui/settings/LaterAgents'
 import { ConnectorsForm } from '@/ui/settings/ConnectorsForm'
 import { TopBar } from '@/ui/shell/TopBar'
 
@@ -54,12 +55,13 @@ export default async function Plugins({ searchParams }: { searchParams: Promise<
     </VStack>
   )
   const skills = <SkillsTab />
-  const codingAgents = (
+  const connectAgents = (
     <VStack gap={5}>
       <Text type="supporting" color="secondary">
-        Coding agents take coding tasks from your agents and work inside the chat&apos;s sandbox.
+        Other agents your agents can hand work to. They run inside the chat&apos;s sandbox with your own account.
       </Text>
       <ClaudeCodeSignIn />
+      <LaterAgents />
     </VStack>
   )
   const appTools = (
@@ -78,7 +80,7 @@ export default async function Plugins({ searchParams }: { searchParams: Promise<
           <Heading level={1} type="display-2">
             Plugins
           </Heading>
-          <PluginsPage tab={tab} connectors={connectors} skills={skills} appTools={appTools} codingAgents={codingAgents} />
+          <PluginsPage tab={tab} connectors={connectors} skills={skills} appTools={appTools} connectAgents={connectAgents} />
         </VStack>
       </div>
     </VStack>

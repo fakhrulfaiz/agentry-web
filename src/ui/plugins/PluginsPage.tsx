@@ -12,7 +12,7 @@ import { type ReactNode, useState } from 'react'
 import { pluginsTabOf, type PluginsTab } from './tab'
 
 
-export function PluginsPage({ tab, connectors, skills, appTools, codingAgents }: { tab: PluginsTab; connectors: ReactNode; skills: ReactNode; appTools: ReactNode; codingAgents?: ReactNode }) {
+export function PluginsPage({ tab, connectors, skills, appTools, connectAgents }: { tab: PluginsTab; connectors: ReactNode; skills: ReactNode; appTools: ReactNode; connectAgents?: ReactNode }) {
   const router = useRouter()
   const [current, setCurrent] = useState<PluginsTab>(tab)
   const choose = (value: string) => {
@@ -26,9 +26,9 @@ export function PluginsPage({ tab, connectors, skills, appTools, codingAgents }:
         <Tab value="connectors" label="Connectors" />
         <Tab value="skills" label="Skills" />
         <Tab value="app-tools" label="App tools" />
-        {codingAgents !== undefined && <Tab value="coding-agents" label="Coding agents" />}
+        {connectAgents !== undefined && <Tab value="connect-agents" label="Connect agents" />}
       </TabList>
-      {current === 'connectors' ? connectors : current === 'skills' ? skills : current === 'app-tools' ? appTools : codingAgents ?? connectors}
+      {current === 'connectors' ? connectors : current === 'skills' ? skills : current === 'app-tools' ? appTools : connectAgents ?? connectors}
     </VStack>
   )
 }

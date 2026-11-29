@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Plugins, Coding agents tab: the "Claude Code" card (what it is, where it runs, which agents use it, sign-in). When the deployment has the helper on, a person signs in with their
+ * Plugins, Connect agents tab: the "Claude Code" card (what it is, where it runs, which agents use it, sign-in). When the deployment has the helper on, a person signs in with their
  * own Claude subscription so their agents can hand coding tasks to Claude Code in a sandbox. The flow runs in the
  * Agentry API: Sign in opens Anthropic's page, the person pastes the code it shows, and the API seals the token it
  * gets. The token never reaches the browser; the card only shows "Signed in" and the date.
@@ -10,20 +10,17 @@ import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Divider } from '@astryxdesign/core/Divider'
 import { StackItem } from '@astryxdesign/core/Layout'
-import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Link } from '@astryxdesign/core/Link'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { CommandLineIcon } from '@heroicons/react/24/outline'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, isSignedOut, request } from '@/api/client'
 import { goToLogin } from '@/chat/use-conversation'
 import type { ClaudeCodeSignInStart, ClaudeCodeStatus } from '@/api/types'
-import { DefinitionRow } from '@/ui/shared/DefinitionRow'
-import { IconTile } from '@/ui/shared/IconTile'
+import { AppLogo } from '@/ui/shared/AppLogo'
 import { SECRETS_DISABLED_MESSAGE } from './ConnectorsForm'
 
 /** The id that stands for Claude Code in an agent's Choose list (the API's `delegate_id`). */
@@ -108,44 +105,29 @@ export function ClaudeCodeSignIn() {
 
   const steps = flow !== null
   return (
-    <Card padding={5}>
-      <VStack gap={4}>
-        <HStack gap={3} vAlign="start">
-          <IconTile icon={CommandLineIcon} hue="teal" size="lg" />
+    <Card padding={3}>
+      <VStack gap={3}>
+        <HStack gap={3} vAlign="center">
+          <AppLogo slug="claude" name="Claude Code" size={32} />
           <StackItem size="fill">
-            <VStack gap={1}>
+            <VStack gap={0.5}>
               <HStack gap={2} vAlign="center" wrap="wrap">
-                <Heading level={2} type="display-3">Claude Code</Heading>
+                <Text weight="semibold">Claude Code</Text>
                 <StatusDot variant={status.configured ? 'success' : 'neutral'} label={status.configured ? 'Signed in' : 'Not signed in'} />
-                <Text type="supporting" color="secondary" role="status">{status.configured ? 'Signed in' : 'Not signed in'}</Text>
+                <Text type="supporting" color="secondary" role="status">
+                  {status.configured ? (status.updated_at === null ? 'Signed in' : signedInOn(status.updated_at)) : 'Not signed in'}
+                </Text>
               </HStack>
               <Text type="supporting" color="secondary">
-                A coding agent your agents can hand tasks to. It works inside the chat&apos;s sandbox, with your own Claude subscription.
+                Runs in the chat&apos;s sandbox with your Claude subscription. {usedBy === null ? '' : usedBy === 0 ? 'No agents use it yet' : `Used by ${String(usedBy)} agent${usedBy === 1 ? '' : 's'}`}{usedBy === null ? '' : ' · '}<Link href="/agents">Choose agents</Link>
               </Text>
             </VStack>
           </StackItem>
-          {status.configured && <Button variant="ghost" size="sm" label="Sign out" onClick={() => void signOut()} isDisabled={pending} />}
+          {status.configured
+            ? <Button variant="ghost" size="sm" label="Sign out" onClick={() => void signOut()} isDisabled={pending} />
+            : !steps && <Button variant="primary" size="sm" label="Sign in" aria-label="Sign in to Claude" onClick={() => void start()} isLoading={pending} isDisabled={!status.secrets_enabled} />}
         </HStack>
-
-        <Divider />
-        <VStack gap={2}>
-          <DefinitionRow label="Runs in">The chat&apos;s sandbox (installs itself there if missing)</DefinitionRow>
-          <DefinitionRow label="Uses">Your Claude subscription and its usage limits</DefinitionRow>
-          <DefinitionRow label="Account linked">{status.configured ? (status.updated_at === null ? "Yes" : new Date(status.updated_at * 1000).toLocaleDateString()) : "Not yet"}</DefinitionRow>
-          <DefinitionRow label="Agents using it">
-            {usedBy === null ? '…' : usedBy === 0 ? 'None yet' : `${String(usedBy)} agent${usedBy === 1 ? '' : 's'}`}{' '}
-            <Link href="/agents">Choose agents</Link>
-          </DefinitionRow>
-        </VStack>
-
-        {!status.configured && !steps && (
-          <VStack gap={2}>
-            {!status.secrets_enabled && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
-            <HStack>
-              <Button variant="primary" label="Sign in to Claude" onClick={() => void start()} isLoading={pending} isDisabled={!status.secrets_enabled} />
-            </HStack>
-          </VStack>
-        )}
+        {!status.configured && !status.secrets_enabled && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
 
         {steps && (
           <form onSubmit={finish} noValidate>

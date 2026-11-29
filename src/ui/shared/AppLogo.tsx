@@ -5,7 +5,7 @@ import { Avatar } from '@astryxdesign/core/Avatar'
 import { useState } from 'react'
 import { logoUrl } from '@/connectors/catalog'
 
-export function AppLogo({ slug, name, size = 20 }: { slug: string; name: string; size?: 16 | 20 | 24 | 32 }) {
+export function AppLogo({ slug, name, size = 20 }: { slug: string; name: string; size?: 16 | 20 | 24 | 32 | 40 }) {
   const [failed, setFailed] = useState(false)
   if (failed) return <Avatar name={name} size={size} tooltip={false} />
   return (

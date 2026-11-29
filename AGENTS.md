@@ -47,7 +47,7 @@ Progress is tracked in the plan's ledger under `.superpowers/sdd/` (git-ignored)
 - `AGENTRY_WEB_AUTH` ∈ `keycloak` | `apikey`; keycloak mode requires `AGENTRY_WEB_KEYCLOAK_ISSUER`, `AGENTRY_WEB_KEYCLOAK_CLIENT_ID`, `AGENTRY_WEB_KEYCLOAK_CLIENT_SECRET`; `AGENTRY_API_URL` is required and server-only. Missing or invalid values fail startup with a named error (`ConfigError`).
 - Proxy allow-list only (spec §5); other paths answer `404`. State-changing calls need same-origin plus an `x-agentry-csrf` header matching the session's CSRF token.
 - Reconnect backoff: 1s doubling to a 30s cap; always resend `Last-Event-ID`.
-- UI from astryx components and tokens; StyleX only for layout glue; no other CSS framework. Branding "Agentry"; no Anthropic name, logo, mark, licensed fonts, or exact colors.
+- UI from astryx components and tokens; StyleX only for layout glue; no other CSS framework. Branding "Agentry"; no Anthropic name, logo, mark, licensed fonts, or exact colors in Agentry's own brand. Exception (user's decision 2026-11-29): third-party integrations may show their own name and logo where that integration appears (connectors, Connect agents such as Claude Code), like Gmail's logo on its connector.
 - Exact dependency versions (no `^`/`~`) for astryx (`0.7.17`) and StyleX (`0.19.1`, including the `@stylexswc/*` compiler packages).
 
 ## Toolchain and commands
@@ -74,7 +74,7 @@ Generic, reused pieces. New generic UI goes in `src/ui/shared/` with a one-line 
 
 - `src/ui/shared/IconTile.tsx`: coloured icon tile (agents, environments, cards).
 - `src/ui/shared/FolderPicker.tsx`: Finder-style column folder browser (breadcrumb, lazy columns, new folder); takes any `listFolders(path)` loader (2026-11-28, used by the project dialog).
-- `src/ui/shared/AppLogo.tsx`: a connected app's logo with a letter-avatar fallback (2026-11-29, Connect cards).
+- `src/ui/shared/AppLogo.tsx`: a connected app's or agent's logo (Composio logo host) with a letter-avatar fallback (2026-11-29, Connect cards, Connect agents).
 - `src/ui/shared/PromptChips.tsx`: wrapping row of small clickable suggestion chips (starter prompts) (2026-11-28, Ask Agentry on the new-chat page).
 - `src/ui/shared/DefinitionRow.tsx`: label/value rows for About panels; `src/ui/shared/CopyButton.tsx`: copy-to-clipboard icon button (2026-11-28, Sandboxes detail).
 - `src/ui/shared/FlowGraph.tsx`: root card joined by elbow lines to a column of status node cards; stacks when narrow (2026-11-29, Tasks tab Flow view).
