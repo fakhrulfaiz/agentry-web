@@ -12,7 +12,7 @@ import { type ReactNode, useState } from 'react'
 import { pluginsTabOf, type PluginsTab } from './tab'
 
 
-export function PluginsPage({ tab, connectors, skills }: { tab: PluginsTab; connectors: ReactNode; skills: ReactNode }) {
+export function PluginsPage({ tab, connectors, skills, appTools }: { tab: PluginsTab; connectors: ReactNode; skills: ReactNode; appTools: ReactNode }) {
   const router = useRouter()
   const [current, setCurrent] = useState<PluginsTab>(tab)
   const choose = (value: string) => {
@@ -25,8 +25,9 @@ export function PluginsPage({ tab, connectors, skills }: { tab: PluginsTab; conn
       <TabList value={current} onChange={choose} hasDivider aria-label="Plugins">
         <Tab value="connectors" label="Connectors" />
         <Tab value="skills" label="Skills" />
+        <Tab value="app-tools" label="App tools" />
       </TabList>
-      {current === 'connectors' ? connectors : skills}
+      {current === 'connectors' ? connectors : current === 'skills' ? skills : appTools}
     </VStack>
   )
 }

@@ -53,6 +53,14 @@ export default async function Plugins({ searchParams }: { searchParams: Promise<
     </VStack>
   )
   const skills = <SkillsTab />
+  const appTools = (
+    <VStack gap={5}>
+      <Text type="supporting" color="secondary">
+        Small tools Agentry saved for actions you use often. Every agent allowed that app can use them.
+      </Text>
+      <AppTools />
+    </VStack>
+  )
   return (
     <VStack>
       <TopBar />
@@ -61,7 +69,7 @@ export default async function Plugins({ searchParams }: { searchParams: Promise<
           <Heading level={1} type="display-2">
             Plugins
           </Heading>
-          <PluginsPage tab={tab} connectors={connectors} skills={skills} />
+          <PluginsPage tab={tab} connectors={connectors} skills={skills} appTools={appTools} />
         </VStack>
       </div>
     </VStack>
@@ -84,5 +92,5 @@ function knownStatus(owner: string, stamp: string, authorization: string): Conne
 
 async function loadDirectory(initialStatus: ConnectionStatus | undefined) {
   const catalog = await getCatalog()
-  return <ConnectorDirectory entries={catalog.entries} featured={catalog.featured} failed={catalog.failed} initialStatus={initialStatus} afterConnected={<AppTools />} />
+  return <ConnectorDirectory entries={catalog.entries} featured={catalog.featured} failed={catalog.failed} initialStatus={initialStatus} />
 }

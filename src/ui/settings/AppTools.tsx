@@ -5,7 +5,6 @@
  * one row each with Delete behind a confirmation. Hidden while loading; shows one line when empty.
  */
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
-import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { List, ListItem } from '@astryxdesign/core/List'
@@ -57,7 +56,6 @@ export function AppTools() {
   if (tools === null || failed) return null
   return (
     <VStack gap={2}>
-      <Heading level={2} type="display-3">App tools</Heading>
       {tools.length === 0 ? (
         <Text type="supporting">No app tools yet. Ask Agentry to save one for an app you use often.</Text>
       ) : (
