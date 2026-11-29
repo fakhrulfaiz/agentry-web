@@ -217,6 +217,13 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   useEffect(() => {
     if (learningOn && typeof window !== 'undefined' && window.location.hash === '#learning') setSection('learning')
   }, [learningOn])
+  // Narrow screens put the tabs below the profile fields: bring the Learning tab into view once it renders.
+  const formReady = form !== null
+  useEffect(() => {
+    if (isWide || !learningOn || !formReady || typeof window === 'undefined' || window.location.hash !== '#learning') return
+    const frame = window.requestAnimationFrame(() => document.getElementById('agent-capability-panel')?.scrollIntoView({ block: 'start' }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [isWide, learningOn, formReady])
 
   useEffect(() => {
     let alive = true
