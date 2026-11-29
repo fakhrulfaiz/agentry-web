@@ -30,7 +30,7 @@ import type React from 'react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
 import type { OAIAgentSession, OAIProject } from '@/api/types'
-import { AgentryMark } from '@/ui/brand/Wordmark'
+import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
 import { sessionTitle } from './group'
 import { askAgentryStore } from './ask-agentry-store'
 import { ArchivedProjectsDialog, DeleteProjectDialog, MoveProjectDialog, ProjectDialog, useSessionMove } from './project-actions'
@@ -563,8 +563,22 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   return (
     <>
       <SideNav
-        collapsible={{ isCollapsed: collapsed, onCollapsedChange, buttonLabel: collapsed ? 'Expand sidebar' : 'Collapse sidebar' }}
-        header={<SideNavHeading heading="Agentry" headingHref="/" icon={<Icon icon={AgentryMark} color="accent" />} />}
+        // Open: the Agentry name with the toggle beside it. Collapsed: only the toggle at the top, no logo.
+        collapsible={{ isCollapsed: collapsed, onCollapsedChange, hasButton: false }}
+        header={
+          collapsed ? (
+            <IconButton label="Expand sidebar" tooltip="Expand sidebar" icon={<Icon icon={SidebarLeftIcon} />} variant="ghost" onClick={() => onCollapsedChange(false)} />
+          ) : (
+            <SideNavHeading
+              heading="Agentry"
+              headingHref="/"
+              icon={<Icon icon={AgentryMark} color="accent" />}
+              headerEndContent={
+                <IconButton label="Collapse sidebar" tooltip="Collapse sidebar" icon={<Icon icon={SidebarLeftIcon} size="sm" />} variant="ghost" size="sm" onClick={() => onCollapsedChange(true)} />
+              }
+            />
+          )
+        }
         topContent={
           <VStack gap={2}>
             <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />

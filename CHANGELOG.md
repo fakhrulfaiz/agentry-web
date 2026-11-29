@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-29: The sidebar collapse button moved from the bottom to the top: beside the Agentry name when open, and alone at the top of the rail (no logo) when collapsed, with a sidebar icon.
 - 2026-11-29: Opening a saved chat in the Ask Agentry drawer shows one centred "Loading conversation…" spinner instead of a small row at the bottom of an empty panel. Its header has a sparkle tile, a one-line subtitle, a divider, and New chat and Open full chat as icon buttons with tooltips.
 - 2026-11-29: Agents (yours and the Library) have a Grid / List switch, remembered in the browser; grid is the default and list rows got more room. The Library preview and skill detail drawers have a Close button, so Ask Agentry sits beside it instead of covering Add.
 - 2026-11-29: The content inside the agent editor is tidier: settings are bordered rows (`SettingList`) with the choice beside its name (segmented controls for app access, sending, delegation, the subagent limit and how to import an agent), apps show their proper names, Tools and Skills list in two columns, and sections keep a readable width. App logos sit on a white tile, so dark logos such as GitHub show in dark mode.

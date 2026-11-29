@@ -16,6 +16,16 @@ export function AgentryMark(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+/** A window with a left panel: the sidebar open/close icon (heroicons has none). Drawn in `currentColor`. */
+export function SidebarLeftIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <path d="M9 4v16" />
+    </svg>
+  )
+}
+
 /** Mark plus product name. */
 export function Wordmark({ size = 'md' }: { size?: 'md' | 'lg' }) {
   return (
