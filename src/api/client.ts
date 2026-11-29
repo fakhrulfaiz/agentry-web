@@ -9,6 +9,7 @@ import type { LibraryItem } from '@/agents/library/library'
 import { isImageType, type UserFile } from '@/chat/attachments'
 import type {
   AgentSchedule,
+  ClaudeCodeStatus,
   OAIJob,
   InstalledSkill,
   SkillManifest,
@@ -639,6 +640,10 @@ export const api = {
   /** Reads an agent definition from a link or pasted text into a draft; nothing is saved. */
   importAgent(input: { url: string } | { text: string }): Promise<AgentImportResult> {
     return request('POST', `${AGENTRY}/agents/import`, input)
+  },
+  /** The caller's Claude Code sign-in status (never the token); `enabled` is false when the deployment has the helper off. */
+  getClaudeCodeStatus(): Promise<ClaudeCodeStatus> {
+    return request('GET', `${AGENTRY}/agents/connectors/claude-code`)
   },
   /** The built-in Library ("Agentry" source), with each agent's draft. */
   listBuiltinLibrary(): Promise<{ object: 'list'; data: LibraryItem[] }> {

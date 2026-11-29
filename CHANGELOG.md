@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-29: Claude Code as a helper (when the server has it on). Plugins > Connectors has a Claude Code card: Sign in to Claude opens Anthropic's page, you paste the code it shows and the API keeps the token (never sent to the browser); the card then reads "Signed in · date" with Sign out. The agent editor's Subagents > Can delegate to lists Claude Code as a choice (Any includes it). Its run shows as a helper card named "Claude Code" (running, then done, with its answer) instead of a plain tool call; the proxy allows only the sign-in routes.
 - 2026-11-29: Token counts and helper approvals need no web change: with the matching API update, Trajectory totals and per-step usage, helper-card token counts and a helper's "needs you" approval card now have data. The API reports token use on assistant steps instead of only at turn end, and a delegated helper's approval request reaches the parent chat that already renders it.
 - 2026-11-29: App tools have their own tab on Plugins (Connectors · Skills · App tools, `/plugins?tab=app-tools`) instead of sitting under the connector directory.
 - 2026-11-29: Plugins > Connectors lists your saved app tools (the ones Agentry makes for apps you use often) under the apps, each with the app logo, its name, what it runs and its inputs, and a Delete button that asks first.

@@ -14,6 +14,7 @@ import { SkillsTab } from '@/ui/plugins/SkillsTab'
 import { pluginsTabOf } from '@/ui/plugins/tab'
 import { ConnectorDirectory } from '@/ui/settings/ConnectorDirectory'
 import { AppTools } from '@/ui/settings/AppTools'
+import { ClaudeCodeSignIn } from '@/ui/settings/ClaudeCodeSignIn'
 import { ConnectorsForm } from '@/ui/settings/ConnectorsForm'
 import { TopBar } from '@/ui/shell/TopBar'
 
@@ -49,6 +50,7 @@ export default async function Plugins({ searchParams }: { searchParams: Promise<
         Browse the apps your chats can use. Connect starts a chat that sets up your account.
       </Text>
       <ConnectorsForm configured={status?.configured === true} last4={status?.last4 ?? null} disabled={disabled} />
+      <ClaudeCodeSignIn />
       {directory}
     </VStack>
   )

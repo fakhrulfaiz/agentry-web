@@ -12,15 +12,16 @@ export interface DelegateEntry {
   label: string
   description: string
   selectable: boolean
-  kind: 'yours' | 'built-in' | 'library'
+  kind: 'yours' | 'built-in' | 'library' | 'coding-agent'
 }
 
 /** Saved agents and the built-in assistant first, then Library entries. */
 export async function loadDelegateCatalog(selfId?: string): Promise<DelegateEntry[]> {
-  const [saved, builtins, sources] = await Promise.all([
+  const [saved, builtins, sources, claudeCode] = await Promise.all([
     api.listAgents().catch(() => null),
     api.listBuiltinLibrary().catch(() => null),
     api.listLibrarySources().catch(() => null),
+    Promise.resolve().then(() => api.getClaudeCodeStatus()).catch(() => null),
   ])
   const agents = saved?.data ?? []
   const sourceLists = await Promise.all((sources?.data ?? []).map(async (source) => {
@@ -28,6 +29,13 @@ export async function loadDelegateCatalog(selfId?: string): Promise<DelegateEntr
     return list ? sourceItemsOf(source, list.data) : []
   }))
   return [
+    ...(claudeCode?.enabled ? [{
+      id: claudeCode.delegate_id,
+      label: 'Claude Code',
+      description: 'Hands coding tasks to Claude Code inside the chat\'s sandbox, with your own Claude sign-in.',
+      selectable: true,
+      kind: 'coding-agent' as const,
+    }] : []),
     ...agents.filter((agent: OAIAgent) => !agent.built_in && agent.id !== selfId).map((agent: OAIAgent) => ({
       id: agent.id,
       label: `${agent.name ?? 'Untitled agent'} (Yours)`,

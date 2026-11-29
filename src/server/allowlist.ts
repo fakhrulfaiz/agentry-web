@@ -4,7 +4,7 @@ export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 /** Names under `/agents/` that are routes, never an agent id. */
 const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'app_tool' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'app_tool' | 'sign_in' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -21,6 +21,7 @@ const SKILL = { id: 'skill' } as const
 const SNAPSHOT = { id: 'snapshot' } as const
 const APP_TOOL = { id: 'app_tool' } as const
 const PROJECT = { id: 'project' } as const
+const SIGN_IN = { id: 'sign_in' } as const
 const SOURCE = { id: 'source' } as const
 const TERMINAL = { id: 'terminal' } as const
 const TURN = { id: 'turn' } as const
@@ -96,6 +97,11 @@ const RULES: readonly Rule[] = [
   // Saved app tools: list and delete (made by the Agentry assistant).
   { methods: ['GET'], segments: ['agents', 'app-tools'] },
   { methods: ['DELETE'], segments: ['agents', 'app-tools', APP_TOOL] },
+  // Claude Code: sign-in status, sign out, and the two-step sign-in (the token stays in the API).
+  { methods: ['GET', 'DELETE'], segments: ['agents', 'connectors', 'claude-code'] },
+  { methods: ['POST'], segments: ['agents', 'connectors', 'claude-code', 'sign-in'] },
+  { methods: ['POST'], segments: ['agents', 'connectors', 'claude-code', 'sign-in', 'complete'] },
+  { methods: ['DELETE'], segments: ['agents', 'connectors', 'claude-code', 'sign-in', SIGN_IN] },
   { methods: ['GET', 'POST'], segments: ['agents', 'projects'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'projects', PROJECT] },
   { methods: ['POST'], segments: ['agents', 'projects', PROJECT, 'archive'] },
