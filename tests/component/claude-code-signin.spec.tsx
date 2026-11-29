@@ -25,11 +25,10 @@ function stubApi(responses: Record<string, unknown>) {
 }
 
 describe('Claude Code sign-in card', () => {
-  it('shows nothing when the deployment has the helper off', async () => {
-    const fetchMock = stubApi({ 'GET ': status({ enabled: false }) })
-    const { container } = render(<ClaudeCodeSignIn />)
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(container).toBeEmptyDOMElement()
+  it('says Claude Code is off when the deployment has the helper off', async () => {
+    stubApi({ 'GET ': status({ enabled: false }) })
+    render(<ClaudeCodeSignIn />)
+    expect(await screen.findByText(/turned off on this server/)).toBeInTheDocument()
   })
 
   it('opens the sign-in page, finishes with the pasted code and then offers Sign out', async () => {
@@ -42,10 +41,10 @@ describe('Claude Code sign-in card', () => {
     })
     render(<ClaudeCodeSignIn />)
     await user.click(await screen.findByRole('button', { name: 'Sign in to Claude' }))
-    const link = await screen.findByRole('link', { name: /Open Anthropic/ })
+    const link = await screen.findByRole('link', { name: /Open sign-in page/ })
     expect(link).toHaveAttribute('href', 'https://claude.com/cai/oauth/authorize?code=true')
-    await user.type(screen.getByLabelText('Code'), 'GOODCODE#abc')
-    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    await user.type(screen.getByLabelText('Paste the code it shows'), 'GOODCODE#abc')
+    await user.click(screen.getByRole('button', { name: 'Finish sign-in' }))
     expect(await screen.findByText(/^Signed in/)).toBeInTheDocument()
     const complete = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/sign-in/complete'))
     expect(complete?.[1]?.body).toBe(JSON.stringify({ id: 'f1', code: 'GOODCODE#abc' }))
@@ -65,8 +64,8 @@ describe('Claude Code sign-in card', () => {
     vi.stubGlobal('fetch', fetchMock)
     render(<ClaudeCodeSignIn />)
     await user.click(await screen.findByRole('button', { name: 'Sign in to Claude' }))
-    await user.type(await screen.findByLabelText('Code'), 'WRONGCODE#abc')
-    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    await user.type(await screen.findByLabelText('Paste the code it shows'), 'WRONGCODE#abc')
+    await user.click(screen.getByRole('button', { name: 'Finish sign-in' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Anthropic did not accept that code')
   })
 })

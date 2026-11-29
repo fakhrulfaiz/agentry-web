@@ -50,11 +50,18 @@ export default async function Plugins({ searchParams }: { searchParams: Promise<
         Browse the apps your chats can use. Connect starts a chat that sets up your account.
       </Text>
       <ConnectorsForm configured={status?.configured === true} last4={status?.last4 ?? null} disabled={disabled} />
-      <ClaudeCodeSignIn />
       {directory}
     </VStack>
   )
   const skills = <SkillsTab />
+  const codingAgents = (
+    <VStack gap={5}>
+      <Text type="supporting" color="secondary">
+        Coding agents take coding tasks from your agents and work inside the chat&apos;s sandbox.
+      </Text>
+      <ClaudeCodeSignIn />
+    </VStack>
+  )
   const appTools = (
     <VStack gap={5}>
       <Text type="supporting" color="secondary">
@@ -71,7 +78,7 @@ export default async function Plugins({ searchParams }: { searchParams: Promise<
           <Heading level={1} type="display-2">
             Plugins
           </Heading>
-          <PluginsPage tab={tab} connectors={connectors} skills={skills} appTools={appTools} />
+          <PluginsPage tab={tab} connectors={connectors} skills={skills} appTools={appTools} codingAgents={codingAgents} />
         </VStack>
       </div>
     </VStack>
