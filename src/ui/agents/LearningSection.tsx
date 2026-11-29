@@ -22,15 +22,16 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ArchiveBoxArrowDownIcon, EyeIcon, PencilIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ArchiveBoxArrowDownIcon, ArrowUturnLeftIcon, ClockIcon, EyeIcon, LockClosedIcon, LockOpenIcon, MapPinIcon, PencilIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { AgentLearning, AgentLearningSettings, AgentNote, LearnedSkill } from '@/api/types'
+import type { AgentLearning, AgentLearningSettings, AgentNote, LearnedSkill, LearningUsage } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { Markdown } from '@/ui/chat/Markdown'
 import { SkillEditorDialog, type SkillDraft } from '@/ui/plugins/SkillDialogs'
 import { ago } from '@/ui/sandboxes/overview'
 import { FormDialog } from '@/ui/shared/FormDialog'
+import { LearnDialog, PatchDialog, VersionsDialog } from './LearningDialogs'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
 /** Longest a note may be (the API's limit). */
@@ -42,7 +43,7 @@ const KIND_LABEL = { user: 'About you', work: 'About your work' } as const
 
 /** How many proposals wait for review. */
 export function pendingCount(learning: Pick<AgentLearning, 'notes' | 'skills'>): number {
-  return learning.notes.filter((n) => n.status === 'pending_review').length + learning.skills.filter((k) => k.status === 'pending_review').length
+  return learning.notes.filter((n) => n.status === 'pending_review').length + learning.skills.filter((k) => k.status === 'pending_review' || k.pending_patch).length
 }
 
 const messageOf = (err: unknown, fallback: string): string => (err instanceof ApiError ? err.message : fallback)
@@ -64,6 +65,10 @@ export function LearningSection({ agentId, value, onChange, onPending }: {
   const [noteDialog, setNoteDialog] = useState<{ note?: AgentNote } | null>(null)
   const [forgetting, setForgetting] = useState(false)
   const [deleting, setDeleting] = useState<LearnedSkill | null>(null)
+  const [patching, setPatching] = useState<LearnedSkill | null>(null)
+  const [versionsOf, setVersionsOf] = useState<LearnedSkill | null>(null)
+  const [learning, setLearning] = useState(false)
+  const [usage, setUsage] = useState<LearningUsage | null>(null)
 
   const load = useCallback(async () => {
     if (!agentId) return
@@ -80,6 +85,10 @@ export function LearningSection({ agentId, value, onChange, onPending }: {
   useEffect(() => {
     void load()
   }, [load])
+  const loadUsage = useCallback(() => {
+    if (agentId) api.learningUsage().then((u) => setUsage(typeof u.tokens === 'number' ? u : null), () => setUsage(null))
+  }, [agentId])
+  useEffect(loadUsage, [loadUsage])
 
   /** Runs one change, shows its error, and reads the lists again. */
   async function act(key: string, run: () => Promise<unknown>): Promise<boolean> {
@@ -101,11 +110,21 @@ export function LearningSection({ agentId, value, onChange, onPending }: {
   const pendingSkills = data?.skills.filter((k) => k.status === 'pending_review') ?? []
   const pendingNotes = data?.notes.filter((n) => n.status === 'pending_review') ?? []
   const activeNotes = data?.notes.filter((n) => n.status === 'active') ?? []
-  const activeSkills = data?.skills.filter((k) => k.status === 'active') ?? []
-  const waiting = pendingSkills.length + pendingNotes.length
+  const activeSkills = data?.skills.filter((k) => k.status === 'active' && k.lifecycle !== 'archived') ?? []
+  const patchSkills = activeSkills.filter((k) => k.pending_patch)
+  const archivedSkills = data?.archived ?? []
+  const waiting = pendingSkills.length + pendingNotes.length + patchSkills.length
 
   return (
     <VStack gap={5}>
+      {agentId && usage?.limits && (
+        <Text type="supporting" color="secondary" data-testid="learning-usage">
+          {`Reviews today: ${String(usage.reviews_today)} of ${String(usage.limits.reviews_per_day)} · tokens this month: ${usage.tokens.toLocaleString('en-US')} of ${usage.limits.review_tokens_per_month.toLocaleString('en-US')}`}
+        </Text>
+      )}
+      {agentId && usage && !usage.limits && (
+        <Text type="supporting" color="secondary" data-testid="learning-usage">{`Reviews this month: ${String(usage.reviews)} · tokens: ${usage.tokens.toLocaleString('en-US')}`}</Text>
+      )}
       <SettingList>
         <SettingRow>
           <Switch
@@ -149,10 +168,21 @@ export function LearningSection({ agentId, value, onChange, onPending }: {
                   <Heading level={3}>To review</Heading>
                   {waiting > 0 && <Token label={`${String(waiting)} waiting`} size="sm" color="yellow" />}
                 </HStack>
+                {(data.curator?.proposals ?? 0) > 0 && (
+                  <Banner status="info" title={`The curator suggested merging similar skills (${String(data.curator?.proposals)} so far).`} description="A merged skill waits below like any other. Approving it archives the skills it replaces; you can restore them." />
+                )}
                 {waiting === 0 ? (
                   <Text type="supporting" color="secondary">Nothing waiting. New proposals show up here and on the agent&apos;s card.</Text>
                 ) : (
                   <SettingList label="To review">
+                    {patchSkills.map((k) => (
+                      <SettingRow
+                        key={`patch-${k.id}`}
+                        title={`Proposed change to ${k.name}`}
+                        description={k.pending_patch?.reason}
+                        control={<Button label="Review change" size="sm" aria-label={`Review change to ${k.name}`} isDisabled={busy !== null} onClick={() => setPatching(k)} />}
+                      />
+                    ))}
                     {pendingSkills.map((k) => (
                       <SettingRow
                         key={k.id}
@@ -215,7 +245,10 @@ export function LearningSection({ agentId, value, onChange, onPending }: {
               </VStack>
 
               <VStack gap={2}>
-                <Heading level={3}>Learned skills</Heading>
+                <HStack gap={2} vAlign="center">
+                  <StackItem size="fill"><Heading level={3}>Learned skills</Heading></StackItem>
+                  <Button label="Learn from a URL or text" size="sm" isDisabled={!value.enabled} onClick={() => setLearning(true)} />
+                </HStack>
                 {activeSkills.length === 0 ? (
                   <Text type="supporting" color="secondary">No learned skills yet.</Text>
                 ) : (
@@ -224,9 +257,13 @@ export function LearningSection({ agentId, value, onChange, onPending }: {
                       <SettingRow
                         key={k.id}
                         title={k.name}
-                        description={`${k.description} Used ${String(k.used_count)} ${k.used_count === 1 ? 'time' : 'times'} · approved ${when(k.updated_at)}`}
+                        description={`${k.description} Used ${String(k.used_count)} ${k.used_count === 1 ? 'time' : 'times'} · approved ${when(k.updated_at)}${k.lifecycle === 'stale' ? ' · stale: unused for a while, archived soon unless pinned' : ''}`}
                         control={
                           <HStack gap={1} vAlign="center">
+                            {k.lifecycle === 'stale' && <Token label="Stale" size="sm" color="yellow" />}
+                            <IconButton label={`${k.locked ? 'Unlock' : 'Lock'} ${k.name}`} tooltip={k.locked ? 'Locked: it is never changed. Click to unlock.' : 'Lock: never change this skill'} size="sm" variant="ghost" icon={<Icon icon={k.locked ? LockClosedIcon : LockOpenIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.setSkillFlags(agentId, k.id, { locked: !k.locked }))} />
+                            <IconButton label={`${k.pinned ? 'Unpin' : 'Pin'} ${k.name}`} tooltip={k.pinned ? 'Pinned: never archived. Click to unpin.' : 'Pin: never archive this skill'} size="sm" variant={k.pinned ? 'secondary' : 'ghost'} icon={<Icon icon={MapPinIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.setSkillFlags(agentId, k.id, { pinned: !k.pinned }))} />
+                            <IconButton label={`Versions of ${k.name}`} tooltip="Version history" size="sm" variant="ghost" icon={<Icon icon={ClockIcon} size="sm" />} onClick={() => setVersionsOf(k)} />
                             <IconButton label={`Move ${k.name} to your library`} tooltip="Move to your library" size="sm" variant="ghost" icon={<Icon icon={ArchiveBoxArrowDownIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.moveLearnedSkillToLibrary(agentId, k.id))} />
                             <IconButton label={`Delete ${k.name}`} tooltip="Delete" size="sm" variant="ghost" icon={<Icon icon={TrashIcon} size="sm" />} isDisabled={busy !== null} onClick={() => setDeleting(k)} />
                           </HStack>
@@ -236,6 +273,22 @@ export function LearningSection({ agentId, value, onChange, onPending }: {
                   </SettingList>
                 )}
               </VStack>
+
+              {archivedSkills.length > 0 && (
+                <VStack gap={2}>
+                  <Heading level={3}>Archived</Heading>
+                  <SettingList label="Archived skills">
+                    {archivedSkills.map((k) => (
+                      <SettingRow
+                        key={k.id}
+                        title={k.name}
+                        description={`${k.description} Archived after sitting unused; the agent does not load it.`}
+                        control={<Button label="Restore" size="sm" aria-label={`Restore ${k.name}`} isLoading={busy === k.id} isDisabled={busy !== null} icon={<Icon icon={ArrowUturnLeftIcon} size="sm" />} onClick={() => void act(k.id, () => api.restoreLearnedSkill(agentId, k.id))} />}
+                      />
+                    ))}
+                  </SettingList>
+                </VStack>
+              )}
 
               <SettingList>
                 <SettingRow
@@ -260,6 +313,21 @@ export function LearningSection({ agentId, value, onChange, onPending }: {
           onSave={(d: SkillDraft) => void act(editSkill.id, () => api.approveLearnedSkill(agentId, editSkill.id, { body: d.body, description: d.description })).then((ok) => ok && setEditSkill(null))}
         />
       )}
+      {patching && agentId && (
+        <PatchDialog
+          key={patching.id}
+          skill={data?.skills.find((k) => k.id === patching.id) ?? patching}
+          busy={busy === `patch-${patching.id}`}
+          error={error}
+          onClose={() => setPatching(null)}
+          onApprove={(body) => void act(`patch-${patching.id}`, () => api.approveSkillPatch(agentId, patching.id, body === undefined ? {} : { body })).then((ok) => ok && setPatching(null))}
+          onReject={() => void act(`patch-${patching.id}`, () => api.rejectSkillPatch(agentId, patching.id)).then((ok) => ok && setPatching(null))}
+        />
+      )}
+      {versionsOf && agentId && (
+        <VersionsDialog key={versionsOf.id} agentId={agentId} skill={data?.skills.find((k) => k.id === versionsOf.id) ?? versionsOf} onChanged={() => void load()} onClose={() => setVersionsOf(null)} />
+      )}
+      {learning && agentId && <LearnDialog agentId={agentId} onClose={() => setLearning(false)} onStarted={loadUsage} />}
       {noteDialog && agentId && (
         <NoteDialog
           key={noteDialog.note?.id ?? 'new'}

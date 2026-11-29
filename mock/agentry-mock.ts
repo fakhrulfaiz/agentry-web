@@ -141,7 +141,7 @@ const SAVED_AGENTS: OAIAgent[] = [
 ]
 
 /** Self-learning (Phase 2): per saved agent, notes and learned skills; the first saved agent starts with one of each pending. */
-interface MockLearning { notes: Array<Record<string, unknown>>; skills: Array<Record<string, unknown>> }
+interface MockLearning { notes: Array<Record<string, unknown>>; skills: Array<Record<string, unknown>>; archived: Array<Record<string, unknown>>; versions: Map<string, Array<Record<string, unknown>>> }
 const learnings = new Map<string, MockLearning>()
 let learningCounter = 0
 const hex32 = (n: number) => n.toString(16).padStart(32, '0')
@@ -152,7 +152,9 @@ function learningOf(agentId: string): MockLearning {
     const first = SAVED_AGENTS[0]?.id === agentId
     l = {
       notes: first ? [{ id: `note_${hex32(++learningCounter)}`, kind: 'user', content: 'You read newsletters on Friday afternoons.', status: 'pending_review', source_session_id: null, created_at: at, updated_at: at }] : [],
-      skills: first ? [{ id: `skill_${hex32(++learningCounter)}`, name: 'inbox-triage', description: 'Sort new mail into Reply, Read later and Ignore.', body: '# Inbox triage\n\n1. Search unread mail.\n2. Sort it.', status: 'pending_review', source_session_id: null, used_count: 0, created_at: at, updated_at: at }] : [],
+      skills: first ? [{ id: `skill_${hex32(++learningCounter)}`, name: 'inbox-triage', description: 'Sort new mail into Reply, Read later and Ignore.', body: '# Inbox triage\n\n1. Search unread mail.\n2. Sort it.', status: 'pending_review', source_session_id: null, used_count: 0, locked: false, pinned: false, lifecycle: 'active', last_used_at: null, created_at: at, updated_at: at }, { id: `skill_${hex32(++learningCounter)}`, name: 'weekly-report', description: 'Write the Friday status report.', body: '# Weekly report\n\n1. Collect the week\'s commits.\n2. Summarise them.\n3. Post it.', status: 'active', source_session_id: null, used_count: 3, pending_patch: { body: '# Weekly report\n\n1. Collect the week\'s commits and merged PRs.\n2. Summarise them.\n3. Post it in the team channel.', reason: 'You asked for merged PRs and the channel.', created_at: at }, locked: false, pinned: false, lifecycle: 'stale', last_used_at: at - 20 * 86400, created_at: at - 30 * 86400, updated_at: at - 3 * 86400 }] : [],
+      archived: first ? [{ id: `skill_${hex32(++learningCounter)}`, name: 'old-standup', description: 'Standup notes from last quarter.', body: '# Standup', status: 'active', source_session_id: null, used_count: 1, locked: false, pinned: false, lifecycle: 'archived', last_used_at: at - 60 * 86400, created_at: at - 90 * 86400, updated_at: at - 40 * 86400 }] : [],
+      versions: new Map(),
     }
     learnings.set(agentId, l)
   }
@@ -1016,14 +1018,21 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (method === 'POST') return send(res, 200, resource(createSession(await readJson(req)), true))
   }
   if (b === 'learning' && parts.length === 2 && method === 'GET') return send(res, 200, { available: true })
+  if (b === 'learning' && c === 'usage' && parts.length === 3 && method === 'GET') return send(res, 200, { object: 'agent.learning.usage', month: '2026-11', reviews_today: 4, reviews: 37, tokens: 182000, limits: { reviews_per_day: 20, review_tokens_per_month: 1000000 }, agents: [] })
   if (c === 'learning' && b && SAVED_AGENTS.some((x) => x.id === b)) {
     const l = learningOf(b)
     const settings = { enabled: true, memory: true, auto_approve: false }
-    if (parts.length === 3 && method === 'GET') return send(res, 200, { object: 'agent.learning', agent_id: b, settings, notes: l.notes, skills: l.skills })
+    if (parts.length === 3 && method === 'GET') return send(res, 200, { object: 'agent.learning', agent_id: b, settings, notes: l.notes, skills: l.skills, archived: l.archived, curator: { last_run_at: now() - 86400, proposals: l.skills.length > 1 ? 1 : 0 } })
+    if (d === 'learn' && parts.length === 4 && method === 'POST') {
+      const body = await readJson(req)
+      if (typeof body.source !== 'string') throw new HttpError(400, 'invalid_request', 'source must be a string')
+      return send(res, 202, { object: 'agent.learning.learn', agent_id: b, session_id: createSession({ agent_id: b }).id })
+    }
     if (parts.length === 3 && method === 'DELETE') {
       const deleted = { notes: l.notes.length, skills: l.skills.length }
       l.notes = []
       l.skills = []
+      l.archived = []
       return send(res, 200, { deleted })
     }
     if (d === 'notes') {
@@ -1048,6 +1057,13 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       }
     }
     if (d === 'skills') {
+      const archivedSkill = l.archived.find((k) => k.id === e)
+      if (archivedSkill && parts.length === 6 && f === 'restore' && method === 'POST') {
+        l.archived = l.archived.filter((k) => k !== archivedSkill)
+        archivedSkill.lifecycle = 'active'
+        l.skills.push(archivedSkill)
+        return send(res, 200, archivedSkill)
+      }
       const skill = l.skills.find((k) => k.id === e)
       if (!skill) throw new HttpError(404, 'not_found', 'No skill found')
       if (parts.length === 6 && f === 'approve' && method === 'POST') {
@@ -1055,6 +1071,45 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
         if (typeof body.body === 'string') skill.body = body.body
         if (typeof body.description === 'string') skill.description = body.description
         skill.status = 'active'
+        return send(res, 200, skill)
+      }
+      const versionsOf = () => {
+        let v = l.versions.get(String(skill.id))
+        if (!v) { v = [{ id: `ver_${hex32(1)}`, version: 1, body: skill.body, description: skill.description, source: 'learned', created_at: Number(skill.created_at) }]; l.versions.set(String(skill.id), v) }
+        return v
+      }
+      const locked = () => { if (skill.locked) throw new HttpError(409, 'skill_locked', 'This skill is locked') }
+      if (parts.length === 5 && method === 'PATCH') {
+        const body = await readJson(req)
+        if (typeof body.locked === 'boolean') skill.locked = body.locked
+        if (typeof body.pinned === 'boolean') skill.pinned = body.pinned
+        return send(res, 200, skill)
+      }
+      if (parts.length === 7 && f === 'patch' && parts[6] === 'approve' && method === 'POST') {
+        locked()
+        const patch = skill.pending_patch as { body: string } | undefined
+        if (!patch) throw new HttpError(409, 'no_patch_pending', 'No patch is waiting')
+        const body = await readJson(req)
+        const v = versionsOf()
+        skill.body = typeof body.body === 'string' ? body.body : patch.body
+        v.push({ id: `ver_${hex32(v.length + 1)}`, version: v.length + 1, body: skill.body, description: skill.description, source: 'edited', created_at: now() })
+        delete skill.pending_patch
+        return send(res, 200, skill)
+      }
+      if (parts.length === 6 && f === 'patch' && method === 'DELETE') {
+        if (!skill.pending_patch) throw new HttpError(409, 'no_patch_pending', 'No patch is waiting')
+        delete skill.pending_patch
+        return send(res, 200, { id: skill.id, patch_rejected: true })
+      }
+      if (parts.length === 6 && f === 'versions' && method === 'GET') return send(res, 200, { object: 'list', data: versionsOf() })
+      if (parts.length === 6 && f === 'rollback' && method === 'POST') {
+        locked()
+        const body = await readJson(req)
+        const v = versionsOf()
+        const target = v.find((x) => x.version === body.version)
+        if (!target) throw new HttpError(400, 'invalid_request', 'Unknown version')
+        skill.body = target.body
+        v.push({ id: `ver_${hex32(v.length + 1)}`, version: v.length + 1, body: target.body, description: skill.description, source: 'rollback', created_at: now() })
         return send(res, 200, skill)
       }
       if (parts.length === 6 && f === 'move-to-library' && method === 'POST') {

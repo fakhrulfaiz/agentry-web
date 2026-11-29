@@ -9,6 +9,8 @@ import type { LibraryItem } from '@/agents/library/library'
 import { isImageType, type UserFile } from '@/chat/attachments'
 import type {
   AgentLearning,
+  LearningUsage,
+  SkillVersion,
   AgentNote,
   LearnedSkill,
   AgentSchedule,
@@ -702,6 +704,33 @@ export const api = {
   },
   moveLearnedSkillToLibrary(agentId: string, skillId: string): Promise<unknown> {
     return request('POST', `${AGENTRY}/agents/${seg(agentId)}/learning/skills/${seg(skillId)}/move-to-library`, {})
+  },
+  /** Approve a proposed correction, optionally with an edited body. */
+  approveSkillPatch(agentId: string, skillId: string, edit: { body?: string } = {}): Promise<LearnedSkill> {
+    return request('POST', `${AGENTRY}/agents/${seg(agentId)}/learning/skills/${seg(skillId)}/patch/approve`, edit)
+  },
+  async rejectSkillPatch(agentId: string, skillId: string): Promise<void> {
+    await request('DELETE', `${AGENTRY}/agents/${seg(agentId)}/learning/skills/${seg(skillId)}/patch`)
+  },
+  async listSkillVersions(agentId: string, skillId: string): Promise<SkillVersion[]> {
+    return (await request<{ data: SkillVersion[] }>('GET', `${AGENTRY}/agents/${seg(agentId)}/learning/skills/${seg(skillId)}/versions`)).data
+  },
+  rollbackSkill(agentId: string, skillId: string, version: number): Promise<LearnedSkill> {
+    return request('POST', `${AGENTRY}/agents/${seg(agentId)}/learning/skills/${seg(skillId)}/rollback`, { version })
+  },
+  /** Lock (no changes) or pin (never archived) a learned skill. */
+  setSkillFlags(agentId: string, skillId: string, flags: { locked?: boolean; pinned?: boolean }): Promise<LearnedSkill> {
+    return request('PATCH', `${AGENTRY}/agents/${seg(agentId)}/learning/skills/${seg(skillId)}`, flags)
+  },
+  restoreLearnedSkill(agentId: string, skillId: string): Promise<LearnedSkill> {
+    return request('POST', `${AGENTRY}/agents/${seg(agentId)}/learning/skills/${seg(skillId)}/restore`, {})
+  },
+  /** Starts a chat that reads the source and saves one skill; answers with the chat's session id. */
+  learnFromSource(agentId: string, source: string): Promise<{ object: 'agent.learning.learn'; agent_id: string; session_id: string }> {
+    return request('POST', `${AGENTRY}/agents/${seg(agentId)}/learning/learn`, { source })
+  },
+  learningUsage(): Promise<LearningUsage> {
+    return request('GET', `${AGENTRY}/agents/learning/usage`)
   },
   /** Forget every note and learned skill; settings and instructions stay. */
   forgetLearning(agentId: string): Promise<{ deleted: { notes: number; skills: number } }> {

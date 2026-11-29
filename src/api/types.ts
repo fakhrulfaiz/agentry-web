@@ -222,8 +222,36 @@ export interface LearnedSkill {
   status: 'pending_review' | 'active'
   source_session_id: string | null
   used_count: number
+  /** A reviewed correction waiting beside the applied body. */
+  pending_patch?: { body: string; reason: string; created_at: number }
+  /** Locked: no patch proposal, approval or rollback. */
+  locked?: boolean
+  /** Pinned: the curator never archives it. */
+  pinned?: boolean
+  lifecycle?: 'active' | 'stale' | 'archived'
+  last_used_at?: number | null
   created_at: number
   updated_at: number
+}
+
+/** One applied version of a learned skill. */
+export interface SkillVersion {
+  id: string
+  version: number
+  body: string
+  description: string
+  source: 'learned' | 'edited' | 'rollback'
+  created_at: number
+}
+
+/** `GET /v1/agents/learning/usage`. */
+export interface LearningUsage {
+  object: 'agent.learning.usage'
+  month: string
+  reviews_today: number
+  reviews: number
+  tokens: number
+  limits?: { reviews_per_day: number; review_tokens_per_month: number }
 }
 
 /** `GET /v1/agents/{id}/learning`. */
@@ -233,6 +261,10 @@ export interface AgentLearning {
   settings: AgentLearningSettings
   notes: AgentNote[]
   skills: LearnedSkill[]
+  /** Skills the curator archived; restore one to use it again. */
+  archived?: LearnedSkill[]
+  /** The curator's last pass; `proposals` counts merge proposals made so far. */
+  curator?: { last_run_at: number | null; proposals: number }
 }
 
 /** Body for `POST /v1/agents` (and, with every field optional, `POST /v1/agents/{id}`). */
