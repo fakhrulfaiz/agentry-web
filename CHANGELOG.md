@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-29: Token counts and helper approvals need no web change: with the matching API update, Trajectory totals and per-step usage, helper-card token counts and a helper's "needs you" approval card now have data. The API reports token use on assistant steps instead of only at turn end, and a delegated helper's approval request reaches the parent chat that already renders it.
 - 2026-11-29: App tools have their own tab on Plugins (Connectors · Skills · App tools, `/plugins?tab=app-tools`) instead of sitting under the connector directory.
 - 2026-11-29: Plugins > Connectors lists your saved app tools (the ones Agentry makes for apps you use often) under the apps, each with the app logo, its name, what it runs and its inputs, and a Delete button that asks first.
 - 2026-11-29: The composer's Helpers control is one pill (icon, "2 running" or "1 needs you", and the dot side by side) instead of a dot and number drawn over the icon; idle it is just the icon. The Connect prompt is one card: app logo, "Connect <App>" with a one-line hint, and a Connect button at the end (the Settings fallback uses the same card).
