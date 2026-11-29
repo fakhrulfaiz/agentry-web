@@ -8,6 +8,9 @@ import { sessionEnvironment } from '@/ui/sandboxes/format'
 import type { LibraryItem } from '@/agents/library/library'
 import { isImageType, type UserFile } from '@/chat/attachments'
 import type {
+  AgentLearning,
+  AgentNote,
+  LearnedSkill,
   AgentSchedule,
   ClaudeCodeStatus,
   OAIJob,
@@ -671,6 +674,38 @@ export const api = {
   },
   async deleteAgent(id: string): Promise<void> {
     await request('DELETE', `${AGENTRY}/agents/${seg(id)}`)
+  },
+
+  /** Whether the server has self-learning turned on (agents can opt in). */
+  async learningAvailable(): Promise<boolean> {
+    return (await request<{ available: boolean }>('GET', `${AGENTRY}/agents/learning`)).available
+  },
+  /** An agent's learning settings, notes and learned skills. */
+  getLearning(agentId: string): Promise<AgentLearning> {
+    return request('GET', `${AGENTRY}/agents/${seg(agentId)}/learning`)
+  },
+  addNote(agentId: string, input: { kind: 'user' | 'work'; content: string }): Promise<AgentNote> {
+    return request('POST', `${AGENTRY}/agents/${seg(agentId)}/learning/notes`, input)
+  },
+  /** Approve (`status: 'active'`) and/or edit a note. */
+  updateNote(agentId: string, noteId: string, patch: { content?: string; status?: 'active' }): Promise<AgentNote> {
+    return request('PATCH', `${AGENTRY}/agents/${seg(agentId)}/learning/notes/${seg(noteId)}`, patch)
+  },
+  async deleteNote(agentId: string, noteId: string): Promise<void> {
+    await request('DELETE', `${AGENTRY}/agents/${seg(agentId)}/learning/notes/${seg(noteId)}`)
+  },
+  approveLearnedSkill(agentId: string, skillId: string, edit: { body?: string; description?: string } = {}): Promise<LearnedSkill> {
+    return request('POST', `${AGENTRY}/agents/${seg(agentId)}/learning/skills/${seg(skillId)}/approve`, edit)
+  },
+  async deleteLearnedSkill(agentId: string, skillId: string): Promise<void> {
+    await request('DELETE', `${AGENTRY}/agents/${seg(agentId)}/learning/skills/${seg(skillId)}`)
+  },
+  moveLearnedSkillToLibrary(agentId: string, skillId: string): Promise<unknown> {
+    return request('POST', `${AGENTRY}/agents/${seg(agentId)}/learning/skills/${seg(skillId)}/move-to-library`, {})
+  },
+  /** Forget every note and learned skill; settings and instructions stay. */
+  forgetLearning(agentId: string): Promise<{ deleted: { notes: number; skills: number } }> {
+    return request('DELETE', `${AGENTRY}/agents/${seg(agentId)}/learning`)
   },
 
   /** The user's Projects; `status` defaults to `active`, older pages via `after`. */

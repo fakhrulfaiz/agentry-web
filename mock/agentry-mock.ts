@@ -140,6 +140,25 @@ const SAVED_AGENTS: OAIAgent[] = [
   agentConfig('agent_helper', 'mock-small', 'Helper'),
 ]
 
+/** Self-learning (Phase 2): per saved agent, notes and learned skills; the first saved agent starts with one of each pending. */
+interface MockLearning { notes: Array<Record<string, unknown>>; skills: Array<Record<string, unknown>> }
+const learnings = new Map<string, MockLearning>()
+let learningCounter = 0
+const hex32 = (n: number) => n.toString(16).padStart(32, '0')
+function learningOf(agentId: string): MockLearning {
+  let l = learnings.get(agentId)
+  if (!l) {
+    const at = now()
+    const first = SAVED_AGENTS[0]?.id === agentId
+    l = {
+      notes: first ? [{ id: `note_${hex32(++learningCounter)}`, kind: 'user', content: 'You read newsletters on Friday afternoons.', status: 'pending_review', source_session_id: null, created_at: at, updated_at: at }] : [],
+      skills: first ? [{ id: `skill_${hex32(++learningCounter)}`, name: 'inbox-triage', description: 'Sort new mail into Reply, Read later and Ignore.', body: '# Inbox triage\n\n1. Search unread mail.\n2. Sort it.', status: 'pending_review', source_session_id: null, used_count: 0, created_at: at, updated_at: at }] : [],
+    }
+    learnings.set(agentId, l)
+  }
+  return l
+}
+
 // ---------- session state and frames ----------
 
 /** The session resource. Durable frames never carry approvals (they are ephemeral overlays). */
@@ -995,6 +1014,58 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       return send(res, 200, list(rows, url))
     }
     if (method === 'POST') return send(res, 200, resource(createSession(await readJson(req)), true))
+  }
+  if (b === 'learning' && parts.length === 2 && method === 'GET') return send(res, 200, { available: true })
+  if (c === 'learning' && b && SAVED_AGENTS.some((x) => x.id === b)) {
+    const l = learningOf(b)
+    const settings = { enabled: true, memory: true, auto_approve: false }
+    if (parts.length === 3 && method === 'GET') return send(res, 200, { object: 'agent.learning', agent_id: b, settings, notes: l.notes, skills: l.skills })
+    if (parts.length === 3 && method === 'DELETE') {
+      const deleted = { notes: l.notes.length, skills: l.skills.length }
+      l.notes = []
+      l.skills = []
+      return send(res, 200, { deleted })
+    }
+    if (d === 'notes') {
+      if (parts.length === 4 && method === 'POST') {
+        const body = await readJson(req)
+        const at = now()
+        const note = { id: `note_${hex32(++learningCounter)}`, kind: body.kind === 'work' ? 'work' : 'user', content: String(body.content ?? ''), status: 'active', source_session_id: null, created_at: at, updated_at: at }
+        l.notes.unshift(note)
+        return send(res, 201, note)
+      }
+      const note = l.notes.find((n) => n.id === e)
+      if (!note) throw new HttpError(404, 'not_found', 'No note found')
+      if (parts.length === 5 && method === 'PATCH') {
+        const body = await readJson(req)
+        if (typeof body.content === 'string') note.content = body.content
+        if (body.status === 'active') note.status = 'active'
+        return send(res, 200, note)
+      }
+      if (parts.length === 5 && method === 'DELETE') {
+        l.notes = l.notes.filter((n) => n !== note)
+        return send(res, 200, { id: note.id, deleted: true })
+      }
+    }
+    if (d === 'skills') {
+      const skill = l.skills.find((k) => k.id === e)
+      if (!skill) throw new HttpError(404, 'not_found', 'No skill found')
+      if (parts.length === 6 && f === 'approve' && method === 'POST') {
+        const body = await readJson(req)
+        if (typeof body.body === 'string') skill.body = body.body
+        if (typeof body.description === 'string') skill.description = body.description
+        skill.status = 'active'
+        return send(res, 200, skill)
+      }
+      if (parts.length === 6 && f === 'move-to-library' && method === 'POST') {
+        l.skills = l.skills.filter((k) => k !== skill)
+        return send(res, 200, { ...skill, scope: 'library', agent_id: null })
+      }
+      if (parts.length === 5 && method === 'DELETE') {
+        l.skills = l.skills.filter((k) => k !== skill)
+        return send(res, 200, { id: skill.id, deleted: true })
+      }
+    }
   }
   if (parts.length === 2 && method === 'GET') {
     const agent = SAVED_AGENTS.find((x) => x.id === b)

@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'app_tool' | 'sign_in' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'app_tool' | 'sign_in' | 'note' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -22,6 +22,7 @@ const SNAPSHOT = { id: 'snapshot' } as const
 const APP_TOOL = { id: 'app_tool' } as const
 const PROJECT = { id: 'project' } as const
 const SIGN_IN = { id: 'sign_in' } as const
+const NOTE = { id: 'note' } as const
 const SOURCE = { id: 'source' } as const
 const TERMINAL = { id: 'terminal' } as const
 const TURN = { id: 'turn' } as const
@@ -35,6 +36,8 @@ const SKILL_ID = /^skill_[a-f0-9]{32}$/
 const SOURCE_ID = /^lsrc_[a-f0-9]{32}$/
 /** Sandbox snapshot ids. */
 const SNAPSHOT_ID = /^snap_[a-f0-9]{32}$/
+/** Learned note ids. */
+const NOTE_ID = /^note_[a-f0-9]{32}$/
 
 /**
  * F1's allow-list, relative to the upstream `/v1` prefix (spec §5), plus the
@@ -94,6 +97,14 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'terminals', TERMINAL, 'resize'] },
   { methods: ['GET', 'POST'], segments: ['agents'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', AGENT] },
+  // Self-learning: availability, an agent's notes and learned skills (review, edit, forget).
+  { methods: ['GET'], segments: ['agents', 'learning'] },
+  { methods: ['GET', 'DELETE'], segments: ['agents', AGENT, 'learning'] },
+  { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'notes'] },
+  { methods: ['PATCH', 'DELETE'], segments: ['agents', AGENT, 'learning', 'notes', NOTE] },
+  { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'approve'] },
+  { methods: ['DELETE'], segments: ['agents', AGENT, 'learning', 'skills', SKILL] },
+  { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'move-to-library'] },
   // Saved app tools: list and delete (made by the Agentry assistant).
   { methods: ['GET'], segments: ['agents', 'app-tools'] },
   { methods: ['DELETE'], segments: ['agents', 'app-tools', APP_TOOL] },
@@ -143,6 +154,7 @@ function matches(rule: Segment, part: string): boolean {
   if (typeof rule === 'string') return rule === part
   if (!ID_SEGMENT.test(part)) return false
   if (rule.id === 'skill') return SKILL_ID.test(part)
+  if (rule.id === 'note') return NOTE_ID.test(part)
   if (rule.id === 'snapshot') return SNAPSHOT_ID.test(part)
   if (rule.id === 'source') return SOURCE_ID.test(part)
   if (rule.id === 'index') return INDEX_SEGMENT.test(part)

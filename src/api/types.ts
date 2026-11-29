@@ -189,6 +189,50 @@ export interface OAIAgent {
   browser?: boolean | null
   /** Which saved agents this one may delegate to; absent means Any with no ids. */
   delegation?: AgentDelegation | null
+  /** Per-agent learning (omitted means all off). */
+  learning?: AgentLearningSettings | null
+  /** Read-only: learned notes and skills waiting for review. */
+  learning_pending?: number
+}
+
+/** What an agent may learn from its chats (the server's `AGENTRY_SELF_LEARNING_ENABLED` only makes it available). */
+export interface AgentLearningSettings {
+  enabled: boolean
+  memory: boolean
+  auto_approve: boolean
+}
+
+/** A short fact an agent remembers: about the user, or about their work. */
+export interface AgentNote {
+  id: string
+  kind: 'user' | 'work'
+  content: string
+  status: 'pending_review' | 'active'
+  source_session_id: string | null
+  created_at: number
+  updated_at: number
+}
+
+/** A skill an agent proposed or learned from a chat. */
+export interface LearnedSkill {
+  id: string
+  name: string
+  description: string
+  body: string
+  status: 'pending_review' | 'active'
+  source_session_id: string | null
+  used_count: number
+  created_at: number
+  updated_at: number
+}
+
+/** `GET /v1/agents/{id}/learning`. */
+export interface AgentLearning {
+  object: 'agent.learning'
+  agent_id: string
+  settings: AgentLearningSettings
+  notes: AgentNote[]
+  skills: LearnedSkill[]
 }
 
 /** Body for `POST /v1/agents` (and, with every field optional, `POST /v1/agents/{id}`). */
@@ -206,6 +250,7 @@ export interface CreateAgentParams {
   browser?: boolean | null
   description?: string | null
   delegation?: AgentDelegation | null
+  learning?: AgentLearningSettings | null
 }
 export type UpdateAgentParams = Partial<CreateAgentParams>
 
@@ -707,6 +752,8 @@ export type OAISessionEvent =
   | { type: 'agent.session.subagent.item.done'; event_id: string; session_id: string; subagent_id: string; turn_id: string; item: StoredSessionItem }
   | { type: 'agent.session.job.updated'; event_id: string; session_id: string; job: OAIJob }
   | { type: 'agent.session.job.removed'; event_id: string; session_id: string; job_id: string }
+  // Live only: an agent with learning on proposed (or saved) a skill or note after a turn.
+  | { type: 'agent.session.learning.proposed'; event_id: string; session_id: string; agent_id: string; kind: 'skill' | 'note'; name?: string; preview: string; status: 'pending_review' | 'active' }
 
 /** Session-status events: each carries the full session resource. */
 export type OAISessionStatusEvent = Extract<OAISessionEvent, { session: OAIAgentSession }>
