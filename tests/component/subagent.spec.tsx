@@ -10,6 +10,19 @@ import { Message } from '@/ui/chat/Message'
 import { formatDuration, MAX_SUBAGENT_DEPTH, SubagentActions, SubagentItems } from '@/ui/chat/SubagentCard'
 import delegation from '../fixtures/live/subagent.json'
 
+const openTerminalMock = vi.hoisted(() => vi.fn())
+vi.mock('@/preview/store', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/preview/store')>()
+  const noop = () => {}
+  return {
+    ...actual,
+    usePreviewPanel: () => ({
+      state: actual.initialState(),
+      actions: { openFile: noop, pinTab: noop, closeTab: noop, showFiles: noop, closeFiles: noop, showStart: noop, toggle: noop, openTerminal: openTerminalMock, closeTerminal: noop, selectTerminal: noop, openView: noop, closeView: noop, toggleTree: noop, close: noop, setWidth: noop } as unknown as ReturnType<typeof actual.usePreviewPanel>['actions'],
+    }),
+  }
+})
+
 interface RecordedChild { subagent: OAISubagent; turns: OAITurn[]; items: StoredSessionItem[] }
 const FIXTURE = delegation as unknown as { session_id: string; items: StoredSessionItem[]; subagents: RecordedChild[] }
 const CHILD = FIXTURE.subagents[0]
@@ -25,6 +38,7 @@ function card(turns: OAITurn[] = CHILD.turns, subagent: OAISubagent = CHILD.suba
 }
 
 beforeEach(() => {
+  openTerminalMock.mockReset()
   fetchMock.mockReset()
   fetchMock.mockImplementation(async (input) =>
     String(input) === itemsUrl
@@ -53,6 +67,35 @@ describe('SubagentCard', () => {
     await user.click(prompt)
     expect(prompt).toHaveAttribute('aria-expanded', 'true')
     expect(within(screen.getByTestId('subagent-prompt')).getByText(/Your task: list the files/)).toBeVisible()
+  })
+
+  it('carries the Claude Code provider and transcript id into the view', () => {
+    const view = card(CHILD.turns, { ...CHILD.subagent, provider: 'claude-code', transcript_id: '11111111-2222-3333-4444-555555555555' })
+    expect(view.provider).toBe('claude-code')
+    expect(view.transcriptId).toBe('11111111-2222-3333-4444-555555555555')
+  })
+
+  it('offers resume in terminal on a finished Claude Code helper with a transcript id', async () => {
+    const user = userEvent.setup()
+    const id = '11111111-2222-3333-4444-555555555555'
+    render(<Message view={card(CHILD.turns, { ...CHILD.subagent, provider: 'claude-code', transcript_id: id })} answer={noAnswer} />)
+    await user.click(screen.getByRole('button', { name: 'Resume in terminal' }))
+    expect(openTerminalMock).toHaveBeenCalledWith(`claude --resume ${id}`)
+  })
+
+  it('hides resume while the helper runs, and without a Claude Code transcript id', () => {
+    const id = '11111111-2222-3333-4444-555555555555'
+    const views = [
+      card([{ ...CHILD.turns[0], status: 'in_progress', completed_at: null }], { ...CHILD.subagent, provider: 'claude-code', transcript_id: id }),
+      card(CHILD.turns, { ...CHILD.subagent, provider: 'claude-code' }),
+      card(CHILD.turns, { ...CHILD.subagent, transcript_id: id }),
+      card(CHILD.turns, { ...CHILD.subagent, provider: 'claude-code', transcript_id: 'not-a-uuid' }),
+    ]
+    for (const view of views) {
+      const { unmount } = render(<Message view={view} answer={noAnswer} />)
+      expect(screen.queryByRole('button', { name: 'Resume in terminal' })).toBeNull()
+      unmount()
+    }
   })
 
   it('offers Save as agent on a finished subagent with a prompt, as a link to the prefilled editor', () => {

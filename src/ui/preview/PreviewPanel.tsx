@@ -334,7 +334,7 @@ function StartPage({ canTerminal, fileCount }: { canTerminal: boolean; fileCount
           title="Terminal"
           description={canTerminal ? 'A shell in this chat’s sandbox' : 'Only chats that run in a sandbox have a terminal'}
           status={canTerminal && state.terminals.length > 0 ? `${String(state.terminals.length)} open` : undefined}
-          onOpen={actions.openTerminal}
+          onOpen={() => actions.openTerminal()}
           disabled={!canTerminal}
         />
         <StartRow
@@ -488,7 +488,7 @@ export function PreviewPanel({ sessionId, idle, environmentId }: { sessionId: st
             ))}
           </div>
           <div {...stylex.props(styles.stripEnd)}>
-            {onTerminal && <IconButton label="New terminal" tooltip="New terminal" variant="ghost" size="sm" icon={<Icon icon={PlusIcon} size="sm" />} onClick={actions.openTerminal} />}
+            {onTerminal && <IconButton label="New terminal" tooltip="New terminal" variant="ghost" size="sm" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => actions.openTerminal()} />}
             <IconButton label="Close panel" tooltip="Close panel" variant="ghost" size="sm" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={actions.close} />
           </div>
         </div>
@@ -508,7 +508,7 @@ export function PreviewPanel({ sessionId, idle, environmentId }: { sessionId: st
         {environmentId !== undefined && state.terminals.map((t) => (
           // Every terminal stays mounted so its shell survives switching tabs; closing the tab closes the shell.
           <div key={t.key} role="tabpanel" aria-label={t.title} {...stylex.props(styles.termPane)} style={{ display: state.active === `term:${t.key}` ? 'flex' : 'none' }}>
-            <Terminal environmentId={environmentId} variant="pane" />
+            <Terminal environmentId={environmentId} variant="pane" initialCommand={t.initialCommand} />
           </div>
         ))}
       </div>

@@ -95,6 +95,10 @@ export type MessageView =
     prompt?: string
     /** The model it ran: the subagent resource's `model`, else the call's `model` argument. */
     model?: string
+    /** External helper provider (`claude-code`), when this card is not a Host child session. */
+    provider?: string
+    /** CLI session id a completed helper can resume with `claude --resume`. */
+    transcriptId?: string
     status: string
     /** Unix seconds. */
     startedAt?: number
@@ -217,6 +221,8 @@ export function applySubagents(s: ConversationState, children: SubagentActivity[
       model: subagent.model ?? undefined,
       // An external helper (Claude Code) has no child session; its resource carries the name to show.
       name: subagent.name,
+      provider: subagent.provider,
+      transcriptId: subagent.transcript_id,
     })
   }
   return actionsLast(next)
@@ -504,7 +510,11 @@ const SUBAGENT_NAME = 'Subagent'
 function placeSubagentView(
   s: ConversationState,
   subagentId: string,
-  update: Pick<SubagentView, 'status' | 'startedAt' | 'endedAt' | 'model'> & { name?: string | undefined },
+  update: Pick<SubagentView, 'status' | 'startedAt' | 'endedAt' | 'model'> & {
+    name?: string | undefined
+    provider?: string | undefined
+    transcriptId?: string | undefined
+  },
 ): ConversationState {
   const id = `subagent:${subagentId}`
   const current = find(s.items, id)
@@ -519,6 +529,8 @@ function placeSubagentView(
   const name = update.name ?? text(args?.description) ?? delegated ?? previous?.name ?? SUBAGENT_NAME
   const prompt = text(args?.prompt) ?? text(args?.task) ?? previous?.prompt
   const model = update.model ?? previous?.model ?? text(args?.model)
+  const provider = update.provider ?? previous?.provider ?? text(args?.provider)
+  const transcriptId = update.transcriptId ?? previous?.transcriptId
   const view: SubagentView = {
     kind: 'subagent',
     id,
@@ -527,6 +539,8 @@ function placeSubagentView(
     name,
     ...(prompt === undefined ? {} : { prompt }),
     ...(model === undefined ? {} : { model }),
+    ...(provider === undefined ? {} : { provider }),
+    ...(transcriptId === undefined ? {} : { transcriptId }),
     status: update.status,
     startedAt: update.startedAt ?? (current?.kind === 'subagent' ? current.startedAt : undefined),
     endedAt: update.endedAt,

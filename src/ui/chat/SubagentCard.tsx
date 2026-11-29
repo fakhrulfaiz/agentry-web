@@ -23,7 +23,7 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ArrowTopRightOnSquareIcon, BookmarkIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { ArrowTopRightOnSquareIcon, BookmarkIcon, CommandLineIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { setPendingDraft } from '@/agents/draft'
 import { subagentDraft } from '@/agents/from-subagent'
 import * as stylex from '@stylexjs/stylex'
@@ -55,6 +55,7 @@ const LABEL: Record<string, string> = {
   cancelled: 'Cancelled',
 }
 const COLOR = { completed: 'green', failed: 'red', cancelled: 'gray' } as const
+const CLAUDE_TRANSCRIPT_ID = /^[0-9a-f-]{36}$/iu
 
 const styles = stylex.create({
   // As in ReasoningBlock: the header takes the column's width, never its content's.
@@ -196,6 +197,8 @@ export function SubagentCard({
   const [open, setOpen] = useState(false)
   const { actions: panel } = usePreviewPanel()
   const running = view.status === 'in_progress' || view.status === 'queued'
+  // A finished Claude Code helper can resume its CLI session; no token, path or config override is ever put in the command.
+  const resumeId = !running && view.provider === 'claude-code' && view.transcriptId !== undefined && CLAUDE_TRANSCRIPT_ID.test(view.transcriptId) ? view.transcriptId : undefined
   const actions = useContext(SubagentActions).get(view.subagentId) ?? []
   const waiting = actions.length > 0 && <Waiting actions={actions} answer={answer} />
   if (depth >= MAX_SUBAGENT_DEPTH) {
@@ -219,6 +222,16 @@ export function SubagentCard({
           </StackItem>
           <StackItem xstyle={styles.fixed}>
             <HStack gap={0}>
+              {resumeId !== undefined && (
+                <IconButton
+                  label="Resume in terminal"
+                  tooltip="The sandbox user may be asked to sign in"
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon={CommandLineIcon} size="sm" />}
+                  onClick={() => panel.openTerminal(`claude --resume ${resumeId}`)}
+                />
+              )}
               {!running && view.prompt && (
                 <IconButton
                   label="Save as agent"

@@ -447,6 +447,8 @@ export interface OAISubagent {
   name?: string
   /** The external provider behind the helper (`claude-code`). */
   provider?: string
+  /** CLI session id used by `claude --resume`, when an external helper started one. */
+  transcript_id?: string
 }
 
 /** The newest retained output of a background job (bounded by the route: 16 KiB in the list, 64 KiB for one job). */

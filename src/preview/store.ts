@@ -6,8 +6,8 @@ import { createElement, createContext, useCallback, useContext, useEffect, useMe
 export interface PanelState {
   open: boolean
   tabs: { path: string; pinned: boolean }[]
-  /** Terminal tabs (sandbox chats); each `key` is local to this panel. */
-  terminals: { key: string; title: string }[]
+  /** Terminal tabs (sandbox chats); each `key` is local to this panel. `initialCommand` is sent once on first open. */
+  terminals: { key: string; title: string; initialCommand?: string }[]
   termCount: number
   /** The Files tab (the workspace tree) is open in the tab strip. */
   filesOpen: boolean
@@ -48,10 +48,16 @@ export function closeTab(s: PanelState, path: string): PanelState {
 
 export const showStart = (s: PanelState): PanelState => ({ ...s, open: true, active: 'start' })
 
-export function openTerminal(s: PanelState): PanelState {
+export function openTerminal(s: PanelState, initialCommand?: string): PanelState {
   const n = s.termCount + 1
   const key = `t${String(n)}`
-  return { ...s, open: true, terminals: [...s.terminals, { key, title: `Terminal ${String(n)}` }], termCount: n, active: `term:${key}` }
+  return {
+    ...s,
+    open: true,
+    terminals: [...s.terminals, { key, title: `Terminal ${String(n)}`, ...(initialCommand === undefined ? {} : { initialCommand }) }],
+    termCount: n,
+    active: `term:${key}`,
+  }
 }
 
 export const selectTerminal = (s: PanelState, key: string): PanelState => ({ ...s, open: true, active: `term:${key}` })
@@ -94,7 +100,7 @@ export interface PanelActions {
   closeFiles(): void
   showStart(): void
   toggle(): void
-  openTerminal(): void
+  openTerminal(command?: string): void
   closeTerminal(key: string): void
   selectTerminal(key: string): void
   openView(key: string, title: string): void
@@ -121,7 +127,7 @@ export function PreviewPanelProvider({ sessionId, children }: { sessionId: strin
       closeFiles: () => setState(closeFiles),
       showStart: () => setState(showStart),
       toggle: () => setState(togglePanel),
-      openTerminal: () => setState(openTerminal),
+      openTerminal: (command) => setState((s) => openTerminal(s, command)),
       closeTerminal: (key) => setState((s) => closeTerminal(s, key)),
       selectTerminal: (key) => setState((s) => selectTerminal(s, key)),
       openView: (key, title) => setState((s) => openView(s, key, title)),
@@ -147,10 +153,11 @@ export function PreviewPanelProvider({ sessionId, children }: { sessionId: strin
 export function usePreviewPanel(): { state: PanelState; actions: PanelActions } {
   const ctx = useContext(Ctx)
   const noop = useCallback(() => {}, [])
+  const noopCommand = useCallback((_command?: string) => {}, [])
   return (
     ctx ?? {
       state: initialState(),
-      actions: { openFile: noop, pinTab: noop, closeTab: noop, showFiles: noop, closeFiles: noop, showStart: noop, toggle: noop, openTerminal: noop, closeTerminal: noop, selectTerminal: noop, openView: noop, closeView: noop, toggleTree: noop, close: noop, setWidth: noop },
+      actions: { openFile: noop, pinTab: noop, closeTab: noop, showFiles: noop, closeFiles: noop, showStart: noop, toggle: noop, openTerminal: noopCommand, closeTerminal: noop, selectTerminal: noop, openView: noop, closeView: noop, toggleTree: noop, close: noop, setWidth: noop },
     }
   )
 }
