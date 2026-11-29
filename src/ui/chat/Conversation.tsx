@@ -394,6 +394,12 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     [session?.agent.name, state.items, state.subagents, state.jobs, split.bySubagent, subagentItems, onAnswer],
   )
 
+  const running =
+    state.status === 'in_progress' || (state.status === 'requires_action' && !waitingOnSubagentsOnly(state))
+  // Every hook runs before the early return below (a hook after it crashed the page when a chat was not found).
+  // Delivered files sit after the turn whose `present` call delivered them; any whose turn is not shown go last.
+  const deliverables = useSessionDeliverables(sessionId ?? null, ready, !running)
+
   if (missing) {
     return (
       <VStack xstyle={styles.page}>
@@ -403,8 +409,6 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     )
   }
 
-  const running =
-    state.status === 'in_progress' || (state.status === 'requires_action' && !waitingOnSubagentsOnly(state))
   const streaming = state.items.some((v) => v.kind === 'assistant' && v.streaming)
   const loading = !loaded || !ready
   // A new chat's session is `idle` until the turn starts, so only a finished turn record ends its wait.
@@ -427,8 +431,6 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   // A running turn folds into one live line too, unless "Always show steps" is on.
   const entries = groupTurns(split.items, state.turnOf, state.turns, { live: !showSteps, waitingSubagents: new Set(split.bySubagent.keys()) })
   const changesAt = changesPlacement(entries, state.turnOf, state.turns)
-  // Delivered files sit after the turn whose `present` call delivered them; any whose turn is not shown go last.
-  const deliverables = useSessionDeliverables(sessionId ?? null, ready, !running)
   const placedTurns = new Set([...changesAt.values()].map((c) => c.turnId))
   const unplacedFiles = [...deliverables.byTurn].filter(([turnId]) => !placedTurns.has(turnId)).flatMap(([, files]) => files)
   // A chat with nothing in it yet has no trajectory to switch to (unknown while its history loads).
