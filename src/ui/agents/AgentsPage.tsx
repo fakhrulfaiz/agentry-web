@@ -17,8 +17,9 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ArrowDownTrayIcon, EllipsisHorizontalIcon, MagnifyingGlassIcon, PuzzlePieceIcon, UserGroupIcon, UsersIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
+import { AcademicCapIcon, ArrowDownTrayIcon, EllipsisHorizontalIcon, MagnifyingGlassIcon, PuzzlePieceIcon, UserGroupIcon, UsersIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { useSearchParams } from 'next/navigation'
@@ -158,6 +159,15 @@ export function AgentsPage() {
                         leading={<AgentAvatar avatar={avatarOf(agent)} size={view === 'list' ? 'sm' : 'md'} />}
                         trailing={
                           <HStack gap={1} vAlign="center">
+                            {(agent.learning_pending ?? 0) > 0 && (
+                              <Token
+                                label={`${String(agent.learning_pending)} to review`}
+                                size="sm"
+                                color="yellow"
+                                description={`Open ${agent.name || 'this agent'} at Learning`}
+                                onClick={() => go(`/agents?agent=${encodeURIComponent(agent.id)}#learning`)}
+                              />
+                            )}
                             <Text type="supporting" color="secondary" maxLines={1}>{agent.model}</Text>
                             <DropdownMenu
                               renderTrigger={(props) => <IconButton {...props} label={`More for ${agent.name || 'agent'}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />}
@@ -177,6 +187,9 @@ export function AgentsPage() {
                             <Fact icon={<Icon icon={PuzzlePieceIcon} size="sm" color="secondary" />}>
                               {apps.length === 0 ? 'Any app' : apps.length <= 2 ? apps.join(', ') : `${apps.slice(0, 2).join(', ')} +${apps.length - 2}`}
                             </Fact>
+                            {form.learning?.enabled && (
+                              <Fact icon={<Icon icon={AcademicCapIcon} size="sm" color="secondary" />}>Learns</Fact>
+                            )}
                             {form.subagents && (
                               <Fact icon={<Icon icon={UsersIcon} size="sm" color="secondary" />}>Subagents</Fact>
                             )}

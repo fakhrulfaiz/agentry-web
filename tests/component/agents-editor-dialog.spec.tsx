@@ -40,6 +40,15 @@ describe('AgentsPage editor', () => {
     expect(await screen.findByText('Keeps your inbox tidy')).toBeInTheDocument()
   })
 
+  it('shows the Learns mark and the to-review token, which opens the editor at Learning', async () => {
+    apiMock.listAgents.mockResolvedValueOnce({ data: [{ id: 'agent_1', name: 'Mailer', model: 'm1', instructions: 'Sort mail', description: 'Keeps your inbox tidy', learning: { enabled: true, memory: false, auto_approve: false }, learning_pending: 2 }] } as never)
+    const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => {})
+    render(<AgentsPage />)
+    expect(await screen.findByText('Learns')).toBeInTheDocument()
+    await userEvent.click(screen.getByText('2 to review'))
+    expect(push).toHaveBeenCalledWith(null, '', '/agents?agent=agent_1#learning')
+  })
+
   it('opens the editor dialog over the list for ?agent=', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: [] })))
     nav.params = new URLSearchParams('agent=agent_1')
