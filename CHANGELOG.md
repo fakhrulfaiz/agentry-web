@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-29: App tools sit right after the Connected apps on Plugins → Connectors (they were below the whole directory, under Show more, where the Ask Agentry button covered the last row), with the same heading size as the other sections.
 - 2026-11-29: Plugins > Connectors lists your saved app tools (the ones Agentry makes for apps you use often) under the apps, each with the app logo, its name, what it runs and its inputs, and a Delete button that asks first.
 - 2026-11-29: The composer's Helpers control is one pill (icon, "2 running" or "1 needs you", and the dot side by side) instead of a dot and number drawn over the icon; idle it is just the icon. The Connect prompt is one card: app logo, "Connect <App>" with a one-line hint, and a Connect button at the end (the Settings fallback uses the same card).
 - 2026-11-29: A delegated saved agent's card and Flow node use its name ("Echo helper", from `delegate_to_agent`'s `agent`, without the "(Yours)" qualifier) and its `task` as the prompt, instead of "Subagent"; a finished helper reads Done rather than Closed.

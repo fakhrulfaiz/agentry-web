@@ -17,7 +17,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { checkedLabel, useConnectionStatus, type ConnectionStatus } from "@/connectors/status";
 import {
   categoryLabel,
@@ -143,7 +143,10 @@ export function ConnectorDirectory({
   featured,
   failed,
   initialStatus,
+  afterConnected,
 }: {
+  /** Shown right after the Connected apps (the saved app tools), above the browse list. */
+  afterConnected?: ReactNode;
   entries: CatalogEntry[];
   featured: CatalogEntry[];
   failed: boolean;
@@ -265,6 +268,8 @@ export function ConnectorDirectory({
           />
         </VStack>
       )}
+
+      {!filtering && afterConnected}
 
       {!filtering && featuredToConnect.length > 0 && (
         <VStack gap={3} as="section" aria-labelledby="connectors-featured">

@@ -57,7 +57,7 @@ export function AppTools() {
   if (tools === null || failed) return null
   return (
     <VStack gap={2}>
-      <Heading level={2}>App tools</Heading>
+      <Heading level={2} type="display-3">App tools</Heading>
       {tools.length === 0 ? (
         <Text type="supporting">No app tools yet. Ask Agentry to save one for an app you use often.</Text>
       ) : (

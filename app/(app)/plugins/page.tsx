@@ -50,7 +50,6 @@ export default async function Plugins({ searchParams }: { searchParams: Promise<
       </Text>
       <ConnectorsForm configured={status?.configured === true} last4={status?.last4 ?? null} disabled={disabled} />
       {directory}
-      <AppTools />
     </VStack>
   )
   const skills = <SkillsTab />
@@ -85,5 +84,5 @@ function knownStatus(owner: string, stamp: string, authorization: string): Conne
 
 async function loadDirectory(initialStatus: ConnectionStatus | undefined) {
   const catalog = await getCatalog()
-  return <ConnectorDirectory entries={catalog.entries} featured={catalog.featured} failed={catalog.failed} initialStatus={initialStatus} />
+  return <ConnectorDirectory entries={catalog.entries} featured={catalog.featured} failed={catalog.failed} initialStatus={initialStatus} afterConnected={<AppTools />} />
 }
