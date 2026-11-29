@@ -36,6 +36,7 @@ import type {
   SandboxTemplate,
   CreateSessionParams,
   OAIProject,
+  AppToolList,
   CreateProjectParams,
   UpdateProjectParams,
   OAIAgentSession,
@@ -695,6 +696,15 @@ export const api = {
 
   unarchiveProject(id: string): Promise<OAIProject> {
     return request('POST', `${AGENTRY}/agents/projects/${seg(id)}/unarchive`, {})
+  },
+
+  /** The user's saved app tools, newest first. */
+  listAppTools(): Promise<AppToolList> {
+    return request('GET', `${AGENTRY}/agents/app-tools`)
+  },
+
+  deleteAppTool(id: string): Promise<{ id: string; object: 'app_tool.deleted'; deleted: true }> {
+    return request('DELETE', `${AGENTRY}/agents/app-tools/${seg(id)}`)
   },
 
   deleteProject(id: string): Promise<{ id: string; object: 'project.deleted'; deleted: true }> {

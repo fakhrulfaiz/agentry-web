@@ -971,3 +971,23 @@ export interface SandboxRuntimes {
   platform?: string
   python_packages?: Record<string, string>
 }
+
+/** A saved app wrapper tool (made by the Agentry assistant). */
+export interface AppToolEntry {
+  id: string
+  name: string
+  app: string
+  /** The Composio action it runs. */
+  slug: string
+  description: string
+  /** Input names. */
+  inputs: string[]
+  /** It writes on the user's behalf, so every run asks first. */
+  write: boolean
+  created_at: number
+}
+
+export interface AppToolList {
+  object: 'list'
+  data: AppToolEntry[]
+}

@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-29: Plugins > Connectors lists your saved app tools (the ones Agentry makes for apps you use often) under the apps, each with the app logo, its name, what it runs and its inputs, and a Delete button that asks first.
 - 2026-11-29: The composer's Helpers control is one pill (icon, "2 running" or "1 needs you", and the dot side by side) instead of a dot and number drawn over the icon; idle it is just the icon. The Connect prompt is one card: app logo, "Connect <App>" with a one-line hint, and a Connect button at the end (the Settings fallback uses the same card).
 - 2026-11-29: A delegated saved agent's card and Flow node use its name ("Echo helper", from `delegate_to_agent`'s `agent`, without the "(Yours)" qualifier) and its `task` as the prompt, instead of "Subagent"; a finished helper reads Done rather than Closed.
 - 2026-11-29: Helpers flow. The Tasks tab has a Flow / List toggle (choice remembered): Flow draws the chat's agent on the left joined to a card per helper (status dot, name, model, time, tokens; click opens its work; a helper that needs you also has a Review button), stacking vertically in a narrow panel. A Helpers button in the open chat's composer (shown once there is a helper) opens it, with a green pulsing dot and the running count while helpers run, amber when one needs you. A helper that needs you is never folded into "Worked for…". New `src/ui/shared/FlowGraph.tsx`, `src/ui/icons/WorkflowIcon.tsx`.

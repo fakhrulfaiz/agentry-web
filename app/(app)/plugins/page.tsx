@@ -13,6 +13,7 @@ import { PluginsPage } from '@/ui/plugins/PluginsPage'
 import { SkillsTab } from '@/ui/plugins/SkillsTab'
 import { pluginsTabOf } from '@/ui/plugins/tab'
 import { ConnectorDirectory } from '@/ui/settings/ConnectorDirectory'
+import { AppTools } from '@/ui/settings/AppTools'
 import { ConnectorsForm } from '@/ui/settings/ConnectorsForm'
 import { TopBar } from '@/ui/shell/TopBar'
 
@@ -49,6 +50,7 @@ export default async function Plugins({ searchParams }: { searchParams: Promise<
       </Text>
       <ConnectorsForm configured={status?.configured === true} last4={status?.last4 ?? null} disabled={disabled} />
       {directory}
+      <AppTools />
     </VStack>
   )
   const skills = <SkillsTab />
