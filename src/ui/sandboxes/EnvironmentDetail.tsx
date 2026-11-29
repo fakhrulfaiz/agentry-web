@@ -6,9 +6,7 @@
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { FileInput } from '@astryxdesign/core/FileInput'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -29,6 +27,7 @@ import { ArrowDownTrayIcon, ArrowUpTrayIcon, ChatBubbleLeftEllipsisIcon, EyeIcon
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
+import { FormDialog } from '@/ui/shared/FormDialog'
 import type { EnvironmentFile, SandboxEnvironment, SandboxPlace, SandboxTemplate } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { Terminal } from '@/ui/terminal/Terminal'
@@ -43,6 +42,7 @@ import { SnapshotsPanel } from './SnapshotsPanel'
 import { ago, cardName, statusLine, templateFacts, unavailablePlace } from './overview'
 import { useEnvironmentChats } from './use-environment-chats'
 import { canChatIn, formatBytes, gpuLabel, providerTitle, setupProgressText, shortDate, shortId, toBase64 } from './format'
+import { Entrance } from '@/ui/shared/Entrance'
 
 const COLUMN_WIDTH = 1100
 const WORKSPACE = '/workspace/'
@@ -411,7 +411,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
               ) : <Skeleton width={280} height={36} />}
               {line && (
                 <HStack gap={2} vAlign="center">
-                  <StatusDot variant={line.variant} label={line.text} />
+                  <StatusDot variant={line.variant} isPulsing={line.variant === 'success'} label={line.text} />
                   <Text weight="medium" color={line.variant === 'neutral' ? 'secondary' : 'primary'}>{line.text}</Text>
                 </HStack>
               )}
@@ -455,30 +455,31 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
                   ))}
                 </TabList>
                 <div role="tabpanel" id="environment-panel" aria-label={tabs.find((t) => t.value === tab)?.label}>
-                  {tab === 'terminal' && env?.provider === 'sandbox' ? terminalPanel : tab === 'snapshots' && env?.provider === 'sandbox' ? snapshotsPanel : tab === 'chats' ? chatsPanel : filesPanel}
+                  <Entrance key={tab}>
+                    {tab === 'terminal' && env?.provider === 'sandbox' ? terminalPanel : tab === 'snapshots' && env?.provider === 'sandbox' ? snapshotsPanel : tab === 'chats' ? chatsPanel : filesPanel}
+                  </Entrance>
                 </div>
               </VStack>
             )}
           </div>
         </div>
       </VStack>
-      <Dialog isOpen={confirmReset} onOpenChange={(open: boolean) => { setConfirmReset(open); if (!open) setKeepWorkspace(true) }} purpose="form" width={440}>
-        <DialogHeader title="Reset this sandbox?" onOpenChange={(open: boolean) => { setConfirmReset(open); if (!open) setKeepWorkspace(true) }} />
-        <VStack gap={3} padding={4}>
-          <Text>
-            {!canKeep
-              ? 'Reset deletes all files in this sandbox.'
-              : keepWorkspace
-              ? 'The sandbox is rebuilt from its template: installed software and anything outside the workspace are lost. Workspace files are kept.'
-              : 'The sandbox is rebuilt from its template and every workspace file is deleted.'}
-          </Text>
-          {canKeep && <Switch label="Keep workspace files" value={keepWorkspace} onChange={setKeepWorkspace} />}
-          <HStack gap={2} hAlign="end">
-            <Button label="Cancel" onClick={() => setConfirmReset(false)} />
-            <Button label={keeping ? 'Reset, keep files' : 'Reset and delete files'} variant="destructive" isLoading={acting === 'reset'} onClick={() => void act('reset')} />
-          </HStack>
-        </VStack>
-      </Dialog>
+      <FormDialog
+        isOpen={confirmReset}
+        onClose={() => { setConfirmReset(false); setKeepWorkspace(true) }}
+        width={440}
+        title="Reset this sandbox?"
+        action={{ label: keeping ? 'Reset, keep files' : 'Reset and delete files', variant: 'destructive', isLoading: acting === 'reset', onClick: () => void act('reset') }}
+      >
+        <Text>
+          {!canKeep
+            ? 'Reset deletes all files in this sandbox.'
+            : keepWorkspace
+            ? 'The sandbox is rebuilt from its template: installed software and anything outside the workspace are lost. Workspace files are kept.'
+            : 'The sandbox is rebuilt from its template and every workspace file is deleted.'}
+        </Text>
+        {canKeep && <Switch label="Keep workspace files" value={keepWorkspace} onChange={setKeepWorkspace} />}
+      </FormDialog>
       <RenameEnvironmentDialog environment={renaming ? env : null} onClose={() => setRenaming(false)} onRenamed={setEnv} />
       <DeleteEnvironmentDialog
         environmentId={environmentId}

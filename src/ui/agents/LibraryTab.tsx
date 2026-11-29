@@ -26,6 +26,7 @@ import { BUILTIN_SOURCE, libraryDraft, mergeLibrary, type LibraryItem, type List
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid } from '@/ui/cards/EntityCard'
 import { useCachedState } from '@/ui/page-cache'
+import type { ViewMode } from '@/ui/shared/ViewToggle'
 import { LibraryCard } from './LibraryCard'
 import { LibraryPreview } from './LibraryPreview'
 import { LibrarySourcesDialog, type SourceState } from './LibrarySourcesDialog'
@@ -41,7 +42,8 @@ interface LoadedSource {
 
 const messageOf = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback)
 
-export function LibraryTab({ agents, onDraft }: {
+export function LibraryTab({ agents, onDraft, view = 'grid' }: {
+  view?: ViewMode
   /** The user's agents, to mark added items and avoid name collisions. */
   agents: readonly OAIAgent[]
   /** An item was added: open the editor with this draft. */
@@ -189,13 +191,14 @@ export function LibraryTab({ agents, onDraft }: {
       {shown.length === 0 ? (
         <Text type="supporting" color="secondary" role="status">{loading ? 'Reading your sources…' : 'No agents match your search.'}</Text>
       ) : (
-        <CardGrid label="Library agents">
+        <CardGrid label="Library agents" layout={view === 'list' ? 'compact' : 'grid'}>
           {shown.map((item) => (
             <LibraryCard
               key={item.ref}
               item={item}
               draft={item.url ? drafts.get(item.ref)?.draft : item.draft}
               isAdding={adding === item.ref}
+              isCompact={view === 'list'}
               onPreview={() => open(item)}
               onAdd={() => void add(item)}
               onDownload={() => void save(item)}

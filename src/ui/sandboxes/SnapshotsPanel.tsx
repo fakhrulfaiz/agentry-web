@@ -9,7 +9,6 @@ import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { FileInput } from '@astryxdesign/core/FileInput'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -27,6 +26,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { ArrowDownTrayIcon, ArrowUpTrayIcon, CameraIcon } from '@heroicons/react/24/outline'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
+import { FormDialog } from '@/ui/shared/FormDialog'
 import type { EnvironmentSnapshot, SandboxEnvironment, SnapshotLevel } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { formatBytes } from './format'
@@ -78,29 +78,20 @@ function SaveDialog({ environmentId, levels, isOpen, onClose, onSaved }: {
   }
 
   return (
-    <Dialog isOpen={isOpen} onOpenChange={(open: boolean) => !open && onClose()} purpose="form" width={480}>
-      <DialogHeader title="Save snapshot" onOpenChange={(open: boolean) => !open && onClose()} />
-      <form onSubmit={(e) => void save(e)}>
-        <VStack gap={4} padding={4}>
-          {offered.length === 0 ? (
-            <Banner status="info" title="Snapshots are not set up on this service." />
-          ) : (
-            <>
-              <TextInput label="Name" isOptional placeholder="Before the refactor" value={name} onChange={(v) => { setName(v); setError(null) }} hasAutoFocus />
-              <RadioList label="What to keep" value={level} onChange={(v) => setLevel(v as SnapshotLevel)}>
-                {offered.map((l) => <RadioListItem key={l} value={l} label={levelChoice[l].label} description={levelChoice[l].description} />)}
-              </RadioList>
-              {level !== 'workspace' && <CheckboxInput label="Stop the sandbox while saving" value={stopFirst} onChange={setStopFirst} />}
-            </>
-          )}
-          {error !== null && <Banner status="error" title={error} />}
-          <HStack gap={2} hAlign="end">
-            <Button label="Cancel" variant="ghost" onClick={onClose} />
-            <Button label="Save snapshot" variant="primary" type="submit" isLoading={saving} isDisabled={offered.length === 0} />
-          </HStack>
-        </VStack>
-      </form>
-    </Dialog>
+    <FormDialog isOpen={isOpen} onClose={onClose} title="Save snapshot" onSubmit={(e) => void save(e)} action={{ label: 'Save snapshot', isLoading: saving, isDisabled: offered.length === 0 }}>
+      {offered.length === 0 ? (
+        <Banner status="info" title="Snapshots are not set up on this service." />
+      ) : (
+        <>
+          <TextInput label="Name" isOptional placeholder="Before the refactor" value={name} onChange={(v) => { setName(v); setError(null) }} hasAutoFocus />
+          <RadioList label="What to keep" value={level} onChange={(v) => setLevel(v as SnapshotLevel)}>
+            {offered.map((l) => <RadioListItem key={l} value={l} label={levelChoice[l].label} description={levelChoice[l].description} />)}
+          </RadioList>
+          {level !== 'workspace' && <CheckboxInput label="Stop the sandbox while saving" value={stopFirst} onChange={setStopFirst} />}
+        </>
+      )}
+      {error !== null && <Banner status="error" title={error} />}
+    </FormDialog>
   )
 }
 
@@ -134,21 +125,12 @@ function UploadDialog({ isOpen, onClose, onUploaded }: { isOpen: boolean; onClos
   }
 
   return (
-    <Dialog isOpen={isOpen} onOpenChange={(open: boolean) => !open && !busy && onClose()} purpose="form" width={460}>
-      <DialogHeader title="Upload snapshot" subtitle="A .tar.gz of workspace files, such as one you downloaded." onOpenChange={(open: boolean) => !open && !busy && onClose()} />
-      <form onSubmit={(e) => void upload(e)}>
-        <VStack gap={4} padding={4}>
-          <FileInput label="Archive" accept=".tar.gz,.tgz,.tar,application/gzip,application/x-tar" value={file} onChange={(v) => { setFile(Array.isArray(v) ? (v[0] ?? null) : v); setError(null) }} isDisabled={busy} />
-          <TextInput label="Name" isOptional placeholder="Before the refactor" value={name} onChange={(v) => { setName(v); setError(null) }} isDisabled={busy} />
-          {busy && <ProgressBar label="Uploading" value={Math.round(progress * 100)} />}
-          {error !== null && <Banner status="error" title={error} />}
-          <HStack gap={2} hAlign="end">
-            <Button label="Cancel" variant="ghost" onClick={onClose} isDisabled={busy} />
-            <Button label="Upload" variant="primary" type="submit" isLoading={busy} isDisabled={!file} />
-          </HStack>
-        </VStack>
-      </form>
-    </Dialog>
+    <FormDialog isOpen={isOpen} onClose={onClose} isBusy={busy} width={460} title="Upload snapshot" subtitle="A .tar.gz of workspace files, such as one you downloaded." onSubmit={(e) => void upload(e)} action={{ label: 'Upload', isLoading: busy, isDisabled: !file }}>
+      <FileInput label="Archive" accept=".tar.gz,.tgz,.tar,application/gzip,application/x-tar" value={file} onChange={(v) => { setFile(Array.isArray(v) ? (v[0] ?? null) : v); setError(null) }} isDisabled={busy} />
+      <TextInput label="Name" isOptional placeholder="Before the refactor" value={name} onChange={(v) => { setName(v); setError(null) }} isDisabled={busy} />
+      {busy && <ProgressBar label="Uploading" value={Math.round(progress * 100)} />}
+      {error !== null && <Banner status="error" title={error} />}
+    </FormDialog>
   )
 }
 
@@ -177,19 +159,10 @@ export function NewFromDialog({ snapshot, onClose, onCreated }: { snapshot: Envi
   }
 
   return (
-    <Dialog isOpen={snapshot !== null} onOpenChange={(open: boolean) => !open && onClose()} purpose="form" width={440}>
-      <DialogHeader title="New sandbox from snapshot" subtitle={snapshot ? `Starting from ${snapshot.name}` : undefined} onOpenChange={(open: boolean) => !open && onClose()} />
-      <form onSubmit={(e) => void create(e)}>
-        <VStack gap={4} padding={4}>
-          <TextInput label="Name" isOptional placeholder="Data analysis" value={name} onChange={setName} hasAutoFocus />
-          {error !== null && <Banner status="error" title={error} />}
-          <HStack gap={2} hAlign="end">
-            <Button label="Cancel" variant="ghost" onClick={onClose} />
-            <Button label="Create sandbox" variant="primary" type="submit" isLoading={creating} />
-          </HStack>
-        </VStack>
-      </form>
-    </Dialog>
+    <FormDialog isOpen={snapshot !== null} onClose={onClose} width={440} title="New sandbox from snapshot" subtitle={snapshot ? `Starting from ${snapshot.name}` : undefined} onSubmit={(e) => void create(e)} action={{ label: 'Create sandbox', isLoading: creating }}>
+      <TextInput label="Name" isOptional placeholder="Data analysis" value={name} onChange={setName} hasAutoFocus />
+      {error !== null && <Banner status="error" title={error} />}
+    </FormDialog>
   )
 }
 

@@ -10,6 +10,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
+import { Spinner } from '@astryxdesign/core/Spinner'
 import { VStack } from '@astryxdesign/core/VStack'
 import { SparklesIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
@@ -271,6 +272,8 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
   const streaming = state.items.some((v) => v.kind === 'assistant' && v.streaming)
   // Waiting on the user (an approval or a question card) is not "thinking": only a turn at work shows it.
   const waiting = !loaded || !ready || state.status === 'in_progress'
+  // Opening a saved chat with nothing to show yet: a centred loader instead of a lone row at the bottom.
+  const opening = (!loaded || !ready) && !firstSend && state.items.length === 0
 
   return (
     <PanelConversationContext.Provider value={panelData}>
@@ -281,6 +284,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
           xstyle={styles.chat}
           density="balanced"
           scrollButton={<StreamScrollButton />}
+          emptyState={opening ? <Spinner size="lg" shade="subtle" label="Loading conversation…" aria-label="Loading conversation" /> : undefined}
           composer={
             <Composer
               autoFocus
@@ -301,7 +305,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
             />
           }
         >
-          <SubagentItems.Provider value={subagentItems}>
+          {!opening && <SubagentItems.Provider value={subagentItems}>
             <SubagentActions.Provider value={split.bySubagent}>
               <ChatMessageList isStreaming={streaming}>
                 {groupTurns(split.items, state.turnOf, state.turns, { live: true, waitingSubagents: new Set(split.bySubagent.keys()) }).map((entry) => {
@@ -328,7 +332,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
                 {waiting && <Thinking label={waitingLabel(!loaded || !ready, state.status, firstSend, ready)} />}
               </ChatMessageList>
             </SubagentActions.Provider>
-          </SubagentItems.Provider>
+          </SubagentItems.Provider>}
         </ChatLayout>
         <ConnectionPill connection={connection} />
       </VStack>

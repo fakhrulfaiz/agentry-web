@@ -15,7 +15,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ArrowDownTrayIcon, ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, ArrowTopRightOnSquareIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { AgentDraft } from '@/api/types'
 import type { ListedItem } from '@/agents/library/library'
 import { Markdown } from '@/ui/chat/Markdown'
@@ -58,6 +58,7 @@ export function LibraryPreview({ item, draft, error, onClose, onAdd, onDownload,
             )}
             <IconButton label="Download .md" tooltip="Download .md" variant="ghost" size="sm" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => onDownload(item)} />
             <Button label={item.added ? 'Add again' : 'Add'} variant="primary" size="sm" isLoading={isAdding} onClick={() => onAdd(item)} />
+            <IconButton label="Close" variant="ghost" size="sm" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={onClose} />
           </HStack>
           <Text color="secondary">{item.description}</Text>
           <HStack gap={4} wrap="wrap"><LibraryFacts item={item} draft={draft} /></HStack>

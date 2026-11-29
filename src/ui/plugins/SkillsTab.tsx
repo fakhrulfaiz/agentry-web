@@ -9,6 +9,9 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { PencilIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
@@ -162,9 +165,9 @@ export function SkillsTab() {
                         {s.used_by.length > 0 && <Text type="supporting" color="secondary">Used by {plural(s.used_by.length, 'agent')}</Text>}
                         <StackItem size="fill" />
                         {s.status === 'pending_review' && <Button label="Review" size="sm" variant="secondary" onClick={() => void openReview(s)} />}
-                        {(s.source === 'editor' || s.source === 'chat') && <Button label="Edit" size="sm" variant="ghost" onClick={() => void startEdit(s)} />}
+                        {(s.source === 'editor' || s.source === 'chat') && <IconButton label="Edit" tooltip="Edit" size="sm" variant="ghost" icon={<Icon icon={PencilIcon} size="sm" />} onClick={() => void startEdit(s)} />}
                         {s.source === 'github' && <Button label="Check for update" size="sm" variant="ghost" onClick={() => checkUpdate(s)} isDisabled={busy} />}
-                        <Button label="Delete" aria-label={`Delete ${s.name}`} size="sm" variant="ghost" onClick={() => setDeleting(s)} />
+                        <IconButton label={`Delete ${s.name}`} tooltip="Delete" size="sm" variant="ghost" icon={<Icon icon={TrashIcon} size="sm" />} onClick={() => setDeleting(s)} />
                       </HStack>
                     }
                   >

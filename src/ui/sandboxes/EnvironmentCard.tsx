@@ -69,7 +69,7 @@ export function EnvironmentCard({ env, template, places, chats, busy, onRename, 
     >
       <VStack gap={2}>
         <HStack gap={2} vAlign="center">
-          {busy || line.busy ? <Spinner size="sm" /> : <StatusDot variant={line.variant} label={down ? 'Place unavailable' : line.variant === 'success' ? 'Running' : line.variant === 'error' ? 'Failed' : 'Not running'} />}
+          {busy || line.busy ? <Spinner size="sm" /> : <StatusDot variant={line.variant} isPulsing={line.variant === 'success'} label={down ? 'Place unavailable' : line.variant === 'success' ? 'Running' : line.variant === 'error' ? 'Failed' : 'Not running'} />}
           <Text type="supporting" weight={live || line.busy || line.variant === 'error' ? 'medium' : 'normal'} color={live || line.busy ? 'primary' : 'secondary'} maxLines={2}>{line.text}</Text>
         </HStack>
         <Text type="supporting" color="secondary" maxLines={1}>{origin}</Text>
@@ -94,7 +94,7 @@ export function Section({ title, count, children }: { title: string; count: numb
         <Text type="label" weight="medium">{title}</Text>
         <Text type="supporting" color="secondary">{count}</Text>
       </HStack>
-      <CardGrid label={title}>{children}</CardGrid>
+      <CardGrid label={title} layout="rows">{children}</CardGrid>
     </VStack>
   )
 }

@@ -6,17 +6,17 @@
  * chosen; built-in Agentry is always available when delegation is on.
  */
 import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList'
-import { HStack } from '@astryxdesign/core/HStack'
 import { List, ListItem } from '@astryxdesign/core/List'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { VStack } from '@astryxdesign/core/VStack'
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { useEffect, useMemo, useState } from 'react'
 import type { AgentDelegation, AgentDelegationMode } from '@/api/types'
 import { loadDelegateCatalog, type DelegateEntry } from '@/agents/delegation'
+import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
 const MODES: { mode: AgentDelegationMode; label: string }[] = [
   { mode: 'any', label: 'Any' },
@@ -54,14 +54,18 @@ export function DelegationSection({ value, onChange, selfId }: {
   const libraryRows = shown.filter((entry) => entry.kind === 'library')
 
   return (
-    <VStack gap={2}>
-      <Text weight="medium">Can delegate to</Text>
-      <Text type="supporting" color="secondary">Any saved agent can help, choose a shortlist, or turn delegation off. Built-in Agentry is always available when delegation is on.</Text>
-      <HStack gap={1} wrap="wrap" role="group" aria-label="Can delegate to">
-        {MODES.map(({ mode, label }) => (
-          <ToggleButton key={mode} label={label} size="sm" isPressed={value.mode === mode} onPressedChange={() => setMode(mode)} />
-        ))}
-      </HStack>
+    <VStack gap={3}>
+      <SettingList>
+        <SettingRow
+          title="Can delegate to"
+          description="Any saved agent can help, choose a shortlist, or turn delegation off. Built-in Agentry is always available when delegation is on."
+          control={
+            <SegmentedControl label="Can delegate to" size="sm" value={value.mode} onChange={(mode) => setMode(mode as AgentDelegationMode)}>
+              {MODES.map(({ mode, label }) => <SegmentedControlItem key={mode} value={mode} label={label} />)}
+            </SegmentedControl>
+          }
+        />
+      </SettingList>
       {value.mode === 'choose' && (
         entries === null ? (
           <Skeleton height={120} />

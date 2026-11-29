@@ -1,0 +1,40 @@
+'use client'
+
+/**
+ * The side menu of an editor dialog (astryx's settings-dialog layout): one row per section with a short
+ * note, the current one marked. Shown on wide screens; narrow ones use tabs.
+ */
+import { List, ListItem } from '@astryxdesign/core/List'
+import { Text } from '@astryxdesign/core/Text'
+import { VStack } from '@astryxdesign/core/VStack'
+
+/** From this width the editor dialogs show their sections in a side menu. */
+export const SECTION_NAV_QUERY = '(min-width: 900px)'
+
+export function SectionNav<T extends string>({
+  label,
+  sections,
+  value,
+  onChange,
+}: {
+  label: string
+  sections: readonly { value: T; label: string; note?: string }[]
+  value: T
+  onChange(value: T): void
+}) {
+  return (
+    <VStack role="navigation" aria-label={label} padding={2}>
+      <List density="balanced">
+        {sections.map((s) => (
+          <ListItem
+            key={s.value}
+            label={s.label}
+            isSelected={s.value === value}
+            onClick={() => onChange(s.value)}
+            endContent={s.note ? <Text type="supporting" color="secondary">{s.note}</Text> : undefined}
+          />
+        ))}
+      </List>
+    </VStack>
+  )
+}

@@ -51,6 +51,7 @@ import { CardGrid, EntityCard, Fact } from "@/ui/cards/EntityCard";
 import { DeleteScheduleDialog } from "@/ui/scheduled/ScheduleDialogs";
 import { SESSIONS_CHANGED } from "@/ui/shell/session-actions";
 import { useCachedState } from "@/ui/page-cache";
+import { Entrance } from '@/ui/shared/Entrance'
 
 type View = "yours" | "templates";
 
@@ -256,7 +257,7 @@ export function ScheduledPage() {
         {rows.length === 0 ? (
           <Text type="supporting">No tasks match “{query.trim()}”.</Text>
         ) : (
-          <CardGrid label="Scheduled tasks">
+          <CardGrid label="Scheduled tasks" layout="rows">
             {rows.map((task) => (
               <EntityCard
                 key={task.id}
@@ -402,11 +403,13 @@ export function ScheduledPage() {
             />
           </VStack>
         )}
-        {view === "templates" ? (
-          <TemplateGrid onPick={pickTemplate} />
-        ) : (
-          content
-        )}
+        <Entrance key={view}>
+          {view === "templates" ? (
+            <TemplateGrid onPick={pickTemplate} />
+          ) : (
+            content
+          )}
+        </Entrance>
         <DeleteScheduleDialog
           schedule={deleting}
           onClose={() => setDeleting(null)}

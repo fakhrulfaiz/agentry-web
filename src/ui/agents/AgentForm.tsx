@@ -25,9 +25,9 @@ import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CheckCircleIcon, ExclamationCircleIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -44,6 +44,9 @@ import { AvatarPicker } from './AvatarPicker'
 import { DelegationSection } from './DelegationSection'
 import { SkillsSection } from './SkillsSection'
 import { ToolsPicker } from './ToolsPicker'
+import { Entrance } from '@/ui/shared/Entrance'
+import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { SECTION_NAV_QUERY, SectionNav } from '@/ui/shared/SectionNav'
 
 const EFFORTS: { value: EffortChoice; label: string }[] = [
   { value: 'auto', label: 'Auto' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' },
@@ -103,6 +106,10 @@ const ui = stylex.create({
     minBlockSize: 0,
     backgroundColor: 'var(--color-background-muted)',
   },
+  // Wide screens: the section menu, then the chosen section.
+  split: { flexGrow: 1, minBlockSize: 0, display: 'grid', gridTemplateColumns: '220px minmax(0, 1fr)', gridTemplateRows: 'minmax(0, 1fr)' },
+  menu: { overflowY: 'auto', borderStyle: 'solid', borderColor: 'var(--color-border)', borderWidth: 0, borderInlineEndWidth: 1 },
+  basics: { display: 'flex', flexDirection: 'column', gap: 20, padding: 24, inlineSize: '100%', maxInlineSize: 820, boxSizing: 'border-box', overflowY: 'auto', minBlockSize: 0 },
   tabs: { paddingInline: 24, paddingBlockStart: 8, flexShrink: 0 },
   panel: { padding: 24, flexGrow: 1, minBlockSize: 0, overflowY: { default: 'visible', [WIDE]: 'auto' } },
   footer: {
@@ -172,7 +179,10 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const [tools, setTools] = useState<HostToolInfo[]>([])
   const [apps, setApps] = useState<string[] | null>(null)
   const [models, setModels] = useState<string[]>([])
-  const [section, setSection] = useState<Section>('tools')
+  const isWide = useMediaQuery(SECTION_NAV_QUERY)
+  // Wide screens add a Basics section; narrow ones always show those fields above the tabs.
+  const [section, setSection] = useState<Section | 'basics'>('basics')
+  const capability: Section = section === 'basics' ? 'tools' : section
   const [error, setError] = useState<string | null>(null)
   const [missing, setMissing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -220,13 +230,17 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
 
   async function save() {
     if (!form) return
-    if (!form.name.trim()) return setError('Give the agent a name.')
+    const fail = (where: Section | 'basics', message: string) => {
+      setSection(where)
+      setError(message)
+    }
+    if (!form.name.trim()) return fail('basics', 'Give the agent a name.')
     const descriptionProblem = descriptionError(form.description)
-    if (descriptionProblem) return setError(descriptionProblem)
-    if (!form.model) return setError('Choose a model.')
-    if (!form.allTools && form.tools.length === 0) return setError('Choose at least one tool, or allow every tool.')
+    if (descriptionProblem) return fail('basics', descriptionProblem)
+    if (!form.model) return fail('basics', 'Choose a model.')
+    if (!form.allTools && form.tools.length === 0) return fail('tools', 'Choose at least one tool, or allow every tool.')
     const delegationProblem = delegationError(form.delegation)
-    if (delegationProblem) return setError(delegationProblem)
+    if (delegationProblem) return fail('subagents', delegationProblem)
     setSaving(true)
     setError(null)
     try {
@@ -274,6 +288,114 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const hue = form ? HUES[form.color] : undefined
   const checks = form ? readiness(form) : []
 
+  const missingBasics = readiness(form ?? emptyForm('')).filter((c) => !c.ok && ['Name', 'Description', 'Model'].includes(c.label)).length
+  const basicsNote = missingBasics > 0 ? `${String(missingBasics)} needed` : ''
+  const profileFields = form && (
+    <>
+      {draftInfo && (draftInfo.notes.length > 0 || draftInfo.sourceUrl) && (
+        <Banner
+          status="info"
+          title="Review this draft before you save it."
+          isDismissable
+          dismissLabel="Hide"
+          description={
+            <VStack gap={1}>
+              {draftInfo.notes.map((note) => <Text key={note} type="supporting">{note}</Text>)}
+              {draftInfo.sourceUrl && (
+                <>
+                  <Link href={draftInfo.sourceUrl} target="_blank" rel="noopener noreferrer">{draftInfo.sourceUrl}</Link>
+                  <Text type="supporting">Check the source&apos;s license before you share this agent.</Text>
+                </>
+              )}
+            </VStack>
+          }
+        />
+      )}
+      <TextInput label="Name" value={form.name} onChange={(name) => set({ name })} placeholder="Inbox assistant" isRequired />
+      <TextInput
+        label="Description"
+        description="One line that says what this agent does. Shown on its card and to other agents choosing delegates."
+        value={form.description}
+        onChange={(description) => set({ description })}
+        placeholder="Sorts my inbox"
+        isRequired
+      />
+      <HStack gap={3}>
+        <StackItem size="fill">
+          <Selector label="Model" options={models.length > 0 ? models : [form.model]} value={form.model} onChange={(model) => set({ model })} />
+        </StackItem>
+        <StackItem size="fill">
+          <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} />
+        </StackItem>
+      </HStack>
+      <TextArea
+        label="Instructions"
+        description="What this agent is for and how it should work. It reads this at the start of every chat."
+        rows={16}
+        containerXstyle={ui.instructions}
+        controlXstyle={ui.instructionsControl}
+        value={form.instructions}
+        onChange={(instructions) => set({ instructions })}
+        placeholder={'You keep my inbox under control.\nEach morning, sort new mail into Reply, Read later and Ignore, then draft replies for the first group.'}
+      />
+    </>
+  )
+  const capabilityBody = form && (
+    <Entrance key={capability}>
+    <VStack gap={5}>
+    <Text type="supporting" color="secondary">{INTROS[capability]}</Text>
+    {capability === 'tools' && (
+      <VStack gap={4}>
+        <SettingList>
+          <SettingRow title="Web browser" description="Open web pages in a headless Chromium, read them, click, type and take screenshots. Runs in sandbox chats only, inside the sandbox; chats on the server get no browser. Auto turns it on when the chat's sandbox has one (the Web and browser template does).">
+            <SegmentedControl label="Web browser" value={form.browser} onChange={(browser) => set({ browser: browser as 'auto' | 'on' | 'off' })}>
+              <SegmentedControlItem value="auto" label="Auto (when the sandbox has a browser)" />
+              <SegmentedControlItem value="on" label="On" />
+              <SegmentedControlItem value="off" label="Off" />
+            </SegmentedControl>
+          </SettingRow>
+        </SettingList>
+        <ToolsPicker tools={tools} allTools={form.allTools} value={form.tools} onChange={(next) => set(next)} />
+      </VStack>
+    )}
+    {capability === 'skills' && <SkillsSection agentId={agentId} value={form.skills} onChange={(skills) => set({ skills })} />}
+    {capability === 'apps' && (
+      <AppsSection connected={apps} value={form.apps} onChange={(grants) => set({ apps: grants })} sendPolicy={form.sendPolicy} onSendPolicy={(sendPolicy) => set({ sendPolicy })} />
+    )}
+    {capability === 'subagents' && (
+      <VStack gap={4}>
+        <SettingList>
+          <SettingRow>
+            <Switch
+              label="Let this agent delegate to subagents"
+              description="It can hand parts of a task to helpers that work in parallel and report back."
+              value={form.subagents}
+              onChange={(subagents) => set({ subagents })}
+            />
+          </SettingRow>
+        </SettingList>
+        {form.subagents && (
+          <>
+            <SettingList>
+              <SettingRow
+                title="Most at once"
+                description="How many helpers may work at the same time."
+                control={
+                  <SegmentedControl label="Most subagents at once" size="sm" value={String(form.maxSubagents)} onChange={(n) => set({ maxSubagents: Number(n) })}>
+                    {Array.from({ length: MAX_SUBAGENTS }, (_, i) => String(i + 1)).map((n) => <SegmentedControlItem key={n} value={n} label={n} />)}
+                  </SegmentedControl>
+                }
+              />
+            </SettingList>
+            <DelegationSection value={form.delegation} onChange={(delegation) => set({ delegation })} selfId={agentId} />
+          </>
+        )}
+      </VStack>
+    )}
+    </VStack>
+    </Entrance>
+  )
+
   return (
     <div {...stylex.props(ui.shell)}>
       <header {...stylex.props(ui.header)} style={hue ? { backgroundColor: tint(hue, 8) } : undefined}>
@@ -313,60 +435,38 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
             <Skeleton height={300} index={1} />
           </VStack>
         </div>
+      ) : isWide ? (
+        <div {...stylex.props(ui.split)}>
+          <div {...stylex.props(ui.menu)}>
+            <SectionNav<Section | 'basics'>
+              label="Agent sections"
+              value={section}
+              onChange={setSection}
+              sections={[
+                { value: 'basics', label: 'Basics', note: basicsNote },
+                ...SECTIONS.map((s) => ({ ...s, note: tabNote(s.value, form) })),
+              ]}
+            />
+          </div>
+          {section === 'basics' ? (
+            <section aria-label="Profile" {...stylex.props(ui.basics)}>
+              {profileFields}
+            </section>
+          ) : (
+            <section aria-label={SECTIONS.find((s) => s.value === section)?.label} {...stylex.props(ui.capabilities)}>
+              <div {...stylex.props(ui.panel)}><VStack maxWidth={760}>{capabilityBody}</VStack></div>
+            </section>
+          )}
+        </div>
       ) : (
         <div {...stylex.props(ui.body)}>
           <section aria-label="Profile" {...stylex.props(ui.profile)}>
-            {draftInfo && (draftInfo.notes.length > 0 || draftInfo.sourceUrl) && (
-              <Banner
-                status="info"
-                title="Review this draft before you save it."
-                isDismissable
-                dismissLabel="Hide"
-                description={
-                  <VStack gap={1}>
-                    {draftInfo.notes.map((note) => <Text key={note} type="supporting">{note}</Text>)}
-                    {draftInfo.sourceUrl && (
-                      <>
-                        <Link href={draftInfo.sourceUrl} target="_blank" rel="noopener noreferrer">{draftInfo.sourceUrl}</Link>
-                        <Text type="supporting">Check the source&apos;s license before you share this agent.</Text>
-                      </>
-                    )}
-                  </VStack>
-                }
-              />
-            )}
-            <TextInput label="Name" value={form.name} onChange={(name) => set({ name })} placeholder="Inbox assistant" isRequired />
-            <TextInput
-              label="Description"
-              description="One line that says what this agent does. Shown on its card and to other agents choosing delegates."
-              value={form.description}
-              onChange={(description) => set({ description })}
-              placeholder="Sorts my inbox"
-              isRequired
-            />
-            <HStack gap={3}>
-              <StackItem size="fill">
-                <Selector label="Model" options={models.length > 0 ? models : [form.model]} value={form.model} onChange={(model) => set({ model })} />
-              </StackItem>
-              <StackItem size="fill">
-                <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} />
-              </StackItem>
-            </HStack>
-            <TextArea
-              label="Instructions"
-              description="What this agent is for and how it should work. It reads this at the start of every chat."
-              rows={16}
-              containerXstyle={ui.instructions}
-              controlXstyle={ui.instructionsControl}
-              value={form.instructions}
-              onChange={(instructions) => set({ instructions })}
-              placeholder={'You keep my inbox under control.\nEach morning, sort new mail into Reply, Read later and Ignore, then draft replies for the first group.'}
-            />
+            {profileFields}
           </section>
 
           <section aria-label="Capabilities" {...stylex.props(ui.capabilities)}>
             <div {...stylex.props(ui.tabs)}>
-              <TabList value={section} onChange={(v) => setSection(v as Section)} role="tablist" hasDivider aria-label="Capabilities">
+              <TabList value={capability} onChange={(v) => setSection(v as Section)} role="tablist" hasDivider aria-label="Capabilities">
                 {SECTIONS.map((s) => (
                   <Tab
                     key={s.value}
@@ -378,51 +478,8 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
                 ))}
               </TabList>
             </div>
-            <div {...stylex.props(ui.panel)} role="tabpanel" id="agent-capability-panel" aria-label={SECTIONS.find((s) => s.value === section)?.label}>
-              <VStack gap={5}>
-              <Text type="supporting" color="secondary">{INTROS[section]}</Text>
-              {section === 'tools' && (
-                <VStack gap={4}>
-                  <VStack gap={2}>
-                    <Text type="label">Web browser</Text>
-                    <Text type="supporting" color="secondary">Open web pages in a headless Chromium, read them, click, type and take screenshots. Runs in sandbox chats only, inside the sandbox; chats on the server get no browser. Auto turns it on when the chat's sandbox has one (the Web and browser template does).</Text>
-                    <SegmentedControl label="Web browser" value={form.browser} onChange={(browser) => set({ browser: browser as 'auto' | 'on' | 'off' })}>
-                      <SegmentedControlItem value="auto" label="Auto (when the sandbox has a browser)" />
-                      <SegmentedControlItem value="on" label="On" />
-                      <SegmentedControlItem value="off" label="Off" />
-                    </SegmentedControl>
-                  </VStack>
-                  <ToolsPicker tools={tools} allTools={form.allTools} value={form.tools} onChange={(next) => set(next)} />
-                </VStack>
-              )}
-              {section === 'skills' && <SkillsSection agentId={agentId} value={form.skills} onChange={(skills) => set({ skills })} />}
-              {section === 'apps' && (
-                <AppsSection connected={apps} value={form.apps} onChange={(grants) => set({ apps: grants })} sendPolicy={form.sendPolicy} onSendPolicy={(sendPolicy) => set({ sendPolicy })} />
-              )}
-              {section === 'subagents' && (
-                <VStack gap={4}>
-                  <Switch
-                    label="Let this agent delegate to subagents"
-                    description="It can hand parts of a task to helpers that work in parallel and report back."
-                    value={form.subagents}
-                    onChange={(subagents) => set({ subagents })}
-                  />
-                  {form.subagents && (
-                    <>
-                      <VStack gap={2}>
-                        <Text weight="medium">Most at once</Text>
-                        <HStack gap={1} wrap="wrap" role="group" aria-label="Most subagents at once">
-                          {Array.from({ length: MAX_SUBAGENTS }, (_, i) => i + 1).map((n) => (
-                            <ToggleButton key={n} label={String(n)} size="sm" isPressed={form.maxSubagents === n} onPressedChange={() => set({ maxSubagents: n })} />
-                          ))}
-                        </HStack>
-                      </VStack>
-                      <DelegationSection value={form.delegation} onChange={(delegation) => set({ delegation })} selfId={agentId} />
-                    </>
-                  )}
-                </VStack>
-              )}
-              </VStack>
+            <div {...stylex.props(ui.panel)} role="tabpanel" id="agent-capability-panel" aria-label={SECTIONS.find((s) => s.value === capability)?.label}>
+              {capabilityBody}
             </div>
           </section>
         </div>

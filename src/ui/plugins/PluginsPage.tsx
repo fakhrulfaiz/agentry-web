@@ -10,6 +10,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useState } from 'react'
 import { pluginsTabOf, type PluginsTab } from './tab'
+import { Entrance } from '@/ui/shared/Entrance'
 
 
 export function PluginsPage({ tab, connectors, skills, appTools, connectAgents }: { tab: PluginsTab; connectors: ReactNode; skills: ReactNode; appTools: ReactNode; connectAgents?: ReactNode }) {
@@ -28,7 +29,9 @@ export function PluginsPage({ tab, connectors, skills, appTools, connectAgents }
         <Tab value="app-tools" label="App tools" />
         {connectAgents !== undefined && <Tab value="connect-agents" label="Connect agents" />}
       </TabList>
-      {current === 'connectors' ? connectors : current === 'skills' ? skills : current === 'app-tools' ? appTools : connectAgents ?? connectors}
+      <Entrance key={current}>
+        {current === 'connectors' ? connectors : current === 'skills' ? skills : current === 'app-tools' ? appTools : connectAgents ?? connectors}
+      </Entrance>
     </VStack>
   )
 }

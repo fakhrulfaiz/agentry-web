@@ -7,13 +7,13 @@
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { FileInput } from '@astryxdesign/core/FileInput'
 import { HStack } from '@astryxdesign/core/HStack'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useState } from 'react'
 import { api } from '@/api/client'
+import { FormDialog } from '@/ui/shared/FormDialog'
 import type { InstalledSkill } from '@/api/types'
 import { SkillEditorDialog, type SkillDraft } from './SkillDialogs'
 
@@ -86,20 +86,22 @@ export function AddSkillMenu({ target, onStaged, onCreated }: {
         <Button label="Import from GitHub" variant="secondary" onClick={() => setGithub({ repo: '', path: '', ref: '' })} />
         <Button label="Write a skill" variant="secondary" onClick={() => { setEditorError(null); setEditing(true) }} />
       </HStack>
-      <Dialog isOpen={github !== null} onOpenChange={(open) => !open && setGithub(null)} width={520} purpose="form">
+      <FormDialog
+        isOpen={github !== null}
+        onClose={() => setGithub(null)}
+        width={520}
+        title="Import from GitHub"
+        subtitle="A public repository folder that holds SKILL.md."
+        action={{ label: 'Import', onClick: () => void importFromGithub(), isLoading: busy, isDisabled: !github?.repo || !github?.path }}
+      >
         {github && (
-          <VStack gap={4}>
-            <DialogHeader title="Import from GitHub" subtitle="A public repository folder that holds SKILL.md." onOpenChange={(open) => !open && setGithub(null)} />
+          <>
             <TextInput label="Repository" description="owner/name" value={github.repo} onChange={(repo) => setGithub({ ...github, repo })} isRequired />
             <TextInput label="Folder" description="Path to the skill folder, such as skills/pdf" value={github.path} onChange={(path) => setGithub({ ...github, path })} isRequired />
             <TextInput label="Branch or tag" description="Leave empty for the default branch." value={github.ref} onChange={(ref) => setGithub({ ...github, ref })} />
-            <HStack gap={2} justify="end">
-              <Button label="Cancel" variant="ghost" onClick={() => setGithub(null)} />
-              <Button label="Import" variant="primary" onClick={() => void importFromGithub()} isLoading={busy} isDisabled={!github.repo || !github.path} />
-            </HStack>
-          </VStack>
+          </>
         )}
-      </Dialog>
+      </FormDialog>
       {editing && <SkillEditorDialog isOpen onSave={(d) => void save(d)} onClose={() => setEditing(false)} error={editorError} busy={busy} />}
     </VStack>
   )

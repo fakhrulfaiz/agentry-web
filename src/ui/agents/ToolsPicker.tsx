@@ -6,9 +6,9 @@
  */
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList'
+import { Grid } from '@astryxdesign/core/Grid'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
-import { List, ListItem } from '@astryxdesign/core/List'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -16,6 +16,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { useMemo, useState } from 'react'
 import type { HostToolInfo } from '@/api/types'
+import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
 /** A tool's name in words: `load_workspace_dependencies` → "Load workspace dependencies"; MCP-style names keep their server prefix readable. */
 export function toolTitle(name: string): string {
@@ -39,18 +40,28 @@ export function ToolsPicker({ tools, allTools, value, onChange }: {
 
   return (
     <VStack gap={4}>
-      <Switch
-        label="Allow every tool"
-        description="New tools Agentry adds later are included too. Turn off to choose."
-        value={allTools}
-        onChange={(all) => onChange({ allTools: all, tools: all ? value : value.length > 0 ? value : names })}
-      />
+      <SettingList>
+        <SettingRow>
+          <Switch
+            label="Allow every tool"
+            description="New tools Agentry adds later are included too. Turn off to choose."
+            value={allTools}
+            onChange={(all) => onChange({ allTools: all, tools: all ? value : value.length > 0 ? value : names })}
+          />
+        </SettingRow>
+      </SettingList>
       {allTools && tools.length > 0 && (
         <VStack gap={3}>
           <TextInput label="Search tools" isLabelHidden type="search" size="sm" placeholder="Search tools" startIcon={MagnifyingGlassIcon} value={query} onChange={setQuery} />
-          <List hasDividers density="compact" header={<Text type="supporting" color="secondary">Included ({tools.length})</Text>}>
-            {shown.map((t) => <ListItem key={t.name} label={toolTitle(t.name)} description={t.description} />)}
-          </List>
+          <Text type="supporting" color="secondary">Included ({tools.length})</Text>
+          <Grid columns={{ minWidth: 240 }} columnGap={5} rowGap={3}>
+            {shown.map((t) => (
+              <VStack key={t.name} gap={0}>
+                <Text maxLines={1}>{toolTitle(t.name)}</Text>
+                <Text type="supporting" color="secondary" maxLines={1}>{t.description}</Text>
+              </VStack>
+            ))}
+          </Grid>
         </VStack>
       )}
       {!allTools &&

@@ -3,6 +3,7 @@
  * Logos come from Composio's logo host where it has a real one; the rest use a letter avatar.
  */
 import { Avatar } from '@astryxdesign/core/Avatar'
+import { Card } from '@astryxdesign/core/Card'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
@@ -30,17 +31,19 @@ export function LaterAgents() {
   return (
     <VStack gap={2}>
       <Text weight="semibold">Coming later</Text>
-      <List hasDividers density="compact" aria-label="Agents coming later">
-        {LATER.map((agent) => (
-          <ListItem
-            key={agent.name}
-            label={agent.name}
-            description={agent.what}
-            startContent={agent.logo ? <AppLogo slug={agent.logo} name={agent.name} size={20} /> : <Avatar name={agent.name} size={20} tooltip={false} />}
-            endContent={<Text type="supporting" color="secondary">Later</Text>}
-          />
-        ))}
-      </List>
+      <Card padding={2}>
+        <List hasDividers density="compact" aria-label="Agents coming later">
+          {LATER.map((agent) => (
+            <ListItem
+              key={agent.name}
+              label={agent.name}
+              description={agent.what}
+              startContent={agent.logo ? <AppLogo slug={agent.logo} name={agent.name} size={20} /> : <Avatar name={agent.name} size={20} tooltip={false} />}
+              endContent={<Text type="supporting" color="secondary">Later</Text>}
+            />
+          ))}
+        </List>
+      </Card>
     </VStack>
   )
 }

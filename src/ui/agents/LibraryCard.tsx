@@ -28,7 +28,12 @@ export function LibraryAvatar({ item, size = 'md' }: { item: ListedItem; size?: 
 }
 
 /** Tools, apps, browser and subagents, from the draft when known. */
-export function LibraryFacts({ item, draft }: { item: ListedItem; draft: AgentDraft | null | undefined }) {
+export function LibraryFacts({ item, draft, short = false }: {
+  item: ListedItem
+  draft: AgentDraft | null | undefined
+  /** In the list: name two apps and count the rest (the preview names them all). */
+  short?: boolean
+}) {
   const tools = draft?.host_tools?.allow
   const apps = item.apps ?? Object.keys(draft?.apps ?? {})
   return (
@@ -38,17 +43,19 @@ export function LibraryFacts({ item, draft }: { item: ListedItem; draft: AgentDr
           {tools ? `${String(tools.length)} ${tools.length === 1 ? 'tool' : 'tools'}` : 'All tools'}
         </Fact>
       )}
-      {apps.length > 0 && <Fact icon={<Icon icon={PuzzlePieceIcon} size="sm" color="secondary" />}>{apps.join(', ')}</Fact>}
+      {apps.length > 0 && <Fact icon={<Icon icon={PuzzlePieceIcon} size="sm" color="secondary" />}>{short && apps.length > 2 ? `${apps.slice(0, 2).join(', ')} +${String(apps.length - 2)}` : apps.join(', ')}</Fact>}
       {(item.browser || draft?.browser === true) && <Fact icon={<Icon icon={GlobeAltIcon} size="sm" color="secondary" />}>Web browser</Fact>}
       {(item.subagents || draft?.multi_agent?.enabled) && <Fact icon={<Icon icon={UsersIcon} size="sm" color="secondary" />}>Subagents</Fact>}
     </>
   )
 }
 
-export function LibraryCard({ item, draft, isAdding, onPreview, onAdd, onDownload }: {
+export function LibraryCard({ item, draft, isAdding, isCompact = false, onPreview, onAdd, onDownload }: {
   item: ListedItem
   draft?: AgentDraft
   isAdding: boolean
+  /** A row of the list view rather than a card. */
+  isCompact?: boolean
   onPreview(): void
   onAdd(): void
   onDownload(): void
@@ -63,7 +70,7 @@ export function LibraryCard({ item, draft, isAdding, onPreview, onAdd, onDownloa
         onPreview()
       }}
       title={item.name}
-      leading={<LibraryAvatar item={item} />}
+      leading={<LibraryAvatar item={item} size={isCompact ? 'sm' : 'md'} />}
       trailing={
         <HStack gap={1} vAlign="center">
           {item.added ? (
@@ -86,11 +93,11 @@ export function LibraryCard({ item, draft, isAdding, onPreview, onAdd, onDownloa
       footer={
         <>
           <Token label={item.source} size="sm" />
-          <LibraryFacts item={item} draft={draft} />
+          <LibraryFacts item={item} draft={draft} short={isCompact} />
         </>
       }
     >
-      <Text type="supporting" color="secondary" maxLines={2}>{item.description || 'No description.'}</Text>
+      <Text type="supporting" color="secondary" maxLines={isCompact ? 1 : 2}>{item.description || 'No description.'}</Text>
     </EntityCard>
   )
 }

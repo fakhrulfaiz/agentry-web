@@ -9,12 +9,12 @@
  */
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { Button } from '@astryxdesign/core/Button'
 import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { PlusIcon, SparklesIcon } from '@heroicons/react/24/outline'
+import { ArrowsPointingOutIcon, PencilSquareIcon, SparklesIcon } from '@heroicons/react/24/outline'
+import { IconTile } from '@/ui/shared/IconTile'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { createPortal } from 'react-dom'
@@ -159,27 +159,28 @@ export function AskAgentryLauncher() {
             header={
               <DrawerHeader
                 title="Ask Agentry"
-                onOpenChange={askAgentryStore.close}
+                subtitle="Asks before it changes anything"
+                startContent={<IconTile icon={SparklesIcon} hue="blue" size="sm" />}
+                hasDivider
                 className="ask-agentry-header"
-                // Keep the inline (right-edge) compensation off: it bleeds the
-                // close button past the panel. The block offsets are reset in
-                // globals.css because this header has text buttons too.
-                endContentEdgeCompensation="block"
+                onOpenChange={askAgentryStore.close}
                 endContent={
                   <HStack gap={1}>
-                    <Button
+                    <IconButton
                       label="New chat"
                       tooltip="Start a new helper chat"
-                      icon={<Icon icon={PlusIcon} size="sm" />}
+                      icon={<Icon icon={PencilSquareIcon} size="sm" />}
                       size="sm"
                       variant="ghost"
                       onClick={() => askAgentryStore.setSession(null)}
                     />
                     {sessionId && (
-                      <Button
+                      <IconButton
                         as={Link}
                         href={`/c/${encodeURIComponent(sessionId)}`}
                         label="Open full chat"
+                        tooltip="Open full chat"
+                        icon={<Icon icon={ArrowsPointingOutIcon} size="sm" />}
                         size="sm"
                         variant="ghost"
                         onClick={askAgentryStore.close}

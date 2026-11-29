@@ -34,6 +34,8 @@ import { ImportAgentDialog } from './ImportAgentDialog'
 import { setPendingDraft, type PendingDraft } from '@/agents/draft'
 import { LibraryTab } from './LibraryTab'
 import { download, slugOf, toAgentJson, toAgentMarkdown } from '@/agents/export'
+import { Entrance } from '@/ui/shared/Entrance'
+import { useViewMode, ViewToggle } from '@/ui/shared/ViewToggle'
 
 const COLUMN_WIDTH = 880
 
@@ -71,6 +73,7 @@ export function AgentsPage() {
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [importing, setImporting] = useState(false)
+  const [view, setView] = useViewMode('agents')
   const [tab, setTab] = useState<'yours' | 'library'>(() => (params.get('tab') === 'library' ? 'library' : 'yours'))
   const openDraft = (draft: PendingDraft) => {
     setPendingDraft(draft)
@@ -107,89 +110,92 @@ export function AgentsPage() {
             <Tab value="library" label="Library" />
           </TabList>
           <StackItem size="fill" />
+          <ViewToggle value={view} onChange={setView} />
           <IconButton label="Import an agent" tooltip="Import from a link or pasted text" variant="ghost" size="sm" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => setImporting(true)} />
           <Button label="New agent" variant="primary" onClick={() => go('/agents?new=1')} />
         </HStack>
         {error !== null && (
           <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />
         )}
-        {tab === 'library' ? (
-          <LibraryTab agents={agents ?? []} onDraft={openDraft} />
-        ) : agents === null ? (
-          <Skeleton height={160} />
-        ) : agents.length === 0 ? (
-          <EmptyState
-            icon={<Icon icon={UserGroupIcon} size="lg" color="secondary" />}
-            title="No agents yet."
-            description="An agent is a saved setup: instructions, a model and the tools it may use. Pick one from the Library, import one, or create your own."
-            actions={
-              <HStack gap={2}>
-                <Button label="Browse the Library" variant="primary" onClick={() => setTab('library')} />
-                <Button label="Import an agent" onClick={() => setImporting(true)} />
-              </HStack>
-            }
-          />
-        ) : (
-          <VStack gap={3}>
-            <TextInput label="Search agents" isLabelHidden type="search" size="sm" placeholder="Search agents" startIcon={MagnifyingGlassIcon} value={query} onChange={setQuery} />
-            {rows.length === 0 ? (
-              <Text type="supporting" color="secondary" role="status">No agents match your search.</Text>
-            ) : (
-              <CardGrid label="Your agents">
-                {rows.map((agent) => {
-                  const form = agentToForm(agent)
-                  const apps = Object.keys(form.apps ?? {})
-                  const description = descriptionOf(agent)
-                  return (
-                    <EntityCard
-                      key={agent.id}
-                      href={`/agents?agent=${encodeURIComponent(agent.id)}`}
-                      onClick={(event) => {
-                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
-                        event.preventDefault()
-                        go(`/agents?agent=${encodeURIComponent(agent.id)}`)
-                      }}
-                      title={agent.name || 'Untitled agent'}
-                      leading={<AgentAvatar avatar={avatarOf(agent)} size="md" />}
-                      trailing={
-                        <HStack gap={1} vAlign="center">
-                          <Text type="supporting" color="secondary" maxLines={1}>{agent.model}</Text>
-                          <DropdownMenu
-                            renderTrigger={(props) => <IconButton {...props} label={`More for ${agent.name || 'agent'}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />}
-                            alignment="end"
-                            items={[
-                              { label: 'Export as JSON', onClick: () => download(`${slugOf(agent.name)}.json`, toAgentJson(agent), 'application/json') },
-                              { label: 'Export as Markdown', description: 'Claude Code agent file', onClick: () => download(`${slugOf(agent.name)}.md`, toAgentMarkdown(agent), 'text/markdown') },
-                            ]}
-                          />
-                        </HStack>
-                      }
-                      footer={
-                        <>
-                          <Fact icon={<Icon icon={WrenchScrewdriverIcon} size="sm" color="secondary" />}>
-                            {form.allTools ? 'All tools' : `${form.tools.length} ${form.tools.length === 1 ? 'tool' : 'tools'}`}
-                          </Fact>
-                          <Fact icon={<Icon icon={PuzzlePieceIcon} size="sm" color="secondary" />}>
-                            {apps.length === 0 ? 'Any app' : apps.length <= 2 ? apps.join(', ') : `${apps.slice(0, 2).join(', ')} +${apps.length - 2}`}
-                          </Fact>
-                          {form.subagents && (
-                            <Fact icon={<Icon icon={UsersIcon} size="sm" color="secondary" />}>Subagents</Fact>
-                          )}
-                        </>
-                      }
-                    >
-                      {description ? (
-                        <Text type="supporting" color="secondary" maxLines={2}>{description}</Text>
-                      ) : (
-                        <Text type="supporting" color="secondary">No description yet.</Text>
-                      )}
-                    </EntityCard>
-                  )
-                })}
-              </CardGrid>
-            )}
-          </VStack>
-        )}
+        <Entrance key={tab}>
+          {tab === 'library' ? (
+            <LibraryTab view={view} agents={agents ?? []} onDraft={openDraft} />
+          ) : agents === null ? (
+            <Skeleton height={160} />
+          ) : agents.length === 0 ? (
+            <EmptyState
+              icon={<Icon icon={UserGroupIcon} size="lg" color="secondary" />}
+              title="No agents yet."
+              description="An agent is a saved setup: instructions, a model and the tools it may use. Pick one from the Library, import one, or create your own."
+              actions={
+                <HStack gap={2}>
+                  <Button label="Browse the Library" variant="primary" onClick={() => setTab('library')} />
+                  <Button label="Import an agent" onClick={() => setImporting(true)} />
+                </HStack>
+              }
+            />
+          ) : (
+            <VStack gap={3}>
+              <TextInput label="Search agents" isLabelHidden type="search" size="sm" placeholder="Search agents" startIcon={MagnifyingGlassIcon} value={query} onChange={setQuery} />
+              {rows.length === 0 ? (
+                <Text type="supporting" color="secondary" role="status">No agents match your search.</Text>
+              ) : (
+                <CardGrid label="Your agents" layout={view === 'list' ? 'compact' : 'grid'}>
+                  {rows.map((agent) => {
+                    const form = agentToForm(agent)
+                    const apps = Object.keys(form.apps ?? {})
+                    const description = descriptionOf(agent)
+                    return (
+                      <EntityCard
+                        key={agent.id}
+                        href={`/agents?agent=${encodeURIComponent(agent.id)}`}
+                        onClick={(event) => {
+                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+                          event.preventDefault()
+                          go(`/agents?agent=${encodeURIComponent(agent.id)}`)
+                        }}
+                        title={agent.name || 'Untitled agent'}
+                        leading={<AgentAvatar avatar={avatarOf(agent)} size={view === 'list' ? 'sm' : 'md'} />}
+                        trailing={
+                          <HStack gap={1} vAlign="center">
+                            <Text type="supporting" color="secondary" maxLines={1}>{agent.model}</Text>
+                            <DropdownMenu
+                              renderTrigger={(props) => <IconButton {...props} label={`More for ${agent.name || 'agent'}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />}
+                              alignment="end"
+                              items={[
+                                { label: 'Export as JSON', onClick: () => download(`${slugOf(agent.name)}.json`, toAgentJson(agent), 'application/json') },
+                                { label: 'Export as Markdown', description: 'Claude Code agent file', onClick: () => download(`${slugOf(agent.name)}.md`, toAgentMarkdown(agent), 'text/markdown') },
+                              ]}
+                            />
+                          </HStack>
+                        }
+                        footer={
+                          <>
+                            <Fact icon={<Icon icon={WrenchScrewdriverIcon} size="sm" color="secondary" />}>
+                              {form.allTools ? 'All tools' : `${form.tools.length} ${form.tools.length === 1 ? 'tool' : 'tools'}`}
+                            </Fact>
+                            <Fact icon={<Icon icon={PuzzlePieceIcon} size="sm" color="secondary" />}>
+                              {apps.length === 0 ? 'Any app' : apps.length <= 2 ? apps.join(', ') : `${apps.slice(0, 2).join(', ')} +${apps.length - 2}`}
+                            </Fact>
+                            {form.subagents && (
+                              <Fact icon={<Icon icon={UsersIcon} size="sm" color="secondary" />}>Subagents</Fact>
+                            )}
+                          </>
+                        }
+                      >
+                        {description ? (
+                          <Text type="supporting" color="secondary" maxLines={view === 'list' ? 1 : 2}>{description}</Text>
+                        ) : (
+                          <Text type="supporting" color="secondary">No description yet.</Text>
+                        )}
+                      </EntityCard>
+                    )
+                  })}
+                </CardGrid>
+              )}
+            </VStack>
+          )}
+        </Entrance>
       </VStack>
       <ImportAgentDialog
         isOpen={importing}

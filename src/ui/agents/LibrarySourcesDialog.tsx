@@ -5,8 +5,7 @@
  * gist link), each with a ⋯ menu (refresh, open, remove), and a small form to add one.
  */
 import { Banner } from '@astryxdesign/core/Banner'
-import { Button } from '@astryxdesign/core/Button'
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { Card } from '@astryxdesign/core/Card'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -15,11 +14,11 @@ import { StackItem } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { VStack } from '@astryxdesign/core/VStack'
 import { EllipsisHorizontalIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useState, type FormEvent } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
+import { FormDialog } from '@/ui/shared/FormDialog'
 import type { LibrarySource } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { BUILTIN_SOURCE } from '@/agents/library/library'
@@ -86,9 +85,17 @@ export function LibrarySourcesDialog({ isOpen, onClose, builtinCount, sources, o
 
   const full = sources.length >= MAX_SOURCES
   return (
-    <Dialog isOpen={isOpen} onOpenChange={(open) => !open && onClose()} width="min(600px, 96vw)" purpose="form" aria-label="Library sources">
-      <DialogHeader title="Library sources" subtitle="Folders of agent files on GitHub, or gists. Agents you add stay when a source is removed." />
-      <VStack gap={4} padding={4}>
+    <FormDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      width="min(600px, 96vw)"
+      title="Library sources"
+      subtitle="Folders of agent files on GitHub, or gists. Agents you add stay when a source is removed."
+      note={full ? `You have ${String(MAX_SOURCES)} sources, the most you can keep.` : 'Check each source’s license before you share agents made from it.'}
+      onSubmit={(e) => void add(e)}
+      action={{ label: 'Add', isLoading: pending, isDisabled: full || !label.trim() || !url.trim() }}
+    >
+      <Card padding={2}>
         <List density="compact" hasDividers aria-label="Sources">
           <ListItem label={BUILTIN_SOURCE} description="Built in: agents adapted from ECC" endContent={builtinCount === null ? undefined : <Text type="supporting" color="secondary">{plural(builtinCount)}</Text>} />
           {sources.map(({ source, count, error: sourceError }) => (
@@ -113,22 +120,16 @@ export function LibrarySourcesDialog({ isOpen, onClose, builtinCount, sources, o
             />
           ))}
         </List>
-        {removeError && <Banner status="error" title={removeError} />}
-        <form onSubmit={(e) => void add(e)} noValidate>
-          <HStack gap={2} vAlign="end" wrap="wrap">
-            <StackItem xstyle={ui.label}>
-              <TextInput label="Label" size="sm" placeholder="ECC" value={label} onChange={(v) => { setLabel(v); setError(null) }} status={error?.field === 'label' ? { type: 'error', message: error.message } : undefined} isDisabled={full} />
-            </StackItem>
-            <StackItem size="fill">
-              <TextInput label="Link" size="sm" type="url" placeholder="https://github.com/owner/repo/tree/main/agents" value={url} onChange={(v) => { setUrl(v); setError(null) }} status={error?.field === 'url' ? { type: 'error', message: error.message } : undefined} isDisabled={full} />
-            </StackItem>
-            <Button type="submit" label="Add" size="sm" variant="primary" isLoading={pending} isDisabled={full || !label.trim() || !url.trim()} />
-          </HStack>
-        </form>
-        <Text type="supporting" color="secondary">
-          {full ? `You have ${String(MAX_SOURCES)} sources, the most you can keep.` : 'Check each source’s license before you share agents made from it.'}
-        </Text>
-      </VStack>
-    </Dialog>
+      </Card>
+      {removeError && <Banner status="error" title={removeError} />}
+      <HStack gap={2} vAlign="start" wrap="wrap">
+        <StackItem xstyle={ui.label}>
+          <TextInput label="Label" size="sm" placeholder="ECC" value={label} onChange={(v) => { setLabel(v); setError(null) }} status={error?.field === 'label' ? { type: 'error', message: error.message } : undefined} isDisabled={full} />
+        </StackItem>
+        <StackItem size="fill">
+          <TextInput label="Link" size="sm" type="url" placeholder="https://github.com/owner/repo/tree/main/agents" value={url} onChange={(v) => { setUrl(v); setError(null) }} status={error?.field === 'url' ? { type: 'error', message: error.message } : undefined} isDisabled={full} />
+        </StackItem>
+      </HStack>
+    </FormDialog>
   )
 }

@@ -17,6 +17,7 @@ const conversation = vi.hoisted(() => ({
   runCommand: vi.fn(async () => {}),
   state: null as unknown,
   closedReason: null as string | null,
+  loaded: true,
 }))
 
 vi.mock('next/navigation', () => ({
@@ -33,8 +34,8 @@ vi.mock('@/chat/use-conversation', () => ({
   goToLogin: vi.fn(),
   useConversation: () => ({
     state: conversation.state,
-    loaded: true,
-    ready: true,
+    loaded: conversation.loaded,
+    ready: conversation.loaded,
     firstSend: null,
     connection: 'live',
     closedReason: conversation.closedReason,
@@ -63,6 +64,7 @@ beforeEach(() => {
   conversation.answer.mockImplementation(async () => {})
   conversation.state = initialState('sess_1')
   conversation.closedReason = null
+  conversation.loaded = true
   apiMock.models.mockResolvedValue(['m1'])
   apiMock.createSession.mockResolvedValue({ id: 'sess_1' })
   apiMock.getSession.mockResolvedValue({ id: 'sess_1', object: 'agent.session', status: 'idle', agent: { model: 'm1', reasoning: { effort: null } } })
@@ -99,6 +101,13 @@ describe('Ask Agentry panel', () => {
     render(<AskAgentryPanel sessionId="sess_1" onSessionCreated={vi.fn()} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Allow' }))
     expect(conversation.answer).toHaveBeenCalledWith('act_1', { decision: 'approve' })
+  })
+
+  it('shows one centred loader while a saved chat opens', () => {
+    conversation.loaded = false
+    render(<AskAgentryPanel sessionId="sess_1" onSessionCreated={vi.fn()} />)
+    expect(screen.getByText('Loading conversation…')).toBeInTheDocument()
+    expect(screen.queryByTestId('thinking')).not.toBeInTheDocument()
   })
 
   it('offers a new chat when the restored session no longer exists', async () => {

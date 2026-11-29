@@ -7,6 +7,7 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { Card } from '@astryxdesign/core/Card'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
@@ -59,36 +60,38 @@ export function AppTools() {
       {tools.length === 0 ? (
         <Text type="supporting">No app tools yet. Ask Agentry to save one for an app you use often.</Text>
       ) : (
-        <List density="compact" hasDividers aria-label="App tools">
-          {tools.map((t) => (
-            <ListItem
-              key={t.id}
-              startContent={<AppLogo slug={t.app} name={t.app} size={24} />}
-              label={<Text type="code">{t.name}</Text>}
-              description={
-                <VStack gap={0}>
-                  <Text type="supporting" size="sm" maxLines={1}>{t.description}</Text>
-                  <Text type="supporting" size="sm" maxLines={1}>
-                    {`runs ${t.slug}${t.inputs.length > 0 ? ` · inputs: ${t.inputs.join(', ')}` : ''}${t.write ? ' · Writes, asks first' : ''}`}
-                  </Text>
-                </VStack>
-              }
-              endContent={
-                <IconButton
-                  label={`Delete ${t.name}`}
-                  tooltip="Delete"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Icon icon={TrashIcon} size="sm" />}
-                  onClick={() => {
-                    setError(null)
-                    setTarget(t)
-                  }}
-                />
-              }
-            />
-          ))}
-        </List>
+        <Card padding={2}>
+          <List density="compact" hasDividers aria-label="App tools">
+            {tools.map((t) => (
+              <ListItem
+                key={t.id}
+                startContent={<AppLogo slug={t.app} name={t.app} size={24} />}
+                label={<Text type="code">{t.name}</Text>}
+                description={
+                  <VStack gap={0}>
+                    <Text type="supporting" size="sm" maxLines={1}>{t.description}</Text>
+                    <Text type="supporting" size="sm" maxLines={1}>
+                      {`runs ${t.slug}${t.inputs.length > 0 ? ` · inputs: ${t.inputs.join(', ')}` : ''}${t.write ? ' · Writes, asks first' : ''}`}
+                    </Text>
+                  </VStack>
+                }
+                endContent={
+                  <IconButton
+                    label={`Delete ${t.name}`}
+                    tooltip="Delete"
+                    variant="ghost"
+                    size="sm"
+                    icon={<Icon icon={TrashIcon} size="sm" />}
+                    onClick={() => {
+                      setError(null)
+                      setTarget(t)
+                    }}
+                  />
+                }
+              />
+            ))}
+          </List>
+        </Card>
       )}
       <AlertDialog
         isOpen={target !== null}
