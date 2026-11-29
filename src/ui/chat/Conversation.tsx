@@ -59,6 +59,7 @@ import { useChatSettings, withSettings } from './chat-settings'
 import type { UserFile } from '@/chat/attachments'
 import { Composer } from './Composer'
 import { HelpersButton } from './HelpersButton'
+import { LearningNotices } from './LearningNotices'
 import { ConnectionPill } from './ConnectionPill'
 import { Message, renderRows } from './Message'
 import { scrollToItem } from './reveal'
@@ -165,6 +166,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   const [view, setView] = useSessionView<View>(sessionId, VIEW_VALUES, 'chat')
   const [selected, setSelected] = useState<string | null>(null)
   const [reveal, setReveal] = useState<string | null>(null)
+  const [dismissedLearning, setDismissedLearning] = useState<ReadonlySet<string>>(new Set())
   const [highlight, setHighlight] = useState<string | null>(null)
   // Finished turns whose work block the user toggled away from the default (collapsed, or expanded with "Always show steps").
   const [showSteps, setShowSteps] = useState(false)
@@ -527,6 +529,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
                   )
                   return card ? [group, ...card] : group
                 })}
+                <LearningNotices notices={state.learning} dismissed={dismissedLearning} onDismiss={(id) => setDismissedLearning((cur) => new Set(cur).add(id))} onReview={(agentId) => router.push(`/agents?agent=${encodeURIComponent(agentId)}#learning`)} />
                 {waiting && <Thinking label={waitingLabel(loading, state.status, firstSend, ready, sent)} />}
                 {/* Delivered files whose turn is not in the list (an older backend without turn ids). */}
                 <DeliveredFiles files={unplacedFiles} />

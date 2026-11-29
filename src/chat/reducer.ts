@@ -104,6 +104,16 @@ export type MessageView =
   | { kind: 'command'; id: string; name: string; args?: string; ok: boolean; text?: string }
   | { kind: 'notice'; id: string; level: 'failed' | 'interrupted' | 'cancelled'; message: string }
 
+/** A skill or note the agent proposed (or saved) after a turn: live only, shown once under the reply. */
+export interface LearningNotice {
+  id: string
+  agentId: string
+  kind: 'skill' | 'note'
+  name?: string
+  preview: string
+  status: 'pending_review' | 'active'
+}
+
 export interface ConversationState {
   sessionId: string
   status: SessionStatus
@@ -122,6 +132,8 @@ export interface ConversationState {
   subagents: SubagentActivity[]
   /** Background jobs (`GET .../jobs`, then `agent.session.job.*` events), oldest first. */
   jobs: OAIJob[]
+  /** Learning proposals announced on the stream (not replayed), oldest first. */
+  learning: LearningNotice[]
 }
 
 type ToolView = Extract<MessageView, { kind: 'tool' }>
@@ -140,7 +152,7 @@ export interface SubagentActivity {
 export const LOCAL_PREFIX = 'local:'
 
 export function initialState(sessionId: string): ConversationState {
-  return { sessionId, status: 'idle', items: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], subagents: [], jobs: [] }
+  return { sessionId, status: 'idle', items: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], subagents: [], jobs: [], learning: [] }
 }
 
 /**
@@ -401,6 +413,9 @@ function reduce(s: ConversationState, event: OAISessionEvent, ephemeral: boolean
       return upsertJob(s, event.job)
     case 'agent.session.job.removed':
       return s.jobs.some((j) => j.id === event.job_id) ? { ...s, jobs: s.jobs.filter((j) => j.id !== event.job_id) } : s
+    case 'agent.session.learning.proposed':
+      if (s.learning.some((n) => n.id === event.event_id)) return s
+      return { ...s, learning: [...s.learning, { id: event.event_id, agentId: event.agent_id, kind: event.kind, name: event.name, preview: event.preview, status: event.status }] }
     case 'agent.session.turn.output_text.delta': {
       const current = find(s.items, event.item_id)
       if (current?.kind === 'assistant' && !current.streaming) return s // replay of a finished message
