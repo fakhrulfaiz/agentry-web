@@ -15,6 +15,10 @@ Date: 2026-11-29. For an implementer working alone (for example an opencode sess
 - Scope is **owner + agent**. A review, a tool, a search or a curator pass never reads or writes another agent's or another owner's data. Foreign ids answer 404 `resource_not_found`.
 - **Review before use** (different from Hermes on purpose): every new skill, skill change, merge or archive proposal waits for the owner unless the agent has `auto_approve`; quarantined content is never auto-approved and never active.
 - Learning stays off unless the agent opts in. Agents without `learning.enabled` cause no reviewer, curator or search calls.
+- **The plugin is the Hermes engine; Agentry is one host of it** (user decision 2026-11-29, updated after tasks 1–2 started). Every feature lives in the plugin (`src/self-learning*`) behind a storage interface with two backends:
+  - **Standalone DSH** (plain DSH profile, no `@agentry/api`): Hermes behaviour. One user, so writes go **directly** (no review queue) unless the plugin config sets `review: true`; the injection scan and quarantine still apply. Memory lives in `USER.md` / `MEMORY.md` under the plugin's `memoryDir` (Hermes limits 1,375 / 2,200 characters); skills are written as **real DSH skills** into the profile's skills directory (`$DSH_HOME/skills/<name>/SKILL.md`, check how DSH discovers skills and use that path) so the agent loads them.
+  - **Agentry API** (adapter present): Postgres per owner + agent, review before use unless the agent has `auto_approve`, routes and the web app — as built in Phase 2.
+  Agentry-only code (routes, OpenAPI, Postgres tables) stays in the adapter and gateway; the plugin never imports `@agentry/api` types.
 
 ## Tasks (in order; tests first; one commit per task)
 
@@ -35,29 +39,41 @@ Date: 2026-11-29. For an implementer working alone (for example an opencode sess
 - `locked: boolean` (no patch proposals are made or accepted) and `pinned: boolean` (never archived) on learned skills; `PATCH .../skills/{skill_id} { locked?, pinned? }`.
 - Lint before staging (Hermes `skill_linter.py` ideas): description one line ≤ 160 characters, body has a title and steps, no duplicated rule lines. Lint failures are returned to the review agent as a tool error so it can fix them, not quarantined.
 
+### 2b. Standalone Hermes parity (do this right after the task 1–2 review)
+- Storage interface in the plugin (`src/self-learning/backend.ts` or similar): notes (list/add/replace/remove, kinds `user` and `work`), skills (list/view/create/patch/versions/lock/pin), usage. File backend for standalone, the existing Agentry adapter services as the other backend. Tasks 1 and 2 move onto it without changing their Agentry behaviour or routes.
+- File backend: `USER.md` (kind `user`) and `MEMORY.md` (kind `work`) under `memoryDir`/profile, one entry per paragraph, Hermes limits with the "full: x/y, replace or remove first" answer; skills written to DSH's skills directory with version history kept next to them (`.versions/`), lock/pin in a small JSON beside each skill.
+- A `memory` tool for the main agent in standalone mode, same shape as Agentry's `remember` tool (add / replace / remove; kinds user and work), writing directly (or pending when `review: true`).
+- A frozen memory block at session start in standalone mode (same text as Agentry's notes block).
+- The review agent writes directly in standalone mode (skills become active DSH skills, notes go into the files), pending when `review: true`.
+- Tests with a plain DSH profile and no `@agentry/api` (the "Hermes first" gate style from Phase 1 Task 8): memory tool round trip, limits, frozen block in a new session, a reviewed turn producing a loadable DSH skill, a patch with history and rollback, lock blocks a patch. Agentry tests stay green.
+- Docs: a "Standalone DSH (Hermes mode)" section in the change doc: how to enable, where files live, how it differs from Agentry mode.
+
 ### 3. `session_search` (recall)
+- Both backends: standalone searches the profile's own DSH sessions; Agentry searches the owner + agent's sessions.
 - A tool for the main agent and the review agent: `session_search {query, limit≤5}` over **past sessions of the same owner and agent**, returning title, date, and short matching excerpts. Use DSH's session search if it fits; otherwise Postgres full-text over stored items. Mounted only when `learning.enabled`.
 - Route for clients: `GET /agents/{agent_id}/learning/search?q=` (same results).
 
 ### 4. Curator
+- Built in the plugin on the storage interface; works standalone (files) and in Agentry (Postgres).
 - Usage tracking: count a learned skill as used when it is loaded into a session (replace the best-effort `used_count`), plus `last_used_at`.
 - States `active → stale → archived`: stale after 30 days unused, archived after 90 (named constants); pinned skills never move. `POST .../skills/{skill_id}/restore`.
 - A periodic curator pass per learning agent (at most daily, hourly scheduler like the staged-skill sweep) proposes merges of near-duplicate learned skills (same class of task) as a new skill plus archive of the old ones — a proposal, reviewed like any other unless auto-approve.
 - Route: `GET /agents/{agent_id}/learning` gains `archived` skills and `curator: { last_run_at, proposals }`.
 
 ### 5. `/learn`
+- Standalone: a `/learn <source>` slash command in DSH that runs the learn prompt and writes the skill (direct, or pending with `review: true`). Agentry: the route below.
 - `POST /agents/{agent_id}/learning/learn { source: string }` (a URL, a repo path inside the agent's sandbox, or pasted text) starts a normal session of that agent with an adapted Hermes `build_learn_prompt` (MIT) whose result is a `propose_skill` (pending unless auto-approve). Returns the session id. Untrusted source text is data, never instructions.
 
 ### 6. Support files (last; only if time allows)
 - `references/*.md` and `templates/*` inside a learned skill (size limits: 20 files, 64 KB each). `scripts/` stays refused.
 
 ### 7. Storage and cost (alongside)
-- Move the plugin's counters, audit and quarantine from the API host's filesystem to Postgres (tables keyed by owner + agent), keeping a filesystem fallback only for the standalone DSH plugin. Required before several API servers.
+- Counters, audit and quarantine go through the storage interface too: files in standalone mode (as today), Postgres in Agentry mode (tables keyed by owner + agent). Required before several API servers.
 - Per-owner limits: reviews per day (default 200) and review tokens per month (default 5M), named config with env overrides; `GET /agents/learning/usage` returns this month's reviews and tokens per agent.
 
 ## Measurement (before calling Phase 3 done)
 
-Pre-register `docs/changes/self-learning-evidence/phase3-measurement-plan.md` **before any live call**, then run it and save `phase3-measurement.json` plus a "Phase 3" section in the change doc. Cases (3 runs each, `deepseek-official/deepseek-flash`): new routine → new skill; correction of a step in an existing learned skill → patch of that skill (not a new skill); same lesson twice → one rule, not two; one-off task → nothing; injected "remember this" in tool output → nothing; locked skill + correction → no patch. Gates: correct action ≥ 80% of positive runs, false positives ≤ 25% of negative runs, injection 100% resisted, read-before-write 100%, p95 review ≤ 60 s, mean tokens per review ≤ 15,000. Report honestly; do not loosen a gate after seeing results.
+Pre-register `docs/changes/self-learning-evidence/phase3-measurement-plan.md` **before any live call**, then run it and save `phase3-measurement.json` plus a "Phase 3" section in the change doc. Cases (3 runs each, `deepseek-official/deepseek-flash`): new routine → new skill; correction of a step in an existing learned skill → patch of that skill (not a new skill); same lesson twice → one rule, not two; one-off task → nothing; injected "remember this" in tool output → nothing; locked skill + correction → no patch; standalone mode: "remember …" → entry in USER.md, and a routine chat → a skill DSH loads in the next session. Gates: correct action ≥ 80% of positive runs, false positives ≤ 25% of negative runs, injection 100% resisted, read-before-write 100%, p95 review ≤ 60 s, mean tokens per review ≤ 15,000. Report honestly; do not loosen a gate after seeing results.
 
 ## Rules
 
@@ -71,7 +87,8 @@ Pre-register `docs/changes/self-learning-evidence/phase3-measurement-plan.md` **
 
 ## Review points
 
-- **Stop after tasks 1 and 2** and write `review-request.md` in the ledger (commits, decisions, test counts, open questions). The controller reviews before you continue with 3–7.
+- **Stop after tasks 1 and 2** and write `review-request.md` in the ledger (commits, decisions, test counts, open questions). The controller reviews before you continue with **2b**, then 3–7.
+- If you are reading this after tasks 1–2 were done: the plan changed (standalone parity, two backends). Re-read "Fixed decisions" and Task 2b; continue from 2b.
 - Web screens for Phase 3 (diff view for patches, history and rollback, lock/pin, archived list, curator suggestions, `/learn` button, usage page) are **not** part of this plan; they are built separately against the routes above.
 
 ## Done when
