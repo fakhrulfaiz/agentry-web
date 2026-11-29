@@ -100,6 +100,7 @@ const RULES: readonly Rule[] = [
   // Self-learning: availability, an agent's notes and learned skills (review, edit, forget).
   { methods: ['GET'], segments: ['agents', 'learning'] },
   { methods: ['GET'], segments: ['agents', 'learning', 'usage'] },
+  { methods: ['GET'], segments: ['agents', AGENT, 'learning', 'activity'] },
   { methods: ['GET', 'DELETE'], segments: ['agents', AGENT, 'learning'] },
   { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'notes'] },
   { methods: ['PATCH', 'DELETE'], segments: ['agents', AGENT, 'learning', 'notes', NOTE] },

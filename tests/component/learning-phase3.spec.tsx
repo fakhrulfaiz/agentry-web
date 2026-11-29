@@ -27,6 +27,9 @@ function setup(learning: unknown) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url)
     if (u.endsWith('/learning/usage')) return Response.json({ object: 'agent.learning.usage', month: '2026-11', reviews_today: 4, reviews: 9, tokens: 1500, limits: { reviews_per_day: 20, review_tokens_per_month: 100000 }, agents: [] })
+    if (u.includes('/learning/activity')) return Response.json({ object: 'agent.learning.activity', agent_id: 'agent_1', data: [
+      { at: new Date().toISOString(), session_id: 's1', outcome: 'decision', decision: { kind: 'none', reason: 'already in the skill' }, proposals: 0, tools: [], input_tokens: 100, output_tokens: 20, duration_ms: 1500 },
+    ] })
     if (u.endsWith('/versions')) return Response.json({ object: 'list', data: [
       { id: 'v1', version: 1, body: 'a', description: 'd', source: 'learned', created_at: now },
       { id: 'v2', version: 2, body: 'a\nb', description: 'd', source: 'edited', created_at: now },
@@ -49,6 +52,14 @@ describe('lineDiff', () => {
 })
 
 describe('Learning: Phase 3', () => {
+  it('opens the Activity list and shows what a review decided and why', async () => {
+    const user = userEvent.setup()
+    const { calls } = setup(base([]))
+    await user.click(await screen.findByText('Activity'))
+    expect(await screen.findByText('Learned nothing: already in the skill')).toBeInTheDocument()
+    expect(calls()).toContain('GET /agents/agent_1/learning/activity?limit=20')
+  })
+
   it('shows usage and approves a proposed change, and rejects one', async () => {
     const user = userEvent.setup()
     const { calls } = setup(base([skill()]))

@@ -31,6 +31,7 @@ import { Markdown } from '@/ui/chat/Markdown'
 import { SkillEditorDialog, type SkillDraft } from '@/ui/plugins/SkillDialogs'
 import { ago } from '@/ui/sandboxes/overview'
 import { FormDialog } from '@/ui/shared/FormDialog'
+import { LearningActivityList } from './LearningActivity'
 import { LearnDialog, PatchDialog, VersionsDialog } from './LearningDialogs'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
@@ -289,6 +290,8 @@ export function LearningSection({ agentId, value, onChange, onPending }: {
                   </SettingList>
                 </VStack>
               )}
+
+              <LearningActivityList agentId={agentId} />
 
               <SettingList>
                 <SettingRow

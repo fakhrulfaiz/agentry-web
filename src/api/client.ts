@@ -10,6 +10,7 @@ import { isImageType, type UserFile } from '@/chat/attachments'
 import type {
   AgentLearning,
   LearningUsage,
+  LearningActivity,
   SkillVersion,
   AgentNote,
   LearnedSkill,
@@ -731,6 +732,10 @@ export const api = {
   },
   learningUsage(): Promise<LearningUsage> {
     return request('GET', `${AGENTRY}/agents/learning/usage`)
+  },
+  /** The agent's latest background reviews, newest first. */
+  learningActivity(agentId: string, limit = 20): Promise<LearningActivity> {
+    return request('GET', `${AGENTRY}/agents/${seg(agentId)}/learning/activity?limit=${String(limit)}`)
   },
   /** Forget every note and learned skill; settings and instructions stay. */
   forgetLearning(agentId: string): Promise<{ deleted: { notes: number; skills: number } }> {

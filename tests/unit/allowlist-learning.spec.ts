@@ -20,6 +20,8 @@ describe('allow-list: self-learning', () => {
   it('allows the Phase 3 routes: patch review, versions, rollback, lock and pin, restore, learn, usage', () => {
     const base = `/agents/agent_1/learning/skills/${SKILL}`
     expect(isAllowed('GET', '/agents/learning/usage')).toBe(true)
+    expect(isAllowed('GET', '/agents/agent_1/learning/activity')).toBe(true)
+    expect(isAllowed('POST', '/agents/agent_1/learning/activity')).toBe(false)
     expect(isAllowed('PATCH', base)).toBe(true)
     expect(isAllowed('POST', `${base}/patch/approve`)).toBe(true)
     expect(isAllowed('DELETE', `${base}/patch`)).toBe(true)

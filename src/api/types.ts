@@ -254,6 +254,26 @@ export interface LearningUsage {
   limits?: { reviews_per_day: number; review_tokens_per_month: number }
 }
 
+/** One review in `GET /v1/agents/{id}/learning/activity`. */
+export interface LearningReview {
+  at: string
+  session_id: string
+  trigger?: 'user' | 'scheduled' | 'delegated'
+  outcome: 'decision' | 'failed'
+  decision: { kind: string; reason?: string }
+  proposals: number
+  tools: string[]
+  input_tokens: number
+  output_tokens: number
+  duration_ms: number
+}
+
+export interface LearningActivity {
+  object: 'agent.learning.activity'
+  agent_id: string
+  data: LearningReview[]
+}
+
 /** `GET /v1/agents/{id}/learning`. */
 export interface AgentLearning {
   object: 'agent.learning'

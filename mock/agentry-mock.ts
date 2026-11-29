@@ -1023,6 +1023,12 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const l = learningOf(b)
     const settings = { enabled: true, memory: true, auto_approve: false }
     if (parts.length === 3 && method === 'GET') return send(res, 200, { object: 'agent.learning', agent_id: b, settings, notes: l.notes, skills: l.skills, archived: l.archived, curator: { last_run_at: now() - 86400, proposals: l.skills.length > 1 ? 1 : 0 } })
+    if (d === 'activity' && parts.length === 4 && method === 'GET') {
+      return send(res, 200, { object: 'agent.learning.activity', agent_id: b, data: [
+        { at: new Date(Date.now() - 3600_000).toISOString(), session_id: 'sess_mock_1', trigger: 'user', outcome: 'decision', decision: { kind: 'skill' }, proposals: 1, tools: ['learning_list', 'propose_skill'], input_tokens: 4200, output_tokens: 310, duration_ms: 5400 },
+        { at: new Date(Date.now() - 86400_000).toISOString(), session_id: 'sess_mock_0', trigger: 'user', outcome: 'decision', decision: { kind: 'none', reason: 'already in the skill' }, proposals: 0, tools: ['learning_list'], input_tokens: 3800, output_tokens: 90, duration_ms: 2100 },
+      ] })
+    }
     if (d === 'learn' && parts.length === 4 && method === 'POST') {
       const body = await readJson(req)
       if (typeof body.source !== 'string') throw new HttpError(400, 'invalid_request', 'source must be a string')
