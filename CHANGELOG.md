@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-29: The Ask Agentry drawer no longer shows "Agentry is thinking…" while it waits for your answer to a question or approval card.
 - 2026-11-29: Fix: opening a chat that no longer exists crashed the page ("Rendered fewer hooks than expected") instead of showing "This chat does not exist"; a hook in the chat view ran after the not-found early return.
 - 2026-11-29: The Claude, OpenAI, Gemini, Cursor, Grok and OpenClaw logos are saved in `public/logos/` (copied from Composio's logo host, checked to be plain SVG with no scripts or outside links) and load from Agentry itself; `AppLogo` uses a saved copy when there is one, else Composio's logo host. The Docker image now copies `public/`.
 - 2026-11-29 (later the same day: renamed **Connect agents**, made compact, Claude's real logo, and a "Coming later" list of Codex, Gemini CLI, Cursor, Grok, OpenClaw, OpenCode, ACP agents and your own agents, with real logos where Composio's logo host has them). Claude Code has its own Plugins tab, with a proper card: an icon tile, a status dot (Signed in / Not signed in), what it is, where it runs, what it uses, when the account was linked and how many agents use it (with a link to choose agents), Sign in to Claude, and the sign-in as two numbered steps (open Anthropic's page, paste the code). When the server has it off the tab says so instead of showing nothing.

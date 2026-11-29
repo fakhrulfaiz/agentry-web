@@ -269,7 +269,8 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
 
   const running = state.status === 'in_progress' || state.status === 'requires_action'
   const streaming = state.items.some((v) => v.kind === 'assistant' && v.streaming)
-  const waiting = !loaded || !ready || running
+  // Waiting on the user (an approval or a question card) is not "thinking": only a turn at work shows it.
+  const waiting = !loaded || !ready || state.status === 'in_progress'
 
   return (
     <PanelConversationContext.Provider value={panelData}>
