@@ -6,13 +6,8 @@
  * Approvals are answered on the acting bot's own session.
  */
 import { Banner } from '@astryxdesign/core/Banner'
-import { Button } from '@astryxdesign/core/Button'
 import { ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatMessageMetadata, ChatSystemMessage } from '@astryxdesign/core/Chat'
-import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
-import { Heading } from '@astryxdesign/core/Heading'
-import { HStack } from '@astryxdesign/core/HStack'
-import { Layout, StackItem } from '@astryxdesign/core/Layout'
-import { Link } from '@astryxdesign/core/Link'
+import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
 import { Timestamp } from '@astryxdesign/core/Timestamp'
 import { VStack } from '@astryxdesign/core/VStack'
@@ -31,6 +26,8 @@ import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { IconTile } from '@/ui/shared/IconTile'
+import { announceBotRosterChanged } from './bot-roster-events'
+import { RoomHeader } from './RoomHeader'
 import { activeBot, handoffTargets, initialRoomState, roomReducer, selectLines, type RoomState } from './room-reducer'
 import { approvalsIn, roomStatus } from './room-status'
 
@@ -110,6 +107,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const [state, dispatch] = useReducer(roomReducer, undefined, initialRoomState)
   const [confirmStop, setConfirmStop] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
+  const [model, setModel] = useState<string | undefined>(undefined)
   /** The bot the API named in the last send, until a handoff or a reload changes it. */
   const addressed = useRef<string | null>(null)
   /** A needs-you link names the session that owns the approval, not necessarily the active bot's. */
@@ -119,6 +117,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
     try {
       const [room, messages, bots] = await Promise.all([api.getRoom(roomId), api.listRoomMessages(roomId), api.listBots()])
       dispatch({ type: 'loaded', room, messages: messages.data, bots: bots.data })
+      setModel(undefined)
       if (linkedSession !== null) {
         const linked = messages.data.find((line) => line.session_id === linkedSession && 'bot_id' in line.author)
         const linkedBotId = linked !== undefined && 'bot_id' in linked.author ? linked.author.bot_id : undefined
@@ -131,6 +130,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
         try {
           const sessions = await api.listSessions({ metadata: { room_id: roomId, bot_id: botId }, limit: 1 })
           setSessionId(sessions.data[0]?.id ?? null)
+          setModel(sessions.data[0]?.agent?.model)
         } catch {
           // The transcript still works without a live stream.
           setSessionId(null)
@@ -214,61 +214,63 @@ export function BotRoom({ roomId }: { roomId: string }) {
   }
 
   return (
-    <Layout padding={4} contentWidth={900}>
-      <VStack gap={3} xstyle={styles.chat}>
-        <VStack gap={2}>
-          <HStack gap={2} vAlign="center">
-            <Link href="/bots">Bots</Link>
-            <Text type="supporting" color="secondary">/</Text>
-            <Heading level={1} type="display-2">{state.room?.name ?? 'Private room'}</Heading>
-            <StackItem size="fill" />
-            {responder !== undefined && targets.length > 0 && (
-              <DropdownMenu
-                renderTrigger={(props) => <Button {...props} label="Hand off to…" size="sm" variant="secondary" />}
-                alignment="end"
-                items={targets.map((bot) => ({ label: bot.name, onClick: () => void handoff(bot.id) }))}
-              />
-            )}
-            {state.room?.busy === true && <Button label="Stop" size="sm" variant="secondary" onClick={() => setConfirmStop(true)} />}
-          </HStack>
-          {responder !== undefined && (
-            <Text type="supporting" color="secondary">
-              {`${responder.name} · ${status}${queuedCount > 0 && status !== 'queued' ? ' · queued' : ''}`}
-            </Text>
-          )}
-          {state.error !== null && <Banner status="error" title={state.error} />}
-        </VStack>
-        <ChatLayout
-          xstyle={styles.chat}
-          density="compact"
-          composer={
-            <Composer
-              onSend={send}
-              isRunning={state.room?.busy === true}
-              placeholder={state.room?.kind === 'group'
-                ? `Message the room · ${state.bots.filter((bot) => state.room?.member_bot_ids.includes(bot.id)).map((bot) => `@${bot.handle}`).join(', ')}, @everyone…`
-                : 'Message your bot…'}
-            />
-          }
-        >
-          <ChatMessageList align="top" gap={1}>
-            {lines.map((line, index) => (
-              <TranscriptLine key={line.id} state={state} line={line} group={bubbleGroup(lines, index)} />
-            ))}
-            {sessionId !== null && streamBot !== undefined && <LiveTurn sessionId={sessionId} botId={streamBot.id} onLive={onLive} />}
-          </ChatMessageList>
-        </ChatLayout>
-      </VStack>
-      <FormDialog
-        isOpen={confirmStop}
-        onClose={() => setConfirmStop(false)}
-        title="Stop this turn?"
-        subtitle="Only the turn in progress is cancelled."
-        note="Queued lines are kept and will be seen by the next turn."
-        action={{ label: 'Stop turn', variant: 'destructive', onClick: () => void stop() }}
-      >
-        <Text>The current bot stops working; nothing already queued is lost.</Text>
-      </FormDialog>
-    </Layout>
+    <Layout
+      height="fill"
+      contentWidth={900}
+      header={
+        <LayoutHeader padding={2}>
+          <RoomHeader
+            room={state.room}
+            bots={state.bots}
+            responder={responder}
+            targets={targets}
+            status={status}
+            queuedCount={queuedCount}
+            sessionId={sessionId}
+            model={model}
+            onHandoff={(botId) => { void handoff(botId) }}
+            onStop={() => setConfirmStop(true)}
+            onBotSaved={() => { void load(); announceBotRosterChanged() }}
+          />
+        </LayoutHeader>
+      }
+      content={
+        <LayoutContent padding={0} isScrollable={false}>
+          <VStack gap={2} xstyle={styles.chat}>
+            {state.error !== null && <Banner status="error" title={state.error} />}
+            <ChatLayout
+              xstyle={styles.chat}
+              density="compact"
+              composer={
+                <Composer
+                  onSend={send}
+                  isRunning={state.room?.busy === true}
+                  placeholder={state.room?.kind === 'group'
+                    ? `Message the room · ${state.bots.filter((bot) => state.room?.member_bot_ids.includes(bot.id)).map((bot) => `@${bot.handle}`).join(', ')}, @everyone…`
+                    : 'Message your bot…'}
+                />
+              }
+            >
+              <ChatMessageList align="top" gap={1}>
+                {lines.map((line, index) => (
+                  <TranscriptLine key={line.id} state={state} line={line} group={bubbleGroup(lines, index)} />
+                ))}
+                {sessionId !== null && streamBot !== undefined && <LiveTurn sessionId={sessionId} botId={streamBot.id} onLive={onLive} />}
+              </ChatMessageList>
+            </ChatLayout>
+            <FormDialog
+              isOpen={confirmStop}
+              onClose={() => setConfirmStop(false)}
+              title="Stop this turn?"
+              subtitle="Only the turn in progress is cancelled."
+              note="Queued lines are kept and will be seen by the next turn."
+              action={{ label: 'Stop turn', variant: 'destructive', onClick: () => void stop() }}
+            >
+              <Text>The current bot stops working; nothing already queued is lost.</Text>
+            </FormDialog>
+          </VStack>
+        </LayoutContent>
+      }
+    />
   )
 }

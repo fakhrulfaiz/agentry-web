@@ -1,0 +1,101 @@
+'use client'
+
+/**
+ * The compact header of one bot room: who you are talking to, its live status,
+ * and the few actions that belong to the room rather than to a message.
+ */
+import { Button } from '@astryxdesign/core/Button'
+import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'
+import { Heading } from '@astryxdesign/core/Heading'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { StackItem } from '@astryxdesign/core/Layout'
+import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
+import { ComputerDesktopIcon, PencilIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { useRouter } from 'next/navigation'
+import { useState } from 'react'
+import { avatarOf } from '@/agents/avatar'
+import type { Bot, Room } from '@/api/types'
+import { AgentAvatar } from '@/ui/agents/AgentAvatar'
+import { IconTile } from '@/ui/shared/IconTile'
+import { BotSettings } from './BotSettings'
+import { roomTitle, type RoomStatus } from './room-status'
+
+export function RoomHeader({ room, bots, responder, targets, status, queuedCount, sessionId, model, onHandoff, onStop, onBotSaved }: {
+  room: Room | null
+  bots: Bot[]
+  responder: Bot | undefined
+  targets: Bot[]
+  status: RoomStatus
+  queuedCount: number
+  sessionId: string | null
+  model: string | undefined
+  onHandoff(botId: string): void
+  onStop(): void
+  onBotSaved(): void
+}) {
+  const router = useRouter()
+  const [editing, setEditing] = useState(false)
+  const isGroup = room?.kind === 'group'
+  const bot = isGroup ? undefined : bots.find((candidate) =>
+    candidate.id === (room?.active_bot_id ?? room?.lead_bot_id ?? room?.member_bot_ids[0]),
+  )
+  const title = isGroup ? roomTitle(room, bots) : bot?.name ?? 'Private room'
+  const statusText = status === 'available' ? null : [
+    isGroup && responder !== undefined ? `${responder.name} · ` : '',
+    status,
+    queuedCount > 0 && status !== 'queued' ? ' · queued' : '',
+  ].join('')
+
+  const items: DropdownMenuOption[] = [
+    ...targets.map((target) => ({ label: `Hand off to ${target.name}`, onClick: () => onHandoff(target.id) })),
+    ...(bot !== undefined ? [{ label: 'Bot settings', onClick: () => setEditing(true) }] : []),
+    { label: 'All bots and rooms', href: '/bots' },
+  ]
+
+  return (
+    <HStack gap={2} vAlign="center">
+      {isGroup
+        ? <IconTile icon={UserGroupIcon} hue="slate" size="md" label={title} />
+        : bot !== undefined && <AgentAvatar avatar={avatarOf(bot)} size="md" label={bot.name} />}
+      <Heading level={1} type="display-2">{title}</Heading>
+      {bot !== undefined && (
+        <IconButton
+          label={`Edit ${bot.name}`}
+          tooltip={`Edit ${bot.name}`}
+          size="sm"
+          variant="ghost"
+          icon={<Icon icon={PencilIcon} />}
+          onClick={() => setEditing(true)}
+        />
+      )}
+      {statusText !== null && <Text type="supporting" color="secondary">{statusText}</Text>}
+      <StackItem size="fill" />
+      {model !== undefined && <Token label={model} size="sm" />}
+      {sessionId !== null && (
+        <IconButton
+          label="Open session"
+          tooltip="Open session"
+          size="sm"
+          variant="ghost"
+          icon={<Icon icon={ComputerDesktopIcon} />}
+          onClick={() => router.push(`/c/${encodeURIComponent(sessionId)}`)}
+        />
+      )}
+      {room?.busy === true && <Button label="Stop" size="sm" variant="secondary" onClick={onStop} />}
+      <MoreMenu label="Room options" size="sm" alignment="end" items={items} />
+      {bot !== undefined && (
+        <BotSettings
+          bot={bot}
+          bots={bots}
+          isOpen={editing}
+          onClose={() => setEditing(false)}
+          onSaved={() => { setEditing(false); onBotSaved() }}
+        />
+      )}
+    </HStack>
+  )
+}

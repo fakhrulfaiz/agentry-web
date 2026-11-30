@@ -16,9 +16,9 @@ const apiMock = vi.hoisted(() => ({
   stopRoom: vi.fn(),
 }))
 const live = vi.hoisted(() => ({ sessions: [] as string[], items: [] as unknown[] }))
-const nav = vi.hoisted(() => ({ query: '' }))
+const nav = vi.hoisted(() => ({ query: '', push: vi.fn() }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: nav.push, replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(nav.query),
 }))
 vi.mock('@/api/client', async (importOriginal) => {
@@ -52,6 +52,11 @@ function bot(id: string, name: string, handle: string, scope: string[] | null = 
   }
 }
 
+const dmRoom: Room = {
+  ...room, id: 'room_dm_ada', kind: 'dm', name: null,
+  lead_bot_id: null, active_bot_id: 'bot_ada', member_bot_ids: ['bot_ada'],
+}
+
 const BOTS = [
   { ...bot('bot_ada', 'Ada', 'ada', ['bot_bob']), icon: 'mail', color: 'teal' },
   bot('bot_bob', 'Bob', 'bob'),
@@ -78,10 +83,11 @@ beforeEach(() => {
   live.sessions.length = 0
   live.items.length = 0
   nav.query = ''
+  nav.push.mockReset()
   apiMock.getRoom.mockResolvedValue(room)
   apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: MESSAGES })
   apiMock.listBots.mockResolvedValue({ object: 'list', data: BOTS })
-  apiMock.listSessions.mockResolvedValue({ object: 'list', data: [{ id: 'sess_room_ada' }] })
+  apiMock.listSessions.mockResolvedValue({ object: 'list', data: [{ id: 'sess_room_ada', agent: { model: 'test-model' } }] })
   apiMock.sendRoomMessage.mockImplementation(async (_id: string, text: string) => ({ responders: ['bot_ada'], queued: false, ambiguous: false, message: message('m4', { text }) }))
   apiMock.handoffRoom.mockResolvedValue({ ...room, active_bot_id: 'bot_bob' })
   apiMock.stopRoom.mockResolvedValue({ id: room.id, object: 'room.stopped', stopped: true, queued: 1, room })
@@ -196,14 +202,42 @@ describe('BotRoom', () => {
     expect(await screen.findByText(/more than one bot/i)).toBeInTheDocument()
   })
 
+  it('names a private room after its bot and offers an edit action', async () => {
+    apiMock.getRoom.mockResolvedValue(dmRoom)
+    render(<BotRoom roomId="room_dm_ada" />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ada' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit Ada' })).toBeInTheDocument()
+  })
+
+  it('names a group room without a bot edit action', async () => {
+    render(<BotRoom roomId="room_team" />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Team' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
+  })
+
+  it('shows the model of the saved session and a link to open it', async () => {
+    render(<BotRoom roomId="room_team" />)
+    expect(await screen.findByText('test-model')).toBeInTheDocument()
+    const open = screen.getByRole('button', { name: 'Open session' })
+    await userEvent.click(open)
+    expect(nav.push).toHaveBeenCalledWith('/c/sess_room_ada')
+  })
+
+  it('has no session link until a room session exists', async () => {
+    apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
+    render(<BotRoom roomId="room_team" />)
+    await screen.findByText('I shipped the renderer.')
+    expect(screen.queryByRole('button', { name: 'Open session' })).not.toBeInTheDocument()
+  })
+
   it('offers a handoff only to room members inside the acting bot’s contact scope', async () => {
     const user = userEvent.setup()
     render(<BotRoom roomId="room_team" />)
     await screen.findByText('I shipped the renderer.')
-    await user.click(screen.getByRole('button', { name: 'Hand off to…' }))
+    await user.click(screen.getByRole('button', { name: 'Room options' }))
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getByRole('menuitem', { name: 'Bob' })).toBeInTheDocument()
-    expect(within(menu).queryByRole('menuitem', { name: 'Cara' })).not.toBeInTheDocument()
-    expect(within(menu).queryByRole('menuitem', { name: 'Dan' })).not.toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Hand off to Bob' })).toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', { name: 'Hand off to Cara' })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', { name: 'Hand off to Dan' })).not.toBeInTheDocument()
   })
 })
