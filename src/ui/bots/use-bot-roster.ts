@@ -10,6 +10,7 @@ import type { Bot, Room } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { announceBotRosterChanged, BOT_ROSTER_CHANGED } from './bot-roster-events'
 import { collectNeeds, type Need } from './NeedsYouPanel'
+import { loadRoutineLabels } from './routine-labels'
 import { roomStatus, type RoomStatus } from './room-status'
 
 export interface BotRosterState {
@@ -17,6 +18,8 @@ export interface BotRosterState {
   rooms: Room[]
   statusByRoomId: Record<string, RoomStatus>
   queuedByRoomId: Record<string, number>
+  lastAtByRoomId: Record<string, string>
+  routineByBotId: Record<string, string>
   needs: Need[]
   loaded: boolean
   error: string | null
@@ -30,6 +33,8 @@ const EMPTY: RosterData = {
   rooms: [],
   statusByRoomId: {},
   queuedByRoomId: {},
+  lastAtByRoomId: {},
+  routineByBotId: {},
   needs: [],
   loaded: false,
   error: null,
@@ -41,6 +46,12 @@ let inFlight: Promise<RosterData> | null = null
 async function readRoster(): Promise<RosterData> {
   try {
     const snapshot = await collectNeeds()
+    let routineByBotId: Record<string, string> = {}
+    try {
+      routineByBotId = await loadRoutineLabels(snapshot.bots)
+    } catch {
+      // Routine copy is optional; it must never turn into a roster error.
+    }
     const statusByRoomId: Record<string, RoomStatus> = {}
     for (const room of snapshot.rooms) {
       const activeId = room.active_bot_id ?? room.lead_bot_id ?? room.member_bot_ids[0]
@@ -57,6 +68,8 @@ async function readRoster(): Promise<RosterData> {
       rooms: snapshot.rooms,
       statusByRoomId,
       queuedByRoomId: Object.fromEntries(snapshot.queued),
+      lastAtByRoomId: Object.fromEntries(snapshot.lastAt),
+      routineByBotId,
       needs: snapshot.needs,
       loaded: true,
       error: null,

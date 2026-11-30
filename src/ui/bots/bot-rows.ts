@@ -1,0 +1,64 @@
+/**
+ * The two-line contact rows shared by Bot mode's sidebar. All inputs are
+ * already loaded by `useBotRoster`; deriving here keeps the UI free of API calls.
+ */
+import type { Bot, Room } from '@/api/types'
+import { botStatusLabel, type RoomStatus } from './room-status'
+
+export interface BotRow {
+  bot: Bot
+  /** The bot's private room, if one already exists. */
+  roomId: string | null
+  subtitle: string
+  lastAt: string
+}
+
+function privateRoom(bot: Bot, rooms: readonly Room[]): Room | undefined {
+  return rooms.find(
+    (room) => room.kind === 'dm' && room.member_bot_ids.length === 1 && room.member_bot_ids[0] === bot.id,
+  )
+}
+
+function subtitle(bot: Bot, status: RoomStatus, routine: string | undefined): string {
+  switch (status) {
+    case 'needs you': return 'Needs your approval'
+    case 'working': return 'Working…'
+    case 'queued': return 'Message queued'
+    case 'paused': return 'Paused'
+    default: return routine || bot.description || `@${bot.handle}`
+  }
+}
+
+export function botRows(input: {
+  bots: readonly Bot[]
+  rooms: readonly Room[]
+  statusByRoomId: Record<string, RoomStatus>
+  lastAtByRoomId: Record<string, string>
+  routineByBotId: Record<string, string>
+  query: string
+}): BotRow[] {
+  const query = input.query.trim().toLowerCase()
+  const rows = input.bots
+    .filter(bot => query === '' || bot.name.toLowerCase().includes(query) || bot.handle.toLowerCase().includes(query))
+    .map((bot) => {
+      const room = privateRoom(bot, input.rooms)
+      const roomStatus = room === undefined ? undefined : input.statusByRoomId[room.id]
+      const status = roomStatus !== undefined && roomStatus !== 'available'
+        ? roomStatus
+        : botStatusLabel(bot.presence)
+      return {
+        bot,
+        roomId: room?.id ?? null,
+        subtitle: subtitle(bot, status, input.routineByBotId[bot.id]),
+        lastAt: room === undefined ? '' : input.lastAtByRoomId[room.id] ?? '',
+      }
+    })
+
+  return rows.sort((a, b) => {
+    if (a.lastAt === '' && b.lastAt === '') return a.bot.name.localeCompare(b.bot.name)
+    if (a.lastAt === '') return 1
+    if (b.lastAt === '') return -1
+    const newer = b.lastAt.localeCompare(a.lastAt)
+    return newer !== 0 ? newer : a.bot.name.localeCompare(b.bot.name)
+  })
+}

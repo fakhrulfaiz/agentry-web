@@ -10,6 +10,8 @@ const apiMock = vi.hoisted(() => ({
   listBots: vi.fn(),
   listRoomMessages: vi.fn(),
   getSession: vi.fn(),
+  listSchedules: vi.fn(),
+  listSessions: vi.fn(),
 }))
 const login = vi.hoisted(() => ({ goToLogin: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => {
@@ -65,6 +67,8 @@ beforeEach(() => {
       type: 'approval', id: 'a1', kind: 'tool_approval', prompt: 'Allow push?', options: ['approve', 'deny'],
     }],
   }))
+  apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
 })
 afterEach(() => cleanup())
 
@@ -79,6 +83,30 @@ describe('useBotRoster', () => {
     expect(result.current.bots).toEqual(bots)
     expect(result.current.rooms).toEqual(rooms)
     expect(result.current.error).toBeNull()
+  })
+
+  it('reads an active routine into the roster', async () => {
+    apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [{
+      id: 'sched_1', object: 'agent.schedule', title: 'Weekly report', prompt: 'Report',
+      timing: { kind: 'weekly', weekly: { time: '07:30:00', time_zone: 'UTC', weekdays: [1, 2, 3, 4, 5] } },
+      status: 'active', next_run_at: '2026-12-01T07:30:00Z', created_at: '2026-11-01T00:00:00Z',
+      updated_at: '2026-11-01T00:00:00Z', revision: 'r1', session_id: 'sess_routine',
+      running: false, last_run: null,
+    }] })
+    apiMock.listSessions.mockResolvedValue({ object: 'list', data: [{ id: 'sess_routine' }] })
+    const { result } = renderHook(() => useBotRoster())
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    expect(result.current.routineByBotId).toEqual({ bot_ada: 'Weekdays at 7:30 AM' })
+    expect(result.current.error).toBeNull()
+  })
+
+  it('leaves the roster intact when routine lookup fails', async () => {
+    apiMock.listSchedules.mockRejectedValue(new ApiError(500, 'error', 'no schedules'))
+    const { result } = renderHook(() => useBotRoster())
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    expect(result.current.error).toBeNull()
+    expect(result.current.bots).toEqual(bots)
+    expect(result.current.routineByBotId).toEqual({})
   })
 
   it('reports a load failure inline', async () => {
