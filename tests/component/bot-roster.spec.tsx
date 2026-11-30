@@ -95,6 +95,26 @@ describe('useBotRoster', () => {
     await waitFor(() => expect(login.goToLogin).toHaveBeenCalled())
   })
 
+  it('shares one load across mounted consumers', async () => {
+    const first = renderHook(() => useBotRoster())
+    const second = renderHook(() => useBotRoster())
+    await waitFor(() => expect(first.result.current.loaded).toBe(true))
+    await waitFor(() => expect(second.result.current.loaded).toBe(true))
+    expect(apiMock.listRooms).toHaveBeenCalledTimes(1)
+  })
+
+  it('refreshes every consumer when a roster change is announced', async () => {
+    const first = renderHook(() => useBotRoster())
+    const second = renderHook(() => useBotRoster())
+    await waitFor(() => expect(first.result.current.loaded).toBe(true))
+    await waitFor(() => expect(second.result.current.loaded).toBe(true))
+    apiMock.listRooms.mockResolvedValue({ object: 'list', data: [...rooms, room('r-new', 'New', false)] })
+    act(() => { window.dispatchEvent(new Event('agentry:bot-roster-changed')) })
+    await waitFor(() => expect(first.result.current.rooms).toHaveLength(5))
+    await waitFor(() => expect(second.result.current.rooms).toHaveLength(5))
+    expect(apiMock.listRooms).toHaveBeenCalledTimes(2)
+  })
+
   it('replaces the roster when refreshed', async () => {
     const { result } = renderHook(() => useBotRoster())
     await waitFor(() => expect(result.current.loaded).toBe(true))

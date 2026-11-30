@@ -37,6 +37,7 @@ import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
 import { goToLogin } from '@/chat/use-conversation'
 import { NeedsYouPanel } from '@/ui/bots/NeedsYouPanel'
+import { announceBotRosterChanged } from '@/ui/bots/bot-roster-events'
 import { openPrivateRoom } from '@/ui/bots/room-navigation'
 import { botStatusLabel, roomTitle } from '@/ui/bots/room-status'
 import { useBotRoster } from '@/ui/bots/use-bot-roster'
@@ -160,6 +161,7 @@ function BotRosterRows({ pathname }: { pathname: string | null }) {
     void (async () => {
       try {
         const id = await openPrivateRoom(bot, rooms)
+        announceBotRosterChanged()
         router.push(`/bots/rooms/${encodeURIComponent(id)}`)
       } catch (err) {
         if (isSignedOut(err)) return goToLogin()

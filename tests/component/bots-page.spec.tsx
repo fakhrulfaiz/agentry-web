@@ -70,11 +70,17 @@ describe('Bots overview', () => {
     expect(apiMock.createRoom).not.toHaveBeenCalled()
   })
 
-  it('creates a 1:1 room before opening it when the contact has none', async () => {
+  it('creates a 1:1 room before opening it and shows it in the roster', async () => {
+    const created = room('room_new', 'dm', null, ['bot_bob'])
+    apiMock.createRoom.mockResolvedValue(created)
+    apiMock.listRooms
+      .mockResolvedValueOnce({ object: 'list', data: ROOMS })
+      .mockResolvedValue({ object: 'list', data: [...ROOMS, created] })
     render(<BotsPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Talk to Bob' }))
     expect(apiMock.createRoom).toHaveBeenCalledWith({ kind: 'dm', member_bot_ids: ['bot_bob'] })
     expect(nav.push).toHaveBeenCalledWith('/bots/rooms/room_new')
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Rooms' })).getByRole('link', { name: 'With Bob' })).toBeInTheDocument())
   })
 
   it('shows a message when there are no bots or rooms yet', async () => {

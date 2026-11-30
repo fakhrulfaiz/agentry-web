@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, OAIRequiredAction, Room } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
+import { announceBotRosterChanged } from './bot-roster-events'
 import { approvalsIn, roomTitle, type RoomApproval } from './room-status'
 
 export type Need = RoomApproval & { roomId: string; roomName: string; botName: string }
@@ -83,6 +84,7 @@ export function NeedsYouPanel() {
   const answer = async (need: Need, decision: 'approve' | 'deny') => {
     try {
       await api.answerAction(need.sessionId, need.actionId, { decision })
+      announceBotRosterChanged()
       await load()
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()

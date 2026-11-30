@@ -15,6 +15,7 @@ import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid, EntityCard } from '@/ui/cards/EntityCard'
+import { announceBotRosterChanged } from './bot-roster-events'
 import { BotContactCard } from './BotContactCard'
 import { openPrivateRoom } from './room-navigation'
 import { roomTitle } from './room-status'
@@ -32,6 +33,7 @@ export function BotsPage() {
     void (async () => {
       try {
         const id = await openPrivateRoom(bot, rooms)
+        announceBotRosterChanged()
         router.push(`/bots/rooms/${encodeURIComponent(id)}`)
       } catch (err) {
         if (isSignedOut(err)) return goToLogin()

@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-30: The bot launcher and sidebar share one roster load, and creating a room or answering an approval refreshes every open roster view. A new 1:1 room and a cleared **Needs you** state now appear without a reload.
 - 2026-11-30: Bots mode is now a chat-first workspace: the Chat | Bot switch sits on the right of the open sidebar header, bot contacts and rooms fill the sidebar roster, rooms use astryx chat bubbles and the shared composer, settings live in a drawer, and **Evolve to bot** is one short "Make a bot from…" dialog with the five optional steps. Queue, mentions, handoff, presence, learning, approvals and the API contract are unchanged.
 - 2026-11-30: The sidebar collapse button now sits immediately before the Agentry wordmark, and Expand uses the same top-left position when the rail is closed. The Chat | Bot switch stays at the right of the open header and is hidden while collapsed.
 - 2026-11-30: A room reply streamed live and then stored is now shown once: stored lines and live items share a session/item identity, so a reload or reused session does not repeat the answer. Needs-you cards link to the exact bot session that owns each approval, keeping approvals from every room member reachable.

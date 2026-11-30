@@ -872,13 +872,18 @@ describe('Bots mode', () => {
   it('opens a private room from a contact row, creating it when needed', async () => {
     nav.pathname = '/bots'
     withRoster()
-    apiMock.createRoom.mockResolvedValue({ ...teamRoom, id: 'room_dm_ada', kind: 'dm', name: null, member_bot_ids: ['bot_ada'] })
+    const dm = { ...teamRoom, id: 'room_dm_ada', kind: 'dm' as const, name: null, member_bot_ids: ['bot_ada'] }
+    apiMock.createRoom.mockResolvedValue(dm)
+    apiMock.listRooms
+      .mockResolvedValueOnce({ object: 'list', data: [teamRoom] })
+      .mockResolvedValue({ object: 'list', data: [teamRoom, dm] })
     render(<Sidebar identity={IDENTITY} />)
     const user = userEvent.setup()
     const contacts = await screen.findByRole('group', { name: 'Bots' })
     await user.click(within(contacts).getByRole('link', { name: /Ada/ }))
     expect(apiMock.createRoom).toHaveBeenCalledWith({ kind: 'dm', member_bot_ids: ['bot_ada'] })
     expect(nav.push).toHaveBeenCalledWith('/bots/rooms/room_dm_ada')
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Rooms' })).getByRole('link', { name: 'With Ada' })).toBeInTheDocument())
   })
 
   it('hides the floating Ask Agentry launcher and shortcut in the Bots area', () => {

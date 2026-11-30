@@ -111,6 +111,27 @@ describe('BotRoom', () => {
     expect(within(log).getByText('And I filed the ticket.')).toBeInTheDocument()
   })
 
+  it('shows a streamed reply once after its stored form arrives', async () => {
+    const streamed = { kind: 'assistant' as const, id: 'item_1', text: 'Streaming reply', streaming: true }
+    live.items.push(streamed)
+    const stored = message('m-stored', {
+      author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text: 'Stored reply',
+      session_id: 'sess_room_ada', item_id: 'item_1',
+    })
+    apiMock.listRoomMessages
+      .mockResolvedValueOnce({ object: 'list', data: MESSAGES })
+      .mockResolvedValue({ object: 'list', data: [...MESSAGES, stored] })
+    render(<BotRoom roomId="room_team" />)
+    await screen.findByText('Streaming reply')
+    // A fresh live item list re-runs the stream effect after the stored line arrives.
+    live.items = [streamed, { kind: 'action', id: 'a-live', action: { type: 'approval', kind: 'tool_approval', id: 'a-live', prompt: 'Proof live turn', tool_name: 'deploy', options: ['approve', 'deny'] } }]
+    await userEvent.click(screen.getByRole('textbox', { name: 'Message input' }))
+    await userEvent.keyboard('refresh{Enter}')
+    expect(await screen.findByText('Proof live turn')).toBeInTheDocument()
+    expect(screen.getAllByText('Stored reply')).toHaveLength(1)
+    expect(screen.queryByText('Streaming reply')).not.toBeInTheDocument()
+  })
+
   it('shows a queued line as a system notice, not a user bubble', async () => {
     const user = userEvent.setup()
     // Hold the refresh after sending: the queued flag is transient until the API stores the line.

@@ -77,6 +77,15 @@ describe('Needs-you panel', () => {
     await waitFor(() => expect(apiMock.answerAction).toHaveBeenCalledWith('sess_1', 'a1', { decision: 'approve' }))
   })
 
+  it('clears the shared roster status when a card is answered', async () => {
+    const user = userEvent.setup()
+    render(<><NeedsYouPanel /><BotsPage /></>)
+    const row = await screen.findByText(/Allow git push\?/)
+    apiMock.getSession.mockResolvedValue({ id: 'sess_1', status: 'idle', required_actions: [] })
+    await user.click(within(row.closest('li') ?? row.parentElement!).getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Rooms' })).getByRole('listitem')).not.toHaveTextContent('needs you'))
+  })
+
   it('keeps each approval’s owning session in its room link', async () => {
     render(<NeedsYouPanel />)
     expect(await screen.findByText(/Allow deploy\?/)).toBeInTheDocument()

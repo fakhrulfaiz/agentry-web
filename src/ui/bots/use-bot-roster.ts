@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError, isSignedOut } from '@/api/client'
 import type { Bot, Room } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
+import { announceBotRosterChanged, BOT_ROSTER_CHANGED } from './bot-roster-events'
 import { collectNeeds, type Need } from './NeedsYouPanel'
 import { roomStatus, type RoomStatus } from './room-status'
 
@@ -34,46 +35,74 @@ const EMPTY: RosterData = {
   error: null,
 }
 
+let lastData: RosterData = EMPTY
+let inFlight: Promise<RosterData> | null = null
+
+async function readRoster(): Promise<RosterData> {
+  try {
+    const snapshot = await collectNeeds()
+    const statusByRoomId: Record<string, RoomStatus> = {}
+    for (const room of snapshot.rooms) {
+      const activeId = room.active_bot_id ?? room.lead_bot_id ?? room.member_bot_ids[0]
+      const active = snapshot.bots.find((bot) => bot.id === activeId)
+      statusByRoomId[room.id] = roomStatus({
+        busy: room.busy,
+        queued: snapshot.queued.get(room.id) ?? 0,
+        needsYou: snapshot.needs.some((need) => need.roomId === room.id),
+        activePresence: active?.presence ?? 'available',
+      })
+    }
+    lastData = {
+      bots: snapshot.bots,
+      rooms: snapshot.rooms,
+      statusByRoomId,
+      queuedByRoomId: Object.fromEntries(snapshot.queued),
+      needs: snapshot.needs,
+      loaded: true,
+      error: null,
+    }
+  } catch (err) {
+    if (isSignedOut(err)) {
+      goToLogin()
+      return lastData
+    }
+    lastData = { ...lastData, error: err instanceof ApiError ? err.message : 'Could not load your bots.' }
+  } finally {
+    lastData = { ...lastData, loaded: true }
+  }
+  return lastData
+}
+
+/** One outstanding read serves every mounted consumer and every refresh request. */
+function loadRoster(): Promise<RosterData> {
+  if (inFlight !== null) return inFlight
+  let wrapped: Promise<RosterData>
+  const pending = readRoster().finally(() => {
+    if (inFlight === wrapped) inFlight = null
+  })
+  wrapped = pending
+  inFlight = wrapped
+  return wrapped
+}
+
 export function useBotRoster(): BotRosterState {
   const [data, setData] = useState<RosterData>(EMPTY)
 
   const load = useCallback(async () => {
-    try {
-      const snapshot = await collectNeeds()
-      const statusByRoomId: Record<string, RoomStatus> = {}
-      for (const room of snapshot.rooms) {
-        const activeId = room.active_bot_id ?? room.lead_bot_id ?? room.member_bot_ids[0]
-        const active = snapshot.bots.find((bot) => bot.id === activeId)
-        statusByRoomId[room.id] = roomStatus({
-          busy: room.busy,
-          queued: snapshot.queued.get(room.id) ?? 0,
-          needsYou: snapshot.needs.some((need) => need.roomId === room.id),
-          activePresence: active?.presence ?? 'available',
-        })
-      }
-      setData({
-        bots: snapshot.bots,
-        rooms: snapshot.rooms,
-        statusByRoomId,
-        queuedByRoomId: Object.fromEntries(snapshot.queued),
-        needs: snapshot.needs,
-        loaded: true,
-        error: null,
-      })
-    } catch (err) {
-      if (isSignedOut(err)) {
-        goToLogin()
-        return
-      }
-      setData((prev) => ({ ...prev, error: err instanceof ApiError ? err.message : 'Could not load your bots.' }))
-    } finally {
-      setData((prev) => ({ ...prev, loaded: true }))
-    }
+    setData(await loadRoster())
   }, [])
 
   useEffect(() => {
     void load()
+    const onChange = () => { void load() }
+    window.addEventListener(BOT_ROSTER_CHANGED, onChange)
+    return () => window.removeEventListener(BOT_ROSTER_CHANGED, onChange)
   }, [load])
 
-  return { ...data, refresh: load }
+  const refresh = useCallback(async () => {
+    announceBotRosterChanged()
+    await load()
+  }, [load])
+
+  return { ...data, refresh }
 }
