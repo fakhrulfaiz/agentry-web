@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import '../helpers/dom'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Bot } from '@/api/types'
+
+const nav = vi.hoisted(() => ({ push: vi.fn() }))
+const agents = vi.hoisted(() => ([{
+  id: 'agent_ada', name: 'Ada', model: 'm1', instructions: 'Sort the mail', description: 'Keeps your inbox tidy',
+}]))
+const apiMock = vi.hoisted(() => ({
+  listAgents: vi.fn(),
+  models: vi.fn(),
+  createBot: vi.fn(),
+  createSession: vi.fn(),
+  updateAgent: vi.fn(),
+  listSkills: vi.fn(),
+  listInstalledSkills: vi.fn(),
+  listHostTools: vi.fn(),
+  getAgent: vi.fn(),
+}))
+vi.mock('@/api/client', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/api/client')>()
+  return { ...original, api: { ...original.api, ...apiMock } }
+})
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: nav.push, replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
+
+const { AgentsPage } = await import('@/ui/agents/AgentsPage')
+
+const BOT: Bot = {
+  id: 'bot_ada', bot_id: 'bot_ada', object: 'bot', owner_id: 'owner', source_agent_id: 'agent_ada',
+  name: 'Ada', description: 'Keeps your inbox tidy', handle: 'ada', greeting: null, social_prompt: null,
+  presence: 'available', contact_scope: null, created_at: 1, updated_at: 2,
+}
+
+beforeEach(() => {
+  nav.push.mockReset()
+  for (const fn of Object.values(apiMock)) fn.mockReset()
+  agents.splice(0, agents.length, { id: 'agent_ada', name: 'Ada', model: 'm1', instructions: 'Sort the mail', description: 'Keeps your inbox tidy' })
+  apiMock.listAgents.mockImplementation(async () => ({ data: [...agents] }))
+  apiMock.models.mockResolvedValue(['m1'])
+  apiMock.createBot.mockResolvedValue(BOT)
+  apiMock.createSession.mockResolvedValue({ id: 'sess_maker' })
+  apiMock.listSkills.mockResolvedValue({ data: [] })
+  apiMock.listInstalledSkills.mockResolvedValue([])
+  apiMock.listHostTools.mockResolvedValue([])
+})
+afterEach(() => cleanup())
+
+async function openDialog() {
+  const user = userEvent.setup()
+  render(<AgentsPage />)
+  await screen.findByText('Keeps your inbox tidy')
+  await user.click(screen.getByRole('button', { name: 'More for Ada' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Evolve to bot' }))
+  return { user, dialog: await screen.findByRole('dialog') }
+}
+
+describe('Evolve to bot', () => {
+  it('offers every optional step and shows what is always copied', async () => {
+    const { dialog } = await openDialog()
+    for (const label of [
+      'Social persona', 'Seed memory', 'Create a room with this bot', 'Add to an existing room', 'Proactive schedule',
+    ]) {
+      expect(await screen.findByRole('checkbox', { name: label })).toBeInTheDocument()
+    }
+    expect(dialog).toHaveTextContent('Ada')
+    expect(dialog).toHaveTextContent('m1')
+  })
+
+  it('creates the bot copy, seeds the maker chat with the chosen step and source id, and leaves the agent untouched', async () => {
+    const { user } = await openDialog()
+    await user.click(screen.getByRole('checkbox', { name: 'Social persona' }))
+    await user.click(screen.getByRole('button', { name: 'Evolve' }))
+
+    await waitFor(() => expect(apiMock.createBot).toHaveBeenCalledWith({ source_agent_id: 'agent_ada', name: 'Ada' }))
+    expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({
+      agentId: 'maker',
+      text: expect.stringContaining('agent_ada'),
+    }))
+    expect(apiMock.createSession.mock.calls[0][0].text).toMatch(/social persona/i)
+    expect(nav.push).toHaveBeenCalledWith('/c/sess_maker')
+    expect(apiMock.updateAgent).not.toHaveBeenCalled()
+    expect(agents).toEqual([{ id: 'agent_ada', name: 'Ada', model: 'm1', instructions: 'Sort the mail', description: 'Keeps your inbox tidy' }])
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})

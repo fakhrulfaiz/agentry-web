@@ -37,6 +37,7 @@ import { LibraryTab } from './LibraryTab'
 import { download, slugOf, toAgentJson, toAgentMarkdown } from '@/agents/export'
 import { Entrance } from '@/ui/shared/Entrance'
 import { useViewMode, ViewToggle } from '@/ui/shared/ViewToggle'
+import { EvolutionDialog } from '@/ui/bots/EvolutionDialog'
 
 const COLUMN_WIDTH = 880
 
@@ -74,6 +75,7 @@ export function AgentsPage() {
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [importing, setImporting] = useState(false)
+  const [evolving, setEvolving] = useState<OAIAgent | null>(null)
   const [view, setView] = useViewMode('agents')
   const [tab, setTab] = useState<'yours' | 'library'>(() => (params.get('tab') === 'library' ? 'library' : 'yours'))
   const openDraft = (draft: PendingDraft) => {
@@ -173,6 +175,7 @@ export function AgentsPage() {
                               renderTrigger={(props) => <IconButton {...props} label={`More for ${agent.name || 'agent'}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />}
                               alignment="end"
                               items={[
+                                { label: 'Evolve to bot', onClick: () => setEvolving(agent) },
                                 { label: 'Export as JSON', onClick: () => download(`${slugOf(agent.name)}.json`, toAgentJson(agent), 'application/json') },
                                 { label: 'Export as Markdown', description: 'Claude Code agent file', onClick: () => download(`${slugOf(agent.name)}.md`, toAgentMarkdown(agent), 'text/markdown') },
                               ]}
@@ -210,6 +213,7 @@ export function AgentsPage() {
           )}
         </Entrance>
       </VStack>
+      <EvolutionDialog agent={evolving} isOpen={evolving !== null} onClose={() => setEvolving(null)} />
       <ImportAgentDialog
         isOpen={importing}
         onClose={() => setImporting(false)}
