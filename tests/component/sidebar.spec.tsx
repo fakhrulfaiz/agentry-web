@@ -398,6 +398,26 @@ describe('Sidebar', () => {
     expect(await screen.findByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
   })
 
+  it('keeps a switch back to Agentry in the collapsed Bots rail', async () => {
+    apiMock.listSessions.mockResolvedValue(page([]))
+    const user = userEvent.setup()
+    nav.pathname = '/bots'
+    render(<Sidebar identity={IDENTITY} />)
+    await user.click(await screen.findByRole('button', { name: 'Collapse sidebar' }))
+    await user.click(await screen.findByRole('button', { name: 'Switch to Agentry' }))
+    expect(nav.push).toHaveBeenCalledWith('/')
+  })
+
+  it('keeps a switch to Bots in the collapsed Agentry rail', async () => {
+    apiMock.listSessions.mockResolvedValue(page([]))
+    const user = userEvent.setup()
+    nav.pathname = '/'
+    render(<Sidebar identity={IDENTITY} />)
+    await user.click(await screen.findByRole('button', { name: 'Collapse sidebar' }))
+    await user.click(await screen.findByRole('button', { name: 'Switch to Bots' }))
+    expect(nav.push).toHaveBeenCalledWith('/bots')
+  })
+
   it('works when localStorage throws', async () => {
     apiMock.listSessions.mockResolvedValue(page([]))
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {

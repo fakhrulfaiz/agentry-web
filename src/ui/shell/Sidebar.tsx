@@ -567,11 +567,21 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   return (
     <>
       <SideNav
-        // Open: the Agentry name with the toggle beside it. Collapsed: only the toggle at the top, no logo.
+        // Open: the Agentry name with the toggle beside it. Collapsed: a compact mode switch
+        // and the toggle at the top, no logo — switching modes must not require expanding first.
         collapsible={{ isCollapsed: collapsed, onCollapsedChange, hasButton: false }}
         header={
           collapsed ? (
-            <IconButton label="Expand sidebar" tooltip="Expand sidebar" icon={<Icon icon={SidebarLeftIcon} />} variant="ghost" onClick={() => onCollapsedChange(false)} />
+            <HStack gap={1}>
+              <IconButton
+                label={isBots ? 'Switch to Agentry' : 'Switch to Bots'}
+                tooltip={isBots ? 'Switch to Agentry' : 'Switch to Bots'}
+                icon={<Icon icon={isBots ? AgentryMark : UserGroupIcon} />}
+                variant="ghost"
+                onClick={() => router.push(isBots ? '/' : '/bots')}
+              />
+              <IconButton label="Expand sidebar" tooltip="Expand sidebar" icon={<Icon icon={SidebarLeftIcon} />} variant="ghost" onClick={() => onCollapsedChange(false)} />
+            </HStack>
           ) : (
             <SideNavHeading
               heading={isBots ? 'Bots' : 'Agentry'}

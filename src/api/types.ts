@@ -868,6 +868,8 @@ export interface RoomMessage {
   role: RoomMessageRole
   text: string
   session_id: string | null
+  /** Source item in the room session, so a stored reply matches its live stream. */
+  item_id?: string
   created_at: string
 }
 

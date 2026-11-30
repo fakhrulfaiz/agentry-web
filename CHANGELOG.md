@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-30: A room reply streamed live and then stored is now shown once: stored lines and live items share a session/item identity, so a reload or reused session does not repeat the answer. Needs-you cards link to the exact bot session that owns each approval, keeping approvals from every room member reachable.
+- 2026-11-30: The collapsed sidebar keeps an Agentry / Bots switch, so changing modes no longer requires expanding it first. The owner's line in a room transcript uses a themed avatar tile with an accessible name instead of a raw glyph. The e2e mock now matches the room wire contract — a mention routes one turn without a persistent handoff, and a busy room queues lines with `responders: []` — with coverage for both.
 - 2026-11-30: Bot settings only writes `presence` when the owner explicitly changes it, so saving a handle, greeting or icon no longer erases a live **Working** or **Needs you** state set by the room. Public bot and room types and fixtures no longer carry the internal `owner_id`.
 - 2026-11-30: Each bot has its own icon and colour, copied from the source agent at evolution. Bot settings opens the existing icon/colour picker under **Icon**, previews the choice locally and saves it with the other profile fields; contact cards and room transcript lines show the bot's avatar. No uploads or new storage.
 - 2026-11-30: Bot settings include a **Routines** list for a bot's proactive schedules: each row shows its next occurrence with **Pause** / **Resume** and **Run now** (the existing schedule endpoints). An open room now refreshes slowly while idle so a scheduled result appears without a reload.

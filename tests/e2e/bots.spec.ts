@@ -51,6 +51,12 @@ test('bots flow: evolve an agent, get a room reply and hand off', async ({ page,
   await expect(answer).toBeVisible()
   await expect(answer).toHaveCount(1)
 
+  // A mention routes one turn; it is not a persistent handoff.
+  const afterMention = await (await request.get(`${MOCK}/v1/rooms/${room?.id ?? ''}`, AUTH)).json() as {
+    active_bot_id: string | null
+  }
+  expect(afterMention.active_bot_id).toBeNull()
+
   await page.getByRole('button', { name: 'Hand off to…' }).click()
   await page.getByRole('menuitem', { name: 'Bob' }).click()
   await expect(page.getByText('Handed off to @bob')).toBeVisible()
@@ -58,4 +64,32 @@ test('bots flow: evolve an agent, get a room reply and hand off', async ({ page,
   await composer.fill('continue please')
   await composer.press('Enter')
   await expect(page.getByText('Bob took it from here.')).toBeVisible()
+})
+
+test('bots wire: a busy room queues a line without answering or handing off', async ({ request }) => {
+  const rooms = await (await request.get(`${MOCK}/v1/rooms`, AUTH)).json() as {
+    data: Array<{ id: string }>
+  }
+  const target = rooms.data.find((row) => row.id === 'room_team') ?? rooms.data[0]
+  expect(target).toBeDefined()
+
+  const roomUrl = `${MOCK}/v1/rooms/${target.id}`
+  const before = await (await request.get(roomUrl, AUTH)).json() as { active_bot_id: string | null }
+  const beforeMessages = await (await request.get(`${roomUrl}/messages`, AUTH)).json() as { data: unknown[] }
+
+  await request.post(`${MOCK}/__mock/room-busy`, { data: { id: target.id, busy: true } })
+  const wire = await (await request.post(`${roomUrl}/messages`, {
+    headers: AUTH.headers,
+    data: { text: 'queued while busy' },
+  })).json() as { responders: string[]; queued: boolean; ambiguous: boolean }
+
+  expect(wire.responders).toEqual([])
+  expect(wire.queued).toBe(true)
+  expect(wire.ambiguous).toBe(false)
+
+  const after = await (await request.get(roomUrl, AUTH)).json() as { active_bot_id: string | null }
+  expect(after.active_bot_id).toBe(before.active_bot_id)
+  const afterMessages = await (await request.get(`${roomUrl}/messages`, AUTH)).json() as { data: unknown[] }
+  // Only the user's line was stored; no answer was produced while busy.
+  expect(afterMessages.data).toHaveLength(beforeMessages.data.length + 1)
 })

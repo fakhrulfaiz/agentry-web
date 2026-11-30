@@ -29,9 +29,27 @@ export function initialRoomState(): RoomState {
   return { room: null, bots: [], lines: [], live: [], error: null }
 }
 
-function append(lines: RoomLine[], line: RoomLine): RoomLine[] {
-  if (lines.some((current) => current.id === line.id)) return lines
-  return [...lines, line]
+/** The turn-level identity shared by a stored reply and its live stream item. */
+function identity(line: RoomLine): string | undefined {
+  if (line.session_id === null || line.item_id === undefined || line.item_id === '') return undefined
+  return `${line.session_id}:${line.item_id}`
+}
+
+/** Append or replace by id, preferring the latest form of the same turn item. */
+function upsert(lines: RoomLine[], line: RoomLine): RoomLine[] {
+  const key = identity(line)
+  const index = lines.findIndex((current) => current.id === line.id || (key !== undefined && identity(current) === key))
+  if (index === -1) return [...lines, line]
+  const next = [...lines]
+  next[index] = line
+  return next
+}
+
+/** Drop live items that a stored transcript line has made authoritative. */
+function withoutStored(lines: RoomLine[], stored: RoomLine): RoomLine[] {
+  const key = identity(stored)
+  if (key === undefined) return lines
+  return lines.filter((line) => identity(line) !== key)
 }
 
 export function roomReducer(state: RoomState, action: RoomAction): RoomState {
@@ -40,14 +58,16 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       return {
         room: action.room,
         bots: action.bots,
-        lines: action.messages.reduce<RoomLine[]>((acc, line) => append(acc, line), []),
+        lines: action.messages.reduce<RoomLine[]>((acc, line) => upsert(acc, line), []),
         live: [],
         error: null,
       }
     case 'room':
       return { ...state, room: action.room }
-    case 'message':
-      return { ...state, lines: append(state.lines, { ...action.message, ...(action.queued ? { queued: true } : {}) }) }
+    case 'message': {
+      const line: RoomLine = { ...action.message, ...(action.queued ? { queued: true } : {}) }
+      return { ...state, lines: upsert(state.lines, line), live: withoutStored(state.live, line) }
+    }
     case 'handoff': {
       const handle = state.bots.find((bot) => bot.id === action.botId)?.handle ?? action.botId
       const id = `activity:${state.lines.length + state.live.length}`
@@ -61,18 +81,24 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         room: state.room === null ? null : { ...state.room, active_bot_id: action.botId },
         // The next responder gets a fresh session; old streamed lines no longer belong here.
         live: [],
-        lines: append(state.lines, line),
+        lines: upsert(state.lines, line),
       }
     }
     case 'live': {
+      const storedKeys = new Set(state.lines.map(identity).filter((key): key is string => key !== undefined))
       const lines: RoomLine[] = action.views
         .filter((view): view is Extract<MessageView, { kind: 'assistant' }> => view.kind === 'assistant' && view.text !== '')
-        .map((view) => ({
+        .map((view): RoomLine => ({
           id: `live:${action.sessionId}:${view.id}`, object: 'room.message', room_id: state.room?.id ?? '',
           author: { kind: 'bot', bot_id: action.botId }, role: 'assistant', text: view.text,
-          session_id: action.sessionId, created_at: '',
+          session_id: action.sessionId, item_id: view.id, created_at: '',
         }))
-      return { ...state, live: [...state.live.filter((line) => line.session_id !== action.sessionId), ...lines] }
+        .filter((line) => {
+          const key = identity(line)
+          return key === undefined || !storedKeys.has(key)
+        })
+      const remaining = state.live.filter((line) => line.session_id !== action.sessionId)
+      return { ...state, live: lines.reduce((acc, line) => upsert(acc, line), remaining) }
     }
     case 'error':
       return { ...state, error: action.message }

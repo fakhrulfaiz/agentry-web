@@ -14,7 +14,9 @@ import { Layout, StackItem } from '@astryxdesign/core/Layout'
 import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
+import { UserIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { avatarOf } from '@/agents/avatar'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, OAIApprovalAction } from '@/api/types'
@@ -25,6 +27,7 @@ import { ApprovalCard } from '@/ui/chat/ApprovalCard'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
 import { FormDialog } from '@/ui/shared/FormDialog'
+import { IconTile } from '@/ui/shared/IconTile'
 import { activeBot, handoffTargets, initialRoomState, roomReducer, selectLines, type RoomState } from './room-reducer'
 import { approvalsIn, roomStatus } from './room-status'
 
@@ -50,7 +53,7 @@ function TranscriptLine({ state, line }: { state: RoomState; line: ReturnType<ty
       {bot !== undefined ? (
         <AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} />
       ) : (
-        <span role="img" aria-label="You" aria-hidden={false}>●</span>
+        <IconTile icon={UserIcon} hue="slate" size="sm" label="You" />
       )}
       <VStack gap={0}>
         <Text type="supporting" color="secondary">
@@ -68,11 +71,20 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const [sessionId, setSessionId] = useState<string | null>(null)
   /** The bot the API named in the last send, until a handoff or a reload changes it. */
   const addressed = useRef<string | null>(null)
+  /** A needs-you link names the session that owns the approval, not necessarily the active bot's. */
+  const linkedSession = useSearchParams().get('session')
 
   const load = useCallback(async () => {
     try {
       const [room, messages, bots] = await Promise.all([api.getRoom(roomId), api.listRoomMessages(roomId), api.listBots()])
       dispatch({ type: 'loaded', room, messages: messages.data, bots: bots.data })
+      if (linkedSession !== null) {
+        const linked = messages.data.find((line) => line.session_id === linkedSession && 'bot_id' in line.author)
+        const linkedBotId = linked !== undefined && 'bot_id' in linked.author ? linked.author.bot_id : undefined
+        addressed.current = linkedBotId ?? null
+        setSessionId(linkedSession)
+        return
+      }
       const botId = addressed.current ?? room.active_bot_id ?? room.lead_bot_id ?? room.member_bot_ids[0] ?? null
       if (botId !== null) {
         try {
@@ -87,7 +99,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
       if (isSignedOut(err)) return goToLogin()
       dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not load this room.' })
     }
-  }, [roomId])
+  }, [roomId, linkedSession])
   useEffect(() => {
     void load()
   }, [load])

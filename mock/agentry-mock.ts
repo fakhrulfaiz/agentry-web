@@ -54,7 +54,8 @@
  * Test hooks (no auth):
  *   - `POST /__mock/drop`  destroys every open SSE connection (the client must reconnect
  *                          with `Last-Event-ID`). Answers `{ dropped: n }`.
- *   - `POST /__mock/reset` forgets every session and Project and drops streams.
+ *   - `POST /__mock/reset` forgets every session and Project, drops streams and clears room busy flags.
+ *   - `POST /__mock/room-busy` with `{ id, busy }` holds or releases a room so queued lines can be tested.
  *   - `GET /health`.
  */
 import { randomUUID } from 'node:crypto'
@@ -1018,8 +1019,9 @@ async function routeRooms(req: IncomingMessage, res: ServerResponse, method: str
       ? room.member_bot_ids
       : mentioned.length > 0 ? mentioned
         : fallback === null ? [] : [fallback]
-    const next = { ...room, active_bot_id: responders[0] ?? room.active_bot_id, updated_at: isoNow() }
-    rooms.set(id, next)
+    // A mention routes this turn only; like the real API, it never persists a
+    // handoff. Only the explicit handoff route changes `active_bot_id`.
+    rooms.set(id, { ...room, updated_at: isoNow() })
     if (!room.busy && responders.length > 0) {
       const name = bots.get(responders[0] ?? '')?.name ?? 'Bot'
       roomMessages.get(id)?.push({
@@ -1070,6 +1072,14 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     }
     return send(res, 200, { dropped })
   }
+  if (method === 'POST' && path === '/__mock/room-busy') {
+    const body = await readJson(req)
+    const room = typeof body.id === 'string' ? rooms.get(body.id) : undefined
+    if (room === undefined) throw new HttpError(404, 'resource_not_found', `No room with id '${String(body.id)}'`)
+    const next = { ...room, busy: body.busy === true, updated_at: isoNow() }
+    rooms.set(room.id, next)
+    return send(res, 200, next)
+  }
   if (method === 'POST' && path === '/__mock/reset') {
     for (const s of sessions.values()) {
       s.turn?.abort.abort()
@@ -1079,6 +1089,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     projects.clear()
     files.clear()
     installedSkills.clear()
+    for (const [id, room] of rooms) if (room.busy) rooms.set(id, { ...room, busy: false })
     return send(res, 200, { ok: true })
   }
 

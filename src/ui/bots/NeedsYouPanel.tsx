@@ -103,7 +103,7 @@ export function NeedsYouPanel() {
             <Item
               key={need.actionId}
               as="li"
-              label={<Link href={`/bots/rooms/${encodeURIComponent(need.roomId)}`}>{need.roomName}</Link>}
+              label={<Link href={`/bots/rooms/${encodeURIComponent(need.roomId)}?session=${encodeURIComponent(need.sessionId)}`}>{need.roomName}</Link>}
               description={`${need.botName}: ${need.prompt}`}
               endContent={
                 <VStack gap={1}>

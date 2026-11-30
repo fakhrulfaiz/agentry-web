@@ -59,6 +59,36 @@ describe('room reducer', () => {
     expect(handoffTargets(scoped).map((b) => b.id)).toEqual(['bot_bob'])
   })
 
+  it('does not repeat a stored reply when its session replays the same item', () => {
+    const withStored = roomReducer(loaded(), {
+      type: 'message',
+      message: message('m2', { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text: 'Saved', session_id: 'sess_1', item_id: 'item_1' }),
+    })
+
+    const next = roomReducer(withStored, {
+      type: 'live', sessionId: 'sess_1', botId: 'bot_ada',
+      views: [{ kind: 'assistant', id: 'item_1', text: 'Saved', streaming: false }],
+    })
+
+    expect(selectLines(next).filter((line) => line.role === 'assistant')).toHaveLength(1)
+    expect(selectLines(next).at(-1)).toMatchObject({ id: 'm2', text: 'Saved' })
+  })
+
+  it('replaces a live reply when the stored form of the same item arrives', () => {
+    const withLive = roomReducer(loaded(), {
+      type: 'live', sessionId: 'sess_1', botId: 'bot_ada',
+      views: [{ kind: 'assistant', id: 'item_2', text: 'Streaming', streaming: true }],
+    })
+
+    const next = roomReducer(withLive, {
+      type: 'message',
+      message: message('m3', { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text: 'Saved', session_id: 'sess_1', item_id: 'item_2' }),
+    })
+
+    expect(selectLines(next).filter((line) => line.role === 'assistant')).toHaveLength(1)
+    expect(selectLines(next).at(-1)).toMatchObject({ id: 'm3', text: 'Saved' })
+  })
+
   it('merges live assistant items into the transcript by session id without duplicating them', () => {
     const withStored = roomReducer(loaded(), {
       type: 'message',

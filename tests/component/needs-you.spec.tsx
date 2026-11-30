@@ -34,10 +34,18 @@ const bots: Bot[] = [{
   id: 'bot_ada', bot_id: 'bot_ada', object: 'bot', source_agent_id: null,
   name: 'Ada', description: null, handle: 'ada', greeting: null, social_prompt: null,
   presence: 'working', contact_scope: null, created_at: 1, updated_at: 2,
+}, {
+  id: 'bot_bob', bot_id: 'bot_bob', object: 'bot', source_agent_id: null,
+  name: 'Bob', description: null, handle: 'bob', greeting: null, social_prompt: null,
+  presence: 'working', contact_scope: null, created_at: 1, updated_at: 2,
 }]
 const approval: RoomMessage = {
   id: 'm1', object: 'room.message', room_id: room.id, author: { kind: 'bot', bot_id: 'bot_ada' },
   role: 'approval', text: 'Allow git push? (a1)', session_id: 'sess_1', created_at: '2026-11-30T00:00:01Z',
+}
+const otherApproval: RoomMessage = {
+  id: 'm3', object: 'room.message', room_id: room.id, author: { kind: 'bot', bot_id: 'bot_bob' },
+  role: 'approval', text: 'Allow deploy? (a2)', session_id: 'sess_bob', created_at: '2026-11-30T00:00:03Z',
 }
 const queued: RoomMessage = {
   id: 'm2', object: 'room.message', room_id: room.id, author: { kind: 'you' }, role: 'user',
@@ -47,11 +55,14 @@ const queued: RoomMessage = {
 beforeEach(() => {
   for (const fn of Object.values(apiMock)) fn.mockReset()
   apiMock.listRooms.mockResolvedValue({ object: 'list', data: [room] })
-  apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [approval, queued] })
+  apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [approval, queued, otherApproval] })
   apiMock.listBots.mockResolvedValue({ object: 'list', data: bots })
-  apiMock.getSession.mockResolvedValue({
-    id: 'sess_1', status: 'requires_action', required_actions: [{ type: 'approval', id: 'a1', kind: 'tool_approval', prompt: 'Allow git push?', options: ['approve', 'deny'] }],
-  })
+  apiMock.getSession.mockImplementation(async (id: string) => ({
+    id, status: 'requires_action', required_actions: [{
+      type: 'approval', id: id === 'sess_bob' ? 'a2' : 'a1', kind: 'tool_approval',
+      prompt: id === 'sess_bob' ? 'Allow deploy?' : 'Allow git push?', options: ['approve', 'deny'],
+    }],
+  }))
   apiMock.answerAction.mockResolvedValue(undefined)
 })
 afterEach(() => cleanup())
@@ -61,9 +72,18 @@ describe('Needs-you panel', () => {
     const user = userEvent.setup()
     render(<NeedsYouPanel />)
     const row = await screen.findByText(/Allow git push\?/)
-    expect(await screen.findByRole('link', { name: /Team/ })).toHaveAttribute('href', '/bots/rooms/room_team')
+    expect((await screen.findAllByRole('link', { name: /Team/ })).map((link) => link.getAttribute('href'))).toContain('/bots/rooms/room_team?session=sess_1')
     await user.click(within(row.closest('li') ?? row.parentElement!).getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(apiMock.answerAction).toHaveBeenCalledWith('sess_1', 'a1', { decision: 'approve' }))
+  })
+
+  it('keeps each approval’s owning session in its room link', async () => {
+    render(<NeedsYouPanel />)
+    expect(await screen.findByText(/Allow deploy\?/)).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /Team/ }).map((link) => link.getAttribute('href')).sort()).toEqual([
+      '/bots/rooms/room_team?session=sess_1',
+      '/bots/rooms/room_team?session=sess_bob',
+    ])
   })
 
   it('shows nothing when the session has already answered the approval', async () => {
@@ -74,6 +94,7 @@ describe('Needs-you panel', () => {
   })
 
   it('labels room rows with their status', async () => {
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [approval, queued] })
     render(<BotsPage />)
     expect(await screen.findByText(/needs you · queued/)).toBeInTheDocument()
   })

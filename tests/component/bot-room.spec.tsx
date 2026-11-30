@@ -16,6 +16,11 @@ const apiMock = vi.hoisted(() => ({
   stopRoom: vi.fn(),
 }))
 const live = vi.hoisted(() => ({ sessions: [] as string[], items: [] as unknown[] }))
+const nav = vi.hoisted(() => ({ query: '' }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(nav.query),
+}))
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
   return { ...original, api: { ...original.api, ...apiMock } }
@@ -65,11 +70,14 @@ const MESSAGES = [
   message('m1', { text: 'Team, what did we ship?' }),
   message('m2', { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text: 'I shipped the renderer.' }),
   message('m3', { author: { kind: 'bot', bot_id: 'bot_bob' }, role: 'assistant', text: 'I wrote the release notes.' }),
+  message('m5', { author: { kind: 'bot', bot_id: 'bot_bob' }, role: 'approval', text: 'Allow deploy? (a2)', session_id: 'sess_room_bob' }),
 ]
 
 beforeEach(() => {
   for (const fn of Object.values(apiMock)) fn.mockReset()
   live.sessions.length = 0
+  live.items.length = 0
+  nav.query = ''
   apiMock.getRoom.mockResolvedValue(room)
   apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: MESSAGES })
   apiMock.listBots.mockResolvedValue({ object: 'list', data: BOTS })
@@ -86,7 +94,15 @@ describe('BotRoom', () => {
     expect(await screen.findByText('I shipped the renderer.')).toBeInTheDocument()
     expect(screen.getByText('I wrote the release notes.')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Ada' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Bob' })).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: 'Bob' }).length).toBeGreaterThan(0)
+  })
+
+  it('renders the owner avatar as a themed icon tile, not a raw glyph', async () => {
+    render(<BotRoom roomId="room_team" />)
+    await screen.findByText('I shipped the renderer.')
+    const you = screen.getByRole('img', { name: 'You' })
+    expect(you.querySelector('svg')).not.toBeNull()
+    expect(you.textContent ?? '').not.toContain('●')
   })
 
   it('sends a line through the room, not a private chat session', async () => {
@@ -103,6 +119,19 @@ describe('BotRoom', () => {
     await screen.findByText('I shipped the renderer.')
     await waitFor(() => expect(apiMock.listSessions).toHaveBeenCalledWith({ metadata: { room_id: 'room_team', bot_id: 'bot_ada' }, limit: 1 }))
     await waitFor(() => expect(live.sessions).toContain('sess_room_ada'))
+  })
+
+  it('opens the approval session named by a needs-you deep link', async () => {
+    nav.query = 'session=sess_room_bob'
+    live.items.push({
+      kind: 'action', id: 'a2',
+      action: { type: 'approval', kind: 'tool_approval', id: 'a2', prompt: 'Allow deploy?', tool_name: 'deploy', options: ['approve', 'deny'] },
+    })
+    render(<BotRoom roomId="room_team" />)
+
+    await waitFor(() => expect(live.sessions).toContain('sess_room_bob'))
+    expect(await screen.findByText('Allow deploy?')).toBeInTheDocument()
+    expect(apiMock.listSessions).not.toHaveBeenCalled()
   })
 
   it('explains how to address a bot and warns when a name is ambiguous', async () => {
