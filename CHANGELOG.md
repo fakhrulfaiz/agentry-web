@@ -4,7 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
-- 2026-11-30: The Chat | Bot switch shows a chat bubble and a robot icon instead of words (the names stay for screen readers).
+- 2026-11-30: The Chat | Bot switch sits at the far right of the sidebar header and shows a chat bubble and a robot icon instead of words (the names stay for screen readers).
 - 2026-11-30: Bot chats have two panels, closed until opened from the top right: **Workspace** (files, browser, terminal for sandbox sessions, tasks and changes) and **Inbox** (needs your approval, working, recent; also a row in the sidebar with a count). Bot settings has **Runs on** to give each bot a sandbox, shown as a chip in the header.
 - 2026-11-30: Group chat is retired from the web app. Each bot has its own chat at `/bots/{botId}`; the Rooms lists, the group-room evolution step and old `/bots/rooms/…` addresses are gone (those redirect to the Bot overview), and the header no longer opens a bot's session in Chat mode. Bot conversations no longer appear among normal chats (needs the API change of the same date).
 - 2026-11-30: Bot pages layout: the message box docks at the bottom, the room title and header are compact and aligned with the messages, the selected contact is a quiet grey row, room rows line up with bot rows, settings name each field once, and the Bot overview has top spacing.

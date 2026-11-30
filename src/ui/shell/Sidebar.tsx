@@ -569,7 +569,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     <>
       <SideNav
         // The collapse/expand control is always the first header control; the Chat/Bot
-        // switch lives at the trailing edge of the open header and is hidden when collapsed.
+        // switch sits at the far right of the open header and is hidden when collapsed.
         collapsible={{ isCollapsed: collapsed, onCollapsedChange, hasButton: false }}
         header={
           collapsed ? (
@@ -577,24 +577,23 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
               <IconButton label="Expand sidebar" tooltip="Expand sidebar" icon={<Icon icon={SidebarLeftIcon} />} variant="ghost" onClick={() => onCollapsedChange(false)} />
             </HStack>
           ) : (
-            <HStack gap={1} width="100%">
+            <HStack gap={1} width="100%" vAlign="center">
               <IconButton label="Collapse sidebar" tooltip="Collapse sidebar" icon={<Icon icon={SidebarLeftIcon} size="sm" />} variant="ghost" size="sm" onClick={() => onCollapsedChange(true)} />
               <SideNavHeading
                 heading="Agentry"
                 headingHref="/"
                 icon={<Icon icon={AgentryMark} color="accent" />}
-                headerEndContent={
-                  <SegmentedControl
-                    value={isBots ? 'bot' : 'chat'}
-                    onChange={(value) => router.push(value === 'bot' ? '/bots' : '/')}
-                    label="Chat or Bot mode"
-                    size="sm"
-                  >
-                    <SegmentedControlItem value="chat" label="Chat" isLabelHidden icon={<Icon icon={ChatBubbleLeftIcon} size="sm" />} />
-                    <SegmentedControlItem value="bot" label="Bot" isLabelHidden icon={<Icon icon={BotIcon} size="sm" />} />
-                  </SegmentedControl>
-                }
               />
+              <StackItem size="fill" />
+              <SegmentedControl
+                value={isBots ? 'bot' : 'chat'}
+                onChange={(value) => router.push(value === 'bot' ? '/bots' : '/')}
+                label="Chat or Bot mode"
+                size="sm"
+              >
+                <SegmentedControlItem value="chat" label="Chat" isLabelHidden icon={<Icon icon={ChatBubbleLeftIcon} size="sm" />} />
+                <SegmentedControlItem value="bot" label="Bot" isLabelHidden icon={<Icon icon={BotIcon} size="sm" />} />
+              </SegmentedControl>
             </HStack>
           )
         }
