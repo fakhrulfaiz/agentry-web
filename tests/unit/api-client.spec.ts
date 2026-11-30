@@ -275,3 +275,83 @@ describe('api client', () => {
     expect(titleFrom('x'.repeat(100)).endsWith('…')).toBe(true)
   })
 })
+
+describe('bot and room client', () => {
+  const bot = {
+    id: 'bot_1', bot_id: 'bot_1', object: 'bot' as const, owner_id: 'owner', source_agent_id: 'agent_1',
+    name: 'Ada', description: null, handle: 'ada', greeting: 'Hello', social_prompt: null,
+    presence: 'available' as const, contact_scope: null, created_at: 1, updated_at: 2,
+  }
+
+  it('calls the bot routes through the BFF with CSRF and no Authorization', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ object: 'list', data: [bot] }))
+    fetchMock.mockImplementation(async () => Response.json(bot))
+
+    await expect(api.listBots()).resolves.toEqual({ object: 'list', data: [bot] })
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/bots', method: 'GET' })
+
+    await expect(api.getBot('bot_1')).resolves.toEqual(bot)
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/bots/bot_1', method: 'GET' })
+
+    await expect(api.createBot({ source_agent_id: 'agent_1', name: 'Ada', handle: 'ada' })).resolves.toEqual(bot)
+    expect(lastCall()).toMatchObject({
+      url: '/api/agentry/bots', method: 'POST', body: { source_agent_id: 'agent_1', name: 'Ada', handle: 'ada' },
+    })
+
+    await expect(api.updateBot('bot_1', { presence: 'paused', greeting: null })).resolves.toEqual(bot)
+    expect(lastCall()).toMatchObject({
+      url: '/api/agentry/bots/bot_1/update', method: 'POST', body: { presence: 'paused', greeting: null },
+    })
+
+    fetchMock.mockResolvedValueOnce(Response.json({ id: 'bot_1', object: 'bot.deleted', deleted: true }))
+    await expect(api.deleteBot('bot_1')).resolves.toEqual({ id: 'bot_1', object: 'bot.deleted', deleted: true })
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/bots/bot_1', method: 'DELETE' })
+
+    expect(lastCall().headers.get('x-agentry-csrf')).toBe(CSRF)
+    expect(lastCall().headers.get('authorization')).toBeNull()
+  })
+
+  it('reads room transcripts and controls rooms through the BFF', async () => {
+    const room = {
+      id: 'room_1', object: 'room' as const, owner_id: 'owner', kind: 'group' as const, name: 'Team',
+      responder_mode: 'mentions' as const, lead_bot_id: null, member_bot_ids: ['bot_1', 'bot_2'],
+      active_bot_id: null, busy: false, created_at: 'c', updated_at: 'u',
+    }
+    fetchMock.mockResolvedValueOnce(Response.json({ object: 'list', data: [room] }))
+    fetchMock.mockImplementation(async () => Response.json(room))
+
+    await expect(api.listRooms()).resolves.toEqual({ object: 'list', data: [room] })
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/rooms', method: 'GET' })
+
+    await expect(api.getRoom('room_1')).resolves.toEqual(room)
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/rooms/room_1', method: 'GET' })
+
+    await expect(api.createRoom({ kind: 'group', name: 'Team', member_bot_ids: ['bot_1', 'bot_2'] })).resolves.toEqual(room)
+    expect(lastCall()).toMatchObject({
+      url: '/api/agentry/rooms', method: 'POST', body: { kind: 'group', name: 'Team', member_bot_ids: ['bot_1', 'bot_2'] },
+    })
+
+    fetchMock.mockImplementation(async () => Response.json({ object: 'list', data: [{ id: 'm1', text: 'hi' }] }))
+    await expect(api.listRoomMessages('room_1')).resolves.toEqual({ object: 'list', data: [{ id: 'm1', text: 'hi' }] })
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/rooms/room_1/messages', method: 'GET' })
+
+    fetchMock.mockImplementation(async () => Response.json({ responders: ['bot_1'], queued: false, ambiguous: false, message: { id: 'm2' } }))
+    await expect(api.sendRoomMessage('room_1', 'hi @Ada')).resolves.toMatchObject({ responders: ['bot_1'] })
+    expect(lastCall()).toMatchObject({
+      url: '/api/agentry/rooms/room_1/messages', method: 'POST', body: { text: 'hi @Ada' },
+    })
+
+    fetchMock.mockImplementation(async () => Response.json(room))
+    await expect(api.handoffRoom('room_1', 'bot_2', 'taking over')).resolves.toEqual(room)
+    expect(lastCall()).toMatchObject({
+      url: '/api/agentry/rooms/room_1/handoff', method: 'POST', body: { target_bot_id: 'bot_2', note: 'taking over' },
+    })
+
+    fetchMock.mockImplementation(async () => Response.json({ id: 'room_1', object: 'room.stopped', stopped: true, queued: 0 }))
+    await expect(api.stopRoom('room_1')).resolves.toMatchObject({ stopped: true })
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/rooms/room_1/stop', method: 'POST' })
+
+    expect(lastCall().headers.get('x-agentry-csrf')).toBe(CSRF)
+    expect(lastCall().headers.get('authorization')).toBeNull()
+  })
+})

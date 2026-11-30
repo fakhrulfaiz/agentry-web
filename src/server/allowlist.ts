@@ -4,7 +4,7 @@ export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 /** Names under `/agents/` that are routes, never an agent id. */
 const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'app_tool' | 'sign_in' | 'note' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -27,6 +27,8 @@ const SOURCE = { id: 'source' } as const
 const TERMINAL = { id: 'terminal' } as const
 const TURN = { id: 'turn' } as const
 const JOB = { id: 'job' } as const
+const BOT = { id: 'bot' } as const
+const ROOM = { id: 'room' } as const
 /** A file's position in a turn's changes. */
 const INDEX = { id: 'index' } as const
 const INDEX_SEGMENT = /^[0-9]{1,5}$/
@@ -156,6 +158,16 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'skills', SKILL] },
   { methods: ['POST'], segments: ['agents', 'skills', SKILL, 'activate'] },
   { methods: ['POST'], segments: ['agents', 'skills', SKILL, 'update'] },
+  // Bots (separate agent rows) and rooms. Paths are relative to `/v1`, as every rule above.
+  // `update` is a POST on the gateway, not a PUT on the bot resource.
+  { methods: ['GET', 'POST'], segments: ['bots'] },
+  { methods: ['GET', 'DELETE'], segments: ['bots', BOT] },
+  { methods: ['POST'], segments: ['bots', BOT, 'update'] },
+  { methods: ['GET', 'POST'], segments: ['rooms'] },
+  { methods: ['GET'], segments: ['rooms', ROOM] },
+  { methods: ['GET', 'POST'], segments: ['rooms', ROOM, 'messages'] },
+  { methods: ['POST'], segments: ['rooms', ROOM, 'handoff'] },
+  { methods: ['POST'], segments: ['rooms', ROOM, 'stop'] },
 ]
 
 function matches(rule: Segment, part: string): boolean {

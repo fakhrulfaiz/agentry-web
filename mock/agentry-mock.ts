@@ -61,6 +61,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type {
+  BotProfile,
   OAIAgent,
   OAIAgentSession,
   OAIApprovalAction,
@@ -72,6 +73,8 @@ import type {
   OAISessionItem,
   OAISubagent,
   OAITurn,
+  Room,
+  RoomMessage,
   SessionStatus,
   StoredSessionItem,
 } from '../src/api/types'
@@ -139,6 +142,37 @@ const SAVED_AGENTS: OAIAgent[] = [
   agentConfig('agent_writer', 'mock-large', 'Writer'),
   agentConfig('agent_helper', 'mock-small', 'Helper'),
 ]
+
+// ---------- bots and rooms ----------
+// Two fixtures evolved from the saved agents and one group room, so the Bots UI can
+// render real wire shapes. `/__mock/reset` deliberately keeps these roster fixtures.
+const bots = new Map<string, BotProfile>()
+const rooms = new Map<string, Room>()
+const roomMessages = new Map<string, RoomMessage[]>()
+let botCounter = 0
+let roomCounter = 0
+let messageCounter = 0
+
+const isoNow = () => new Date().toISOString()
+function fixtureBot(id: string, source: string, name: string, handle: string, greeting: string | null): BotProfile {
+  const at = now() - 3600
+  return {
+    id, bot_id: id, object: 'bot', owner_id: 'mock', source_agent_id: source, name, description: null,
+    handle, greeting, social_prompt: null, presence: 'available', contact_scope: null, created_at: at, updated_at: at,
+  }
+}
+bots.set('bot_ada', fixtureBot('bot_ada', 'agent_writer', 'Ada', 'ada', 'Hi, I’m Ada.'))
+bots.set('bot_bob', fixtureBot('bot_bob', 'agent_helper', 'Bob', 'bob', null))
+const fixtureRoom: Room = {
+  id: 'room_team', object: 'room', owner_id: 'mock', kind: 'group', name: 'Team',
+  responder_mode: 'mentions', lead_bot_id: null, member_bot_ids: ['bot_ada', 'bot_bob'],
+  active_bot_id: null, busy: false, created_at: isoNow(), updated_at: isoNow(),
+}
+rooms.set(fixtureRoom.id, fixtureRoom)
+roomMessages.set(fixtureRoom.id, [{
+  id: 'msg_mock0', object: 'room.message', room_id: fixtureRoom.id, author: { kind: 'you' }, role: 'user',
+  text: 'Hi team — what are we working on?', session_id: null, created_at: isoNow(),
+}])
 
 /** Self-learning (Phase 2): per saved agent, notes and learned skills; the first saved agent starts with one of each pending. */
 interface MockLearning { notes: Array<Record<string, unknown>>; skills: Array<Record<string, unknown>>; archived: Array<Record<string, unknown>>; versions: Map<string, Array<Record<string, unknown>>> }
@@ -843,6 +877,138 @@ async function routeSkills(req: IncomingMessage, res: ServerResponse, method: st
   return false
 }
 
+/** Mock bot CRUD: `POST /bots/{id}/update` is a POST, as on the gateway. */
+async function routeBots(req: IncomingMessage, res: ServerResponse, method: string, parts: string[]): Promise<boolean> {
+  if (parts.length === 1 && method === 'GET') {
+    return send(res, 200, { object: 'list', data: [...bots.values()] }), true
+  }
+  if (parts.length === 1 && method === 'POST') {
+    const body = await readJson(req)
+    const source = typeof body.source_agent_id === 'string' ? body.source_agent_id : ''
+    if (!source) throw new HttpError(400, 'invalid_request_error', 'source_agent_id is required')
+    const sourceAgent = SAVED_AGENTS.find((agent) => agent.id === source)
+    if (!sourceAgent) throw new HttpError(404, 'resource_not_found', `No agent with id '${source}'`)
+    const id = `bot_mock${++botCounter}`
+    const at = now()
+    const bot: BotProfile = {
+      id, bot_id: id, object: 'bot', owner_id: 'mock', source_agent_id: source,
+      name: typeof body.name === 'string' && body.name ? body.name : (sourceAgent.name ?? source),
+      description: null,
+      handle: typeof body.handle === 'string' && body.handle ? body.handle : id,
+      greeting: typeof body.greeting === 'string' ? body.greeting : null,
+      social_prompt: typeof body.social_prompt === 'string' ? body.social_prompt : null,
+      presence: 'available', contact_scope: null, created_at: at, updated_at: at,
+    }
+    bots.set(id, bot)
+    send(res, 200, bot)
+    return true
+  }
+  const id = parts[1]
+  const bot = id ? bots.get(id) : undefined
+  if (bot === undefined) throw new HttpError(404, 'resource_not_found', `No bot with id '${String(id)}'`)
+  if (parts.length === 2 && method === 'GET') {
+    send(res, 200, bot)
+    return true
+  }
+  if (parts.length === 2 && method === 'DELETE') {
+    bots.delete(id)
+    send(res, 200, { id, object: 'bot.deleted', deleted: true })
+    return true
+  }
+  if (parts.length === 3 && parts[2] === 'update' && method === 'POST') {
+    const body = await readJson(req)
+    const next = { ...bot } as unknown as Record<string, unknown>
+    for (const key of ['name', 'handle', 'greeting', 'social_prompt', 'presence', 'contact_scope']) {
+      if (key in body) next[key] = body[key]
+    }
+    next['updated_at'] = now()
+    const saved = next as unknown as BotProfile
+    bots.set(id, saved)
+    send(res, 200, saved)
+    return true
+  }
+  return false
+}
+
+/** Mock rooms: transcript, mentions, handoff and Stop. Turns are not run by the mock. */
+async function routeRooms(req: IncomingMessage, res: ServerResponse, method: string, parts: string[]): Promise<boolean> {
+  if (parts.length === 1 && method === 'GET') {
+    return send(res, 200, { object: 'list', data: [...rooms.values()] }), true
+  }
+  if (parts.length === 1 && method === 'POST') {
+    const body = await readJson(req)
+    const members = Array.isArray(body.member_bot_ids) ? body.member_bot_ids.filter((id): id is string => typeof id === 'string') : []
+    if (members.length === 0) throw new HttpError(400, 'invalid_request_error', 'member_bot_ids must include at least one bot')
+    for (const member of members) {
+      if (!bots.has(member)) throw new HttpError(400, 'invalid_request_error', `No bot with id '${member}'`)
+    }
+    const id = `room_mock${++roomCounter}`
+    const at = isoNow()
+    const room: Room = {
+      id, object: 'room', owner_id: 'mock', kind: body.kind === 'dm' ? 'dm' : 'group',
+      name: typeof body.name === 'string' ? body.name : null,
+      responder_mode: body.responder_mode === 'lead' || body.responder_mode === 'everyone' ? body.responder_mode : 'mentions',
+      lead_bot_id: typeof body.lead_bot_id === 'string' ? body.lead_bot_id : null,
+      member_bot_ids: members, active_bot_id: null, busy: false, created_at: at, updated_at: at,
+    }
+    rooms.set(id, room)
+    roomMessages.set(id, [])
+    send(res, 200, room)
+    return true
+  }
+  const id = parts[1]
+  const room = id ? rooms.get(id) : undefined
+  if (room === undefined) throw new HttpError(404, 'resource_not_found', `No room with id '${String(id)}'`)
+  if (parts.length === 2 && method === 'GET') {
+    send(res, 200, room)
+    return true
+  }
+  if (parts.length === 3 && parts[2] === 'messages' && method === 'GET') {
+    send(res, 200, { object: 'list', data: roomMessages.get(id) ?? [] })
+    return true
+  }
+  if (parts.length === 3 && parts[2] === 'messages' && method === 'POST') {
+    const body = await readJson(req)
+    if (typeof body.text !== 'string') throw new HttpError(400, 'invalid_request_error', 'text is required')
+    const message: RoomMessage = {
+      id: `msg_mock${++messageCounter}`, object: 'room.message', room_id: id, author: { kind: 'you' },
+      role: 'user', text: body.text, session_id: null, created_at: isoNow(),
+    }
+    roomMessages.get(id)?.push(message)
+    const text = body.text.toLowerCase()
+    const responders = text.includes('@everyone')
+      ? room.member_bot_ids
+      : room.member_bot_ids.filter((botId) => {
+        const handle = bots.get(botId)?.handle.toLowerCase()
+        return handle !== undefined && text.includes(`@${handle}`)
+      })
+    send(res, 200, { responders: room.busy ? [] : responders, queued: room.busy, ambiguous: false, message })
+    return true
+  }
+  if (parts.length === 3 && parts[2] === 'handoff' && method === 'POST') {
+    const body = await readJson(req)
+    const target = typeof body.target_bot_id === 'string' ? body.target_bot_id : ''
+    if (!target || !room.member_bot_ids.includes(target)) {
+      throw new HttpError(400, 'invalid_request_error', 'target_bot_id must be a room member')
+    }
+    const next = { ...room, active_bot_id: target, updated_at: isoNow() }
+    rooms.set(id, next)
+    roomMessages.get(id)?.push({
+      id: `msg_mock${++messageCounter}`, object: 'room.message', room_id: id, author: { kind: 'you' },
+      role: 'activity', text: `Handed the room to @${bots.get(target)?.name ?? target}.`, session_id: null, created_at: isoNow(),
+    })
+    send(res, 200, next)
+    return true
+  }
+  if (parts.length === 3 && parts[2] === 'stop' && method === 'POST') {
+    const next = { ...room, busy: false, updated_at: isoNow() }
+    rooms.set(id, next)
+    send(res, 200, { id, object: 'room.stopped', stopped: true, queued: 0, room: next })
+    return true
+  }
+  return false
+}
+
 async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://mock')
   const method = req.method ?? 'GET'
@@ -877,6 +1043,14 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
   const parts = path.split('/').slice(2) // after "/v1"
   const [a, b, c, d, e, f] = parts
+  if (a === 'bots') {
+    if (!await routeBots(req, res, method, parts)) throw new HttpError(404, 'not_found', `No route ${method} ${path}`)
+    return
+  }
+  if (a === 'rooms') {
+    if (!await routeRooms(req, res, method, parts)) throw new HttpError(404, 'not_found', `No route ${method} ${path}`)
+    return
+  }
   if (a !== 'agents') throw new HttpError(404, 'not_found', `No route ${method} ${path}`)
 
   if (parts.length === 1 && method === 'GET') return send(res, 200, list(SAVED_AGENTS, url))

@@ -273,3 +273,37 @@ describe('background job routes', () => {
     expect(isAllowed('POST', `/agents/sessions/${ID}/jobs/bash.1/kill`)).toBe(false)
   })
 })
+
+describe('bot and room routes', () => {
+  it.each([
+    ['GET', '/bots'],
+    ['POST', '/bots'],
+    ['GET', '/bots/agent_1'],
+    ['DELETE', '/bots/agent_1'],
+    ['POST', '/bots/agent_1/update'],
+    ['GET', '/rooms'],
+    ['POST', '/rooms'],
+    ['GET', '/rooms/room_1'],
+    ['GET', '/rooms/room_1/messages'],
+    ['POST', '/rooms/room_1/messages'],
+    ['POST', '/rooms/room_1/handoff'],
+    ['POST', '/rooms/room_1/stop'],
+  ])('allows %s %s (paths are relative to /v1)', (method, path) => {
+    expect(isAllowed(method, path)).toBe(true)
+  })
+
+  it('rejects traversal, wrong methods and extra segments', () => {
+    for (const path of ['/bots/../agents', '/rooms/../agents', '/bots/a%2Fb', '/rooms/a%2Fb', '/bots/..', '/rooms/..']) {
+      expect(isAllowed('GET', path), path).toBe(false)
+      expect(isAllowed('POST', path), path).toBe(false)
+    }
+    expect(isAllowed('PUT', '/bots/agent_1')).toBe(false)
+    expect(isAllowed('POST', '/bots/agent_1')).toBe(false)
+    expect(isAllowed('DELETE', '/bots/agent_1/update')).toBe(false)
+    expect(isAllowed('GET', '/rooms/room_1/handoff')).toBe(false)
+    expect(isAllowed('DELETE', '/rooms/room_1/messages')).toBe(false)
+    expect(isAllowed('POST', '/rooms/room_1')).toBe(false)
+    expect(isAllowed('GET', '/rooms/room_1/stop')).toBe(false)
+    expect(isAllowed('POST', '/rooms/room_1/messages/extra')).toBe(false)
+  })
+})

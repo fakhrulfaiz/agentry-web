@@ -63,6 +63,16 @@ import type {
   StoredSessionItem,
   UpdateAgentParams,
   UpdateScheduleParams,
+  Bot,
+  BotList,
+  CreateBotParams,
+  UpdateBotParams,
+  Room,
+  RoomList,
+  RoomMessageList,
+  RoomMessageResult,
+  RoomStopResult,
+  CreateRoomParams,
 } from './types'
 import type { BrowserControlGrant, BrowserInputEvent } from '@/chat/browser-input'
 
@@ -851,6 +861,61 @@ export const api = {
     if (q.before) params.set('before', q.before)
     const query = params.size > 0 ? `?${params}` : ''
     return request('GET', `${AGENTRY}/agents/schedules/${seg(id)}/runs${query}`)
+  },
+
+  // Bots and rooms are owner-scoped in the API; the client never sends an owner or credential.
+
+  listBots(): Promise<BotList> {
+    return request('GET', `${AGENTRY}/bots`)
+  },
+
+  getBot(id: string): Promise<Bot> {
+    return request('GET', `${AGENTRY}/bots/${seg(id)}`)
+  },
+
+  /** Evolves a saved agent into a separate bot; the source is not changed. */
+  createBot(input: CreateBotParams): Promise<Bot> {
+    return request('POST', `${AGENTRY}/bots`, input)
+  },
+
+  /** Contact-card and social edits; harness instructions are not writable here. */
+  updateBot(id: string, patch: UpdateBotParams): Promise<Bot> {
+    return request('POST', `${AGENTRY}/bots/${seg(id)}/update`, patch)
+  },
+
+  deleteBot(id: string): Promise<{ id: string; object: 'bot.deleted'; deleted: true }> {
+    return request('DELETE', `${AGENTRY}/bots/${seg(id)}`)
+  },
+
+  listRooms(): Promise<RoomList> {
+    return request('GET', `${AGENTRY}/rooms`)
+  },
+
+  getRoom(id: string): Promise<Room> {
+    return request('GET', `${AGENTRY}/rooms/${seg(id)}`)
+  },
+
+  createRoom(input: CreateRoomParams): Promise<Room> {
+    return request('POST', `${AGENTRY}/rooms`, input)
+  },
+
+  listRoomMessages(id: string): Promise<RoomMessageList> {
+    return request('GET', `${AGENTRY}/rooms/${seg(id)}/messages`)
+  },
+
+  /** Posts one line; the answer says who will respond and whether the line was queued. */
+  sendRoomMessage(id: string, text: string): Promise<RoomMessageResult> {
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text })
+  },
+
+  /** Hands the room to another member bot until a later handoff or the user takes back control. */
+  handoffRoom(id: string, targetBotId: string, note?: string): Promise<Room> {
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}/handoff`, { target_bot_id: targetBotId, ...(note === undefined ? {} : { note }) })
+  },
+
+  /** Cancels only the in-flight turn; queued lines are kept and replayed. */
+  stopRoom(id: string): Promise<RoomStopResult> {
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}/stop`)
   },
 
   /**

@@ -780,6 +780,128 @@ export interface UpdateScheduleParams {
   revision?: string
 }
 
+// ---------- Bots and rooms (personal v1) ----------
+
+/** A bot's room-facing state. `working` and `needs_you` are set by the turn engine. */
+export type BotPresence = 'available' | 'working' | 'needs_you' | 'paused'
+
+/**
+ * A bot is a separate agent row copied from a saved agent; `id === bot_id` is the
+ * agent id. Social text lives here as profile data, never in the agent prompt.
+ */
+export interface BotProfile {
+  id: string
+  bot_id: string
+  object: 'bot'
+  owner_id: string
+  source_agent_id: string | null
+  name: string
+  description: string | null
+  handle: string
+  greeting: string | null
+  social_prompt: string | null
+  presence: BotPresence
+  /** `null` means every bot of this owner; otherwise an explicit allow-list. */
+  contact_scope: string[] | null
+  created_at: number
+  updated_at: number
+}
+
+/** The wire shape returned by the bot routes; kept short for UI callers. */
+export type Bot = BotProfile
+
+/** Body for `POST /v1/bots`. */
+export interface CreateBotParams {
+  source_agent_id: string
+  name?: string
+  handle?: string
+  greeting?: string
+  social_prompt?: string
+}
+
+/** Body for `POST /v1/bots/{id}/update`. Harness instructions and tools are not writable here. */
+export interface UpdateBotParams {
+  name?: string
+  handle?: string
+  greeting?: string | null
+  social_prompt?: string | null
+  presence?: BotPresence
+  contact_scope?: string[] | null
+}
+
+export interface BotList {
+  object: 'list'
+  data: Bot[]
+}
+
+/** A 1:1 conversation or a group room shared by the owner and the member bots. */
+export interface Room {
+  id: string
+  object: 'room'
+  owner_id: string
+  kind: 'dm' | 'group'
+  name: string | null
+  responder_mode: 'mentions' | 'lead' | 'everyone'
+  lead_bot_id: string | null
+  member_bot_ids: string[]
+  /** Bot answering ordinary lines after a handoff; `null` uses the room mode. */
+  active_bot_id: string | null
+  /** True while one turn owns the room; new lines queue instead of running in parallel. */
+  busy: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** Who wrote a room line; the owner is not a member row. */
+export type RoomMessageAuthor = { kind: 'you' } | { kind: 'bot'; bot_id: string }
+export type RoomMessageRole = 'user' | 'assistant' | 'system' | 'activity' | 'approval'
+
+export interface RoomMessage {
+  id: string
+  object: 'room.message'
+  room_id: string
+  author: RoomMessageAuthor
+  role: RoomMessageRole
+  text: string
+  session_id: string | null
+  created_at: string
+}
+
+export interface RoomList {
+  object: 'list'
+  data: Room[]
+}
+
+export interface RoomMessageList {
+  object: 'list'
+  data: RoomMessage[]
+}
+
+/** Body for `POST /v1/rooms`. Groups default to mentions-only unless the caller says otherwise. */
+export interface CreateRoomParams {
+  kind?: 'dm' | 'group'
+  name?: string | null
+  member_bot_ids: string[]
+  responder_mode?: 'mentions' | 'lead' | 'everyone'
+  lead_bot_id?: string
+}
+
+/** Answer to a posted line: who will answer, or why the line was queued/refused. */
+export interface RoomMessageResult {
+  responders: string[]
+  queued: boolean
+  ambiguous: boolean
+  message: RoomMessage
+}
+
+export interface RoomStopResult {
+  id: string
+  object: 'room.stopped'
+  stopped: true
+  queued: number
+  room: Room
+}
+
 /** Output event written on the session SSE stream. */
 export type OAISessionEvent =
   | { type: 'agent.session.created'; event_id: string; session: OAIAgentSession }
