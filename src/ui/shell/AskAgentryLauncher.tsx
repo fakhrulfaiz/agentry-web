@@ -98,6 +98,8 @@ export function AskAgentryLauncher() {
   const dialogHost = useDialogHost()
   const pathname = usePathname()
   const onChat = pathname === '/' || pathname.startsWith('/c/')
+  // Bots has its own maker flow: neither the floating launcher nor the shortcut belongs there.
+  const isBots = (pathname ?? '').startsWith('/bots')
   // The Drawer keeps its children mounted even while closed. Mount the chat only
   // after the first open, so other pages make no model/session requests and a
   // restored helper chat does not open a stream until the user asks for it.
@@ -107,6 +109,7 @@ export function AskAgentryLauncher() {
   useEffect(() => {
     // Works while a page dialog has focus (the page FAB itself is behind it).
     function onKeyDown(event: KeyboardEvent) {
+      if (isBots) return
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'a') {
         event.preventDefault()
         askAgentryStore.open()
@@ -114,7 +117,9 @@ export function AskAgentryLauncher() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [isBots])
+
+  if (isBots) return null
 
   const launcher = dialogHost ? (
     <IconButton

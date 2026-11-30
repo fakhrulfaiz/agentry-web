@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
@@ -42,6 +42,7 @@ vi.mock('@/api/client', async (importOriginal) => {
 const { Sidebar, SIDEBAR_COLLAPSED_KEY } = await import('@/ui/shell/Sidebar')
 const { MoveProjectDialog } = await import('@/ui/shell/project-actions')
 const { Shell } = await import('@/ui/shell/Shell')
+const { askAgentryStore } = await import('@/ui/shell/ask-agentry-store')
 
 const IDENTITY = { owner: 'u-1', roles: ['user'], displayName: 'Ada Lovelace' }
 const NOW_S = Math.floor(Date.now() / 1000)
@@ -128,6 +129,7 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', FakeObserver)
   window.localStorage.clear()
   for (const fn of Object.values(apiMock)) fn.mockReset()
+  apiMock.listSessions.mockResolvedValue(page([]))
   apiMock.listProjects.mockResolvedValue(page<OAIProject>([]))
   apiMock.listAgents.mockResolvedValue({ object: 'list', data: [], first_id: null, last_id: null, has_more: false })
   apiMock.listSandboxEnvironments.mockResolvedValue({ object: 'list', data: [], has_more: false })
@@ -136,6 +138,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  askAgentryStore.reset()
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -780,5 +783,34 @@ describe('Shell', () => {
     await user.click(toggle!)
     const drawer = await screen.findByRole('dialog')
     expect(await within(drawer).findByRole('link', { name: 'Plan the launch' })).toBeInTheDocument()
+  })
+})
+
+describe('Bots mode', () => {
+  it('offers an Agentry/Bots switch in the sidebar and navigates when Bots is chosen', async () => {
+    apiMock.listSessions.mockResolvedValue(page([session('s1', 'Plan the launch')]))
+    render(<Sidebar identity={IDENTITY} />)
+    const user = userEvent.setup()
+    const bots = await screen.findByRole('radio', { name: 'Bots' })
+    expect(screen.getByRole('radio', { name: 'Agentry' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(bots)
+    expect(nav.push).toHaveBeenCalledWith('/bots')
+  })
+
+  it('shows the Bots nav and hides the chat workspace on a /bots path', async () => {
+    nav.pathname = '/bots'
+    render(<Sidebar identity={IDENTITY} />)
+    expect(await screen.findByRole('link', { name: 'Bots' })).toHaveAttribute('href', '/bots')
+    expect(screen.queryByText('Workspace')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Plan the launch' })).not.toBeInTheDocument()
+  })
+
+  it('hides the floating Ask Agentry launcher and shortcut in the Bots area', () => {
+    nav.pathname = '/bots'
+    askAgentryStore.reset()
+    render(<Shell identity={IDENTITY}>content</Shell>)
+    expect(screen.queryByRole('button', { name: 'Ask Agentry' })).not.toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'a', ctrlKey: true, shiftKey: true })
+    expect(askAgentryStore.get().isOpen).toBe(false)
   })
 })

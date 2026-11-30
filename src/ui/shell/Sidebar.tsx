@@ -17,6 +17,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
@@ -142,6 +143,8 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   const pathname = usePathname()
   const router = useRouter()
   const currentId = sessionIdFrom(pathname)
+  // Bots is a mode of the same shell, carried entirely by the URL prefix.
+  const isBots = (pathname ?? '').startsWith('/bots')
 
   const [sessions, setSessions] = useState<Session[]>([])
   // Starred chats come from their own filtered query, so ones beyond the loaded pages still show.
@@ -570,60 +573,92 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
             <IconButton label="Expand sidebar" tooltip="Expand sidebar" icon={<Icon icon={SidebarLeftIcon} />} variant="ghost" onClick={() => onCollapsedChange(false)} />
           ) : (
             <SideNavHeading
-              heading="Agentry"
-              headingHref="/"
-              icon={<Icon icon={AgentryMark} color="accent" />}
+              heading={isBots ? 'Bots' : 'Agentry'}
+              headingHref={isBots ? '/bots' : '/'}
+              icon={<Icon icon={isBots ? UserGroupIcon : AgentryMark} color="accent" />}
               headerEndContent={
-                <IconButton label="Collapse sidebar" tooltip="Collapse sidebar" icon={<Icon icon={SidebarLeftIcon} size="sm" />} variant="ghost" size="sm" onClick={() => onCollapsedChange(true)} />
+                <HStack gap={1}>
+                  <SegmentedControl
+                    value={isBots ? 'bots' : 'agentry'}
+                    onChange={(value) => router.push(value === 'bots' ? '/bots' : '/')}
+                    label="Agentry mode"
+                    size="sm"
+                  >
+                    <SegmentedControlItem value="agentry" label="Agentry" />
+                    <SegmentedControlItem value="bots" label="Bots" />
+                  </SegmentedControl>
+                  <IconButton label="Collapse sidebar" tooltip="Collapse sidebar" icon={<Icon icon={SidebarLeftIcon} size="sm" />} variant="ghost" size="sm" onClick={() => onCollapsedChange(true)} />
+                </HStack>
               }
             />
           )
         }
         topContent={
-          <VStack gap={2}>
-            <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
-            <SideNavItem
-              label="Scheduled"
-              size="sm"
-              icon={ClockIcon}
-              href="/scheduled"
-              isSelected={pathname.startsWith('/scheduled')}
-            />
-            <SideNavItem
-              label="Agents"
-              size="sm"
-              icon={UserGroupIcon}
-              href="/agents"
-              isSelected={pathname.startsWith('/agents')}
-            />
-            <SideNavItem
-              label="Artifacts"
-              size="sm"
-              icon={RectangleStackIcon}
-              href="/artifacts"
-              isSelected={pathname.startsWith('/artifacts')}
-            />
-            <SideNavItem
-              label="Plugins"
-              size="sm"
-              icon={PuzzlePieceIcon}
-              href="/plugins"
-              isSelected={pathname.startsWith('/plugins')}
-            />
-            <SideNavItem
-              label="Sandboxes"
-              size="sm"
-              icon={ServerStackIcon}
-              href="/sandboxes"
-              isSelected={pathname.startsWith('/sandboxes')}
-            />
-          </VStack>
+          isBots ? (
+            <VStack gap={2}>
+              <SideNavItem label="Contacts" icon={UserGroupIcon} href="/bots" isSelected={pathname === '/bots'} size="sm" />
+              <SideNavItem label="Rooms" icon={ChatBubbleLeftIcon} href="/bots#rooms" size="sm" />
+            </VStack>
+          ) : (
+            <VStack gap={2}>
+              <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
+              <SideNavItem
+                label="Scheduled"
+                size="sm"
+                icon={ClockIcon}
+                href="/scheduled"
+                isSelected={pathname.startsWith('/scheduled')}
+              />
+              <SideNavItem
+                label="Agents"
+                size="sm"
+                icon={UserGroupIcon}
+                href="/agents"
+                isSelected={pathname.startsWith('/agents')}
+              />
+              <SideNavItem
+                label="Artifacts"
+                size="sm"
+                icon={RectangleStackIcon}
+                href="/artifacts"
+                isSelected={pathname.startsWith('/artifacts')}
+              />
+              <SideNavItem
+                label="Plugins"
+                size="sm"
+                icon={PuzzlePieceIcon}
+                href="/plugins"
+                isSelected={pathname.startsWith('/plugins')}
+              />
+              <SideNavItem
+                label="Sandboxes"
+                size="sm"
+                icon={ServerStackIcon}
+                href="/sandboxes"
+                isSelected={pathname.startsWith('/sandboxes')}
+              />
+            </VStack>
+          )
         }
         footer={
           <UserMenu identity={identity} />
         }
       >
-        {collapsed ? (
+        {isBots ? (
+          // Bots mode has no chat workspace: the contacts and rooms live on the Bots page itself.
+          collapsed ? (
+            <VStack gap={2} paddingBlockStart={2}>
+              <Divider />
+              <SideNavItem label="Contacts" icon={UserGroupIcon} href="/bots" size="sm" />
+              <SideNavItem label="Rooms" icon={ChatBubbleLeftIcon} href="/bots#rooms" size="sm" />
+            </VStack>
+          ) : (
+            <VStack gap={2} paddingBlockStart={2}>
+              <Divider />
+              <Text type="supporting" color="secondary">Talk to a contact to start a private room, or open a group room on the Bots page.</Text>
+            </VStack>
+          )
+        ) : collapsed ? (
           // Collapsed: the chat lists do not fit an icon rail; keep the two Workspace actions as icons.
           <VStack gap={2} paddingBlockStart={2}>
             <Divider />
