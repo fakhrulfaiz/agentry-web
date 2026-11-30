@@ -9,6 +9,7 @@
  * is remembered in `localStorage`; below 768px AppShell moves the whole sidebar
  * into a drawer.
  */
+import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Divider } from '@astryxdesign/core/Divider'
 import { DropdownMenu, DropdownMenuDivider, DropdownMenuGroup, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu'
@@ -30,8 +31,15 @@ import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
-import type { OAIAgentSession, OAIProject } from '@/api/types'
+import type { Bot, OAIAgentSession, OAIProject } from '@/api/types'
+import { avatarOf } from '@/agents/avatar'
+import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
+import { goToLogin } from '@/chat/use-conversation'
+import { NeedsYouPanel } from '@/ui/bots/NeedsYouPanel'
+import { openPrivateRoom } from '@/ui/bots/room-navigation'
+import { botStatusLabel, roomTitle } from '@/ui/bots/room-status'
+import { useBotRoster } from '@/ui/bots/use-bot-roster'
 import { sessionTitle } from './group'
 import { askAgentryStore } from './ask-agentry-store'
 import { ArchivedProjectsDialog, DeleteProjectDialog, MoveProjectDialog, ProjectDialog, useSessionMove } from './project-actions'
@@ -39,7 +47,6 @@ import { announceProjects, useProjectChanges } from './project-events'
 import { groupSessionsForSidebar, type SidebarSection } from './project-groups'
 import { DeleteDialog, isStarred, RenameDialog, SESSIONS_CHANGED, useSessionChanges, useStarToggle } from './session-actions'
 import { UserMenu, type ShellIdentity } from './UserMenu'
-import { NeedsYouPanel } from '@/ui/bots/NeedsYouPanel'
 import { SectionHeader } from './SectionHeader'
 import { DEFAULT_VIEW, groupByEnvironment, orderProjects, orderSessions, readView, writeView, type GroupBy, type OrderBy, type ShowChats, type SidebarView } from './sidebar-view'
 
@@ -138,6 +145,63 @@ function errorText(error: unknown): string {
 function sessionIdFrom(pathname: string | null): string | null {
   const match = /^\/c\/([^/]+)/.exec(pathname ?? '')
   return match ? decodeURIComponent(match[1]) : null
+}
+
+/**
+ * Bot-mode roster. It is its own component so the roster API calls only happen
+ * while Bot mode is mounted — Chat mode keeps exactly the requests it had.
+ */
+function BotRosterRows({ pathname }: { pathname: string | null }) {
+  const router = useRouter()
+  const { bots, rooms, statusByRoomId, error, refresh } = useBotRoster()
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  const open = (bot: Bot) => {
+    void (async () => {
+      try {
+        const id = await openPrivateRoom(bot, rooms)
+        router.push(`/bots/rooms/${encodeURIComponent(id)}`)
+      } catch (err) {
+        if (isSignedOut(err)) return goToLogin()
+        setActionError(err instanceof ApiError ? err.message : `Could not open a room with ${bot.name}.`)
+        void refresh()
+      }
+    })()
+  }
+
+  const shownError = actionError ?? error
+  return (
+    <>
+      {shownError !== null && <Banner status="error" title={shownError} />}
+      <SideNavSection title="Bots">
+        {bots.map((bot) => (
+          <SideNavItem
+            key={bot.id}
+            label={bot.name}
+            aria-label={`${bot.name}, ${botStatusLabel(bot.presence)}`}
+            href="/bots"
+            size="sm"
+            icon={<AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} />}
+            endContent={<Text type="supporting" color="secondary" aria-hidden="true">@{bot.handle}</Text>}
+            onClick={(e) => { e.preventDefault(); open(bot) }}
+          />
+        ))}
+      </SideNavSection>
+      <SideNavSection title="Rooms">
+        {rooms.map((room) => (
+          <SideNavItem
+            key={room.id}
+            label={roomTitle(room, bots)}
+            aria-label={roomTitle(room, bots)}
+            href={`/bots/rooms/${encodeURIComponent(room.id)}`}
+            size="sm"
+            isSelected={pathname === `/bots/rooms/${room.id}`}
+            endContent={<Text type="supporting" color="secondary" aria-hidden="true">{statusByRoomId[room.id] ?? 'available'}</Text>}
+          />
+        ))}
+      </SideNavSection>
+    </>
+  )
 }
 
 export function Sidebar({ identity }: { identity: ShellIdentity }) {
@@ -574,9 +638,9 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           collapsed ? (
             <HStack gap={1}>
               <IconButton
-                label={isBots ? 'Switch to Agentry' : 'Switch to Bots'}
-                tooltip={isBots ? 'Switch to Agentry' : 'Switch to Bots'}
-                icon={<Icon icon={isBots ? AgentryMark : UserGroupIcon} />}
+                label={isBots ? 'Switch to Chat' : 'Switch to Bot'}
+                tooltip={isBots ? 'Switch to Chat' : 'Switch to Bot'}
+                icon={<Icon icon={isBots ? ChatBubbleLeftIcon : UserGroupIcon} />}
                 variant="ghost"
                 onClick={() => router.push(isBots ? '/' : '/bots')}
               />
@@ -584,19 +648,19 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
             </HStack>
           ) : (
             <SideNavHeading
-              heading={isBots ? 'Bots' : 'Agentry'}
-              headingHref={isBots ? '/bots' : '/'}
-              icon={<Icon icon={isBots ? UserGroupIcon : AgentryMark} color="accent" />}
+              heading="Agentry"
+              headingHref="/"
+              icon={<Icon icon={AgentryMark} color="accent" />}
               headerEndContent={
                 <HStack gap={1}>
                   <SegmentedControl
-                    value={isBots ? 'bots' : 'agentry'}
-                    onChange={(value) => router.push(value === 'bots' ? '/bots' : '/')}
-                    label="Agentry mode"
+                    value={isBots ? 'bot' : 'chat'}
+                    onChange={(value) => router.push(value === 'bot' ? '/bots' : '/')}
+                    label="Chat or Bot mode"
                     size="sm"
                   >
-                    <SegmentedControlItem value="agentry" label="Agentry" />
-                    <SegmentedControlItem value="bots" label="Bots" />
+                    <SegmentedControlItem value="chat" label="Chat" />
+                    <SegmentedControlItem value="bot" label="Bot" />
                   </SegmentedControl>
                   <IconButton label="Collapse sidebar" tooltip="Collapse sidebar" icon={<Icon icon={SidebarLeftIcon} size="sm" />} variant="ghost" size="sm" onClick={() => onCollapsedChange(true)} />
                 </HStack>
@@ -607,9 +671,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
         topContent={
           isBots ? (
             <VStack gap={2}>
-              <SideNavItem label="Contacts" icon={UserGroupIcon} href="/bots" isSelected={pathname === '/bots'} size="sm" />
-              <SideNavItem label="Rooms" icon={ChatBubbleLeftIcon} href="/bots#rooms" size="sm" />
-              <NeedsYouPanel />
+              <SideNavItem label="Bot" icon={UserGroupIcon} href="/bots" isSelected={pathname === '/bots'} size="sm" />
             </VStack>
           ) : (
             <VStack gap={2}>
@@ -657,19 +719,13 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
         }
       >
         {isBots ? (
-          // Bots mode has no chat workspace: the contacts and rooms live on the Bots page itself.
-          collapsed ? (
-            <VStack gap={2} paddingBlockStart={2}>
-              <Divider />
-              <SideNavItem label="Contacts" icon={UserGroupIcon} href="/bots" size="sm" />
-              <SideNavItem label="Rooms" icon={ChatBubbleLeftIcon} href="/bots#rooms" size="sm" />
-            </VStack>
-          ) : (
-            <VStack gap={2} paddingBlockStart={2}>
-              <Divider />
-              <Text type="supporting" color="secondary">Talk to a contact to start a private room, or open a group room on the Bots page.</Text>
-            </VStack>
-          )
+          // Bot mode has no chat workspace: the roster is the whole body, needs-you below it.
+          <VStack gap={2} paddingBlockStart={2}>
+            <Divider />
+            <BotRosterRows pathname={pathname} />
+            <Divider />
+            <NeedsYouPanel />
+          </VStack>
         ) : collapsed ? (
           // Collapsed: the chat lists do not fit an icon rail; keep the two Workspace actions as icons.
           <VStack gap={2} paddingBlockStart={2}>
