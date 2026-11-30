@@ -1,6 +1,6 @@
 'use client'
 
-/** A bot contact row: avatar, handle, job and presence, with Talk to and settings actions. */
+/** A compact bot contact row: avatar, handle and presence, with Talk to and settings actions. */
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -33,13 +33,13 @@ export function BotContactCard({ bot, bots, onTalk, onChanged }: {
             <Button label={`Talk to ${bot.name}`} size="sm" variant="secondary" onClick={() => onTalk(bot)} />
           </HStack>
         }
-      >
-        <Text type="supporting" color="secondary">{bot.description ?? 'No description yet.'}</Text>
-        <HStack gap={2}>
-          <Text type="supporting">@{bot.handle}</Text>
-          <Text type="supporting" color="secondary">{botStatusLabel(bot.presence)}</Text>
-        </HStack>
-      </EntityCard>
+        footer={
+          <HStack gap={2}>
+            <Text type="supporting">@{bot.handle}</Text>
+            <Text type="supporting" color="secondary">{botStatusLabel(bot.presence)}</Text>
+          </HStack>
+        }
+      />
       <BotSettings bot={bot} bots={bots} isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={onChanged} />
     </>
   )

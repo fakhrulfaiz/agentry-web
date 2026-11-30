@@ -45,10 +45,9 @@ function renderCard() {
 }
 
 describe('bot contact card', () => {
-  it('shows the handle, job and presence, and has Talk to and settings actions', () => {
+  it('shows the handle and presence, and has Talk to and settings actions', () => {
     renderCard()
     expect(screen.getByText('@ada')).toBeInTheDocument()
-    expect(screen.getByText('Ada helps with the team')).toBeInTheDocument()
     expect(screen.getByText('available')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Ada' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Talk to Ada' })).toBeInTheDocument()
