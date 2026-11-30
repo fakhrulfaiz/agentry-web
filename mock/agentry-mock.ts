@@ -952,7 +952,7 @@ async function routeBots(req: IncomingMessage, res: ServerResponse, method: stri
   if (parts.length === 3 && parts[2] === 'update' && method === 'POST') {
     const body = await readJson(req)
     const next = { ...bot } as unknown as Record<string, unknown>
-    for (const key of ['name', 'handle', 'greeting', 'social_prompt', 'icon', 'color', 'presence', 'contact_scope']) {
+    for (const key of ['name', 'handle', 'greeting', 'social_prompt', 'icon', 'color', 'presence', 'contact_scope', 'environment_id']) {
       if (key in body) next[key] = body[key]
     }
     next['updated_at'] = now()

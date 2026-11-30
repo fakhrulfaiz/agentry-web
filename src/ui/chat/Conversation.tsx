@@ -46,11 +46,9 @@ import { ChatTitleMenu } from '@/ui/shell/ChatTitleMenu'
 import { RenameDialog, SESSIONS_CHANGED, type SessionRef } from '@/ui/shell/session-actions'
 import { TopBar } from '@/ui/shell/TopBar'
 import { PreviewPanelProvider, usePreviewPanel } from '@/preview/store'
-import { PanelConversationContext, type PanelConversation } from '@/chat/panel-data'
-import { browserState } from '@/chat/browser-tools'
+import { PanelConversationContext } from '@/chat/panel-data'
+import { usePanelData } from '@/chat/use-panel-data'
 import { BrowserAutoOpen } from '@/ui/preview/BrowserView'
-import { deriveTasks } from '@/chat/tasks'
-import { deriveTodos } from '@/chat/todos'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 import { useSessionView, ViewTabs, type ViewOption } from '@/ui/shell/ViewTabs'
 import { buildTrajectory, type TrajectoryRecord } from '@/ui/trajectory/build-trajectory'
@@ -68,7 +66,7 @@ import { DeliveredFiles, useSessionDeliverables } from './SessionArtifacts'
 import { SessionFilesContext } from './session-files'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { SubagentActions, SubagentItems } from './SubagentCard'
-import { splitSubagentActions, waitingOnSubagentsOnly } from '@/chat/subagent-actions'
+import { waitingOnSubagentsOnly } from '@/chat/subagent-actions'
 import { Thinking } from './Thinking'
 import { groupTurns } from './group-turns'
 import { TurnGroup } from './TurnGroup'
@@ -220,10 +218,6 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     [state.turns, state.log, state.subagents, model],
   )
   // Each subagent's items as the hook last read them, for the cards in the chat.
-  const subagentItems = useMemo(
-    () => new Map(state.subagents.flatMap(({ subagent, items }) => (items ? [[subagent.id, items] as const] : []))),
-    [state.subagents],
-  )
   const showInChat = useCallback(
     (record: TrajectoryRecord) => {
       setView('chat')
@@ -377,24 +371,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     }
   }, [router, settings.model, settings.effort, setModel, setEffort, modelOptions, sessionId, session?.metadata])
   const onStop = useCallback(() => void run(stop).catch(() => {}), [run, stop])
-  const onAnswer = useCallback((id: string, a: ActionAnswer) => answer(id, a), [answer])
-  // A subagent's approvals render in its card, not at the end of the chat.
-  const split = useMemo(() => splitSubagentActions(state.items), [state.items])
-
-  const panelData = useMemo<PanelConversation>(
-    () => ({
-      agentName: session?.agent.name ?? undefined,
-      tasks: deriveTasks(state.items, state.subagents, split.bySubagent),
-      jobs: state.jobs,
-      subagentViews: state.items.flatMap((v) => (v.kind === 'subagent' ? [v] : [])),
-      todos: deriveTodos(state.items),
-      browser: browserState(state.items),
-      items: subagentItems,
-      actions: split.bySubagent,
-      answer: onAnswer,
-    }),
-    [session?.agent.name, state.items, state.subagents, state.jobs, split.bySubagent, subagentItems, onAnswer],
-  )
+  const { panel: panelData, split, subagentItems, onAnswer } = usePanelData(session?.agent.name ?? undefined, state, answer)
 
   const running =
     state.status === 'in_progress' || (state.status === 'requires_action' && !waitingOnSubagentsOnly(state))

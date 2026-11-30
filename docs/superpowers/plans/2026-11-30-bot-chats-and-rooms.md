@@ -1,5 +1,7 @@
 # Bot chats and group rooms Implementation Plan
 
+> **Done 2026-11-30, changed:** group chat was retired during execution, so the New room dialog (Task 4) and the Rooms lists were dropped; old room addresses redirect to `/bots`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax. No image input is needed.
 
 **Goal:** Each bot has its own chat, a room is only a group chat, and bot conversations never appear among normal Agentry chats.

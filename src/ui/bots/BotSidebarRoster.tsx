@@ -4,6 +4,7 @@
  * Bot mode's messenger contact list: searchable bots, with the
  * shared needs inbox kept quiet when it has nothing to say.
  */
+import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { HStack } from '@astryxdesign/core/HStack'
 import { List, ListItem } from '@astryxdesign/core/List'
@@ -12,7 +13,7 @@ import { SideNavItem } from '@astryxdesign/core/SideNav'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { InboxIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import type { StyleXStyles } from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
@@ -21,7 +22,7 @@ import { avatarOf } from '@/agents/avatar'
 import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { IconTile } from '@/ui/shared/IconTile'
 import { botRows } from './bot-rows'
-import { NeedsYouPanel } from './NeedsYouPanel'
+import { InboxPanel } from './InboxPanel'
 import { chatHref } from './room-navigation'
 import { relativeTime } from './room-time'
 import { useBotRoster } from './use-bot-roster'
@@ -45,8 +46,9 @@ function timeText(iso: string | undefined): string | undefined {
 
 export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string | null; isCollapsed: boolean }) {
   const router = useRouter()
-  const { bots, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, error, refresh } = useBotRoster()
+  const { bots, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, error, refresh } = useBotRoster()
   const [query, setQuery] = useState('')
+  const [inbox, setInbox] = useState(false)
 
   useEffect(() => {
     const reload = () => { void refresh() }
@@ -104,6 +106,13 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
         />
       </HStack>
       {error !== null && <Banner status="error" title={error} />}
+      <SideNavItem
+        label="Inbox"
+        size="sm"
+        icon={InboxIcon}
+        onClick={() => setInbox(true)}
+        {...(needs.length === 0 ? {} : { endContent: <Badge label={needs.length} variant="warning" /> })}
+      />
       <List header={sectionLabel('Bots')} density="balanced" xstyle={styles.roster as unknown as StyleXStyles}>
         {rows.map((row) => {
           const time = timeText(row.lastAt)
@@ -124,7 +133,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
           )
         })}
       </List>
-      <NeedsYouPanel hideWhenEmpty />
+      <InboxPanel isOpen={inbox} onClose={() => setInbox(false)} />
     </VStack>
   )
 }

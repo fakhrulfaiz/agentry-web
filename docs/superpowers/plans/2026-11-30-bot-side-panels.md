@@ -1,5 +1,7 @@
 # Bot side panels and sandbox Implementation Plan
 
+> **Done 2026-11-30, changed:** no group rooms; the Inbox is one drawer without a bot filter, and its count shows on the sidebar row only.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax. No image input is needed.
 
 **Goal:** From the top right of a bot chat or room, open the bot's workspace or an Inbox, and choose which sandbox each bot works in.

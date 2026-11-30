@@ -7,6 +7,7 @@
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatSystemMessage } from '@astryxdesign/core/Chat'
+import { HStack } from '@astryxdesign/core/HStack'
 import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
@@ -16,7 +17,13 @@ import { useSearchParams } from 'next/navigation'
 import { avatarOf } from '@/agents/avatar'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, OAIApprovalAction } from '@/api/types'
+import { EMPTY_PANEL, PanelConversationContext, type PanelConversation } from '@/chat/panel-data'
 import type { MessageView } from '@/chat/reducer'
+import { usePanelData } from '@/chat/use-panel-data'
+import { PreviewPanelProvider } from '@/preview/store'
+import { sandboxEnvironmentId } from '@/ui/chat/environment-chip'
+import { SessionFilesContext } from '@/ui/chat/session-files'
+import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 import { goToLogin, useConversation } from '@/chat/use-conversation'
 import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { ApprovalCard } from '@/ui/chat/ApprovalCard'
@@ -30,8 +37,17 @@ import { dividerLabel, needsDivider } from './room-time'
 import { approvalsIn, roomStatus } from './room-status'
 
 /** Subscribes to only the current responder's session and folds its live items into the transcript. */
-function LiveTurn({ sessionId, botId, onLive }: { sessionId: string; botId: string; onLive: (sessionId: string, botId: string, views: readonly MessageView[]) => void }) {
+function LiveTurn({ sessionId, botId, agentName, onLive, onPanel }: {
+  sessionId: string
+  botId: string
+  agentName: string
+  onLive: (sessionId: string, botId: string, views: readonly MessageView[]) => void
+  onPanel: (panel: PanelConversation) => void
+}) {
   const { state, answer } = useConversation(sessionId)
+  // The one stream subscription of this page also feeds the workspace panel.
+  const { panel } = usePanelData(agentName, state, answer)
+  useEffect(() => onPanel(panel), [panel, onPanel])
   useEffect(() => onLive(sessionId, botId, state.items), [sessionId, botId, state.items, onLive])
   return (
     <>
@@ -47,6 +63,7 @@ type RoomLine = ReturnType<typeof selectLines>[number]
 const styles = stylex.create({
   // LayoutContent is not a flex column, so the page needs its own height for the composer to dock.
   page: { blockSize: '100%', minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
+  column: { flexGrow: 1, blockSize: '100%', minBlockSize: 0, minInlineSize: 0 },
   // ChatLayout needs an explicit bounded box to scroll its transcript and dock the composer.
   chat: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
 })
@@ -118,6 +135,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const [confirmStop, setConfirmStop] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [model, setModel] = useState<string | undefined>(undefined)
+  const [environmentId, setEnvironmentId] = useState<string | undefined>(undefined)
+  const [panel, setPanel] = useState<PanelConversation>(EMPTY_PANEL)
   /** The bot the API named in the last send, until a handoff or a reload changes it. */
   const addressed = useRef<string | null>(null)
   /** A needs-you link names the session that owns the approval, not necessarily the active bot's. */
@@ -127,20 +146,31 @@ export function BotRoom({ roomId }: { roomId: string }) {
     try {
       const [room, messages, bots] = await Promise.all([api.getRoom(roomId), api.listRoomMessages(roomId), api.listBots()])
       dispatch({ type: 'loaded', room, messages: messages.data, bots: bots.data })
-      setModel(undefined)
       if (linkedSession !== null) {
         const linked = messages.data.find((line) => line.session_id === linkedSession && 'bot_id' in line.author)
         const linkedBotId = linked !== undefined && 'bot_id' in linked.author ? linked.author.bot_id : undefined
         addressed.current = linkedBotId ?? null
         setSessionId(linkedSession)
+        try {
+          const session = await api.getSession(linkedSession)
+          setModel(session.agent?.model)
+          setEnvironmentId(sandboxEnvironmentId(session.environment))
+        } catch {
+          // The transcript and the live stream still work without these details.
+        }
         return
       }
       const botId = addressed.current ?? room.active_bot_id ?? room.lead_bot_id ?? room.member_bot_ids[0] ?? null
       if (botId !== null) {
         try {
-          const sessions = await api.listSessions({ metadata: { room_id: roomId, bot_id: botId }, limit: 1 })
-          setSessionId(sessions.data[0]?.id ?? null)
-          setModel(sessions.data[0]?.agent?.model)
+          const sessions = await api.listSessions({ metadata: { room_id: roomId, bot_id: botId }, limit: 20 })
+          // The chat session made for where the bot works now; routine runs have sessions of their own.
+          const wanted = bots.data.find((bot) => bot.id === botId)?.environment_id ?? ''
+          const current = sessions.data.find((session) =>
+            session.metadata?.schedule !== 'true' && (session.metadata?.bot_environment_id ?? '') === wanted)
+          setSessionId(current?.id ?? null)
+          setModel(current?.agent?.model)
+          setEnvironmentId(sandboxEnvironmentId(current?.environment))
         } catch {
           // The transcript still works without a live stream.
           setSessionId(null)
@@ -237,6 +267,9 @@ export function BotRoom({ roomId }: { roomId: string }) {
   }
 
   return (
+    <PreviewPanelProvider sessionId={sessionId}>
+    <PanelConversationContext.Provider value={sessionId === null ? EMPTY_PANEL : panel}>
+    <SessionFilesContext.Provider value={sessionId}>
     <Layout
       height="fill"
       header={
@@ -249,6 +282,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
             status={status}
             queuedCount={queuedCount}
             model={model}
+            hasSession={sessionId !== null}
             onHandoff={(botId) => { void handoff(botId) }}
             onStop={() => setConfirmStop(true)}
             onBotSaved={() => { void load(); announceBotRosterChanged() }}
@@ -257,7 +291,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
       }
       content={
         <LayoutContent padding={0} isScrollable={false}>
-          <VStack gap={2} xstyle={styles.page}>
+          <HStack gap={0} xstyle={styles.page}>
+          <VStack gap={2} xstyle={styles.column}>
             {state.error !== null && <Banner status="error" title={state.error} />}
             <ChatLayout
               xstyle={styles.chat}
@@ -299,7 +334,9 @@ export function BotRoom({ roomId }: { roomId: string }) {
                     <ChatMessageBubble><Markdown text={greeting} /></ChatMessageBubble>
                   </ChatMessage>
                 )}
-                {sessionId !== null && streamBot !== undefined && <LiveTurn sessionId={sessionId} botId={streamBot.id} onLive={onLive} />}
+                {sessionId !== null && streamBot !== undefined && (
+                  <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={setPanel} />
+                )}
               </ChatMessageList>
             </ChatLayout>
             <FormDialog
@@ -313,8 +350,20 @@ export function BotRoom({ roomId }: { roomId: string }) {
               <Text>The current bot stops working; nothing already queued is lost.</Text>
             </FormDialog>
           </VStack>
+          {sessionId !== null && (
+            <PreviewPanel
+              key={sessionId}
+              sessionId={sessionId}
+              idle={state.room?.busy !== true}
+              {...(environmentId === undefined ? {} : { environmentId })}
+            />
+          )}
+          </HStack>
         </LayoutContent>
       }
     />
+    </SessionFilesContext.Provider>
+    </PanelConversationContext.Provider>
+    </PreviewPanelProvider>
   )
 }

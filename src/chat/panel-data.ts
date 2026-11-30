@@ -24,7 +24,7 @@ export interface PanelConversation {
   answer(actionId: string, a: ActionAnswer): Promise<void>
 }
 
-export const PanelConversationContext = createContext<PanelConversation>({
+export const EMPTY_PANEL: PanelConversation = {
   tasks: [],
   jobs: [],
   subagentViews: [],
@@ -33,6 +33,8 @@ export const PanelConversationContext = createContext<PanelConversation>({
   items: new Map(),
   actions: new Map(),
   answer: async () => {},
-})
+}
+
+export const PanelConversationContext = createContext<PanelConversation>(EMPTY_PANEL)
 
 export const usePanelConversation = () => useContext(PanelConversationContext)

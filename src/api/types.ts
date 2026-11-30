@@ -806,6 +806,8 @@ export interface BotProfile {
   presence: BotPresence
   /** `null` means every bot of this owner; otherwise an explicit allow-list. */
   contact_scope: string[] | null
+  /** Sandbox environment the bot works in; `null` runs on this server. */
+  environment_id?: string | null
   created_at: number
   updated_at: number
 }
@@ -832,6 +834,7 @@ export interface UpdateBotParams {
   color?: string
   presence?: BotPresence
   contact_scope?: string[] | null
+  environment_id?: string | null
 }
 
 export interface BotList {

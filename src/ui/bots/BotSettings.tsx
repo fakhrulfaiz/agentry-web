@@ -19,11 +19,12 @@ import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { avatarOf, type AgentAvatar as Avatar } from '@/agents/avatar'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { Bot, BotPresence } from '@/api/types'
+import type { Bot, BotPresence, SandboxEnvironment } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { AvatarPicker } from '@/ui/agents/AvatarPicker'
 import { BotRoutines } from '@/ui/bots/BotRoutines'
+import { canChatIn } from '@/ui/sandboxes/format'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
 const handleKey = (value: string) => value.trim().replace(/^@/, '').toLowerCase()
@@ -55,6 +56,15 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
   const [avatar, setAvatar] = useState<Avatar>(() => avatarOf(bot))
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [environmentId, setEnvironmentId] = useState(bot.environment_id ?? '')
+  const [sandboxes, setSandboxes] = useState<SandboxEnvironment[] | null>(null)
+  useEffect(() => {
+    if (!isOpen) return
+    // A failed list leaves "This server" and the saved choice; the other fields still save.
+    Promise.resolve()
+      .then(() => api.listSandboxEnvironments())
+      .then((list) => setSandboxes(list.data.filter((env) => env.provider === 'sandbox' && canChatIn(env))), () => setSandboxes(null))
+  }, [isOpen])
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -67,6 +77,7 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
     setPresenceTouched(false)
     setAvatar(avatarOf(bot))
     setAvatarOpen(false)
+    setEnvironmentId(bot.environment_id ?? '')
     setError(null)
   }, [bot, bots, isOpen])
 
@@ -98,6 +109,7 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
         // Live working/needs_you state is set by the turn engine; an untouched
         // selector must never write an "available" over it.
         ...(presenceTouched ? { presence } : {}),
+        ...(environmentId !== (bot.environment_id ?? '') ? { environment_id: environmentId === '' ? null : environmentId } : {}),
         icon: avatar.icon,
         color: avatar.color,
       })
@@ -181,6 +193,23 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
                         setPresenceTouched(true)
                       }}
                       options={[{ value: 'available', label: 'Available' }, { value: 'paused', label: 'Paused' }]}
+                    />
+                  </SettingRow>
+                </SettingList>
+                <SettingList label="Where it works">
+                  <SettingRow title="Runs on" description="Applies from the next message, in a new session.">
+                    <Selector
+                      label="Runs on"
+                      isLabelHidden
+                      value={environmentId}
+                      onChange={(value) => setEnvironmentId(value ?? '')}
+                      options={[
+                        { value: '', label: 'This server' },
+                        ...(sandboxes ?? []).map((env) => ({ value: env.id, label: env.name ?? env.id })),
+                        ...(environmentId !== '' && sandboxes !== null && !sandboxes.some((env) => env.id === environmentId)
+                          ? [{ value: environmentId, label: 'Removed sandbox' }]
+                          : []),
+                      ]}
                     />
                   </SettingRow>
                 </SettingList>

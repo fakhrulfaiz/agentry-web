@@ -183,7 +183,7 @@ describe('BotRoom', () => {
   it('follows the room bot’s saved session so a live turn can stream', async () => {
     render(<BotRoom roomId="room_team" />)
     await screen.findByText('I shipped the renderer.')
-    await waitFor(() => expect(apiMock.listSessions).toHaveBeenCalledWith({ metadata: { room_id: 'room_team', bot_id: 'bot_ada' }, limit: 1 }))
+    await waitFor(() => expect(apiMock.listSessions).toHaveBeenCalledWith({ metadata: { room_id: 'room_team', bot_id: 'bot_ada' }, limit: 20 }))
     await waitFor(() => expect(live.sessions).toContain('sess_room_ada'))
   })
 
@@ -318,5 +318,23 @@ describe('BotRoom', () => {
     await user.keyboard('ping{Enter}')
     await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping'))
     expect(roster.announce).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('BotRoom panels', () => {
+  it('keeps the workspace closed until asked, and unavailable before the first session', async () => {
+    const user = userEvent.setup()
+    render(<BotRoom roomId="room_team" />)
+    const open = await screen.findByRole('button', { name: 'Open workspace panel' })
+    await waitFor(() => expect(open).not.toHaveAttribute('aria-disabled', 'true'))
+    expect(screen.queryByTestId('preview-panel')).not.toBeInTheDocument()
+    await user.click(open)
+    expect(await screen.findByTestId('preview-panel')).toBeInTheDocument()
+    cleanup()
+    apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
+    render(<BotRoom roomId="room_team" />)
+    await screen.findByText('I shipped the renderer.')
+    await user.click(screen.getByRole('button', { name: 'Open workspace panel' }))
+    expect(screen.queryByTestId('preview-panel')).not.toBeInTheDocument()
   })
 })
