@@ -408,24 +408,27 @@ describe('Sidebar', () => {
     expect(await screen.findByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
   })
 
-  it('keeps a switch back to Chat in the collapsed Bot rail', async () => {
+  it('puts the collapse button before the Agentry wordmark and the mode switch after it', async () => {
     apiMock.listSessions.mockResolvedValue(page([]))
-    const user = userEvent.setup()
-    nav.pathname = '/bots'
     render(<Sidebar identity={IDENTITY} />)
-    await user.click(await screen.findByRole('button', { name: 'Collapse sidebar' }))
-    await user.click(await screen.findByRole('button', { name: 'Switch to Chat' }))
-    expect(nav.push).toHaveBeenCalledWith('/')
+    const collapse = await screen.findByRole('button', { name: 'Collapse sidebar' })
+    const wordmark = screen.getByRole('link', { name: 'Agentry' })
+    const modeSwitch = screen.getByRole('radiogroup', { name: 'Chat or Bot mode' })
+    before(collapse, wordmark)
+    before(wordmark, modeSwitch)
   })
 
-  it('keeps a switch to Bot in the collapsed Chat rail', async () => {
+  it.each([
+    ['/', 'Switch to Bot'],
+    ['/bots', 'Switch to Chat'],
+  ])('hides the mode switch in the collapsed %s rail', async (pathname, switchLabel) => {
     apiMock.listSessions.mockResolvedValue(page([]))
     const user = userEvent.setup()
-    nav.pathname = '/'
+    nav.pathname = pathname
     render(<Sidebar identity={IDENTITY} />)
     await user.click(await screen.findByRole('button', { name: 'Collapse sidebar' }))
-    await user.click(await screen.findByRole('button', { name: 'Switch to Bot' }))
-    expect(nav.push).toHaveBeenCalledWith('/bots')
+    expect(screen.queryByRole('radiogroup', { name: 'Chat or Bot mode' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: switchLabel })).not.toBeInTheDocument()
   })
 
   it('works when localStorage throws', async () => {

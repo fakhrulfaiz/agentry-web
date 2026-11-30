@@ -631,28 +631,22 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   return (
     <>
       <SideNav
-        // Open: the Agentry name with the toggle beside it. Collapsed: a compact mode switch
-        // and the toggle at the top, no logo — switching modes must not require expanding first.
+        // The collapse/expand control is always the first header control; the Chat/Bot
+        // switch lives at the trailing edge of the open header and is hidden when collapsed.
         collapsible={{ isCollapsed: collapsed, onCollapsedChange, hasButton: false }}
         header={
           collapsed ? (
             <HStack gap={1}>
-              <IconButton
-                label={isBots ? 'Switch to Chat' : 'Switch to Bot'}
-                tooltip={isBots ? 'Switch to Chat' : 'Switch to Bot'}
-                icon={<Icon icon={isBots ? ChatBubbleLeftIcon : UserGroupIcon} />}
-                variant="ghost"
-                onClick={() => router.push(isBots ? '/' : '/bots')}
-              />
               <IconButton label="Expand sidebar" tooltip="Expand sidebar" icon={<Icon icon={SidebarLeftIcon} />} variant="ghost" onClick={() => onCollapsedChange(false)} />
             </HStack>
           ) : (
-            <SideNavHeading
-              heading="Agentry"
-              headingHref="/"
-              icon={<Icon icon={AgentryMark} color="accent" />}
-              headerEndContent={
-                <HStack gap={1}>
+            <HStack gap={1} width="100%">
+              <IconButton label="Collapse sidebar" tooltip="Collapse sidebar" icon={<Icon icon={SidebarLeftIcon} size="sm" />} variant="ghost" size="sm" onClick={() => onCollapsedChange(true)} />
+              <SideNavHeading
+                heading="Agentry"
+                headingHref="/"
+                icon={<Icon icon={AgentryMark} color="accent" />}
+                headerEndContent={
                   <SegmentedControl
                     value={isBots ? 'bot' : 'chat'}
                     onChange={(value) => router.push(value === 'bot' ? '/bots' : '/')}
@@ -662,10 +656,9 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
                     <SegmentedControlItem value="chat" label="Chat" />
                     <SegmentedControlItem value="bot" label="Bot" />
                   </SegmentedControl>
-                  <IconButton label="Collapse sidebar" tooltip="Collapse sidebar" icon={<Icon icon={SidebarLeftIcon} size="sm" />} variant="ghost" size="sm" onClick={() => onCollapsedChange(true)} />
-                </HStack>
-              }
-            />
+                }
+              />
+            </HStack>
           )
         }
         topContent={
