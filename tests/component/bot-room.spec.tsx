@@ -225,18 +225,9 @@ describe('BotRoom', () => {
     expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
   })
 
-  it('shows the model of the saved session and a link to open it', async () => {
+  it('shows the model of the saved session and no doorway into Chat mode', async () => {
     render(<BotRoom roomId="room_team" />)
     expect(await screen.findByText('test-model')).toBeInTheDocument()
-    const open = screen.getByRole('button', { name: 'Open session' })
-    await userEvent.click(open)
-    expect(nav.push).toHaveBeenCalledWith('/c/sess_room_ada')
-  })
-
-  it('has no session link until a room session exists', async () => {
-    apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
-    render(<BotRoom roomId="room_team" />)
-    await screen.findByText('I shipped the renderer.')
     expect(screen.queryByRole('button', { name: 'Open session' })).not.toBeInTheDocument()
   })
 

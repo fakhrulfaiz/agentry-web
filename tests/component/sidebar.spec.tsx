@@ -864,16 +864,16 @@ describe('Bots mode', () => {
     expect(screen.queryByText('Workspace')).not.toBeInTheDocument()
   })
 
-  it('lists two-line bot rows with the current room selected and group rooms', async () => {
-    nav.pathname = '/bots/rooms/room_dm_ada'
+  it('lists two-line bot rows, each opening that bot’s chat, and no group rooms', async () => {
+    nav.pathname = '/bots/bot_ada'
     withRoster([teamRoom, dmRoom])
     render(<Sidebar identity={IDENTITY} />)
     const contacts = await screen.findByRole('list', { name: 'Bots' })
     const ada = within(contacts).getByRole('link', { name: /Ada/ })
     expect(within(contacts).getByText('@ada')).toBeInTheDocument()
+    expect(ada).toHaveAttribute('href', '/bots/bot_ada')
     expect(ada).toHaveAttribute('aria-current')
-    const rooms = screen.getByRole('list', { name: 'Rooms' })
-    expect(within(rooms).getByRole('link', { name: /Team/ })).toHaveAttribute('href', '/bots/rooms/room_team')
+    expect(screen.queryByRole('list', { name: 'Rooms' })).not.toBeInTheDocument()
   })
 
   it('filters the contact list as the owner types', async () => {
@@ -888,17 +888,15 @@ describe('Bots mode', () => {
     expect(within(contacts).getByText('Bob')).toBeInTheDocument()
   })
 
-  it('creates one private room even when a contact row is clicked twice', async () => {
+  it('opens a bot’s chat page from its row without creating anything itself', async () => {
     nav.pathname = '/bots'
     withRoster()
-    apiMock.createRoom.mockResolvedValue(dmRoom)
     render(<Sidebar identity={IDENTITY} />)
     const user = userEvent.setup()
     const contacts = await screen.findByRole('list', { name: 'Bots' })
-    await user.dblClick(within(contacts).getByRole('link', { name: /Ada/ }))
-    expect(apiMock.createRoom).toHaveBeenCalledTimes(1)
-    expect(apiMock.createRoom).toHaveBeenCalledWith({ kind: 'dm', member_bot_ids: ['bot_ada'] })
-    expect(nav.push).toHaveBeenCalledWith('/bots/rooms/room_dm_ada')
+    await user.click(within(contacts).getByRole('link', { name: /Ada/ }))
+    expect(nav.push).toHaveBeenCalledWith('/bots/bot_ada')
+    expect(apiMock.createRoom).not.toHaveBeenCalled()
   })
 
   it('hides the floating Ask Agentry launcher and shortcut in the Bots area', () => {

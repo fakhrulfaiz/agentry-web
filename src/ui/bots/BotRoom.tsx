@@ -148,7 +148,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
       } else setSessionId(null)
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
-      dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not load this room.' })
+      dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not load this chat.' })
     }
   }, [roomId, linkedSession])
   useEffect(() => {
@@ -248,7 +248,6 @@ export function BotRoom({ roomId }: { roomId: string }) {
             targets={targets}
             status={status}
             queuedCount={queuedCount}
-            sessionId={sessionId}
             model={model}
             onHandoff={(botId) => { void handoff(botId) }}
             onStop={() => setConfirmStop(true)}

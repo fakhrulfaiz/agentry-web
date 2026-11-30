@@ -1,10 +1,6 @@
-import { requirePageSession } from '@/server/require-auth'
-import { BotRoom } from '@/ui/bots/BotRoom'
+import { redirect } from 'next/navigation'
 
-export const dynamic = 'force-dynamic'
-
-export default async function BotRoomRoute({ params }: { params: Promise<{ id: string }> }) {
-  await requirePageSession()
-  const { id } = await params
-  return <BotRoom roomId={id} />
+/** Group rooms are retired from the web app; each bot's chat lives at `/bots/{botId}`. */
+export default function RetiredRoomRoute() {
+  redirect('/bots')
 }

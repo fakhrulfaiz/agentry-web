@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-30: Group chat is retired from the web app. Each bot has its own chat at `/bots/{botId}`; the Rooms lists, the group-room evolution step and old `/bots/rooms/…` addresses are gone (those redirect to the Bot overview), and the header no longer opens a bot's session in Chat mode. Bot conversations no longer appear among normal chats (needs the API change of the same date).
 - 2026-11-30: Bot pages layout: the message box docks at the bottom, the room title and header are compact and aligned with the messages, the selected contact is a quiet grey row, room rows line up with bot rows, settings name each field once, and the Bot overview has top spacing.
 - 2026-11-30: Bots mode now has a messenger-style sidebar: searchable bot contacts and rooms with quiet activity times, a New menu, and a Needs you inbox that disappears when empty. A room uses a compact header with its title, live status, model and handoff/stop actions; 1:1 transcripts drop per-line avatars and names, long gaps get time dividers, an empty private room shows its bot's greeting, and the composer is compact and names the bot in a private room.
 - 2026-11-30: The bot launcher and sidebar share one roster load, and creating a room or answering an approval refreshes every open roster view. A new 1:1 room and a cleared **Needs you** state now appear without a reload.

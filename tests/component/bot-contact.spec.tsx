@@ -120,13 +120,13 @@ describe('bot contact card', () => {
     expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ handle: 'ada-new' }))
   })
 
-  it('organises settings into identity, in-rooms and routines sections', async () => {
+  it('organises settings into identity, behaviour and routines sections', async () => {
     const user = userEvent.setup()
     renderCard()
     await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
     const drawer = await screen.findByRole('dialog')
     expect(within(drawer).getByRole('group', { name: 'Identity' })).toBeInTheDocument()
-    expect(within(drawer).getByRole('group', { name: 'In rooms' })).toBeInTheDocument()
+    expect(within(drawer).getByRole('group', { name: 'Behaviour' })).toBeInTheDocument()
     expect(within(drawer).getByRole('group', { name: 'Routines' })).toBeInTheDocument()
   })
 

@@ -125,7 +125,7 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
         header={
           <DrawerHeader
             title={`${bot.name} settings`}
-            subtitle="How this bot appears in rooms and who it may address."
+            subtitle="How this bot appears and who it may address."
             onOpenChange={(open) => { if (!open) close() }}
           />
         }
@@ -135,7 +135,7 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
               <VStack gap={3}>
                 {error !== null && <Banner status="error" title={error} />}
                 <SettingList label="Identity">
-                  <SettingRow title="Icon" description="This bot’s tile in contacts and rooms.">
+                  <SettingRow title="Icon" description="This bot’s tile in your contacts.">
                     <Popover
                       isOpen={avatarOpen}
                       onOpenChange={setAvatarOpen}
@@ -164,14 +164,14 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
                     <TextInput label="Greeting" isLabelHidden value={greeting} onChange={setGreeting} />
                   </SettingRow>
                 </SettingList>
-                <SettingList label="In rooms">
-                  <SettingRow title="Social prompt" description="Extra room guidance, kept separate from the copied prompt.">
+                <SettingList label="Behaviour">
+                  <SettingRow title="Social prompt" description="How it speaks, kept separate from the copied prompt.">
                     <TextArea label="Social prompt" isLabelHidden value={social} onChange={setSocial} rows={3} maxLength={2000} />
                   </SettingRow>
                   <SettingRow title="Contact scope" description="Comma-separated handles this bot may address; blank means every bot of yours.">
                     <TextInput label="Contact scope" isLabelHidden value={scope} onChange={setScope} status={scopeError ? { type: 'error', message: scopeError } : undefined} />
                   </SettingRow>
-                  <SettingRow title="Presence" description="Working and needs you are set by the room, not here.">
+                  <SettingRow title="Presence" description="Working and needs you are set while it runs, not here.">
                     <Selector
                       label="Presence"
                       isLabelHidden

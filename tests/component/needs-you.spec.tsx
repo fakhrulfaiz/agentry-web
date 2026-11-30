@@ -23,10 +23,10 @@ vi.mock('next/navigation', () => ({
 }))
 
 const { NeedsYouPanel } = await import('@/ui/bots/NeedsYouPanel')
-const { BotsPage } = await import('@/ui/bots/BotsPage')
+const { BOT_ROSTER_CHANGED } = await import('@/ui/bots/bot-roster-events')
 
 const room: Room = {
-  id: 'room_team', object: 'room', kind: 'group', name: 'Team',
+  id: 'room_team', object: 'room', kind: 'dm', name: 'Team',
   responder_mode: 'mentions', lead_bot_id: 'bot_ada', member_bot_ids: ['bot_ada', 'bot_bob'],
   active_bot_id: 'bot_ada', busy: true, created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
 }
@@ -72,26 +72,28 @@ describe('Needs-you panel', () => {
     const user = userEvent.setup()
     render(<NeedsYouPanel />)
     const row = await screen.findByText(/Allow git push\?/)
-    expect((await screen.findAllByRole('link', { name: /Team/ })).map((link) => link.getAttribute('href'))).toContain('/bots/rooms/room_team?session=sess_1')
+    expect((await screen.findAllByRole('link', { name: /Team/ })).map((link) => link.getAttribute('href'))).toContain('/bots/bot_ada?session=sess_1')
     await user.click(within(row.closest('li') ?? row.parentElement!).getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(apiMock.answerAction).toHaveBeenCalledWith('sess_1', 'a1', { decision: 'approve' }))
   })
 
-  it('clears the shared roster status when a card is answered', async () => {
+  it('tells the shared roster to reload when a card is answered', async () => {
     const user = userEvent.setup()
-    render(<><NeedsYouPanel /><BotsPage /></>)
+    const changed = vi.fn()
+    window.addEventListener(BOT_ROSTER_CHANGED, changed)
+    render(<NeedsYouPanel />)
     const row = await screen.findByText(/Allow git push\?/)
-    apiMock.getSession.mockResolvedValue({ id: 'sess_1', status: 'idle', required_actions: [] })
     await user.click(within(row.closest('li') ?? row.parentElement!).getByRole('button', { name: 'Approve' }))
-    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Rooms' })).getByRole('listitem')).not.toHaveTextContent('needs you'))
+    await waitFor(() => expect(changed).toHaveBeenCalled())
+    window.removeEventListener(BOT_ROSTER_CHANGED, changed)
   })
 
   it('keeps each approval’s owning session in its room link', async () => {
     render(<NeedsYouPanel />)
     expect(await screen.findByText(/Allow deploy\?/)).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /Team/ }).map((link) => link.getAttribute('href')).sort()).toEqual([
-      '/bots/rooms/room_team?session=sess_1',
-      '/bots/rooms/room_team?session=sess_bob',
+      '/bots/bot_ada?session=sess_1',
+      '/bots/bot_ada?session=sess_bob',
     ])
   })
 
@@ -102,9 +104,4 @@ describe('Needs-you panel', () => {
     expect(screen.queryByText('Allow git push?')).not.toBeInTheDocument()
   })
 
-  it('labels room rows with their status', async () => {
-    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [approval, queued] })
-    render(<BotsPage />)
-    expect(await screen.findByText(/needs you · queued/)).toBeInTheDocument()
-  })
 })

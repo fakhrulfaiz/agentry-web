@@ -21,18 +21,17 @@ const MAKER_AGENT_ID = 'maker'
 
 /** Every step is optional; the copy itself is the basis and is not a choice. */
 const STEPS = [
-  { id: 'social', label: 'Social persona', description: 'Write how it speaks in rooms. Stored as profile text, never in its prompt.' },
+  { id: 'social', label: 'Social persona', description: 'Write how it speaks. Stored as profile text, never in its prompt.' },
   { id: 'memory', label: 'Seed memory', description: 'Copy approved notes from the source agent into the bot’s own memory.' },
-  { id: 'room', label: 'Create a room with this bot', description: 'Open a private room and send its greeting.' },
-  { id: 'add', label: 'Add to an existing room', description: 'Join a group room you already have.' },
-  { id: 'schedule', label: 'Proactive schedule', description: 'Post a recurring result into one of its rooms.' },
+  { id: 'room', label: 'Start a chat with this bot', description: 'Open its own chat and send its greeting.' },
+  { id: 'schedule', label: 'Proactive schedule', description: 'Post a recurring result into its chat.' },
 ] as const
 
 type StepId = (typeof STEPS)[number]['id']
 
 export function EvolutionDialog({ agent, isOpen, onClose }: { agent: OAIAgent | null; isOpen: boolean; onClose(): void }) {
   const router = useRouter()
-  const [chosen, setChosen] = useState<Record<StepId, boolean>>({ social: false, memory: false, room: false, add: false, schedule: false })
+  const [chosen, setChosen] = useState<Record<StepId, boolean>>({ social: false, memory: false, room: false, schedule: false })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

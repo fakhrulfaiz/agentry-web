@@ -18,9 +18,10 @@ import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, OAIRequiredAction, Room } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { announceBotRosterChanged } from './bot-roster-events'
+import { chatHref } from './room-navigation'
 import { approvalsIn, roomTitle, type RoomApproval } from './room-status'
 
-export type Need = RoomApproval & { roomId: string; roomName: string; botName: string }
+export type Need = RoomApproval & { roomId: string; roomName: string; botName: string; href: string }
 
 export interface NeedsSnapshot {
   rooms: Room[]
@@ -34,7 +35,9 @@ export interface NeedsSnapshot {
 
 /** Reads unanswered cards from the owning sessions; a stored approval line alone is not proof it is still pending. */
 export async function collectNeeds(): Promise<NeedsSnapshot> {
-  const [rooms, bots] = await Promise.all([api.listRooms(), api.listBots()])
+  const [allRooms, bots] = await Promise.all([api.listRooms(), api.listBots()])
+  // Only one-bot chats are shown; group rooms are retired from the web app.
+  const rooms = { data: allRooms.data.filter((room) => room.kind === 'dm') }
   const needs: Need[] = []
   const queued = new Map<string, number>()
   const lastAt = new Map<string, string>()
@@ -53,7 +56,7 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
       const line = messages.find((candidate) => candidate.session_id === approval.sessionId && candidate.author.kind === 'bot')
       const botId = line !== undefined && 'bot_id' in line.author ? line.author.bot_id : undefined
       const bot = bots.data.find((candidate) => candidate.id === botId)
-      needs.push({ ...approval, roomId: room.id, roomName: roomTitle(room, bots.data), botName: bot?.name ?? 'A bot' })
+      needs.push({ ...approval, roomId: room.id, roomName: roomTitle(room, bots.data), botName: bot?.name ?? 'A bot', href: chatHref(room.member_bot_ids[0] ?? '', approval.sessionId) })
     }
   }
   return {
@@ -112,7 +115,7 @@ export function NeedsYouPanel({ hideWhenEmpty = false }: { hideWhenEmpty?: boole
             <Item
               key={need.actionId}
               as="li"
-              label={<Link href={`/bots/rooms/${encodeURIComponent(need.roomId)}?session=${encodeURIComponent(need.sessionId)}`}>{need.roomName}</Link>}
+              label={<Link href={need.href}>{need.roomName}</Link>}
               description={`${need.botName}: ${need.prompt}`}
               endContent={
                 <VStack gap={1}>

@@ -33,7 +33,7 @@ export function roomTitle(room: Room, bots: readonly Bot[]): string {
   if (room.name) return room.name
   if (room.kind === 'dm') {
     const member = bots.find((bot) => bot.id === room.member_bot_ids[0])
-    return member !== undefined ? `With ${member.name}` : 'Private room'
+    return member?.name ?? 'Chat'
   }
   return 'Group room'
 }

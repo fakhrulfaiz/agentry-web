@@ -616,6 +616,10 @@ function list<T extends { id: string }>(rows: T[], url: URL): { object: 'list'; 
   // Sessions filter before paging, as Agentry does: an empty `project_id` means Unfiled.
   const projectId = url.searchParams.get('project_id')
   const metadata = [...url.searchParams.entries()].filter(([key]) => key.startsWith('metadata[') && key.endsWith(']'))
+  // As Agentry does: room sessions are listed only when asked for by room or bot.
+  if (url.pathname.endsWith('/agents/sessions') && !url.searchParams.has('metadata[room_id]') && !url.searchParams.has('metadata[bot_id]')) {
+    rows = rows.filter((row) => (row as T & { metadata?: Record<string, string> }).metadata?.room_id === undefined)
+  }
   if (projectId !== null || metadata.length > 0) {
     rows = rows.filter((row) => {
       const r = row as T & { project_id?: string | null; metadata?: Record<string, string> }
@@ -771,17 +775,16 @@ function createSession(body: Record<string, unknown>): MockSession {
   sessions.set(id, s)
   emit(s, { type: 'agent.session.created', session: resource(s, false) })
   const text = inputText(body.input)
-  // The maker's evolution prompt carries the ticked steps; mirror the room-creation step in the mock.
-  if (maker && text.includes('create a room with this bot')) {
+  // The maker's evolution prompt carries the ticked steps; mirror the start-a-chat step in the mock.
+  if (maker && text.includes('start a chat with this bot')) {
     const evolved = [...bots.values()].at(-1)
-    const companion = [...bots.values()].find((bot) => bot.id === 'bot_bob' && bot.id !== evolved?.id)
     if (evolved !== undefined) {
       const roomId = `room_mock${++roomCounter}`
       const room: Room = {
-        id: roomId, object: 'room', kind: 'group',
-        name: `${evolved.name ?? 'New bot'}'s room`, responder_mode: 'mentions',
+        id: roomId, object: 'room', kind: 'dm',
+        name: null, responder_mode: 'mentions',
         lead_bot_id: null,
-        member_bot_ids: companion === undefined ? [evolved.id] : [evolved.id, companion.id],
+        member_bot_ids: [evolved.id],
         active_bot_id: null, busy: false, created_at: isoNow(), updated_at: isoNow(),
       }
       rooms.set(roomId, room)
@@ -1012,7 +1015,9 @@ async function routeRooms(req: IncomingMessage, res: ServerResponse, method: str
       return handle !== undefined && text.includes(`@${handle}`)
     })
     // After a handoff the active bot answers plain lines; otherwise a group stays mentions-only.
-    const fallback = room.active_bot_id !== null && room.member_bot_ids.includes(room.active_bot_id)
+    const fallback = room.kind === 'dm'
+      ? room.member_bot_ids[0] ?? null
+      : room.active_bot_id !== null && room.member_bot_ids.includes(room.active_bot_id)
       ? room.active_bot_id
       : room.responder_mode === 'lead' ? room.lead_bot_id : null
     const responders = text.includes('@everyone')
