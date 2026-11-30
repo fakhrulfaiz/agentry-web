@@ -32,6 +32,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
 import type { OAIAgentSession, OAIProject } from '@/api/types'
 import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
+import { BotIcon } from '@/ui/icons/BotIcon'
 import { BotSidebarRoster } from '@/ui/bots/BotSidebarRoster'
 import { sessionTitle } from './group'
 import { askAgentryStore } from './ask-agentry-store'
@@ -589,8 +590,8 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
                     label="Chat or Bot mode"
                     size="sm"
                   >
-                    <SegmentedControlItem value="chat" label="Chat" />
-                    <SegmentedControlItem value="bot" label="Bot" />
+                    <SegmentedControlItem value="chat" label="Chat" isLabelHidden icon={<Icon icon={ChatBubbleLeftIcon} size="sm" />} />
+                    <SegmentedControlItem value="bot" label="Bot" isLabelHidden icon={<Icon icon={BotIcon} size="sm" />} />
                   </SegmentedControl>
                 }
               />
