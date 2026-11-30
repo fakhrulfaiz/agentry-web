@@ -9,7 +9,6 @@
  * is remembered in `localStorage`; below 768px AppShell moves the whole sidebar
  * into a drawer.
  */
-import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Divider } from '@astryxdesign/core/Divider'
 import { DropdownMenu, DropdownMenuDivider, DropdownMenuGroup, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu'
@@ -31,16 +30,9 @@ import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
-import type { Bot, OAIAgentSession, OAIProject } from '@/api/types'
-import { avatarOf } from '@/agents/avatar'
-import { AgentAvatar } from '@/ui/agents/AgentAvatar'
+import type { OAIAgentSession, OAIProject } from '@/api/types'
 import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
-import { goToLogin } from '@/chat/use-conversation'
-import { NeedsYouPanel } from '@/ui/bots/NeedsYouPanel'
-import { announceBotRosterChanged } from '@/ui/bots/bot-roster-events'
-import { openPrivateRoom } from '@/ui/bots/room-navigation'
-import { botStatusLabel, roomTitle } from '@/ui/bots/room-status'
-import { useBotRoster } from '@/ui/bots/use-bot-roster'
+import { BotSidebarRoster } from '@/ui/bots/BotSidebarRoster'
 import { sessionTitle } from './group'
 import { askAgentryStore } from './ask-agentry-store'
 import { ArchivedProjectsDialog, DeleteProjectDialog, MoveProjectDialog, ProjectDialog, useSessionMove } from './project-actions'
@@ -146,64 +138,6 @@ function errorText(error: unknown): string {
 function sessionIdFrom(pathname: string | null): string | null {
   const match = /^\/c\/([^/]+)/.exec(pathname ?? '')
   return match ? decodeURIComponent(match[1]) : null
-}
-
-/**
- * Bot-mode roster. It is its own component so the roster API calls only happen
- * while Bot mode is mounted — Chat mode keeps exactly the requests it had.
- */
-function BotRosterRows({ pathname }: { pathname: string | null }) {
-  const router = useRouter()
-  const { bots, rooms, statusByRoomId, error, refresh } = useBotRoster()
-  const [actionError, setActionError] = useState<string | null>(null)
-
-  const open = (bot: Bot) => {
-    void (async () => {
-      try {
-        const id = await openPrivateRoom(bot, rooms)
-        announceBotRosterChanged()
-        router.push(`/bots/rooms/${encodeURIComponent(id)}`)
-      } catch (err) {
-        if (isSignedOut(err)) return goToLogin()
-        setActionError(err instanceof ApiError ? err.message : `Could not open a room with ${bot.name}.`)
-        void refresh()
-      }
-    })()
-  }
-
-  const shownError = actionError ?? error
-  return (
-    <>
-      {shownError !== null && <Banner status="error" title={shownError} />}
-      <SideNavSection title="Bots">
-        {bots.map((bot) => (
-          <SideNavItem
-            key={bot.id}
-            label={bot.name}
-            aria-label={`${bot.name}, ${botStatusLabel(bot.presence)}`}
-            href="/bots"
-            size="sm"
-            icon={<AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} />}
-            endContent={<Text type="supporting" color="secondary" aria-hidden="true">@{bot.handle}</Text>}
-            onClick={(e) => { e.preventDefault(); open(bot) }}
-          />
-        ))}
-      </SideNavSection>
-      <SideNavSection title="Rooms">
-        {rooms.map((room) => (
-          <SideNavItem
-            key={room.id}
-            label={roomTitle(room, bots)}
-            aria-label={roomTitle(room, bots)}
-            href={`/bots/rooms/${encodeURIComponent(room.id)}`}
-            size="sm"
-            isSelected={pathname === `/bots/rooms/${room.id}`}
-            endContent={<Text type="supporting" color="secondary" aria-hidden="true">{statusByRoomId[room.id] ?? 'available'}</Text>}
-          />
-        ))}
-      </SideNavSection>
-    </>
-  )
 }
 
 export function Sidebar({ identity }: { identity: ShellIdentity }) {
@@ -664,11 +598,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           )
         }
         topContent={
-          isBots ? (
-            <VStack gap={2}>
-              <SideNavItem label="Bot" icon={UserGroupIcon} href="/bots" isSelected={pathname === '/bots'} size="sm" />
-            </VStack>
-          ) : (
+          isBots ? undefined : (
             <VStack gap={2}>
               <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
               <SideNavItem
@@ -710,17 +640,20 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           )
         }
         footer={
-          <UserMenu identity={identity} />
+          isBots ? (
+            <VStack gap={1}>
+              <SideNavItem label="Scheduled" icon={ClockIcon} href="/scheduled" size="sm" isSelected={pathname.startsWith('/scheduled')} />
+              <SideNavItem label="Plugins" icon={PuzzlePieceIcon} href="/plugins" size="sm" isSelected={pathname.startsWith('/plugins')} />
+              <UserMenu identity={identity} />
+            </VStack>
+          ) : (
+            <UserMenu identity={identity} />
+          )
         }
       >
         {isBots ? (
-          // Bot mode has no chat workspace: the roster is the whole body, needs-you below it.
-          <VStack gap={2} paddingBlockStart={2}>
-            <Divider />
-            <BotRosterRows pathname={pathname} />
-            <Divider />
-            <NeedsYouPanel />
-          </VStack>
+          // Bot mode has no chat workspace: the messenger roster is the whole body.
+          <BotSidebarRoster pathname={pathname} isCollapsed={collapsed} />
         ) : collapsed ? (
           // Collapsed: the chat lists do not fit an icon rail; keep the two Workspace actions as icons.
           <VStack gap={2} paddingBlockStart={2}>

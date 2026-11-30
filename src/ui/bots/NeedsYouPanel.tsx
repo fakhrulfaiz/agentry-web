@@ -65,7 +65,7 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
   }
 }
 
-export function NeedsYouPanel() {
+export function NeedsYouPanel({ hideWhenEmpty = false }: { hideWhenEmpty?: boolean }) {
   const [needs, setNeeds] = useState<Need[]>([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -97,6 +97,8 @@ export function NeedsYouPanel() {
     }
   }
 
+  // In the messenger sidebar an empty inbox is no section at all, spinner included.
+  if (hideWhenEmpty && error === null && (!loaded || needs.length === 0)) return null
   if (!loaded) return <Spinner size="sm" label="Checking your bots…" aria-label="Checking your bots" />
   return (
     <VStack gap={1}>

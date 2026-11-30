@@ -36,6 +36,7 @@ const apiMock = vi.hoisted(() => ({
   listRooms: vi.fn(),
   listRoomMessages: vi.fn(),
   getSession: vi.fn(),
+  listSchedules: vi.fn(),
   createRoom: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => {
@@ -142,6 +143,7 @@ beforeEach(() => {
   apiMock.listRooms.mockResolvedValue({ object: 'list', data: [] })
   apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [] })
   apiMock.getSession.mockResolvedValue({ id: 'sess_1', status: 'idle', required_actions: [] })
+  apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [] })
   apiMock.createRoom.mockResolvedValue({ id: 'room_new' })
   // @ts-expect-error jsdom has no matchMedia by default; astryx then assumes desktop.
   delete window.matchMedia
@@ -834,9 +836,12 @@ describe('Bots mode', () => {
     lead_bot_id: 'bot_ada', member_bot_ids: ['bot_ada', 'bot_bob'], active_bot_id: 'bot_ada', busy: false,
     created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
   }
-  const withRoster = () => {
+  const dmRoom: Room = {
+    ...teamRoom, id: 'room_dm_ada', kind: 'dm', name: null, member_bot_ids: ['bot_ada'],
+  }
+  const withRoster = (rooms: Room[] = [teamRoom]) => {
     apiMock.listBots.mockResolvedValue({ object: 'list', data: botContacts })
-    apiMock.listRooms.mockResolvedValue({ object: 'list', data: [teamRoom] })
+    apiMock.listRooms.mockResolvedValue({ object: 'list', data: rooms })
   }
 
   it('offers a Chat/Bot switch in the sidebar and navigates when Bot is chosen', async () => {
@@ -849,41 +854,51 @@ describe('Bots mode', () => {
     expect(nav.push).toHaveBeenCalledWith('/bots')
   })
 
-  it('shows the Bot nav and hides the chat workspace on a /bots path', async () => {
+  it('shows messenger search and the Bot footer links on a /bots path', async () => {
     nav.pathname = '/bots'
     render(<Sidebar identity={IDENTITY} />)
-    expect(await screen.findByRole('link', { name: 'Bot' })).toHaveAttribute('href', '/bots')
+    expect(await screen.findByRole('textbox', { name: 'Search bots' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Scheduled' })).toHaveAttribute('href', '/scheduled')
+    expect(screen.getByRole('link', { name: 'Plugins' })).toHaveAttribute('href', '/plugins')
+    expect(screen.queryByRole('link', { name: 'Bot' })).not.toBeInTheDocument()
     expect(screen.queryByText('Workspace')).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Plan the launch' })).not.toBeInTheDocument()
   })
 
-  it('lists bot contacts and rooms as avatar-led rows with the current room selected', async () => {
-    nav.pathname = '/bots/rooms/room_team'
-    withRoster()
+  it('lists two-line bot rows with the current room selected and group rooms', async () => {
+    nav.pathname = '/bots/rooms/room_dm_ada'
+    withRoster([teamRoom, dmRoom])
     render(<Sidebar identity={IDENTITY} />)
-    const contacts = await screen.findByRole('group', { name: 'Bots' })
-    expect(within(contacts).getByRole('link', { name: /Ada/ })).toBeInTheDocument()
-    const rooms = screen.getByRole('group', { name: 'Rooms' })
-    const team = within(rooms).getByRole('link', { name: 'Team' })
-    expect(team).toHaveAttribute('href', '/bots/rooms/room_team')
-    expect(team).toHaveAttribute('aria-current', 'page')
+    const contacts = await screen.findByRole('list', { name: 'Bots' })
+    const ada = within(contacts).getByRole('link', { name: /Ada/ })
+    expect(within(contacts).getByText('@ada')).toBeInTheDocument()
+    expect(ada).toHaveAttribute('aria-current')
+    const rooms = screen.getByRole('list', { name: 'Rooms' })
+    expect(within(rooms).getByRole('link', { name: /Team/ })).toHaveAttribute('href', '/bots/rooms/room_team')
   })
 
-  it('opens a private room from a contact row, creating it when needed', async () => {
+  it('filters the contact list as the owner types', async () => {
     nav.pathname = '/bots'
     withRoster()
-    const dm = { ...teamRoom, id: 'room_dm_ada', kind: 'dm' as const, name: null, member_bot_ids: ['bot_ada'] }
-    apiMock.createRoom.mockResolvedValue(dm)
-    apiMock.listRooms
-      .mockResolvedValueOnce({ object: 'list', data: [teamRoom] })
-      .mockResolvedValue({ object: 'list', data: [teamRoom, dm] })
     render(<Sidebar identity={IDENTITY} />)
     const user = userEvent.setup()
-    const contacts = await screen.findByRole('group', { name: 'Bots' })
-    await user.click(within(contacts).getByRole('link', { name: /Ada/ }))
+    const search = await screen.findByRole('textbox', { name: 'Search bots' })
+    await user.type(search, 'bo')
+    const contacts = screen.getByRole('list', { name: 'Bots' })
+    expect(within(contacts).queryByText('Ada')).not.toBeInTheDocument()
+    expect(within(contacts).getByText('Bob')).toBeInTheDocument()
+  })
+
+  it('creates one private room even when a contact row is clicked twice', async () => {
+    nav.pathname = '/bots'
+    withRoster()
+    apiMock.createRoom.mockResolvedValue(dmRoom)
+    render(<Sidebar identity={IDENTITY} />)
+    const user = userEvent.setup()
+    const contacts = await screen.findByRole('list', { name: 'Bots' })
+    await user.dblClick(within(contacts).getByRole('link', { name: /Ada/ }))
+    expect(apiMock.createRoom).toHaveBeenCalledTimes(1)
     expect(apiMock.createRoom).toHaveBeenCalledWith({ kind: 'dm', member_bot_ids: ['bot_ada'] })
     expect(nav.push).toHaveBeenCalledWith('/bots/rooms/room_dm_ada')
-    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Rooms' })).getByRole('link', { name: 'With Ada' })).toBeInTheDocument())
   })
 
   it('hides the floating Ask Agentry launcher and shortcut in the Bots area', () => {
