@@ -158,14 +158,14 @@ const isoNow = () => new Date().toISOString()
 function fixtureBot(id: string, source: string, name: string, handle: string, greeting: string | null): BotProfile {
   const at = now() - 3600
   return {
-    id, bot_id: id, object: 'bot', owner_id: 'mock', source_agent_id: source, name, description: null,
+    id, bot_id: id, object: 'bot', source_agent_id: source, name, description: null,
     handle, greeting, social_prompt: null, icon: 'sparkles', color: 'blue', presence: 'available', contact_scope: null, created_at: at, updated_at: at,
   }
 }
 bots.set('bot_ada', fixtureBot('bot_ada', 'agent_writer', 'Ada', 'ada', 'Hi, I’m Ada.'))
 bots.set('bot_bob', fixtureBot('bot_bob', 'agent_helper', 'Bob', 'bob', null))
 const fixtureRoom: Room = {
-  id: 'room_team', object: 'room', owner_id: 'mock', kind: 'group', name: 'Team',
+  id: 'room_team', object: 'room', kind: 'group', name: 'Team',
   responder_mode: 'mentions', lead_bot_id: null, member_bot_ids: ['bot_ada', 'bot_bob'],
   active_bot_id: null, busy: false, created_at: isoNow(), updated_at: isoNow(),
 }
@@ -777,7 +777,7 @@ function createSession(body: Record<string, unknown>): MockSession {
     if (evolved !== undefined) {
       const roomId = `room_mock${++roomCounter}`
       const room: Room = {
-        id: roomId, object: 'room', owner_id: 'mock', kind: 'group',
+        id: roomId, object: 'room', kind: 'group',
         name: `${evolved.name ?? 'New bot'}'s room`, responder_mode: 'mentions',
         lead_bot_id: null,
         member_bot_ids: companion === undefined ? [evolved.id] : [evolved.id, companion.id],
@@ -919,7 +919,7 @@ async function routeBots(req: IncomingMessage, res: ServerResponse, method: stri
     const id = `bot_mock${++botCounter}`
     const at = now()
     const bot: BotProfile = {
-      id, bot_id: id, object: 'bot', owner_id: 'mock', source_agent_id: source,
+      id, bot_id: id, object: 'bot', source_agent_id: source,
       name: typeof body.name === 'string' && body.name ? body.name : (sourceAgent.name ?? source),
       description: null,
       handle: typeof body.handle === 'string' && body.handle
@@ -975,7 +975,7 @@ async function routeRooms(req: IncomingMessage, res: ServerResponse, method: str
     const id = `room_mock${++roomCounter}`
     const at = isoNow()
     const room: Room = {
-      id, object: 'room', owner_id: 'mock', kind: body.kind === 'dm' ? 'dm' : 'group',
+      id, object: 'room', kind: body.kind === 'dm' ? 'dm' : 'group',
       name: typeof body.name === 'string' ? body.name : null,
       responder_mode: body.responder_mode === 'lead' || body.responder_mode === 'everyone' ? body.responder_mode : 'mentions',
       lead_bot_id: typeof body.lead_bot_id === 'string' ? body.lead_bot_id : null,

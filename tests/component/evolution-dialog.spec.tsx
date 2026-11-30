@@ -33,7 +33,7 @@ vi.mock('next/navigation', () => ({
 const { AgentsPage } = await import('@/ui/agents/AgentsPage')
 
 const BOT: Bot = {
-  id: 'bot_ada', bot_id: 'bot_ada', object: 'bot', owner_id: 'owner', source_agent_id: 'agent_ada',
+  id: 'bot_ada', bot_id: 'bot_ada', object: 'bot', source_agent_id: 'agent_ada',
   name: 'Ada', description: 'Keeps your inbox tidy', handle: 'ada', greeting: null, social_prompt: null,
   presence: 'available', contact_scope: null, created_at: 1, updated_at: 2,
 }

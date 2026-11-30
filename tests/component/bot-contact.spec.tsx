@@ -20,7 +20,7 @@ const { BotContactCard } = await import('@/ui/bots/BotContactCard')
 
 function bot(id: string, name: string, handle: string): Bot {
   return {
-    id, bot_id: id, object: 'bot', owner_id: 'owner', source_agent_id: `agent_${id}`,
+    id, bot_id: id, object: 'bot', source_agent_id: `agent_${id}`,
     name, description: `${name} helps with the team`, handle, greeting: `Hi from ${name}`,
     social_prompt: 'Be brief', icon: 'sparkles', color: 'blue', presence: 'available', contact_scope: null, created_at: 1, updated_at: 2,
   }
@@ -68,6 +68,30 @@ describe('bot contact card', () => {
     expect(apiMock.updateBot).not.toHaveBeenCalled()
   })
 
+  it('does not overwrite a live presence when saving other settings', async () => {
+    const user = userEvent.setup()
+    const working: Bot = { ...BOTS[0]!, presence: 'working' }
+    render(<BotContactCard bot={working} bots={BOTS} onTalk={vi.fn((_bot: Bot) => undefined)} onChanged={onChanged} />)
+    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.clear(within(dialog).getByLabelText('Greeting'))
+    await user.type(within(dialog).getByLabelText('Greeting'), 'Still here')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledTimes(1))
+    expect(apiMock.updateBot.mock.calls[0]?.[1]).not.toHaveProperty('presence')
+  })
+
+  it('sends presence when the owner explicitly changes it', async () => {
+    const user = userEvent.setup()
+    renderCard()
+    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('combobox', { name: 'Presence' }))
+    await user.click(await screen.findByRole('option', { name: 'Paused' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledWith('bot_ada', expect.objectContaining({ presence: 'paused' })))
+  })
+
   it('saves the edited handle, greeting, social text and contact scope', async () => {
     const user = userEvent.setup()
     renderCard()
@@ -91,7 +115,6 @@ describe('bot contact card', () => {
       greeting: 'Hey there',
       social_prompt: 'Keep it short',
       contact_scope: ['bot_bob'],
-      presence: 'available',
       icon: 'mail',
       color: 'teal',
     }))

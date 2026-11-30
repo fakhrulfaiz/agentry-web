@@ -3,14 +3,14 @@ import type { Bot, Room, RoomMessage } from '@/api/types'
 import { activeBot, handoffTargets, initialRoomState, roomReducer, selectLines } from '@/ui/bots/room-reducer'
 
 const room: Room = {
-  id: 'room_team', object: 'room', owner_id: 'owner', kind: 'group', name: 'Team',
+  id: 'room_team', object: 'room', kind: 'group', name: 'Team',
   responder_mode: 'mentions', lead_bot_id: 'bot_ada', member_bot_ids: ['bot_ada', 'bot_bob', 'bot_cara'],
   active_bot_id: null, busy: false, created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
 }
 
 function bot(id: string, handle: string, scope: string[] | null = null): Bot {
   return {
-    id, bot_id: id, object: 'bot', owner_id: 'owner', source_agent_id: null, name: handle, description: null,
+    id, bot_id: id, object: 'bot', source_agent_id: null, name: handle, description: null,
     handle, greeting: null, social_prompt: null, presence: 'available', contact_scope: scope, created_at: 1, updated_at: 2,
   }
 }

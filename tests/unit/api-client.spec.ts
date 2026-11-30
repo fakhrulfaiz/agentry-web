@@ -278,7 +278,7 @@ describe('api client', () => {
 
 describe('bot and room client', () => {
   const bot = {
-    id: 'bot_1', bot_id: 'bot_1', object: 'bot' as const, owner_id: 'owner', source_agent_id: 'agent_1',
+    id: 'bot_1', bot_id: 'bot_1', object: 'bot' as const, source_agent_id: 'agent_1',
     name: 'Ada', description: null, handle: 'ada', greeting: 'Hello', social_prompt: null,
     presence: 'available' as const, contact_scope: null, created_at: 1, updated_at: 2,
   }
@@ -313,7 +313,7 @@ describe('bot and room client', () => {
 
   it('reads room transcripts and controls rooms through the BFF', async () => {
     const room = {
-      id: 'room_1', object: 'room' as const, owner_id: 'owner', kind: 'group' as const, name: 'Team',
+      id: 'room_1', object: 'room' as const, kind: 'group' as const, name: 'Team',
       responder_mode: 'mentions' as const, lead_bot_id: null, member_bot_ids: ['bot_1', 'bot_2'],
       active_bot_id: null, busy: false, created_at: 'c', updated_at: 'u',
     }

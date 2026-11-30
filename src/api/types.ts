@@ -793,7 +793,6 @@ export interface BotProfile {
   id: string
   bot_id: string
   object: 'bot'
-  owner_id: string
   source_agent_id: string | null
   name: string
   description: string | null
@@ -844,7 +843,6 @@ export interface BotList {
 export interface Room {
   id: string
   object: 'room'
-  owner_id: string
   kind: 'dm' | 'group'
   name: string | null
   responder_mode: 'mentions' | 'lead' | 'everyone'

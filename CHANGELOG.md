@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-30: Bot settings only writes `presence` when the owner explicitly changes it, so saving a handle, greeting or icon no longer erases a live **Working** or **Needs you** state set by the room. Public bot and room types and fixtures no longer carry the internal `owner_id`.
 - 2026-11-30: Each bot has its own icon and colour, copied from the source agent at evolution. Bot settings opens the existing icon/colour picker under **Icon**, previews the choice locally and saves it with the other profile fields; contact cards and room transcript lines show the bot's avatar. No uploads or new storage.
 - 2026-11-30: Bot settings include a **Routines** list for a bot's proactive schedules: each row shows its next occurrence with **Pause** / **Resume** and **Run now** (the existing schedule endpoints). An open room now refreshes slowly while idle so a scheduled result appears without a reload.
 - 2026-11-30: Bots mode has a **Needs you** inbox in the sidebar: unanswered approval cards from any room link straight to that room, with Approve/Deny answered on the owning bot's session (the same path as a card in chat). Bot and room rows now share status words — working, queued, needs you, paused, available — and a queued line is called out separately from a stalled turn. A stored approval line is only shown while its session still lists it as an unanswered action.

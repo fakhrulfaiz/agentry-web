@@ -3,7 +3,7 @@ import type { Bot, BotPresence, Room, RoomMessage } from '@/api/types'
 import { approvalsIn, botStatusLabel, roomStatus, type RoomStatusInput } from '@/ui/bots/room-status'
 
 const room: Room = {
-  id: 'room_team', object: 'room', owner_id: 'owner', kind: 'group', name: 'Team',
+  id: 'room_team', object: 'room', kind: 'group', name: 'Team',
   responder_mode: 'mentions', lead_bot_id: 'bot_ada', member_bot_ids: ['bot_ada', 'bot_bob'],
   active_bot_id: 'bot_ada', busy: false, created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
 }
@@ -14,7 +14,7 @@ function input(patch: Partial<RoomStatusInput> = {}): RoomStatusInput {
 
 function bot(presence: BotPresence): Bot {
   return {
-    id: 'bot_ada', bot_id: 'bot_ada', object: 'bot', owner_id: 'owner', source_agent_id: null,
+    id: 'bot_ada', bot_id: 'bot_ada', object: 'bot', source_agent_id: null,
     name: 'Ada', description: null, handle: 'ada', greeting: null, social_prompt: null,
     presence, contact_scope: null, created_at: 1, updated_at: 2,
   }

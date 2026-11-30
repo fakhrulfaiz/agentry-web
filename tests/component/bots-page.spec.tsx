@@ -22,7 +22,7 @@ const { BotsPage } = await import('@/ui/bots/BotsPage')
 
 function bot(id: string, name: string, handle: string): Bot {
   return {
-    id, bot_id: id, object: 'bot', owner_id: 'owner', source_agent_id: `agent_${id}`,
+    id, bot_id: id, object: 'bot', source_agent_id: `agent_${id}`,
     name, description: `${name} helps with the team`, handle, greeting: `Hi from ${name}`,
     social_prompt: null, presence: 'available', contact_scope: null, created_at: 1, updated_at: 2,
   }
@@ -30,7 +30,7 @@ function bot(id: string, name: string, handle: string): Bot {
 
 function room(id: string, kind: Room['kind'], name: string | null, memberBotIds: string[]): Room {
   return {
-    id, object: 'room', owner_id: 'owner', kind, name, responder_mode: 'mentions', lead_bot_id: null,
+    id, object: 'room', kind, name, responder_mode: 'mentions', lead_bot_id: null,
     member_bot_ids: memberBotIds, active_bot_id: null, busy: false,
     created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
   }

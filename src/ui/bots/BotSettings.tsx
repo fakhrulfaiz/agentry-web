@@ -46,6 +46,7 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
   const [social, setSocial] = useState(bot.social_prompt ?? '')
   const [scope, setScope] = useState((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
   const [presence, setPresence] = useState<BotPresence>(bot.presence === 'paused' ? 'paused' : 'available')
+  const [presenceTouched, setPresenceTouched] = useState(false)
   const [avatar, setAvatar] = useState<Avatar>(() => avatarOf(bot))
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -58,6 +59,7 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
     setSocial(bot.social_prompt ?? '')
     setScope((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
     setPresence(bot.presence === 'paused' ? 'paused' : 'available')
+    setPresenceTouched(false)
     setAvatar(avatarOf(bot))
     setAvatarOpen(false)
     setError(null)
@@ -88,7 +90,9 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
         greeting: greeting.trim() === '' ? null : greeting,
         social_prompt: social.trim() === '' ? null : social,
         contact_scope: scopeIds(scope, bots),
-        presence,
+        // Live working/needs_you state is set by the turn engine; an untouched
+        // selector must never write an "available" over it.
+        ...(presenceTouched ? { presence } : {}),
         icon: avatar.icon,
         color: avatar.color,
       })
@@ -152,7 +156,10 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
           <Selector
             label="Presence"
             value={presence}
-            onChange={(value) => setPresence(value === 'paused' ? 'paused' : 'available')}
+            onChange={(value) => {
+              setPresence(value === 'paused' ? 'paused' : 'available')
+              setPresenceTouched(true)
+            }}
             options={[{ value: 'available', label: 'Available' }, { value: 'paused', label: 'Paused' }]}
           />
         </SettingRow>
