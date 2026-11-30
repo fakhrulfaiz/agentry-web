@@ -7,14 +7,17 @@
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
+import { ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatMessageMetadata, ChatSystemMessage } from '@astryxdesign/core/Chat'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Layout, StackItem } from '@astryxdesign/core/Layout'
 import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
+import { Timestamp } from '@astryxdesign/core/Timestamp'
 import { VStack } from '@astryxdesign/core/VStack'
 import { UserIcon } from '@heroicons/react/24/outline'
+import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { avatarOf } from '@/agents/avatar'
@@ -44,24 +47,62 @@ function LiveTurn({ sessionId, botId, onLive }: { sessionId: string; botId: stri
   )
 }
 
-function TranscriptLine({ state, line }: { state: RoomState; line: ReturnType<typeof selectLines>[number] }) {
+type RoomLine = ReturnType<typeof selectLines>[number]
+
+const styles = stylex.create({
+  // ChatLayout needs an explicit bounded box to scroll its transcript and dock the composer.
+  chat: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
+})
+
+/** A line is a bubble unless it is a notice or a stored approval card. */
+function isBubble(line: RoomLine): boolean {
+  return line.role !== 'activity' && line.role !== 'approval' && line.queued !== true
+}
+
+function authorKey(line: RoomLine): string {
+  return 'bot_id' in line.author ? `bot:${line.author.bot_id}` : 'you'
+}
+
+/** Corner grouping for consecutive bubbles from the same speaker, with a name on every one. */
+function bubbleGroup(lines: readonly RoomLine[], index: number): 'first' | 'middle' | 'last' {
+  const line = lines[index]!
+  let previous: RoomLine | undefined
+  for (let i = index - 1; i >= 0; i--) {
+    if (isBubble(lines[i]!)) { previous = lines[i]!; break }
+  }
+  if (previous === undefined || authorKey(previous) !== authorKey(line)) return 'first'
+  let next: RoomLine | undefined
+  for (let i = index + 1; i < lines.length; i++) {
+    if (isBubble(lines[i]!)) { next = lines[i]!; break }
+  }
+  return next !== undefined && authorKey(next) === authorKey(line) ? 'middle' : 'last'
+}
+
+function TranscriptLine({ state, line, group }: { state: RoomState; line: RoomLine; group: 'first' | 'middle' | 'last' }) {
   const botId = 'bot_id' in line.author ? line.author.bot_id : undefined
   const bot: Bot | undefined = botId === undefined ? undefined : state.bots.find((b) => b.id === botId)
   const label = bot?.name ?? 'You'
+  const avatar = bot !== undefined
+    ? <AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} />
+    : <IconTile icon={UserIcon} hue="slate" size="sm" label="You" />
+
+  if (line.role === 'activity' || line.role === 'approval' || line.queued === true) {
+    return (
+      <ChatSystemMessage>
+        {line.queued === true ? `Queued · waiting for the current turn: ${line.text}` : line.text}
+      </ChatSystemMessage>
+    )
+  }
   return (
-    <HStack gap={2} vAlign="start">
-      {bot !== undefined ? (
-        <AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} />
-      ) : (
-        <IconTile icon={UserIcon} hue="slate" size="sm" label="You" />
-      )}
-      <VStack gap={0}>
-        <Text type="supporting" color="secondary">
-          {label}{line.queued === true ? ' · queued' : ''}
-        </Text>
-        {line.role === 'activity' ? <Text type="supporting">{line.text}</Text> : <Markdown text={line.text} />}
-      </VStack>
-    </HStack>
+    <ChatMessage sender={bot === undefined ? 'user' : 'assistant'} avatar={avatar}>
+      <ChatMessageBubble
+        group={group}
+        name={<Text type="supporting" weight="semibold" color="secondary">{label}</Text>}
+        metadata={line.created_at ? <ChatMessageMetadata timestamp={<Timestamp value={line.created_at} format="time" />} /> : undefined}
+      >
+        <Markdown text={line.text} />
+      </ChatMessageBubble>
+    </ChatMessage>
   )
 }
 
@@ -173,43 +214,50 @@ export function BotRoom({ roomId }: { roomId: string }) {
   }
 
   return (
-    <Layout height="auto" padding={4} contentWidth={900}>
-      <VStack gap={4}>
-        <HStack gap={2} vAlign="center">
-          <Link href="/bots">Bots</Link>
-          <Text type="supporting" color="secondary">/</Text>
-          <Heading level={1} type="display-2">{state.room?.name ?? 'Private room'}</Heading>
-          <StackItem size="fill" />
-          {responder !== undefined && targets.length > 0 && (
-            <DropdownMenu
-              renderTrigger={(props) => <Button {...props} label="Hand off to…" size="sm" variant="secondary" />}
-              alignment="end"
-              items={targets.map((bot) => ({ label: bot.name, onClick: () => void handoff(bot.id) }))}
-            />
+    <Layout padding={4} contentWidth={900}>
+      <VStack gap={3} xstyle={styles.chat}>
+        <VStack gap={2}>
+          <HStack gap={2} vAlign="center">
+            <Link href="/bots">Bots</Link>
+            <Text type="supporting" color="secondary">/</Text>
+            <Heading level={1} type="display-2">{state.room?.name ?? 'Private room'}</Heading>
+            <StackItem size="fill" />
+            {responder !== undefined && targets.length > 0 && (
+              <DropdownMenu
+                renderTrigger={(props) => <Button {...props} label="Hand off to…" size="sm" variant="secondary" />}
+                alignment="end"
+                items={targets.map((bot) => ({ label: bot.name, onClick: () => void handoff(bot.id) }))}
+              />
+            )}
+            {state.room?.busy === true && <Button label="Stop" size="sm" variant="secondary" onClick={() => setConfirmStop(true)} />}
+          </HStack>
+          {responder !== undefined && (
+            <Text type="supporting" color="secondary">
+              {`${responder.name} · ${status}${queuedCount > 0 && status !== 'queued' ? ' · queued' : ''}`}
+            </Text>
           )}
-          {state.room?.busy === true && <Button label="Stop" size="sm" variant="secondary" onClick={() => setConfirmStop(true)} />}
-        </HStack>
-        {responder !== undefined && (
-          <Text type="supporting" color="secondary">
-            {`${responder.name} · ${status}${queuedCount > 0 && status !== 'queued' ? ' · queued' : ''} — `}
-            {state.room?.busy === true ? 'new lines wait until this turn ends.' : 'answers next.'}
-          </Text>
-        )}
-        {state.error !== null && <Banner status="error" title={state.error} />}
-        <VStack gap={3}>
-          {selectLines(state).map((line) => <TranscriptLine key={line.id} state={state} line={line} />)}
-          {sessionId !== null && streamBot !== undefined && <LiveTurn sessionId={sessionId} botId={streamBot.id} onLive={onLive} />}
+          {state.error !== null && <Banner status="error" title={state.error} />}
         </VStack>
-        <Text type="supporting" color="secondary">
-          {state.room?.kind === 'group'
-            ? `Address one bot with ${state.bots.filter((bot) => state.room?.member_bot_ids.includes(bot.id)).map((bot) => `@${bot.handle}`).join(', ')}. Use @everyone to wake them in turn.`
-            : 'Just write — the bot will answer.'}
-        </Text>
-        <Composer
-          onSend={send}
-          isRunning={state.room?.busy === true}
-          placeholder={state.room?.kind === 'dm' ? 'Message your bot…' : 'Message the room…'}
-        />
+        <ChatLayout
+          xstyle={styles.chat}
+          density="compact"
+          composer={
+            <Composer
+              onSend={send}
+              isRunning={state.room?.busy === true}
+              placeholder={state.room?.kind === 'group'
+                ? `Message the room · ${state.bots.filter((bot) => state.room?.member_bot_ids.includes(bot.id)).map((bot) => `@${bot.handle}`).join(', ')}, @everyone…`
+                : 'Message your bot…'}
+            />
+          }
+        >
+          <ChatMessageList align="top" gap={1}>
+            {lines.map((line, index) => (
+              <TranscriptLine key={line.id} state={state} line={line} group={bubbleGroup(lines, index)} />
+            ))}
+            {sessionId !== null && streamBot !== undefined && <LiveTurn sessionId={sessionId} botId={streamBot.id} onLive={onLive} />}
+          </ChatMessageList>
+        </ChatLayout>
       </VStack>
       <FormDialog
         isOpen={confirmStop}

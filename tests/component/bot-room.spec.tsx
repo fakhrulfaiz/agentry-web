@@ -89,12 +89,41 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('BotRoom', () => {
-  it('shows bot-authored lines with distinct avatars and names', async () => {
+  it('shows bot-authored lines with distinct avatars and names in a chat log', async () => {
     render(<BotRoom roomId="room_team" />)
     expect(await screen.findByText('I shipped the renderer.')).toBeInTheDocument()
     expect(screen.getByText('I wrote the release notes.')).toBeInTheDocument()
+    expect(screen.getByRole('log')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Ada' })).toBeInTheDocument()
     expect(screen.getAllByRole('img', { name: 'Bob' }).length).toBeGreaterThan(0)
+  })
+
+  it('groups consecutive lines from the same bot while naming each one', async () => {
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [
+      ...MESSAGES.slice(0, 3),
+      message('m4', { author: { kind: 'bot', bot_id: 'bot_bob' }, role: 'assistant', text: 'And I filed the ticket.' }),
+      ...MESSAGES.slice(3),
+    ] })
+    render(<BotRoom roomId="room_team" />)
+    const log = await screen.findByRole('log')
+    expect(within(log).getAllByText('Bob')).toHaveLength(2)
+    expect(within(log).getByText('I wrote the release notes.')).toBeInTheDocument()
+    expect(within(log).getByText('And I filed the ticket.')).toBeInTheDocument()
+  })
+
+  it('shows a queued line as a system notice, not a user bubble', async () => {
+    const user = userEvent.setup()
+    // Hold the refresh after sending: the queued flag is transient until the API stores the line.
+    let finishRefresh: (() => void) | undefined
+    apiMock.getRoom.mockResolvedValueOnce(room).mockImplementationOnce(() => new Promise((resolve) => { finishRefresh = () => resolve(room) }))
+    apiMock.sendRoomMessage.mockResolvedValueOnce({ responders: ['bot_ada'], queued: true, ambiguous: false, message: message('mq', { text: 'also check the deploy' }) })
+    render(<BotRoom roomId="room_team" />)
+    const log = await screen.findByRole('log')
+    await user.click(screen.getByRole('textbox', { name: 'Message input' }))
+    await user.keyboard('also check the deploy{Enter}')
+    await waitFor(() => expect(within(log).getByText(/queued/i)).toBeInTheDocument())
+    expect(within(log).queryByText('also check the deploy')).not.toBeInTheDocument()
+    finishRefresh?.()
   })
 
   it('renders the owner avatar as a themed icon tile, not a raw glyph', async () => {
@@ -134,14 +163,14 @@ describe('BotRoom', () => {
     expect(apiMock.listSessions).not.toHaveBeenCalled()
   })
 
-  it('explains how to address a bot and warns when a name is ambiguous', async () => {
+  it('explains how to address a bot in the composer and warns when a name is ambiguous', async () => {
     const user = userEvent.setup()
     apiMock.sendRoomMessage.mockResolvedValueOnce({ responders: [], queued: false, ambiguous: true, message: message('m4', { text: '@A' }) })
     render(<BotRoom roomId="room_team" />)
-    await screen.findByText('I shipped the renderer.')
-    expect(screen.getByText(/@ada/)).toBeInTheDocument()
-    expect(screen.getByText(/@everyone/)).toBeInTheDocument()
-    await user.click(screen.getByRole('textbox', { name: 'Message input' }))
+    const input = await screen.findByRole('textbox', { name: 'Message input' })
+    expect(screen.getAllByText(/@ada/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/@everyone/).length).toBeGreaterThan(0)
+    await user.click(input)
     await user.keyboard('@A{Enter}')
     expect(await screen.findByText(/more than one bot/i)).toBeInTheDocument()
   })
