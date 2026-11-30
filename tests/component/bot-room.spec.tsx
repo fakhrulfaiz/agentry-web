@@ -48,7 +48,7 @@ function bot(id: string, name: string, handle: string, scope: string[] | null = 
 }
 
 const BOTS = [
-  bot('bot_ada', 'Ada', 'ada', ['bot_bob']),
+  { ...bot('bot_ada', 'Ada', 'ada', ['bot_bob']), icon: 'mail', color: 'teal' },
   bot('bot_bob', 'Bob', 'bob'),
   bot('bot_cara', 'Cara', 'cara'),
   bot('bot_dan', 'Dan', 'dan'),

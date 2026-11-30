@@ -800,6 +800,10 @@ export interface BotProfile {
   handle: string
   greeting: string | null
   social_prompt: string | null
+  /** Avatar icon name from the saved-agent allow-list. */
+  icon?: string
+  /** Avatar colour name from the saved-agent allow-list. */
+  color?: string
   presence: BotPresence
   /** `null` means every bot of this owner; otherwise an explicit allow-list. */
   contact_scope: string[] | null
@@ -825,6 +829,8 @@ export interface UpdateBotParams {
   handle?: string
   greeting?: string | null
   social_prompt?: string | null
+  icon?: string
+  color?: string
   presence?: BotPresence
   contact_scope?: string[] | null
 }

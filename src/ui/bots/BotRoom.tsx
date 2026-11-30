@@ -48,7 +48,7 @@ function TranscriptLine({ state, line }: { state: RoomState; line: ReturnType<ty
   return (
     <HStack gap={2} vAlign="start">
       {bot !== undefined ? (
-        <AgentAvatar avatar={avatarOf({ id: bot.id, metadata: {} })} size="sm" label={bot.name} />
+        <AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} />
       ) : (
         <span role="img" aria-label="You" aria-hidden={false}>●</span>
       )}

@@ -159,7 +159,7 @@ function fixtureBot(id: string, source: string, name: string, handle: string, gr
   const at = now() - 3600
   return {
     id, bot_id: id, object: 'bot', owner_id: 'mock', source_agent_id: source, name, description: null,
-    handle, greeting, social_prompt: null, presence: 'available', contact_scope: null, created_at: at, updated_at: at,
+    handle, greeting, social_prompt: null, icon: 'sparkles', color: 'blue', presence: 'available', contact_scope: null, created_at: at, updated_at: at,
   }
 }
 bots.set('bot_ada', fixtureBot('bot_ada', 'agent_writer', 'Ada', 'ada', 'Hi, I’m Ada.'))
@@ -927,7 +927,7 @@ async function routeBots(req: IncomingMessage, res: ServerResponse, method: stri
         : handleFrom(typeof body.name === 'string' ? body.name : '', id),
       greeting: typeof body.greeting === 'string' ? body.greeting : null,
       social_prompt: typeof body.social_prompt === 'string' ? body.social_prompt : null,
-      presence: 'available', contact_scope: null, created_at: at, updated_at: at,
+      icon: 'sparkles', color: 'blue', presence: 'available', contact_scope: null, created_at: at, updated_at: at,
     }
     bots.set(id, bot)
     send(res, 200, bot)
@@ -948,7 +948,7 @@ async function routeBots(req: IncomingMessage, res: ServerResponse, method: stri
   if (parts.length === 3 && parts[2] === 'update' && method === 'POST') {
     const body = await readJson(req)
     const next = { ...bot } as unknown as Record<string, unknown>
-    for (const key of ['name', 'handle', 'greeting', 'social_prompt', 'presence', 'contact_scope']) {
+    for (const key of ['name', 'handle', 'greeting', 'social_prompt', 'icon', 'color', 'presence', 'contact_scope']) {
       if (key in body) next[key] = body[key]
     }
     next['updated_at'] = now()

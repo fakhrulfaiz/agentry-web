@@ -22,7 +22,7 @@ function bot(id: string, name: string, handle: string): Bot {
   return {
     id, bot_id: id, object: 'bot', owner_id: 'owner', source_agent_id: `agent_${id}`,
     name, description: `${name} helps with the team`, handle, greeting: `Hi from ${name}`,
-    social_prompt: 'Be brief', presence: 'available', contact_scope: null, created_at: 1, updated_at: 2,
+    social_prompt: 'Be brief', icon: 'sparkles', color: 'blue', presence: 'available', contact_scope: null, created_at: 1, updated_at: 2,
   }
 }
 
@@ -50,6 +50,7 @@ describe('bot contact card', () => {
     expect(screen.getByText('@ada')).toBeInTheDocument()
     expect(screen.getByText('Ada helps with the team')).toBeInTheDocument()
     expect(screen.getByText('available')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Ada' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Talk to Ada' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Settings for Ada' })).toBeInTheDocument()
   })
@@ -80,6 +81,10 @@ describe('bot contact card', () => {
     await user.type(within(dialog).getByLabelText('Social prompt'), 'Keep it short')
     await user.clear(within(dialog).getByLabelText('Contact scope'))
     await user.type(within(dialog).getByLabelText('Contact scope'), 'bob')
+    await user.click(within(dialog).getByRole('button', { name: 'Change icon' }))
+    await user.click(await screen.findByRole('button', { name: 'Email' }))
+    await user.click(await screen.findByRole('button', { name: 'Teal' }))
+    expect(apiMock.updateBot).not.toHaveBeenCalled()
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledWith('bot_ada', {
       handle: 'ada-new',
@@ -87,6 +92,8 @@ describe('bot contact card', () => {
       social_prompt: 'Keep it short',
       contact_scope: ['bot_bob'],
       presence: 'available',
+      icon: 'mail',
+      color: 'teal',
     }))
     expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ handle: 'ada-new' }))
   })

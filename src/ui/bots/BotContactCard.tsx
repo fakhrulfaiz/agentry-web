@@ -26,7 +26,7 @@ export function BotContactCard({ bot, bots, onTalk, onChanged }: {
     <>
       <EntityCard
         title={bot.name}
-        leading={<AgentAvatar avatar={avatarOf({ id: bot.id, metadata: {} })} size="sm" />}
+        leading={<AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} />}
         trailing={
           <HStack gap={1}>
             <IconButton label={`Settings for ${bot.name}`} tooltip="Edit contact and room settings" size="sm" variant="ghost" icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={() => setSettingsOpen(true)} />

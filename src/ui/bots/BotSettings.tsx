@@ -4,14 +4,19 @@
  * A bot's contact-card settings. Only social/profile data is editable here:
  * the copied harness prompt, tools and learning settings stay untouched.
  */
+import { Button } from '@astryxdesign/core/Button'
+import { Popover } from '@astryxdesign/core/Popover'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
+import { avatarOf, type AgentAvatar as Avatar } from '@/agents/avatar'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, BotPresence } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
+import { AgentAvatar } from '@/ui/agents/AgentAvatar'
+import { AvatarPicker } from '@/ui/agents/AvatarPicker'
 import { BotRoutines } from '@/ui/bots/BotRoutines'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
@@ -41,6 +46,8 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
   const [social, setSocial] = useState(bot.social_prompt ?? '')
   const [scope, setScope] = useState((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
   const [presence, setPresence] = useState<BotPresence>(bot.presence === 'paused' ? 'paused' : 'available')
+  const [avatar, setAvatar] = useState<Avatar>(() => avatarOf(bot))
+  const [avatarOpen, setAvatarOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -51,6 +58,8 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
     setSocial(bot.social_prompt ?? '')
     setScope((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
     setPresence(bot.presence === 'paused' ? 'paused' : 'available')
+    setAvatar(avatarOf(bot))
+    setAvatarOpen(false)
     setError(null)
   }, [bot, bots, isOpen])
 
@@ -80,6 +89,8 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
         social_prompt: social.trim() === '' ? null : social,
         contact_scope: scopeIds(scope, bots),
         presence,
+        icon: avatar.icon,
+        color: avatar.color,
       })
       .then((saved) => {
         onSaved(saved)
@@ -103,6 +114,28 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
       onSubmit={save}
     >
       <SettingList label="Bot details">
+        <SettingRow title="Icon" description="This bot’s tile in contacts and rooms.">
+          <Popover
+            isOpen={avatarOpen}
+            onOpenChange={setAvatarOpen}
+            label="Bot avatar"
+            width={340}
+            content={
+              <AvatarPicker
+                icon={avatar.icon}
+                color={avatar.color}
+                onChange={(patch) => setAvatar((current) => ({ ...current, ...patch }))}
+              />
+            }
+          >
+            <Button
+              label="Change icon"
+              size="sm"
+              variant="secondary"
+              icon={<AgentAvatar avatar={avatar} size="sm" />}
+            />
+          </Popover>
+        </SettingRow>
         <SettingRow title="Mention handle" description="How you and other bots @mention this bot.">
           <TextInput label="Handle" value={handle} onChange={setHandle} status={handleError ? { type: 'error', message: handleError } : undefined} />
         </SettingRow>
