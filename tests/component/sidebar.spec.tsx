@@ -854,12 +854,12 @@ describe('Bots mode', () => {
     expect(nav.push).toHaveBeenCalledWith('/bots')
   })
 
-  it('shows messenger search and the Bot footer links on a /bots path', async () => {
+  it('shows messenger search and no page links on a /bots path', async () => {
     nav.pathname = '/bots'
     render(<Sidebar identity={IDENTITY} />)
     expect(await screen.findByRole('textbox', { name: 'Search bots' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Scheduled' })).toHaveAttribute('href', '/scheduled')
-    expect(screen.getByRole('link', { name: 'Plugins' })).toHaveAttribute('href', '/plugins')
+    expect(screen.queryByRole('link', { name: 'Scheduled' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Plugins' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Bot' })).not.toBeInTheDocument()
     expect(screen.queryByText('Workspace')).not.toBeInTheDocument()
   })

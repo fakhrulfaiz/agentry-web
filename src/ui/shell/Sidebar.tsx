@@ -640,15 +640,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           )
         }
         footer={
-          isBots ? (
-            <VStack gap={1}>
-              <SideNavItem label="Scheduled" icon={ClockIcon} href="/scheduled" size="sm" isSelected={pathname.startsWith('/scheduled')} />
-              <SideNavItem label="Plugins" icon={PuzzlePieceIcon} href="/plugins" size="sm" isSelected={pathname.startsWith('/plugins')} />
-              <UserMenu identity={identity} />
-            </VStack>
-          ) : (
-            <UserMenu identity={identity} />
-          )
+          <UserMenu identity={identity} />
         }
       >
         {isBots ? (
