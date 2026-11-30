@@ -6,7 +6,6 @@
  * through its own tools and the usual approval cards.
  */
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { Heading } from '@astryxdesign/core/Heading'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useRouter } from 'next/navigation'
@@ -73,22 +72,18 @@ export function EvolutionDialog({ agent, isOpen, onClose }: { agent: OAIAgent | 
     <FormDialog
       isOpen={isOpen}
       onClose={onClose}
-      title="Evolve to bot"
-      subtitle={`A separate bot contact copied from ${agent?.name || 'this agent'}. The source agent is not changed.`}
-      width={560}
+      title={`Make a bot from ${agent?.name || 'this agent'}`}
+      subtitle="A separate bot; the source agent is not changed."
+      width={520}
       note={error ?? 'The maker will propose a plan and ask before each step.'}
       isBusy={busy}
-      action={{ label: 'Evolve', isLoading: busy, isDisabled: busy }}
+      action={{ label: 'Make bot', isLoading: busy, isDisabled: busy }}
       onSubmit={(event) => void submit(event)}
     >
       <VStack gap={2}>
-        <Heading level={2}>Always copied</Heading>
         <Text type="supporting" color="secondary">
-          {agent?.name || 'Untitled agent'} · {agent?.model || 'default model'} · its instructions, tools and apps. The original stays as it is.
+          {agent?.name || 'Untitled agent'} · {agent?.model || 'default model'}
         </Text>
-      </VStack>
-      <VStack gap={2}>
-        <Heading level={2}>Optional steps</Heading>
         {STEPS.map((step) => (
           <CheckboxInput
             key={step.id}

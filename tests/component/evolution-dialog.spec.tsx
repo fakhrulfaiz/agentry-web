@@ -62,21 +62,24 @@ async function openDialog() {
 }
 
 describe('Evolve to bot', () => {
-  it('offers every optional step and shows what is always copied', async () => {
+  it('shows one plain list of optional steps under a concise title and summary', async () => {
     const { dialog } = await openDialog()
+    expect(dialog).toHaveAccessibleName('Make a bot from Ada')
+    expect(dialog).toHaveTextContent('A separate bot; the source agent is not changed.')
     for (const label of [
       'Social persona', 'Seed memory', 'Create a room with this bot', 'Add to an existing room', 'Proactive schedule',
     ]) {
       expect(await screen.findByRole('checkbox', { name: label })).toBeInTheDocument()
     }
-    expect(dialog).toHaveTextContent('Ada')
     expect(dialog).toHaveTextContent('m1')
+    expect(screen.queryByRole('heading', { name: 'Optional steps' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Always copied' })).not.toBeInTheDocument()
   })
 
   it('creates the bot copy, seeds the maker chat with the chosen step and source id, and leaves the agent untouched', async () => {
     const { user } = await openDialog()
     await user.click(screen.getByRole('checkbox', { name: 'Social persona' }))
-    await user.click(screen.getByRole('button', { name: 'Evolve' }))
+    await user.click(screen.getByRole('button', { name: 'Make bot' }))
 
     await waitFor(() => expect(apiMock.createBot).toHaveBeenCalledWith({ source_agent_id: 'agent_ada', name: 'Ada' }))
     expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({
