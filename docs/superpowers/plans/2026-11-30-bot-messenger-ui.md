@@ -26,6 +26,8 @@
 
 ## The reference screen, in words
 
+The screenshot is a **layout reference only**, not a feature list. Do not add navigation or features because it shows them; Agentry has its own.
+
 Dark window, two columns. Left about 1/4 (about 340 of 1390 wide), right the rest.
 
 ```
@@ -40,8 +42,7 @@ Dark window, two columns. Left about 1/4 (about 340 of 1390 wide), right the res
 │ (icon) Support Triage       │                                       ╭ Approved ╮  │
 │        Every 30 minutes     │                                       ╰──────────╯  │
 │            …                │ ╭ Both are on the fix list … ╮                      │
-│ ⚡ Scheduled                 │                                                     │
-│ 🧩 Plugins                   │   ( 📎  Message SEO Growth                    ➤ )  │
+│                             │                                                     │
 │ [user menu]                 │                                                     │
 └─────────────────────────────┴─────────────────────────────────────────────────────┘
 ```
@@ -53,7 +54,7 @@ Dark window, two columns. Left about 1/4 (about 340 of 1390 wide), right the res
 | Section label | Small muted "Bots" | `List header` |
 | Bot row | ~40px icon; line 1 bold name; line 2 small muted status or schedule; time at far right on line 1; ~12px gap between rows | `ListItem` with `startContent`, `description`, `endContent` (Task 3) |
 | Selected row | Whole row has a lighter rounded fill | `isSelected` |
-| Footer | Two icon+text links, bottom left | `SideNavItem` (Task 3) |
+| Footer | User menu only (ignore the screenshot's two links) | Existing `UserMenu`, unchanged |
 | Header | One line, same background as transcript: icon, bold title (~20px), pencil; at the right a pill with the model name, a monitor icon, a three-dot menu | `RoomHeader` (Task 4) |
 | Date line | Centred small muted "Monday 6:00 AM" | `ChatSystemMessage variant="divider"` (Task 5) |
 | Bot bubble | Left aligned, filled grey, large radius, no avatar, no name, no time, up to ~85% wide, 8px between consecutive bubbles | `ChatMessage` + `ChatMessageBubble group` (Task 5) |
@@ -67,7 +68,7 @@ Dark window, two columns. Left about 1/4 (about 340 of 1390 wide), right the res
 - The Rooms list shows group rooms only; a private room is reached through its bot row.
 - Private (`dm`) rooms hide avatars, names and per-line times. Group rooms keep avatars and names. Owner lines never have an avatar or name.
 - The header has no "Bots /" breadcrumb; **Hand off** moves into the `⋯` menu. **Stop** stays a visible button while busy.
-- Deliberate differences from the screenshot: composer stays two rows (astryx `ChatComposer` is a column; do not hack it); model chip is read-only (the API cannot change a bot's model); footer uses Agentry names "Scheduled" and "Plugins"; bot icons are Agentry's `AgentAvatar` tiles; sidebar width unchanged.
+- Deliberate differences from the screenshot: composer stays two rows (astryx `ChatComposer` is a column; do not hack it); model chip is read-only (the API cannot change a bot's model); no footer links (Agentry already has Scheduled and Plugins in Chat mode); bot icons are Agentry's `AgentAvatar` tiles; sidebar width unchanged.
 - `/bots` launcher page is unchanged.
 
 ## Review Focus
@@ -153,7 +154,7 @@ Rules: a bot's `roomId` is its `dm` room (same match as `openPrivateRoom`). Stat
 
 ### Task 3: Messenger sidebar
 
-**Files:** Create `src/ui/bots/BotSidebarRoster.tsx`; modify `src/ui/shell/Sidebar.tsx` (delete `BotRosterRows`, change `topContent`, `footer`, Bot-mode body), `src/ui/bots/NeedsYouPanel.tsx`; test `tests/component/sidebar.spec.tsx` (the `Bots mode` block).
+**Files:** Create `src/ui/bots/BotSidebarRoster.tsx`; modify `src/ui/shell/Sidebar.tsx` (delete `BotRosterRows`, change `topContent` and the Bot-mode body), `src/ui/bots/NeedsYouPanel.tsx`; test `tests/component/sidebar.spec.tsx` (the `Bots mode` block).
 
 **Consumes:** `useBotRoster`, `botRows`, `relativeTime`, `openPrivateRoom`, `announceBotRosterChanged`.
 
@@ -170,9 +171,9 @@ Collapsed: only `SideNavItem`s (`size="sm"`): one per bot with the `sm` avatar a
 
 The hook also reloads on window `focus` (add in `BotSidebarRoster`: listener calls `refresh()`; remove on unmount).
 
-In `Sidebar.tsx`: Bot mode `topContent` is `undefined`; footer in Bot mode is `VStack` of `SideNavItem` "Scheduled" (`ClockIcon`, `/scheduled`), "Plugins" (`PuzzlePieceIcon`, `/plugins`), then `<UserMenu>`. Chat mode is unchanged. The header is unchanged.
+In `Sidebar.tsx`: Bot mode `topContent` is `undefined`. The footer stays `<UserMenu>` in both modes; add no Scheduled or Plugins links to Bot mode. Chat mode is unchanged. The header is unchanged.
 
-- [ ] **Step 1: Rewrite the failing tests** in `Bots mode`: add `listSchedules` to `apiMock` resolving `{ object: 'list', data: [] }`; assert `getByRole('textbox', { name: 'Search bots' })`; `findByRole('list', { name: 'Bots' })` contains "Ada" and its subtitle; the open DM row has `aria-current`; a group room "Team" links to `/bots/rooms/room_team`; typing "bo" hides Ada; links "Scheduled" and "Plugins" exist; clicking a bot with no room calls `createRoom({ kind: 'dm', member_bot_ids: ['bot_ada'] })` once even after a double click. Remove the old "link named Bot" assertion.
+- [ ] **Step 1: Rewrite the failing tests** in `Bots mode`: add `listSchedules` to `apiMock` resolving `{ object: 'list', data: [] }`; assert `getByRole('textbox', { name: 'Search bots' })`; `findByRole('list', { name: 'Bots' })` contains "Ada" and its subtitle; the open DM row has `aria-current`; a group room "Team" links to `/bots/rooms/room_team`; typing "bo" hides Ada; no link named "Scheduled" or "Plugins" in Bot mode; clicking a bot with no room calls `createRoom({ kind: 'dm', member_bot_ids: ['bot_ada'] })` once even after a double click. Remove the old "link named Bot" assertion.
 - [ ] **Step 2:** `pnpm test tests/component/sidebar.spec.tsx` → FAIL. Implement. → PASS. Run `pnpm typecheck` → no errors.
 - [ ] **Step 3:** Commit `feat: show bots as a messenger list in the sidebar`.
 
