@@ -23,7 +23,7 @@ test('bots flow: evolve an agent, get a room reply and hand off', async ({ page,
   await page.getByRole('menuitem', { name: 'Evolve to bot' }).click()
   await page.getByRole('checkbox', { name: 'Social persona' }).check()
   await page.getByRole('checkbox', { name: 'Create a room with this bot' }).check()
-  await page.getByRole('button', { name: 'Evolve', exact: true }).click()
+  await page.getByRole('button', { name: 'Make bot', exact: true }).click()
   await expect(page).toHaveURL(/\/c\/sess_mock\d+$/)
 
   const bots = await (await request.get(`${MOCK}/v1/bots`, AUTH)).json() as {
@@ -57,8 +57,8 @@ test('bots flow: evolve an agent, get a room reply and hand off', async ({ page,
   }
   expect(afterMention.active_bot_id).toBeNull()
 
-  await page.getByRole('button', { name: 'Hand off to…' }).click()
-  await page.getByRole('menuitem', { name: 'Bob' }).click()
+  await page.getByRole('button', { name: 'Room options' }).click()
+  await page.getByRole('menuitem', { name: 'Hand off to Bob' }).click()
   await expect(page.getByText('Handed off to @bob')).toBeVisible()
 
   await composer.fill('continue please')
