@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, BotPresence } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
+import { BotRoutines } from '@/ui/bots/BotRoutines'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
@@ -123,6 +124,7 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
           />
         </SettingRow>
       </SettingList>
+      <BotRoutines botId={bot.id} />
     </FormDialog>
   )
 }

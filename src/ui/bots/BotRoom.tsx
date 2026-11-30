@@ -97,6 +97,12 @@ export function BotRoom({ roomId }: { roomId: string }) {
     const timer = window.setInterval(() => void load(), 2_000)
     return () => window.clearInterval(timer)
   }, [state.room?.busy, load])
+  // A scheduled result is posted by an idle session, so it does not set `busy`; check more slowly for it.
+  useEffect(() => {
+    if (state.room?.busy !== false) return
+    const timer = window.setInterval(() => void load(), 10_000)
+    return () => window.clearInterval(timer)
+  }, [state.room?.busy, load])
 
   const onLive = useCallback((sessionId: string, botId: string, views: readonly MessageView[]) => {
     dispatch({ type: 'live', sessionId, botId, views })

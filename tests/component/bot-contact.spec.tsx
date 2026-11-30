@@ -6,7 +6,11 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '@/api/types'
 
-const apiMock = vi.hoisted(() => ({ updateBot: vi.fn() }))
+const apiMock = vi.hoisted(() => ({
+  updateBot: vi.fn(),
+  listSessions: vi.fn(),
+  listSchedules: vi.fn(),
+}))
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
   return { ...original, api: { ...original.api, ...apiMock } }
@@ -29,6 +33,10 @@ beforeEach(() => {
   onChanged.mockClear()
   apiMock.updateBot.mockReset()
   apiMock.updateBot.mockImplementation(async (_id: string, patch: Record<string, unknown>) => ({ ...BOTS[0], ...patch }))
+  apiMock.listSessions.mockReset()
+  apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.listSchedules.mockReset()
+  apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [] })
 })
 afterEach(() => cleanup())
 
