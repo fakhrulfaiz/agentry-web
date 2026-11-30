@@ -17,7 +17,10 @@ rules and source were used instead.
 
 - The product stays **Agentry**. The shell switch is **Chat | Bot** (singular),
   never "Agentry | Bots". The Agentry wordmark stays in the shell header; the
-  Bot-mode sidebar heading is not renamed to a product name.
+  Bot-mode sidebar heading is not renamed to a product name. The collapse
+  control is the first header control, immediately before the wordmark; Expand
+  uses the same top-left slot when closed. Chat | Bot sits at the open header's
+  right edge and is hidden while collapsed.
 - Internal URLs stay `/bots` and `/bots/rooms/{id}`; the user-visible label is
   "Bot". Changing paths is out of scope.
 - This is **presentation only**. Queueing, `@everyone`, handoff, learning,
@@ -101,8 +104,8 @@ rules and source were used instead.
 
 ## Tests (TDD, red before green)
 
-- Update `tests/component/sidebar.spec.tsx`: Chat | Bot labels, roster rows and
-  selected room, collapsed toggle labels.
+- Update `tests/component/sidebar.spec.tsx`: Chat | Bot labels and header order,
+  roster rows and selected room, no mode switch in the collapsed rail.
 - Update `tests/component/bots-page.spec.tsx`: launcher heading/groups, Talk to
   creates/reuses a DM, status/empty/error states.
 - Update `tests/component/bot-room.spec.tsx`: message bubbles with names and

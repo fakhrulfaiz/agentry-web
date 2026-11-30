@@ -28,7 +28,7 @@
 - **Signed-out roster load.** A 401 anywhere in `collectNeeds()` must send the user to `/login`, not render a stale or empty roster; pinned in Task 1's signed-out test.
 - **Live + stored room reply appears once.** Restyling the transcript must not reintroduce duplicate lines when a streamed reply is stored; pinned in Task 5's reconciliation test.
 - **Saving bot identity must not erase live presence.** An untouched presence selector omits `presence` from `updateBot`; pinned in Task 6's test.
-- **Drawer keyboard/escape and collapsed switch.** Escape closes the settings drawer and returns focus; the collapsed rail still toggles Chat/Bot without expanding; pinned in Tasks 6 and 4.
+- **Drawer keyboard/escape and header layout.** Escape closes the settings drawer and returns focus; the collapse button sits before the Agentry wordmark, Expand uses the same top-left slot, and the collapsed rail hides the Chat/Bot switch; pinned in Tasks 6 and 4.
 
 ---
 
@@ -149,7 +149,7 @@ git commit -m "feat: rebuild the bot launcher with compact rows"
 
 - [ ] **Step 1: Write the failing tests**
 
-In `sidebar.spec.tsx`: make `apiMock` include `listBots`, `listRooms`, `listRoomMessages`, `getSession` and resolve empty lists in `beforeEach` (the roster hook runs in Bot mode). Replace the radio assertions in the "Bots mode" describe with `radio { name: 'Chat' }` checked on `/`, `radio { name: 'Bot' }` navigating to `/bots`, and names "Switch to Chat"/"Switch to Bot" in the collapsed tests. Add a test with `/bots` pathname and fixtures bots Ada/Bob and a room "Team": `findByRole('link', { name: /Ada/ })` exists under group "Bots", `findByRole('link', { name: 'Team' })` under group "Rooms" has `href="/bots/rooms/room_team"`, and with pathname `/bots/rooms/room_team` that link is selected. Clicking Ada's row with no DM calls `createRoom` and `nav.push` with the returned room id.
+In `sidebar.spec.tsx`: make `apiMock` include `listBots`, `listRooms`, `listRoomMessages`, `getSession` and resolve empty lists in `beforeEach` (the roster hook runs in Bot mode). Replace the radio assertions in the "Bots mode" describe with `radio { name: 'Chat' }` checked on `/`, `radio { name: 'Bot' }` navigating to `/bots`. Assert the collapse button precedes the Agentry wordmark and the mode switch follows it; in both collapsed rails assert there is no mode switch. Add a test with `/bots` pathname and fixtures bots Ada/Bob and a room "Team": `findByRole('link', { name: /Ada/ })` exists under group "Bots", `findByRole('link', { name: 'Team' })` under group "Rooms" has `href="/bots/rooms/room_team"`, and with pathname `/bots/rooms/room_team` that link is selected. Clicking Ada's row with no DM calls `createRoom` and `nav.push` with the returned room id.
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
@@ -158,7 +158,7 @@ Expected: FAIL — radios and roster links do not exist.
 
 - [ ] **Step 3: Implement the switch and roster**
 
-Change `SegmentedControl` values to `chat` / `bot`, labels "Chat" / "Bot", `label="Chat or Bot"`, navigation `/` and `/bots`; collapsed `IconButton` labels/tooltips become "Switch to Chat" / "Switch to Bot" with `AgentryMark` for Chat and `UserGroupIcon` for Bot. Do not rename the Agentry wordmark in the open header. In Bot mode, call `useBotRoster()` unconditionally at the component's top level and render `SideNavSection title="Bots"` / `"Rooms"` inside `topContent` or the existing body: each bot row uses an `AgentAvatar` icon and `@handle`/status text, each room row uses `roomTitle` and `statusByRoomId`; the current room's row is selected. Keep `NeedsYouPanel` below the roster. Bot rows call the same `openPrivateRoom` + `router.push` helper as Task 3. Collapsed mode shows the same rows as icon-only items; remove the text-only guidance paragraph.
+Change `SegmentedControl` values to `chat` / `bot`, labels "Chat" / "Bot", `label="Chat or Bot mode"`, navigation `/` and `/bots`; keep it in the open header's trailing edge. Put the `Collapse sidebar` `IconButton` before `SideNavHeading` (the Agentry wordmark); collapsed mode renders only `Expand sidebar` in that same first slot and no mode switch. Do not rename the Agentry wordmark in the open header. In Bot mode, mount `useBotRoster()` in a child rendered only for Bot mode (see the ledger ruling) and render `SideNavSection title="Bots"` / `"Rooms"` inside `topContent` or the existing body: each bot row uses an `AgentAvatar` icon and `@handle`/status text, each room row uses `roomTitle` and `statusByRoomId`; the current room's row is selected. Keep `NeedsYouPanel` below the roster. Bot rows call the same `openPrivateRoom` + `router.push` helper as Task 3. Collapsed mode shows the same rows as icon-only items; remove the text-only guidance paragraph.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
