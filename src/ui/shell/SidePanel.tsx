@@ -27,6 +27,7 @@ const styles = stylex.create({
 
 export function SidePanelLayout({
   title,
+  isTitleHidden = false,
   isOpen,
   onOpenChange,
   panel,
@@ -34,6 +35,8 @@ export function SidePanelLayout({
 }: {
   /** The panel's heading and accessible name. */
   title: string
+  /** The panel shows its own heading; `title` still names it. */
+  isTitleHidden?: boolean
   isOpen: boolean
   onOpenChange(isOpen: boolean): void
   panel: ReactNode
@@ -54,7 +57,7 @@ export function SidePanelLayout({
           isOpen && !narrow ? (
             <LayoutPanel width={PANEL_WIDTH} hasDivider isScrollable label={title} role="complementary" padding={4}>
               <VStack gap={4}>
-                <Heading level={2}>{title}</Heading>
+                {!isTitleHidden && <Heading level={2}>{title}</Heading>}
                 {panel}
               </VStack>
             </LayoutPanel>

@@ -6,7 +6,12 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '@/api/types'
 
+const nav = vi.hoisted(() => ({ push: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: nav.push }) }))
+
 const apiMock = vi.hoisted(() => ({
+  getLearning: vi.fn(),
+  listSandboxEnvironments: vi.fn(),
   updateBot: vi.fn(),
   listSessions: vi.fn(),
   listSchedules: vi.fn(),
@@ -17,6 +22,9 @@ vi.mock('@/api/client', async (importOriginal) => {
 })
 
 const { BotContactCard } = await import('@/ui/bots/BotContactCard')
+const { BotDetails } = await import('@/ui/bots/BotDetails')
+const { BotDock } = await import('@/ui/bots/BotDock')
+const { botPanel } = await import('@/ui/bots/panel-store')
 
 function bot(id: string, name: string, handle: string): Bot {
   return {
@@ -37,117 +45,105 @@ beforeEach(() => {
   apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
   apiMock.listSchedules.mockReset()
   apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.getLearning.mockReset()
+  apiMock.getLearning.mockResolvedValue({ settings: { enabled: false }, notes: [], skills: [] })
+  apiMock.listSandboxEnvironments.mockReset()
+  apiMock.listSandboxEnvironments.mockResolvedValue({ data: [] })
+  botPanel.close()
 })
 afterEach(() => cleanup())
 
-function renderCard() {
-  return render(<BotContactCard bot={BOTS[0]!} bots={BOTS} onTalk={vi.fn((_bot: Bot) => undefined)} onChanged={onChanged} />)
+function renderDetails(target: Bot = BOTS[0]!) {
+  return render(<BotDetails bot={target} bots={BOTS} model="test-model" onClose={vi.fn()} onSaved={onChanged} />)
+}
+
+/** Opens one of the panel's pages from its row. */
+async function open(user: ReturnType<typeof userEvent.setup>, row: RegExp) {
+  await user.click(screen.getByRole('button', { name: row }))
 }
 
 describe('bot contact card', () => {
-  it('shows the handle and presence, and has Talk to and settings actions', () => {
-    renderCard()
+  it('shows the handle and presence, and opens the bot’s chat with its details', async () => {
+    const user = userEvent.setup()
+    render(<BotContactCard bot={BOTS[0]!} onTalk={vi.fn((_bot: Bot) => undefined)} />)
     expect(screen.getByText('@ada')).toBeInTheDocument()
-    expect(screen.getByText('available')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Ada' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Talk to Ada' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Settings for Ada' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
+    expect(nav.push).toHaveBeenCalledWith('/bots/bot_ada')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('bot details panel', () => {
+  it('docks beside the page without blocking it', async () => {
+    render(<BotDock bot={BOTS[0]!} bots={BOTS}><button type="button">Send</button></BotDock>)
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    botPanel.open('details')
+    expect(await screen.findByRole('complementary', { name: 'Bot details' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Close details' }))
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+  })
+
+  it('lists what the bot is, each row opening its own page with a way back', async () => {
+    const user = userEvent.setup()
+    renderDetails()
+    expect(screen.getByText('test-model')).toBeInTheDocument()
+    expect(await screen.findByText('Off')).toBeInTheDocument()
+    await open(user, /^Behaviour/)
+    expect(screen.getByRole('group', { name: 'Behaviour' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    await open(user, /^Routines/)
+    expect(screen.getByRole('group', { name: 'Routines' })).toBeInTheDocument()
   })
 
   it('rejects a handle another bot already uses without calling the API', async () => {
     const user = userEvent.setup()
-    renderCard()
-    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
-    const dialog = await screen.findByRole('dialog')
-    const handle = within(dialog).getByLabelText('Handle')
-    await user.clear(handle)
-    await user.type(handle, 'bob')
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
-    expect(await within(dialog).findByText('This handle is already used.')).toBeInTheDocument()
+    renderDetails()
+    await open(user, /^Profile/)
+    await user.clear(screen.getByLabelText('Handle'))
+    await user.type(screen.getByLabelText('Handle'), 'bob')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect((await screen.findAllByText('This handle is already used.')).length).toBeGreaterThan(0)
     expect(apiMock.updateBot).not.toHaveBeenCalled()
   })
 
-  it('does not overwrite a live presence when saving other settings', async () => {
+  it('saves profile edits without overwriting a live presence', async () => {
     const user = userEvent.setup()
-    const working: Bot = { ...BOTS[0]!, presence: 'working' }
-    render(<BotContactCard bot={working} bots={BOTS} onTalk={vi.fn((_bot: Bot) => undefined)} onChanged={onChanged} />)
-    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
-    const dialog = await screen.findByRole('dialog')
-    await user.clear(within(dialog).getByLabelText('Greeting'))
-    await user.type(within(dialog).getByLabelText('Greeting'), 'Still here')
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledTimes(1))
-    expect(apiMock.updateBot.mock.calls[0]?.[1]).not.toHaveProperty('presence')
-  })
-
-  it('sends presence when the owner explicitly changes it', async () => {
-    const user = userEvent.setup()
-    renderCard()
-    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
-    const dialog = await screen.findByRole('dialog')
-    await user.click(within(dialog).getByRole('combobox', { name: 'Presence' }))
-    await user.click(await screen.findByRole('option', { name: 'Paused' }))
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledWith('bot_ada', expect.objectContaining({ presence: 'paused' })))
-  })
-
-  it('saves the edited handle, greeting, social text and contact scope', async () => {
-    const user = userEvent.setup()
-    renderCard()
-    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
-    const dialog = await screen.findByRole('dialog')
-    await user.clear(within(dialog).getByLabelText('Handle'))
-    await user.type(within(dialog).getByLabelText('Handle'), 'ada-new')
-    await user.clear(within(dialog).getByLabelText('Greeting'))
-    await user.type(within(dialog).getByLabelText('Greeting'), 'Hey there')
-    await user.clear(within(dialog).getByLabelText('Social prompt'))
-    await user.type(within(dialog).getByLabelText('Social prompt'), 'Keep it short')
-    await user.clear(within(dialog).getByLabelText('Contact scope'))
-    await user.type(within(dialog).getByLabelText('Contact scope'), 'bob')
-    await user.click(within(dialog).getByRole('button', { name: 'Change icon' }))
+    renderDetails({ ...BOTS[0]!, presence: 'working' })
+    await open(user, /^Profile/)
+    await user.clear(screen.getByLabelText('Greeting'))
+    await user.type(screen.getByLabelText('Greeting'), 'Still here')
+    await user.click(screen.getByRole('button', { name: 'Change icon' }))
     await user.click(await screen.findByRole('button', { name: 'Email' }))
     await user.click(await screen.findByRole('button', { name: 'Teal' }))
-    expect(apiMock.updateBot).not.toHaveBeenCalled()
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledWith('bot_ada', {
-      handle: 'ada-new',
-      greeting: 'Hey there',
-      social_prompt: 'Keep it short',
-      contact_scope: ['bot_bob'],
-      icon: 'mail',
-      color: 'teal',
-    }))
-    expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ handle: 'ada-new' }))
-  })
-
-  it('organises settings into identity, behaviour and routines sections', async () => {
-    const user = userEvent.setup()
-    renderCard()
-    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
-    const drawer = await screen.findByRole('dialog')
-    expect(within(drawer).getByRole('group', { name: 'Identity' })).toBeInTheDocument()
-    expect(within(drawer).getByRole('group', { name: 'Behaviour' })).toBeInTheDocument()
-    expect(within(drawer).getByRole('group', { name: 'Routines' })).toBeInTheDocument()
-  })
-
-  it('closes the settings drawer on Escape', async () => {
-    const user = userEvent.setup()
-    renderCard()
-    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
-    await screen.findByRole('dialog')
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  })
-
-  it('keeps Save reachable from the close button and saves without touching presence', async () => {
-    const user = userEvent.setup()
-    renderCard()
-    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
-    const drawer = await screen.findByRole('dialog')
-    within(drawer).getByRole('button', { name: /close/i }).focus()
-    await user.tab()
-    await user.click(within(drawer).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledTimes(1))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledWith('bot_ada', expect.objectContaining({ greeting: 'Still here', icon: 'mail', color: 'teal' })))
     expect(apiMock.updateBot.mock.calls[0]?.[1]).not.toHaveProperty('presence')
+    expect(onChanged).toHaveBeenCalled()
+  })
+
+  it('saves behaviour, sending presence only when the owner changes it', async () => {
+    const user = userEvent.setup()
+    renderDetails()
+    await open(user, /^Behaviour/)
+    await user.clear(screen.getByLabelText('Social prompt'))
+    await user.type(screen.getByLabelText('Social prompt'), 'Keep it short')
+    await user.type(screen.getByLabelText('Contact scope'), 'bob')
+    await user.click(screen.getByRole('combobox', { name: 'Presence' }))
+    await user.click(await screen.findByRole('option', { name: 'Paused' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledWith('bot_ada', expect.objectContaining({ social_prompt: 'Keep it short', contact_scope: ['bot_bob'], presence: 'paused' })))
+  })
+
+  it('keeps what is being typed when the chat refreshes the bot', async () => {
+    const user = userEvent.setup()
+    const view = renderDetails()
+    await open(user, /^Profile/)
+    await user.clear(screen.getByLabelText('Greeting'))
+    await user.type(screen.getByLabelText('Greeting'), 'Half written')
+    view.rerender(<BotDetails bot={{ ...BOTS[0]! }} bots={[...BOTS]} onClose={vi.fn()} onSaved={onChanged} />)
+    expect(screen.getByLabelText('Greeting')).toHaveValue('Half written')
   })
 })

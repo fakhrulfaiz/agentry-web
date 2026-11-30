@@ -13,16 +13,18 @@ import type { Bot } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid } from '@/ui/cards/EntityCard'
 import { BotContactCard } from './BotContactCard'
+import { BotDock } from './BotDock'
 import { chatHref } from './room-navigation'
 import { useBotRoster } from './use-bot-roster'
 
 export function BotsPage() {
   const router = useRouter()
-  const { bots, error, refresh } = useBotRoster()
+  const { bots, error } = useBotRoster()
 
   const talk = (bot: Bot) => router.push(chatHref(bot.id))
   const shownError = error
   return (
+    <BotDock>
     <Layout height="auto" padding={4} contentWidth={900}>
       <VStack gap={5} paddingBlock={6}>
         <VStack gap={1}>
@@ -38,14 +40,13 @@ export function BotsPage() {
               <BotContactCard
                 key={bot.id}
                 bot={bot}
-                bots={bots}
                 onTalk={talk}
-                onChanged={() => { void refresh() }}
               />
             ))}
           </CardGrid>
         )}
       </VStack>
     </Layout>
+    </BotDock>
   )
 }

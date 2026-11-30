@@ -22,7 +22,7 @@ import { avatarOf } from '@/agents/avatar'
 import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { IconTile } from '@/ui/shared/IconTile'
 import { botRows } from './bot-rows'
-import { InboxPanel } from './InboxPanel'
+import { botPanel } from './panel-store'
 import { chatHref } from './room-navigation'
 import { relativeTime } from './room-time'
 import { useBotRoster } from './use-bot-roster'
@@ -48,7 +48,6 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
   const router = useRouter()
   const { bots, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, error, refresh } = useBotRoster()
   const [query, setQuery] = useState('')
-  const [inbox, setInbox] = useState(false)
 
   useEffect(() => {
     const reload = () => { void refresh() }
@@ -110,7 +109,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
         label="Inbox"
         size="sm"
         icon={InboxIcon}
-        onClick={() => setInbox(true)}
+        onClick={() => botPanel.toggle('inbox')}
         {...(needs.length === 0 ? {} : { endContent: <Badge label={needs.length} variant="warning" /> })}
       />
       <List header={sectionLabel('Bots')} density="balanced" xstyle={styles.roster as unknown as StyleXStyles}>
@@ -133,7 +132,6 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
           )
         })}
       </List>
-      <InboxPanel isOpen={inbox} onClose={() => setInbox(false)} />
     </VStack>
   )
 }

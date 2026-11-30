@@ -7,29 +7,27 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Text } from '@astryxdesign/core/Text'
 import { Cog6ToothIcon } from '@heroicons/react/24/outline'
-import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { avatarOf } from '@/agents/avatar'
 import type { Bot } from '@/api/types'
 import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { EntityCard } from '@/ui/cards/EntityCard'
 import { botStatusLabel } from './room-status'
-import { BotSettings } from './BotSettings'
+import { botPanel } from './panel-store'
+import { chatHref } from './room-navigation'
 
-export function BotContactCard({ bot, bots, onTalk, onChanged }: {
+export function BotContactCard({ bot, onTalk }: {
   bot: Bot
-  bots: Bot[]
   onTalk(bot: Bot): void
-  onChanged(next: Bot): void
 }) {
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const router = useRouter()
   return (
-    <>
-      <EntityCard
+    <EntityCard
         title={bot.name}
         leading={<AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} />}
         trailing={
           <HStack gap={1}>
-            <IconButton label={`Settings for ${bot.name}`} tooltip="Edit contact and room settings" size="sm" variant="ghost" icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={() => setSettingsOpen(true)} />
+            <IconButton label={`Settings for ${bot.name}`} tooltip="Edit contact and room settings" size="sm" variant="ghost" icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={() => { botPanel.open('details'); router.push(chatHref(bot.id)) }} />
             <Button label={`Talk to ${bot.name}`} size="sm" variant="secondary" onClick={() => onTalk(bot)} />
           </HStack>
         }
@@ -39,8 +37,6 @@ export function BotContactCard({ bot, bots, onTalk, onChanged }: {
             <Text type="supporting" color="secondary">{botStatusLabel(bot.presence)}</Text>
           </HStack>
         }
-      />
-      <BotSettings bot={bot} bots={bots} isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={onChanged} />
-    </>
+    />
   )
 }

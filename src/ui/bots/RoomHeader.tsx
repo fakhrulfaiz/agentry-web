@@ -15,7 +15,7 @@ import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
 import { InboxIcon, PencilIcon, UserGroupIcon } from '@heroicons/react/24/outline'
-import { useState } from 'react'
+import { useEffect } from 'react'
 import { avatarOf } from '@/agents/avatar'
 import type { Bot, Room } from '@/api/types'
 import { AgentAvatar } from '@/ui/agents/AgentAvatar'
@@ -23,11 +23,10 @@ import { IconTile } from '@/ui/shared/IconTile'
 import { usePreviewPanel } from '@/preview/store'
 import { ChatEnvironmentChip } from '@/ui/chat/ChatEnvironmentChip'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
-import { BotSettings } from './BotSettings'
-import { InboxPanel } from './InboxPanel'
+import { botPanel, useBotPanelView } from './panel-store'
 import { roomTitle, type RoomStatus } from './room-status'
 
-export function RoomHeader({ room, bots, responder, targets, status, queuedCount, model, hasSession, onHandoff, onStop, onBotSaved }: {
+export function RoomHeader({ room, bots, responder, targets, status, queuedCount, model, hasSession, onHandoff, onStop }: {
   room: Room | null
   bots: Bot[]
   responder: Bot | undefined
@@ -39,11 +38,12 @@ export function RoomHeader({ room, bots, responder, targets, status, queuedCount
   hasSession: boolean
   onHandoff(botId: string): void
   onStop(): void
-  onBotSaved(): void
 }) {
-  const [editing, setEditing] = useState(false)
-  const [inbox, setInbox] = useState(false)
   const preview = usePreviewPanel()
+  const panelView = useBotPanelView()
+  const closeWorkspace = preview.actions.close
+  // One docked column at a time: opening details or the inbox puts the workspace away.
+  useEffect(() => { if (panelView !== null) closeWorkspace() }, [panelView, closeWorkspace])
   const isGroup = room?.kind === 'group'
   const bot = isGroup ? undefined : bots.find((candidate) =>
     candidate.id === (room?.active_bot_id ?? room?.lead_bot_id ?? room?.member_bot_ids[0]),
@@ -57,7 +57,7 @@ export function RoomHeader({ room, bots, responder, targets, status, queuedCount
 
   const items: DropdownMenuOption[] = [
     ...targets.map((target) => ({ label: `Hand off to ${target.name}`, onClick: () => onHandoff(target.id) })),
-    ...(bot !== undefined ? [{ label: 'Bot settings', onClick: () => setEditing(true) }] : []),
+    ...(bot !== undefined ? [{ label: 'Bot settings', onClick: () => botPanel.open('details') }] : []),
     { label: 'All bots', href: '/bots' },
   ]
 
@@ -74,7 +74,7 @@ export function RoomHeader({ room, bots, responder, targets, status, queuedCount
           size="sm"
           variant="ghost"
           icon={<Icon icon={PencilIcon} />}
-          onClick={() => setEditing(true)}
+          onClick={() => botPanel.toggle('details')}
         />
       )}
       {statusText !== null && <Text type="supporting" color="secondary">{statusText}</Text>}
@@ -89,7 +89,7 @@ export function RoomHeader({ room, bots, responder, targets, status, queuedCount
         size="sm"
         variant="ghost"
         icon={<Icon icon={InboxIcon} />}
-        onClick={() => { preview.actions.close(); setInbox(true) }}
+        onClick={() => botPanel.toggle('inbox')}
       />
       <IconButton
         label={preview.state.open ? 'Close workspace panel' : 'Open workspace panel'}
@@ -98,20 +98,10 @@ export function RoomHeader({ room, bots, responder, targets, status, queuedCount
         variant="ghost"
         isDisabled={!hasSession}
         icon={<Icon icon={PanelRightIcon} size="sm" />}
-        onClick={preview.actions.toggle}
+        onClick={() => { botPanel.close(); preview.actions.toggle() }}
       />
-      <InboxPanel isOpen={inbox} onClose={() => setInbox(false)} />
       {room?.busy === true && <Button label="Stop" size="sm" variant="secondary" onClick={onStop} />}
       <MoreMenu label="Room options" size="sm" alignment="end" items={items} />
-      {bot !== undefined && (
-        <BotSettings
-          bot={bot}
-          bots={bots}
-          isOpen={editing}
-          onClose={() => setEditing(false)}
-          onSaved={() => { setEditing(false); onBotSaved() }}
-        />
-      )}
     </HStack>
   )
 }

@@ -30,6 +30,7 @@ import { ApprovalCard } from '@/ui/chat/ApprovalCard'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
 import { FormDialog } from '@/ui/shared/FormDialog'
+import { BotDock } from './BotDock'
 import { announceBotRosterChanged } from './bot-roster-events'
 import { RoomHeader } from './RoomHeader'
 import { activeBot, handoffTargets, initialRoomState, roomReducer, selectLines, type RoomState } from './room-reducer'
@@ -270,6 +271,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
     <PreviewPanelProvider sessionId={sessionId}>
     <PanelConversationContext.Provider value={sessionId === null ? EMPTY_PANEL : panel}>
     <SessionFilesContext.Provider value={sessionId}>
+    <BotDock bot={dmBot} bots={state.bots} model={model} onSaved={() => { void load(); announceBotRosterChanged() }}>
     <Layout
       height="fill"
       header={
@@ -285,7 +287,6 @@ export function BotRoom({ roomId }: { roomId: string }) {
             hasSession={sessionId !== null}
             onHandoff={(botId) => { void handoff(botId) }}
             onStop={() => setConfirmStop(true)}
-            onBotSaved={() => { void load(); announceBotRosterChanged() }}
           />
         </LayoutHeader>
       }
@@ -362,6 +363,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
         </LayoutContent>
       }
     />
+    </BotDock>
     </SessionFilesContext.Provider>
     </PanelConversationContext.Provider>
     </PreviewPanelProvider>
