@@ -4,11 +4,17 @@
  * A bot's contact-card settings. Only social/profile data is editable here:
  * the copied harness prompt, tools and learning settings stay untouched.
  */
+import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
+import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
 import { Popover } from '@astryxdesign/core/Popover'
 import { Selector } from '@astryxdesign/core/Selector'
+import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { VStack } from '@astryxdesign/core/VStack'
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { avatarOf, type AgentAvatar as Avatar } from '@/agents/avatar'
@@ -18,7 +24,6 @@ import { goToLogin } from '@/chat/use-conversation'
 import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { AvatarPicker } from '@/ui/agents/AvatarPicker'
 import { BotRoutines } from '@/ui/bots/BotRoutines'
-import { FormDialog } from '@/ui/shared/FormDialog'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
 const handleKey = (value: string) => value.trim().replace(/^@/, '').toLowerCase()
@@ -74,8 +79,8 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
     scopeError = err instanceof Error ? err.message : 'Unknown bot handle.'
   }
 
-  const save = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const save = (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault()
     if (handleError !== null || scopeError !== null) {
       // Handle problems already have an inline status; the footer repeats only
       // errors that have no field of their own.
@@ -107,64 +112,94 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
       .finally(() => setSaving(false))
   }
 
+  const close = () => onClose()
   return (
-    <FormDialog
+    <Drawer
       isOpen={isOpen}
-      onClose={onClose}
-      title={`${bot.name} settings`}
-      subtitle="How this bot appears in rooms and who it may address."
-      note={error ?? 'Its copied prompt and tools are unchanged.'}
-      action={{ label: 'Save', isLoading: saving, isDisabled: saving }}
-      onSubmit={save}
+      onOpenChange={(open) => { if (!open) close() }}
+      label={`${bot.name} settings`}
+      width={480}
+      purpose="form"
     >
-      <SettingList label="Bot details">
-        <SettingRow title="Icon" description="This bot’s tile in contacts and rooms.">
-          <Popover
-            isOpen={avatarOpen}
-            onOpenChange={setAvatarOpen}
-            label="Bot avatar"
-            width={340}
-            content={
-              <AvatarPicker
-                icon={avatar.icon}
-                color={avatar.color}
-                onChange={(patch) => setAvatar((current) => ({ ...current, ...patch }))}
-              />
-            }
-          >
-            <Button
-              label="Change icon"
-              size="sm"
-              variant="secondary"
-              icon={<AgentAvatar avatar={avatar} size="sm" />}
-            />
-          </Popover>
-        </SettingRow>
-        <SettingRow title="Mention handle" description="How you and other bots @mention this bot.">
-          <TextInput label="Handle" value={handle} onChange={setHandle} status={handleError ? { type: 'error', message: handleError } : undefined} />
-        </SettingRow>
-        <SettingRow title="Greeting" description="Shown when a private room opens.">
-          <TextInput label="Greeting" value={greeting} onChange={setGreeting} />
-        </SettingRow>
-        <SettingRow title="Social prompt" description="Extra room guidance, kept separate from the copied prompt.">
-          <TextArea label="Social prompt" value={social} onChange={setSocial} rows={3} maxLength={2000} description="Stored as profile text, never as harness instructions." />
-        </SettingRow>
-        <SettingRow title="Contact scope" description="Comma-separated handles this bot may address; blank means every bot of yours.">
-          <TextInput label="Contact scope" value={scope} onChange={setScope} status={scopeError ? { type: 'error', message: scopeError } : undefined} />
-        </SettingRow>
-        <SettingRow title="Presence" description="Working and needs you are set by the room, not here.">
-          <Selector
-            label="Presence"
-            value={presence}
-            onChange={(value) => {
-              setPresence(value === 'paused' ? 'paused' : 'available')
-              setPresenceTouched(true)
-            }}
-            options={[{ value: 'available', label: 'Available' }, { value: 'paused', label: 'Paused' }]}
+      <Layout
+        header={
+          <DrawerHeader
+            title={`${bot.name} settings`}
+            subtitle="How this bot appears in rooms and who it may address."
+            onOpenChange={(open) => { if (!open) close() }}
           />
-        </SettingRow>
-      </SettingList>
-      <BotRoutines botId={bot.id} />
-    </FormDialog>
+        }
+        content={
+          <LayoutContent>
+            <form onSubmit={save}>
+              <VStack gap={3}>
+                {error !== null && <Banner status="error" title={error} />}
+                <SettingList label="Identity">
+                  <SettingRow title="Icon" description="This bot’s tile in contacts and rooms.">
+                    <Popover
+                      isOpen={avatarOpen}
+                      onOpenChange={setAvatarOpen}
+                      label="Bot avatar"
+                      width={340}
+                      content={
+                        <AvatarPicker
+                          icon={avatar.icon}
+                          color={avatar.color}
+                          onChange={(patch) => setAvatar((current) => ({ ...current, ...patch }))}
+                        />
+                      }
+                    >
+                      <Button
+                        label="Change icon"
+                        size="sm"
+                        variant="secondary"
+                        icon={<AgentAvatar avatar={avatar} size="sm" />}
+                      />
+                    </Popover>
+                  </SettingRow>
+                  <SettingRow title="Mention handle" description="How you and other bots @mention this bot.">
+                    <TextInput label="Handle" value={handle} onChange={setHandle} status={handleError ? { type: 'error', message: handleError } : undefined} />
+                  </SettingRow>
+                  <SettingRow title="Greeting" description="Shown when a private room opens.">
+                    <TextInput label="Greeting" value={greeting} onChange={setGreeting} />
+                  </SettingRow>
+                </SettingList>
+                <SettingList label="In rooms">
+                  <SettingRow title="Social prompt" description="Extra room guidance, kept separate from the copied prompt.">
+                    <TextArea label="Social prompt" value={social} onChange={setSocial} rows={3} maxLength={2000} description="Stored as profile text, never as harness instructions." />
+                  </SettingRow>
+                  <SettingRow title="Contact scope" description="Comma-separated handles this bot may address; blank means every bot of yours.">
+                    <TextInput label="Contact scope" value={scope} onChange={setScope} status={scopeError ? { type: 'error', message: scopeError } : undefined} />
+                  </SettingRow>
+                  <SettingRow title="Presence" description="Working and needs you are set by the room, not here.">
+                    <Selector
+                      label="Presence"
+                      value={presence}
+                      onChange={(value) => {
+                        setPresence(value === 'paused' ? 'paused' : 'available')
+                        setPresenceTouched(true)
+                      }}
+                      options={[{ value: 'available', label: 'Available' }, { value: 'paused', label: 'Paused' }]}
+                    />
+                  </SettingRow>
+                </SettingList>
+                <BotRoutines botId={bot.id} />
+              </VStack>
+            </form>
+          </LayoutContent>
+        }
+        footer={
+          <LayoutFooter>
+            <HStack gap={2} vAlign="center" justify="between">
+              <Text type="supporting" color="secondary">Its copied prompt and tools are unchanged.</Text>
+              <HStack gap={2}>
+                <Button label="Cancel" onClick={close} />
+                <Button label="Save" variant="primary" isLoading={saving} isDisabled={saving} onClick={() => save()} />
+              </HStack>
+            </HStack>
+          </LayoutFooter>
+        }
+      />
+    </Drawer>
   )
 }

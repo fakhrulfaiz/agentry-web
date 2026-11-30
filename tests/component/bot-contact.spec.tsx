@@ -119,4 +119,35 @@ describe('bot contact card', () => {
     }))
     expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ handle: 'ada-new' }))
   })
+
+  it('organises settings into identity, in-rooms and routines sections', async () => {
+    const user = userEvent.setup()
+    renderCard()
+    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByRole('group', { name: 'Identity' })).toBeInTheDocument()
+    expect(within(drawer).getByRole('group', { name: 'In rooms' })).toBeInTheDocument()
+    expect(within(drawer).getByRole('group', { name: 'Routines' })).toBeInTheDocument()
+  })
+
+  it('closes the settings drawer on Escape', async () => {
+    const user = userEvent.setup()
+    renderCard()
+    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
+    await screen.findByRole('dialog')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('keeps Save reachable from the close button and saves without touching presence', async () => {
+    const user = userEvent.setup()
+    renderCard()
+    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
+    const drawer = await screen.findByRole('dialog')
+    within(drawer).getByRole('button', { name: /close/i }).focus()
+    await user.tab()
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledTimes(1))
+    expect(apiMock.updateBot.mock.calls[0]?.[1]).not.toHaveProperty('presence')
+  })
 })
