@@ -141,6 +141,7 @@ function agentConfig(id: string, model: string, name: string | null = null): OAI
 const SAVED_AGENTS: OAIAgent[] = [
   agentConfig('agent_writer', 'mock-large', 'Writer'),
   agentConfig('agent_helper', 'mock-small', 'Helper'),
+  agentConfig('agent_ada', 'mock-large', 'Ada'),
 ]
 
 // ---------- bots and rooms ----------
@@ -738,7 +739,11 @@ function createSession(body: Record<string, unknown>): MockSession {
   if (project?.status === 'archived') throw new HttpError(409, 'project_archived', 'The project is archived')
   const agentBody = (body.agent ?? {}) as { model?: unknown }
   const agentId = typeof body.agent_id === 'string' ? body.agent_id : project?.agent_id
-  const saved = typeof agentId === 'string' ? SAVED_AGENTS.find((a) => a.id === agentId) : undefined
+  // The maker is an internal agent: sessions can start on it, but it is not in the saved-agent roster.
+  const maker = agentId === 'maker'
+  const saved = maker
+    ? agentConfig('maker', typeof agentBody.model === 'string' && agentBody.model ? agentBody.model : 'mock-model', 'Maker')
+    : typeof agentId === 'string' ? SAVED_AGENTS.find((a) => a.id === agentId) : undefined
   if (typeof agentId === 'string' && !saved) throw new HttpError(404, 'resource_not_found', `No agent found with id '${agentId}'`)
   const model = typeof agentBody.model === 'string' && agentBody.model ? agentBody.model : saved?.model
   if (!model) throw new HttpError(400, 'invalid_request_error', 'agent.model is required when agent_id is omitted')
@@ -765,6 +770,23 @@ function createSession(body: Record<string, unknown>): MockSession {
   sessions.set(id, s)
   emit(s, { type: 'agent.session.created', session: resource(s, false) })
   const text = inputText(body.input)
+  // The maker's evolution prompt carries the ticked steps; mirror the room-creation step in the mock.
+  if (maker && text.includes('create a room with this bot')) {
+    const evolved = [...bots.values()].at(-1)
+    const companion = [...bots.values()].find((bot) => bot.id === 'bot_bob' && bot.id !== evolved?.id)
+    if (evolved !== undefined) {
+      const roomId = `room_mock${++roomCounter}`
+      const room: Room = {
+        id: roomId, object: 'room', owner_id: 'mock', kind: 'group',
+        name: `${evolved.name ?? 'New bot'}'s room`, responder_mode: 'mentions',
+        lead_bot_id: null,
+        member_bot_ids: companion === undefined ? [evolved.id] : [evolved.id, companion.id],
+        active_bot_id: null, busy: false, created_at: isoNow(), updated_at: isoNow(),
+      }
+      rooms.set(roomId, room)
+      roomMessages.set(roomId, [])
+    }
+  }
   const attached = attachedParts(body.input)
   if (text || attached.length > 0) startTurn(s, text, attached)
   return s
@@ -877,6 +899,12 @@ async function routeSkills(req: IncomingMessage, res: ServerResponse, method: st
   return false
 }
 
+/** A readable handle derived from a bot's name, like the gateway's profile service. */
+function handleFrom(name: string, fallback: string): string {
+  const base = name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+  return base === '' ? fallback : base
+}
+
 /** Mock bot CRUD: `POST /bots/{id}/update` is a POST, as on the gateway. */
 async function routeBots(req: IncomingMessage, res: ServerResponse, method: string, parts: string[]): Promise<boolean> {
   if (parts.length === 1 && method === 'GET') {
@@ -894,7 +922,9 @@ async function routeBots(req: IncomingMessage, res: ServerResponse, method: stri
       id, bot_id: id, object: 'bot', owner_id: 'mock', source_agent_id: source,
       name: typeof body.name === 'string' && body.name ? body.name : (sourceAgent.name ?? source),
       description: null,
-      handle: typeof body.handle === 'string' && body.handle ? body.handle : id,
+      handle: typeof body.handle === 'string' && body.handle
+        ? body.handle
+        : handleFrom(typeof body.name === 'string' ? body.name : '', id),
       greeting: typeof body.greeting === 'string' ? body.greeting : null,
       social_prompt: typeof body.social_prompt === 'string' ? body.social_prompt : null,
       presence: 'available', contact_scope: null, created_at: at, updated_at: at,
@@ -930,7 +960,7 @@ async function routeBots(req: IncomingMessage, res: ServerResponse, method: stri
   return false
 }
 
-/** Mock rooms: transcript, mentions, handoff and Stop. Turns are not run by the mock. */
+/** Mock rooms: transcript, mentions, handoff and one short synchronous answer per routed turn. */
 async function routeRooms(req: IncomingMessage, res: ServerResponse, method: string, parts: string[]): Promise<boolean> {
   if (parts.length === 1 && method === 'GET') {
     return send(res, 200, { object: 'list', data: [...rooms.values()] }), true
@@ -976,12 +1006,29 @@ async function routeRooms(req: IncomingMessage, res: ServerResponse, method: str
     }
     roomMessages.get(id)?.push(message)
     const text = body.text.toLowerCase()
+    const mentioned = room.member_bot_ids.filter((botId) => {
+      const handle = bots.get(botId)?.handle.toLowerCase()
+      return handle !== undefined && text.includes(`@${handle}`)
+    })
+    // After a handoff the active bot answers plain lines; otherwise a group stays mentions-only.
+    const fallback = room.active_bot_id !== null && room.member_bot_ids.includes(room.active_bot_id)
+      ? room.active_bot_id
+      : room.responder_mode === 'lead' ? room.lead_bot_id : null
     const responders = text.includes('@everyone')
       ? room.member_bot_ids
-      : room.member_bot_ids.filter((botId) => {
-        const handle = bots.get(botId)?.handle.toLowerCase()
-        return handle !== undefined && text.includes(`@${handle}`)
+      : mentioned.length > 0 ? mentioned
+        : fallback === null ? [] : [fallback]
+    const next = { ...room, active_bot_id: responders[0] ?? room.active_bot_id, updated_at: isoNow() }
+    rooms.set(id, next)
+    if (!room.busy && responders.length > 0) {
+      const name = bots.get(responders[0] ?? '')?.name ?? 'Bot'
+      roomMessages.get(id)?.push({
+        id: `msg_mock${++messageCounter}`, object: 'room.message', room_id: id,
+        author: { kind: 'bot', bot_id: responders[0] ?? '' }, role: 'assistant',
+        text: text.includes('summarize') ? `${name} summarized this.` : `${name} took it from here.`,
+        session_id: null, created_at: isoNow(),
       })
+    }
     send(res, 200, { responders: room.busy ? [] : responders, queued: room.busy, ambiguous: false, message })
     return true
   }
@@ -995,7 +1042,7 @@ async function routeRooms(req: IncomingMessage, res: ServerResponse, method: str
     rooms.set(id, next)
     roomMessages.get(id)?.push({
       id: `msg_mock${++messageCounter}`, object: 'room.message', room_id: id, author: { kind: 'you' },
-      role: 'activity', text: `Handed the room to @${bots.get(target)?.name ?? target}.`, session_id: null, created_at: isoNow(),
+      role: 'activity', text: `Handed off to @${bots.get(target)?.handle ?? target}`, session_id: null, created_at: isoNow(),
     })
     send(res, 200, next)
     return true
