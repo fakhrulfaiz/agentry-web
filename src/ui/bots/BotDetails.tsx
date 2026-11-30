@@ -16,7 +16,6 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { Popover } from '@astryxdesign/core/Popover'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
-import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, IdentificationIcon, LightBulbIcon, ServerStackIcon, SparklesIcon, XMarkIcon } from '@heroicons/react/24/outline'
@@ -28,6 +27,7 @@ import type { AgentLearning, Bot, BotPresence, SandboxEnvironment } from '@/api/
 import { goToLogin } from '@/chat/use-conversation'
 import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { AvatarPicker } from '@/ui/agents/AvatarPicker'
+import { LearningSection, pendingCount } from '@/ui/agents/LearningSection'
 import { BotRoutines } from '@/ui/bots/BotRoutines'
 import { canChatIn } from '@/ui/sandboxes/format'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
@@ -47,6 +47,9 @@ function scopeIds(text: string, bots: Bot[]): string[] | null {
 
 type Section = 'profile' | 'behaviour' | 'where' | 'routines' | 'memory'
 
+/** What every bot does, whatever is stored: learn, remember, and ask before using it. */
+const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
+
 const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Runs on', routines: 'Routines', memory: 'What it remembers' }
 
 export function BotDetails({ bot, bots, model, onClose, onSaved }: {
@@ -58,7 +61,6 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
 }) {
   const [handle, setHandle] = useState(bot.handle)
   const [greeting, setGreeting] = useState(bot.greeting ?? '')
-  const [social, setSocial] = useState(bot.social_prompt ?? '')
   const [scope, setScope] = useState((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
   const [presence, setPresence] = useState<BotPresence>(bot.presence === 'paused' ? 'paused' : 'available')
   const [presenceTouched, setPresenceTouched] = useState(false)
@@ -90,7 +92,6 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const openSection = (next: Section) => {
     setHandle(bot.handle)
     setGreeting(bot.greeting ?? '')
-    setSocial(bot.social_prompt ?? '')
     setScope((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
     setPresence(bot.presence === 'paused' ? 'paused' : 'available')
     setPresenceTouched(false)
@@ -124,7 +125,6 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
       .updateBot(bot.id, {
         handle: key,
         greeting: greeting.trim() === '' ? null : greeting,
-        social_prompt: social.trim() === '' ? null : social,
         contact_scope: scopeIds(scope, bots),
         // Live working/needs_you state is set by the turn engine; an untouched
         // selector must never write an "available" over it.
@@ -144,8 +144,9 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
       .finally(() => setSaving(false))
   }
 
+  const waiting = learning === null ? 0 : pendingCount(learning)
   const memory = learning === null ? undefined
-    : !learning.settings.enabled ? 'Off'
+    : waiting > 0 ? `${waiting} to review`
       : learning.notes.length === 0 ? 'Nothing yet' : `${learning.notes.length} notes`
   const rows: { section: Section; icon: typeof ClockIcon; value?: string | undefined }[] = [
     { section: 'profile', icon: IdentificationIcon, value: `@${bot.handle}` },
@@ -190,7 +191,11 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           </List>
         </>
       )}
-      {section !== null && (
+      {section === 'memory' && (
+        // A bot always learns, so there are no switches: only what waits for review and what it keeps.
+        <LearningSection agentId={bot.id} value={BOT_LEARNING} onChange={() => {}} isSettingsHidden />
+      )}
+      {section !== null && section !== 'memory' && (
         <form onSubmit={save}>
           <VStack gap={3}>
             {error !== null && <Banner status="error" title={error} />}
@@ -228,9 +233,6 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
             )}
             {section === 'behaviour' && (
                 <SettingList label="Behaviour">
-                  <SettingRow title="Social prompt" description="How it speaks, kept separate from the copied prompt.">
-                    <TextArea label="Social prompt" isLabelHidden value={social} onChange={setSocial} rows={3} maxLength={2000} />
-                  </SettingRow>
                   <SettingRow title="Contact scope" description="Comma-separated handles this bot may address; blank means every bot of yours.">
                     <TextInput label="Contact scope" isLabelHidden value={scope} onChange={setScope} status={scopeError ? { type: 'error', message: scopeError } : undefined} />
                   </SettingRow>
@@ -268,11 +270,6 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                 </SettingList>
             )}
             {section === 'routines' && <BotRoutines botId={bot.id} />}
-            {section === 'memory' && (
-              learning === null || learning.notes.length === 0
-                ? <Text color="secondary">{memory === 'Off' ? 'Learning is off for this bot.' : 'Nothing remembered yet.'}</Text>
-                : <SettingList label="Notes">{learning.notes.map((note) => <SettingRow key={note.id} description={note.content} />)}</SettingList>
-            )}
             {editable && <Button label="Save" variant="primary" isLoading={saving} isDisabled={saving} onClick={() => save()} />}
           </VStack>
         </form>

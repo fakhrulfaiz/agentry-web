@@ -50,13 +50,15 @@ export function pendingCount(learning: Pick<AgentLearning, 'notes' | 'skills'>):
 const messageOf = (err: unknown, fallback: string): string => (err instanceof ApiError ? err.message : fallback)
 const when = (seconds: number): string => ago(seconds)
 
-export function LearningSection({ agentId, value, onChange, onPending }: {
+export function LearningSection({ agentId, value, onChange, onPending, isSettingsHidden = false }: {
   /** Absent for an agent that is not saved yet: only the switches show. */
   agentId?: string
   value: AgentLearningSettings
   onChange(next: AgentLearningSettings): void
   /** Called with the number of proposals waiting, whenever it is known or changes. */
   onPending?(count: number): void
+  /** For an agent whose learning is not a choice (a bot). */
+  isSettingsHidden?: boolean
 }) {
   const [data, setData] = useState<AgentLearning | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -126,35 +128,37 @@ export function LearningSection({ agentId, value, onChange, onPending }: {
       {agentId && usage && !usage.limits && (
         <Text type="supporting" color="secondary" data-testid="learning-usage">{`Reviews this month: ${String(usage.reviews)} · tokens: ${usage.tokens.toLocaleString('en-US')}`}</Text>
       )}
-      <SettingList>
-        <SettingRow>
-          <Switch
-            label="Learn from chats"
-            description="Every few turns it reviews the chat and may propose a skill or a note."
-            value={value.enabled}
-            onChange={(enabled) => set({ enabled })}
+      {!isSettingsHidden && (
+        <SettingList>
+          <SettingRow>
+            <Switch
+              label="Learn from chats"
+              description="Every few turns it reviews the chat and may propose a skill or a note."
+              value={value.enabled}
+              onChange={(enabled) => set({ enabled })}
+            />
+          </SettingRow>
+          <SettingRow>
+            <Switch
+              label="Use what it learned"
+              description="Approved notes are added to the start of every chat with this agent."
+              value={value.memory}
+              isDisabled={!value.enabled}
+              onChange={(memory) => set({ memory })}
+            />
+          </SettingRow>
+          <SettingRow
+            title="New skills"
+            description="Approving automatically skips the review below."
+            control={
+              <SegmentedControl label="New skills" size="sm" value={value.auto_approve ? 'auto' : 'ask'} onChange={(v) => set({ auto_approve: v === 'auto' })}>
+                <SegmentedControlItem value="ask" label="Ask me first" isDisabled={!value.enabled} />
+                <SegmentedControlItem value="auto" label="Approve automatically" isDisabled={!value.enabled} />
+              </SegmentedControl>
+            }
           />
-        </SettingRow>
-        <SettingRow>
-          <Switch
-            label="Use what it learned"
-            description="Approved notes are added to the start of every chat with this agent."
-            value={value.memory}
-            isDisabled={!value.enabled}
-            onChange={(memory) => set({ memory })}
-          />
-        </SettingRow>
-        <SettingRow
-          title="New skills"
-          description="Approving automatically skips the review below."
-          control={
-            <SegmentedControl label="New skills" size="sm" value={value.auto_approve ? 'auto' : 'ask'} onChange={(v) => set({ auto_approve: v === 'auto' })}>
-              <SegmentedControlItem value="ask" label="Ask me first" isDisabled={!value.enabled} />
-              <SegmentedControlItem value="auto" label="Approve automatically" isDisabled={!value.enabled} />
-            </SegmentedControl>
-          }
-        />
-      </SettingList>
+        </SettingList>
+      )}
 
       {!agentId ? (
         <Text type="supporting" color="secondary">What it learns shows up here once the agent is saved.</Text>

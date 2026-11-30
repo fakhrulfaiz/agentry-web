@@ -21,7 +21,6 @@ test('bots flow: evolve an agent and chat with the new bot', async ({ page, requ
   await page.goto('/agents')
   await page.getByRole('button', { name: 'More for Ada' }).click()
   await page.getByRole('menuitem', { name: 'Evolve to bot' }).click()
-  await page.getByRole('checkbox', { name: 'Social persona' }).check()
   await page.getByRole('checkbox', { name: 'Start a chat with this bot' }).check()
   await page.getByRole('button', { name: 'Make bot', exact: true }).click()
   await expect(page).toHaveURL(/\/c\/sess_mock\d+$/)

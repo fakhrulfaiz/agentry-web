@@ -297,7 +297,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
             {state.error !== null && <Banner status="error" title={state.error} />}
             <ChatLayout
               xstyle={styles.chat}
-              density="balanced"
+              density="spacious"
               composer={
                 <Composer
                   onSend={send}

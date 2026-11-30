@@ -67,7 +67,7 @@ describe('Evolve to bot', () => {
     expect(dialog).toHaveAccessibleName('Make a bot from Ada')
     expect(dialog).toHaveTextContent('A separate bot; the source agent is not changed.')
     for (const label of [
-      'Social persona', 'Seed memory', 'Start a chat with this bot', 'Proactive schedule',
+      'Seed memory', 'Start a chat with this bot', 'Proactive schedule',
     ]) {
       expect(await screen.findByRole('checkbox', { name: label })).toBeInTheDocument()
     }
@@ -78,7 +78,7 @@ describe('Evolve to bot', () => {
 
   it('creates the bot copy, seeds the maker chat with the chosen step and source id, and leaves the agent untouched', async () => {
     const { user } = await openDialog()
-    await user.click(screen.getByRole('checkbox', { name: 'Social persona' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Seed memory' }))
     await user.click(screen.getByRole('button', { name: 'Make bot' }))
 
     await waitFor(() => expect(apiMock.createBot).toHaveBeenCalledWith({ source_agent_id: 'agent_ada', name: 'Ada' }))
@@ -86,7 +86,7 @@ describe('Evolve to bot', () => {
       agentId: 'maker',
       text: expect.stringContaining('agent_ada'),
     }))
-    expect(apiMock.createSession.mock.calls[0][0].text).toMatch(/social persona/i)
+    expect(apiMock.createSession.mock.calls[0][0].text).toMatch(/seed memory/i)
     expect(nav.push).toHaveBeenCalledWith('/c/sess_maker')
     expect(apiMock.updateAgent).not.toHaveBeenCalled()
     expect(agents).toEqual([{ id: 'agent_ada', name: 'Ada', model: 'm1', instructions: 'Sort the mail', description: 'Keeps your inbox tidy' }])
