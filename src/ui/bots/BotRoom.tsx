@@ -6,14 +6,12 @@
  * Approvals are answered on the acting bot's own session.
  */
 import { Banner } from '@astryxdesign/core/Banner'
-import { ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatMessageMetadata, ChatSystemMessage } from '@astryxdesign/core/Chat'
+import { ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatSystemMessage } from '@astryxdesign/core/Chat'
 import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
-import { Timestamp } from '@astryxdesign/core/Timestamp'
 import { VStack } from '@astryxdesign/core/VStack'
-import { UserIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { avatarOf } from '@/agents/avatar'
 import { api, ApiError, isSignedOut } from '@/api/client'
@@ -25,10 +23,10 @@ import { ApprovalCard } from '@/ui/chat/ApprovalCard'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import { IconTile } from '@/ui/shared/IconTile'
 import { announceBotRosterChanged } from './bot-roster-events'
 import { RoomHeader } from './RoomHeader'
 import { activeBot, handoffTargets, initialRoomState, roomReducer, selectLines, type RoomState } from './room-reducer'
+import { dividerLabel, needsDivider } from './room-time'
 import { approvalsIn, roomStatus } from './room-status'
 
 /** Subscribes to only the current responder's session and folds its live items into the transcript. */
@@ -60,28 +58,34 @@ function authorKey(line: RoomLine): string {
   return 'bot_id' in line.author ? `bot:${line.author.bot_id}` : 'you'
 }
 
-/** Corner grouping for consecutive bubbles from the same speaker, with a name on every one. */
-function bubbleGroup(lines: readonly RoomLine[], index: number): 'first' | 'middle' | 'last' {
+/** Corner grouping for consecutive bubbles from the same speaker; a divider starts a fresh run. */
+function bubbleGroup(lines: readonly RoomLine[], index: number, dividerBefore: readonly boolean[]): 'first' | 'middle' | 'last' {
   const line = lines[index]!
   let previous: RoomLine | undefined
   for (let i = index - 1; i >= 0; i--) {
+    if (dividerBefore[i] === true) break
     if (isBubble(lines[i]!)) { previous = lines[i]!; break }
   }
   if (previous === undefined || authorKey(previous) !== authorKey(line)) return 'first'
   let next: RoomLine | undefined
   for (let i = index + 1; i < lines.length; i++) {
+    if (dividerBefore[i] === true) break
     if (isBubble(lines[i]!)) { next = lines[i]!; break }
   }
   return next !== undefined && authorKey(next) === authorKey(line) ? 'middle' : 'last'
 }
 
-function TranscriptLine({ state, line, group }: { state: RoomState; line: RoomLine; group: 'first' | 'middle' | 'last' }) {
+function TranscriptLine({ state, line, group, isGroupRoom }: {
+  state: RoomState
+  line: RoomLine
+  group: 'first' | 'middle' | 'last'
+  isGroupRoom: boolean
+}) {
   const botId = 'bot_id' in line.author ? line.author.bot_id : undefined
   const bot: Bot | undefined = botId === undefined ? undefined : state.bots.find((b) => b.id === botId)
-  const label = bot?.name ?? 'You'
-  const avatar = bot !== undefined
-    ? <AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} />
-    : <IconTile icon={UserIcon} hue="slate" size="sm" label="You" />
+  // A private room is just you and one bot: showing names and avatars on every
+  // line is noise. Group rooms still need to say who is speaking.
+  const showAuthor = isGroupRoom && bot !== undefined
 
   if (line.role === 'activity' || line.role === 'approval' || line.queued === true) {
     return (
@@ -91,11 +95,15 @@ function TranscriptLine({ state, line, group }: { state: RoomState; line: RoomLi
     )
   }
   return (
-    <ChatMessage sender={bot === undefined ? 'user' : 'assistant'} avatar={avatar}>
+    <ChatMessage
+      sender={bot === undefined ? 'user' : 'assistant'}
+      avatar={showAuthor ? <AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} /> : undefined}
+    >
       <ChatMessageBubble
         group={group}
-        name={<Text type="supporting" weight="semibold" color="secondary">{label}</Text>}
-        metadata={line.created_at ? <ChatMessageMetadata timestamp={<Timestamp value={line.created_at} format="time" />} /> : undefined}
+        name={showAuthor
+          ? <Text type="supporting" weight="semibold" color="secondary">{bot.name}</Text>
+          : undefined}
       >
         <Markdown text={line.text} />
       </ChatMessageBubble>
@@ -164,6 +172,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const send = async (text: string) => {
     try {
       const result = await api.sendRoomMessage(roomId, text)
+      announceBotRosterChanged()
       dispatch({ type: 'message', message: result.message, queued: result.queued })
       if (result.ambiguous) {
         dispatch({ type: 'error', message: 'More than one bot matched that name. Use a full @handle.' })
@@ -192,6 +201,18 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const targets = handoffTargets(state)
   const streamBot = state.bots.find((bot) => bot.id === addressed.current) ?? responder
   const lines = selectLines(state)
+  // The API's live lines have no timestamp; only stored lines anchor a divider.
+  const dividerBefore: boolean[] = []
+  let previousDatedLine: RoomLine | undefined
+  for (const line of lines) {
+    dividerBefore.push(needsDivider(previousDatedLine?.created_at, line.created_at))
+    if (line.created_at) previousDatedLine = line
+  }
+  const isGroupRoom = state.room?.kind === 'group'
+  const dmBot = state.room?.kind === 'dm'
+    ? state.bots.find((bot) => bot.id === (state.room?.active_bot_id ?? state.room?.lead_bot_id ?? state.room?.member_bot_ids[0]))
+    : undefined
+  const greeting = lines.length === 0 ? dmBot?.greeting ?? undefined : undefined
   const queuedCount = lines.filter((line) => line.queued === true).length
   const status = roomStatus({
     busy: state.room?.busy === true,
@@ -240,21 +261,44 @@ export function BotRoom({ roomId }: { roomId: string }) {
             {state.error !== null && <Banner status="error" title={state.error} />}
             <ChatLayout
               xstyle={styles.chat}
-              density="compact"
+              density="balanced"
               composer={
                 <Composer
                   onSend={send}
                   isRunning={state.room?.busy === true}
-                  placeholder={state.room?.kind === 'group'
+                  density="compact"
+                  placeholder={isGroupRoom
                     ? `Message the room · ${state.bots.filter((bot) => state.room?.member_bot_ids.includes(bot.id)).map((bot) => `@${bot.handle}`).join(', ')}, @everyone…`
-                    : 'Message your bot…'}
+                    : dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
                 />
               }
             >
-              <ChatMessageList align="top" gap={1}>
-                {lines.map((line, index) => (
-                  <TranscriptLine key={line.id} state={state} line={line} group={bubbleGroup(lines, index)} />
-                ))}
+              <ChatMessageList align="bottom" gap={2}>
+                {lines.flatMap((line, index) => {
+                  const entries: ReactNode[] = []
+                  if (dividerBefore[index] === true) {
+                    entries.push(
+                      <ChatSystemMessage key={`divider:${line.id}`} variant="divider">
+                        {dividerLabel(line.created_at, new Date())}
+                      </ChatSystemMessage>,
+                    )
+                  }
+                  entries.push(
+                    <TranscriptLine
+                      key={line.id}
+                      state={state}
+                      line={line}
+                      group={bubbleGroup(lines, index, dividerBefore)}
+                      isGroupRoom={isGroupRoom}
+                    />,
+                  )
+                  return entries
+                })}
+                {greeting !== undefined && (
+                  <ChatMessage sender="assistant">
+                    <ChatMessageBubble><Markdown text={greeting} /></ChatMessageBubble>
+                  </ChatMessage>
+                )}
                 {sessionId !== null && streamBot !== undefined && <LiveTurn sessionId={sessionId} botId={streamBot.id} onLive={onLive} />}
               </ChatMessageList>
             </ChatLayout>

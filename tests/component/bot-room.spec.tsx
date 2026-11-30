@@ -17,6 +17,11 @@ const apiMock = vi.hoisted(() => ({
 }))
 const live = vi.hoisted(() => ({ sessions: [] as string[], items: [] as unknown[] }))
 const nav = vi.hoisted(() => ({ query: '', push: vi.fn() }))
+const roster = vi.hoisted(() => ({ announce: vi.fn() }))
+vi.mock('@/ui/bots/bot-roster-events', () => ({
+  BOT_ROSTER_CHANGED: 'agentry:bot-roster-changed',
+  announceBotRosterChanged: roster.announce,
+}))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: nav.push, replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(nav.query),
@@ -71,6 +76,10 @@ function message(id: string, partial: Partial<RoomMessage>): RoomMessage {
   }
 }
 
+function datedLine(id: string, text: string, createdAt: string): RoomMessage {
+  return message(id, { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text, created_at: createdAt })
+}
+
 const MESSAGES = [
   message('m1', { text: 'Team, what did we ship?' }),
   message('m2', { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text: 'I shipped the renderer.' }),
@@ -84,6 +93,7 @@ beforeEach(() => {
   live.items.length = 0
   nav.query = ''
   nav.push.mockReset()
+  roster.announce.mockReset()
   apiMock.getRoom.mockResolvedValue(room)
   apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: MESSAGES })
   apiMock.listBots.mockResolvedValue({ object: 'list', data: BOTS })
@@ -153,12 +163,12 @@ describe('BotRoom', () => {
     finishRefresh?.()
   })
 
-  it('renders the owner avatar as a themed icon tile, not a raw glyph', async () => {
+  it('shows the owner line without an avatar or name', async () => {
     render(<BotRoom roomId="room_team" />)
-    await screen.findByText('I shipped the renderer.')
-    const you = screen.getByRole('img', { name: 'You' })
-    expect(you.querySelector('svg')).not.toBeNull()
-    expect(you.textContent ?? '').not.toContain('●')
+    const log = await screen.findByRole('log')
+    expect(within(log).getByText('Team, what did we ship?')).toBeInTheDocument()
+    expect(within(log).queryByRole('img', { name: 'You' })).not.toBeInTheDocument()
+    expect(within(log).queryByText('You')).not.toBeInTheDocument()
   })
 
   it('sends a line through the room, not a private chat session', async () => {
@@ -239,5 +249,83 @@ describe('BotRoom', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Hand off to Bob' })).toBeInTheDocument()
     expect(within(menu).queryByRole('menuitem', { name: 'Hand off to Cara' })).not.toBeInTheDocument()
     expect(within(menu).queryByRole('menuitem', { name: 'Hand off to Dan' })).not.toBeInTheDocument()
+  })
+
+  it('keeps bot and owner bubbles quiet in a private room', async () => {
+    apiMock.getRoom.mockResolvedValue(dmRoom)
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [
+      message('m-owner', { text: 'Hi Ada' }),
+      datedLine('m-bot', 'Hello from Ada', '2026-11-30T08:00:00'),
+    ] })
+    render(<BotRoom roomId="room_dm_ada" />)
+    const log = await screen.findByRole('log')
+    expect(within(log).getByText('Hello from Ada')).toBeInTheDocument()
+    expect(within(log).queryByRole('img', { name: 'Ada' })).not.toBeInTheDocument()
+    expect(within(log).queryByText('You')).not.toBeInTheDocument()
+  })
+
+  it('names the private room’s bot in the composer placeholder', async () => {
+    apiMock.getRoom.mockResolvedValue(dmRoom)
+    render(<BotRoom roomId="room_dm_ada" />)
+    expect(await screen.findByText('Message Ada')).toBeInTheDocument()
+  })
+
+  it('shows a bot’s greeting as the only bubble in an empty private room', async () => {
+    apiMock.getRoom.mockResolvedValue(dmRoom)
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [] })
+    apiMock.listBots.mockResolvedValue({ object: 'list', data: [
+      { ...BOTS[0]!, greeting: 'Hi, I’m Ada. Ask me anything.' },
+    ] })
+    render(<BotRoom roomId="room_dm_ada" />)
+    const log = await screen.findByRole('log')
+    expect(await within(log).findByText('Hi, I’m Ada. Ask me anything.')).toBeInTheDocument()
+    expect(within(log).queryByRole('img', { name: 'Ada' })).not.toBeInTheDocument()
+  })
+
+  it('separates stored lines after a gap of more than an hour', async () => {
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [
+      datedLine('m6', 'Morning', '2026-11-30T06:00:00'),
+      datedLine('m8', 'Later', '2026-11-30T08:00:00'),
+    ] })
+    render(<BotRoom roomId="room_team" />)
+    const log = await screen.findByRole('log')
+    await waitFor(() => expect(within(log).getAllByRole('separator')).toHaveLength(2))
+    expect(within(log).getByRole('separator', { name: /6:00/ })).toBeInTheDocument()
+    expect(within(log).getByRole('separator', { name: /8:00/ })).toBeInTheDocument()
+  })
+
+  it('uses one separator for stored lines a minute apart', async () => {
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [
+      datedLine('m1', 'First', '2026-11-30T08:00:00'),
+      datedLine('m2', 'Next', '2026-11-30T08:01:00'),
+    ] })
+    render(<BotRoom roomId="room_team" />)
+    const log = await screen.findByRole('log')
+    await waitFor(() => expect(within(log).getAllByRole('separator')).toHaveLength(1))
+    expect(within(log).getByText('First')).toBeInTheDocument()
+    expect(within(log).getByText('Next')).toBeInTheDocument()
+  })
+
+  it('gives an undated live line no separator of its own', async () => {
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [
+      datedLine('m1', 'Stored line', '2026-11-30T08:00:00'),
+    ] })
+    live.items.push({ kind: 'assistant', id: 'item-live', text: 'Live line', streaming: true })
+    render(<BotRoom roomId="room_team" />)
+    const log = await screen.findByRole('log')
+    expect(await within(log).findByText('Live line')).toBeInTheDocument()
+    expect(within(log).getAllByRole('separator')).toHaveLength(1)
+    expect(within(log).queryByText(/Invalid/i)).not.toBeInTheDocument()
+  })
+
+  it('refreshes the bot roster after a room line is accepted', async () => {
+    const user = userEvent.setup()
+    render(<BotRoom roomId="room_team" />)
+    await screen.findByText('I shipped the renderer.')
+    expect(roster.announce).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('textbox', { name: 'Message input' }))
+    await user.keyboard('ping{Enter}')
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping'))
+    expect(roster.announce).toHaveBeenCalledTimes(1)
   })
 })

@@ -232,8 +232,8 @@ export function Composer({
   initialValue?: string
   status?: { type: 'error' | 'warning'; message?: string }
   autoFocus?: boolean
-  /** `spacious` makes the input taller (the new-chat page). */
-  density?: 'balanced' | 'spacious'
+  /** `compact` keeps bot rooms short; `spacious` makes the input taller (the new-chat page). */
+  density?: 'compact' | 'balanced' | 'spacious'
   /** Extra controls after Attach in the footer (the open chat's Helpers button). */
   extraActions?: ReactNode
 }) {
