@@ -12,6 +12,7 @@ import { avatarOf } from '@/agents/avatar'
 import type { Bot } from '@/api/types'
 import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { EntityCard } from '@/ui/cards/EntityCard'
+import { botStatusLabel } from './room-status'
 import { BotSettings } from './BotSettings'
 
 export function BotContactCard({ bot, bots, onTalk, onChanged }: {
@@ -36,7 +37,7 @@ export function BotContactCard({ bot, bots, onTalk, onChanged }: {
         <Text type="supporting" color="secondary">{bot.description ?? 'No description yet.'}</Text>
         <HStack gap={2}>
           <Text type="supporting">@{bot.handle}</Text>
-          <Text type="supporting" color="secondary">{bot.presence.replace('_', ' ')}</Text>
+          <Text type="supporting" color="secondary">{botStatusLabel(bot.presence)}</Text>
         </HStack>
       </EntityCard>
       <BotSettings bot={bot} bots={bots} isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={onChanged} />

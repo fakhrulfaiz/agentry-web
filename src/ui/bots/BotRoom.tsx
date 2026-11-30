@@ -26,6 +26,7 @@ import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { activeBot, handoffTargets, initialRoomState, roomReducer, selectLines, type RoomState } from './room-reducer'
+import { approvalsIn, roomStatus } from './room-status'
 
 /** Subscribes to only the current responder's session and folds its live items into the transcript. */
 function LiveTurn({ sessionId, botId, onLive }: { sessionId: string; botId: string; onLive: (sessionId: string, botId: string, views: readonly MessageView[]) => void }) {
@@ -131,6 +132,14 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const responder = activeBot(state)
   const targets = handoffTargets(state)
   const streamBot = state.bots.find((bot) => bot.id === addressed.current) ?? responder
+  const lines = selectLines(state)
+  const queuedCount = lines.filter((line) => line.queued === true).length
+  const status = roomStatus({
+    busy: state.room?.busy === true,
+    queued: queuedCount,
+    needsYou: approvalsIn(lines).length > 0,
+    activePresence: responder?.presence ?? 'available',
+  })
 
   const handoff = async (botId: string) => {
     try {
@@ -164,7 +173,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
         </HStack>
         {responder !== undefined && (
           <Text type="supporting" color="secondary">
-            {state.room?.busy === true ? `${responder.name} is working. New lines queue until this turn ends.` : `${responder.name} answers next.`}
+            {`${responder.name} · ${status}${queuedCount > 0 && status !== 'queued' ? ' · queued' : ''} — `}
+            {state.room?.busy === true ? 'new lines wait until this turn ends.' : 'answers next.'}
           </Text>
         )}
         {state.error !== null && <Banner status="error" title={state.error} />}

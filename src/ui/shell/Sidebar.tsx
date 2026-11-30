@@ -39,6 +39,7 @@ import { announceProjects, useProjectChanges } from './project-events'
 import { groupSessionsForSidebar, type SidebarSection } from './project-groups'
 import { DeleteDialog, isStarred, RenameDialog, SESSIONS_CHANGED, useSessionChanges, useStarToggle } from './session-actions'
 import { UserMenu, type ShellIdentity } from './UserMenu'
+import { NeedsYouPanel } from '@/ui/bots/NeedsYouPanel'
 import { SectionHeader } from './SectionHeader'
 import { DEFAULT_VIEW, groupByEnvironment, orderProjects, orderSessions, readView, writeView, type GroupBy, type OrderBy, type ShowChats, type SidebarView } from './sidebar-view'
 
@@ -598,6 +599,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
             <VStack gap={2}>
               <SideNavItem label="Contacts" icon={UserGroupIcon} href="/bots" isSelected={pathname === '/bots'} size="sm" />
               <SideNavItem label="Rooms" icon={ChatBubbleLeftIcon} href="/bots#rooms" size="sm" />
+              <NeedsYouPanel />
             </VStack>
           ) : (
             <VStack gap={2}>

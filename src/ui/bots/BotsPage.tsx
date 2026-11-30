@@ -18,29 +18,36 @@ import type { Bot, Room } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid, EntityCard } from '@/ui/cards/EntityCard'
 import { BotContactCard } from './BotContactCard'
-
-function roomTitle(room: Room, bots: Bot[]): string {
-  if (room.name) return room.name
-  if (room.kind === 'dm') {
-    const member = room.member_bot_ids[0]
-    const bot = bots.find((b) => b.id === member)
-    return bot ? `With ${bot.name}` : 'Private room'
-  }
-  return 'Group room'
-}
+import { collectNeeds } from './NeedsYouPanel'
+import { roomStatus, roomTitle, type RoomStatus } from './room-status'
 
 export function BotsPage() {
   const router = useRouter()
   const [bots, setBots] = useState<Bot[]>([])
   const [rooms, setRooms] = useState<Room[]>([])
+  const [statuses, setStatuses] = useState<Record<string, RoomStatus>>({})
+  const [queued, setQueued] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const [botList, roomList] = await Promise.all([api.listBots(), api.listRooms()])
-      setBots(botList.data)
-      setRooms(roomList.data)
+      const snapshot = await collectNeeds()
+      setBots(snapshot.bots)
+      setRooms(snapshot.rooms)
+      const next: Record<string, RoomStatus> = {}
+      for (const room of snapshot.rooms) {
+        const activeId = room.active_bot_id ?? room.lead_bot_id ?? room.member_bot_ids[0]
+        const active = snapshot.bots.find((bot) => bot.id === activeId)
+        next[room.id] = roomStatus({
+          busy: room.busy,
+          queued: snapshot.queued.get(room.id) ?? 0,
+          needsYou: snapshot.needs.some((need) => need.roomId === room.id),
+          activePresence: active?.presence ?? 'available',
+        })
+      }
+      setStatuses(next)
+      setQueued(Object.fromEntries(snapshot.queued))
       setError(null)
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
@@ -113,7 +120,14 @@ export function BotsPage() {
                   key={room.id}
                   href={`/bots/rooms/${encodeURIComponent(room.id)}`}
                   title={roomTitle(room, bots)}
-                  footer={<Text type="supporting" color="secondary">{room.kind === 'dm' ? 'Private' : `${room.member_bot_ids.length} bots`}</Text>}
+                  footer={
+                    <Text type="supporting" color="secondary">
+                      {statuses[room.id] ?? 'available'}
+                      {(queued[room.id] ?? 0) > 0 && statuses[room.id] !== 'queued' ? ' · queued' : ''}
+                      {' · '}
+                      {room.kind === 'dm' ? 'Private' : `${room.member_bot_ids.length} bots`}
+                    </Text>
+                  }
                 />
               ))}
             </CardGrid>

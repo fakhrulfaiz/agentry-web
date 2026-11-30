@@ -12,7 +12,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: nav.push, refresh: vi.fn(), replace: vi.fn() }),
 }))
 
-const apiMock = vi.hoisted(() => ({ listBots: vi.fn(), listRooms: vi.fn(), createRoom: vi.fn() }))
+const apiMock = vi.hoisted(() => ({ listBots: vi.fn(), listRooms: vi.fn(), listRoomMessages: vi.fn(), getSession: vi.fn(), createRoom: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
   return { ...original, api: { ...original.api, ...apiMock } }
@@ -45,6 +45,8 @@ beforeEach(() => {
   for (const fn of Object.values(apiMock)) fn.mockReset()
   apiMock.listBots.mockResolvedValue({ object: 'list', data: BOTS })
   apiMock.listRooms.mockResolvedValue({ object: 'list', data: ROOMS })
+  apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.getSession.mockResolvedValue({ id: 'sess_1', status: 'idle', required_actions: [] })
   apiMock.createRoom.mockResolvedValue(room('room_new', 'dm', null, ['bot_bob']))
 })
 afterEach(() => cleanup())
