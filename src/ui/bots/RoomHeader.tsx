@@ -59,9 +59,9 @@ export function RoomHeader({ room, bots, responder, targets, status, queuedCount
   return (
     <HStack gap={2} vAlign="center">
       {isGroup
-        ? <IconTile icon={UserGroupIcon} hue="slate" size="md" label={title} />
-        : bot !== undefined && <AgentAvatar avatar={avatarOf(bot)} size="md" label={bot.name} />}
-      <Heading level={1} type="display-2">{title}</Heading>
+        ? <IconTile icon={UserGroupIcon} hue="slate" size="sm" label={title} />
+        : bot !== undefined && <AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} />}
+      <Heading level={1}>{title}</Heading>
       {bot !== undefined && (
         <IconButton
           label={`Edit ${bot.name}`}

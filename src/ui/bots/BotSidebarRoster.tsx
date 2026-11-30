@@ -6,7 +6,6 @@
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { HStack } from '@astryxdesign/core/HStack'
-import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { SideNavItem } from '@astryxdesign/core/SideNav'
@@ -14,6 +13,8 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { MagnifyingGlassIcon, PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import * as stylex from '@stylexjs/stylex'
+import type { StyleXStyles } from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, isSignedOut } from '@/api/client'
@@ -21,6 +22,7 @@ import type { Bot } from '@/api/types'
 import { avatarOf } from '@/agents/avatar'
 import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { goToLogin } from '@/chat/use-conversation'
+import { IconTile } from '@/ui/shared/IconTile'
 import { botRows } from './bot-rows'
 import { announceBotRosterChanged } from './bot-roster-events'
 import { NeedsYouPanel } from './NeedsYouPanel'
@@ -28,6 +30,16 @@ import { openPrivateRoom } from './room-navigation'
 import { relativeTime } from './room-time'
 import { roomTitle } from './room-status'
 import { useBotRoster } from './use-bot-roster'
+
+const styles = stylex.create({
+  // A selected contact reads as a quiet grey row, not a solid accent block.
+  roster: { '--color-accent-muted': 'var(--color-background-muted)' },
+})
+
+/** A section label that starts on the same line as the row icons. */
+function sectionLabel(text: string) {
+  return <VStack paddingInline={2}><Text type="supporting" color="secondary">{text}</Text></VStack>
+}
 
 /** A room row's quiet right-hand activity time, omitted before the first message. */
 function timeText(iso: string | undefined): string | undefined {
@@ -134,7 +146,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
         />
       </HStack>
       {shownError !== null && <Banner status="error" title={shownError} />}
-      <List header="Bots" density="balanced">
+      <List header={sectionLabel('Bots')} density="balanced" xstyle={styles.roster as unknown as StyleXStyles}>
         {rows.map((row) => {
           const time = timeText(row.lastAt)
           const selected = row.roomId !== null && pathname === `/bots/rooms/${row.roomId}`
@@ -159,7 +171,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
         })}
       </List>
       {groups.length > 0 && (
-        <List header="Rooms" density="balanced">
+        <List header={sectionLabel('Rooms')} density="balanced" xstyle={styles.roster as unknown as StyleXStyles}>
           {groups.map((room) => {
             const time = timeText(lastAtByRoomId[room.id])
             const status = statusByRoomId[room.id] ?? 'available'
@@ -173,7 +185,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
                 key={room.id}
                 label={<Text weight="semibold">{roomTitle(room, bots)}</Text>}
                 description={description}
-                startContent={<Icon icon={UserGroupIcon} color="secondary" size="sm" />}
+                startContent={<IconTile icon={UserGroupIcon} hue="slate" size="md" />}
                 {...(time === undefined ? {} : { endContent: <Text type="supporting" color="secondary">{time}</Text> })}
                 href={`/bots/rooms/${encodeURIComponent(room.id)}`}
                 isSelected={pathname === `/bots/rooms/${room.id}`}

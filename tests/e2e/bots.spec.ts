@@ -93,3 +93,16 @@ test('bots wire: a busy room queues a line without answering or handing off', as
   // Only the user's line was stored; no answer was produced while busy.
   expect(afterMessages.data).toHaveLength(beforeMessages.data.length + 1)
 })
+
+test('bots layout: the composer docks at the bottom and the title stays compact', async ({ page }) => {
+  await signIn(page)
+  for (const size of [{ width: 1392, height: 800 }, { width: 390, height: 780 }]) {
+    await page.setViewportSize(size)
+    await page.goto('/bots/rooms/room_team')
+    const composer = page.getByRole('textbox', { name: 'Message input' })
+    await expect(composer).toBeVisible()
+    await expect.poll(async () => (await composer.boundingBox())?.y ?? 0).toBeGreaterThan(size.height - 160)
+    const title = page.getByRole('heading', { level: 1 })
+    expect(await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeLessThanOrEqual(24)
+  }
+})

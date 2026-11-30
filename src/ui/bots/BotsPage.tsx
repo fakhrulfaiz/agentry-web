@@ -47,7 +47,7 @@ export function BotsPage() {
   const shownError = actionError ?? error
   return (
     <Layout height="auto" padding={4} contentWidth={900}>
-      <VStack gap={5}>
+      <VStack gap={5} paddingBlock={6}>
         <VStack gap={1}>
           <Heading level={1} type="display-2">Bot</Heading>
           <Text color="secondary">Talk to a bot, or open a room you share.</Text>

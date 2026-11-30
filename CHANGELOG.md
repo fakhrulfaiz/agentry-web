@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-30: Bot pages layout: the message box docks at the bottom, the room title and header are compact and aligned with the messages, the selected contact is a quiet grey row, room rows line up with bot rows, settings name each field once, and the Bot overview has top spacing.
 - 2026-11-30: Bots mode now has a messenger-style sidebar: searchable bot contacts and rooms with quiet activity times, a New menu, and a Needs you inbox that disappears when empty. A room uses a compact header with its title, live status, model and handoff/stop actions; 1:1 transcripts drop per-line avatars and names, long gaps get time dividers, an empty private room shows its bot's greeting, and the composer is compact and names the bot in a private room.
 - 2026-11-30: The bot launcher and sidebar share one roster load, and creating a room or answering an approval refreshes every open roster view. A new 1:1 room and a cleared **Needs you** state now appear without a reload.
 - 2026-11-30: Bots mode is now a chat-first workspace: the Chat | Bot switch sits on the right of the open sidebar header, bot contacts and rooms fill the sidebar roster, rooms use astryx chat bubbles and the shared composer, settings live in a drawer, and **Evolve to bot** is one short "Make a bot from…" dialog with the five optional steps. Queue, mentions, handoff, presence, learning, approvals and the API contract are unchanged.
@@ -246,6 +247,8 @@ First tagged release: the claude.ai-style Agentry frontend (sign-in, chat with l
 - The new-chat environment menu names each environment with its provider and state (`Data box · sandbox · Stopped`) and includes stopped sandboxes, which start on send. The BFF allow-list adds `POST /agents/environments/{id}/start|stop|reset`.
 
 ## Unreleased
+
+- 2026-11-30: Bot pages layout: the message box docks at the bottom, the room title and header are compact and aligned with the messages, the selected contact is a quiet grey row, room rows line up with bot rows, settings name each field once, and the Bot overview has top spacing.
 
 - 2026-11-24: Docs: Agentry Sandbox status and dev setup in the agent guide (the backend integration lives in the API and `agentry-sandbox`; no web change yet).
 - 2026-11-25: Trajectory timing like the DeepSeek Harness web app, from the API's new item timing (`timing`, `step`, `usage` on saved items; older items fall back as before). The overview has Turns, Assistant, Tools and Subagents lanes; an assistant step's wait for its first token is drawn lighter than its generation, and hovering a span shows its start, first token, generating time and total. Ledger rows show each step's and call's duration (`340 ms`, `1.3 s`; user messages, being a moment, show none); a turn's Input is the context of its last step (as DeepSeek Harness counts it), with Output and Think added up over its steps; a subagent still running is drawn running instead of ending at its spawn; the inspector shows the step's token usage, TTFT, generation time and throughput (tokens per second). Long one-line rows (large tool results) no longer widen the page past the screen and push the Event details panel out of view.

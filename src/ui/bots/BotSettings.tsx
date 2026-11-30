@@ -158,22 +158,23 @@ export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
                     </Popover>
                   </SettingRow>
                   <SettingRow title="Mention handle" description="How you and other bots @mention this bot.">
-                    <TextInput label="Handle" value={handle} onChange={setHandle} status={handleError ? { type: 'error', message: handleError } : undefined} />
+                    <TextInput label="Handle" isLabelHidden value={handle} onChange={setHandle} status={handleError ? { type: 'error', message: handleError } : undefined} />
                   </SettingRow>
-                  <SettingRow title="Greeting" description="Shown when a private room opens.">
-                    <TextInput label="Greeting" value={greeting} onChange={setGreeting} />
+                  <SettingRow title="Greeting" description="Shown when a new chat opens.">
+                    <TextInput label="Greeting" isLabelHidden value={greeting} onChange={setGreeting} />
                   </SettingRow>
                 </SettingList>
                 <SettingList label="In rooms">
                   <SettingRow title="Social prompt" description="Extra room guidance, kept separate from the copied prompt.">
-                    <TextArea label="Social prompt" value={social} onChange={setSocial} rows={3} maxLength={2000} description="Stored as profile text, never as harness instructions." />
+                    <TextArea label="Social prompt" isLabelHidden value={social} onChange={setSocial} rows={3} maxLength={2000} />
                   </SettingRow>
                   <SettingRow title="Contact scope" description="Comma-separated handles this bot may address; blank means every bot of yours.">
-                    <TextInput label="Contact scope" value={scope} onChange={setScope} status={scopeError ? { type: 'error', message: scopeError } : undefined} />
+                    <TextInput label="Contact scope" isLabelHidden value={scope} onChange={setScope} status={scopeError ? { type: 'error', message: scopeError } : undefined} />
                   </SettingRow>
                   <SettingRow title="Presence" description="Working and needs you are set by the room, not here.">
                     <Selector
                       label="Presence"
+                      isLabelHidden
                       value={presence}
                       onChange={(value) => {
                         setPresence(value === 'paused' ? 'paused' : 'available')

@@ -45,6 +45,8 @@ function LiveTurn({ sessionId, botId, onLive }: { sessionId: string; botId: stri
 type RoomLine = ReturnType<typeof selectLines>[number]
 
 const styles = stylex.create({
+  // LayoutContent is not a flex column, so the page needs its own height for the composer to dock.
+  page: { blockSize: '100%', minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
   // ChatLayout needs an explicit bounded box to scroll its transcript and dock the composer.
   chat: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
 })
@@ -237,9 +239,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
   return (
     <Layout
       height="fill"
-      contentWidth={900}
       header={
-        <LayoutHeader padding={2}>
+        <LayoutHeader padding={3} hasDivider>
           <RoomHeader
             room={state.room}
             bots={state.bots}
@@ -257,7 +258,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
       }
       content={
         <LayoutContent padding={0} isScrollable={false}>
-          <VStack gap={2} xstyle={styles.chat}>
+          <VStack gap={2} xstyle={styles.page}>
             {state.error !== null && <Banner status="error" title={state.error} />}
             <ChatLayout
               xstyle={styles.chat}
