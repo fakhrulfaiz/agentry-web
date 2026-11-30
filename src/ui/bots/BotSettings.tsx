@@ -1,0 +1,128 @@
+'use client'
+
+/**
+ * A bot's contact-card settings. Only social/profile data is editable here:
+ * the copied harness prompt, tools and learning settings stay untouched.
+ */
+import { Selector } from '@astryxdesign/core/Selector'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import type { FormEvent } from 'react'
+import { useEffect, useState } from 'react'
+import { api, ApiError, isSignedOut } from '@/api/client'
+import type { Bot, BotPresence } from '@/api/types'
+import { goToLogin } from '@/chat/use-conversation'
+import { FormDialog } from '@/ui/shared/FormDialog'
+import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+
+const handleKey = (value: string) => value.trim().replace(/^@/, '').toLowerCase()
+
+/** The handles the bot may address, or null for the owner-wide roster. */
+function scopeIds(text: string, bots: Bot[]): string[] | null {
+  const handles = text.split(',').map((part) => part.trim().replace(/^@/, '')).filter(Boolean)
+  if (handles.length === 0) return null
+  return handles.map((handle) => {
+    const found = bots.find((bot) => handleKey(bot.handle) === handleKey(handle))
+    if (!found) throw new Error(`Unknown bot handle @${handle}.`)
+    return found.id
+  })
+}
+
+export function BotSettings({ bot, bots, isOpen, onClose, onSaved }: {
+  bot: Bot
+  bots: Bot[]
+  isOpen: boolean
+  onClose(): void
+  onSaved(next: Bot): void
+}) {
+  const [handle, setHandle] = useState(bot.handle)
+  const [greeting, setGreeting] = useState(bot.greeting ?? '')
+  const [social, setSocial] = useState(bot.social_prompt ?? '')
+  const [scope, setScope] = useState((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
+  const [presence, setPresence] = useState<BotPresence>(bot.presence === 'paused' ? 'paused' : 'available')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+    setHandle(bot.handle)
+    setGreeting(bot.greeting ?? '')
+    setSocial(bot.social_prompt ?? '')
+    setScope((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
+    setPresence(bot.presence === 'paused' ? 'paused' : 'available')
+    setError(null)
+  }, [bot, bots, isOpen])
+
+  const key = handleKey(handle)
+  const handleError = !key ? 'A handle is required.' : bots.some((other) => other.id !== bot.id && handleKey(other.handle) === key) ? 'This handle is already used.' : null
+  let scopeError: string | null = null
+  try {
+    scopeIds(scope, bots)
+  } catch (err) {
+    scopeError = err instanceof Error ? err.message : 'Unknown bot handle.'
+  }
+
+  const save = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (handleError !== null || scopeError !== null) {
+      // Handle problems already have an inline status; the footer repeats only
+      // errors that have no field of their own.
+      if (handleError === null) setError(scopeError)
+      return
+    }
+    setSaving(true)
+    setError(null)
+    void api
+      .updateBot(bot.id, {
+        handle: key,
+        greeting: greeting.trim() === '' ? null : greeting,
+        social_prompt: social.trim() === '' ? null : social,
+        contact_scope: scopeIds(scope, bots),
+        presence,
+      })
+      .then((saved) => {
+        onSaved(saved)
+        onClose()
+      })
+      .catch((err: unknown) => {
+        if (isSignedOut(err)) return goToLogin()
+        setError(err instanceof ApiError ? err.message : 'Could not save the bot settings.')
+      })
+      .finally(() => setSaving(false))
+  }
+
+  return (
+    <FormDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`${bot.name} settings`}
+      subtitle="How this bot appears in rooms and who it may address."
+      note={error ?? 'Its copied prompt and tools are unchanged.'}
+      action={{ label: 'Save', isLoading: saving, isDisabled: saving }}
+      onSubmit={save}
+    >
+      <SettingList label="Bot details">
+        <SettingRow title="Mention handle" description="How you and other bots @mention this bot.">
+          <TextInput label="Handle" value={handle} onChange={setHandle} status={handleError ? { type: 'error', message: handleError } : undefined} />
+        </SettingRow>
+        <SettingRow title="Greeting" description="Shown when a private room opens.">
+          <TextInput label="Greeting" value={greeting} onChange={setGreeting} />
+        </SettingRow>
+        <SettingRow title="Social prompt" description="Extra room guidance, kept separate from the copied prompt.">
+          <TextArea label="Social prompt" value={social} onChange={setSocial} rows={3} maxLength={2000} description="Stored as profile text, never as harness instructions." />
+        </SettingRow>
+        <SettingRow title="Contact scope" description="Comma-separated handles this bot may address; blank means every bot of yours.">
+          <TextInput label="Contact scope" value={scope} onChange={setScope} status={scopeError ? { type: 'error', message: scopeError } : undefined} />
+        </SettingRow>
+        <SettingRow title="Presence" description="Working and needs you are set by the room, not here.">
+          <Selector
+            label="Presence"
+            value={presence}
+            onChange={(value) => setPresence(value === 'paused' ? 'paused' : 'available')}
+            options={[{ value: 'available', label: 'Available' }, { value: 'paused', label: 'Paused' }]}
+          />
+        </SettingRow>
+      </SettingList>
+    </FormDialog>
+  )
+}

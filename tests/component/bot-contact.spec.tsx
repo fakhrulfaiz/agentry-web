@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import '../helpers/dom'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Bot } from '@/api/types'
+
+const apiMock = vi.hoisted(() => ({ updateBot: vi.fn() }))
+vi.mock('@/api/client', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/api/client')>()
+  return { ...original, api: { ...original.api, ...apiMock } }
+})
+
+const { BotContactCard } = await import('@/ui/bots/BotContactCard')
+
+function bot(id: string, name: string, handle: string): Bot {
+  return {
+    id, bot_id: id, object: 'bot', owner_id: 'owner', source_agent_id: `agent_${id}`,
+    name, description: `${name} helps with the team`, handle, greeting: `Hi from ${name}`,
+    social_prompt: 'Be brief', presence: 'available', contact_scope: null, created_at: 1, updated_at: 2,
+  }
+}
+
+const BOTS = [bot('bot_ada', 'Ada', 'ada'), bot('bot_bob', 'Bob', 'bob')]
+const onChanged = vi.fn((_next: Bot) => undefined)
+
+beforeEach(() => {
+  onChanged.mockClear()
+  apiMock.updateBot.mockReset()
+  apiMock.updateBot.mockImplementation(async (_id: string, patch: Record<string, unknown>) => ({ ...BOTS[0], ...patch }))
+})
+afterEach(() => cleanup())
+
+function renderCard() {
+  return render(<BotContactCard bot={BOTS[0]!} bots={BOTS} onTalk={vi.fn((_bot: Bot) => undefined)} onChanged={onChanged} />)
+}
+
+describe('bot contact card', () => {
+  it('shows the handle, job and presence, and has Talk to and settings actions', () => {
+    renderCard()
+    expect(screen.getByText('@ada')).toBeInTheDocument()
+    expect(screen.getByText('Ada helps with the team')).toBeInTheDocument()
+    expect(screen.getByText('available')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Talk to Ada' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Settings for Ada' })).toBeInTheDocument()
+  })
+
+  it('rejects a handle another bot already uses without calling the API', async () => {
+    const user = userEvent.setup()
+    renderCard()
+    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
+    const dialog = await screen.findByRole('dialog')
+    const handle = within(dialog).getByLabelText('Handle')
+    await user.clear(handle)
+    await user.type(handle, 'bob')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByText('This handle is already used.')).toBeInTheDocument()
+    expect(apiMock.updateBot).not.toHaveBeenCalled()
+  })
+
+  it('saves the edited handle, greeting, social text and contact scope', async () => {
+    const user = userEvent.setup()
+    renderCard()
+    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.clear(within(dialog).getByLabelText('Handle'))
+    await user.type(within(dialog).getByLabelText('Handle'), 'ada-new')
+    await user.clear(within(dialog).getByLabelText('Greeting'))
+    await user.type(within(dialog).getByLabelText('Greeting'), 'Hey there')
+    await user.clear(within(dialog).getByLabelText('Social prompt'))
+    await user.type(within(dialog).getByLabelText('Social prompt'), 'Keep it short')
+    await user.clear(within(dialog).getByLabelText('Contact scope'))
+    await user.type(within(dialog).getByLabelText('Contact scope'), 'bob')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledWith('bot_ada', {
+      handle: 'ada-new',
+      greeting: 'Hey there',
+      social_prompt: 'Keep it short',
+      contact_scope: ['bot_bob'],
+      presence: 'available',
+    }))
+    expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ handle: 'ada-new' }))
+  })
+})

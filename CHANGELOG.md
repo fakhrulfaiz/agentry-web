@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-11-30: Bot contacts have a settings dialog for their handle, greeting, social prompt, contact scope (comma-separated handles; blank means every bot) and presence (Available or Paused; Working and Needs you come from the room). Handles are validated against the owner's roster before a save; the copied prompt and tools are not editable here.
 - 2026-11-30: Bots mode in the shell: an **Agentry / Bots** switch in the sidebar header follows the URL prefix, and the new `/bots` overview lists bot contacts (avatar, handle, job, presence, **Talk to**) and rooms. Talking to a bot opens its existing 1:1 room or creates one first. The floating Ask Agentry button and its keyboard shortcut are hidden in the Bots area; the chat workspace and its nav stay in Agentry mode.
 - 2026-11-30: The BFF proxy now allows the bots and rooms routes (`/bots`, `/bots/{id}`, `/bots/{id}/update`, `/rooms`, `/rooms/{id}`, its messages, handoff and stop). The browser client has typed methods for the bot roster and room transcript/controls; the mock API serves two fixture bots and a group room so the Bots screens can be built against real shapes. No credentials or owner ids are sent from the browser.
 - 2026-11-30: Agent editor, Learning: a collapsible Activity list shows the agent's latest 20 background reviews (when, what each decided and why, how many proposals, tokens, time), read from the API's new `GET /agents/{id}/learning/activity` (proxy allow-list entry and mock route added).

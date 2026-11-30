@@ -17,7 +17,7 @@ import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, Room } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid, EntityCard } from '@/ui/cards/EntityCard'
-import { BotContactRow } from './BotContactRow'
+import { BotContactCard } from './BotContactCard'
 
 function roomTitle(room: Room, bots: Bot[]): string {
   if (room.name) return room.name
@@ -86,7 +86,15 @@ export function BotsPage() {
             <Text type="supporting" color="secondary">No bots yet.</Text>
           ) : (
             <CardGrid label="Bot contacts" layout="rows">
-              {bots.map((bot) => <BotContactRow key={bot.id} bot={bot} isBusy={busy !== null} onTalk={talk} />)}
+              {bots.map((bot) => (
+                <BotContactCard
+                  key={bot.id}
+                  bot={bot}
+                  bots={bots}
+                  onTalk={talk}
+                  onChanged={(saved) => setBots((prev) => prev.map((current) => (current.id === saved.id ? saved : current)))}
+                />
+              ))}
             </CardGrid>
           )}
         </VStack>
