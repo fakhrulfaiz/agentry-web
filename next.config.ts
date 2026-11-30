@@ -36,6 +36,9 @@ const ARTIFACT_CONTENT = '/api/agentry/agents/artifacts/:id/content'
 const nextConfig: NextConfig = {
   // The dev-only "N" badge sat on the sidebar's collapse button; build and runtime errors still show as the overlay.
   devIndicators: false,
+  // Next 16 blocks dev assets/HMR from hostnames other than the one it was
+  // started with. We open the local app as 127.0.0.1 as well as localhost.
+  allowedDevOrigins: ['localhost', '127.0.0.1'],
   reactStrictMode: true,
   // `/preview/<token>/` must keep its trailing slash: relative URLs in the previewed app resolve against it.
   skipTrailingSlashRedirect: true,
