@@ -45,9 +45,8 @@ vi.mock('@/chat/use-conversation', () => ({
 const { BotRoom } = await import('@/ui/bots/BotRoom')
 
 const room: Room = {
-  id: 'room_team', object: 'room', kind: 'group', name: 'Team',
-  responder_mode: 'mentions', lead_bot_id: 'bot_ada', member_bot_ids: ['bot_ada', 'bot_bob', 'bot_cara'],
-  active_bot_id: 'bot_ada', busy: false, created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
+  id: 'room_team', object: 'room', kind: 'dm', name: null,
+  member_bot_ids: ['bot_ada'], busy: false, created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
 }
 
 function bot(id: string, name: string, handle: string, scope: string[] | null = null): Bot {
@@ -57,10 +56,7 @@ function bot(id: string, name: string, handle: string, scope: string[] | null = 
   }
 }
 
-const dmRoom: Room = {
-  ...room, id: 'room_dm_ada', kind: 'dm', name: null,
-  lead_bot_id: null, active_bot_id: 'bot_ada', member_bot_ids: ['bot_ada'],
-}
+const dmRoom: Room = { ...room, id: 'room_dm_ada' }
 
 const BOTS = [
   { ...bot('bot_ada', 'Ada', 'ada', ['bot_bob']), icon: 'mail', color: 'teal' },
@@ -105,27 +101,7 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('BotRoom', () => {
-  it('shows bot-authored lines with distinct avatars and names in a chat log', async () => {
-    render(<BotRoom roomId="room_team" />)
-    expect(await screen.findByText('I shipped the renderer.')).toBeInTheDocument()
-    expect(screen.getByText('I wrote the release notes.')).toBeInTheDocument()
-    expect(screen.getByRole('log')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Ada' })).toBeInTheDocument()
-    expect(screen.getAllByRole('img', { name: 'Bob' }).length).toBeGreaterThan(0)
-  })
 
-  it('groups consecutive lines from the same bot while naming each one', async () => {
-    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [
-      ...MESSAGES.slice(0, 3),
-      message('m4', { author: { kind: 'bot', bot_id: 'bot_bob' }, role: 'assistant', text: 'And I filed the ticket.' }),
-      ...MESSAGES.slice(3),
-    ] })
-    render(<BotRoom roomId="room_team" />)
-    const log = await screen.findByRole('log')
-    expect(within(log).getAllByText('Bob')).toHaveLength(2)
-    expect(within(log).getByText('I wrote the release notes.')).toBeInTheDocument()
-    expect(within(log).getByText('And I filed the ticket.')).toBeInTheDocument()
-  })
 
   it('shows a streamed reply once after its stored form arrives', async () => {
     const streamed = { kind: 'assistant' as const, id: 'item_1', text: 'Streaming reply', streaming: true }
@@ -141,7 +117,7 @@ describe('BotRoom', () => {
     await screen.findByText('Streaming reply')
     // A fresh live item list re-runs the stream effect after the stored line arrives.
     live.items = [streamed, { kind: 'action', id: 'a-live', action: { type: 'approval', kind: 'tool_approval', id: 'a-live', prompt: 'Proof live turn', tool_name: 'deploy', options: ['approve', 'deny'] } }]
-    await userEvent.click(screen.getByRole('textbox', { name: 'Message input' }))
+    await userEvent.click(screen.getByRole('combobox', { name: 'Message input' }))
     await userEvent.keyboard('refresh{Enter}')
     expect(await screen.findByText('Proof live turn')).toBeInTheDocument()
     expect(screen.getAllByText('Stored reply')).toHaveLength(1)
@@ -156,7 +132,7 @@ describe('BotRoom', () => {
     apiMock.sendRoomMessage.mockResolvedValueOnce({ responders: ['bot_ada'], queued: true, ambiguous: false, message: message('mq', { text: 'also check the deploy' }) })
     render(<BotRoom roomId="room_team" />)
     const log = await screen.findByRole('log')
-    await user.click(screen.getByRole('textbox', { name: 'Message input' }))
+    await user.click(screen.getByRole('combobox', { name: 'Message input' }))
     await user.keyboard('also check the deploy{Enter}')
     await waitFor(() => expect(within(log).getByText(/queued/i)).toBeInTheDocument())
     expect(within(log).queryByText('also check the deploy')).not.toBeInTheDocument()
@@ -175,7 +151,7 @@ describe('BotRoom', () => {
     const user = userEvent.setup()
     render(<BotRoom roomId="room_team" />)
     await screen.findByText('I shipped the renderer.')
-    await user.click(screen.getByRole('textbox', { name: 'Message input' }))
+    await user.click(screen.getByRole('combobox', { name: 'Message input' }))
     await user.keyboard('ping{Enter}')
     await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping'))
   })
@@ -187,30 +163,7 @@ describe('BotRoom', () => {
     await waitFor(() => expect(live.sessions).toContain('sess_room_ada'))
   })
 
-  it('opens the approval session named by a needs-you deep link', async () => {
-    nav.query = 'session=sess_room_bob'
-    live.items.push({
-      kind: 'action', id: 'a2',
-      action: { type: 'approval', kind: 'tool_approval', id: 'a2', prompt: 'Allow deploy?', tool_name: 'deploy', options: ['approve', 'deny'] },
-    })
-    render(<BotRoom roomId="room_team" />)
 
-    await waitFor(() => expect(live.sessions).toContain('sess_room_bob'))
-    expect(await screen.findByText('Allow deploy?')).toBeInTheDocument()
-    expect(apiMock.listSessions).not.toHaveBeenCalled()
-  })
-
-  it('explains how to address a bot in the composer and warns when a name is ambiguous', async () => {
-    const user = userEvent.setup()
-    apiMock.sendRoomMessage.mockResolvedValueOnce({ responders: [], queued: false, ambiguous: true, message: message('m4', { text: '@A' }) })
-    render(<BotRoom roomId="room_team" />)
-    const input = await screen.findByRole('textbox', { name: 'Message input' })
-    expect(screen.getAllByText(/@ada/).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/@everyone/).length).toBeGreaterThan(0)
-    await user.click(input)
-    await user.keyboard('@A{Enter}')
-    expect(await screen.findByText(/more than one bot/i)).toBeInTheDocument()
-  })
 
   it('names a private room after its bot and offers an edit action', async () => {
     apiMock.getRoom.mockResolvedValue(dmRoom)
@@ -219,28 +172,8 @@ describe('BotRoom', () => {
     expect(screen.getByRole('button', { name: 'Edit Ada' })).toBeInTheDocument()
   })
 
-  it('names a group room without a bot edit action', async () => {
-    render(<BotRoom roomId="room_team" />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Team' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
-  })
 
-  it('shows the model of the saved session and no doorway into Chat mode', async () => {
-    render(<BotRoom roomId="room_team" />)
-    expect(await screen.findByText('test-model')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Open session' })).not.toBeInTheDocument()
-  })
 
-  it('offers a handoff only to room members inside the acting bot’s contact scope', async () => {
-    const user = userEvent.setup()
-    render(<BotRoom roomId="room_team" />)
-    await screen.findByText('I shipped the renderer.')
-    await user.click(screen.getByRole('button', { name: 'Room options' }))
-    const menu = await screen.findByRole('menu')
-    expect(within(menu).getByRole('menuitem', { name: 'Hand off to Bob' })).toBeInTheDocument()
-    expect(within(menu).queryByRole('menuitem', { name: 'Hand off to Cara' })).not.toBeInTheDocument()
-    expect(within(menu).queryByRole('menuitem', { name: 'Hand off to Dan' })).not.toBeInTheDocument()
-  })
 
   it('keeps bot and owner bubbles quiet in a private room', async () => {
     apiMock.getRoom.mockResolvedValue(dmRoom)
@@ -314,7 +247,7 @@ describe('BotRoom', () => {
     render(<BotRoom roomId="room_team" />)
     await screen.findByText('I shipped the renderer.')
     expect(roster.announce).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('textbox', { name: 'Message input' }))
+    await user.click(screen.getByRole('combobox', { name: 'Message input' }))
     await user.keyboard('ping{Enter}')
     await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping'))
     expect(roster.announce).toHaveBeenCalledTimes(1)

@@ -19,9 +19,9 @@ export interface RoomState {
 
 export type RoomAction =
   | { type: 'loaded'; room: Room; messages: RoomMessage[]; bots: Bot[] }
+  | { type: 'clear-live' }
   | { type: 'room'; room: Room }
   | { type: 'message'; message: RoomMessage; queued?: boolean }
-  | { type: 'handoff'; botId: string; note?: string }
   | { type: 'live'; sessionId: string; botId: string; views: readonly MessageView[] }
   | { type: 'error'; message: string }
 
@@ -54,35 +54,24 @@ function withoutStored(lines: RoomLine[], stored: RoomLine): RoomLine[] {
 
 export function roomReducer(state: RoomState, action: RoomAction): RoomState {
   switch (action.type) {
-    case 'loaded':
+    case 'loaded': {
+      const lines = action.messages.reduce<RoomLine[]>((acc, line) => upsert(acc, line), [])
+      const live = lines.reduce((current, line) => withoutStored(current, line), state.live)
       return {
         room: action.room,
         bots: action.bots,
-        lines: action.messages.reduce<RoomLine[]>((acc, line) => upsert(acc, line), []),
-        live: [],
+        lines,
+        live,
         error: null,
       }
+    }
+    case 'clear-live':
+      return { ...state, live: [] }
     case 'room':
       return { ...state, room: action.room }
     case 'message': {
       const line: RoomLine = { ...action.message, ...(action.queued ? { queued: true } : {}) }
       return { ...state, lines: upsert(state.lines, line), live: withoutStored(state.live, line) }
-    }
-    case 'handoff': {
-      const handle = state.bots.find((bot) => bot.id === action.botId)?.handle ?? action.botId
-      const id = `activity:${state.lines.length + state.live.length}`
-      const line: RoomLine = {
-        id, object: 'room.message', room_id: state.room?.id ?? '', author: { kind: 'you' }, role: 'activity',
-        text: `Handed off to @${handle}${action.note ? ` — ${action.note}` : ''}`,
-        session_id: null, created_at: new Date().toISOString(),
-      }
-      return {
-        ...state,
-        room: state.room === null ? null : { ...state.room, active_bot_id: action.botId },
-        // The next responder gets a fresh session; old streamed lines no longer belong here.
-        live: [],
-        lines: upsert(state.lines, line),
-      }
     }
     case 'live': {
       const storedKeys = new Set(state.lines.map(identity).filter((key): key is string => key !== undefined))
@@ -97,6 +86,19 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
           const key = identity(line)
           return key === undefined || !storedKeys.has(key)
         })
+      // A relay to another bot shows as a live-only note; the stored chat keeps only the lead's answer.
+      const relays: RoomLine[] = action.views
+        .filter((view): view is Extract<MessageView, { kind: 'tool' }> => view.kind === 'tool' && view.name === 'delegate_to_bot')
+        .map((view): RoomLine => {
+          const target = typeof (view.args as { bot?: unknown } | null)?.bot === 'string' ? String((view.args as { bot: string }).bot).replace(/^@/u, '') : 'a bot'
+          const text = view.status === 'running' ? `@${target} is working…` : view.status === 'done' ? `@${target} answered` : `@${target} could not answer`
+          return {
+            id: `live:${action.sessionId}:${view.callId}`, object: 'room.message', room_id: state.room?.id ?? '',
+            author: { kind: 'bot', bot_id: action.botId }, role: 'activity', text,
+            session_id: action.sessionId, created_at: '',
+          }
+        })
+      lines.push(...relays)
       const remaining = state.live.filter((line) => line.session_id !== action.sessionId)
       return { ...state, live: lines.reduce((acc, line) => upsert(acc, line), remaining) }
     }
@@ -112,16 +114,6 @@ export function selectLines(state: RoomState): RoomLine[] {
 
 export function activeBot(state: RoomState): Bot | undefined {
   if (state.room === null) return undefined
-  const id = state.room.active_bot_id ?? state.room.lead_bot_id ?? state.room.member_bot_ids[0]
+  const id = state.room.member_bot_ids[0]
   return state.bots.find((bot) => bot.id === id)
-}
-
-/** Room members the acting bot may hand to: membership is hard, scope narrows it. */
-export function handoffTargets(state: RoomState): Bot[] {
-  const source = activeBot(state)
-  if (source === undefined || state.room === null) return []
-  return state.room.member_bot_ids
-    .filter((id) => id !== source.id && (source.contact_scope === null || source.contact_scope.includes(id)))
-    .map((id) => state.bots.find((bot) => bot.id === id))
-    .filter((bot): bot is Bot => bot !== undefined)
 }

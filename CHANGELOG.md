@@ -4,6 +4,25 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-02: Bots are grouped like contacts. The sidebar and the Bots page show **Agentry** first (the crowned main bot), then **Bots**, then your departments, each folding with a chevron. Departments are folders: create, rename and delete them from the New menu and the department menu; every bot and card has a three-dot menu (open, edit, move to a department, pause). Bot details has a **Department** field and **Who this bot can ask** (Everyone or only some bots); Agentry's details are read-only except pause. Needs the API change of the same date.
+- 2026-12-02: In a bot chat, typing `@` offers the bots this bot can ask, and `@Wren …` makes the current bot hand the request to Wren and relay the answer in the same chat; a live "@wren is working…" line shows while it runs.
+- 2026-12-02: Group chat is gone from the web app: no group rooms, members, responder modes, `@everyone` or handoff; the room client no longer has `handoffRoom` and the proxy no longer allows `/rooms/{id}/handoff`.
+- 2026-12-01: Settings → Channels shows credential setup controls in API-key mode even when the web session cannot read the key's admin role; the API continues to enforce admin permissions. The empty state points to the setup controls, and platform cards say “Not configured” instead of implying setup must happen in the API.
+- 2026-12-01: Channels uses guided fields for Telegram credentials and connection mode, and pairing lets you choose the agent for that platform account. New chats default to Agentry.
+- 2026-12-01: Channels builds credential forms from Chat SDK adapter metadata, including required fields, alternate credential methods, secrets and optional settings. Advanced constructor options remain available as JSON where an adapter exposes them.
+- 2026-12-01: Added Settings → Channels with admin-only encrypted adapter credential setup, pairing-code creation, and unlinking.
+
+- 2026-12-01: The mascot face picker now offers six cleaner expressions (soft smile, calm, curious, wink, thoughtful and surprised). Older face values remain readable for bots that already use them.
+- 2026-12-01: Bot Details calls the first settings row **Profile** and places it before the other settings.
+- 2026-12-01: Bot Details keeps profile forms separate from the Skills section, whose review dialogs contain their own forms; opening skill settings no longer creates nested `<form>` markup or a hydration warning.
+- 2026-12-01: The bot profile's Routines count now counts scheduled tasks attached to the bot's chat sessions, so a regular schedule no longer appears as “None” just because its session is not a room-schedule session.
+- 2026-12-01: Deleting the only bot in a room now returns to the Bots page instead of polling the deleted room and showing “Room not found.” Bot Routines also finds schedules created in the bot's own chat, alongside room schedules.
+- 2026-12-01: Bot Details Profile now edits the bot name, description and instructions. Bot-specific tools, apps, skills, learning and deletion also live in Bot Details; bots no longer open the saved-agent editor, which remains for agents. Gmail and Google Calendar can be granted before an account is connected.
+- 2026-12-01: Bots have an Agentry mascot picker in Profile → Identity: choose a body, face and colour with live previews. The selected mascot appears across bot contacts, chat, inbox and sidebar; saved agent icons are unchanged.
+- 2026-12-01: Bot chat no longer displays internal approval action IDs in saved transcript rows.
+- 2026-12-01: Bot chat keeps streamed replies visible across its two-second room refreshes; it clears them only when the selected session changes.
+- 2026-12-01: Bot chat user questions now use the same answer and skip card as regular chats instead of showing Allow / Deny. Live bot turns show the existing working indicator while waiting for the next response.
+- 2026-12-01: Bots can be created without choosing a saved agent. The Bots page and sidebar create a blank bot and open its chat, where a new bot can start from a suggestion or the user's own message. Bot details link to the full agent editor for tools, apps and skills.
 - 2026-12-01: A bot chat keeps the same centred column as a normal chat on wide screens. Every bot learns: **What it remembers** shows what waits for review (approve, edit, forget) with no switches. The bot social prompt is gone from settings and from the Evolve dialog (needs the API change of the same date).
 - 2026-11-30: Bot details, Inbox and Workspace share one docked column beside the chat; nothing is blocked while it is open (on phones it covers the page). Details lists Model, Profile, Behaviour, What it remembers, Runs on and Routines, each opening its own page with Back. The settings drawer is gone; typing there is no longer reset when the chat refreshes.
 - 2026-11-30: The Chat | Bot switch sits at the far right of the sidebar header and shows a chat bubble and a robot icon instead of words (the names stay for screen readers).

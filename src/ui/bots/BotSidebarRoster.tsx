@@ -7,6 +7,7 @@
 import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { HStack } from '@astryxdesign/core/HStack'
+import { StackItem } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { SideNavItem } from '@astryxdesign/core/SideNav'
@@ -18,12 +19,17 @@ import * as stylex from '@stylexjs/stylex'
 import type { StyleXStyles } from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { avatarOf } from '@/agents/avatar'
-import { AgentAvatar } from '@/ui/agents/AgentAvatar'
+import { BotAvatar, botMascotOf } from './BotAvatar'
 import { IconTile } from '@/ui/shared/IconTile'
-import { botRows } from './bot-rows'
+import { botRows, type BotRow } from './bot-rows'
+import { groupBots, useFolded, type BotSection } from './bot-sections'
+import { BotMenu } from './BotMenu'
+import { DeleteDepartmentDialog, DepartmentNameDialog } from './DepartmentDialogs'
+import { SectionHeader } from '@/ui/shell/SectionHeader'
+import type { BotDepartment } from '@/api/types'
 import { botPanel } from './panel-store'
 import { chatHref } from './room-navigation'
+import { useNewBot } from './use-new-bot'
 import { relativeTime } from './room-time'
 import { useBotRoster } from './use-bot-roster'
 
@@ -44,10 +50,43 @@ function timeText(iso: string | undefined): string | undefined {
   return label === '' ? undefined : label
 }
 
+/** One folding section: the Bots section or a department, with its own menu. */
+function RosterSection({ section, renderRow, rowFor, onRename, onDelete }: {
+  section: BotSection
+  renderRow(row: BotRow): React.ReactNode
+  rowFor(bot: BotSection['bots'][number]): BotRow | undefined
+  onRename(): void
+  onDelete(): void
+}) {
+  const [folded, setFolded] = useFolded(section.id)
+  return (
+    <VStack gap={0}>
+      <HStack gap={1} vAlign="center">
+        <StackItem size="fill"><SectionHeader label={section.label} isOpen={!folded} onToggle={() => setFolded(!folded)} /></StackItem>
+        {section.department !== null && (
+          <MoreMenu label={`Actions for ${section.label}`} size="sm" alignment="end" items={[
+            { label: 'Rename', onClick: onRename },
+            { label: 'Delete', onClick: onDelete },
+          ]} />
+        )}
+      </HStack>
+      {!folded && (section.bots.length === 0
+        ? <VStack paddingInline={2}><Text type="supporting" color="secondary">No bots yet.</Text></VStack>
+        : <List density="balanced" xstyle={styles.roster as unknown as StyleXStyles}>
+            {section.bots.map((bot) => rowFor(bot)).filter((row): row is BotRow => row !== undefined).map(renderRow)}
+          </List>)}
+    </VStack>
+  )
+}
+
 export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string | null; isCollapsed: boolean }) {
   const router = useRouter()
-  const { bots, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, error, refresh } = useBotRoster()
+  const { bots, departments, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, error, refresh } = useBotRoster()
   const [query, setQuery] = useState('')
+  const { addBot, error: addError } = useNewBot()
+  const [renaming, setRenaming] = useState<BotDepartment | null | undefined>(undefined)
+  const [deleting, setDeleting] = useState<BotDepartment | null>(null)
+  const [menuError, setMenuError] = useState<string | null>(null)
 
   useEffect(() => {
     const reload = () => { void refresh() }
@@ -56,12 +95,37 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
   }, [refresh])
 
   const rows = botRows({ bots, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, query })
+  const rowByBot = new Map(rows.map((row) => [row.bot.id, row]))
+  const grouped = groupBots(rows.map((row) => row.bot), departments)
+
+  function renderRow(row: BotRow) {
+    const time = timeText(row.lastAt)
+    const href = chatHref(row.bot.id)
+    return (
+      <ListItem
+        key={row.bot.id}
+        label={<HStack gap={1} vAlign="center"><Text weight="semibold">{row.bot.name}</Text>{row.bot.crowned === true && <Text aria-label="Crowned">👑</Text>}</HStack>}
+        description={row.subtitle}
+        startContent={<BotAvatar {...botMascotOf(row.bot)} size="md" label={row.bot.name} />}
+        endContent={
+          <HStack gap={1} vAlign="center">
+            {time !== undefined && <Text type="supporting" color="secondary">{time}</Text>}
+            <BotMenu bot={row.bot} departments={departments} onError={setMenuError} />
+          </HStack>
+        }
+        href={href}
+        isSelected={pathname === href}
+        // Item's link row renders an anchor that swallows a plain onClick; capture still reaches it.
+        onClickCapture={(e) => { e.preventDefault(); router.push(href) }}
+      />
+    )
+  }
 
   if (isCollapsed) {
     return (
       <VStack gap={1}>
         {error !== null && <Banner status="error" title={error} />}
-        {rows.map((row) => {
+        {[...rows].sort((a, b) => Number(b.bot.crowned === true) - Number(a.bot.crowned === true)).map((row) => {
           const href = chatHref(row.bot.id)
           const selected = pathname === href
           return (
@@ -70,7 +134,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
               label={row.bot.name}
               size="sm"
               href={href}
-              icon={<AgentAvatar avatar={avatarOf(row.bot)} size="sm" label={row.bot.name} />}
+              icon={<BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} />}
               isSelected={selected}
               onClick={(e) => { e.preventDefault(); router.push(href) }}
             />
@@ -99,12 +163,14 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
           size="sm"
           icon={<PlusIcon />}
           items={[
+            { label: 'New bot', onClick: () => void addBot() },
+            { label: 'New department', onClick: () => setRenaming(null) },
             { label: 'Make a bot from an agent', href: '/agents' },
             { label: 'All bots', href: '/bots' },
           ]}
         />
       </HStack>
-      {error !== null && <Banner status="error" title={error} />}
+      {(addError ?? menuError ?? error) !== null && <Banner status="error" title={addError ?? menuError ?? error ?? ''} />}
       <SideNavItem
         label="Inbox"
         size="sm"
@@ -112,26 +178,23 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
         onClick={() => botPanel.toggle('inbox')}
         {...(needs.length === 0 ? {} : { endContent: <Badge label={needs.length} variant="warning" /> })}
       />
-      <List header={sectionLabel('Bots')} density="balanced" xstyle={styles.roster as unknown as StyleXStyles}>
-        {rows.map((row) => {
-          const time = timeText(row.lastAt)
-          const href = chatHref(row.bot.id)
-          const selected = pathname === href
-          return (
-            <ListItem
-              key={row.bot.id}
-              label={<Text weight="semibold">{row.bot.name}</Text>}
-              description={row.subtitle}
-              startContent={<AgentAvatar avatar={avatarOf(row.bot)} size="md" label={row.bot.name} />}
-              {...(time === undefined ? {} : { endContent: <Text type="supporting" color="secondary">{time}</Text> })}
-              href={href}
-              isSelected={selected}
-              // Item's link row renders an anchor that swallows a plain onClick; capture still reaches it.
-              onClickCapture={(e) => { e.preventDefault(); router.push(href) }}
-            />
-          )
-        })}
-      </List>
+      {grouped.crown !== null && rowByBot.get(grouped.crown.id) !== undefined && (
+        <List density="balanced" xstyle={styles.roster as unknown as StyleXStyles}>
+          {renderRow(rowByBot.get(grouped.crown.id)!)}
+        </List>
+      )}
+      {grouped.sections.map((section) => (
+        <RosterSection
+          key={section.id}
+          section={section}
+          renderRow={renderRow}
+          rowFor={(bot) => rowByBot.get(bot.id)}
+          onRename={() => setRenaming(section.department)}
+          onDelete={() => setDeleting(section.department)}
+        />
+      ))}
+      <DepartmentNameDialog isOpen={renaming !== undefined} department={renaming ?? null} onClose={() => setRenaming(undefined)} onDone={() => void refresh()} />
+      <DeleteDepartmentDialog department={deleting} botCount={deleting === null ? 0 : bots.filter((bot) => bot.department_id === deleting.id).length} onClose={() => setDeleting(null)} onDone={() => void refresh()} />
     </VStack>
   )
 }

@@ -19,8 +19,7 @@ function bot(id: string): Bot {
 
 function room(id: string, kind: Room['kind'], member_bot_ids: string[]): Room {
   return {
-    id, object: 'room', kind, name: null, responder_mode: 'mentions',
-    lead_bot_id: member_bot_ids[0] ?? null, member_bot_ids, active_bot_id: null, busy: false,
+    id, object: 'room', kind, name: null, member_bot_ids, busy: false,
     created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
   }
 }
@@ -39,13 +38,8 @@ describe('openPrivateRoom', () => {
 
   it('creates a DM when none exists for that bot', async () => {
     const id = await openPrivateRoom(bot('bot_b'), [])
-    expect(apiMock.createRoom).toHaveBeenCalledWith({ kind: 'dm', member_bot_ids: ['bot_b'] })
+    expect(apiMock.createRoom).toHaveBeenCalledWith({ member_bot_ids: ['bot_b'] })
     expect(id).toBe('room_new')
   })
 
-  it('does not reuse a group room that contains the bot', async () => {
-    const id = await openPrivateRoom(bot('bot_b'), [room('room_group', 'group', ['bot_b', 'bot_a'])])
-    expect(apiMock.createRoom).toHaveBeenCalledWith({ kind: 'dm', member_bot_ids: ['bot_b'] })
-    expect(id).toBe('room_new')
-  })
 })

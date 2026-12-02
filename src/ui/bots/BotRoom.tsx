@@ -12,9 +12,8 @@ import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
-import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
-import { avatarOf } from '@/agents/avatar'
+import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, OAIApprovalAction } from '@/api/types'
 import { EMPTY_PANEL, PanelConversationContext, type PanelConversation } from '@/chat/panel-data'
@@ -25,17 +24,22 @@ import { sandboxEnvironmentId } from '@/ui/chat/environment-chip'
 import { SessionFilesContext } from '@/ui/chat/session-files'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 import { goToLogin, useConversation } from '@/chat/use-conversation'
-import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import { ApprovalCard } from '@/ui/chat/ApprovalCard'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
+import { QuestionCard } from '@/ui/chat/QuestionCard'
+import { Thinking } from '@/ui/chat/Thinking'
+import { currentStepLabel } from '@/ui/chat/TurnGroup'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { BotDock } from './BotDock'
 import { announceBotRosterChanged } from './bot-roster-events'
 import { RoomHeader } from './RoomHeader'
-import { activeBot, handoffTargets, initialRoomState, roomReducer, selectLines, type RoomState } from './room-reducer'
+import { StarterCard } from './StarterCard'
+import { BotAvatar, botMascotOf } from './BotAvatar'
+import { mentionTrigger } from './bot-mention'
+import { activeBot, initialRoomState, roomReducer, selectLines, type RoomState } from './room-reducer'
 import { dividerLabel, needsDivider } from './room-time'
-import { approvalsIn, roomStatus } from './room-status'
+import { approvalPrompt, approvalsIn, roomStatus } from './room-status'
 
 /** Subscribes to only the current responder's session and folds its live items into the transcript. */
 function LiveTurn({ sessionId, botId, agentName, onLive, onPanel }: {
@@ -46,15 +50,21 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel }: {
   onPanel: (panel: PanelConversation) => void
 }) {
   const { state, answer } = useConversation(sessionId)
+  const actions = state.items.filter((view): view is Extract<MessageView, { kind: 'action' }> & { action: OAIApprovalAction } =>
+    view.kind === 'action' && view.action.type === 'approval',
+  )
   // The one stream subscription of this page also feeds the workspace panel.
   const { panel } = usePanelData(agentName, state, answer)
   useEffect(() => onPanel(panel), [panel, onPanel])
   useEffect(() => onLive(sessionId, botId, state.items), [sessionId, botId, state.items, onLive])
   return (
     <>
-      {state.items
-        .filter((view): view is Extract<MessageView, { kind: 'action' }> & { action: OAIApprovalAction } => view.kind === 'action' && view.action.type === 'approval')
-        .map((view) => <ApprovalCard key={view.id} action={view.action} answer={answer} />)}
+      {actions.map((view) => view.action.kind === 'user_question'
+        ? <QuestionCard key={view.id} action={view.action} answer={answer} />
+        : <ApprovalCard key={view.id} action={view.action} answer={answer} />)}
+      {state.status === 'in_progress' && actions.length === 0 && (
+        <Thinking label={currentStepLabel(state.items[state.items.length - 1])} />
+      )}
     </>
   )
 }
@@ -95,35 +105,28 @@ function bubbleGroup(lines: readonly RoomLine[], index: number, dividerBefore: r
   return next !== undefined && authorKey(next) === authorKey(line) ? 'middle' : 'last'
 }
 
-function TranscriptLine({ state, line, group, isGroupRoom }: {
-  state: RoomState
+function TranscriptLine({ line, group }: {
   line: RoomLine
   group: 'first' | 'middle' | 'last'
-  isGroupRoom: boolean
 }) {
-  const botId = 'bot_id' in line.author ? line.author.bot_id : undefined
-  const bot: Bot | undefined = botId === undefined ? undefined : state.bots.find((b) => b.id === botId)
-  // A private room is just you and one bot: showing names and avatars on every
-  // line is noise. Group rooms still need to say who is speaking.
-  const showAuthor = isGroupRoom && bot !== undefined
+  // A chat is just you and one bot: names and avatars on every line are noise.
+  const fromBot = 'bot_id' in line.author
 
   if (line.role === 'activity' || line.role === 'approval' || line.queued === true) {
     return (
       <ChatSystemMessage>
-        {line.queued === true ? `Queued · waiting for the current turn: ${line.text}` : line.text}
+        {line.queued === true
+          ? `Queued · waiting for the current turn: ${line.text}`
+          : line.role === 'approval' ? approvalPrompt(line.text) : line.text}
       </ChatSystemMessage>
     )
   }
   return (
     <ChatMessage
-      sender={bot === undefined ? 'user' : 'assistant'}
-      avatar={showAuthor ? <AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} /> : undefined}
+      sender={fromBot ? 'assistant' : 'user'}
     >
       <ChatMessageBubble
         group={group}
-        name={showAuthor
-          ? <Text type="supporting" weight="semibold" color="secondary">{bot.name}</Text>
-          : undefined}
       >
         <Markdown text={line.text} />
       </ChatMessageBubble>
@@ -132,16 +135,27 @@ function TranscriptLine({ state, line, group, isGroupRoom }: {
 }
 
 export function BotRoom({ roomId }: { roomId: string }) {
+  const router = useRouter()
   const [state, dispatch] = useReducer(roomReducer, undefined, initialRoomState)
   const [confirmStop, setConfirmStop] = useState(false)
+  const [starterClosed, setStarterClosed] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
+  const currentSession = useRef<string | null>(null)
   const [model, setModel] = useState<string | undefined>(undefined)
   const [environmentId, setEnvironmentId] = useState<string | undefined>(undefined)
   const [panel, setPanel] = useState<PanelConversation>(EMPTY_PANEL)
-  /** The bot the API named in the last send, until a handoff or a reload changes it. */
+  /** The bot the API named in the last send, until a reload changes it. */
   const addressed = useRef<string | null>(null)
   /** A needs-you link names the session that owns the approval, not necessarily the active bot's. */
   const linkedSession = useSearchParams().get('session')
+
+  const selectSession = useCallback((next: string | null) => {
+    if (currentSession.current !== next) {
+      currentSession.current = next
+      dispatch({ type: 'clear-live' })
+    }
+    setSessionId(next)
+  }, [])
 
   const load = useCallback(async () => {
     try {
@@ -151,7 +165,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
         const linked = messages.data.find((line) => line.session_id === linkedSession && 'bot_id' in line.author)
         const linkedBotId = linked !== undefined && 'bot_id' in linked.author ? linked.author.bot_id : undefined
         addressed.current = linkedBotId ?? null
-        setSessionId(linkedSession)
+        selectSession(linkedSession)
         try {
           const session = await api.getSession(linkedSession)
           setModel(session.agent?.model)
@@ -161,7 +175,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
         }
         return
       }
-      const botId = addressed.current ?? room.active_bot_id ?? room.lead_bot_id ?? room.member_bot_ids[0] ?? null
+      const botId = addressed.current ?? room.member_bot_ids[0] ?? null
       if (botId !== null) {
         try {
           const sessions = await api.listSessions({ metadata: { room_id: roomId, bot_id: botId }, limit: 20 })
@@ -169,19 +183,19 @@ export function BotRoom({ roomId }: { roomId: string }) {
           const wanted = bots.data.find((bot) => bot.id === botId)?.environment_id ?? ''
           const current = sessions.data.find((session) =>
             session.metadata?.schedule !== 'true' && (session.metadata?.bot_environment_id ?? '') === wanted)
-          setSessionId(current?.id ?? null)
+          selectSession(current?.id ?? null)
           setModel(current?.agent?.model)
           setEnvironmentId(sandboxEnvironmentId(current?.environment))
         } catch {
           // The transcript still works without a live stream.
-          setSessionId(null)
+          selectSession(null)
         }
-      } else setSessionId(null)
+      } else selectSession(null)
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
       dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not load this chat.' })
     }
-  }, [roomId, linkedSession])
+  }, [roomId, linkedSession, selectSession])
   useEffect(() => {
     void load()
   }, [load])
@@ -231,7 +245,6 @@ export function BotRoom({ roomId }: { roomId: string }) {
   }
 
   const responder = activeBot(state)
-  const targets = handoffTargets(state)
   const streamBot = state.bots.find((bot) => bot.id === addressed.current) ?? responder
   const lines = selectLines(state)
   // The API's live lines have no timestamp; only stored lines anchor a divider.
@@ -241,11 +254,11 @@ export function BotRoom({ roomId }: { roomId: string }) {
     dividerBefore.push(needsDivider(previousDatedLine?.created_at, line.created_at))
     if (line.created_at) previousDatedLine = line
   }
-  const isGroupRoom = state.room?.kind === 'group'
-  const dmBot = state.room?.kind === 'dm'
-    ? state.bots.find((bot) => bot.id === (state.room?.active_bot_id ?? state.room?.lead_bot_id ?? state.room?.member_bot_ids[0]))
-    : undefined
+  const dmBot = state.bots.find((bot) => bot.id === state.room?.member_bot_ids[0])
+  const mention = useMemo(() => (dmBot === undefined ? null : mentionTrigger(state.bots, dmBot)), [state.bots, dmBot])
   const greeting = lines.length === 0 ? dmBot?.greeting ?? undefined : undefined
+  // Only a bot made from nothing needs to be told its job, and only until the user has said something.
+  const isNewBot = dmBot !== undefined && dmBot.source_agent_id === null && !lines.some((line) => line.role === 'user')
   const queuedCount = lines.filter((line) => line.queued === true).length
   const status = roomStatus({
     busy: state.room?.busy === true,
@@ -254,24 +267,18 @@ export function BotRoom({ roomId }: { roomId: string }) {
     activePresence: responder?.presence ?? 'available',
   })
 
-  const handoff = async (botId: string) => {
-    try {
-      const room = await api.handoffRoom(roomId, botId)
-      addressed.current = botId
-      dispatch({ type: 'handoff', botId })
-      dispatch({ type: 'room', room })
-      await load()
-    } catch (err) {
-      if (isSignedOut(err)) return goToLogin()
-      dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not hand off this room.' })
-    }
-  }
-
   return (
     <PreviewPanelProvider sessionId={sessionId}>
     <PanelConversationContext.Provider value={sessionId === null ? EMPTY_PANEL : panel}>
     <SessionFilesContext.Provider value={sessionId}>
-    <BotDock bot={dmBot} bots={state.bots} model={model} onSaved={() => { void load(); announceBotRosterChanged() }}>
+    <BotDock bot={dmBot} bots={state.bots} model={model} onSaved={(next) => {
+      announceBotRosterChanged()
+      if (next === null && state.room?.member_bot_ids.length === 1) {
+        router.push('/bots')
+        return
+      }
+      void load()
+    }}>
     <Layout
       height="fill"
       header={
@@ -279,13 +286,9 @@ export function BotRoom({ roomId }: { roomId: string }) {
           <RoomHeader
             room={state.room}
             bots={state.bots}
-            responder={responder}
-            targets={targets}
             status={status}
             queuedCount={queuedCount}
-            model={model}
             hasSession={sessionId !== null}
-            onHandoff={(botId) => { void handoff(botId) }}
             onStop={() => setConfirmStop(true)}
           />
         </LayoutHeader>
@@ -303,9 +306,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
                   onSend={send}
                   isRunning={state.room?.busy === true}
                   density="compact"
-                  placeholder={isGroupRoom
-                    ? `Message the room · ${state.bots.filter((bot) => state.room?.member_bot_ids.includes(bot.id)).map((bot) => `@${bot.handle}`).join(', ')}, @everyone…`
-                    : dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
+                  placeholder={dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
+                  {...(mention === null ? {} : { extraTriggers: [mention] })}
                 />
               }
             >
@@ -322,10 +324,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
                   entries.push(
                     <TranscriptLine
                       key={line.id}
-                      state={state}
                       line={line}
                       group={bubbleGroup(lines, index, dividerBefore)}
-                      isGroupRoom={isGroupRoom}
                     />,
                   )
                   return entries
@@ -334,6 +334,9 @@ export function BotRoom({ roomId }: { roomId: string }) {
                   <ChatMessage sender="assistant">
                     <ChatMessageBubble><Markdown text={greeting} /></ChatMessageBubble>
                   </ChatMessage>
+                )}
+                {isNewBot && !starterClosed && (
+                  <StarterCard name={dmBot.name} onPick={(text) => { setStarterClosed(true); void send(text) }} onDismiss={() => setStarterClosed(true)} />
                 )}
                 {sessionId !== null && streamBot !== undefined && (
                   <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={setPanel} />

@@ -45,6 +45,10 @@ export interface RoomApproval {
 }
 
 /** Approval lines carry the session and action id in their text (`prompt (id)`). */
+export function approvalPrompt(text: string): string {
+  return /^(.*)\s+\(([^()]+)\)$/.exec(text)?.[1] ?? text
+}
+
 export function approvalsIn(messages: readonly RoomMessage[]): RoomApproval[] {
   const found: RoomApproval[] = []
   for (const message of messages) {

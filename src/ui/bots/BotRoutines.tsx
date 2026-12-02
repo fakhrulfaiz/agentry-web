@@ -20,7 +20,9 @@ export function BotRoutines({ botId }: { botId: string }) {
 
   const load = useCallback(async () => {
     try {
-      const sessions = await api.listSessions({ metadata: { bot_id: botId, schedule: 'true' }, limit: 100 })
+      // Schedules created from a bot's own chat use that chat's session id;
+      // room schedules have their own bot-tagged session. Include both.
+      const sessions = await api.listSessions({ metadata: { bot_id: botId }, limit: 100 })
       const ids = new Set(sessions.data.map(session => session.id))
       if (ids.size === 0) {
         setTasks([])

@@ -286,7 +286,6 @@ describe('bot and room routes', () => {
     ['GET', '/rooms/room_1'],
     ['GET', '/rooms/room_1/messages'],
     ['POST', '/rooms/room_1/messages'],
-    ['POST', '/rooms/room_1/handoff'],
     ['POST', '/rooms/room_1/stop'],
   ])('allows %s %s (paths are relative to /v1)', (method, path) => {
     expect(isAllowed(method, path)).toBe(true)
@@ -300,7 +299,7 @@ describe('bot and room routes', () => {
     expect(isAllowed('PUT', '/bots/agent_1')).toBe(false)
     expect(isAllowed('POST', '/bots/agent_1')).toBe(false)
     expect(isAllowed('DELETE', '/bots/agent_1/update')).toBe(false)
-    expect(isAllowed('GET', '/rooms/room_1/handoff')).toBe(false)
+    expect(isAllowed('POST', '/rooms/room_1/handoff')).toBe(false)
     expect(isAllowed('DELETE', '/rooms/room_1/messages')).toBe(false)
     expect(isAllowed('POST', '/rooms/room_1')).toBe(false)
     expect(isAllowed('GET', '/rooms/room_1/stop')).toBe(false)

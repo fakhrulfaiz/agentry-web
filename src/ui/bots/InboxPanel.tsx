@@ -10,8 +10,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useRouter } from 'next/navigation'
-import { avatarOf } from '@/agents/avatar'
-import { AgentAvatar } from '@/ui/agents/AgentAvatar'
+import { BotAvatar, botMascotOf } from './BotAvatar'
 import { inboxSections, type InboxItem } from './inbox-items'
 import { NeedsYouPanel } from './NeedsYouPanel'
 import { relativeTime } from './room-time'
@@ -28,7 +27,7 @@ export function InboxBody({ onClose }: { onClose(): void }) {
           key={item.href}
           label={item.bot.name}
           description={item.status}
-          startContent={<AgentAvatar avatar={avatarOf(item.bot)} size="sm" label={item.bot.name} />}
+          startContent={<BotAvatar {...botMascotOf(item.bot)} size="sm" label={item.bot.name} />}
           endContent={<Text type="supporting" color="secondary">{item.at ? relativeTime(item.at, new Date()) : ''}</Text>}
           href={item.href}
           onClickCapture={(e) => { e.preventDefault(); router.push(item.href) }}

@@ -197,8 +197,10 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const [draftInfo, setDraftInfo] = useState<PendingDraft | null>(null)
   // Learning shows only when the server has it on; `pending` is how many proposals wait for review.
   const [learningOn, setLearningOn] = useState(false)
+  const [isBot, setIsBot] = useState(false)
   const [pending, setPending] = useState(0)
-  const sections = learningOn ? SECTIONS : SECTIONS.filter((s) => s.value !== 'learning')
+  const showLearning = learningOn && !isBot
+  const sections = showLearning ? SECTIONS : SECTIONS.filter((s) => s.value !== 'learning')
   useEffect(() => {
     let alive = true
     void (async () => {
@@ -215,15 +217,16 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   }, [])
   // The Agents page and chat notices open the editor at Learning with `#learning`.
   useEffect(() => {
-    if (learningOn && typeof window !== 'undefined' && window.location.hash === '#learning') setSection('learning')
-  }, [learningOn])
+    if (showLearning && typeof window !== 'undefined' && window.location.hash === '#learning') setSection('learning')
+    if (isBot && section === 'learning') setSection('tools')
+  }, [showLearning, isBot, section])
   // Narrow screens put the tabs below the profile fields: bring the Learning tab into view once it renders.
   const formReady = form !== null
   useEffect(() => {
-    if (isWide || !learningOn || !formReady || typeof window === 'undefined' || window.location.hash !== '#learning') return
+    if (isWide || !showLearning || !formReady || typeof window === 'undefined' || window.location.hash !== '#learning') return
     const frame = window.requestAnimationFrame(() => document.getElementById('agent-capability-panel')?.scrollIntoView({ block: 'start' }))
     return () => window.cancelAnimationFrame(frame)
-  }, [isWide, learningOn, formReady])
+  }, [isWide, showLearning, formReady])
 
   useEffect(() => {
     let alive = true
@@ -238,6 +241,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
         if (!alive) return
         const defaultModel = modelList[0] ?? ''
         let base = agent ? agentToForm(agent, defaultModel) : emptyForm(defaultModel)
+        setIsBot(agent?.metadata?.kind === 'bot')
         const held = !agentId && fromDraft ? pendingDraft() : null
         if (held) base = applyDraft(base, held.draft, toolList.map((t) => t.name), modelList)
         setDraftInfo(held)
@@ -279,6 +283,9 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
     setError(null)
     try {
       const params = formToParams(form, tools.map((t) => t.name))
+      // Bot learning is always enabled by the API; don't let the generic agent editor
+      // overwrite its stored preference with the form's default (off) value.
+      if (isBot) delete params.learning
       if (agentId) {
         await api.updateAgent(agentId, params)
         modelsMemo.clear()
@@ -301,7 +308,8 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   async function remove() {
     if (!agentId) return
     try {
-      await api.deleteAgent(agentId)
+      if (isBot) await api.deleteBot(agentId)
+      else await api.deleteAgent(agentId)
       if (onSaved) onSaved('deleted')
       else router.push('/agents')
     } catch (err) {
@@ -426,7 +434,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
         )}
       </VStack>
     )}
-    {capability === 'learning' && (
+    {capability === 'learning' && showLearning && (
       <LearningSection agentId={agentId} value={form.learning ?? NO_LEARNING} onChange={(learning) => set({ learning })} onPending={setPending} />
     )}
     </VStack>

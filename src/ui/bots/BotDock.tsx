@@ -16,7 +16,7 @@ export function BotDock({ bot, bots = [], model, onSaved, children }: {
   bot?: Bot | undefined
   bots?: Bot[]
   model?: string | undefined
-  onSaved?(next: Bot): void
+  onSaved?(next: Bot | null): void
   children: ReactNode
 }) {
   const view = useBotPanelView()
@@ -32,7 +32,7 @@ export function BotDock({ bot, bots = [], model, onSaved, children }: {
       isOpen={showing !== null}
       onOpenChange={(open) => { if (!open) botPanel.close() }}
       panel={showing === 'details' && bot !== undefined
-        ? <BotDetails key={bot.id} bot={bot} bots={bots} model={model} onClose={botPanel.close} onSaved={(next) => onSaved?.(next)} />
+        ? <BotDetails key={bot.id} bot={bot} bots={bots} model={model} onClose={botPanel.close} onSaved={(next) => { if (next === null) botPanel.close(); onSaved?.(next) }} />
         : <InboxBody onClose={botPanel.close} />}
     >
       {children}

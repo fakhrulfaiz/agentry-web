@@ -784,6 +784,8 @@ export interface UpdateScheduleParams {
 
 /** A bot's room-facing state. `working` and `needs_you` are set by the turn engine. */
 export type BotPresence = 'available' | 'working' | 'needs_you' | 'paused'
+export type BotMascotBody = 'pointer' | 'orb' | 'tile' | 'capsule' | 'drop' | 'prism' | 'comet'
+export type BotMascotFace = 'friendly' | 'curious' | 'focused' | 'sleepy' | 'playful' | 'calm' | 'wink' | 'surprised' | 'thoughtful'
 
 /**
  * A bot is a separate agent row copied from a saved agent; `id === bot_id` is the
@@ -803,6 +805,12 @@ export interface BotProfile {
   icon?: string
   /** Avatar colour name from the saved-agent allow-list. */
   color?: string
+  mascot_body?: BotMascotBody
+  mascot_face?: BotMascotFace
+  /** Department folder; `null` or absent means the Bots section. */
+  department_id?: string | null
+  /** The crowned Agentry bot; read-only. */
+  crowned?: boolean
   presence: BotPresence
   /** `null` means every bot of this owner; otherwise an explicit allow-list. */
   contact_scope: string[] | null
@@ -817,7 +825,8 @@ export type Bot = BotProfile
 
 /** Body for `POST /v1/bots`. */
 export interface CreateBotParams {
-  source_agent_id: string
+  /** Omit for a new bot that sets itself up in its chat. */
+  source_agent_id?: string
   name?: string
   handle?: string
   greeting?: string
@@ -832,6 +841,9 @@ export interface UpdateBotParams {
   social_prompt?: string | null
   icon?: string
   color?: string
+  mascot_body?: BotMascotBody
+  mascot_face?: BotMascotFace
+  department_id?: string | null
   presence?: BotPresence
   contact_scope?: string[] | null
   environment_id?: string | null
@@ -842,17 +854,29 @@ export interface BotList {
   data: Bot[]
 }
 
-/** A 1:1 conversation or a group room shared by the owner and the member bots. */
+/** A named folder of bots. Folders group bots; they never limit who a bot can ask. */
+export interface BotDepartment {
+  id: string
+  object: 'bot_department'
+  name: string
+  position: number
+  created_at: number
+  updated_at: number
+}
+
+export interface BotDepartmentList {
+  object: 'list'
+  data: BotDepartment[]
+}
+
+/** A bot's 1:1 chat. */
 export interface Room {
   id: string
   object: 'room'
-  kind: 'dm' | 'group'
+  kind: 'dm'
   name: string | null
-  responder_mode: 'mentions' | 'lead' | 'everyone'
-  lead_bot_id: string | null
+  /** Exactly one bot. */
   member_bot_ids: string[]
-  /** Bot answering ordinary lines after a handoff; `null` uses the room mode. */
-  active_bot_id: string | null
   /** True while one turn owns the room; new lines queue instead of running in parallel. */
   busy: boolean
   created_at: string
@@ -886,13 +910,10 @@ export interface RoomMessageList {
   data: RoomMessage[]
 }
 
-/** Body for `POST /v1/rooms`. Groups default to mentions-only unless the caller says otherwise. */
+/** Body for `POST /v1/rooms`: a bot's 1:1 chat. */
 export interface CreateRoomParams {
-  kind?: 'dm' | 'group'
   name?: string | null
   member_bot_ids: string[]
-  responder_mode?: 'mentions' | 'lead' | 'everyone'
-  lead_bot_id?: string
 }
 
 /** Answer to a posted line: who will answer, or why the line was queued/refused. */
@@ -909,6 +930,74 @@ export interface RoomStopResult {
   stopped: true
   queued: number
   room: Room
+}
+
+/** One Chat SDK adapter and the safe, non-secret status exposed to the dashboard. */
+export interface ChannelSetupField {
+  key: string
+  option: string
+  description: string
+  secret: boolean
+  value_type: 'string' | 'boolean' | 'number' | 'string[]'
+}
+
+export interface ChannelSetupSchema {
+  required: ChannelSetupField[]
+  credential_modes: Array<{ label: string; fields: ChannelSetupField[] }>
+  optional: ChannelSetupField[]
+  config: string[]
+  notes?: string
+}
+
+export interface ChannelAdapterStatus {
+  id: string
+  name: string
+  category: 'messaging' | 'source' | 'web'
+  configured: boolean
+  enabled: boolean
+  can_receive_messages: boolean
+  can_reply: boolean
+  setup_url: string
+  setup?: ChannelSetupSchema
+}
+
+export interface ChannelCatalog {
+  object: 'list'
+  data: ChannelAdapterStatus[]
+}
+
+export interface ChannelConfigStatus {
+  provider: string
+  configured: boolean
+  last4: string | null
+  updated_at: number | null
+}
+
+export interface ChannelConfigList {
+  object: 'list'
+  secrets_enabled: boolean
+  data: ChannelConfigStatus[]
+}
+
+export interface ChannelBinding {
+  id: string
+  provider: string
+  platform_user_id: string
+  agent_id: string | null
+  session_id: string | null
+  created_at: number
+  updated_at: number
+}
+
+export interface ChannelBindingList {
+  object: 'list'
+  data: ChannelBinding[]
+}
+
+export interface ChannelPairCode {
+  code: string
+  provider: string
+  expires_at: number
 }
 
 /** Output event written on the session SSE stream. */

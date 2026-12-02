@@ -13,30 +13,22 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Text } from '@astryxdesign/core/Text'
-import { Token } from '@astryxdesign/core/Token'
-import { InboxIcon, PencilIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { InboxIcon, PencilIcon } from '@heroicons/react/24/outline'
 import { useEffect } from 'react'
-import { avatarOf } from '@/agents/avatar'
 import type { Bot, Room } from '@/api/types'
-import { AgentAvatar } from '@/ui/agents/AgentAvatar'
-import { IconTile } from '@/ui/shared/IconTile'
+import { BotAvatar, botMascotOf } from './BotAvatar'
 import { usePreviewPanel } from '@/preview/store'
-import { ChatEnvironmentChip } from '@/ui/chat/ChatEnvironmentChip'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { botPanel, useBotPanelView } from './panel-store'
-import { roomTitle, type RoomStatus } from './room-status'
+import type { RoomStatus } from './room-status'
 
-export function RoomHeader({ room, bots, responder, targets, status, queuedCount, model, hasSession, onHandoff, onStop }: {
+export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop }: {
   room: Room | null
   bots: Bot[]
-  responder: Bot | undefined
-  targets: Bot[]
   status: RoomStatus
   queuedCount: number
-  model: string | undefined
   /** The workspace panel needs a session; there is none before the first message. */
   hasSession: boolean
-  onHandoff(botId: string): void
   onStop(): void
 }) {
   const preview = usePreviewPanel()
@@ -44,28 +36,21 @@ export function RoomHeader({ room, bots, responder, targets, status, queuedCount
   const closeWorkspace = preview.actions.close
   // One docked column at a time: opening details or the inbox puts the workspace away.
   useEffect(() => { if (panelView !== null) closeWorkspace() }, [panelView, closeWorkspace])
-  const isGroup = room?.kind === 'group'
-  const bot = isGroup ? undefined : bots.find((candidate) =>
-    candidate.id === (room?.active_bot_id ?? room?.lead_bot_id ?? room?.member_bot_ids[0]),
-  )
-  const title = isGroup ? roomTitle(room, bots) : bot?.name ?? 'Chat'
+  const bot = bots.find((candidate) => candidate.id === room?.member_bot_ids[0])
+  const title = bot?.name ?? 'Chat'
   const statusText = status === 'available' ? null : [
-    isGroup && responder !== undefined ? `${responder.name} · ` : '',
     status,
     queuedCount > 0 && status !== 'queued' ? ' · queued' : '',
   ].join('')
 
   const items: DropdownMenuOption[] = [
-    ...targets.map((target) => ({ label: `Hand off to ${target.name}`, onClick: () => onHandoff(target.id) })),
     ...(bot !== undefined ? [{ label: 'Bot settings', onClick: () => botPanel.open('details') }] : []),
     { label: 'All bots', href: '/bots' },
   ]
 
   return (
     <HStack gap={2} vAlign="center">
-      {isGroup
-        ? <IconTile icon={UserGroupIcon} hue="slate" size="sm" label={title} />
-        : bot !== undefined && <AgentAvatar avatar={avatarOf(bot)} size="sm" label={bot.name} />}
+      {bot !== undefined && <BotAvatar {...botMascotOf(bot)} size="sm" label={bot.name} />}
       <Heading level={1}>{title}</Heading>
       {bot !== undefined && (
         <IconButton
@@ -79,10 +64,6 @@ export function RoomHeader({ room, bots, responder, targets, status, queuedCount
       )}
       {statusText !== null && <Text type="supporting" color="secondary">{statusText}</Text>}
       <StackItem size="fill" />
-      {model !== undefined && <Token label={model} size="sm" />}
-      {bot !== undefined && (
-        <ChatEnvironmentChip environment={bot.environment_id ? { type: 'sandbox', environment_id: bot.environment_id } : undefined} />
-      )}
       <IconButton
         label="Inbox"
         tooltip="Inbox"
@@ -93,7 +74,7 @@ export function RoomHeader({ room, bots, responder, targets, status, queuedCount
       />
       <IconButton
         label={preview.state.open ? 'Close workspace panel' : 'Open workspace panel'}
-        tooltip={hasSession ? 'Workspace: files, browser and terminal' : 'Send a message first'}
+        tooltip={hasSession ? 'Files and browser' : 'Send a message first'}
         size="sm"
         variant="ghost"
         isDisabled={!hasSession}

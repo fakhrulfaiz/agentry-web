@@ -4,25 +4,35 @@
  * The Bot launcher: a calm list of contacts. Talking to one opens its chat.
  */
 import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
+import { HStack } from '@astryxdesign/core/HStack'
 import { Layout } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import type { Bot } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid } from '@/ui/cards/EntityCard'
 import { BotContactCard } from './BotContactCard'
+import { groupBots } from './bot-sections'
+import { DepartmentNameDialog } from './DepartmentDialogs'
 import { BotDock } from './BotDock'
 import { chatHref } from './room-navigation'
 import { useBotRoster } from './use-bot-roster'
+import { useNewBot } from './use-new-bot'
 
 export function BotsPage() {
   const router = useRouter()
-  const { bots, error } = useBotRoster()
+  const { bots, departments, error, refresh } = useBotRoster()
+  const [naming, setNaming] = useState(false)
+  const [menuError, setMenuError] = useState<string | null>(null)
+  const grouped = groupBots(bots, departments)
+  const { addBot, error: addError, busy } = useNewBot()
 
   const talk = (bot: Bot) => router.push(chatHref(bot.id))
-  const shownError = error
+  const shownError = addError ?? menuError ?? error
   return (
     <BotDock>
     <Layout height="auto" padding={4} contentWidth={900}>
@@ -30,21 +40,36 @@ export function BotsPage() {
         <VStack gap={1}>
           <Heading level={1} type="display-2">Bot</Heading>
           <Text color="secondary">Chat with one of your bots.</Text>
+          <HStack gap={2}>
+            <Button label="New bot" variant="primary" isLoading={busy} onClick={() => void addBot()} />
+            <Button label="New department" variant="secondary" onClick={() => setNaming(true)} />
+          </HStack>
         </VStack>
         {shownError !== null && <Banner status="error" title={shownError} endContent={<Text type="supporting">Try again.</Text>} />}
         {bots.length === 0 ? (
           <Text type="supporting" color="secondary">No bots yet.</Text>
         ) : (
-          <CardGrid label="Your bots" layout="compact">
-            {bots.map((bot) => (
-              <BotContactCard
-                key={bot.id}
-                bot={bot}
-                onTalk={talk}
-              />
+          <VStack gap={4}>
+            {grouped.crown !== null && (
+              <CardGrid label="Agentry" layout="compact">
+                <BotContactCard bot={grouped.crown} departments={departments} onTalk={talk} onError={setMenuError} />
+              </CardGrid>
+            )}
+            {grouped.sections.map((section) => (
+              <VStack key={section.id} gap={2}>
+                <Heading level={2}>{section.label}</Heading>
+                {section.bots.length === 0
+                  ? <Text type="supporting" color="secondary">No bots yet.</Text>
+                  : (
+                    <CardGrid label={section.label} layout="compact">
+                      {section.bots.map((bot) => <BotContactCard key={bot.id} bot={bot} departments={departments} onTalk={talk} onError={setMenuError} />)}
+                    </CardGrid>
+                  )}
+              </VStack>
             ))}
-          </CardGrid>
+          </VStack>
         )}
+        <DepartmentNameDialog isOpen={naming} department={null} onClose={() => setNaming(false)} onDone={() => void refresh()} />
       </VStack>
     </Layout>
     </BotDock>

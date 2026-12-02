@@ -65,12 +65,13 @@ async function open(user: ReturnType<typeof userEvent.setup>, row: RegExp) {
 describe('bot contact card', () => {
   it('shows the handle and presence, and opens the bot’s chat with its details', async () => {
     const user = userEvent.setup()
-    render(<BotContactCard bot={BOTS[0]!} onTalk={vi.fn((_bot: Bot) => undefined)} />)
+    render(<BotContactCard bot={BOTS[0]!} departments={[]} onTalk={vi.fn((_bot: Bot) => undefined)} />)
     expect(screen.getByText('@ada')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Talk to Ada' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Settings for Ada' }))
+    expect(screen.getByText('Bots')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Actions for Ada' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Open chat' }))
     expect(nav.push).toHaveBeenCalledWith('/bots/bot_ada')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 
@@ -109,32 +110,7 @@ describe('bot details panel', () => {
     expect(apiMock.updateBot).not.toHaveBeenCalled()
   })
 
-  it('saves profile edits without overwriting a live presence', async () => {
-    const user = userEvent.setup()
-    renderDetails({ ...BOTS[0]!, presence: 'working' })
-    await open(user, /^Profile/)
-    await user.clear(screen.getByLabelText('Greeting'))
-    await user.type(screen.getByLabelText('Greeting'), 'Still here')
-    await user.click(screen.getByRole('button', { name: 'Change icon' }))
-    await user.click(await screen.findByRole('button', { name: 'Email' }))
-    await user.click(await screen.findByRole('button', { name: 'Teal' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledWith('bot_ada', expect.objectContaining({ greeting: 'Still here', icon: 'mail', color: 'teal' })))
-    expect(apiMock.updateBot.mock.calls[0]?.[1]).not.toHaveProperty('presence')
-    expect(onChanged).toHaveBeenCalled()
-  })
 
-  it('saves behaviour, sending presence only when the owner changes it', async () => {
-    const user = userEvent.setup()
-    renderDetails()
-    await open(user, /^Behaviour/)
-    expect(screen.queryByLabelText('Social prompt')).not.toBeInTheDocument()
-    await user.type(screen.getByLabelText('Contact scope'), 'bob')
-    await user.click(screen.getByRole('combobox', { name: 'Presence' }))
-    await user.click(await screen.findByRole('option', { name: 'Paused' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalledWith('bot_ada', expect.objectContaining({ contact_scope: ['bot_bob'], presence: 'paused' })))
-  })
 
   it('keeps what is being typed when the chat refreshes the bot', async () => {
     const user = userEvent.setup()

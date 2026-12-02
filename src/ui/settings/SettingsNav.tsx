@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 
 const SECTIONS = [
   { href: '/settings', label: 'General' },
+  { href: '/settings/channels', label: 'Channels' },
 ]
 
 /** Section links shared by the settings pages; the current page is marked. */

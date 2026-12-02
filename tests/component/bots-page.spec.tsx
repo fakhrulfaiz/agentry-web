@@ -30,14 +30,14 @@ function bot(id: string, name: string, handle: string): Bot {
 
 function room(id: string, kind: Room['kind'], name: string | null, memberBotIds: string[]): Room {
   return {
-    id, object: 'room', kind, name, responder_mode: 'mentions', lead_bot_id: null,
-    member_bot_ids: memberBotIds, active_bot_id: null, busy: false,
+    id, object: 'room', kind, name,
+    member_bot_ids: memberBotIds, busy: false,
     created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
   }
 }
 
 const BOTS = [bot('bot_ada', 'Ada', 'ada'), bot('bot_bob', 'Bob', 'bob')]
-const ROOMS = [room('room_team', 'group', 'Team', ['bot_ada', 'bot_bob']), room('room_ada', 'dm', null, ['bot_ada'])]
+const ROOMS = [room('room_ada', 'dm', null, ['bot_ada'])]
 
 beforeEach(() => {
   nav.pathname = '/bots'
@@ -55,7 +55,7 @@ describe('Bots overview', () => {
   it('lists bot contacts only, under one quiet heading', async () => {
     render(<BotsPage />)
     expect(await screen.findByRole('heading', { level: 1, name: 'Bot' })).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Your bots' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Bots' })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Rooms' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Talk to Bob' })).toBeInTheDocument()
   })

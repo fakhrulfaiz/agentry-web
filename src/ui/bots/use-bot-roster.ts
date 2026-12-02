@@ -5,8 +5,8 @@
  * behind them, with status words derived once so the launcher and sidebar agree.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, isSignedOut } from '@/api/client'
-import type { Bot, Room } from '@/api/types'
+import { api, ApiError, isSignedOut } from '@/api/client'
+import type { Bot, BotDepartment, Room } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { announceBotRosterChanged, BOT_ROSTER_CHANGED } from './bot-roster-events'
 import { collectNeeds, type Need } from './NeedsYouPanel'
@@ -15,6 +15,7 @@ import { roomStatus, type RoomStatus } from './room-status'
 
 export interface BotRosterState {
   bots: Bot[]
+  departments: BotDepartment[]
   rooms: Room[]
   statusByRoomId: Record<string, RoomStatus>
   queuedByRoomId: Record<string, number>
@@ -30,6 +31,7 @@ type RosterData = Omit<BotRosterState, 'refresh'>
 
 const EMPTY: RosterData = {
   bots: [],
+  departments: [],
   rooms: [],
   statusByRoomId: {},
   queuedByRoomId: {},
@@ -46,6 +48,12 @@ let inFlight: Promise<RosterData> | null = null
 async function readRoster(): Promise<RosterData> {
   try {
     const snapshot = await collectNeeds()
+    let departments: BotDepartment[] = []
+    try {
+      departments = (await api.listBotDepartments()).data
+    } catch {
+      // Folders are optional; the roster works without them.
+    }
     let routineByBotId: Record<string, string> = {}
     try {
       routineByBotId = await loadRoutineLabels(snapshot.bots)
@@ -54,7 +62,7 @@ async function readRoster(): Promise<RosterData> {
     }
     const statusByRoomId: Record<string, RoomStatus> = {}
     for (const room of snapshot.rooms) {
-      const activeId = room.active_bot_id ?? room.lead_bot_id ?? room.member_bot_ids[0]
+      const activeId = room.member_bot_ids[0]
       const active = snapshot.bots.find((bot) => bot.id === activeId)
       statusByRoomId[room.id] = roomStatus({
         busy: room.busy,
@@ -65,6 +73,7 @@ async function readRoster(): Promise<RosterData> {
     }
     lastData = {
       bots: snapshot.bots,
+      departments,
       rooms: snapshot.rooms,
       statusByRoomId,
       queuedByRoomId: Object.fromEntries(snapshot.queued),

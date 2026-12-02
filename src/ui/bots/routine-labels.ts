@@ -18,7 +18,7 @@ export async function loadRoutineLabels(bots: readonly Bot[]): Promise<Record<st
     const tasks = (await api.listSchedules({ status: 'active', limit: 100 })).data
     const labels: Record<string, string> = {}
     for (const bot of bots) {
-      const sessions = await api.listSessions({ metadata: { bot_id: bot.id, schedule: 'true' }, limit: 100 })
+      const sessions = await api.listSessions({ metadata: { bot_id: bot.id }, limit: 100 })
       const sessionIds = new Set(sessions.data.map(session => session.id))
       const matching = tasks.filter(task => sessionIds.has(task.session_id)).sort((a, b) => nextRun(a) - nextRun(b))
       const next = matching[0]

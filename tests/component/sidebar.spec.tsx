@@ -832,8 +832,7 @@ describe('Bots mode', () => {
     presence: 'available', contact_scope: null, created_at: 1, updated_at: 2,
   }]
   const teamRoom: Room = {
-    id: 'room_team', object: 'room', kind: 'group', name: 'Team', responder_mode: 'mentions',
-    lead_bot_id: 'bot_ada', member_bot_ids: ['bot_ada', 'bot_bob'], active_bot_id: 'bot_ada', busy: false,
+    id: 'room_team', object: 'room', kind: 'dm', name: 'Team', member_bot_ids: ['bot_ada', 'bot_bob'], busy: false,
     created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
   }
   const dmRoom: Room = {
@@ -868,7 +867,7 @@ describe('Bots mode', () => {
     nav.pathname = '/bots/bot_ada'
     withRoster([teamRoom, dmRoom])
     render(<Sidebar identity={IDENTITY} />)
-    const contacts = await screen.findByRole('list', { name: 'Bots' })
+    const contacts = (await screen.findByRole('link', { name: /Ada/ })).closest('ul') as HTMLElement
     const ada = within(contacts).getByRole('link', { name: /Ada/ })
     expect(within(contacts).getByText('@ada')).toBeInTheDocument()
     expect(ada).toHaveAttribute('href', '/bots/bot_ada')
@@ -883,8 +882,8 @@ describe('Bots mode', () => {
     const user = userEvent.setup()
     const search = await screen.findByRole('textbox', { name: 'Search bots' })
     await user.type(search, 'bo')
-    const contacts = screen.getByRole('list', { name: 'Bots' })
-    expect(within(contacts).queryByText('Ada')).not.toBeInTheDocument()
+    const contacts = (await screen.findByRole('link', { name: /Bob/ })).closest('ul') as HTMLElement
+    expect(screen.queryByRole('link', { name: /Ada/ })).not.toBeInTheDocument()
     expect(within(contacts).getByText('Bob')).toBeInTheDocument()
   })
 
@@ -893,7 +892,7 @@ describe('Bots mode', () => {
     withRoster()
     render(<Sidebar identity={IDENTITY} />)
     const user = userEvent.setup()
-    const contacts = await screen.findByRole('list', { name: 'Bots' })
+    const contacts = (await screen.findByRole('link', { name: /Ada/ })).closest('ul') as HTMLElement
     await user.click(within(contacts).getByRole('link', { name: /Ada/ }))
     expect(nav.push).toHaveBeenCalledWith('/bots/bot_ada')
     expect(apiMock.createRoom).not.toHaveBeenCalled()

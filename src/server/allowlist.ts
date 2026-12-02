@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -24,6 +24,9 @@ const PROJECT = { id: 'project' } as const
 const SIGN_IN = { id: 'sign_in' } as const
 const NOTE = { id: 'note' } as const
 const SOURCE = { id: 'source' } as const
+const CHANNEL = { id: 'channel' } as const
+const DEPARTMENT = { id: 'department' } as const
+const CHANNEL_PROVIDER = { id: 'channel_provider' } as const
 const TERMINAL = { id: 'terminal' } as const
 const TURN = { id: 'turn' } as const
 const JOB = { id: 'job' } as const
@@ -36,6 +39,9 @@ const INDEX_SEGMENT = /^[0-9]{1,5}$/
 const SKILL_ID = /^skill_[a-f0-9]{32}$/
 /** Agent library source ids. */
 const SOURCE_ID = /^lsrc_[a-f0-9]{32}$/
+const DEPARTMENT_ID = /^dept_[a-f0-9]{32}$/
+const CHANNEL_ID = /^chb_[a-f0-9]{32}$/
+const CHANNEL_PROVIDER_ID = /^[a-z][a-z0-9-]{0,39}$/
 /** Sandbox snapshot ids. */
 const SNAPSHOT_ID = /^snap_[a-f0-9]{32}$/
 /** Learned note ids. */
@@ -102,6 +108,13 @@ const RULES: readonly Rule[] = [
   // Self-learning: availability, an agent's notes and learned skills (review, edit, forget).
   { methods: ['GET'], segments: ['agents', 'learning'] },
   { methods: ['GET'], segments: ['agents', 'learning', 'usage'] },
+  // External chat platforms: credential writes proxy to the API, which encrypts them; reads return status only.
+  { methods: ['GET'], segments: ['agents', 'channels', 'catalog'] },
+  { methods: ['GET'], segments: ['agents', 'channels', 'config'] },
+  { methods: ['GET'], segments: ['agents', 'channels'] },
+  { methods: ['POST'], segments: ['agents', 'channels', 'pair-codes'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'channels', 'adapters', CHANNEL_PROVIDER] },
+  { methods: ['DELETE'], segments: ['agents', 'channels', CHANNEL] },
   { methods: ['GET'], segments: ['agents', AGENT, 'learning', 'activity'] },
   { methods: ['GET', 'DELETE'], segments: ['agents', AGENT, 'learning'] },
   { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'notes'] },
@@ -163,10 +176,11 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST'], segments: ['bots'] },
   { methods: ['GET', 'DELETE'], segments: ['bots', BOT] },
   { methods: ['POST'], segments: ['bots', BOT, 'update'] },
+  { methods: ['GET', 'POST'], segments: ['bot-departments'] },
+  { methods: ['POST', 'DELETE'], segments: ['bot-departments', DEPARTMENT] },
   { methods: ['GET', 'POST'], segments: ['rooms'] },
   { methods: ['GET'], segments: ['rooms', ROOM] },
   { methods: ['GET', 'POST'], segments: ['rooms', ROOM, 'messages'] },
-  { methods: ['POST'], segments: ['rooms', ROOM, 'handoff'] },
   { methods: ['POST'], segments: ['rooms', ROOM, 'stop'] },
 ]
 
@@ -177,6 +191,9 @@ function matches(rule: Segment, part: string): boolean {
   if (rule.id === 'note') return NOTE_ID.test(part)
   if (rule.id === 'snapshot') return SNAPSHOT_ID.test(part)
   if (rule.id === 'source') return SOURCE_ID.test(part)
+  if (rule.id === 'department') return DEPARTMENT_ID.test(part)
+  if (rule.id === 'channel') return CHANNEL_ID.test(part)
+  if (rule.id === 'channel_provider') return CHANNEL_PROVIDER_ID.test(part)
   if (rule.id === 'index') return INDEX_SEGMENT.test(part)
   // Environment ids are `env_…`, so `providers`, `runtimes` and `templates` never pass as one.
   if (rule.id === 'environment') return part.startsWith('env_')

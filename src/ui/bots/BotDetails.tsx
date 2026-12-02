@@ -3,9 +3,11 @@
 /**
  * One bot's details, docked beside its chat: a short list of what it is, each
  * row opening its own page in the same column. Only profile data and where it
- * works are editable; the copied prompt and tools are not.
+ * works are editable; bot capabilities and learning are managed here instead
+ * of sending bot owners into the saved-agent editor.
  */
 import { Banner } from '@astryxdesign/core/Banner'
+import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -16,19 +18,24 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { Popover } from '@astryxdesign/core/Popover'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
+import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, IdentificationIcon, LightBulbIcon, ServerStackIcon, SparklesIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, IdentificationIcon, LightBulbIcon, ServerStackIcon, SparklesIcon, TrashIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
-import { avatarOf, type AgentAvatar as Avatar } from '@/agents/avatar'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { AgentLearning, Bot, BotPresence, SandboxEnvironment } from '@/api/types'
+import type { AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment } from '@/api/types'
+import { connectedAppsMemo, hostToolsMemo } from '@/agents/form-data'
+import { descriptionError, grantsOf } from '@/agents/form'
 import { goToLogin } from '@/chat/use-conversation'
-import { AgentAvatar } from '@/ui/agents/AgentAvatar'
-import { AvatarPicker } from '@/ui/agents/AvatarPicker'
 import { LearningSection, pendingCount } from '@/ui/agents/LearningSection'
+import { AppsSection } from '@/ui/agents/AppsSection'
+import { SkillsSection } from '@/ui/agents/SkillsSection'
+import { ToolsPicker } from '@/ui/agents/ToolsPicker'
 import { BotRoutines } from '@/ui/bots/BotRoutines'
+import { BotAvatar, botMascotOf } from '@/ui/bots/BotAvatar'
+import { BotMascotPicker } from '@/ui/bots/BotMascotPicker'
 import { canChatIn } from '@/ui/sandboxes/format'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
@@ -45,40 +52,98 @@ function scopeIds(text: string, bots: Bot[]): string[] | null {
   })
 }
 
-type Section = 'profile' | 'behaviour' | 'where' | 'routines' | 'memory'
+type Section = 'profile' | 'behaviour' | 'where' | 'routines' | 'memory' | 'tools' | 'apps' | 'skills'
+type BotAgentSettings = {
+  allTools: boolean
+  tools: string[]
+  deniedTools: string[]
+  apps: AgentAppGrants | null
+  sendPolicy: 'ask' | 'auto'
+  skills: AgentSkillSelection | null
+}
 
 /** What every bot does, whatever is stored: learn, remember, and ask before using it. */
 const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 
-const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Runs on', routines: 'Routines', memory: 'What it remembers' }
+const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Runs on', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills' }
 
 export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   bot: Bot
   bots: Bot[]
   model?: string | undefined
   onClose(): void
-  onSaved(next: Bot): void
+  onSaved(next: Bot | null): void
 }) {
+  const [name, setName] = useState(bot.name)
+  const [description, setDescription] = useState(bot.description ?? '')
+  const [instructions, setInstructions] = useState('')
   const [handle, setHandle] = useState(bot.handle)
   const [greeting, setGreeting] = useState(bot.greeting ?? '')
   const [scope, setScope] = useState((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
+  const crowned = bot.crowned === true
+  const [departments, setDepartments] = useState<BotDepartment[]>([])
+  const [departmentId, setDepartmentId] = useState(bot.department_id ?? '')
+  const [askMode, setAskMode] = useState<'everyone' | 'some'>(bot.contact_scope === null ? 'everyone' : 'some')
+  useEffect(() => {
+    void api.listBotDepartments().then((list) => setDepartments(list.data)).catch(() => undefined)
+  }, [])
   const [presence, setPresence] = useState<BotPresence>(bot.presence === 'paused' ? 'paused' : 'available')
   const [presenceTouched, setPresenceTouched] = useState(false)
-  const [avatar, setAvatar] = useState<Avatar>(() => avatarOf(bot))
+  const [avatar, setAvatar] = useState(() => botMascotOf(bot))
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [environmentId, setEnvironmentId] = useState(bot.environment_id ?? '')
   const [sandboxes, setSandboxes] = useState<SandboxEnvironment[] | null>(null)
   const [section, setSection] = useState<Section | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [agentSettings, setAgentSettings] = useState<BotAgentSettings | null>(null)
+  const [hostTools, setHostTools] = useState<HostToolInfo[]>([])
+  const [connectedApps, setConnectedApps] = useState<string[] | null>(null)
   const [learning, setLearning] = useState<AgentLearning | null>(null)
   const [routines, setRoutines] = useState<number | null>(null)
+  const [configLoading, setConfigLoading] = useState(true)
+  useEffect(() => {
+    let alive = true
+    void Promise.all([
+      api.getAgent(bot.id),
+      hostToolsMemo.get().catch(() => [] as HostToolInfo[]),
+      connectedAppsMemo.get().catch(() => null),
+    ]).then(([agent, tools, apps]) => {
+      if (!alive) return
+      const allow = agent.host_tools?.allow
+      setAgentSettings({
+        allTools: !allow || allow.length === 0,
+        tools: allow ?? [],
+        deniedTools: agent.host_tools?.deny ?? [],
+        apps: grantsOf(agent),
+        sendPolicy: agent.send_policy === 'auto' ? 'auto' : 'ask',
+        skills: agent.skills ?? null,
+      })
+      setDescription(agent.description ?? agent.metadata?.description ?? bot.description ?? '')
+      setInstructions(agent.instructions ?? '')
+      setHostTools(tools)
+      setConnectedApps(apps)
+      setConfigLoading(false)
+    }).catch((err: unknown) => {
+      if (!alive) return
+      setConfigLoading(false)
+      if (isSignedOut(err)) return goToLogin()
+      setError(err instanceof ApiError ? err.message : 'Could not load bot settings.')
+    })
+    return () => { alive = false }
+  }, [bot.id])
   useEffect(() => {
     let alive = true
     // The row values are extras: a failed read just leaves them out.
     Promise.resolve().then(() => api.getLearning(bot.id)).then((value) => { if (alive) setLearning(value) }, () => {})
-    Promise.resolve()
-      .then(() => api.listSessions({ metadata: { bot_id: bot.id, schedule: 'true' }, limit: 100 }))
-      .then((list) => { if (alive) setRoutines(list.data.length) }, () => {})
+    Promise.all([
+      api.listSessions({ metadata: { bot_id: bot.id }, limit: 100 }),
+      api.listSchedules({ limit: 100 }),
+    ]).then(([sessions, schedules]) => {
+      if (!alive) return
+      const sessionIds = new Set(sessions.data.map((session) => session.id))
+      setRoutines(schedules.data.filter((schedule) => sessionIds.has(schedule.session_id)).length)
+    }, () => {})
     return () => { alive = false }
   }, [bot.id])
   useEffect(() => {
@@ -90,12 +155,15 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const [error, setError] = useState<string | null>(null)
 
   const openSection = (next: Section) => {
+    setName(bot.name)
+    setDescription(bot.description ?? '')
+    if (next === 'profile') void api.getAgent(bot.id).then((agent) => setInstructions(agent.instructions ?? ''), () => {})
     setHandle(bot.handle)
     setGreeting(bot.greeting ?? '')
     setScope((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
     setPresence(bot.presence === 'paused' ? 'paused' : 'available')
     setPresenceTouched(false)
-    setAvatar(avatarOf(bot))
+    setAvatar(botMascotOf(bot))
     setAvatarOpen(false)
     setEnvironmentId(bot.environment_id ?? '')
     setError(null)
@@ -113,6 +181,17 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
 
   const save = (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault()
+    if (section === 'profile' && !name.trim()) {
+      setError('A bot name is required.')
+      return
+    }
+    if (section === 'profile') {
+      const problem = descriptionError(description)
+      if (problem) {
+        setError(problem)
+        return
+      }
+    }
     if (handleError !== null || scopeError !== null) {
       // Handle problems already have an inline status; the footer repeats only
       // errors that have no field of their own.
@@ -121,40 +200,105 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     }
     setSaving(true)
     setError(null)
-    void api
-      .updateBot(bot.id, {
+    void (async () => {
+      if (crowned) {
+        const saved = await api.updateBot(bot.id, presenceTouched ? { presence } : {})
+        onSaved(saved)
+        setSection(null)
+        return
+      }
+      await api.updateAgent(bot.id, { name: name.trim(), description: description.trim(), instructions })
+      const saved = await api.updateBot(bot.id, {
         handle: key,
         greeting: greeting.trim() === '' ? null : greeting,
-        contact_scope: scopeIds(scope, bots),
+        contact_scope: askMode === 'everyone' ? null : scopeIds(scope, bots),
+        ...(departmentId !== (bot.department_id ?? '') ? { department_id: departmentId === '' ? null : departmentId } : {}),
         // Live working/needs_you state is set by the turn engine; an untouched
         // selector must never write an "available" over it.
         ...(presenceTouched ? { presence } : {}),
         ...(environmentId !== (bot.environment_id ?? '') ? { environment_id: environmentId === '' ? null : environmentId } : {}),
-        icon: avatar.icon,
         color: avatar.color,
+        mascot_body: avatar.body,
+        mascot_face: avatar.face,
       })
-      .then((saved) => {
-        onSaved(saved)
-        setSection(null)
-      })
-      .catch((err: unknown) => {
-        if (isSignedOut(err)) return goToLogin()
-        setError(err instanceof ApiError ? err.message : 'Could not save the bot settings.')
-      })
-      .finally(() => setSaving(false))
+      onSaved(saved)
+      setSection(null)
+    })().catch((err: unknown) => {
+      if (isSignedOut(err)) return goToLogin()
+      setError(err instanceof ApiError ? err.message : 'Could not save the bot settings.')
+    }).finally(() => setSaving(false))
+  }
+
+  async function saveAgentSettings() {
+    if (agentSettings === null) return
+    setSaving(true)
+    setError(null)
+    try {
+      if (section === 'tools') {
+        await api.updateAgent(bot.id, {
+          host_tools: { allow: agentSettings.allTools ? null : agentSettings.tools, deny: agentSettings.deniedTools },
+        })
+      } else if (section === 'apps') {
+        await api.updateAgent(bot.id, { apps: agentSettings.apps, send_policy: agentSettings.sendPolicy })
+      } else if (section === 'skills') {
+        await api.updateAgent(bot.id, { skills: agentSettings.skills })
+      }
+      onSaved(bot)
+      setSection(null)
+    } catch (err) {
+      if (isSignedOut(err)) return goToLogin()
+      setError(err instanceof ApiError ? err.message : 'Could not save bot settings.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function removeBot() {
+    setSaving(true)
+    setError(null)
+    try {
+      await api.deleteBot(bot.id)
+      onSaved(null)
+    } catch (err) {
+      if (isSignedOut(err)) return goToLogin()
+      setError(err instanceof ApiError ? err.message : 'Could not delete this bot.')
+    } finally {
+      setSaving(false)
+      setConfirmDelete(false)
+    }
   }
 
   const waiting = learning === null ? 0 : pendingCount(learning)
   const memory = learning === null ? undefined
     : waiting > 0 ? `${waiting} to review`
       : learning.notes.length === 0 ? 'Nothing yet' : `${learning.notes.length} notes`
-  const rows: { section: Section; icon: typeof ClockIcon; value?: string | undefined }[] = [
-    { section: 'profile', icon: IdentificationIcon, value: `@${bot.handle}` },
-    { section: 'behaviour', icon: ChatBubbleLeftEllipsisIcon, value: bot.presence === 'paused' ? 'Paused' : undefined },
+  type Row = { section: Section; icon: typeof ClockIcon; value?: string | undefined }
+  const allRows: Row[] = [
+    { section: 'profile', icon: IdentificationIcon },
     { section: 'memory', icon: LightBulbIcon, value: memory },
-    { section: 'where', icon: ServerStackIcon, value: (bot.environment_id ? sandboxes?.find((env) => env.id === bot.environment_id)?.name ?? 'Sandbox' : 'This server') },
     { section: 'routines', icon: ClockIcon, value: routines === null ? undefined : routines === 0 ? 'None' : String(routines) },
+    { section: 'tools', icon: WrenchScrewdriverIcon },
+    { section: 'apps', icon: SparklesIcon },
+    { section: 'skills', icon: LightBulbIcon },
+    { section: 'where', icon: ServerStackIcon, value: (bot.environment_id ? sandboxes?.find((env) => env.id === bot.environment_id)?.name ?? 'Sandbox' : 'This server') },
+    { section: 'behaviour', icon: ChatBubbleLeftEllipsisIcon, value: bot.presence === 'paused' ? 'Paused' : undefined },
   ]
+  // Agentry is managed by Agentry: only its behaviour (pause) and what it remembers are open.
+  const rows = crowned ? allRows.filter((row) => row.section === 'behaviour') : allRows
+  const rowItem = (row: Row) => (
+    <ListItem
+      key={row.section}
+      label={TITLES[row.section]}
+      startContent={<Icon icon={row.icon} />}
+      endContent={
+        <HStack gap={1} vAlign="center">
+          {row.value !== undefined && <Text color="secondary">{row.value}</Text>}
+          <Icon icon={ChevronRightIcon} size="sm" color="secondary" />
+        </HStack>
+      }
+      onClick={() => openSection(row.section)}
+    />
+  )
   const editable = section === 'profile' || section === 'behaviour' || section === 'where'
 
   return (
@@ -169,59 +313,92 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
       {section === null && (
         <>
           <VStack gap={2} hAlign="center">
-            <AgentAvatar avatar={avatarOf(bot)} size="lg" label={bot.name} />
+            <BotAvatar {...botMascotOf(bot)} size="lg" label={bot.name} />
             <Heading level={2}>{bot.name}</Heading>
+            {bot.description !== null && <Text type="supporting" color="secondary">{bot.description}</Text>}
           </VStack>
           <List density="balanced">
+            {rows.map(rowItem)}
             <ListItem label="Model" startContent={<Icon icon={SparklesIcon} />} endContent={<Text color="secondary">{model ?? 'Default'}</Text>} />
-            {rows.map((row) => (
-              <ListItem
-                key={row.section}
-                label={TITLES[row.section]}
-                startContent={<Icon icon={row.icon} />}
-                endContent={
-                  <HStack gap={1} vAlign="center">
-                    {row.value !== undefined && <Text color="secondary">{row.value}</Text>}
-                    <Icon icon={ChevronRightIcon} size="sm" color="secondary" />
-                  </HStack>
-                }
-                onClick={() => openSection(row.section)}
-              />
-            ))}
           </List>
+          {error !== null && <Banner status="error" title={error} />}
+          {crowned
+            ? <Text type="supporting" color="secondary">Agentry is your main bot and is managed by Agentry. You can chat with it and pause it.</Text>
+            : <Button label="Delete bot" variant="ghost" icon={<TrashIcon />} onClick={() => setConfirmDelete(true)} />}
         </>
       )}
+      <AlertDialog
+        isOpen={confirmDelete}
+        onOpenChange={(open) => !open && setConfirmDelete(false)}
+        title={`Delete ${bot.name}?`}
+        description="The bot and its contact settings will be removed. Existing conversations remain in your history."
+        actionLabel="Delete bot"
+        onAction={() => void removeBot()}
+        cancelLabel="Cancel"
+      />
       {section === 'memory' && (
         // A bot always learns, so there are no switches: only what waits for review and what it keeps.
         <LearningSection agentId={bot.id} value={BOT_LEARNING} onChange={() => {}} isSettingsHidden />
       )}
-      {section !== null && section !== 'memory' && (
+      {editable && (
         <form onSubmit={save}>
           <VStack gap={3}>
             {error !== null && <Banner status="error" title={error} />}
             {section === 'profile' && (
                 <SettingList label="Identity">
-                  <SettingRow title="Icon" description="This bot’s tile in your contacts.">
+                  <SettingRow title="Name" description="The name shown in your bot list and chats.">
+                    <TextInput label="Name" isLabelHidden value={name} onChange={setName} isRequired />
+                  </SettingRow>
+                  <SettingRow title="Description" description="A short summary shown with the bot.">
+                    <TextInput label="Description" isLabelHidden value={description} onChange={setDescription} isRequired />
+                  </SettingRow>
+                  <SettingRow title="Instructions" description="How this bot should do its work. Changes apply to new turns.">
+                    <TextArea label="Instructions" isLabelHidden rows={10} value={instructions} onChange={setInstructions} />
+                  </SettingRow>
+                  <SettingRow title="Mascot" description="Choose a body, face and colour for this bot.">
                     <Popover
                       isOpen={avatarOpen}
                       onOpenChange={setAvatarOpen}
-                      label="Bot avatar"
+                        label="Bot mascot"
                       width={340}
                       content={
-                        <AvatarPicker
-                          icon={avatar.icon}
-                          color={avatar.color}
-                          onChange={(patch) => setAvatar((current) => ({ ...current, ...patch }))}
-                        />
+                        <VStack gap={3}>
+                          <HStack gap={2} vAlign="center">
+                            <BotAvatar {...avatar} size="lg" />
+                            <VStack gap={0}>
+                              <Text weight="semibold">{bot.name}</Text>
+                              <Text type="supporting" color="secondary">Your bot’s look</Text>
+                            </VStack>
+                          </HStack>
+                          <BotMascotPicker
+                            body={avatar.body}
+                            face={avatar.face}
+                            color={avatar.color}
+                            onChange={(patch) => setAvatar((current) => ({
+                              body: patch.mascot_body ?? current.body,
+                              face: patch.mascot_face ?? current.face,
+                              color: patch.color ?? current.color,
+                            }))}
+                          />
+                        </VStack>
                       }
                     >
                       <Button
-                        label="Change icon"
+                        label="Change mascot"
                         size="sm"
                         variant="secondary"
-                        icon={<AgentAvatar avatar={avatar} size="sm" />}
+                        icon={<BotAvatar {...avatar} size="sm" />}
                       />
                     </Popover>
+                  </SettingRow>
+                  <SettingRow title="Department" description="Where this bot is filed. Departments are folders: they never limit who a bot can ask.">
+                    <Selector
+                      label="Department"
+                      isLabelHidden
+                      value={departmentId}
+                      onChange={setDepartmentId}
+                      options={[{ value: '', label: 'No department' }, ...departments.map((row) => ({ value: row.id, label: row.name }))]}
+                    />
                   </SettingRow>
                   <SettingRow title="Mention handle" description="How you and other bots @mention this bot.">
                     <TextInput label="Handle" isLabelHidden value={handle} onChange={setHandle} status={handleError ? { type: 'error', message: handleError } : undefined} />
@@ -233,9 +410,22 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
             )}
             {section === 'behaviour' && (
                 <SettingList label="Behaviour">
-                  <SettingRow title="Contact scope" description="Comma-separated handles this bot may address; blank means every bot of yours.">
-                    <TextInput label="Contact scope" isLabelHidden value={scope} onChange={setScope} status={scopeError ? { type: 'error', message: scopeError } : undefined} />
-                  </SettingRow>
+                  {!crowned && (
+                    <SettingRow title="Who this bot can ask" description="Everyone, or only some bots (comma-separated handles). Agentry is always included.">
+                      <VStack gap={2}>
+                        <Selector
+                          label="Who this bot can ask"
+                          isLabelHidden
+                          value={askMode}
+                          onChange={(value) => setAskMode(value === 'some' ? 'some' : 'everyone')}
+                          options={[{ value: 'everyone', label: 'Everyone' }, { value: 'some', label: 'Only some bots' }]}
+                        />
+                        {askMode === 'some' && (
+                          <TextInput label="Bots it can ask" isLabelHidden placeholder="wren, ember" value={scope} onChange={setScope} status={scopeError ? { type: 'error', message: scopeError } : undefined} />
+                        )}
+                      </VStack>
+                    </SettingRow>
+                  )}
                   <SettingRow title="Presence" description="Working and needs you are set while it runs, not here.">
                     <Selector
                       label="Presence"
@@ -269,10 +459,36 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                   </SettingRow>
                 </SettingList>
             )}
-            {section === 'routines' && <BotRoutines botId={bot.id} />}
             {editable && <Button label="Save" variant="primary" isLoading={saving} isDisabled={saving} onClick={() => save()} />}
           </VStack>
         </form>
+      )}
+      {section === 'routines' && <BotRoutines botId={bot.id} />}
+      {(section === 'tools' || section === 'apps' || section === 'skills') && (
+        <VStack gap={3}>
+          {error !== null && <Banner status="error" title={error} />}
+          {configLoading || agentSettings === null ? <Text type="supporting" color="secondary">Loading settings…</Text> : <>
+            {section === 'tools' && <ToolsPicker
+              tools={hostTools}
+              allTools={agentSettings.allTools}
+              value={agentSettings.tools}
+              onChange={(next) => setAgentSettings((current) => current ? { ...current, allTools: next.allTools, tools: next.tools } : current)}
+            />}
+            {section === 'apps' && <AppsSection
+              connected={connectedApps}
+              value={agentSettings.apps}
+              onChange={(apps) => setAgentSettings((current) => current ? { ...current, apps } : current)}
+              sendPolicy={agentSettings.sendPolicy}
+              onSendPolicy={(sendPolicy) => setAgentSettings((current) => current ? { ...current, sendPolicy } : current)}
+            />}
+            {section === 'skills' && <SkillsSection
+              agentId={bot.id}
+              value={agentSettings.skills}
+              onChange={(skills) => setAgentSettings((current) => current ? { ...current, skills } : current)}
+            />}
+            <Button label="Save changes" variant="primary" isLoading={saving} isDisabled={saving} onClick={() => void saveAgentSettings()} />
+          </>}
+        </VStack>
       )}
     </VStack>
   )

@@ -21,7 +21,7 @@ export async function openPrivateRoom(bot: Bot, rooms: readonly Room[]): Promise
   if (existing !== undefined) return existing.id
   let pending = creating.get(bot.id)
   if (pending === undefined) {
-    pending = api.createRoom({ kind: 'dm', member_bot_ids: [bot.id] }).finally(() => creating.delete(bot.id))
+    pending = api.createRoom({ member_bot_ids: [bot.id] }).finally(() => creating.delete(bot.id))
     creating.set(bot.id, pending)
   }
   return (await pending).id

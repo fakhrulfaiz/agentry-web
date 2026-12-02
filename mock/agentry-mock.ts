@@ -62,6 +62,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type {
+  BotDepartment,
   BotProfile,
   OAIAgent,
   OAIAgentSession,
@@ -156,7 +157,7 @@ let roomCounter = 0
 let messageCounter = 0
 
 const isoNow = () => new Date().toISOString()
-function fixtureBot(id: string, source: string, name: string, handle: string, greeting: string | null): BotProfile {
+function fixtureBot(id: string, source: string | null, name: string, handle: string, greeting: string | null): BotProfile {
   const at = now() - 3600
   return {
     id, bot_id: id, object: 'bot', source_agent_id: source, name, description: null,
@@ -166,14 +167,17 @@ function fixtureBot(id: string, source: string, name: string, handle: string, gr
 bots.set('bot_ada', fixtureBot('bot_ada', 'agent_writer', 'Ada', 'ada', 'Hi, I’m Ada.'))
 bots.set('bot_bob', fixtureBot('bot_bob', 'agent_helper', 'Bob', 'bob', null))
 const fixtureRoom: Room = {
-  id: 'room_team', object: 'room', kind: 'group', name: 'Team',
-  responder_mode: 'mentions', lead_bot_id: null, member_bot_ids: ['bot_ada', 'bot_bob'],
-  active_bot_id: null, busy: false, created_at: isoNow(), updated_at: isoNow(),
+  id: 'room_ada', object: 'room', kind: 'dm', name: null,
+  member_bot_ids: ['bot_ada'], busy: false, created_at: isoNow(), updated_at: isoNow(),
 }
+// The crowned Agentry bot and the department folders (departments never limit who a bot can ask).
+const departments = new Map<string, BotDepartment>()
+let departmentCounter = 0
+bots.set('agentry_bot', { ...fixtureBot('agentry_bot', null, 'Agentry', 'agentry', 'Hi, I’m Agentry.'), crowned: true, department_id: null })
 rooms.set(fixtureRoom.id, fixtureRoom)
 roomMessages.set(fixtureRoom.id, [{
   id: 'msg_mock0', object: 'room.message', room_id: fixtureRoom.id, author: { kind: 'you' }, role: 'user',
-  text: 'Hi team — what are we working on?', session_id: null, created_at: isoNow(),
+  text: 'Hi — what are we working on?', session_id: null, created_at: isoNow(),
 }])
 
 /** Self-learning (Phase 2): per saved agent, notes and learned skills; the first saved agent starts with one of each pending. */
@@ -782,10 +786,9 @@ function createSession(body: Record<string, unknown>): MockSession {
       const roomId = `room_mock${++roomCounter}`
       const room: Room = {
         id: roomId, object: 'room', kind: 'dm',
-        name: null, responder_mode: 'mentions',
-        lead_bot_id: null,
+        name: null,
         member_bot_ids: [evolved.id],
-        active_bot_id: null, busy: false, created_at: isoNow(), updated_at: isoNow(),
+        busy: false, created_at: isoNow(), updated_at: isoNow(),
       }
       rooms.set(roomId, room)
       roomMessages.set(roomId, [])
@@ -909,10 +912,44 @@ function handleFrom(name: string, fallback: string): string {
   return base === '' ? fallback : base
 }
 
+/** Mock bot departments: create, rename, delete (its bots move to none). */
+async function routeDepartments(req: IncomingMessage, res: ServerResponse, method: string, parts: string[]): Promise<boolean> {
+  if (parts.length === 1 && method === 'GET') {
+    return send(res, 200, { object: 'list', data: [...departments.values()].sort((a, b) => a.position - b.position) }), true
+  }
+  if (parts.length === 1 && method === 'POST') {
+    const body = await readJson(req)
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    if (!name) throw new HttpError(400, 'invalid_request_error', 'name must not be empty')
+    if ([...departments.values()].some((row) => row.name.toLowerCase() === name.toLowerCase())) throw new HttpError(400, 'invalid_request_error', `a department named "${name}" already exists`)
+    const id = `dept_${String(++departmentCounter).padStart(32, '0')}`
+    const row: BotDepartment = { id, object: 'bot_department', name, position: departmentCounter, created_at: now(), updated_at: now() }
+    departments.set(id, row)
+    return send(res, 200, row), true
+  }
+  const row = parts[1] ? departments.get(parts[1]) : undefined
+  if (row === undefined) throw new HttpError(404, 'resource_not_found', `No department with id '${String(parts[1])}'`)
+  if (parts.length === 2 && method === 'POST') {
+    const body = await readJson(req)
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    if (!name) throw new HttpError(400, 'invalid_request_error', 'name must not be empty')
+    const next = { ...row, name, updated_at: now() }
+    departments.set(row.id, next)
+    return send(res, 200, next), true
+  }
+  if (parts.length === 2 && method === 'DELETE') {
+    let moved = 0
+    for (const [botId, bot] of bots) if (bot.department_id === row.id) { bots.set(botId, { ...bot, department_id: null }); moved++ }
+    departments.delete(row.id)
+    return send(res, 200, { id: row.id, object: 'bot_department.deleted', deleted: true, moved }), true
+  }
+  return false
+}
+
 /** Mock bot CRUD: `POST /bots/{id}/update` is a POST, as on the gateway. */
 async function routeBots(req: IncomingMessage, res: ServerResponse, method: string, parts: string[]): Promise<boolean> {
   if (parts.length === 1 && method === 'GET') {
-    return send(res, 200, { object: 'list', data: [...bots.values()] }), true
+    return send(res, 200, { object: 'list', data: [...bots.values()].sort((a, b) => Number(b.crowned === true) - Number(a.crowned === true)) }), true
   }
   if (parts.length === 1 && method === 'POST') {
     const body = await readJson(req)
@@ -945,6 +982,7 @@ async function routeBots(req: IncomingMessage, res: ServerResponse, method: stri
     return true
   }
   if (parts.length === 2 && method === 'DELETE') {
+    if (bot.crowned === true) throw new HttpError(400, 'invalid_request_error', 'Agentry cannot be deleted')
     bots.delete(id)
     send(res, 200, { id, object: 'bot.deleted', deleted: true })
     return true
@@ -952,7 +990,8 @@ async function routeBots(req: IncomingMessage, res: ServerResponse, method: stri
   if (parts.length === 3 && parts[2] === 'update' && method === 'POST') {
     const body = await readJson(req)
     const next = { ...bot } as unknown as Record<string, unknown>
-    for (const key of ['name', 'handle', 'greeting', 'social_prompt', 'icon', 'color', 'presence', 'contact_scope', 'environment_id']) {
+    if (bot.crowned === true && Object.keys(body).some((key) => key !== 'presence')) throw new HttpError(400, 'invalid_request_error', 'Agentry is managed by Agentry: only its presence can be changed')
+    for (const key of ['name', 'handle', 'greeting', 'social_prompt', 'icon', 'color', 'presence', 'contact_scope', 'environment_id', 'department_id', 'mascot_body', 'mascot_face']) {
       if (key in body) next[key] = body[key]
     }
     next['updated_at'] = now()
@@ -979,11 +1018,9 @@ async function routeRooms(req: IncomingMessage, res: ServerResponse, method: str
     const id = `room_mock${++roomCounter}`
     const at = isoNow()
     const room: Room = {
-      id, object: 'room', kind: body.kind === 'dm' ? 'dm' : 'group',
+      id, object: 'room', kind: 'dm',
       name: typeof body.name === 'string' ? body.name : null,
-      responder_mode: body.responder_mode === 'lead' || body.responder_mode === 'everyone' ? body.responder_mode : 'mentions',
-      lead_bot_id: typeof body.lead_bot_id === 'string' ? body.lead_bot_id : null,
-      member_bot_ids: members, active_bot_id: null, busy: false, created_at: at, updated_at: at,
+      member_bot_ids: members, busy: false, created_at: at, updated_at: at,
     }
     rooms.set(id, room)
     roomMessages.set(id, [])
@@ -1010,22 +1047,7 @@ async function routeRooms(req: IncomingMessage, res: ServerResponse, method: str
     }
     roomMessages.get(id)?.push(message)
     const text = body.text.toLowerCase()
-    const mentioned = room.member_bot_ids.filter((botId) => {
-      const handle = bots.get(botId)?.handle.toLowerCase()
-      return handle !== undefined && text.includes(`@${handle}`)
-    })
-    // After a handoff the active bot answers plain lines; otherwise a group stays mentions-only.
-    const fallback = room.kind === 'dm'
-      ? room.member_bot_ids[0] ?? null
-      : room.active_bot_id !== null && room.member_bot_ids.includes(room.active_bot_id)
-      ? room.active_bot_id
-      : room.responder_mode === 'lead' ? room.lead_bot_id : null
-    const responders = text.includes('@everyone')
-      ? room.member_bot_ids
-      : mentioned.length > 0 ? mentioned
-        : fallback === null ? [] : [fallback]
-    // A mention routes this turn only; like the real API, it never persists a
-    // handoff. Only the explicit handoff route changes `active_bot_id`.
+    const responders = room.member_bot_ids.slice(0, 1)
     rooms.set(id, { ...room, updated_at: isoNow() })
     if (!room.busy && responders.length > 0) {
       const name = bots.get(responders[0] ?? '')?.name ?? 'Bot'
@@ -1037,21 +1059,6 @@ async function routeRooms(req: IncomingMessage, res: ServerResponse, method: str
       })
     }
     send(res, 200, { responders: room.busy ? [] : responders, queued: room.busy, ambiguous: false, message })
-    return true
-  }
-  if (parts.length === 3 && parts[2] === 'handoff' && method === 'POST') {
-    const body = await readJson(req)
-    const target = typeof body.target_bot_id === 'string' ? body.target_bot_id : ''
-    if (!target || !room.member_bot_ids.includes(target)) {
-      throw new HttpError(400, 'invalid_request_error', 'target_bot_id must be a room member')
-    }
-    const next = { ...room, active_bot_id: target, updated_at: isoNow() }
-    rooms.set(id, next)
-    roomMessages.get(id)?.push({
-      id: `msg_mock${++messageCounter}`, object: 'room.message', room_id: id, author: { kind: 'you' },
-      role: 'activity', text: `Handed off to @${bots.get(target)?.handle ?? target}`, session_id: null, created_at: isoNow(),
-    })
-    send(res, 200, next)
     return true
   }
   if (parts.length === 3 && parts[2] === 'stop' && method === 'POST') {
@@ -1106,6 +1113,10 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
   const parts = path.split('/').slice(2) // after "/v1"
   const [a, b, c, d, e, f] = parts
+  if (a === 'bot-departments') {
+    if (!await routeDepartments(req, res, method, parts)) throw new HttpError(404, 'not_found', `No route ${method} ${path}`)
+    return
+  }
   if (a === 'bots') {
     if (!await routeBots(req, res, method, parts)) throw new HttpError(404, 'not_found', `No route ${method} ${path}`)
     return

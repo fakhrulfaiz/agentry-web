@@ -298,6 +298,9 @@ describe('bot and room client', () => {
       url: '/api/agentry/bots', method: 'POST', body: { source_agent_id: 'agent_1', name: 'Ada', handle: 'ada' },
     })
 
+    await expect(api.createBot({})).resolves.toEqual(bot)
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/bots', method: 'POST', body: {} })
+
     await expect(api.updateBot('bot_1', { presence: 'paused', greeting: null })).resolves.toEqual(bot)
     expect(lastCall()).toMatchObject({
       url: '/api/agentry/bots/bot_1/update', method: 'POST', body: { presence: 'paused', greeting: null },
@@ -313,9 +316,9 @@ describe('bot and room client', () => {
 
   it('reads room transcripts and controls rooms through the BFF', async () => {
     const room = {
-      id: 'room_1', object: 'room' as const, kind: 'group' as const, name: 'Team',
-      responder_mode: 'mentions' as const, lead_bot_id: null, member_bot_ids: ['bot_1', 'bot_2'],
-      active_bot_id: null, busy: false, created_at: 'c', updated_at: 'u',
+      id: 'room_1', object: 'room' as const, kind: 'dm' as const, name: 'Team',
+      responder_mode: 'mentions' as const, member_bot_ids: ['bot_1', 'bot_2'],
+      busy: false, created_at: 'c', updated_at: 'u',
     }
     fetchMock.mockResolvedValueOnce(Response.json({ object: 'list', data: [room] }))
     fetchMock.mockImplementation(async () => Response.json(room))
@@ -326,9 +329,9 @@ describe('bot and room client', () => {
     await expect(api.getRoom('room_1')).resolves.toEqual(room)
     expect(lastCall()).toMatchObject({ url: '/api/agentry/rooms/room_1', method: 'GET' })
 
-    await expect(api.createRoom({ kind: 'group', name: 'Team', member_bot_ids: ['bot_1', 'bot_2'] })).resolves.toEqual(room)
+    await expect(api.createRoom({ name: 'Team', member_bot_ids: ['bot_1'] })).resolves.toEqual(room)
     expect(lastCall()).toMatchObject({
-      url: '/api/agentry/rooms', method: 'POST', body: { kind: 'group', name: 'Team', member_bot_ids: ['bot_1', 'bot_2'] },
+      url: '/api/agentry/rooms', method: 'POST', body: { name: 'Team', member_bot_ids: ['bot_1'] },
     })
 
     fetchMock.mockImplementation(async () => Response.json({ object: 'list', data: [{ id: 'm1', text: 'hi' }] }))
@@ -341,16 +344,31 @@ describe('bot and room client', () => {
       url: '/api/agentry/rooms/room_1/messages', method: 'POST', body: { text: 'hi @Ada' },
     })
 
-    fetchMock.mockImplementation(async () => Response.json(room))
-    await expect(api.handoffRoom('room_1', 'bot_2', 'taking over')).resolves.toEqual(room)
-    expect(lastCall()).toMatchObject({
-      url: '/api/agentry/rooms/room_1/handoff', method: 'POST', body: { target_bot_id: 'bot_2', note: 'taking over' },
-    })
-
     fetchMock.mockImplementation(async () => Response.json({ id: 'room_1', object: 'room.stopped', stopped: true, queued: 0 }))
     await expect(api.stopRoom('room_1')).resolves.toMatchObject({ stopped: true })
     expect(lastCall()).toMatchObject({ url: '/api/agentry/rooms/room_1/stop', method: 'POST' })
 
+    expect(lastCall().headers.get('x-agentry-csrf')).toBe(CSRF)
+    expect(lastCall().headers.get('authorization')).toBeNull()
+  })
+
+  it('uses the channel catalog, pairing and unlink routes through the BFF', async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/catalog')) return Response.json({ object: 'list', data: [] })
+      if (url.endsWith('/pair-codes')) return Response.json({ code: 'AB12', provider: 'telegram', expires_at: 1 })
+      if (url.endsWith('/ch_1')) return Response.json({ id: 'ch_1', object: 'channel.deleted', deleted: true })
+      return Response.json({ object: 'list', data: [] })
+    })
+
+    await api.channelCatalog()
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/agents/channels/catalog', method: 'GET' })
+    await api.listChannels()
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/agents/channels', method: 'GET' })
+    await api.createChannelPairCode('telegram')
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/agents/channels/pair-codes', method: 'POST', body: { provider: 'telegram' } })
+    await api.unlinkChannel('ch_1')
+    expect(lastCall()).toMatchObject({ url: '/api/agentry/agents/channels/ch_1', method: 'DELETE' })
     expect(lastCall().headers.get('x-agentry-csrf')).toBe(CSRF)
     expect(lastCall().headers.get('authorization')).toBeNull()
   })

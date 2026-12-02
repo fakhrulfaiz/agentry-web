@@ -73,6 +73,12 @@ import type {
   RoomMessageResult,
   RoomStopResult,
   CreateRoomParams,
+  BotDepartment,
+  BotDepartmentList,
+  ChannelCatalog,
+  ChannelConfigList,
+  ChannelBindingList,
+  ChannelPairCode,
 } from './types'
 import type { BrowserControlGrant, BrowserInputEvent } from '@/chat/browser-input'
 
@@ -891,6 +897,50 @@ export const api = {
     return request('GET', `${AGENTRY}/rooms`)
   },
 
+  listBotDepartments(): Promise<BotDepartmentList> {
+    return request('GET', `${AGENTRY}/bot-departments`)
+  },
+
+  createBotDepartment(name: string): Promise<BotDepartment> {
+    return request('POST', `${AGENTRY}/bot-departments`, { name })
+  },
+
+  renameBotDepartment(id: string, name: string): Promise<BotDepartment> {
+    return request('POST', `${AGENTRY}/bot-departments/${seg(id)}`, { name })
+  },
+
+  deleteBotDepartment(id: string): Promise<{ id: string; object: 'bot_department.deleted'; deleted: true; moved: number }> {
+    return request('DELETE', `${AGENTRY}/bot-departments/${seg(id)}`)
+  },
+
+  channelCatalog(): Promise<ChannelCatalog> {
+    return request('GET', `${AGENTRY}/agents/channels/catalog`)
+  },
+
+  channelConfig(): Promise<ChannelConfigList> {
+    return request('GET', `${AGENTRY}/agents/channels/config`)
+  },
+
+  saveChannelConfig(provider: string, options: Record<string, unknown>): Promise<{ object: 'channel.config'; provider: string; configured: true; enabled: true }> {
+    return request('POST', `${AGENTRY}/agents/channels/adapters/${seg(provider)}`, { options })
+  },
+
+  deleteChannelConfig(provider: string): Promise<{ object: 'channel.config.deleted'; provider: string; deleted: true }> {
+    return request('DELETE', `${AGENTRY}/agents/channels/adapters/${seg(provider)}`)
+  },
+
+  listChannels(): Promise<ChannelBindingList> {
+    return request('GET', `${AGENTRY}/agents/channels`)
+  },
+
+  createChannelPairCode(provider: string, agentId?: string): Promise<ChannelPairCode> {
+    return request('POST', `${AGENTRY}/agents/channels/pair-codes`, { provider, ...(agentId ? { agent_id: agentId } : {}) })
+  },
+
+  unlinkChannel(id: string): Promise<{ id: string; object: 'channel.deleted'; deleted: true }> {
+    return request('DELETE', `${AGENTRY}/agents/channels/${seg(id)}`)
+  },
+
   getRoom(id: string): Promise<Room> {
     return request('GET', `${AGENTRY}/rooms/${seg(id)}`)
   },
@@ -906,11 +956,6 @@ export const api = {
   /** Posts one line; the answer says who will respond and whether the line was queued. */
   sendRoomMessage(id: string, text: string): Promise<RoomMessageResult> {
     return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text })
-  },
-
-  /** Hands the room to another member bot until a later handoff or the user takes back control. */
-  handoffRoom(id: string, targetBotId: string, note?: string): Promise<Room> {
-    return request('POST', `${AGENTRY}/rooms/${seg(id)}/handoff`, { target_bot_id: targetBotId, ...(note === undefined ? {} : { note }) })
   },
 
   /** Cancels only the in-flight turn; queued lines are kept and replayed. */

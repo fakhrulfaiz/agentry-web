@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * The agent form's Apps section: every connected app (the default), or a
+ * The agent form's Apps section: connected apps plus saved grants, or a
  * per-app choice of all tools, chosen tools, or off; plus whether writes on
  * the user's behalf ask first. Agentry enforces these on every app call.
  */
@@ -31,7 +31,9 @@ export function AppsSection({ connected, value, onChange, sendPolicy, onSendPoli
   sendPolicy: 'ask' | 'auto'
   onSendPolicy(next: 'ask' | 'auto'): void
 }) {
-  const apps = [...new Set([...(connected ?? []), ...Object.keys(value ?? {})])]
+  // Let an agent be configured for the two common app integrations before
+  // they are connected. The agent can then ask the owner to connect them.
+  const apps = [...new Set([...(connected ?? []), ...Object.keys(value ?? {}), 'gmail', 'googlecalendar'])]
   const [drafts, setDrafts] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(value ?? {}).flatMap(([slug, grant]) => (Array.isArray(grant) ? [[slug, grant.join(', ')]] : []))),
   )
@@ -55,7 +57,11 @@ export function AppsSection({ connected, value, onChange, sendPolicy, onSendPoli
       {apps.length === 0 ? (
         <Text type="supporting" color="secondary">Connect apps on the <Link href="/plugins?tab=connectors">Plugins page</Link> to choose which this agent may use.</Text>
       ) : (
-        <SettingList label={`Connected (${String(apps.length)})`}>
+        <>
+        <Text type="supporting" color="secondary">
+          Choose the apps this agent may use. Gmail and Google Calendar can be enabled here before connecting an account; the agent will ask you to connect one when it needs it. You can also connect accounts on the <Link href="/plugins?tab=connectors">Plugins page</Link>.
+        </Text>
+        <SettingList label={`Apps (${String(apps.length)})`}>
           <SettingRow>
             <Switch
               label="Limit this agent to specific apps"
@@ -69,6 +75,7 @@ export function AppsSection({ connected, value, onChange, sendPolicy, onSendPoli
               key={slug}
               media={<AppLogo slug={slug} name={appName(slug)} size={20} />}
               title={appName(slug)}
+              description={connected === null ? 'Connection status unavailable' : connected.includes(slug) ? 'Connected to your account' : 'Allowed here, but no account is connected yet'}
               control={value === null ? (
                 <Text type="supporting" color="secondary">All tools</Text>
               ) : (
@@ -83,6 +90,7 @@ export function AppsSection({ connected, value, onChange, sendPolicy, onSendPoli
             </SettingRow>
           ))}
         </SettingList>
+        </>
       )}
       <SettingList>
         <SettingRow

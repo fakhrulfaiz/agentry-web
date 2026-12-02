@@ -200,6 +200,7 @@ export function Composer({
   onSend,
   onStop,
   isRunning = false,
+  extraTriggers,
   isDisabled = false,
   placeholder = 'Message Agentry…',
   settings,
@@ -217,6 +218,8 @@ export function Composer({
   onSend(text: string, files?: UserFile[]): Promise<void>
   onStop?(): void
   isRunning?: boolean
+  /** Extra `@`-style triggers, for example the bot picker in a bot chat. */
+  extraTriggers?: ChatComposerTrigger[]
   isDisabled?: boolean
   placeholder?: string
   settings?: ComposerSettings
@@ -287,7 +290,8 @@ export function Composer({
     }
   }, [commands, dshCommands, app, onRunCommand, isRunning])
   // Only at the start of the message: a `/` later in the text is just text.
-  const triggers = slash && (value === '' || value.startsWith('/')) ? [slash] : undefined
+  const triggerList = [...(slash && (value === '' || value.startsWith('/')) ? [slash] : []), ...(extraTriggers ?? [])]
+  const triggers = triggerList.length > 0 ? triggerList : undefined
 
   /** Opens the model or effort menu by clicking its trigger. */
   const openMenu = (menu: 'model' | 'effort'): boolean => {

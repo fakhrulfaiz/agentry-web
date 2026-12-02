@@ -13,8 +13,7 @@ function bot(id: string, overrides: Partial<Bot> = {}): Bot {
 
 function dm(id: string, botId: string): Room {
   return {
-    id, object: 'room', kind: 'dm', name: null, responder_mode: 'mentions',
-    lead_bot_id: null, member_bot_ids: [botId], active_bot_id: botId, busy: false,
+    id, object: 'room', kind: 'dm', name: null, member_bot_ids: [botId], busy: false,
     created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
   }
 }
