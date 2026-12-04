@@ -67,7 +67,7 @@ describe('Evolve to bot', () => {
     expect(dialog).toHaveAccessibleName('Make a bot from Ada')
     expect(dialog).toHaveTextContent('A separate bot; the source agent is not changed.')
     for (const label of [
-      'Seed memory', 'Start a chat with this bot', 'Proactive schedule',
+      'Seed memory', 'Open its chat', 'Proactive schedule',
     ]) {
       expect(await screen.findByRole('checkbox', { name: label })).toBeInTheDocument()
     }

@@ -7,6 +7,7 @@
  * of sending bot owners into the saved-agent editor.
  */
 import { Banner } from '@astryxdesign/core/Banner'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
@@ -42,16 +43,6 @@ import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 const handleKey = (value: string) => value.trim().replace(/^@/, '').toLowerCase()
 
 /** The handles the bot may address, or null for the owner-wide roster. */
-function scopeIds(text: string, bots: Bot[]): string[] | null {
-  const handles = text.split(',').map((part) => part.trim().replace(/^@/, '')).filter(Boolean)
-  if (handles.length === 0) return null
-  return handles.map((handle) => {
-    const found = bots.find((bot) => handleKey(bot.handle) === handleKey(handle))
-    if (!found) throw new Error(`Unknown bot handle @${handle}.`)
-    return found.id
-  })
-}
-
 type Section = 'profile' | 'behaviour' | 'where' | 'routines' | 'memory' | 'tools' | 'apps' | 'skills'
 type BotAgentSettings = {
   allTools: boolean
@@ -79,7 +70,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const [instructions, setInstructions] = useState('')
   const [handle, setHandle] = useState(bot.handle)
   const [greeting, setGreeting] = useState(bot.greeting ?? '')
-  const [scope, setScope] = useState((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
+  const [picked, setPicked] = useState<string[]>(bot.contact_scope ?? [])
+  const [pickQuery, setPickQuery] = useState('')
   const crowned = bot.crowned === true
   const [departments, setDepartments] = useState<BotDepartment[]>([])
   const [departmentId, setDepartmentId] = useState(bot.department_id ?? '')
@@ -160,7 +152,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     if (next === 'profile') void api.getAgent(bot.id).then((agent) => setInstructions(agent.instructions ?? ''), () => {})
     setHandle(bot.handle)
     setGreeting(bot.greeting ?? '')
-    setScope((bot.contact_scope ?? []).map((id) => bots.find((b) => b.id === id)?.handle ?? id).join(', '))
+    setPicked(bot.contact_scope ?? [])
+    setPickQuery('')
     setPresence(bot.presence === 'paused' ? 'paused' : 'available')
     setPresenceTouched(false)
     setAvatar(botMascotOf(bot))
@@ -172,13 +165,6 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
 
   const key = handleKey(handle)
   const handleError = !key ? 'A handle is required.' : bots.some((other) => other.id !== bot.id && handleKey(other.handle) === key) ? 'This handle is already used.' : null
-  let scopeError: string | null = null
-  try {
-    scopeIds(scope, bots)
-  } catch (err) {
-    scopeError = err instanceof Error ? err.message : 'Unknown bot handle.'
-  }
-
   const save = (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault()
     if (section === 'profile' && !name.trim()) {
@@ -192,10 +178,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         return
       }
     }
-    if (handleError !== null || scopeError !== null) {
-      // Handle problems already have an inline status; the footer repeats only
-      // errors that have no field of their own.
-      if (handleError === null) setError(scopeError)
+    if (handleError !== null) {
+      // The handle already has an inline status.
       return
     }
     setSaving(true)
@@ -211,7 +195,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
       const saved = await api.updateBot(bot.id, {
         handle: key,
         greeting: greeting.trim() === '' ? null : greeting,
-        contact_scope: askMode === 'everyone' ? null : scopeIds(scope, bots),
+        contact_scope: askMode === 'everyone' ? null : picked,
         ...(departmentId !== (bot.department_id ?? '') ? { department_id: departmentId === '' ? null : departmentId } : {}),
         // Live working/needs_you state is set by the turn engine; an untouched
         // selector must never write an "available" over it.
@@ -421,7 +405,20 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                           options={[{ value: 'everyone', label: 'Everyone' }, { value: 'some', label: 'Only some bots' }]}
                         />
                         {askMode === 'some' && (
-                          <TextInput label="Bots it can ask" isLabelHidden placeholder="wren, ember" value={scope} onChange={setScope} status={scopeError ? { type: 'error', message: scopeError } : undefined} />
+                          <VStack gap={1}>
+                            <TextInput label="Search bots" isLabelHidden placeholder="Search bots" size="sm" value={pickQuery} onChange={setPickQuery} />
+                            {bots
+                              .filter((other) => other.id !== bot.id && other.crowned !== true && `${other.name} ${other.handle}`.toLowerCase().includes(pickQuery.trim().toLowerCase()))
+                              .map((other) => (
+                                <CheckboxInput
+                                  key={other.id}
+                                  label={other.name}
+                                  description={`@${other.handle}`}
+                                  value={picked.includes(other.id)}
+                                  onChange={(on) => setPicked((current) => on ? [...current, other.id] : current.filter((id) => id !== other.id))}
+                                />
+                              ))}
+                          </VStack>
                         )}
                       </VStack>
                     </SettingRow>

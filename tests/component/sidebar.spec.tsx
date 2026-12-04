@@ -46,6 +46,7 @@ vi.mock('@/api/client', async (importOriginal) => {
 })
 
 const { Sidebar, SIDEBAR_COLLAPSED_KEY } = await import('@/ui/shell/Sidebar')
+const { resetBotRosterCache } = await import('@/ui/bots/use-bot-roster')
 const { MoveProjectDialog } = await import('@/ui/shell/project-actions')
 const { Shell } = await import('@/ui/shell/Shell')
 const { askAgentryStore } = await import('@/ui/shell/ask-agentry-store')
@@ -129,6 +130,7 @@ function setViewport(mobile: boolean) {
 }
 
 beforeEach(() => {
+  resetBotRosterCache()
   nav.pathname = '/'
   nav.push.mockReset()
   observers.length = 0

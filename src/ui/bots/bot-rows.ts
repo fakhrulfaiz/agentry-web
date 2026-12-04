@@ -3,7 +3,7 @@
  * already loaded by `useBotRoster`; deriving here keeps the UI free of API calls.
  */
 import type { Bot, Room } from '@/api/types'
-import { botStatusLabel, type RoomStatus } from './room-status'
+import { type RoomStatus } from './room-status'
 
 export interface BotRow {
   bot: Bot
@@ -43,9 +43,11 @@ export function botRows(input: {
     .map((bot) => {
       const room = privateRoom(bot, input.rooms)
       const roomStatus = room === undefined ? undefined : input.statusByRoomId[room.id]
-      const status = roomStatus !== undefined && roomStatus !== 'available'
+      // With a room, its own state wins: a stored presence such as "working" or
+      // "needs you" can be left behind by a turn or an answered approval card.
+      const status: RoomStatus = roomStatus !== undefined && roomStatus !== 'available'
         ? roomStatus
-        : botStatusLabel(bot.presence)
+        : bot.presence === 'paused' ? 'paused' : 'available'
       return {
         bot,
         roomId: room?.id ?? null,

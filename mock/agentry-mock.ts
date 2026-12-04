@@ -780,7 +780,7 @@ function createSession(body: Record<string, unknown>): MockSession {
   emit(s, { type: 'agent.session.created', session: resource(s, false) })
   const text = inputText(body.input)
   // The maker's evolution prompt carries the ticked steps; mirror the start-a-chat step in the mock.
-  if (maker && text.includes('start a chat with this bot')) {
+  if (maker && text.includes('open its chat')) {
     const evolved = [...bots.values()].at(-1)
     if (evolved !== undefined) {
       const roomId = `room_mock${++roomCounter}`

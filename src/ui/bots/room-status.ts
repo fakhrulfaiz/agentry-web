@@ -44,18 +44,23 @@ export interface RoomApproval {
   prompt: string
 }
 
-/** Approval lines carry the session and action id in their text (`prompt (id)`). */
+/** Older approval lines carry the action id in their text (`prompt (id)`), possibly over several lines. */
+const LEGACY_APPROVAL = /^(.*)\s+\(([^()]+)\)$/s
+
 export function approvalPrompt(text: string): string {
-  return /^(.*)\s+\(([^()]+)\)$/.exec(text)?.[1] ?? text
+  return LEGACY_APPROVAL.exec(text)?.[1] ?? text
 }
 
 export function approvalsIn(messages: readonly RoomMessage[]): RoomApproval[] {
   const found: RoomApproval[] = []
   for (const message of messages) {
     if (message.role !== 'approval' || message.session_id === null) continue
-    const match = /^(.*)\s+\(([^()]+)\)$/.exec(message.text)
-    if (match === null) continue
-    found.push({ sessionId: message.session_id, actionId: match[2] ?? '', prompt: match[1] ?? '' })
+    const match = LEGACY_APPROVAL.exec(message.text)
+    if (message.action !== undefined) {
+      found.push({ sessionId: message.session_id, actionId: message.action.id, prompt: message.text })
+    } else if (match !== null) {
+      found.push({ sessionId: message.session_id, actionId: match[2] ?? '', prompt: match[1] ?? '' })
+    }
   }
   return found.filter((item) => item.actionId !== '')
 }

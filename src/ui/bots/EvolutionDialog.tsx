@@ -22,7 +22,7 @@ const MAKER_AGENT_ID = 'maker'
 /** Every step is optional; the copy itself is the basis and is not a choice. */
 const STEPS = [
   { id: 'memory', label: 'Seed memory', description: 'Copy approved notes from the source agent into the bot’s own memory.' },
-  { id: 'room', label: 'Start a chat with this bot', description: 'Open its own chat and send its greeting.' },
+  { id: 'room', label: 'Open its chat', description: 'Open its own chat and send its greeting.' },
   { id: 'schedule', label: 'Proactive schedule', description: 'Post a recurring result into its chat.' },
 ] as const
 

@@ -14,6 +14,8 @@ export interface RoomState {
   bots: Bot[]
   lines: RoomLine[]
   live: RoomLine[]
+  /** Approval action ids the open session still lists; a stored approval line alone may be answered. */
+  approvals: string[]
   error: string | null
 }
 
@@ -26,7 +28,7 @@ export type RoomAction =
   | { type: 'error'; message: string }
 
 export function initialRoomState(): RoomState {
-  return { room: null, bots: [], lines: [], live: [], error: null }
+  return { room: null, bots: [], lines: [], live: [], approvals: [], error: null }
 }
 
 /** The turn-level identity shared by a stored reply and its live stream item. */
@@ -62,11 +64,12 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         bots: action.bots,
         lines,
         live,
+        approvals: state.approvals,
         error: null,
       }
     }
     case 'clear-live':
-      return { ...state, live: [] }
+      return { ...state, live: [], approvals: [] }
     case 'room':
       return { ...state, room: action.room }
     case 'message': {
@@ -100,16 +103,22 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         })
       lines.push(...relays)
       const remaining = state.live.filter((line) => line.session_id !== action.sessionId)
-      return { ...state, live: lines.reduce((acc, line) => upsert(acc, line), remaining) }
+      const approvals = action.views.flatMap((view) => (view.kind === 'action' && view.action.type === 'approval' ? [view.action.id] : []))
+      return { ...state, live: lines.reduce((acc, line) => upsert(acc, line), remaining), approvals }
     }
     case 'error':
       return { ...state, error: action.message }
   }
 }
 
-/** Stored transcript in write order, followed by the current live turn. */
+/** Stored transcript in write order, followed by the current live turn. Queued lines wait for the next turn. */
 export function selectLines(state: RoomState): RoomLine[] {
-  return [...state.lines, ...state.live]
+  if (state.live.length === 0) {
+    return state.lines
+  }
+  const nonQueued = state.lines.filter((line) => !line.queued)
+  const queued = state.lines.filter((line) => line.queued)
+  return [...nonQueued, ...state.live, ...queued]
 }
 
 export function activeBot(state: RoomState): Bot | undefined {

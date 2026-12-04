@@ -103,6 +103,15 @@ afterEach(() => cleanup())
 describe('BotRoom', () => {
 
 
+  it('shows how a past question ended', async () => {
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [message('m-q', {
+      author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'approval', text: 'Which folder?\nWhich file?', session_id: 'sess_room_ada',
+      action: { id: 'appr_9', status: 'answered', answer: 'reports; a.csv' },
+    })] })
+    render(<BotRoom roomId="room_team" />)
+    expect(await screen.findByText(/Which folder\?\s+Which file\? · reports; a\.csv/)).toBeInTheDocument()
+  })
+
   it('shows a streamed reply once after its stored form arrives', async () => {
     const streamed = { kind: 'assistant' as const, id: 'item_1', text: 'Streaming reply', streaming: true }
     live.items.push(streamed)
@@ -124,7 +133,7 @@ describe('BotRoom', () => {
     expect(screen.queryByText('Streaming reply')).not.toBeInTheDocument()
   })
 
-  it('shows a queued line as a system notice, not a user bubble', async () => {
+  it('shows a queued line as a user bubble with a queued note', async () => {
     const user = userEvent.setup()
     // Hold the refresh after sending: the queued flag is transient until the API stores the line.
     let finishRefresh: (() => void) | undefined
@@ -135,8 +144,44 @@ describe('BotRoom', () => {
     await user.click(screen.getByRole('combobox', { name: 'Message input' }))
     await user.keyboard('also check the deploy{Enter}')
     await waitFor(() => expect(within(log).getByText(/queued/i)).toBeInTheDocument())
-    expect(within(log).queryByText('also check the deploy')).not.toBeInTheDocument()
+    expect(within(log).getByText('also check the deploy')).toBeInTheDocument()
     finishRefresh?.()
+  })
+
+  it('shows the waiting row at once after a send, even when the room has not reported busy yet', async () => {
+    const user = userEvent.setup()
+    // The API answers before its turn sets `busy`, and the reload still sees an idle room.
+    apiMock.sendRoomMessage.mockResolvedValueOnce({
+      responders: ['bot_ada'], queued: false, ambiguous: false,
+      message: message('m-sent', { text: 'hello', created_at: '2026-11-30T00:00:09Z' }),
+    })
+    render(<BotRoom roomId="room_team" />)
+    const log = await screen.findByRole('log')
+    await user.click(screen.getByRole('combobox', { name: 'Message input' }))
+    await user.keyboard('hello{Enter}')
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'hello'))
+    // The refresh has run and still found no reply: the wait must remain visible.
+    await waitFor(() => expect(within(log).getByTestId('thinking')).toBeInTheDocument())
+  })
+
+  it('keeps a queued line as a user bubble after the refresh returns the API’s queued flag', async () => {
+    const user = userEvent.setup()
+    const queued = message('mq', { text: 'also check the deploy', queued: true, created_at: '2026-11-30T00:00:09Z' })
+    apiMock.getRoom.mockResolvedValue({ ...room, busy: true })
+    apiMock.listRoomMessages
+      .mockResolvedValueOnce({ object: 'list', data: MESSAGES })
+      .mockResolvedValue({ object: 'list', data: [...MESSAGES, queued] })
+    apiMock.sendRoomMessage.mockResolvedValueOnce({
+      responders: ['bot_ada'], queued: true, ambiguous: false,
+      message: message('mq', { text: 'also check the deploy', created_at: '2026-11-30T00:00:09Z' }),
+    })
+    render(<BotRoom roomId="room_team" />)
+    const log = await screen.findByRole('log')
+    await user.click(screen.getByRole('combobox', { name: 'Message input' }))
+    await user.keyboard('also check the deploy{Enter}')
+    await waitFor(() => expect(apiMock.listRoomMessages.mock.calls.length).toBeGreaterThanOrEqual(2))
+    expect(within(log).getByText(/queued/i)).toBeInTheDocument()
+    expect(within(log).getByText('also check the deploy')).toBeInTheDocument()
   })
 
   it('shows the owner line without an avatar or name', async () => {

@@ -44,22 +44,38 @@ const EMPTY: RosterData = {
 
 let lastData: RosterData = EMPTY
 let inFlight: Promise<RosterData> | null = null
+let loadedAt = 0
+const ROSTER_TTL_MS = 30_000
+
+/** For tests: clear the module cache so each case starts cold. */
+export function resetBotRosterCache(): void {
+  lastData = EMPTY
+  inFlight = null
+  loadedAt = 0
+}
 
 async function readRoster(): Promise<RosterData> {
   try {
+    // Folders load alongside the rooms; routine labels start as soon as the bots are known.
+    const departmentsPromise: Promise<BotDepartment[]> = (async () => {
+      try {
+        return (await api.listBotDepartments()).data
+      } catch {
+        return [] // Folders are optional; the roster works without them.
+      }
+    })()
     const snapshot = await collectNeeds()
-    let departments: BotDepartment[] = []
-    try {
-      departments = (await api.listBotDepartments()).data
-    } catch {
-      // Folders are optional; the roster works without them.
-    }
-    let routineByBotId: Record<string, string> = {}
-    try {
-      routineByBotId = await loadRoutineLabels(snapshot.bots)
-    } catch {
-      // Routine copy is optional; it must never turn into a roster error.
-    }
+    // Routine copy is optional; it must never turn into a roster error.
+    const [departments, routineByBotId] = await Promise.all([
+      departmentsPromise,
+      (async () => {
+        try {
+          return await loadRoutineLabels(snapshot.bots)
+        } catch {
+          return {} as Record<string, string>
+        }
+      })(),
+    ])
     const statusByRoomId: Record<string, RoomStatus> = {}
     for (const room of snapshot.rooms) {
       const activeId = room.member_bot_ids[0]
@@ -83,6 +99,7 @@ async function readRoster(): Promise<RosterData> {
       loaded: true,
       error: null,
     }
+    loadedAt = Date.now()
   } catch (err) {
     if (isSignedOut(err)) {
       goToLogin()
@@ -96,7 +113,8 @@ async function readRoster(): Promise<RosterData> {
 }
 
 /** One outstanding read serves every mounted consumer and every refresh request. */
-function loadRoster(): Promise<RosterData> {
+function loadRoster(force = false): Promise<RosterData> {
+  if (!force && lastData.loaded && Date.now() - loadedAt < ROSTER_TTL_MS) return Promise.resolve(lastData)
   if (inFlight !== null) return inFlight
   let wrapped: Promise<RosterData>
   const pending = readRoster().finally(() => {
@@ -108,22 +126,25 @@ function loadRoster(): Promise<RosterData> {
 }
 
 export function useBotRoster(): BotRosterState {
-  const [data, setData] = useState<RosterData>(EMPTY)
+  const [data, setData] = useState<RosterData>(() => lastData)
 
-  const load = useCallback(async () => {
-    setData(await loadRoster())
+  const load = useCallback(async (force = false) => {
+    const fresh = lastData.loaded && Date.now() - loadedAt < ROSTER_TTL_MS
+    setData(await loadRoster(force))
+    // A fresh cache is shown first, then revalidated so status isn't stale for long.
+    if (!force && fresh) void loadRoster(true).then(setData)
   }, [])
 
   useEffect(() => {
-    void load()
-    const onChange = () => { void load() }
+    void load(false)
+    const onChange = () => { void load(true) }
     window.addEventListener(BOT_ROSTER_CHANGED, onChange)
     return () => window.removeEventListener(BOT_ROSTER_CHANGED, onChange)
   }, [load])
 
   const refresh = useCallback(async () => {
     announceBotRosterChanged()
-    await load()
+    await load(true)
   }, [load])
 
   return { ...data, refresh }

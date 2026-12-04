@@ -17,6 +17,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, OAIApprovalAction } from '@/api/types'
 import { EMPTY_PANEL, PanelConversationContext, type PanelConversation } from '@/chat/panel-data'
+import { actionRecordLine } from '@/chat/action-record'
 import type { MessageView } from '@/chat/reducer'
 import { usePanelData } from '@/chat/use-panel-data'
 import { PreviewPanelProvider } from '@/preview/store'
@@ -42,12 +43,14 @@ import { dividerLabel, needsDivider } from './room-time'
 import { approvalPrompt, approvalsIn, roomStatus } from './room-status'
 
 /** Subscribes to only the current responder's session and folds its live items into the transcript. */
-function LiveTurn({ sessionId, botId, agentName, onLive, onPanel }: {
+function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive }: {
   sessionId: string
   botId: string
   agentName: string
   onLive: (sessionId: string, botId: string, views: readonly MessageView[]) => void
   onPanel: (panel: PanelConversation) => void
+  /** True once the stream reports the turn (or its approval card), so the generic waiting row can go. */
+  onActive: (active: boolean) => void
 }) {
   const { state, answer } = useConversation(sessionId)
   const actions = state.items.filter((view): view is Extract<MessageView, { kind: 'action' }> & { action: OAIApprovalAction } =>
@@ -57,6 +60,8 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel }: {
   const { panel } = usePanelData(agentName, state, answer)
   useEffect(() => onPanel(panel), [panel, onPanel])
   useEffect(() => onLive(sessionId, botId, state.items), [sessionId, botId, state.items, onLive])
+  const active = state.status === 'in_progress' || state.status === 'requires_action'
+  useEffect(() => onActive(active), [active, onActive])
   return (
     <>
       {actions.map((view) => view.action.kind === 'user_question'
@@ -79,9 +84,9 @@ const styles = stylex.create({
   chat: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
 })
 
-/** A line is a bubble unless it is a notice or a stored approval card. */
+/** A line is a bubble unless it is a notice or a stored approval card. Queued words are still your words. */
 function isBubble(line: RoomLine): boolean {
-  return line.role !== 'activity' && line.role !== 'approval' && line.queued !== true
+  return line.role !== 'activity' && line.role !== 'approval'
 }
 
 function authorKey(line: RoomLine): string {
@@ -112,12 +117,11 @@ function TranscriptLine({ line, group }: {
   // A chat is just you and one bot: names and avatars on every line are noise.
   const fromBot = 'bot_id' in line.author
 
-  if (line.role === 'activity' || line.role === 'approval' || line.queued === true) {
+  if (line.role === 'activity' || line.role === 'approval') {
     return (
       <ChatSystemMessage>
-        {line.queued === true
-          ? `Queued · waiting for the current turn: ${line.text}`
-          : line.role === 'approval' ? approvalPrompt(line.text) : line.text}
+        {line.role !== 'approval' ? line.text
+          : line.action === undefined ? approvalPrompt(line.text) : actionRecordLine(line.text, line.action)}
       </ChatSystemMessage>
     )
   }
@@ -127,6 +131,7 @@ function TranscriptLine({ line, group }: {
     >
       <ChatMessageBubble
         group={group}
+        {...(line.queued === true ? { metadata: 'Queued · waiting for the current turn' } : {})}
       >
         <Markdown text={line.text} />
       </ChatMessageBubble>
@@ -140,6 +145,11 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const [confirmStop, setConfirmStop] = useState(false)
   const [starterClosed, setStarterClosed] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
+  // A just-sent line is waiting for the bot to visibly start; the stream, a stored
+  // reply, an error or Stop ends it. It survives a reload so the wait never looks stuck.
+  const [awaitingResponse, setAwaitingResponse] = useState(false)
+  const awaitingSince = useRef<string | null>(null)
+  const loading = useRef(false)
   const currentSession = useRef<string | null>(null)
   const [model, setModel] = useState<string | undefined>(undefined)
   const [environmentId, setEnvironmentId] = useState<string | undefined>(undefined)
@@ -157,10 +167,21 @@ export function BotRoom({ roomId }: { roomId: string }) {
     setSessionId(next)
   }, [])
 
+  const settleAwaiting = useCallback(() => {
+    awaitingSince.current = null
+    setAwaitingResponse(false)
+  }, [])
+
   const load = useCallback(async () => {
+    if (loading.current) return
+    loading.current = true
     try {
       const [room, messages, bots] = await Promise.all([api.getRoom(roomId), api.listRoomMessages(roomId), api.listBots()])
       dispatch({ type: 'loaded', room, messages: messages.data, bots: bots.data })
+      // A stored bot line newer than the sent one means the turn has run; the
+      // live stream may not be mounted yet (a brand-new chat), so this is the fallback.
+      const since = awaitingSince.current
+      if (since !== null && messages.data.some((line) => line.role !== 'user' && line.created_at >= since)) settleAwaiting()
       if (linkedSession !== null) {
         const linked = messages.data.find((line) => line.session_id === linkedSession && 'bot_id' in line.author)
         const linkedBotId = linked !== undefined && 'bot_id' in linked.author ? linked.author.bot_id : undefined
@@ -194,8 +215,10 @@ export function BotRoom({ roomId }: { roomId: string }) {
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
       dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not load this chat.' })
+    } finally {
+      loading.current = false
     }
-  }, [roomId, linkedSession, selectSession])
+  }, [roomId, linkedSession, selectSession, settleAwaiting])
   useEffect(() => {
     void load()
   }, [load])
@@ -205,16 +228,27 @@ export function BotRoom({ roomId }: { roomId: string }) {
     const timer = window.setInterval(() => void load(), 2_000)
     return () => window.clearInterval(timer)
   }, [state.room?.busy, load])
+  // A just-sent line can land before the room reports busy; check quickly until the turn starts.
+  useEffect(() => {
+    if (state.room?.busy === true || !awaitingResponse) return
+    const timer = window.setInterval(() => void load(), 1_000)
+    return () => window.clearInterval(timer)
+  }, [state.room?.busy, awaitingResponse, load])
   // A scheduled result is posted by an idle session, so it does not set `busy`; check more slowly for it.
   useEffect(() => {
-    if (state.room?.busy !== false) return
+    if (state.room?.busy !== false || awaitingResponse) return
     const timer = window.setInterval(() => void load(), 10_000)
     return () => window.clearInterval(timer)
-  }, [state.room?.busy, load])
+  }, [state.room?.busy, awaitingResponse, load])
 
   const onLive = useCallback((sessionId: string, botId: string, views: readonly MessageView[]) => {
     dispatch({ type: 'live', sessionId, botId, views })
   }, [])
+
+  // The stream (not the poll) saw the turn start; its own thinking row takes over.
+  const onTurnActive = useCallback((active: boolean) => {
+    if (active) settleAwaiting()
+  }, [settleAwaiting])
 
   const send = async (text: string) => {
     try {
@@ -222,19 +256,28 @@ export function BotRoom({ roomId }: { roomId: string }) {
       announceBotRosterChanged()
       dispatch({ type: 'message', message: result.message, queued: result.queued })
       if (result.ambiguous) {
+        settleAwaiting()
         dispatch({ type: 'error', message: 'More than one bot matched that name. Use a full @handle.' })
         return
       }
       if (result.responders.length > 0) addressed.current = result.responders[0] ?? null
+      // A line that will run its own turn gets a waiting row at once; a queued line
+      // keeps the existing one until the current turn answers.
+      if (!result.queued) {
+        awaitingSince.current = result.message.created_at
+        setAwaitingResponse(true)
+      }
       await load()
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
+      settleAwaiting()
       dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not send that line.' })
     }
   }
 
   const stop = async () => {
     setConfirmStop(false)
+    settleAwaiting()
     try {
       await api.stopRoom(roomId)
       await load()
@@ -246,7 +289,12 @@ export function BotRoom({ roomId }: { roomId: string }) {
 
   const responder = activeBot(state)
   const streamBot = state.bots.find((bot) => bot.id === addressed.current) ?? responder
-  const lines = selectLines(state)
+  // While its card is up, the stored question would only repeat it.
+  const lines = selectLines(state).filter((line) => {
+    if (line.role !== 'approval') return true
+    const [asked] = approvalsIn([line])
+    return asked === undefined || !state.approvals.includes(asked.actionId)
+  })
   // The API's live lines have no timestamp; only stored lines anchor a divider.
   const dividerBefore: boolean[] = []
   let previousDatedLine: RoomLine | undefined
@@ -263,7 +311,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const status = roomStatus({
     busy: state.room?.busy === true,
     queued: queuedCount,
-    needsYou: approvalsIn(lines).length > 0,
+    // Only a live action on the open session still needs the owner.
+    needsYou: approvalsIn(selectLines(state)).some((approval) => state.approvals.includes(approval.actionId)),
     activePresence: responder?.presence ?? 'available',
   })
 
@@ -339,7 +388,10 @@ export function BotRoom({ roomId }: { roomId: string }) {
                   <StarterCard name={dmBot.name} onPick={(text) => { setStarterClosed(true); void send(text) }} onDismiss={() => setStarterClosed(true)} />
                 )}
                 {sessionId !== null && streamBot !== undefined && (
-                  <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={setPanel} />
+                  <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={setPanel} onActive={onTurnActive} />
+                )}
+                {awaitingResponse && (
+                  <Thinking label="Bot is thinking…" />
                 )}
               </ChatMessageList>
             </ChatLayout>

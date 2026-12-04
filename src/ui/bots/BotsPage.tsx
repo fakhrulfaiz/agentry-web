@@ -8,6 +8,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Layout } from '@astryxdesign/core/Layout'
+import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useRouter } from 'next/navigation'
@@ -25,7 +26,7 @@ import { useNewBot } from './use-new-bot'
 
 export function BotsPage() {
   const router = useRouter()
-  const { bots, departments, error, refresh } = useBotRoster()
+  const { bots, departments, error, loaded, refresh } = useBotRoster()
   const [naming, setNaming] = useState(false)
   const [menuError, setMenuError] = useState<string | null>(null)
   const grouped = groupBots(bots, departments)
@@ -46,7 +47,9 @@ export function BotsPage() {
           </HStack>
         </VStack>
         {shownError !== null && <Banner status="error" title={shownError} endContent={<Text type="supporting">Try again.</Text>} />}
-        {bots.length === 0 ? (
+        {!loaded ? (
+          <Spinner size="sm" label="Loading your bots…" />
+        ) : bots.length === 0 ? (
           <Text type="supporting" color="secondary">No bots yet.</Text>
         ) : (
           <VStack gap={4}>

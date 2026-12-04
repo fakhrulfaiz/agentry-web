@@ -52,7 +52,7 @@ describe('bot routines', () => {
     render(<BotRoutines botId="bot_ada" />)
 
     expect(await screen.findByText(new Date(ACTIVE.next_run_at!).toLocaleString())).toBeInTheDocument()
-    expect(apiMock.listSessions).toHaveBeenCalledWith({ metadata: { bot_id: 'bot_ada', schedule: 'true' }, limit: 100 })
+    expect(apiMock.listSessions).toHaveBeenCalledWith({ metadata: { bot_id: 'bot_ada' }, limit: 100 })
 
     await user.click(screen.getByRole('button', { name: 'Run now' }))
     await waitFor(() => expect(apiMock.runSchedule).toHaveBeenCalledWith(ACTIVE.id))

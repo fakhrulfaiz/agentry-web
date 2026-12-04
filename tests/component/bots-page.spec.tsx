@@ -19,6 +19,7 @@ vi.mock('@/api/client', async (importOriginal) => {
 })
 
 const { BotsPage } = await import('@/ui/bots/BotsPage')
+const { resetBotRosterCache } = await import('@/ui/bots/use-bot-roster')
 
 function bot(id: string, name: string, handle: string): Bot {
   return {
@@ -40,6 +41,7 @@ const BOTS = [bot('bot_ada', 'Ada', 'ada'), bot('bot_bob', 'Bob', 'bob')]
 const ROOMS = [room('room_ada', 'dm', null, ['bot_ada'])]
 
 beforeEach(() => {
+  resetBotRosterCache()
   nav.pathname = '/bots'
   nav.push.mockReset()
   for (const fn of Object.values(apiMock)) fn.mockReset()

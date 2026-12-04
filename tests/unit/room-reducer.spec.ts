@@ -42,6 +42,34 @@ describe('room reducer', () => {
 
 
 
+  it('keeps the API’s conversation order and queued flag after a reload', () => {
+    const state = roomReducer(initialRoomState(), {
+      type: 'loaded', room, bots: BOTS, messages: [
+        message('u1', { text: 'first' }),
+        message('a1', { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text: 'answer' }),
+        message('u2', { text: 'follow-up', queued: true }),
+      ],
+    })
+
+    expect(selectLines(state).map((line) => line.text)).toEqual(['first', 'answer', 'follow-up'])
+    expect(selectLines(state).at(-1)).toMatchObject({ id: 'u2', queued: true })
+  })
+
+  it('places the live turn above a follow-up that is still queued', () => {
+    const state = roomReducer(initialRoomState(), {
+      type: 'loaded', room, bots: BOTS, messages: [
+        message('u1', { text: 'first' }),
+        message('u2', { text: 'follow-up', queued: true }),
+      ],
+    })
+    const next = roomReducer(state, {
+      type: 'live', sessionId: 'sess_1', botId: 'bot_ada',
+      views: [{ kind: 'assistant', id: 'item_1', text: 'answer', streaming: false }],
+    })
+
+    expect(selectLines(next).map((line) => line.text)).toEqual(['first', 'answer', 'follow-up'])
+  })
+
   it('does not repeat a stored reply when its session replays the same item', () => {
     const withStored = roomReducer(loaded(), {
       type: 'message',

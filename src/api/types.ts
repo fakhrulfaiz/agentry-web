@@ -887,6 +887,13 @@ export interface Room {
 export type RoomMessageAuthor = { kind: 'you' } | { kind: 'bot'; bot_id: string }
 export type RoomMessageRole = 'user' | 'assistant' | 'system' | 'activity' | 'approval'
 
+/** A question or permission request kept in a transcript; shared by any kind of chat. */
+export interface ActionRecord {
+  id: string
+  status?: 'approved' | 'denied' | 'answered' | 'skipped' | 'cancelled'
+  answer?: string
+}
+
 export interface RoomMessage {
   id: string
   object: 'room.message'
@@ -897,6 +904,12 @@ export interface RoomMessage {
   session_id: string | null
   /** Source item in the room session, so a stored reply matches its live stream. */
   item_id?: string
+  /** The user line a bot reply answers; the API returns replies in conversation order. */
+  reply_to?: string
+  /** On an `approval` line: the action asked, and how it ended once it has. */
+  action?: ActionRecord
+  /** The API marks a line that is still waiting in the room queue. */
+  queued?: boolean
   created_at: string
 }
 

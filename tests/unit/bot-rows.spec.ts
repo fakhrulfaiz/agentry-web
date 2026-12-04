@@ -69,4 +69,12 @@ describe('botRows', () => {
     })
     expect(rows[0]?.subtitle).toBe('Paused')
   })
+
+  it('does not show a stale needs-you presence once the room has no live card', () => {
+    const rows = derive({
+      bots: [bot('bot_ada', { presence: 'needs_you' })], rooms: [dm('dm_ada', 'bot_ada')],
+      statusByRoomId: { dm_ada: 'available' }, routineByBotId: { bot_ada: 'Weekdays at 7:30 AM' },
+    })
+    expect(rows[0]?.subtitle).toBe('Weekdays at 7:30 AM')
+  })
 })

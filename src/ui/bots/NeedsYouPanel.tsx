@@ -38,27 +38,35 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
   const [allRooms, bots] = await Promise.all([api.listRooms(), api.listBots()])
   // Only one-bot chats are shown; group rooms are retired from the web app.
   const rooms = { data: allRooms.data.filter((room) => room.kind === 'dm') }
-  const needs: Need[] = []
   const queued = new Map<string, number>()
   const lastAt = new Map<string, string>()
-  for (const room of rooms.data) {
-    const messages = (await api.listRoomMessages(room.id)).data
-    const last = messages.at(-1)
-    if (last !== undefined) lastAt.set(room.id, last.created_at)
-    if (room.busy && last?.role === 'user') queued.set(room.id, 1)
-    for (const approval of approvalsIn(messages)) {
-      const session = await api.getSession(approval.sessionId)
-      const live = session.required_actions.find(
-        (action: OAIRequiredAction): action is Extract<OAIRequiredAction, { type: 'approval' }> =>
-          action.type === 'approval' && action.id === approval.actionId,
+  // Rooms load in parallel; results are merged in room order so the output is stable.
+  const perRoom = await Promise.all(
+    rooms.data.map(async (room) => {
+      const roomNeeds: Need[] = []
+      const messages = (await api.listRoomMessages(room.id)).data
+      const last = messages.at(-1)
+      if (last !== undefined) lastAt.set(room.id, last.created_at)
+      if (room.busy && last?.role === 'user') queued.set(room.id, 1)
+      const found = await Promise.all(
+        approvalsIn(messages).map(async (approval) => {
+          const session = await api.getSession(approval.sessionId)
+          const live = session.required_actions.find(
+            (action: OAIRequiredAction): action is Extract<OAIRequiredAction, { type: 'approval' }> =>
+              action.type === 'approval' && action.id === approval.actionId,
+          )
+          if (live === undefined) return null
+          const line = messages.find((candidate) => candidate.session_id === approval.sessionId && candidate.author.kind === 'bot')
+          const botId = line !== undefined && 'bot_id' in line.author ? line.author.bot_id : undefined
+          const bot = bots.data.find((candidate) => candidate.id === botId)
+          return { ...approval, roomId: room.id, roomName: roomTitle(room, bots.data), botName: bot?.name ?? 'A bot', href: chatHref(room.member_bot_ids[0] ?? '', approval.sessionId) } as Need
+        }),
       )
-      if (live === undefined) continue
-      const line = messages.find((candidate) => candidate.session_id === approval.sessionId && candidate.author.kind === 'bot')
-      const botId = line !== undefined && 'bot_id' in line.author ? line.author.bot_id : undefined
-      const bot = bots.data.find((candidate) => candidate.id === botId)
-      needs.push({ ...approval, roomId: room.id, roomName: roomTitle(room, bots.data), botName: bot?.name ?? 'A bot', href: chatHref(room.member_bot_ids[0] ?? '', approval.sessionId) })
-    }
-  }
+      for (const need of found) if (need !== null) roomNeeds.push(need)
+      return roomNeeds
+    }),
+  )
+  const needs: Need[] = perRoom.flat()
   return {
     rooms: rooms.data,
     bots: bots.data,

@@ -23,7 +23,7 @@ vi.mock('@/chat/use-conversation', async (importOriginal) => {
   return { ...original, goToLogin: login.goToLogin }
 })
 
-const { useBotRoster } = await import('@/ui/bots/use-bot-roster')
+const { useBotRoster, resetBotRosterCache } = await import('@/ui/bots/use-bot-roster')
 const { ApiError } = await import('@/api/client')
 
 function room(id: string, name: string, busy: boolean): Room {
@@ -56,6 +56,7 @@ const messages = (roomId: string): RoomMessage[] => {
 }
 
 beforeEach(() => {
+  resetBotRosterCache()
   for (const fn of Object.values(apiMock)) fn.mockReset()
   login.goToLogin.mockReset()
   apiMock.listRooms.mockResolvedValue({ object: 'list', data: rooms })

@@ -11,6 +11,7 @@ import { StackItem } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { SideNavItem } from '@astryxdesign/core/SideNav'
+import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
@@ -81,7 +82,7 @@ function RosterSection({ section, renderRow, rowFor, onRename, onDelete }: {
 
 export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string | null; isCollapsed: boolean }) {
   const router = useRouter()
-  const { bots, departments, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, error, refresh } = useBotRoster()
+  const { bots, departments, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, loaded, error, refresh } = useBotRoster()
   const [query, setQuery] = useState('')
   const { addBot, error: addError } = useNewBot()
   const [renaming, setRenaming] = useState<BotDepartment | null | undefined>(undefined)
@@ -171,6 +172,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
         />
       </HStack>
       {(addError ?? menuError ?? error) !== null && <Banner status="error" title={addError ?? menuError ?? error ?? ''} />}
+      {!loaded && <Spinner size="sm" label="Loading your bots…" />}
       <SideNavItem
         label="Inbox"
         size="sm"
