@@ -13,11 +13,24 @@ import type { OAIApprovalAction } from '@/api/types'
 import type { ActionAnswer } from '@/chat/use-conversation'
 import { announceSkillsChanged } from '@/skills/skills-store'
 import { useFocusFirstControl } from './focus'
+import { parseSecretRequest, SecretRequestCard } from './SecretRequestCard'
 
 const TITLE = { tool_approval: 'Approval needed', sandbox_escalation: 'Permission needed', user_question: 'Question' } as const
 
-/** A tool approval or sandbox escalation: Allow / Deny. Focus moves to Allow when it appears. */
+/** A tool approval or sandbox escalation: Allow / Deny (a secret request gets its own card). Focus moves to the first control. */
 export function ApprovalCard({
+  action,
+  answer,
+}: {
+  action: OAIApprovalAction
+  answer(actionId: string, a: ActionAnswer): Promise<void>
+}) {
+  const secret = action.tool_name === 'secret_request' ? parseSecretRequest(action.prompt) : null
+  if (secret !== null) return <SecretRequestCard action={action} request={secret} answer={answer} />
+  return <AllowDenyCard action={action} answer={answer} />
+}
+
+function AllowDenyCard({
   action,
   answer,
 }: {

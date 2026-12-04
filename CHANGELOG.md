@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-05: Settings is one dialog over the current page (user menu → Settings, or `?settings=<page>` on any address; Esc or Close shuts it): a page list with a search box on the left (`/` focuses it; Enter opens the first match) and the page on the right. Pages: General, Vault, Channels, plus links to Connectors & plugins and Sandboxes. The old `/settings` addresses open the dialog.
+- 2026-12-05: Vault (Settings → Vault): save keys and tokens, choose which agents and bots may use each one; values are never shown again (last 4 characters only). When an agent asks for a missing secret, its card takes the value, saves it to the Vault and then allows the request; the value never goes into the answer. Needs the API change of the same date.
 - 2026-12-05: A bot chat can be renamed or deleted from the Chats menu.
 - 2026-12-05: A bot has many chats: a Chats menu in the bot header starts a new one or reopens an earlier one. The whole bot chip (avatar and name) opens the bot details, replacing the pencil.
 - 2026-12-04: Bot chat keeps the outcome of a question or permission request (answer, Approved, Denied, Skipped, Cancelled), no longer shows it twice while the card is up, and handles multi-line prompts. Needs the matching API change.

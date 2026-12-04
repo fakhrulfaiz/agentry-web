@@ -8,6 +8,9 @@ import { sessionEnvironment } from '@/ui/sandboxes/format'
 import type { LibraryItem } from '@/agents/library/library'
 import { isImageType, type UserFile } from '@/chat/attachments'
 import type {
+  VaultSecret,
+  VaultSecretInput,
+  VaultSecretList,
   AgentLearning,
   LearningUsage,
   LearningActivity,
@@ -870,6 +873,19 @@ export const api = {
   },
 
   // Bots and rooms are owner-scoped in the API; the client never sends an owner or credential.
+
+  // Vault: values go up on save only and are never read back.
+  listVaultSecrets(): Promise<VaultSecretList> {
+    return request('GET', `${AGENTRY}/agents/vault/secrets`)
+  },
+
+  saveVaultSecret(name: string, input: VaultSecretInput): Promise<VaultSecret> {
+    return request('PUT', `${AGENTRY}/agents/vault/secrets/${seg(name)}`, input)
+  },
+
+  async deleteVaultSecret(name: string): Promise<void> {
+    await request('DELETE', `${AGENTRY}/agents/vault/secrets/${seg(name)}`)
+  },
 
   listBots(): Promise<BotList> {
     return request('GET', `${AGENTRY}/bots`)

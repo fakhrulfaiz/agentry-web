@@ -1349,3 +1349,29 @@ export interface AppToolList {
   object: 'list'
   data: AppToolEntry[]
 }
+
+/** A Vault secret as the API shows it; the value is never returned. */
+export interface VaultSecret {
+  object: 'vault.secret'
+  name: string
+  note: string | null
+  /** `all`, or the ids of the agents (and bots) that may use it. */
+  agents: 'all' | string[]
+  last4: string
+  created_at: number
+  updated_at: number
+}
+
+export interface VaultSecretList {
+  object: 'list'
+  /** False when the server has no `AGENTRY_SECRETS_KEY`. */
+  enabled: boolean
+  data: VaultSecret[]
+}
+
+/** Body of `PUT /v1/agents/vault/secrets/{name}`; `value` omitted keeps the stored one. */
+export interface VaultSecretInput {
+  value?: string
+  note?: string | null
+  agents?: 'all' | string[]
+}

@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -28,6 +28,7 @@ const CHANNEL = { id: 'channel' } as const
 const DEPARTMENT = { id: 'department' } as const
 const CHANNEL_PROVIDER = { id: 'channel_provider' } as const
 const TERMINAL = { id: 'terminal' } as const
+const VAULT_SECRET = { id: 'vault_secret' } as const
 const TURN = { id: 'turn' } as const
 const JOB = { id: 'job' } as const
 const BOT = { id: 'bot' } as const
@@ -109,6 +110,9 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'learning'] },
   { methods: ['GET'], segments: ['agents', 'learning', 'usage'] },
   // External chat platforms: credential writes proxy to the API, which encrypts them; reads return status only.
+  // Vault: list without values; save (the only request carrying a value) and delete by name.
+  { methods: ['GET'], segments: ['agents', 'vault', 'secrets'] },
+  { methods: ['PUT', 'DELETE'], segments: ['agents', 'vault', 'secrets', VAULT_SECRET] },
   { methods: ['GET'], segments: ['agents', 'channels', 'catalog'] },
   { methods: ['GET'], segments: ['agents', 'channels', 'config'] },
   { methods: ['GET'], segments: ['agents', 'channels'] },

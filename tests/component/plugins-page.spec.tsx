@@ -12,7 +12,6 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { PluginsPage } from '@/ui/plugins/PluginsPage'
-import { SettingsNav } from '@/ui/settings/SettingsNav'
 
 afterEach(() => {
   cleanup()
@@ -41,10 +40,5 @@ describe('PluginsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Skills' }))
     expect(replace).toHaveBeenCalledWith('/plugins?tab=skills')
     expect(screen.getByText('sk')).toBeInTheDocument()
-  })
-
-  it('settings nav has no Connectors entry', () => {
-    render(<SettingsNav />)
-    expect(screen.queryByRole('link', { name: 'Connectors' })).toBeNull()
   })
 })

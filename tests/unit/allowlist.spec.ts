@@ -305,4 +305,13 @@ describe('bot and room routes', () => {
     expect(isAllowed('GET', '/rooms/room_1/stop')).toBe(false)
     expect(isAllowed('POST', '/rooms/room_1/messages/extra')).toBe(false)
   })
+
+  it('allows the Vault routes and never reads vault as an agent id', () => {
+    expect(isAllowed('GET', '/agents/vault/secrets')).toBe(true)
+    expect(isAllowed('PUT', '/agents/vault/secrets/GITHUB_TOKEN')).toBe(true)
+    expect(isAllowed('DELETE', '/agents/vault/secrets/GITHUB_TOKEN')).toBe(true)
+    expect(isAllowed('POST', '/agents/vault/secrets/GITHUB_TOKEN')).toBe(false)
+    expect(isAllowed('GET', '/agents/vault/secrets/GITHUB_TOKEN')).toBe(false)
+    expect(isAllowed('GET', '/agents/vault')).toBe(false)
+  })
 })

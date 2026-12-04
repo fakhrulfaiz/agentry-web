@@ -72,7 +72,7 @@ describe('Needs-you panel', () => {
     const user = userEvent.setup()
     render(<NeedsYouPanel />)
     const row = await screen.findByText(/Allow git push\?/)
-    expect((await screen.findAllByRole('link', { name: /Team/ })).map((link) => link.getAttribute('href'))).toContain('/bots/bot_ada?session=sess_1')
+    expect((await screen.findAllByRole('link', { name: /Team/ })).map((link) => link.getAttribute('href'))).toContain('/bots/bot_ada?chat=room_team&session=sess_1')
     await user.click(within(row.closest('li') ?? row.parentElement!).getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(apiMock.answerAction).toHaveBeenCalledWith('sess_1', 'a1', { decision: 'approve' }))
   })
@@ -92,8 +92,8 @@ describe('Needs-you panel', () => {
     render(<NeedsYouPanel />)
     expect(await screen.findByText(/Allow deploy\?/)).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /Team/ }).map((link) => link.getAttribute('href')).sort()).toEqual([
-      '/bots/bot_ada?session=sess_1',
-      '/bots/bot_ada?session=sess_bob',
+      '/bots/bot_ada?chat=room_team&session=sess_1',
+      '/bots/bot_ada?chat=room_team&session=sess_bob',
     ])
   })
 

@@ -122,7 +122,7 @@ Cowork capabilities beyond F1. Backend pieces live in `~/code/dsh-agents-api` (m
 
 ## From the OpenMausBot comparison (agreed 2026-12-05)
 
-Research: `docs/research/2026-12-05-openmausbot-compare.md`. Items apply to agents and bots alike. In progress now (plan `docs/superpowers/plans/2026-12-05-settings-and-vault.md`): settings layout with side list and search; Vault v1 (keys and tokens, built-in sealed store, sandbox environment variables, masking, request card). In order:
+Research: `docs/research/2026-12-05-openmausbot-compare.md`. Items apply to agents and bots alike. DONE 2026-12-05 (plan `docs/superpowers/plans/2026-12-05-settings-and-vault.md`): settings layout with side list and search; Vault v1 (keys and tokens, built-in sealed store, secret files in sandbox chats via `$DSH_SECRETS_DIR`, masking, request card). Still owed: a live sandbox chat check (agent runs a command with a secret; tool card and Trajectory show `[secret NAME]`). In order:
 
 1. [ ] **Usage page**: tokens and estimated cost per day, agent/bot and model, from a new usage table written when each model call finishes (subagents and the learning reviewer included; only usage from then on); an admin price list in the API config (per model, $ per million input / cached input / output), a built-in list as fallback, "no price" otherwise. M.
 2. [ ] **Spending limits** per owner and per agent (tokens or dollars, day or month, UTC), checked before each turn and scheduled run with a clear notice; **Pause** for agents (bots have one). Needs 1. M.

@@ -91,7 +91,7 @@ describe('global Ask Agentry launcher', () => {
   })
 
   it('opens the sidebar entry without navigating away', async () => {
-    render(<Shell identity={{ owner: 'tester', roles: [], displayName: 'Tester' }}><div>Page content</div></Shell>)
+    render(<Shell identity={{ owner: 'tester', roles: [], displayName: 'Tester' }} settings={{ theme: 'system', model: null, canConfigureChannels: false }}><div>Page content</div></Shell>)
     // The sidebar icon is the small one; the floating button is the other one.
     const sidebarButton = (await screen.findAllByRole('button', { name: 'Ask Agentry' })).find((button) => button.getAttribute('data-size') === 'sm')
     expect(sidebarButton).toBeDefined()
