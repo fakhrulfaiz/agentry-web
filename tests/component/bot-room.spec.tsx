@@ -210,11 +210,11 @@ describe('BotRoom', () => {
 
 
 
-  it('names a private room after its bot and offers an edit action', async () => {
+  it('names a private room after its bot, whose chip opens the details', async () => {
     apiMock.getRoom.mockResolvedValue(dmRoom)
     render(<BotRoom roomId="room_dm_ada" />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ada' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Edit Ada' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Ada')
+    expect(screen.getByRole('button', { name: 'Ada details' })).toBeInTheDocument()
   })
 
 

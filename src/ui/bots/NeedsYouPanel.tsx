@@ -59,7 +59,7 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
           const line = messages.find((candidate) => candidate.session_id === approval.sessionId && candidate.author.kind === 'bot')
           const botId = line !== undefined && 'bot_id' in line.author ? line.author.bot_id : undefined
           const bot = bots.data.find((candidate) => candidate.id === botId)
-          return { ...approval, roomId: room.id, roomName: roomTitle(room, bots.data), botName: bot?.name ?? 'A bot', href: chatHref(room.member_bot_ids[0] ?? '', approval.sessionId) } as Need
+          return { ...approval, roomId: room.id, roomName: roomTitle(room, bots.data), botName: bot?.name ?? 'A bot', href: chatHref(room.member_bot_ids[0] ?? '', approval.sessionId, room.id) } as Need
         }),
       )
       for (const need of found) if (need !== null) roomNeeds.push(need)

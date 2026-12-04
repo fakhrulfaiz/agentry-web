@@ -339,6 +339,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
             queuedCount={queuedCount}
             hasSession={sessionId !== null}
             onStop={() => setConfirmStop(true)}
+            isEmpty={!lines.some((line) => line.role === 'user')}
+            onError={(message) => dispatch({ type: 'error', message })}
           />
         </LayoutHeader>
       }

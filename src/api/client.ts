@@ -945,6 +945,14 @@ export const api = {
     return request('GET', `${AGENTRY}/rooms/${seg(id)}`)
   },
 
+  renameRoom(id: string, name: string): Promise<Room> {
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}`, { name })
+  },
+
+  async deleteRoom(id: string): Promise<void> {
+    await request('DELETE', `${AGENTRY}/rooms/${seg(id)}`)
+  },
+
   createRoom(input: CreateRoomParams): Promise<Room> {
     return request('POST', `${AGENTRY}/rooms`, input)
   },

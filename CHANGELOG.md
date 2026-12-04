@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-05: A bot chat can be renamed or deleted from the Chats menu.
+- 2026-12-05: A bot has many chats: a Chats menu in the bot header starts a new one or reopens an earlier one. The whole bot chip (avatar and name) opens the bot details, replacing the pencil.
 - 2026-12-04: Bot chat keeps the outcome of a question or permission request (answer, Approved, Denied, Skipped, Cancelled), no longer shows it twice while the card is up, and handles multi-line prompts. Needs the matching API change.
 - 2026-12-03: A bot chat no longer says “needs you” after an approval card was answered: the status follows the session’s live cards, not the approval line stored in the transcript. A room a restarted API left marked busy shows as idle instead of “queued”. Needs the API change of the same date.
 - 2026-12-03: A line sent while a bot is working now appears as your normal user bubble with a “Queued · waiting for the current turn” note under it, instead of only a system notice with no bubble.

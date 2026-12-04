@@ -13,16 +13,17 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Text } from '@astryxdesign/core/Text'
-import { InboxIcon, PencilIcon } from '@heroicons/react/24/outline'
+import { InboxIcon } from '@heroicons/react/24/outline'
 import { useEffect } from 'react'
 import type { Bot, Room } from '@/api/types'
 import { BotAvatar, botMascotOf } from './BotAvatar'
 import { usePreviewPanel } from '@/preview/store'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
+import { ChatSwitcher } from './ChatSwitcher'
 import { botPanel, useBotPanelView } from './panel-store'
 import type { RoomStatus } from './room-status'
 
-export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop }: {
+export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop, isEmpty, onError }: {
   room: Room | null
   bots: Bot[]
   status: RoomStatus
@@ -30,6 +31,8 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
   /** The workspace panel needs a session; there is none before the first message. */
   hasSession: boolean
   onStop(): void
+  isEmpty: boolean
+  onError(message: string): void
 }) {
   const preview = usePreviewPanel()
   const panelView = useBotPanelView()
@@ -50,18 +53,20 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
 
   return (
     <HStack gap={2} vAlign="center">
-      {bot !== undefined && <BotAvatar {...botMascotOf(bot)} size="sm" label={bot.name} />}
-      <Heading level={1}>{title}</Heading>
-      {bot !== undefined && (
-        <IconButton
-          label={`Edit ${bot.name}`}
-          tooltip={`Edit ${bot.name}`}
-          size="sm"
-          variant="ghost"
-          icon={<Icon icon={PencilIcon} />}
-          onClick={() => botPanel.toggle('details')}
-        />
+      {bot === undefined ? <Heading level={1}>{title}</Heading> : (
+        <Heading level={1}>
+          <Button
+            label={`${bot.name} details`}
+            tooltip="Bot details"
+            variant="ghost"
+            icon={<BotAvatar {...botMascotOf(bot)} size="sm" label={bot.name} />}
+            onClick={() => botPanel.toggle('details')}
+          >
+            {title}
+          </Button>
+        </Heading>
       )}
+      {bot !== undefined && room !== null && <ChatSwitcher botId={bot.id} room={room} isEmpty={isEmpty} onError={onError} />}
       {statusText !== null && <Text type="supporting" color="secondary">{statusText}</Text>}
       <StackItem size="fill" />
       <IconButton

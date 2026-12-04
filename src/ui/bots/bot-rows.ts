@@ -3,6 +3,7 @@
  * already loaded by `useBotRoster`; deriving here keeps the UI free of API calls.
  */
 import type { Bot, Room } from '@/api/types'
+import { botChats } from './room-navigation'
 import { type RoomStatus } from './room-status'
 
 export interface BotRow {
@@ -11,12 +12,6 @@ export interface BotRow {
   roomId: string | null
   subtitle: string
   lastAt: string
-}
-
-function privateRoom(bot: Bot, rooms: readonly Room[]): Room | undefined {
-  return rooms.find(
-    (room) => room.kind === 'dm' && room.member_bot_ids.length === 1 && room.member_bot_ids[0] === bot.id,
-  )
 }
 
 function subtitle(bot: Bot, status: RoomStatus, routine: string | undefined): string {
@@ -41,18 +36,21 @@ export function botRows(input: {
   const rows = input.bots
     .filter(bot => query === '' || bot.name.toLowerCase().includes(query) || bot.handle.toLowerCase().includes(query))
     .map((bot) => {
-      const room = privateRoom(bot, input.rooms)
-      const roomStatus = room === undefined ? undefined : input.statusByRoomId[room.id]
+      const chats = botChats(bot.id, input.rooms)
+      // Any chat that wants something speaks for the bot; "needs you" first.
+      const statuses = chats.map((chat) => input.statusByRoomId[chat.id])
+      const roomStatus: RoomStatus | undefined = statuses.find((value) => value === 'needs you')
+        ?? statuses.find((value) => value !== undefined && value !== 'available')
       // With a room, its own state wins: a stored presence such as "working" or
       // "needs you" can be left behind by a turn or an answered approval card.
-      const status: RoomStatus = roomStatus !== undefined && roomStatus !== 'available'
+      const status: RoomStatus = roomStatus !== undefined
         ? roomStatus
         : bot.presence === 'paused' ? 'paused' : 'available'
       return {
         bot,
-        roomId: room?.id ?? null,
+        roomId: chats[0]?.id ?? null,
         subtitle: subtitle(bot, status, input.routineByBotId[bot.id]),
-        lastAt: room === undefined ? '' : input.lastAtByRoomId[room.id] ?? '',
+        lastAt: chats.map((chat) => input.lastAtByRoomId[chat.id] ?? '').sort().at(-1) ?? '',
       }
     })
 

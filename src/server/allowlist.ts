@@ -179,7 +179,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST'], segments: ['bot-departments'] },
   { methods: ['POST', 'DELETE'], segments: ['bot-departments', DEPARTMENT] },
   { methods: ['GET', 'POST'], segments: ['rooms'] },
-  { methods: ['GET'], segments: ['rooms', ROOM] },
+  { methods: ['GET', 'POST', 'DELETE'], segments: ['rooms', ROOM] },
   { methods: ['GET', 'POST'], segments: ['rooms', ROOM, 'messages'] },
   { methods: ['POST'], segments: ['rooms', ROOM, 'stop'] },
 ]

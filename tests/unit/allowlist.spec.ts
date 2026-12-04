@@ -301,7 +301,7 @@ describe('bot and room routes', () => {
     expect(isAllowed('DELETE', '/bots/agent_1/update')).toBe(false)
     expect(isAllowed('POST', '/rooms/room_1/handoff')).toBe(false)
     expect(isAllowed('DELETE', '/rooms/room_1/messages')).toBe(false)
-    expect(isAllowed('POST', '/rooms/room_1')).toBe(false)
+    expect(isAllowed('PUT', '/rooms/room_1')).toBe(false)
     expect(isAllowed('GET', '/rooms/room_1/stop')).toBe(false)
     expect(isAllowed('POST', '/rooms/room_1/messages/extra')).toBe(false)
   })
