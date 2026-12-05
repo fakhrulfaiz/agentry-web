@@ -1,22 +1,32 @@
 'use client'
 
 /**
- * Settings → Usage & limits: daily and monthly spending limits, a warning level, a daily limit per bot and per
- * agent, and the price of each model used (USD per million tokens; a custom price replaces the catalog's).
- * An empty field means no limit. A limit applies from the next turn; a running turn always finishes.
+ * Settings → Usage: what was spent (`UsageOverview`), then the limits that stop new turns (daily and monthly, a
+ * warning level, a daily limit per bot and per agent, each with how much of it is used) and the price of each model
+ * (USD per million tokens; your price replaces the catalog's). An empty limit field means no limit. A limit applies
+ * from the next turn; a running turn always finishes.
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
+import { Selector } from '@astryxdesign/core/Selector'
+import { pixel, Table, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useEffect, useState } from 'react'
+import { XMarkIcon } from '@heroicons/react/24/outline'
+import * as stylex from '@stylexjs/stylex'
+import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { UsageLimits, UsagePrice } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { UsageOverview } from '@/ui/usage/UsageOverview'
+import { preciseMoney, rangeDates } from '@/usage/format'
 
 interface Named { id: string; name: string }
 
@@ -27,42 +37,27 @@ export function parseAmount(text: string): number | null {
 }
 const show = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(value))
 
-function AmountField({ label, value, onChange, placeholder = 'No limit' }: { label: string; value: string; onChange(next: string): void; placeholder?: string }) {
-  return <TextInput label={label} isLabelHidden size="sm" type="text" inputMode="decimal" placeholder={placeholder} value={value} onChange={onChange} />
+const styles = stylex.create({
+  meter: { maxInlineSize: '28rem' },
+})
+
+function AmountField({ label, value, onChange, placeholder = 'No limit', narrow = false }: { label: string; value: string; onChange(next: string): void; placeholder?: string; narrow?: boolean }) {
+  return <TextInput label={label} isLabelHidden size="sm" type="text" inputMode="decimal" placeholder={placeholder} value={value} onChange={onChange} width={narrow ? '5.5rem' : '8rem'} />
 }
 
-function PriceRow({ price, onSaved }: { price: UsagePrice; onSaved(next: UsagePrice[]): void }) {
-  const [input, setInput] = useState(show(price.input))
-  const [output, setOutput] = useState(show(price.output))
-  const [cached, setCached] = useState(show(price.cached_input))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const source = price.source === 'custom' ? 'Your price' : price.source === 'catalog' ? 'Catalog price' : 'No price yet'
-  const save = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      onSaved((await api.saveUsagePrice({ model: price.model, input: parseAmount(input), output: parseAmount(output), cached_input: parseAmount(cached) })).data)
-    } catch (err) {
-      if (isSignedOut(err)) return goToLogin()
-      setError(err instanceof ApiError ? err.message : 'Could not save that price.')
-    } finally {
-      setBusy(false)
-    }
-  }
+/** How much of a limit is used: a bar that turns to a warning past the warning level, and the words. */
+function LimitMeter({ spent, limit, warnAt, period }: { spent: number | null; limit: number | null; warnAt: number; period: string }) {
+  if (limit === null || limit <= 0 || spent === null) return null
+  const used = spent / limit
   return (
-    <SettingRow title={price.model} description={`${source} · USD per million tokens`}>
-      <HStack gap={2} wrap="wrap" vAlign="end">
-        <AmountField label={`${price.model} input price`} placeholder="Input" value={input} onChange={setInput} />
-        <AmountField label={`${price.model} output price`} placeholder="Output" value={output} onChange={setOutput} />
-        <AmountField label={`${price.model} cached input price`} placeholder="Cached" value={cached} onChange={setCached} />
-        <Button label="Save price" size="sm" variant="secondary" isLoading={busy} onClick={() => void save()} />
-      </HStack>
-      {error !== null && <Text type="supporting" color="secondary">{error}</Text>}
-    </SettingRow>
+    <VStack gap={1} xstyle={styles.meter}>
+      <ProgressBar label={`${period} limit used`} isLabelHidden value={Math.min(spent, limit)} max={limit} variant={used >= 1 ? 'error' : used >= warnAt ? 'warning' : 'accent'} />
+      <Text type="supporting" color="secondary" hasTabularNumbers>{preciseMoney(spent)} of {preciseMoney(limit)} used {period === 'Daily' ? 'today' : 'this month'}{used >= 1 ? ': new turns wait until it resets.' : ''}</Text>
+    </VStack>
   )
 }
 
+/** The spending limits and per bot and agent limits, saved together. */
 export function UsageLimitsPage() {
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
@@ -73,7 +68,7 @@ export function UsageLimitsPage() {
   const [perAgent, setPerAgent] = useState<Record<string, string>>({})
   const [bots, setBots] = useState<Named[]>([])
   const [agents, setAgents] = useState<Named[]>([])
-  const [prices, setPrices] = useState<UsagePrice[]>([])
+  const [spent, setSpent] = useState<{ today: number | null; month: number | null }>({ today: null, month: null })
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -83,8 +78,7 @@ export function UsageLimitsPage() {
       api.getUsageLimits(),
       api.listBots().catch(() => ({ data: [] })),
       api.listAgents().catch(() => ({ data: [] })),
-      api.listUsagePrices().catch(() => ({ data: [] as UsagePrice[] })),
-    ]).then(([limits, botList, agentList, priceList]) => {
+    ]).then(([limits, botList, agentList]) => {
       if (!live) return
       setDaily(show(limits.daily_usd))
       setMonthly(show(limits.monthly_usd))
@@ -93,12 +87,15 @@ export function UsageLimitsPage() {
       setPerAgent(Object.fromEntries(Object.entries(limits.per_agent).map(([id, entry]) => [id, show(entry.daily_usd)])))
       setBots(botList.data.map((bot) => ({ id: bot.id, name: bot.name })))
       setAgents(agentList.data.map((agent) => ({ id: agent.id, name: agent.name ?? agent.id })))
-      setPrices(priceList.data)
       setLoaded(true)
     }, (err) => {
       if (isSignedOut(err)) return goToLogin()
       if (live) setFailed(err instanceof ApiError ? err.message : 'Could not load your limits.')
     })
+    Promise.all([
+      api.getUsage({ ...rangeDates('today'), group: 'model' }),
+      api.getUsage({ ...rangeDates('month'), group: 'model' }),
+    ]).then(([today, month]) => { if (live) setSpent({ today: today?.total?.cost_usd ?? null, month: month?.total?.cost_usd ?? null }) }).catch(() => {})
     return () => { live = false }
   }, [])
 
@@ -128,55 +125,167 @@ export function UsageLimitsPage() {
     }
   }
 
+  const warnAt = Math.min(100, Math.max(1, Number.parseFloat(warn) || 80)) / 100
+  // Only the bots and agents that have a limit get a row; the picker adds one.
+  const limited = [
+    ...bots.filter((bot) => bot.id in perBot).map((bot) => ({ ...bot, kind: 'bot' as const })),
+    ...agents.filter((agent) => agent.id in perAgent).map((agent) => ({ ...agent, kind: 'agent' as const })),
+  ]
+  const addable = [
+    ...(bots.some((bot) => !(bot.id in perBot)) ? [{ type: 'section' as const, title: 'Bots', options: bots.filter((bot) => !(bot.id in perBot)).map((bot) => ({ value: `bot:${bot.id}`, label: bot.name })) }] : []),
+    ...(agents.some((agent) => !(agent.id in perAgent)) ? [{ type: 'section' as const, title: 'Agents', options: agents.filter((agent) => !(agent.id in perAgent)).map((agent) => ({ value: `agent:${agent.id}`, label: agent.name })) }] : []),
+  ]
+  const add = (value: string | null) => {
+    if (value === null) return
+    const [kind, id] = [value.slice(0, value.indexOf(':')), value.slice(value.indexOf(':') + 1)]
+    if (kind === 'bot') setPerBot((cur) => ({ ...cur, [id]: '' }))
+    else setPerAgent((cur) => ({ ...cur, [id]: '' }))
+  }
+  const drop = (kind: 'bot' | 'agent', id: string) => (kind === 'bot' ? setPerBot : setPerAgent)((cur) => Object.fromEntries(Object.entries(cur).filter(([key]) => key !== id)))
+
   return (
-    <VStack gap={5} padding={4} width="100%" maxWidth={720}>
+    <VStack gap={4}>
       <VStack gap={1}>
-        <Heading level={2}>Usage &amp; limits</Heading>
-        <Text type="supporting" color="secondary">Limits are in US dollars and apply from the next turn. A turn that is already running always finishes. Leave a field empty for no limit.</Text>
+        <Heading level={3}>Limits</Heading>
+        <Text type="supporting" color="secondary">In US dollars. Over a limit, new turns and scheduled runs wait and you get a Problem in the Inbox; a turn that is already running always finishes. Leave a field empty for no limit.</Text>
       </VStack>
       {failed !== null && <Banner status="error" title={failed} />}
       {loaded && (
         <>
           <SettingList label="Spending limits">
-            <SettingRow title="Daily limit" description="Across everything you run, per day."><AmountField label="Daily limit in dollars" value={daily} onChange={setDaily} /></SettingRow>
-            <SettingRow title="Monthly limit" description="Across everything you run, per calendar month."><AmountField label="Monthly limit in dollars" value={monthly} onChange={setMonthly} /></SettingRow>
-            <SettingRow title="Warn me at" description="You get an Inbox note once per period when use crosses this share of a limit (percent)."><AmountField label="Warning level in percent" placeholder="80" value={warn} onChange={setWarn} /></SettingRow>
+            <SettingRow title="Daily limit" description="Across everything you run, per day (UTC)." control={<AmountField label="Daily limit in dollars" value={daily} onChange={setDaily} />}>
+              <LimitMeter spent={spent.today} limit={parseAmount(daily)} warnAt={warnAt} period="Daily" />
+            </SettingRow>
+            <SettingRow title="Monthly limit" description="Across everything you run, per calendar month (UTC)." control={<AmountField label="Monthly limit in dollars" value={monthly} onChange={setMonthly} />}>
+              <LimitMeter spent={spent.month} limit={parseAmount(monthly)} warnAt={warnAt} period="Monthly" />
+            </SettingRow>
+            <SettingRow title="Warn me at" description="An Inbox note once per period when use passes this share of a limit." control={<HStack gap={1} vAlign="center"><AmountField label="Warning level in percent" placeholder="80" value={warn} onChange={setWarn} /><Text color="secondary">%</Text></HStack>} />
           </SettingList>
-          {bots.length > 0 && (
-            <VStack gap={2}>
-              <Heading level={3}>Per bot, daily</Heading>
-              <SettingList label="Bot limits">
-                {bots.map((bot) => (
-                  <SettingRow key={bot.id} title={bot.name} control={<AmountField label={`${bot.name} daily limit`} value={perBot[bot.id] ?? ''} onChange={(next) => setPerBot((cur) => ({ ...cur, [bot.id]: next }))} />} />
-                ))}
+          <VStack gap={2}>
+            <HStack gap={3} vAlign="center" wrap="wrap">
+              <Text weight="medium">Daily limit for one bot or agent</Text>
+              {addable.length > 0 && <Selector label="Add a limit for" isLabelHidden placeholder="Add a limit for…" size="sm" variant="secondary" value={undefined} onChange={add} options={addable} />}
+            </HStack>
+            {limited.length === 0 ? <Text type="supporting" color="secondary">None yet. Bots and agents share the limits above.</Text> : (
+              <SettingList label="Bot and agent limits">
+                {limited.map((entry) => {
+                  const values = entry.kind === 'bot' ? perBot : perAgent
+                  const set = entry.kind === 'bot' ? setPerBot : setPerAgent
+                  return (
+                    <SettingRow
+                      key={`${entry.kind}:${entry.id}`}
+                      title={entry.name}
+                      description={entry.kind === 'bot' ? 'Bot' : 'Agent'}
+                      control={(
+                        <HStack gap={1} vAlign="center">
+                          <AmountField label={`${entry.name} daily limit`} value={values[entry.id] ?? ''} onChange={(next) => set((cur) => ({ ...cur, [entry.id]: next }))} />
+                          <IconButton label={`Remove ${entry.name}'s limit`} tooltip="Remove" icon={<Icon icon={XMarkIcon} size="sm" />} variant="ghost" size="sm" onClick={() => drop(entry.kind, entry.id)} />
+                        </HStack>
+                      )}
+                    />
+                  )
+                })}
               </SettingList>
-            </VStack>
-          )}
-          {agents.length > 0 && (
-            <VStack gap={2}>
-              <Heading level={3}>Per agent, daily</Heading>
-              <SettingList label="Agent limits">
-                {agents.map((agent) => (
-                  <SettingRow key={agent.id} title={agent.name} control={<AmountField label={`${agent.name} daily limit`} value={perAgent[agent.id] ?? ''} onChange={(next) => setPerAgent((cur) => ({ ...cur, [agent.id]: next }))} />} />
-                ))}
-              </SettingList>
-            </VStack>
-          )}
+            )}
+          </VStack>
           <HStack gap={3} vAlign="center">
             <Button label="Save limits" variant="primary" isLoading={saving} onClick={() => void save()} />
             {saved && <Text type="supporting" color="secondary">Saved. It applies from the next turn.</Text>}
           </HStack>
-          <VStack gap={2}>
-            <Heading level={3}>Prices</Heading>
-            <Text type="supporting" color="secondary">What a million tokens cost per model. A model with no price is counted in tokens only. Changing a price does not rewrite past costs.</Text>
-            {prices.length === 0 ? <Text type="supporting">No models used yet.</Text> : (
-              <SettingList label="Model prices">
-                {prices.map((price) => <PriceRow key={price.model} price={price} onSaved={setPrices} />)}
-              </SettingList>
-            )}
-          </VStack>
         </>
       )}
+    </VStack>
+  )
+}
+
+type PriceRow = { [K in keyof UsagePrice]: UsagePrice[K] }
+
+interface PriceDraft { input: string; output: string; cached: string }
+
+/** Every model used, with its price per million tokens; a row saves on its own. */
+export function UsagePrices() {
+  const [prices, setPrices] = useState<UsagePrice[] | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, PriceDraft>>({})
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const adopt = (list: UsagePrice[]) => {
+    setPrices(list)
+    setDrafts(Object.fromEntries(list.map((price) => [price.model, { input: show(price.input), output: show(price.output), cached: show(price.cached_input) }])))
+  }
+  useEffect(() => {
+    let live = true
+    api.listUsagePrices().then((list) => { if (live) adopt(list.data) }, (err) => {
+      if (isSignedOut(err)) return goToLogin()
+      if (live) setError(err instanceof ApiError ? err.message : 'Could not load prices.')
+    })
+    return () => { live = false }
+  }, [])
+
+  const save = async (model: string) => {
+    const draft = drafts[model]
+    if (draft === undefined) return
+    setBusy(model)
+    setError(null)
+    try {
+      adopt((await api.saveUsagePrice({ model, input: parseAmount(draft.input), output: parseAmount(draft.output), cached_input: parseAmount(draft.cached) })).data)
+    } catch (err) {
+      if (isSignedOut(err)) return goToLogin()
+      setError(err instanceof ApiError ? err.message : 'Could not save that price.')
+    } finally {
+      setBusy(null)
+    }
+  }
+  const edit = (model: string, field: keyof PriceDraft) => (next: string) => setDrafts((cur) => ({ ...cur, [model]: { ...(cur[model] ?? { input: '', output: '', cached: '' }), [field]: next } }))
+  const changed = (price: UsagePrice) => {
+    const draft = drafts[price.model]
+    return draft !== undefined && (draft.input !== show(price.input) || draft.output !== show(price.output) || draft.cached !== show(price.cached_input))
+  }
+  const field = (price: UsagePrice, key: keyof PriceDraft, name: string) => <AmountField narrow label={`${price.model} ${name} price`} placeholder="—" value={drafts[price.model]?.[key] ?? ''} onChange={edit(price.model, key)} />
+
+  const columns: TableColumn<PriceRow>[] = [
+    {
+      key: 'model',
+      header: 'Model',
+      renderCell: (price) => (
+        <VStack gap={0.5}>
+          <Text size="sm" maxLines={1}>{price.model}</Text>
+          <Text type="supporting" color="secondary">{price.source === 'custom' ? 'Your price' : price.source === 'catalog' ? 'Catalog price' : 'No price yet'}</Text>
+        </VStack>
+      ),
+    },
+    { key: 'input', header: 'Input', width: pixel(112), renderCell: (price) => field(price, 'input', 'input') },
+    { key: 'output', header: 'Output', width: pixel(112), renderCell: (price) => field(price, 'output', 'output') },
+    { key: 'cached_input', header: 'Cached', width: pixel(112), renderCell: (price) => field(price, 'cached', 'cached input') },
+    { key: 'provider', header: '', width: pixel(88), align: 'end', renderCell: (price) => changed(price) ? <Button label="Save" size="sm" variant="secondary" isLoading={busy === price.model} onClick={() => void save(price.model)} /> : null },
+  ]
+
+  return (
+    <VStack gap={3}>
+      <VStack gap={1}>
+        <Heading level={3}>Prices</Heading>
+        <Text type="supporting" color="secondary">US dollars per million tokens. Your price replaces the catalog&apos;s; a model with no price is counted in tokens only. A new price applies to turns from now on.</Text>
+      </VStack>
+      {error !== null && <Banner status="error" title={error} />}
+      {prices === null ? null : prices.length === 0
+        ? <Text type="supporting" color="secondary">No models used yet.</Text>
+        : <Table<PriceRow> aria-label="Model prices" density="compact" data={prices} columns={columns} idKey="model" />}
+    </VStack>
+  )
+}
+
+/** The whole Settings → Usage page. */
+export function UsageSettingsPage() {
+  const prices = useRef<HTMLElement | null>(null)
+  return (
+    <VStack gap={8} padding={4} width="100%" maxWidth={860}>
+      <VStack gap={1}>
+        <Heading level={2}>Usage</Heading>
+        <Text type="supporting" color="secondary">What your agents and bots spent, where it went, and the limits that keep it in check.</Text>
+      </VStack>
+      <UsageOverview onSetPrice={() => prices.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+      <UsageLimitsPage />
+      <VStack ref={prices}><UsagePrices /></VStack>
     </VStack>
   )
 }

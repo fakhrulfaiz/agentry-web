@@ -1,9 +1,6 @@
-import { requirePageSession } from '@/server/require-auth'
-import { UsagePage } from '@/ui/usage/UsagePage'
+import { redirect } from 'next/navigation'
 
-export const dynamic = 'force-dynamic'
-
-export default async function UsageRoute() {
-  await requirePageSession()
-  return <UsagePage />
+/** Usage lives in Settings now; old links land there. */
+export default function UsageRoute() {
+  redirect('/overview?settings=usage')
 }

@@ -17,7 +17,7 @@ import { ChannelsPage } from './ChannelsPage'
 import { SettingsForm } from './SettingsForm'
 import { SettingsSidebar } from './SettingsSidebar'
 import { SETTINGS_PARAM, settingsHref, settingsPageId, type SettingsPageId } from './settings-index'
-import { UsageLimitsPage } from './UsageLimitsPage'
+import { UsageSettingsPage } from './UsageLimitsPage'
 import { VaultPage } from './VaultPage'
 
 const WIDE = '@media (min-width: 900px)'
@@ -87,7 +87,7 @@ export function SettingsDialog({ identity, theme, model, canConfigureChannels }:
           <section aria-label="Settings page" {...stylex.props(ui.page)}>
             {page === 'general' && <SettingsForm identity={identity} theme={theme} model={model} />}
             {page === 'vault' && <VaultPage />}
-            {page === 'usage' && <UsageLimitsPage />}
+            {page === 'usage' && <UsageSettingsPage />}
             {page === 'channels' && <ChannelsPage isAdmin={canConfigureChannels} />}
           </section>
         </div>

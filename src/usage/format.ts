@@ -1,10 +1,16 @@
-/** Plain-words helpers for the Usage page and the limits settings. */
-import type { UsageReport } from '@/api/types'
+/** Plain-words helpers for Settings → Usage (spend, tokens, ranges and limits). */
 
 /** "$3.42"; sub-cent amounts say "<$0.01" so a real cost never reads as zero. */
 export function money(usd: number | null | undefined): string {
   if (usd === null || usd === undefined) return '—'
   if (usd > 0 && usd < 0.01) return '<$0.01'
+  return `$${usd.toFixed(2)}`
+}
+
+/** The headline amount: small sums keep two significant digits ("$0.0010") so a real cost never reads as zero. */
+export function preciseMoney(usd: number | null | undefined): string {
+  if (usd === null || usd === undefined) return '—'
+  if (usd > 0 && usd < 0.01) return `$${usd.toPrecision(2)}`
   return `$${usd.toFixed(2)}`
 }
 
@@ -15,13 +21,14 @@ export function tokens(count: number): string {
   return String(count)
 }
 
-export type UsageRange = 'today' | '7d' | 'month' | 'last-month'
+export type UsageRange = 'today' | '7d' | 'month' | 'last-month' | '30d'
 
-export const USAGE_RANGES: ReadonlyArray<{ id: UsageRange; label: string }> = [
-  { id: 'today', label: 'Today' },
-  { id: '7d', label: '7 days' },
-  { id: 'month', label: 'This month' },
-  { id: 'last-month', label: 'Last month' },
+export const USAGE_RANGES: ReadonlyArray<{ id: UsageRange; label: string; previous: string }> = [
+  { id: 'today', label: 'Today', previous: 'yesterday' },
+  { id: '7d', label: 'Last 7 days', previous: 'the 7 days before' },
+  { id: 'month', label: 'This month', previous: 'the same days last month' },
+  { id: 'last-month', label: 'Last month', previous: 'the month before' },
+  { id: '30d', label: 'Last 30 days', previous: 'the 30 days before' },
 ]
 
 const day = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -30,18 +37,38 @@ const day = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1)
 export function rangeDates(range: UsageRange, now: Date = new Date()): { from: string; to: string } {
   const y = now.getFullYear()
   const m = now.getMonth()
+  const d = now.getDate()
   if (range === 'today') return { from: day(now), to: day(now) }
-  if (range === '7d') return { from: day(new Date(y, m, now.getDate() - 6)), to: day(now) }
+  if (range === '7d') return { from: day(new Date(y, m, d - 6)), to: day(now) }
+  if (range === '30d') return { from: day(new Date(y, m, d - 29)), to: day(now) }
   if (range === 'month') return { from: day(new Date(y, m, 1)), to: day(now) }
   return { from: day(new Date(y, m - 1, 1)), to: day(new Date(y, m, 0)) }
 }
 
-/** The page's answer: "$3.42 this month · $0.61 today". */
-export function usageHeadline(month: UsageReport | null, today: UsageReport | null): string {
-  if (month === null) return ''
-  const parts = [`${money(month.total.cost_usd)} this month`]
-  if (today !== null) parts.push(`${money(today.total.cost_usd)} today`)
-  return parts.join(' · ')
+/** The stretch just before a range, the same length, to compare against. */
+export function previousDates(range: UsageRange, now: Date = new Date()): { from: string; to: string } {
+  const y = now.getFullYear()
+  const m = now.getMonth()
+  const d = now.getDate()
+  if (range === 'today') return { from: day(new Date(y, m, d - 1)), to: day(new Date(y, m, d - 1)) }
+  if (range === '7d') return { from: day(new Date(y, m, d - 13)), to: day(new Date(y, m, d - 7)) }
+  if (range === '30d') return { from: day(new Date(y, m, d - 59)), to: day(new Date(y, m, d - 30)) }
+  if (range === 'month') return { from: day(new Date(y, m - 1, 1)), to: day(new Date(y, m - 1, Math.min(d, new Date(y, m, 0).getDate()))) }
+  return { from: day(new Date(y, m - 2, 1)), to: day(new Date(y, m - 1, 0)) }
+}
+
+/** "+12%" or "−40%" against the earlier stretch; null when there is nothing to compare against. */
+export function change(now: number, before: number): { text: string; isUp: boolean } | null {
+  if (before <= 0) return null
+  const ratio = (now - before) / before
+  return { text: `${ratio >= 0 ? '+' : '−'}${Math.round(Math.abs(ratio) * 100)}%`, isUp: ratio >= 0 }
+}
+
+/** "62%", "<1%", or "—" when the whole is zero. */
+export function share(part: number, whole: number): string {
+  if (whole <= 0) return '—'
+  const value = part / whole
+  return value > 0 && value < 0.01 ? '<1%' : `${Math.round(value * 100)}%`
 }
 
 /** "80%" from a 0..1 fraction. */
