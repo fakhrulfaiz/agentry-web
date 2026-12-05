@@ -28,6 +28,8 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { ArrowDownTrayIcon, ArrowUpTrayIcon, ChatBubbleLeftEllipsisIcon, EyeIcon, EyeSlashIcon, PencilIcon, PlayIcon, StopIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useChatHref } from '@/ui/shared/page-scope'
+import { useSectionHref } from '@/ui/shell/section-href'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import type { EnvironmentFile, SandboxEnvironment, SandboxPlace, SandboxTemplate } from '@/api/types'
@@ -88,6 +90,8 @@ const isSettingUp = (env: SandboxEnvironment): boolean => env.status === 'pendin
 
 export function EnvironmentDetail({ environmentId }: { environmentId: string }) {
   const router = useRouter()
+  const href = useSectionHref()
+  const chatHref = useChatHref()
   const [env, setEnv] = useState<SandboxEnvironment | null>(null)
   const [files, setFiles] = useState<EnvironmentFile[] | null>(null)
   const [next, setNext] = useState<string | undefined>()
@@ -243,7 +247,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   async function remove(deleteSnapshots: boolean) {
     try {
       await api.deleteSandboxEnvironment(environmentId, { deleteSnapshots })
-      router.push('/sandboxes')
+      router.push(href('/sandboxes'))
     } catch (err) {
       setConfirmDelete(false)
       setError(err instanceof ApiError ? err.message : 'Could not delete the sandbox.')
@@ -253,7 +257,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   if (missing) {
     return (
       <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
-        <EmptyState title="This sandbox no longer exists." description="It may have been deleted." actions={<Button label="Back to sandboxes" onClick={() => router.push('/sandboxes')} />} />
+        <EmptyState title="This sandbox no longer exists." description="It may have been deleted." actions={<Button label="Back to sandboxes" onClick={() => router.push(href('/sandboxes'))} />} />
       </div>
     )
   }
@@ -421,7 +425,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
       canSave={state === 'running' || state === 'stopped'}
       onCount={setSnapshotCount}
       onRestored={(updated) => { setEnv(updated); void loadFiles() }}
-      onNewEnvironment={() => router.push('/sandboxes')}
+      onNewEnvironment={() => router.push(href('/sandboxes'))}
     />
   )
 
@@ -432,7 +436,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
       {chats.slice(0, 50).map((chat) => (
         <li key={chat.id}>
           <HStack gap={3} vAlign="center" padding={2}>
-            <StackItem size="fill"><Link href={`/c/${encodeURIComponent(chat.id)}`}><Text maxLines={1}>{sessionTitle(chat)}</Text></Link></StackItem>
+            <StackItem size="fill"><Link href={chatHref(chat.id)}><Text maxLines={1}>{sessionTitle(chat)}</Text></Link></StackItem>
             <Text type="supporting" color="secondary">{ago(chat.last_active_at)}</Text>
           </HStack>
         </li>
@@ -445,7 +449,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   return (
     <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
       <VStack gap={5}>
-        <Link href="/sandboxes">Sandboxes</Link>
+        <Link href={href('/sandboxes')}>Sandboxes</Link>
         <HStack gap={3} vAlign="start" wrap="wrap">
           <StackItem size="fill">
             <VStack gap={1}>
@@ -487,7 +491,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
                 actions={
                   <HStack gap={2}>
                     <Button label="Delete sandbox" variant="destructive" onClick={() => setConfirmDelete(true)} />
-                    <Button label="Back to sandboxes" onClick={() => router.push('/sandboxes')} />
+                    <Button label="Back to sandboxes" onClick={() => router.push(href('/sandboxes'))} />
                   </HStack>
                 }
               />

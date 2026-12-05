@@ -8,7 +8,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const PREFIX = '/api/agentry'
-const STATE_CHANGING = new Set(['POST', 'DELETE'])
+const STATE_CHANGING = new Set(['POST', 'PUT', 'DELETE'])
 
 /**
  * Allow-listed proxy to Agentry `/v1`. Builds fresh upstream headers, so the

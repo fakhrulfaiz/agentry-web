@@ -7,6 +7,7 @@
  */
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { VStack } from '@astryxdesign/core/VStack'
+import { useSectionHref } from '@/ui/shell/section-href'
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useState } from 'react'
 import { pluginsTabOf, type PluginsTab } from './tab'
@@ -15,11 +16,12 @@ import { Entrance } from '@/ui/shared/Entrance'
 
 export function PluginsPage({ tab, connectors, skills, appTools, connectAgents }: { tab: PluginsTab; connectors: ReactNode; skills: ReactNode; appTools: ReactNode; connectAgents?: ReactNode }) {
   const router = useRouter()
+  const href = useSectionHref()
   const [current, setCurrent] = useState<PluginsTab>(tab)
   const choose = (value: string) => {
     const next = pluginsTabOf(value)
     setCurrent(next)
-    router.replace(`/plugins?tab=${next}`)
+    router.replace(href(`/plugins?tab=${next}`))
   }
   return (
     <VStack gap={5}>

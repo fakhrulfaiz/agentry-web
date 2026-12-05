@@ -6,6 +6,7 @@
  */
 import type { Bot, Room, RoomMessage } from '@/api/types'
 import { isMiniApp, miniAppOf } from '@/chat/mini-app'
+import { isPublishSite, publishResultOf } from '@/chat/publish-site'
 import type { MessageView } from '@/chat/reducer'
 
 export type RoomLine = RoomMessage & { queued?: boolean }
@@ -122,6 +123,17 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         }
         const key = identity(line)
         if (key === undefined || !storedKeys.has(key)) lines.push(line)
+      }
+      // A published site is said as a note while the turn is live (the address is in the Published page after).
+      for (const view of action.views) {
+        if (!isPublishSite(view)) continue
+        const site = publishResultOf(view)
+        if (site === null) continue
+        lines.push({
+          id: `live:${action.sessionId}:${view.callId}`, object: 'room.message', room_id: state.room?.id ?? '',
+          author: { kind: 'bot', bot_id: action.botId }, role: 'activity', text: `${site.republished ? 'Updated' : 'Published'} ${site.name}: ${site.url}`,
+          session_id: action.sessionId, created_at: '',
+        })
       }
       const remaining = state.live.filter((line) => line.session_id !== action.sessionId)
       const approvals = action.views.flatMap((view) => (view.kind === 'action' && view.action.type === 'approval' ? [view.action.id] : []))

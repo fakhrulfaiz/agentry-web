@@ -16,7 +16,11 @@ import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, us
 import { useRouter, useSearchParams } from 'next/navigation'
 import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
 import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
-import type { Bot, OAIApprovalAction } from '@/api/types'
+import type { Bot, BotReplay, OAIApprovalAction } from '@/api/types'
+import { Button } from '@astryxdesign/core/Button'
+import { PlayCircleIcon } from '@heroicons/react/24/outline'
+import { clockText } from '@/preview/replay'
+import { matchReplays } from './replay-match'
 import { EMPTY_PANEL, PanelConversationContext, type PanelConversation } from '@/chat/panel-data'
 import { actionRecordLine } from '@/chat/action-record'
 import type { MessageView } from '@/chat/reducer'
@@ -31,7 +35,7 @@ import { AppCard, ReplacedApps } from '@/ui/chat/AppCard'
 import { ApprovalCard } from '@/ui/chat/ApprovalCard'
 import { SignInHandoffContext } from '@/ui/chat/sign-in-handoff'
 import { screenControlRequest } from '@/ui/shared/screen-control-request'
-import { botPanel } from './panel-store'
+import { botPanel, type OpenReplay } from './panel-store'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
 import { QuestionCard } from '@/ui/chat/QuestionCard'
@@ -120,9 +124,12 @@ function bubbleGroup(lines: readonly RoomLine[], index: number, dividerBefore: r
 /** A sign-in card's Take control: open the Watch panel and take control as soon as its screen shows. */
 const openWatchWithControl = () => { botPanel.open('watch'); screenControlRequest.ask() }
 
-function TranscriptLine({ line, group }: {
+function TranscriptLine({ line, group, replay, botName }: {
   line: RoomLine
   group: 'first' | 'middle' | 'last'
+  /** The recording of the turn this reply ends, if it has one. */
+  replay?: OpenReplay | undefined
+  botName?: string | undefined
 }) {
   // A chat is just you and one bot: names and avatars on every line are noise.
   const fromBot = 'bot_id' in line.author
@@ -155,6 +162,9 @@ function TranscriptLine({ line, group }: {
         {...(line.queued === true ? { metadata: 'Queued · waiting for the current turn' } : {})}
       >
         <Markdown text={line.text} />
+        {replay !== undefined && (
+          <Button label={`Watch what ${botName ?? 'it'} did (${clockText(replay.replay.duration_seconds)})`} size="sm" variant="ghost" icon={<PlayCircleIcon />} onClick={() => botPanel.openReplay(replay)} />
+        )}
       </ChatMessageBubble>
     </ChatMessage>
   )
@@ -176,6 +186,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const [model, setModel] = useState<string | undefined>(undefined)
   const [environmentId, setEnvironmentId] = useState<string | undefined>(undefined)
   const [panel, setPanel] = useState<PanelConversation>(EMPTY_PANEL)
+  const [replays, setReplays] = useState<BotReplay[]>([])
   /** The bot the API named in the last send, until a reload changes it. */
   const addressed = useRef<string | null>(null)
   /** A needs-you link names the session that owns the approval, not necessarily the active bot's. */
@@ -327,7 +338,17 @@ export function BotRoom({ roomId }: { roomId: string }) {
     if (line.created_at) previousDatedLine = line
   }
   const replacedLines = replacedAppLines(lines)
+  const replayByLine = useMemo(() => matchReplays(lines, replays), [lines, replays])
   const dmBot = state.bots.find((bot) => bot.id === state.room?.member_bot_ids[0])
+  // The recordings of this bot's turns; read again when a turn ends so a fresh one shows at once.
+  const dmBotId = dmBot?.id
+  const roomBusy = state.room?.busy === true
+  useEffect(() => {
+    if (dmBotId === undefined || roomBusy) return
+    let live = true
+    api.listBotReplays(dmBotId).then((list) => { if (live) setReplays(list.data) }, () => { if (live) setReplays([]) })
+    return () => { live = false }
+  }, [dmBotId, roomBusy])
   const mention = useMemo(() => (dmBot === undefined ? null : mentionTrigger(state.bots, dmBot)), [state.bots, dmBot])
   const greeting = lines.length === 0 ? dmBot?.greeting ?? undefined : undefined
   // Only a bot made from nothing needs to be told its job, and only until the user has said something.
@@ -408,6 +429,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
                       key={line.id}
                       line={line}
                       group={bubbleGroup(lines, index, dividerBefore)}
+                      botName={dmBot?.name}
+                      replay={replayByLine.has(line.id) && dmBot !== undefined ? { botId: dmBot.id, botName: dmBot.name, replay: replayByLine.get(line.id)! } : undefined}
                     />,
                   )
                   return entries

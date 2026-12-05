@@ -51,6 +51,9 @@ import { CardGrid, EntityCard, Fact } from "@/ui/cards/EntityCard";
 import { DeleteScheduleDialog } from "@/ui/scheduled/ScheduleDialogs";
 import { SESSIONS_CHANGED } from "@/ui/shell/session-actions";
 import { useCachedState } from "@/ui/page-cache";
+import { usePageScope } from "@/ui/shared/page-scope";
+import { SourcePicker } from "@/ui/shared/SourcePicker";
+import { useInBotMode, useSectionHref } from "@/ui/shell/section-href";
 import { Entrance } from '@/ui/shared/Entrance'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
@@ -121,6 +124,10 @@ function TemplateGrid({
 
 export function ScheduledPage() {
   const router = useRouter();
+  const scope = usePageScope();
+  const inBots = useInBotMode();
+  const href = useSectionHref();
+  const [from, setFrom] = useState("");
   const [view, setView] = useState<View>("yours");
   const [schedules, setSchedules] = useCachedState<AgentSchedule[]>("scheduled");
   const [error, setError] = useState<string | null>(null);
@@ -209,11 +216,18 @@ export function ScheduledPage() {
     setSchedules((rows) => (rows ? rows.filter((row) => row.id !== id) : rows));
 
   const needle = query.trim().toLowerCase();
-  const rows = (schedules ?? []).filter((task) =>
+  // In Bot mode a task counts when a bot owns its chat; the From picker narrows it to one bot.
+  const mine = (schedules ?? []).filter((task) => {
+    if (scope === null) return true;
+    const source = scope.sourceOf(task.session_id);
+    return source !== undefined && (from === "" || source === from);
+  });
+  const anyMine = scope === null ? (schedules?.length ?? 0) > 0 : (schedules ?? []).some((task) => scope.sourceOf(task.session_id) !== undefined);
+  const rows = mine.filter((task) =>
     needle === "" ? true : task.title.toLowerCase().includes(needle),
   );
 
-  const newTask = (
+  const newTask = inBots ? null : (
     <DropdownMenu
       button={{ label: "New task", variant: "primary", size: "sm" }}
       items={[
@@ -223,7 +237,7 @@ export function ScheduledPage() {
         },
         {
           label: "Set up manually",
-          onClick: () => router.push("/scheduled/new"),
+          onClick: () => router.push(href("/scheduled/new")),
         },
       ]}
       alignment="end"
@@ -231,7 +245,7 @@ export function ScheduledPage() {
   );
 
   const pickTemplate = (template: ScheduleTemplate) =>
-    router.push(`/scheduled/new?template=${template.id}`);
+    router.push(`${href("/scheduled/new")}?template=${template.id}`);
 
   const content =
     schedules === null && error === null ? (
@@ -240,7 +254,7 @@ export function ScheduledPage() {
         <Skeleton height={44} index={1} />
         <Skeleton height={44} index={2} />
       </VStack>
-    ) : schedules && schedules.length > 0 ? (
+    ) : anyMine ? (
       <VStack gap={3}>
         <VStack maxWidth={360}>
           <TextInput
@@ -255,14 +269,15 @@ export function ScheduledPage() {
             hasClear
           />
         </VStack>
+        <SourcePicker value={from} onChange={setFrom} allLabel="all bots" />
         {rows.length === 0 ? (
-          <Text type="supporting">No tasks match “{query.trim()}”.</Text>
+          <Text type="supporting">{needle === "" ? "No routines from this bot yet." : <>No tasks match “{query.trim()}”.</>}</Text>
         ) : (
           <CardGrid label="Scheduled tasks" layout="rows">
             {rows.map((task) => (
               <EntityCard
                 key={task.id}
-                href={`/scheduled/${task.id}`}
+                href={href(`/scheduled/${task.id}`)}
                 title={task.title}
                 dimmed={task.status !== "active"}
                 trailing={
@@ -287,7 +302,7 @@ export function ScheduledPage() {
                         { label: "Run now", onClick: () => void runNow(task) },
                         {
                           label: "Edit",
-                          onClick: () => router.push(`/scheduled/${task.id}/edit`),
+                          onClick: () => router.push(href(`/scheduled/${task.id}/edit`)),
                         },
                         { type: "divider" },
                         {
@@ -331,17 +346,19 @@ export function ScheduledPage() {
         <VStack gap={4} width="100%" hAlign="center">
           <EmptyState
             icon={<Icon icon={ClockIcon} size="lg" color="secondary" />}
-            title="No scheduled tasks yet."
-            description="Set one up yourself, or start from a template below."
+            title={inBots ? "No routines yet." : "No scheduled tasks yet."}
+            description={inBots ? "Ask a bot in its chat to do something on a schedule, like every morning, and it shows up here." : "Set one up yourself, or start from a template below."}
             actions={
-              <Button
-                label="Set up manually"
-                onClick={() => router.push("/scheduled/new")}
-              />
+              inBots ? undefined : (
+                <Button
+                  label="Set up manually"
+                  onClick={() => router.push("/scheduled/new")}
+                />
+              )
             }
           />
-          <Divider label="Templates" />
-          <TemplateGrid onPick={pickTemplate} />
+          {!inBots && <Divider label="Templates" />}
+          {!inBots && <TemplateGrid onPick={pickTemplate} />}
         </VStack>
       </Center>
     );
@@ -357,11 +374,11 @@ export function ScheduledPage() {
     >
       <VStack gap={4}>
         <PageTitle>
-          Scheduled tasks
+          {inBots ? "Routines" : "Scheduled tasks"}
         </PageTitle>
         <HStack gap={3} vAlign="center">
           <StackItem size="fill">
-            <HStack
+            {!inBots && <HStack
               gap={1}
               vAlign="center"
               role="group"
@@ -379,7 +396,7 @@ export function ScheduledPage() {
                 isPressed={view === "templates"}
                 onPressedChange={() => setView("templates")}
               />
-            </HStack>
+            </HStack>}
           </StackItem>
           {newTask}
         </HStack>
@@ -405,7 +422,7 @@ export function ScheduledPage() {
           </VStack>
         )}
         <Entrance key={view}>
-          {view === "templates" ? (
+          {view === "templates" && !inBots ? (
             <TemplateGrid onPick={pickTemplate} />
           ) : (
             content

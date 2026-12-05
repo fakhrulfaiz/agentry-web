@@ -10,6 +10,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { useSectionHref } from '@/ui/shell/section-href'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { describeTiming } from '@/schedule/describe'
 import { goToLogin } from '@/chat/use-conversation'
@@ -29,6 +30,7 @@ function sentenceOf(values: ScheduleFormValues): string | null {
 
 export function NewSchedule({ templateId }: { templateId?: string }) {
   const router = useRouter()
+  const href = useSectionHref()
   const [values, setValues] = useState<ScheduleFormValues>(() => {
     const template = TEMPLATES.find((one) => one.id === templateId)
     return template
@@ -53,8 +55,9 @@ export function NewSchedule({ templateId }: { templateId?: string }) {
         title: values.title.trim(),
         prompt: values.prompt,
         timing: formToTiming(values),
+        ...(values.notifyOnFinish ? { notify_on_finish: true } : {}),
       })
-      router.push(`/scheduled/${encodeURIComponent(created.id)}`)
+      router.push(href(`/scheduled/${encodeURIComponent(created.id)}`))
     } catch (err) {
       if (err instanceof ApiError && isSignedOut(err)) {
         goToLogin()
@@ -81,7 +84,7 @@ export function NewSchedule({ templateId }: { templateId?: string }) {
         />
         {sentence !== null && <Text type="supporting" color="secondary" role="status">{`Runs: ${sentence}`}</Text>}
         <HStack gap={2} justify="end">
-          <Button label="Cancel" onClick={() => router.push('/scheduled')} />
+          <Button label="Cancel" onClick={() => router.push(href('/scheduled'))} />
           <Button label="Create" variant="primary" isDisabled={saving} onClick={() => void create()} />
         </HStack>
       </VStack>

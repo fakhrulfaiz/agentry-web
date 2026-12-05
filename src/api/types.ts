@@ -750,6 +750,8 @@ export interface AgentSchedule {
   session_id: string
   running: boolean
   last_run: AgentScheduleRun | null
+  /** Message the owner (in a paired channel) when a run finishes. */
+  notify_on_finish?: boolean
 }
 
 /** Delivery history page (`GET …/schedules/{id}/runs`). */
@@ -770,6 +772,7 @@ export interface CreateScheduleParams {
   agent?: { model?: string; reasoning?: { effort?: ReasoningEffort }; instructions?: string }
   /** `EnvironmentConfig`; ignored by the server when `session_id` is set. No UI sets it. */
   environment?: OAIEnvironmentConfig
+  notify_on_finish?: boolean
 }
 
 /** Body for `POST /v1/agents/schedules/{id}`; optional `revision` (the record's `updated_at`) guards against concurrent edits (409). */
@@ -778,6 +781,7 @@ export interface UpdateScheduleParams {
   prompt?: string
   timing?: ScheduleTiming
   revision?: string
+  notify_on_finish?: boolean
 }
 
 // ---------- Bots and rooms (personal v1) ----------
@@ -818,6 +822,8 @@ export interface BotProfile {
   environment_id?: string | null
   /** Its computer (older APIs omit it; then `environment_id` says it all). */
   computer?: BotComputerSetting
+  /** Record the bot's screen while it works (default on for bots with a computer). */
+  record_screen?: boolean
   created_at: number
   updated_at: number
 }
@@ -880,6 +886,7 @@ export interface UpdateBotParams {
   contact_scope?: string[] | null
   environment_id?: string | null
   computer?: { kind: BotComputerKind; environment_id?: string | null }
+  record_screen?: boolean
 }
 
 export interface BotList {
@@ -1620,4 +1627,104 @@ export interface Problem {
   bot_id: string | null
   task_id: string | null
   actions: ProblemAction[]
+}
+
+
+// ---------- Notifications, Published sites, Replays ----------
+
+export type NotificationKind = 'needs_you' | 'problems' | 'schedule_done' | 'usage'
+
+export interface NotificationDestination {
+  binding_id: string
+  provider: string
+  label: string
+  enabled: boolean
+}
+
+export interface QuietHours {
+  /** `HH:MM`. */
+  start: string
+  end: string
+  /** IANA time zone. */
+  tz: string
+}
+
+/** `GET/PUT /v1/agents/notifications`. */
+export interface NotificationSettings {
+  kinds: Record<NotificationKind, boolean>
+  quiet_hours: QuietHours | null
+  destinations: NotificationDestination[]
+}
+
+/** Body for `PUT /v1/agents/notifications`; every part is optional. */
+export interface NotificationSettingsPatch {
+  kinds?: Partial<Record<NotificationKind, boolean>>
+  quiet_hours?: QuietHours | null
+  destinations?: Array<{ binding_id: string; enabled: boolean }>
+}
+
+export type PublishDestination = 'netlify' | 'agentry'
+
+/** One site an agent or bot published. Times are unix seconds. */
+export interface PublishedSite {
+  id: string
+  name: string
+  destination: PublishDestination
+  url: string
+  files: number
+  size_bytes: number
+  created_at: number
+  updated_at: number
+  session_id: string | null
+  agent_id: string | null
+  bot_id: string | null
+}
+
+export interface PublishedSiteList {
+  object: 'list'
+  data: PublishedSite[]
+}
+
+/** The output of the `publish_site` chat tool. */
+export interface PublishSiteResult {
+  id: string
+  name: string
+  url: string
+  destination: PublishDestination
+  files: number
+  size_bytes: number
+  skipped: string[]
+  republished: boolean
+}
+
+/** One recorded bot turn on its computer. Times are unix seconds. */
+export interface BotReplay {
+  id: string
+  session_id: string
+  turn_id: string
+  started_at: number
+  duration_seconds: number
+  size_bytes: number
+  title: string
+  steps_count: number
+}
+
+export interface BotReplayList {
+  object: 'list'
+  data: BotReplay[]
+}
+
+export type ReplayStepKind = 'click' | 'type' | 'key' | 'scroll' | 'open' | 'secret' | 'control'
+
+/** One thing the bot did, `t` seconds into the video. */
+export interface ReplayStep {
+  t: number
+  kind: ReplayStepKind
+  text: string
+  x?: number
+  y?: number
+}
+
+export interface ReplayStepList {
+  data: ReplayStep[]
 }

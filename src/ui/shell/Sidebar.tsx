@@ -24,7 +24,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, ChartBarIcon, EllipsisHorizontalCircleIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, ChartBarIcon, EllipsisHorizontalCircleIcon, GlobeAltIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import { settingsHref } from '@/ui/settings/settings-index'
@@ -571,14 +571,30 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   )
 
   // Pages you open now and then: under More, which opens in place (and starts open on one of its pages).
-  const inMore = ['/artifacts', '/plugins', '/sandboxes'].some((path) => pathname.startsWith(path))
+  const inMore = ['/artifacts', '/plugins', '/sandboxes', '/published'].some((path) => pathname.startsWith(path))
+  const usageLink = (
+    <SideNavItem label="Usage" size="sm" icon={ChartBarIcon} href={settingsHref(pathname ?? '/', '', 'usage')} onClick={(e) => { e.preventDefault(); router.replace(settingsHref(pathname ?? '/', window.location.search.slice(1), 'usage'), { scroll: false }) }} />
+  )
   const moreGroup = (
     <SideNavItem label="More" size="sm" icon={EllipsisHorizontalCircleIcon} collapsible={{ defaultIsCollapsed: !inMore }}>
       <SideNavItem label="Artifacts" size="sm" icon={RectangleStackIcon} href="/artifacts" isSelected={pathname.startsWith('/artifacts')} />
       <SideNavItem label="Plugins" size="sm" icon={PuzzlePieceIcon} href="/plugins" isSelected={pathname.startsWith('/plugins')} />
       <SideNavItem label="Sandboxes" size="sm" icon={ServerStackIcon} href="/sandboxes" isSelected={pathname.startsWith('/sandboxes')} />
-      <SideNavItem label="Usage" size="sm" icon={ChartBarIcon} href={settingsHref(pathname ?? '/', '', 'usage')} onClick={(e) => { e.preventDefault(); router.replace(settingsHref(pathname ?? '/', window.location.search.slice(1), 'usage'), { scroll: false }) }} />
+      <SideNavItem label="Published" size="sm" icon={GlobeAltIcon} href="/published" isSelected={pathname.startsWith('/published')} />
+      {usageLink}
     </SideNavItem>
+  )
+
+  // Bot mode's tools, in the bots' words, compact under Overview: each opens the same page inside Bot mode.
+  const botTools = (
+    <VStack gap={0.5}>
+      <SideNavItem label="Routines" size="sm" icon={ClockIcon} href="/bots/scheduled" isSelected={pathname.startsWith('/bots/scheduled')} />
+      <SideNavItem label="Files" size="sm" icon={RectangleStackIcon} href="/bots/files" isSelected={pathname.startsWith('/bots/files')} />
+      <SideNavItem label="Apps" size="sm" icon={PuzzlePieceIcon} href="/bots/apps" isSelected={pathname.startsWith('/bots/apps')} />
+      <SideNavItem label="Computers" size="sm" icon={ServerStackIcon} href="/bots/computers" isSelected={pathname.startsWith('/bots/computers')} />
+      <SideNavItem label="Published" size="sm" icon={GlobeAltIcon} href="/bots/published" isSelected={pathname.startsWith('/bots/published')} />
+      {usageLink}
+    </VStack>
   )
 
   return (
@@ -614,7 +630,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           )
         }
         topContent={
-          isBots ? <VStack gap={2}>{overviewLink}{moreGroup}</VStack> : (
+          isBots ? <VStack gap={2}>{overviewLink}{botTools}</VStack> : (
             <VStack gap={2}>
               <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
               {overviewLink}

@@ -18,13 +18,14 @@ import { StackItem } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Popover } from '@astryxdesign/core/Popover'
 import { Selector } from '@astryxdesign/core/Selector'
+import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { NARROW_QUERY } from '@/ui/shell/SidePanel'
-import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, IdentificationIcon, LightBulbIcon, ServerStackIcon, SparklesIcon, TrashIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, FilmIcon, IdentificationIcon, LightBulbIcon, ServerStackIcon, SparklesIcon, TrashIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
@@ -37,6 +38,7 @@ import { AppsSection } from '@/ui/agents/AppsSection'
 import { SkillsSection } from '@/ui/agents/SkillsSection'
 import { ToolsPicker } from '@/ui/agents/ToolsPicker'
 import { BotRoutines } from '@/ui/bots/BotRoutines'
+import { BotReplays } from '@/ui/bots/BotReplays'
 import { BotAvatar, botMascotOf } from '@/ui/bots/BotAvatar'
 import { BotMascotPicker } from '@/ui/bots/BotMascotPicker'
 import { canChatIn } from '@/ui/sandboxes/format'
@@ -47,7 +49,7 @@ import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 const handleKey = (value: string) => value.trim().replace(/^@/, '').toLowerCase()
 
 /** The handles the bot may address, or null for the owner-wide roster. */
-type Section = 'profile' | 'behaviour' | 'where' | 'routines' | 'memory' | 'tools' | 'apps' | 'skills'
+type Section = 'profile' | 'behaviour' | 'where' | 'routines' | 'memory' | 'tools' | 'apps' | 'skills' | 'replays'
 type BotAgentSettings = {
   allTools: boolean
   tools: string[]
@@ -60,7 +62,7 @@ type BotAgentSettings = {
 /** What every bot does, whatever is stored: learn, remember, and ask before using it. */
 const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 
-const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills' }
+const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', replays: 'Replays' }
 
 export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   bot: Bot
@@ -88,6 +90,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const [avatar, setAvatar] = useState(() => botMascotOf(bot))
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [recordScreen, setRecordScreen] = useState(() => bot.record_screen !== false)
   const [computerKind, setComputerKind] = useState<BotComputerKind>(() => computerOf(bot).kind)
   const [environmentId, setEnvironmentId] = useState(computerOf(bot).environment_id ?? '')
   const [computerRow, setComputerRow] = useState<BotComputer | undefined>(undefined)
@@ -172,6 +175,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     setAvatar(botMascotOf(bot))
     setAvatarOpen(false)
     setComputerKind(computerOf(bot).kind)
+    setRecordScreen(bot.record_screen !== false)
     setEnvironmentId(computerOf(bot).environment_id ?? '')
     setError(null)
     setSection(next)
@@ -227,6 +231,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         // selector must never write an "available" over it.
         ...(presenceTouched ? { presence } : {}),
         ...computerPatch(),
+        ...(recordScreen !== (bot.record_screen !== false) ? { record_screen: recordScreen } : {}),
         color: avatar.color,
         mascot_body: avatar.body,
         mascot_face: avatar.face,
@@ -290,6 +295,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     { section: 'tools', icon: WrenchScrewdriverIcon },
     { section: 'apps', icon: SparklesIcon },
     { section: 'skills', icon: LightBulbIcon },
+    { section: 'replays', icon: FilmIcon },
     { section: 'where', icon: ServerStackIcon, value: COMPUTER_CHOICES.find((choice) => choice.kind === computerOf(bot).kind)?.title },
     { section: 'behaviour', icon: ChatBubbleLeftEllipsisIcon, value: bot.presence === 'paused' ? 'Paused' : undefined },
   ]
@@ -475,11 +481,21 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                 row={computerRow}
               />
             )}
+            {section === 'where' && computerKind !== 'server' && (
+              <SettingList label="Screen recording">
+                <SettingRow
+                  title="Record its screen while it works"
+                  description="Each turn that uses the screen is saved as a replay you can watch. Your own typing is never recorded."
+                  control={<Switch label="Record its screen while it works" isLabelHidden value={recordScreen} onChange={setRecordScreen} />}
+                />
+              </SettingList>
+            )}
             {editable && <Button label="Save" variant="primary" isLoading={saving} isDisabled={saving} onClick={() => save()} />}
           </VStack>
         </form>
       )}
       {section === 'routines' && <BotRoutines botId={bot.id} />}
+      {section === 'replays' && <BotReplays bot={bot} />}
       {(section === 'tools' || section === 'apps' || section === 'skills') && (
         <VStack gap={3}>
           {error !== null && <Banner status="error" title={error} />}

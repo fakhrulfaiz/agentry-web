@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -35,6 +35,7 @@ const TURN = { id: 'turn' } as const
 const JOB = { id: 'job' } as const
 const BOT = { id: 'bot' } as const
 const ROOM = { id: 'room' } as const
+const REPLAY = { id: 'replay' } as const
 /** A file's position in a turn's changes. */
 const INDEX = { id: 'index' } as const
 const INDEX_SEGMENT = /^[0-9]{1,5}$/
@@ -154,6 +155,12 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'restore'] },
   { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'learn'] },
   { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'move-to-library'] },
+  // Notifier: what to message the owner about, where, and a test message.
+  { methods: ['GET', 'PUT'], segments: ['agents', 'notifications'] },
+  { methods: ['POST'], segments: ['agents', 'notifications', 'test'] },
+  // Sites agents and bots published.
+  { methods: ['GET'], segments: ['agents', 'published'] },
+  { methods: ['DELETE'], segments: ['agents', 'published', { id: 'published' }] },
   // Usage (ledger report, prices, limits) and Problems (list, dismiss, retry).
   { methods: ['GET'], segments: ['agents', 'usage'] },
   { methods: ['GET', 'PUT'], segments: ['agents', 'usage', 'prices'] },
@@ -207,6 +214,11 @@ const RULES: readonly Rule[] = [
   // Bots (separate agent rows) and rooms. Paths are relative to `/v1`, as every rule above.
   // `update` is a POST on the gateway, not a PUT on the bot resource.
   { methods: ['GET'], segments: ['agents', 'bots', 'computers'] },
+  // Replays of a bot's turns on its computer; the video has its own route (Range), the allow-list covers the rest.
+  { methods: ['GET'], segments: ['agents', 'bots', BOT, 'replays'] },
+  { methods: ['GET', 'DELETE'], segments: ['agents', 'bots', BOT, 'replays', REPLAY] },
+  { methods: ['GET'], segments: ['agents', 'bots', BOT, 'replays', REPLAY, 'steps'] },
+  { methods: ['GET'], segments: ['agents', 'bots', BOT, 'replays', REPLAY, 'video'] },
   { methods: ['GET', 'POST'], segments: ['bots'] },
   { methods: ['GET', 'DELETE'], segments: ['bots', BOT] },
   { methods: ['POST'], segments: ['bots', BOT, 'update'] },

@@ -1,0 +1,51 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import '../helpers/dom'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PublishedSite, PublishSiteResult } from '@/api/types'
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/published', useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
+const apiMock = vi.hoisted(() => ({ listPublished: vi.fn(), listAgents: vi.fn(), listBots: vi.fn(), unpublish: vi.fn() }))
+vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/client')>()), api: apiMock }))
+vi.mock('@/chat/use-conversation', () => ({ goToLogin: vi.fn() }))
+
+const { PublishedPage } = await import('@/ui/published/PublishedPage')
+const { PublishCard } = await import('@/ui/chat/PublishCard')
+
+const site: PublishedSite = { id: 'site_1', name: 'loan-calculator', destination: 'netlify', url: 'https://loan-1234.netlify.app', files: 14, size_bytes: 380_000, created_at: 1_760_000_000, updated_at: 1_760_000_100, session_id: 's1', agent_id: 'agent_1', bot_id: null }
+
+beforeEach(() => {
+  for (const fn of Object.values(apiMock)) fn.mockReset()
+  apiMock.listPublished.mockResolvedValue({ object: 'list', data: [site] })
+  apiMock.listAgents.mockResolvedValue({ data: [{ id: 'agent_1', name: 'Builder' }] })
+  apiMock.listBots.mockResolvedValue({ data: [] })
+  apiMock.unpublish.mockResolvedValue(undefined)
+})
+afterEach(() => cleanup())
+
+describe('Published page', () => {
+  it('lists the sites and unpublishes one after confirming', async () => {
+    const user = userEvent.setup()
+    render(<PublishedPage />)
+    expect(await screen.findByText('loan-calculator')).toBeInTheDocument()
+    expect(screen.getByText('Builder')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Unpublish' }))
+    const buttons = await screen.findAllByRole('button', { name: 'Unpublish' })
+    await user.click(buttons[buttons.length - 1]!)
+    await waitFor(() => expect(apiMock.unpublish).toHaveBeenCalledWith('site_1'))
+    await waitFor(() => expect(screen.queryByText('loan-calculator')).not.toBeInTheDocument())
+  })
+})
+
+describe('publish card', () => {
+  it('shows the address, Updated, and the skipped files', () => {
+    const result: PublishSiteResult = { id: 'site_1', name: 'loan-calculator', url: site.url, destination: 'netlify', files: 14, size_bytes: 380_000, skipped: ['.env'], republished: true }
+    render(<PublishCard site={result} />)
+    expect(screen.getAllByText('https://loan-1234.netlify.app').length).toBeGreaterThan(0)
+    expect(screen.getByText(/Updated/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://loan-1234.netlify.app')
+    expect(screen.getByText('1 file was left out')).toBeInTheDocument()
+  })
+})

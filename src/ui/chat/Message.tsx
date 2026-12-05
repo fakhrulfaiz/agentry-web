@@ -17,7 +17,9 @@ import type { ReactNode } from 'react'
 import type { MessageView } from '@/chat/reducer'
 import type { ActionAnswer } from '@/chat/use-conversation'
 import { isMiniApp, buildingTitle, miniAppOf } from '@/chat/mini-app'
+import { isPublishSite, publishResultOf } from '@/chat/publish-site'
 import { AppBuilding, AppCard } from './AppCard'
+import { PublishCard } from './PublishCard'
 import { ApprovalCard } from './ApprovalCard'
 import { CommandResult } from './CommandResult'
 import { appLabel } from './ConnectCard'
@@ -152,6 +154,10 @@ export function Message({
         if (view.status === 'running' && typeof view.args === 'string') {
           return <AssistantRow anchor={anchor} highlighted={highlighted}><AppBuilding title={buildingTitle(view)} /></AssistantRow>
         }
+      }
+      if (isPublishSite(view)) {
+        const site = publishResultOf(view)
+        if (site !== null) return <AssistantRow anchor={anchor} highlighted={highlighted}><PublishCard site={site} /></AssistantRow>
       }
       return (
         <AssistantRow anchor={anchor} highlighted={highlighted}>

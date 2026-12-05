@@ -18,6 +18,7 @@ import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 import type { SandboxEnvironment, SandboxPlace, SandboxTemplate } from '@/api/types'
 import { CardGrid, EntityCard } from '@/ui/cards/EntityCard'
+import { useInBotMode, useSectionHref } from '@/ui/shell/section-href'
 import { canChatIn } from './format'
 import { cardName, imageShort, statusLine, templateFacts, unavailablePlace } from './overview'
 
@@ -34,6 +35,8 @@ export interface EnvironmentCardProps {
 
 export function EnvironmentCard({ env, template, places, chats, busy, onRename, onDelete, onLifecycle }: EnvironmentCardProps) {
   const router = useRouter()
+  const href = useSectionHref()
+  const inBots = useInBotMode()
   const name = cardName(env)
   const line = statusLine(env, places)
   const state = env.sandbox?.state
@@ -45,7 +48,7 @@ export function EnvironmentCard({ env, template, places, chats, busy, onRename, 
   const gpus = env.sandbox?.gpus ?? template?.gpus
   const gpuText = gpus === 'all' ? 'All GPUs' : typeof gpus === 'number' && gpus > 0 ? `${gpus} ${gpus === 1 ? 'GPU' : 'GPUs'}` : null
   const origin = env.template_id ? (template?.name || 'Deleted template') : 'Custom'
-  const open = `/sandboxes/${env.id}`
+  const open = href(`/sandboxes/${env.id}`)
   const menu = [
     { label: 'Open', onClick: () => router.push(open) },
     { label: 'Rename', onClick: onRename },
@@ -60,7 +63,7 @@ export function EnvironmentCard({ env, template, places, chats, busy, onRename, 
       trailing={
         // Quiet icon actions with tooltips instead of a row of text buttons.
         <HStack gap={1} vAlign="center">
-          {canChatIn(env) && !down && <IconButton label="New chat here" tooltip="New chat here" size="sm" variant="ghost" icon={<Icon icon={ChatBubbleLeftEllipsisIcon} />} onClick={() => router.push(`/?environment=${encodeURIComponent(env.id)}`)} />}
+          {canChatIn(env) && !down && !inBots && <IconButton label="New chat here" tooltip="New chat here" size="sm" variant="ghost" icon={<Icon icon={ChatBubbleLeftEllipsisIcon} />} onClick={() => router.push(`/?environment=${encodeURIComponent(env.id)}`)} />}
           {stopped && <IconButton label="Start" tooltip="Start" size="sm" variant="ghost" icon={<Icon icon={PlayIcon} />} isLoading={busy} onClick={() => onLifecycle('start')} />}
           {live && <IconButton label="Stop" tooltip="Stop" size="sm" variant="ghost" icon={<Icon icon={StopIcon} />} isLoading={busy} onClick={() => onLifecycle('stop')} />}
           <MoreMenu label={`More options for ${name}`} size="sm" alignment="end" isDisabled={busy} items={menu} />

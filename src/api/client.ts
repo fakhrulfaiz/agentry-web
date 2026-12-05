@@ -86,6 +86,11 @@ import type {
   Bot,
   BotList,
   BotComputerList,
+  BotReplayList,
+  ReplayStepList,
+  NotificationSettings,
+  NotificationSettingsPatch,
+  PublishedSiteList,
   CreateBotParams,
   UpdateBotParams,
   Room,
@@ -1025,6 +1030,45 @@ export const api = {
 
   listRooms(): Promise<RoomList> {
     return request('GET', `${AGENTRY}/rooms`)
+  },
+
+  // Notifier, Publish and Replay.
+  getNotifications(): Promise<NotificationSettings> {
+    return request('GET', `${AGENTRY}/agents/notifications`)
+  },
+
+  saveNotifications(patch: NotificationSettingsPatch): Promise<NotificationSettings> {
+    return request('PUT', `${AGENTRY}/agents/notifications`, patch)
+  },
+
+  /** Sends a test message to every enabled destination; `sent` is how many got it. */
+  sendTestNotification(): Promise<{ sent: number }> {
+    return request('POST', `${AGENTRY}/agents/notifications/test`)
+  },
+
+  listPublished(): Promise<PublishedSiteList> {
+    return request('GET', `${AGENTRY}/agents/published`)
+  },
+
+  async unpublish(id: string): Promise<void> {
+    await request('DELETE', `${AGENTRY}/agents/published/${seg(id)}`)
+  },
+
+  listBotReplays(botId: string): Promise<BotReplayList> {
+    return request('GET', `${AGENTRY}/agents/bots/${seg(botId)}/replays`)
+  },
+
+  getReplaySteps(botId: string, replayId: string): Promise<ReplayStepList> {
+    return request('GET', `${AGENTRY}/agents/bots/${seg(botId)}/replays/${seg(replayId)}/steps`)
+  },
+
+  async deleteReplay(botId: string, replayId: string): Promise<void> {
+    await request('DELETE', `${AGENTRY}/agents/bots/${seg(botId)}/replays/${seg(replayId)}`)
+  },
+
+  /** The mp4 for a `<video>`; the BFF route passes Range through so seeking works. */
+  replayVideoUrl(botId: string, replayId: string): string {
+    return `${AGENTRY}/agents/bots/${seg(botId)}/replays/${seg(replayId)}/video`
   },
 
   listBotDepartments(): Promise<BotDepartmentList> {

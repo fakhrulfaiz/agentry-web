@@ -36,6 +36,9 @@ import {
   type ComponentType,
   type SVGProps,
 } from "react";
+import { usePageScope, useChatHref } from "@/ui/shared/page-scope";
+import { SourcePicker } from "@/ui/shared/SourcePicker";
+import { useInBotMode } from "@/ui/shell/section-href";
 import { api, ApiError, isSignedOut } from "@/api/client";
 import type { Artifact } from "@/api/types";
 import { deliverableEntries, toArtifact } from "@/artifacts/artifact";
@@ -215,7 +218,11 @@ function ArtifactCard({
 
 export function ArtifactsPage() {
   const router = useRouter();
-  const [items, setItems] = useCachedState<Artifact[]>("artifacts");
+  const scope = usePageScope();
+  const inBots = useInBotMode();
+  const chatHref = useChatHref();
+  const [from, setFrom] = useState("");
+  const [items, setItems] = useCachedState<Artifact[]>(inBots ? "artifacts.bots" : "artifacts");
   const [hasMore, setHasMore] = useState(false);
   const [cursor, setCursor] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
@@ -224,10 +231,13 @@ export function ArtifactsPage() {
 
   const load = useCallback(async (after?: string) => {
     try {
-      const page = await api.listSessions({
-        limit: SESSIONS_PAGE,
-        ...(after ? { after } : {}),
-      });
+      // In Bot mode the scope already holds the bots' recent chats (a bot chat is not in the plain list).
+      const page = scope
+        ? { data: scope.sessions(from), has_more: false }
+        : await api.listSessions({
+            limit: SESSIONS_PAGE,
+            ...(after ? { after } : {}),
+          });
       // The backend keeps artifacts per session, so the page walks the recent
       // sessions; one without a workspace (404) simply contributes nothing.
       // At most DELIVERABLE_CONCURRENCY requests at once, cancelled when the page
@@ -270,7 +280,7 @@ export function ArtifactsPage() {
         err instanceof ApiError ? err.message : "Could not load artifacts.",
       );
     }
-  }, []);
+  }, [scope, from]);
 
   useEffect(() => {
     abortRef.current = new AbortController();
@@ -305,7 +315,9 @@ export function ArtifactsPage() {
               artifact={artifact}
               onOpen={() =>
                 router.push(
-                  `/c/${encodeURIComponent(artifact.session_id)}?file=${encodeURIComponent(artifact.path)}`,
+                  scope
+                    ? chatHref(artifact.session_id)
+                    : `/c/${encodeURIComponent(artifact.session_id)}?file=${encodeURIComponent(artifact.path)}`,
                 )
               }
             />
@@ -316,7 +328,7 @@ export function ArtifactsPage() {
       <EmptyState
         icon={<Icon icon={RectangleStackIcon} size="lg" color="secondary" />}
         title="No artifacts yet."
-        description="Files the agent creates in your chats appear here."
+        description={inBots ? "Files your bots make in their chats appear here." : "Files the agent creates in your chats appear here."}
       />
     ) : null;
 
@@ -332,7 +344,7 @@ export function ArtifactsPage() {
     >
       <VStack gap={4}>
         <PageTitle>
-          Artifacts
+          {inBots ? "Files" : "Artifacts"}
         </PageTitle>
         <HStack
           gap={1}
@@ -347,7 +359,8 @@ export function ArtifactsPage() {
             onPressedChange={() => {}}
           />
         </HStack>
-        <VStack gap={3}>
+        <SourcePicker value={from} onChange={setFrom} allLabel="all bots" />
+        {!inBots && <VStack gap={3}>
           <Heading level={2} type="display-3">
             Make something new
           </Heading>
@@ -360,7 +373,7 @@ export function ArtifactsPage() {
               />
             ))}
           </div>
-        </VStack>
+        </VStack>}
         {error !== null && (
           <Banner
             status="error"

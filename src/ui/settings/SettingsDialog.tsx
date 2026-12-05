@@ -14,6 +14,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import type { ShellIdentity } from '@/ui/shell/UserMenu'
 import type { ThemeMode } from '@/ui/theme/theme-cookie'
 import { ChannelsPage } from './ChannelsPage'
+import { NotificationsPage } from './NotificationsPage'
 import { SettingsForm } from './SettingsForm'
 import { SettingsSidebar } from './SettingsSidebar'
 import { SETTINGS_PARAM, settingsHref, settingsPageId, type SettingsPageId } from './settings-index'
@@ -88,6 +89,7 @@ export function SettingsDialog({ identity, theme, model, canConfigureChannels }:
             {page === 'general' && <SettingsForm identity={identity} theme={theme} model={model} />}
             {page === 'vault' && <VaultPage />}
             {page === 'usage' && <UsageSettingsPage />}
+            {page === 'notifications' && <NotificationsPage onOpenChannels={() => go('channels')} />}
             {page === 'channels' && <ChannelsPage isAdmin={canConfigureChannels} />}
           </section>
         </div>

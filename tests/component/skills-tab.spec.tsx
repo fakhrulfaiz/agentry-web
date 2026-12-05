@@ -24,7 +24,7 @@ const apiMock = vi.hoisted(() => ({
 }))
 vi.mock('@/api/client', async (orig) => ({ ...(await orig<object>()), api: apiMock }))
 const nav = vi.hoisted(() => ({ replace: vi.fn(), query: '' }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: nav.replace, push: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams(nav.query) }))
+vi.mock('next/navigation', () => ({ usePathname: () => '/plugins', useRouter: () => ({ replace: nav.replace, push: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams(nav.query) }))
 
 const { SkillsTab } = await import('@/ui/plugins/SkillsTab')
 

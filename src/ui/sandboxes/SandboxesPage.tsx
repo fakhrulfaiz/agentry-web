@@ -55,6 +55,8 @@ import { levelShort, snapshotSource } from './snapshots'
 import { ago } from './overview'
 import { useCachedState } from '@/ui/page-cache'
 import { Entrance } from '@/ui/shared/Entrance'
+import { usePageScope } from '@/ui/shared/page-scope'
+import { useInBotMode } from '@/ui/shell/section-href'
 import { MachinesTab } from './MachinesTab'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
@@ -201,6 +203,8 @@ function ProviderCard({ provider: p, runtimes }: { provider: SandboxProvider; ru
 
 export function SandboxesPage() {
   const [view, setView] = useState<View>('environments')
+  const scope = usePageScope()
+  const inBots = useInBotMode()
   const [environments, setEnvironments] = useCachedState<SandboxEnvironment[]>('sandboxes.environments')
   const [templates, setTemplates] = useCachedState<SandboxTemplate[]>('sandboxes.templates')
   const [providers, setProviders] = useCachedState<SandboxProvider[]>('sandboxes.providers')
@@ -301,7 +305,9 @@ export function SandboxesPage() {
   const [listFilter, setListFilter] = useState<ListFilter>('all')
   const [placeFilter, setPlaceFilter] = useState('')
   const shown = filterEnvironments(environments ?? [], { query, filter: listFilter, place: placeFilter }, places, templates ?? [])
-  const groups = groupEnvironments(shown, places)
+  // In Bot mode the bots' computers come first, in a section of their own.
+  const featured = scope === null ? [] : shown.filter((e) => scope.featuredEnvironmentIds.has(e.id))
+  const groups = groupEnvironments(scope === null ? shown : shown.filter((e) => !scope.featuredEnvironmentIds.has(e.id)), places)
   const usedPlaces = places.filter((p) => (environments ?? []).some((e) => e.sandbox?.place === p.id))
   const filtering = query.trim() !== '' || listFilter !== 'all' || placeFilter !== ''
   const clearFilters = () => { setQuery(''); setListFilter('all'); setPlaceFilter('') }
@@ -352,7 +358,7 @@ export function SandboxesPage() {
     <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
       <VStack gap={4}>
         <VStack gap={1}>
-          <PageTitle>Sandboxes</PageTitle>
+          <PageTitle>{inBots ? 'Computers' : 'Sandboxes'}</PageTitle>
           <Text color="secondary">Where your agents run their commands and keep their files.</Text>
           {view === 'environments' && environments && environments.length > 0 && <Text type="supporting" color="secondary">{summarize(environments, places)}</Text>}
         </VStack>
@@ -401,7 +407,7 @@ export function SandboxesPage() {
                     <Button label="Clear" size="sm" variant="ghost" onClick={clearFilters} />
                   </HStack>
                 )}
-                {([['Running', groups.running], ['Stopped', groups.stopped], ['This server', groups.server], ['Place unavailable', groups.unavailable]] as const).map(([title, list]) =>
+                {([['Bot computers', featured], ['Running', groups.running], ['Stopped', groups.stopped], ['This server', groups.server], ['Place unavailable', groups.unavailable]] as const).map(([title, list]) =>
                   list.length === 0 ? null : (
                     <Section key={title} title={title} count={list.length}>
                       {list.map((env) => (
