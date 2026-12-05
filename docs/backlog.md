@@ -115,7 +115,7 @@ Done 2026-12-05: usage page, spending limits, Problems in the Inbox and Inbox fi
 
 Research: `docs/research/2026-12-05-openmausbot-compare.md`. Items apply to agents and bots alike. Settings layout and Vault v1 are built (plan `docs/superpowers/plans/2026-12-05-settings-and-vault.md`); still owed: a live sandbox chat check (agent runs a command with a secret; tool card and Trajectory show `[secret NAME]`). In order:
 
-3. [ ] **Vault: website logins** filled into the agent's browser (Playwright), with one-time codes. M.
+3. [x] DONE (user tested it live, confirmed 2026-12-06). **Vault: website logins** filled into the agent's browser (Playwright), with one-time codes. M.
 4. [ ] **Vault: open-source managers as optional sources**: Vaultwarden/Bitwarden first, then Infisical; values read only when used. M each.
 5. [ ] **Vault: secrets in chats that run on the server** (not only sandboxes). S–M.
 6. [ ] **Approval levels** per agent and per chat (Ask / Full access), inherited by helpers and schedules, never higher than the chat; "Always allow" on the approval card. M.
