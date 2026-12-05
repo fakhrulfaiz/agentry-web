@@ -11,7 +11,9 @@ export function SourcePicker({ value, onChange, allLabel = 'All' }: { value: str
   return (
     <Selector
       label="From"
+      isLabelHidden
       size="sm"
+      width="14rem"
       value={value}
       onChange={(next) => onChange(next ?? '')}
       options={[{ value: '', label: `From: ${allLabel}` }, ...scope.sources.map((source) => ({ value: source.id, label: source.label }))]}

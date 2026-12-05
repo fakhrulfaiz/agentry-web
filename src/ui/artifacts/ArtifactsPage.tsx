@@ -327,7 +327,7 @@ export function ArtifactsPage() {
     ) : items ? (
       <EmptyState
         icon={<Icon icon={RectangleStackIcon} size="lg" color="secondary" />}
-        title="No artifacts yet."
+        title={inBots ? "No files yet." : "No artifacts yet."}
         description={inBots ? "Files your bots make in their chats appear here." : "Files the agent creates in your chats appear here."}
       />
     ) : null;
@@ -358,10 +358,10 @@ export function ArtifactsPage() {
             isPressed
             onPressedChange={() => {}}
           />
+          <SourcePicker value={from} onChange={setFrom} allLabel="all bots" />
         </HStack>
-        <SourcePicker value={from} onChange={setFrom} allLabel="all bots" />
         {!inBots && <VStack gap={3}>
-          <Heading level={2} type="display-3">
+          <Heading level={2}>
             Make something new
           </Heading>
           <div {...stylex.props(styles.tiles)}>

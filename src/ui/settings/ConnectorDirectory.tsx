@@ -256,7 +256,7 @@ export function ConnectorDirectory({
         <VStack gap={3} as="section" aria-labelledby="connectors-connected">
           <HStack gap={3} vAlign="center">
             <StackItem size="fill">
-              <Heading level={2} type="display-3" id="connectors-connected">
+              <Heading level={2} id="connectors-connected">
                 Connected
               </Heading>
             </StackItem>
@@ -272,7 +272,7 @@ export function ConnectorDirectory({
 
       {!filtering && featuredToConnect.length > 0 && (
         <VStack gap={3} as="section" aria-labelledby="connectors-featured">
-          <Heading level={2} type="display-3" id="connectors-featured">
+          <Heading level={2} id="connectors-featured">
             Featured
           </Heading>
           <Grid
@@ -284,7 +284,7 @@ export function ConnectorDirectory({
       )}
 
       <VStack gap={3} as="section" aria-labelledby="connectors-all">
-        <Heading level={2} type="display-3" id="connectors-all">
+        <Heading level={2} id="connectors-all">
           {filtering ? "Results" : "All connectors"}
         </Heading>
         {results.length === 0 ? (

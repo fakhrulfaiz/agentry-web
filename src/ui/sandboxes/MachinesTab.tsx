@@ -87,7 +87,7 @@ function DesktopBrowsers() {
   const same = choice.length === saved.length && choice.every((b) => saved.includes(b))
   return (
     <VStack gap={2}>
-      <Heading level={2} type="display-3">Browsers desktops may use</Heading>
+      <Heading level={2}>Browsers desktops may use</Heading>
       <Text type="supporting" color="secondary">Desktops can then choose them. Each one downloads its browser from the vendor once (about a minute); the vendors’ terms apply. Chrome and Edge: Intel and AMD machines only. Chromium is always there.</Text>
       {error !== null && <Banner status="error" title={error} />}
       <AllowedBrowsersEditor value={choice} onChange={setChoice} />
@@ -123,7 +123,7 @@ function Limits() {
 
   return (
     <VStack gap={2}>
-      <Heading level={2} type="display-3">Limits</Heading>
+      <Heading level={2}>Limits</Heading>
       <Text type="supporting" color="secondary">How much people can run. Changes apply at once and win over the server settings until you reset them.</Text>
       {error !== null && <Banner status="error" title={error} />}
       <SettingList label="Sandbox limits">
@@ -188,7 +188,7 @@ export function MachinesTab({ me, places, onChanged, children }: { me: Me | null
         <HStack gap={3} vAlign="center" wrap="wrap">
           <StackItem size="fill">
             <VStack gap={0.5}>
-              <Heading level={2} type="display-3">Machines</Heading>
+              <Heading level={2}>Machines</Heading>
               <Text type="supporting" color="secondary">The computers sandboxes can run on.</Text>
             </VStack>
           </StackItem>

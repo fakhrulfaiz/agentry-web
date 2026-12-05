@@ -111,10 +111,12 @@ export function PublishedPage() {
   return (
     <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
       <VStack gap={4}>
-        <PageTitle>Published</PageTitle>
-        <Text type="supporting" color="secondary">
-          {inBots ? 'Sites your bots put online.' : 'Sites your agents and bots put online. Anyone with the address can open them.'}
-        </Text>
+        <VStack gap={1}>
+          <PageTitle>Published</PageTitle>
+          <Text type="supporting" color="secondary">
+            {inBots ? 'Sites your bots put online.' : 'Sites your agents and bots put online. Anyone with the address can open them.'}
+          </Text>
+        </VStack>
         {error !== null && <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />}
         {sites === null && error === null ? (
           <VStack gap={3}><Skeleton height={44} index={0} /><Skeleton height={44} index={1} /></VStack>

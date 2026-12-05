@@ -485,7 +485,7 @@ export function SandboxesPage() {
                 <EmptyState icon={<Icon icon={CommandLineIcon} size="lg" color="secondary" />} title="No providers registered." description="The server has no sandbox provider configured." />
               ) : (
                 <VStack gap={2}>
-                  <Heading level={2} type="display-3">What each kind gives you</Heading>
+                  <Heading level={2}>What each kind gives you</Heading>
                   <CardGrid label="Providers">
                     {providers.map((p) => <ProviderCard key={p.name} provider={p} runtimes={runtimes} />)}
                   </CardGrid>
