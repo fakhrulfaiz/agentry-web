@@ -24,9 +24,10 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, ChartBarIcon, EllipsisHorizontalCircleIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
+import { settingsHref } from '@/ui/settings/settings-index'
 import type React from 'react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
@@ -569,6 +570,17 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     <SideNavItem label="Overview" size="sm" icon={Squares2X2Icon} href="/overview" isSelected={pathname.startsWith('/overview')} />
   )
 
+  // Pages you open now and then: under More, which opens in place (and starts open on one of its pages).
+  const inMore = ['/artifacts', '/plugins', '/sandboxes'].some((path) => pathname.startsWith(path))
+  const moreGroup = (
+    <SideNavItem label="More" size="sm" icon={EllipsisHorizontalCircleIcon} collapsible={{ defaultIsCollapsed: !inMore }}>
+      <SideNavItem label="Artifacts" size="sm" icon={RectangleStackIcon} href="/artifacts" isSelected={pathname.startsWith('/artifacts')} />
+      <SideNavItem label="Plugins" size="sm" icon={PuzzlePieceIcon} href="/plugins" isSelected={pathname.startsWith('/plugins')} />
+      <SideNavItem label="Sandboxes" size="sm" icon={ServerStackIcon} href="/sandboxes" isSelected={pathname.startsWith('/sandboxes')} />
+      <SideNavItem label="Usage" size="sm" icon={ChartBarIcon} href={settingsHref(pathname ?? '/', '', 'usage')} onClick={(e) => { e.preventDefault(); router.replace(settingsHref(pathname ?? '/', window.location.search.slice(1), 'usage'), { scroll: false }) }} />
+    </SideNavItem>
+  )
+
   return (
     <>
       <SideNav
@@ -602,7 +614,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           )
         }
         topContent={
-          isBots ? <VStack gap={2}>{overviewLink}</VStack> : (
+          isBots ? <VStack gap={2}>{overviewLink}{moreGroup}</VStack> : (
             <VStack gap={2}>
               <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
               {overviewLink}
@@ -620,27 +632,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
                 href="/agents"
                 isSelected={pathname.startsWith('/agents')}
               />
-              <SideNavItem
-                label="Artifacts"
-                size="sm"
-                icon={RectangleStackIcon}
-                href="/artifacts"
-                isSelected={pathname.startsWith('/artifacts')}
-              />
-              <SideNavItem
-                label="Plugins"
-                size="sm"
-                icon={PuzzlePieceIcon}
-                href="/plugins"
-                isSelected={pathname.startsWith('/plugins')}
-              />
-              <SideNavItem
-                label="Sandboxes"
-                size="sm"
-                icon={ServerStackIcon}
-                href="/sandboxes"
-                isSelected={pathname.startsWith('/sandboxes')}
-              />
+              {moreGroup}
             </VStack>
           )
         }

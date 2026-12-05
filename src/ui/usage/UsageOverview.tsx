@@ -212,7 +212,7 @@ export function UsageOverview({ onSetPrice }: { onSetPrice?: () => void }) {
           <VStack gap={4} xstyle={styles.lead}>
             <VStack gap={1}>
               <Text type="supporting" color="secondary">{metric === 'cost' ? 'Spent' : 'Tokens used'} · {chosen.label.toLowerCase()}</Text>
-              {total === null ? <Skeleton width="9rem" height="2.75rem" /> : <Text type="display-2" hasTabularNumbers xstyle={styles.total}>{show(total, metric)}</Text>}
+              {total === null ? <Skeleton width="9rem" height="2.75rem" /> : <Text size="3xl" weight="semibold" hasTabularNumbers xstyle={styles.total}>{show(total, metric)}</Text>}
               {days !== null && (
                 <Text type="supporting" color="secondary">
                   {days.total.turns} {days.total.turns === 1 ? 'turn' : 'turns'}

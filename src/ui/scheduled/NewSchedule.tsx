@@ -16,6 +16,7 @@ import { goToLogin } from '@/chat/use-conversation'
 import { EMPTY_FORM, ScheduleFormError, browserTimeZone, formToTiming, type ScheduleFormValues } from '@/schedule/form'
 import { TEMPLATES, templateValues } from '@/schedule/templates'
 import { ScheduleFields, type ScheduleFieldErrors } from '@/ui/scheduled/ScheduleFields'
+import { PageTitle } from '@/ui/shared/PageTitle'
 
 /** When the task will run, in words; null while the fields are not yet a valid time. */
 function sentenceOf(values: ScheduleFormValues): string | null {
@@ -67,11 +68,11 @@ export function NewSchedule({ templateId }: { templateId?: string }) {
   }
 
   return (
-    <Center axis="horizontal" paddingBlock={6}>
+    <Center axis="horizontal" paddingBlock={10}>
       <VStack gap={4} width="100%" maxWidth={640}>
-        <Heading level={1} type="display-2">
+        <PageTitle>
           New scheduled task
-        </Heading>
+        </PageTitle>
         {error !== null && <Banner status="error" title={error} isDismissable onDismiss={() => setError(null)} />}
         <ScheduleFields
           values={values}

@@ -56,6 +56,7 @@ Agentry has both agents and bots, and both are current focus. They may need to b
 
 Generic, reused pieces. New generic UI goes in `src/ui/shared/` with a one-line doc comment saying what it is; add it here.
 
+- `src/ui/shared/PageTitle.tsx`: `PageTitle` (the h1 of every top-level page, 1.5rem semibold) and `PAGE_PADDING` (room above the title) (2026-12-05).
 - `src/ui/shared/BrowserLogo.tsx`: a browser's logo (Chrome, Edge, Brave, Firefox, Chromium) on the white logo tile, from `public/logos/` (2026-12-05, browser cards for desktops).
 - `src/ui/shared/IconTile.tsx`: coloured icon tile (agents, environments, cards).
 - `src/ui/shared/FolderPicker.tsx`: Finder-style column folder browser (breadcrumb, lazy columns, new folder); takes any `listFolders(path)` loader (2026-11-28, used by the project dialog).

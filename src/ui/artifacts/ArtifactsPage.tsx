@@ -48,6 +48,7 @@ import {
 import { seedHref, type ArtifactSeedId } from "@/artifacts/seed";
 import { goToLogin } from "@/chat/use-conversation";
 import { useCachedState } from "@/ui/page-cache";
+import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 /** Width of the page column, as on claude.ai. */
 const COLUMN_WIDTH = 880;
@@ -326,13 +327,13 @@ export function ArtifactsPage() {
         width: "100%",
         maxWidth: COLUMN_WIDTH,
         margin: "0 auto",
-        padding: "24px 16px",
+        padding: PAGE_PADDING,
       }}
     >
       <VStack gap={4}>
-        <Heading level={1} type="display-2">
+        <PageTitle>
           Artifacts
-        </Heading>
+        </PageTitle>
         <HStack
           gap={1}
           vAlign="center"

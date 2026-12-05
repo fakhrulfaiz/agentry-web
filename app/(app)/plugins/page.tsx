@@ -18,6 +18,7 @@ import { ClaudeCodeSignIn } from '@/ui/settings/ClaudeCodeSignIn'
 import { LaterAgents } from '@/ui/settings/LaterAgents'
 import { ConnectorsForm } from '@/ui/settings/ConnectorsForm'
 import { TopBar } from '@/ui/shell/TopBar'
+import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 export const dynamic = 'force-dynamic'
 
@@ -75,11 +76,11 @@ export default async function Plugins({ searchParams }: { searchParams: Promise<
   return (
     <VStack>
       <TopBar />
-      <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: '24px 16px' }}>
+      <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
         <VStack gap={5}>
-          <Heading level={1} type="display-2">
+          <PageTitle>
             Plugins
-          </Heading>
+          </PageTitle>
           <PluginsPage tab={tab} connectors={connectors} skills={skills} appTools={appTools} connectAgents={connectAgents} />
         </VStack>
       </div>

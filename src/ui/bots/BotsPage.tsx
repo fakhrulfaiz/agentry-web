@@ -24,6 +24,7 @@ import { BotDock } from './BotDock'
 import { chatHref } from './room-navigation'
 import { useBotRoster } from './use-bot-roster'
 import { useNewBot } from './use-new-bot'
+import { PageTitle } from '@/ui/shared/PageTitle'
 
 export function BotsPage() {
   const router = useRouter()
@@ -39,9 +40,9 @@ export function BotsPage() {
     <BotDock>
     <Layout height="auto" padding={4} contentWidth={900}>
       {/* contentWidth replaces the Layout padding with centring padding (0 on a phone), so the column keeps its own margin. */}
-      <VStack gap={5} paddingBlock={6} paddingInline={4}>
+      <VStack gap={5} paddingBlock={10} paddingInline={4}>
         <VStack gap={1}>
-          <Heading level={1} type="display-2">Bots</Heading>
+          <PageTitle>Bots</PageTitle>
           <Text color="secondary">Chat with one of your bots.</Text>
           <HStack gap={2}>
             <Button label="New bot" variant="primary" isLoading={busy} onClick={() => void addBot()} />

@@ -48,6 +48,7 @@ import { ago, cardName, statusLine, templateFacts, unavailablePlace } from './ov
 import { useEnvironmentChats } from './use-environment-chats'
 import { canChatIn, formatBytes, gpuLabel, providerTitle, setupProgressText, shortDate, shortId, toBase64 } from './format'
 import { Entrance } from '@/ui/shared/Entrance'
+import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 const COLUMN_WIDTH = 1100
 const WORKSPACE = '/workspace/'
@@ -251,7 +252,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
 
   if (missing) {
     return (
-      <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: '24px 16px' }}>
+      <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
         <EmptyState title="This sandbox no longer exists." description="It may have been deleted." actions={<Button label="Back to sandboxes" onClick={() => router.push('/sandboxes')} />} />
       </div>
     )
@@ -442,7 +443,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const brokenSetup = env?.status === 'failed' && env.provider === 'sandbox' && state === 'failed'
 
   return (
-    <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: '24px 16px' }}>
+    <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
       <VStack gap={5}>
         <Link href="/sandboxes">Sandboxes</Link>
         <HStack gap={3} vAlign="start" wrap="wrap">
@@ -450,7 +451,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
             <VStack gap={1}>
               {env ? (
                 <HStack gap={1} vAlign="center">
-                  <Heading level={1} type="display-2" maxLines={1}>{cardName(env)}</Heading>
+                  <PageTitle maxLines={1}>{cardName(env)}</PageTitle>
                   <IconButton label="Rename" size="sm" variant="ghost" icon={<Icon icon={PencilIcon} />} isDisabled={acting !== null} onClick={() => setRenaming(true)} />
                 </HStack>
               ) : <Skeleton width={280} height={36} />}

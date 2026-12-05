@@ -64,6 +64,7 @@ import {
 } from '@/schedule/form'
 import { DeleteScheduleDialog } from '@/ui/scheduled/ScheduleDialogs'
 import { ScheduleFields } from '@/ui/scheduled/ScheduleFields'
+import { PageTitle } from '@/ui/shared/PageTitle'
 
 const PAGE_LIMIT = 20
 
@@ -279,11 +280,11 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
 
   if (notFound) {
     return (
-      <Center axis="horizontal" paddingBlock={6}>
+      <Center axis="horizontal" paddingBlock={10}>
         <VStack gap={3}>
-          <Heading level={1} type="display-2">
+          <PageTitle>
             Task not found
-          </Heading>
+          </PageTitle>
           <Text color="secondary">This scheduled task no longer exists.</Text>
           <Link href="/scheduled">Back to scheduled tasks</Link>
         </VStack>
@@ -458,7 +459,7 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
   )
 
   return (
-    <Center axis="horizontal" paddingBlock={6}>
+    <Center axis="horizontal" paddingBlock={10}>
       <VStack maxWidth={880} width="100%" gap={4} paddingInline={4}>
         {error !== null ? (
           <VStack>
@@ -482,9 +483,9 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
             </HStack>
             <VStack gap={3}>
               <VStack gap={1}>
-                <Heading level={1} type="display-2">
+                <PageTitle>
                   {task?.title ?? ''}
-                </Heading>
+                </PageTitle>
                 <HStack gap={1} vAlign="center">
                   <Text color="secondary">Next run:</Text>
                   {task?.next_run_at ? (

@@ -38,6 +38,7 @@ import { download, slugOf, toAgentJson, toAgentMarkdown } from '@/agents/export'
 import { Entrance } from '@/ui/shared/Entrance'
 import { useViewMode, ViewToggle } from '@/ui/shared/ViewToggle'
 import { EvolutionDialog } from '@/ui/bots/EvolutionDialog'
+import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 const COLUMN_WIDTH = 880
 
@@ -104,9 +105,9 @@ export function AgentsPage() {
   }, [agents, query])
 
   return (
-    <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: '24px 16px' }}>
+    <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
       <VStack gap={4}>
-        <Heading level={1} type="display-2">Agents</Heading>
+        <PageTitle>Agents</PageTitle>
         {/* Wraps on a phone: the tabs keep one row, the view switch and actions move together to the next. */}
         <HStack gap={3} vAlign="center" wrap="wrap">
           <TabList value={tab} onChange={(v) => setTab(v === 'library' ? 'library' : 'yours')} size="sm" aria-label="Agent groups">

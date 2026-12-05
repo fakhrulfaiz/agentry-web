@@ -52,6 +52,7 @@ import { DeleteScheduleDialog } from "@/ui/scheduled/ScheduleDialogs";
 import { SESSIONS_CHANGED } from "@/ui/shell/session-actions";
 import { useCachedState } from "@/ui/page-cache";
 import { Entrance } from '@/ui/shared/Entrance'
+import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 type View = "yours" | "templates";
 
@@ -351,13 +352,13 @@ export function ScheduledPage() {
         width: "100%",
         maxWidth: COLUMN_WIDTH,
         margin: "0 auto",
-        padding: "24px 16px",
+        padding: PAGE_PADDING,
       }}
     >
       <VStack gap={4}>
-        <Heading level={1} type="display-2">
+        <PageTitle>
           Scheduled tasks
-        </Heading>
+        </PageTitle>
         <HStack gap={3} vAlign="center">
           <StackItem size="fill">
             <HStack

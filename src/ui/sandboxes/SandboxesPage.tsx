@@ -56,6 +56,7 @@ import { ago } from './overview'
 import { useCachedState } from '@/ui/page-cache'
 import { Entrance } from '@/ui/shared/Entrance'
 import { MachinesTab } from './MachinesTab'
+import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 const COLUMN_WIDTH = 1000
 type View = 'environments' | 'templates' | 'machines'
@@ -348,10 +349,10 @@ export function SandboxesPage() {
   }
 
   return (
-    <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: '24px 16px' }}>
+    <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
       <VStack gap={4}>
         <VStack gap={1}>
-          <Heading level={1} type="display-2">Sandboxes</Heading>
+          <PageTitle>Sandboxes</PageTitle>
           <Text color="secondary">Where your agents run their commands and keep their files.</Text>
           {view === 'environments' && environments && environments.length > 0 && <Text type="supporting" color="secondary">{summarize(environments, places)}</Text>}
         </VStack>

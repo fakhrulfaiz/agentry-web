@@ -61,8 +61,9 @@ const styles = stylex.create({
     gridTemplateColumns: { default: 'minmax(0, 1fr)', '@media (min-width: 1100px)': 'minmax(0, 2fr) minmax(0, 1fr)' },
   },
   // Room under the last row so the floating Ask button never covers it.
-  page: { paddingBlockEnd: 96 },
-  headline: { textWrap: 'balance' },
+  page: { paddingBlockStart: '1rem', paddingBlockEnd: 96 },
+  // The day's answer, a step above page titles but not a display size.
+  headline: { textWrap: 'balance', fontSize: 'var(--font-size-3xl)', fontWeight: 600, letterSpacing: '-0.02em', lineHeight: 1.2 },
 })
 
 /** "Friday, 5 December". */
@@ -212,12 +213,12 @@ export function OverviewPage() {
   const nothingWorking = active.length === 0 && running.length === 0
 
   return (
-    <Center axis="horizontal" paddingBlock={6} paddingInline={4}>
+    <Center axis="horizontal" paddingBlock={10} paddingInline={4}>
       <VStack gap={6} width="100%" maxWidth={1120} xstyle={styles.page} aria-busy={!loaded}>
         {!loaded && !isEmpty && <LoadingShape />}
         {loaded && !isEmpty && (
           <VStack gap={1}>
-            <Heading level={1} type="display-1" xstyle={styles.headline}>{statusHeadline(needCount)}</Heading>
+            <Heading level={1} xstyle={styles.headline}>{statusHeadline(needCount)}</Heading>
             <Text color="secondary">{statusDetail({ day: dayWords(now), botsWorking, chatsRunning: running.length, finished: finished.length })}</Text>
           </VStack>
         )}
