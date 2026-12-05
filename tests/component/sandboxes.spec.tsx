@@ -27,6 +27,18 @@ const apiMock = vi.hoisted(() => ({
   updateSandboxTemplate: vi.fn(),
   deleteSandboxTemplate: vi.fn(),
   listSessions: vi.fn(),
+  getMe: vi.fn(),
+  listMachines: vi.fn(),
+  testMachine: vi.fn(),
+  createMachine: vi.fn(),
+  updateMachine: vi.fn(),
+  removeMachine: vi.fn(),
+  getSandboxLimits: vi.fn(),
+  getDesktopSettings: vi.fn(),
+  getDesktopOptions: vi.fn(),
+  saveDesktopSettings: vi.fn(),
+  saveSandboxLimits: vi.fn(),
+  resetSandboxLimits: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/client')>()), api: apiMock }))
 vi.mock('@/chat/use-conversation', () => ({ goToLogin: vi.fn() }))
@@ -42,6 +54,9 @@ const template = {
 const provider = { object: 'sandbox.provider', name: 'local', default: true, capabilities: { templateFields: ['files'], files: true, exec: true } }
 
 beforeEach(() => {
+  apiMock.getDesktopSettings.mockResolvedValue({ allowed_browsers: [] })
+  apiMock.getDesktopOptions.mockResolvedValue({ object: 'desktop_options', allowed_browsers: [] })
+  apiMock.getMe.mockRejectedValue(new Error('not found'))
   apiMock.listSessions.mockResolvedValue({ object: 'list', data: [], has_more: false, first_id: null, last_id: null })
   apiMock.listSandboxEnvironments.mockResolvedValue(page([env]))
   apiMock.listEnvironmentSnapshots.mockResolvedValue(page([]))
@@ -80,7 +95,7 @@ describe('SandboxesPage', () => {
     expect(screen.getByText('This server cannot apply internet access and packages')).toBeInTheDocument()
     expect(screen.getByText('pandas; network disabled')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Providers' }))
+    await user.click(screen.getByRole('button', { name: 'Machines' }))
     expect(await screen.findByText('Node 24.21.0')).toBeInTheDocument()
     expect(screen.getByText('Python 3.12.14')).toBeInTheDocument()
     expect(screen.getByText('Default')).toBeInTheDocument()
@@ -135,7 +150,7 @@ describe('SandboxesPage', () => {
     expect(await screen.findByText('Data box')).toBeInTheDocument()
     expect(screen.getByText('Stopped, last used 2 min ago')).toBeInTheDocument()
     expect(screen.getAllByText('python:3.13').length).toBeGreaterThan(0)
-    await user.click(screen.getByRole('button', { name: 'Providers' }))
+    await user.click(screen.getByRole('button', { name: 'Machines' }))
     expect(screen.getAllByText('Agentry Sandbox is not reachable').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0)
   })
@@ -251,13 +266,34 @@ describe('SandboxesPage', () => {
     await user.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Data work')
     await user.type(screen.getByRole('textbox', { name: /Python packages/ }), 'polars, rich')
     await user.click(screen.getByRole('tab', { name: /Internet and limits/ }))
-    await user.click(screen.getByRole('switch', { name: /Internet access/ }))
+    await user.click(screen.getByRole('radio', { name: /^Off/ }))
     await user.type(screen.getByRole('textbox', { name: /CPU cores/ }), '2')
     expect(screen.getByText('Internet off')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Create template' }))
     await waitFor(() => expect(apiMock.createSandboxTemplate).toHaveBeenCalledWith({
-      name: 'Data work', provider: 'sandbox', packages: { system: [], python: ['polars', 'rich'], npm: [] }, network: { access: 'disabled' }, resources: { cpus: 2 },
+      name: 'Data work', provider: 'sandbox', packages: { system: [], python: ['polars', 'rich'], npm: [] }, network: 'off', resources: { cpus: 2 },
     }))
+  })
+
+  it('offers Open, Only these sites and Off, and explains why Strong isolation is unavailable', async () => {
+    const place = { id: 'main', name: 'Main', kind: 'docker', default: true, available: true, capabilities: { reset: true, isolated: true, gpu: false }, network_modes: ['open', 'sites', 'off'], isolation: ['standard'] }
+    const sandbox = { object: 'sandbox.provider', name: 'sandbox', default: false, available: true, places: [place], capabilities: { templateFields: ['image', 'packages', 'setup_commands', 'env', 'network', 'files', 'resources', 'isolation'], files: true, exec: true } }
+    apiMock.listSandboxProviders.mockResolvedValue(page([provider, sandbox]))
+    apiMock.createSandboxTemplate.mockResolvedValue(template)
+    const user = userEvent.setup()
+    render(<SandboxesPage />)
+    await user.click(await screen.findByRole('button', { name: 'Templates' }))
+    await user.click(screen.getByRole('button', { name: 'New template' }))
+    await user.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Browsing')
+    await user.click(screen.getByRole('tab', { name: /Internet and limits/ }))
+    expect(screen.getByRole('radio', { name: /^Open/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /^Off/ })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Strong \(gVisor\)/ })).toBeDisabled()
+    expect(screen.getByText(/needs gVisor \(runsc\)/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /^Only these sites/ }))
+    await user.type(screen.getByRole('textbox', { name: /Allowed sites/ }), 'github.com{Enter}*.github.com')
+    await user.click(screen.getByRole('button', { name: 'Create template' }))
+    await waitFor(() => expect(apiMock.createSandboxTemplate).toHaveBeenCalledWith(expect.objectContaining({ network: 'sites', allowed_sites: ['github.com', '*.github.com'] })))
   })
 
   it('opens a template to show exactly what it installs', async () => {
@@ -422,6 +458,91 @@ describe('SandboxesPage', () => {
       apiMock.listSandboxEnvironments.mockResolvedValue(page([sbx('env_a', 'Alpha', { state: 'stopped' })]))
       window.dispatchEvent(new Event('focus'))
       expect(await screen.findByRole('group', { name: 'Stopped' })).toBeInTheDocument()
+    })
+  })
+
+  describe('machines', () => {
+    const place = { id: 'place_a', name: 'Studio mini', kind: 'docker-ssh', default: false, available: true, capabilities: { reset: true, isolated: true, gpu: false } }
+    const sandboxProvider = { object: 'sandbox.provider', name: 'sandbox', default: false, available: true, places: [place], capabilities: { templateFields: [], files: true, exec: true } }
+    const limits = { maxPerOwner: 5, maxRunningPerOwner: 3, maxTotal: 50, maxRunningTotal: 20, maxCreatesPerHour: 30, maxCpus: 4, maxMemoryMb: 8192 }
+
+    it('shows machines read-only to someone who is not an admin', async () => {
+      apiMock.getMe.mockResolvedValue({ object: 'owner', id: 'o1', is_admin: false, can_manage_machines: false })
+      apiMock.listSandboxProviders.mockResolvedValue(page([provider, sandboxProvider]))
+      const user = userEvent.setup()
+      render(<SandboxesPage />)
+      await user.click(await screen.findByRole('button', { name: 'Machines' }))
+      expect(await screen.findByText('Studio mini')).toBeInTheDocument()
+      expect(screen.getByText('Your server, in Docker over SSH')).toBeInTheDocument()
+      for (const name of ['Add a machine', 'Save limits', 'More options for Studio mini']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+      expect(apiMock.listMachines).not.toHaveBeenCalled()
+    })
+
+    it('tells an admin without the sandbox admin key how to turn machines on', async () => {
+      apiMock.getMe.mockResolvedValue({ object: 'owner', id: 'o1', is_admin: true, can_manage_machines: false })
+      const user = userEvent.setup()
+      render(<SandboxesPage />)
+      await user.click(await screen.findByRole('button', { name: 'Machines' }))
+      expect(await screen.findByText(/AGENTRY_SANDBOX_ADMIN_KEY/)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add a machine' })).not.toBeInTheDocument()
+    })
+
+    it('adds a server: tests it, asks to confirm the host key, then saves with the ssh url and that key', async () => {
+      apiMock.getMe.mockResolvedValue({ object: 'owner', id: 'o1', is_admin: true, can_manage_machines: true })
+      apiMock.listMachines.mockResolvedValue(page([]))
+      apiMock.getSandboxLimits.mockResolvedValue({ limits, defaults: limits, overrides: {} })
+      apiMock.testMachine.mockResolvedValue({ ok: true, host_key: 'SHA256:abc123' })
+      apiMock.createMachine.mockResolvedValue({ id: 'place_new', name: 'studio-mini' })
+      const user = userEvent.setup()
+      render(<SandboxesPage />)
+      await user.click(await screen.findByRole('button', { name: 'Machines' }))
+      await user.click(await screen.findByRole('button', { name: 'Add a machine' }))
+      await user.click(await screen.findByRole('button', { name: 'Continue' }))
+      await user.type(await screen.findByRole('textbox', { name: /Address/ }), 'deploy@studio-mini')
+      await user.type(screen.getByRole('textbox', { name: /Private key/ }), 'PRIVATE KEY BODY')
+      await user.click(screen.getByRole('button', { name: 'Connect' }))
+
+      expect(await screen.findByText('SHA256:abc123')).toBeInTheDocument()
+      expect(screen.getByText('Is this your machine?')).toBeInTheDocument()
+      expect(apiMock.createMachine).not.toHaveBeenCalled()
+      expect(apiMock.testMachine).toHaveBeenCalledWith({ name: 'studio-mini', kind: 'docker-ssh', config: { url: 'ssh://deploy@studio-mini:22' }, secrets: { private_key: 'PRIVATE KEY BODY' } })
+
+      await user.click(screen.getByRole('button', { name: 'Yes, it is my machine' }))
+      expect(await screen.findByText('studio-mini is ready. New sandboxes can run on it.')).toBeInTheDocument()
+      expect(apiMock.createMachine).toHaveBeenCalledWith({ name: 'studio-mini', kind: 'docker-ssh', config: { url: 'ssh://deploy@studio-mini:22' }, secrets: { private_key: 'PRIVATE KEY BODY' }, host_key: 'SHA256:abc123' })
+    })
+
+    it('saves which browsers desktops may use', async () => {
+      apiMock.getMe.mockResolvedValue({ object: 'owner', id: 'o1', is_admin: true, can_manage_machines: true })
+      apiMock.listMachines.mockResolvedValue(page([]))
+      apiMock.getSandboxLimits.mockResolvedValue({ limits, defaults: limits, overrides: {} })
+      apiMock.getDesktopSettings.mockResolvedValue({ allowed_browsers: [] })
+      apiMock.saveDesktopSettings.mockResolvedValue({ allowed_browsers: ['chrome', 'firefox'] })
+      const user = userEvent.setup()
+      render(<SandboxesPage />)
+      await user.click(await screen.findByRole('button', { name: 'Machines' }))
+      await user.click(await screen.findByRole('checkbox', { name: 'Google Chrome' }))
+      await user.click(screen.getByRole('checkbox', { name: 'Firefox (extra app)' }))
+      await user.click(screen.getByRole('button', { name: 'Save browsers' }))
+      expect(apiMock.saveDesktopSettings).toHaveBeenCalledWith({ allowed_browsers: ['chrome', 'firefox'] })
+    })
+
+    it('says why a machine could not be reached and offers Try again', async () => {
+      apiMock.getMe.mockResolvedValue({ object: 'owner', id: 'o1', is_admin: true, can_manage_machines: true })
+      apiMock.listMachines.mockResolvedValue(page([]))
+      apiMock.getSandboxLimits.mockResolvedValue({ limits, defaults: limits, overrides: {} })
+      apiMock.testMachine.mockResolvedValue({ ok: false, reason: 'Connection refused' })
+      const user = userEvent.setup()
+      render(<SandboxesPage />)
+      await user.click(await screen.findByRole('button', { name: 'Machines' }))
+      await user.click(await screen.findByRole('button', { name: 'Add a machine' }))
+      await user.click(await screen.findByRole('button', { name: 'Continue' }))
+      await user.type(await screen.findByRole('textbox', { name: /Address/ }), 'deploy@studio-mini')
+      await user.type(screen.getByRole('textbox', { name: /Private key/ }), 'K')
+      await user.click(screen.getByRole('button', { name: 'Connect' }))
+      expect(await screen.findByText('Nothing is listening for SSH at that address and port.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+      expect(apiMock.createMachine).not.toHaveBeenCalled()
     })
   })
 })

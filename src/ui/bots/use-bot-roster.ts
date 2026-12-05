@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { Bot, BotDepartment, Room } from '@/api/types'
+import type { Bot, BotComputer, BotDepartment, Room } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { announceBotRosterChanged, BOT_ROSTER_CHANGED } from './bot-roster-events'
 import { collectNeeds, type Need } from './NeedsYouPanel'
@@ -20,8 +20,12 @@ export interface BotRosterState {
   statusByRoomId: Record<string, RoomStatus>
   queuedByRoomId: Record<string, number>
   lastAtByRoomId: Record<string, string>
+  /** The last spoken line of each room. */
+  lastTextByRoomId: Record<string, string>
   routineByBotId: Record<string, string>
   needs: Need[]
+  /** Every bot's computer and its state, from one call; empty on an API without computers. */
+  computers: BotComputer[]
   loaded: boolean
   error: string | null
   refresh(): Promise<void>
@@ -36,8 +40,10 @@ const EMPTY: RosterData = {
   statusByRoomId: {},
   queuedByRoomId: {},
   lastAtByRoomId: {},
+  lastTextByRoomId: {},
   routineByBotId: {},
   needs: [],
+  computers: [],
   loaded: false,
   error: null,
 }
@@ -64,10 +70,19 @@ async function readRoster(): Promise<RosterData> {
         return [] // Folders are optional; the roster works without them.
       }
     })()
+    // The computers list is optional too, and one call serves every row.
+    const computersPromise: Promise<BotComputer[]> = (async () => {
+      try {
+        return (await api.listBotComputers()).data
+      } catch {
+        return []
+      }
+    })()
     const snapshot = await collectNeeds()
     // Routine copy is optional; it must never turn into a roster error.
-    const [departments, routineByBotId] = await Promise.all([
+    const [departments, computers, routineByBotId] = await Promise.all([
       departmentsPromise,
+      computersPromise,
       (async () => {
         try {
           return await loadRoutineLabels(snapshot.bots)
@@ -94,8 +109,10 @@ async function readRoster(): Promise<RosterData> {
       statusByRoomId,
       queuedByRoomId: Object.fromEntries(snapshot.queued),
       lastAtByRoomId: Object.fromEntries(snapshot.lastAt),
+      lastTextByRoomId: Object.fromEntries(snapshot.lastText),
       routineByBotId,
       needs: snapshot.needs,
+      computers,
       loaded: true,
       error: null,
     }

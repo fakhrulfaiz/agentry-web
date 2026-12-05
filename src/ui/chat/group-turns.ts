@@ -1,4 +1,5 @@
 import type { OAITurn } from '@/api/types'
+import { isMiniApp } from '@/chat/mini-app'
 import type { MessageView } from '@/chat/reducer'
 
 /**
@@ -16,9 +17,9 @@ const FINISHED = new Set<OAITurn['status']>(['completed', 'failed', 'cancelled']
 function isProcess(v: MessageView, waiting?: ReadonlySet<string>): boolean {
   // A helper waiting on the user stays visible too.
   if (v.kind === 'subagent' && waiting?.has(v.subagentId)) return false
-  // A failed tool call stays visible as its own row; it is never folded away. So does a call that carries a
+  // A failed tool call stays visible as its own row; it is never folded away. So does a mini app (the person is meant to see it). So does a call that carries a
   // Connect button: the user has to act on it, so it must not hide inside a collapsed group.
-  return v.kind === 'reasoning' || (v.kind === 'tool' && v.status !== 'failed' && !v.connect) || v.kind === 'subagent' || (v.kind === 'assistant' && v.text.trim() !== '')
+  return v.kind === 'reasoning' || (v.kind === 'tool' && v.status !== 'failed' && !v.connect && !isMiniApp(v)) || v.kind === 'subagent' || (v.kind === 'assistant' && v.text.trim() !== '')
 }
 
 const COMMANDS = new Set(['command', 'bash', 'shell', 'sandbox_exec', 'run_code'])

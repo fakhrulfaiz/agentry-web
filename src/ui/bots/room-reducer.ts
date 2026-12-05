@@ -5,6 +5,7 @@
  * API has already stored.
  */
 import type { Bot, Room, RoomMessage } from '@/api/types'
+import { isMiniApp, miniAppOf } from '@/chat/mini-app'
 import type { MessageView } from '@/chat/reducer'
 
 export type RoomLine = RoomMessage & { queued?: boolean }
@@ -47,11 +48,15 @@ function upsert(lines: RoomLine[], line: RoomLine): RoomLine[] {
   return next
 }
 
-/** Drop live items that a stored transcript line has made authoritative. */
+/**
+ * Drop live items that a stored transcript line has made authoritative: the stored reply itself and the bot's
+ * earlier words in that session (the narration between its steps, never stored), which would otherwise sit
+ * after the transcript.
+ */
 function withoutStored(lines: RoomLine[], stored: RoomLine): RoomLine[] {
   const key = identity(stored)
   if (key === undefined) return lines
-  return lines.filter((line) => identity(line) !== key)
+  return lines.filter((line) => identity(line) !== key && !(line.role === 'assistant' && line.session_id === stored.session_id))
 }
 
 export function roomReducer(state: RoomState, action: RoomAction): RoomState {
@@ -78,8 +83,11 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
     }
     case 'live': {
       const storedKeys = new Set(state.lines.map(identity).filter((key): key is string => key !== undefined))
+      // Only the turn after the last stored reply is live: earlier narration belongs to finished turns.
+      let lastStored = -1
+      action.views.forEach((view, index) => { if (view.kind === 'assistant' && storedKeys.has(`${action.sessionId}:${view.id}`)) lastStored = index })
       const lines: RoomLine[] = action.views
-        .filter((view): view is Extract<MessageView, { kind: 'assistant' }> => view.kind === 'assistant' && view.text !== '')
+        .filter((view, index): view is Extract<MessageView, { kind: 'assistant' }> => index > lastStored && view.kind === 'assistant' && view.text !== '')
         .map((view): RoomLine => ({
           id: `live:${action.sessionId}:${view.id}`, object: 'room.message', room_id: state.room?.id ?? '',
           author: { kind: 'bot', bot_id: action.botId }, role: 'assistant', text: view.text,
@@ -102,6 +110,19 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
           }
         })
       lines.push(...relays)
+      // A finished mini app shows as soon as the tool answered; the stored line (same item id) replaces it.
+      for (const view of action.views) {
+        if (!isMiniApp(view) || view.status !== 'done') continue
+        const app = miniAppOf(view)
+        if (app?.appId === undefined) continue
+        const line: RoomLine = {
+          id: `live:${action.sessionId}:${view.id}`, object: 'room.message', room_id: state.room?.id ?? '',
+          author: { kind: 'bot', bot_id: action.botId }, role: 'app', text: JSON.stringify({ app_id: app.appId, title: app.title, html: app.html }),
+          session_id: action.sessionId, item_id: view.id, created_at: '',
+        }
+        const key = identity(line)
+        if (key === undefined || !storedKeys.has(key)) lines.push(line)
+      }
       const remaining = state.live.filter((line) => line.session_id !== action.sessionId)
       const approvals = action.views.flatMap((view) => (view.kind === 'action' && view.action.type === 'approval' ? [view.action.id] : []))
       return { ...state, live: lines.reduce((acc, line) => upsert(acc, line), remaining), approvals }

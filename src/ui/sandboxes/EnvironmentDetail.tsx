@@ -14,6 +14,8 @@ import { StackItem } from '@astryxdesign/core/Layout'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Link } from '@astryxdesign/core/Link'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { DesktopScreen } from '@/ui/shared/DesktopScreen'
+import { screenControlRequest } from '@/ui/shared/screen-control-request'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Token } from '@astryxdesign/core/Token'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
@@ -36,8 +38,11 @@ import { FileTree } from '@/ui/preview/FileTree'
 import { CopyButton } from '@/ui/shared/CopyButton'
 import { DefinitionRow } from '@/ui/shared/DefinitionRow'
 import { buildTree } from '@/preview/tree'
+import { browserName, isDesktopEnv, NotAllowedNote, useAllowedBrowsers } from './BrowserChoice'
+import { chosenBrowser, DesktopBrowserDialog } from './DesktopBrowserDialog'
 import { DeleteEnvironmentDialog } from './DeleteEnvironmentDialog'
 import { RenameEnvironmentDialog } from './RenameEnvironmentDialog'
+import { NetworkPanel } from './NetworkPanel'
 import { SnapshotsPanel } from './SnapshotsPanel'
 import { ago, cardName, statusLine, templateFacts, unavailablePlace } from './overview'
 import { useEnvironmentChats } from './use-environment-chats'
@@ -97,7 +102,9 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const [places, setPlaces] = useState<SandboxPlace[]>([])
   const [acting, setActing] = useState<'start' | 'stop' | 'reset' | null>(null)
   const [renaming, setRenaming] = useState(false)
-  const [tab, setTab] = useState<'files' | 'terminal' | 'snapshots' | 'chats'>('files')
+  const [choosingBrowser, setChoosingBrowser] = useState(false)
+  const allowedBrowsers = useAllowedBrowsers(env !== null && isDesktopEnv(env))
+  const [pickedTab, setTab] = useState<'screen' | 'files' | 'terminal' | 'snapshots' | 'network' | 'chats' | null>(null)
   const [snapshotCount, setSnapshotCount] = useState<number | null>(null)
   const [templates, setTemplates] = useState<SandboxTemplate[]>([])
   const [showAllSoftware, setShowAllSoftware] = useState(false)
@@ -264,9 +271,30 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const software = template ? [...template.packages.system, ...template.packages.python, ...template.packages.npm] : []
   const visibleSoftware = showAllSoftware ? software : software.slice(0, 8)
   const canChat = env ? canChatIn(env) && !placeDown : false
+  const isDesktop = env ? isDesktopEnv(env) : false
+  const chosen = env ? chosenBrowser(env) : { browser: 'chromium' as const, firefox: false }
+  // Chosen but not (or no longer) allowed: the desktop starts Chromium, and says so.
+  const blocked = isDesktop && chosen.browser !== 'chromium' && allowedBrowsers !== null && !allowedBrowsers.includes(chosen.browser)
+  // Desktops open on their screen; everything else on Files.
+  const tab = pickedTab ?? (isDesktop ? 'screen' : 'files')
+  const screenPanel = (
+    <DesktopScreen
+      environmentId={state === 'running' ? environmentId : null}
+      name={env?.name || 'This desktop'}
+      waitingText="The desktop is not running. Start it to see its screen."
+      watchingText="You are watching. Take control to click and type yourself."
+      controllingText="You are in control. An agent using this desktop waits until you stop."
+    />
+  )
+  // Opened from a sign-in card (?screen=control): take control once the screen shows.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('screen') === 'control') screenControlRequest.ask()
+  }, [])
   const tabs = [
+    ...(isDesktop ? [{ value: 'screen', label: 'Screen' }] : []),
     { value: 'files', label: 'Files' },
     ...(env?.provider === 'sandbox' ? [{ value: 'terminal', label: 'Terminal' }, { value: 'snapshots', label: 'Snapshots' }] : []),
+    ...(env?.provider === 'sandbox' && template ? [{ value: 'network', label: 'Network' }] : []),
     { value: 'chats', label: 'Chats' },
   ]
   const startChat = () => router.push(`/?environment=${encodeURIComponent(environmentId)}`)
@@ -282,6 +310,15 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
         <Heading level={2}>About</Heading>
         <DefinitionRow label="Runs on">{env.provider === 'local' ? 'This server' : placeName || providerTitle(env.provider)}</DefinitionRow>
         {env.template_id && <DefinitionRow label="Template">{template?.name || 'Deleted template'}</DefinitionRow>}
+        {isDesktop && (
+          <DefinitionRow label="Browser">
+            <HStack gap={2} vAlign="center" hAlign="end">
+              <Text type="supporting" color="primary">{browserName(chosen.browser)}{chosen.firefox ? ' and Firefox' : ''}</Text>
+              <Button label="Change" size="sm" variant="ghost" onClick={() => setChoosingBrowser(true)} />
+            </HStack>
+          </DefinitionRow>
+        )}
+        {isDesktop && blocked && <NotAllowedNote browser={chosen.browser} />}
         {image && <DefinitionRow label="Image" stacked><Text type="code" color="primary">{image}</Text></DefinitionRow>}
         {facts.cpu && <DefinitionRow label="CPU">{facts.cpu}</DefinitionRow>}
         {facts.memory && <DefinitionRow label="Memory">{facts.memory}</DefinitionRow>}
@@ -292,6 +329,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
             {template?.network.access === 'restricted' && template.network.allowed_domains.length > 0 && <Text type="supporting" color="secondary">{template.network.allowed_domains.join(', ')}</Text>}
           </DefinitionRow>
         )}
+        {template?.isolation === 'strong' && <DefinitionRow label="Isolation">Strong (gVisor)</DefinitionRow>}
         {software.length > 0 && (
           <DefinitionRow label="Software" stacked>
             <HStack gap={1} wrap="wrap">
@@ -368,6 +406,13 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
 
   // Without the place's levels (providers did not load) offer files only, which every place takes.
   const snapshotLevels = place ? (place.snapshot_levels ?? []) : (['workspace'] as const)
+  const networkPanel = template ? (
+    <NetworkPanel
+      environmentId={environmentId}
+      template={template}
+      onTemplateChanged={() => void api.listSandboxTemplates().then((page) => setTemplates(page.data)).catch(() => undefined)}
+    />
+  ) : null
   const snapshotsPanel = (
     <SnapshotsPanel
       environmentId={environmentId}
@@ -456,7 +501,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
                 </TabList>
                 <div role="tabpanel" id="environment-panel" aria-label={tabs.find((t) => t.value === tab)?.label}>
                   <Entrance key={tab}>
-                    {tab === 'terminal' && env?.provider === 'sandbox' ? terminalPanel : tab === 'snapshots' && env?.provider === 'sandbox' ? snapshotsPanel : tab === 'chats' ? chatsPanel : filesPanel}
+                    {tab === 'terminal' && env?.provider === 'sandbox' ? terminalPanel : tab === 'snapshots' && env?.provider === 'sandbox' ? snapshotsPanel : tab === 'network' && template ? networkPanel : tab === 'chats' ? chatsPanel : tab === 'screen' && isDesktop ? screenPanel : filesPanel}
                   </Entrance>
                 </div>
               </VStack>
@@ -480,6 +525,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
         </Text>
         {canKeep && <Switch label="Keep workspace files" value={keepWorkspace} onChange={setKeepWorkspace} />}
       </FormDialog>
+      <DesktopBrowserDialog environment={choosingBrowser ? env : null} allowed={allowedBrowsers} onClose={() => setChoosingBrowser(false)} onChanged={setEnv} />
       <RenameEnvironmentDialog environment={renaming ? env : null} onClose={() => setRenaming(false)} onRenamed={setEnv} />
       <DeleteEnvironmentDialog
         environmentId={environmentId}

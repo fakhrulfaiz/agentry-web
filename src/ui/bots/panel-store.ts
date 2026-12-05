@@ -1,7 +1,7 @@
 /** Which bot panel is docked beside the chat. One store, so the sidebar and the header open the same slot. */
 import { useSyncExternalStore } from 'react'
 
-export type BotPanelView = 'details' | 'inbox' | null
+export type BotPanelView = 'details' | 'inbox' | 'watch' | null
 
 let view: BotPanelView = null
 const listeners = new Set<() => void>()

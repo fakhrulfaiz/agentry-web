@@ -12,6 +12,8 @@ export interface BotRow {
   roomId: string | null
   subtitle: string
   lastAt: string
+  /** The bot's overall state, from its chats (needs you first), then paused. */
+  status: RoomStatus
 }
 
 function subtitle(bot: Bot, status: RoomStatus, routine: string | undefined): string {
@@ -50,6 +52,7 @@ export function botRows(input: {
         bot,
         roomId: chats[0]?.id ?? null,
         subtitle: subtitle(bot, status, input.routineByBotId[bot.id]),
+        status,
         lastAt: chats.map((chat) => input.lastAtByRoomId[chat.id] ?? '').sort().at(-1) ?? '',
       }
     })

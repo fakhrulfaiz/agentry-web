@@ -14,6 +14,7 @@ import type { ActionAnswer } from '@/chat/use-conversation'
 import { announceSkillsChanged } from '@/skills/skills-store'
 import { useFocusFirstControl } from './focus'
 import { parseSecretRequest, SecretRequestCard } from './SecretRequestCard'
+import { SignInCard, parseSignIn } from './SignInCard'
 
 const TITLE = { tool_approval: 'Approval needed', sandbox_escalation: 'Permission needed', user_question: 'Question' } as const
 
@@ -27,6 +28,8 @@ export function ApprovalCard({
 }) {
   const secret = action.tool_name === 'secret_request' ? parseSecretRequest(action.prompt) : null
   if (secret !== null) return <SecretRequestCard action={action} request={secret} answer={answer} />
+  const signIn = action.tool_name === 'request_sign_in' ? parseSignIn(action.prompt) : null
+  if (signIn !== null) return <SignInCard action={action} request={signIn} answer={answer} />
   return <AllowDenyCard action={action} answer={answer} />
 }
 

@@ -4,8 +4,9 @@
  * A list entry as a card (or, in `CardGrid layout="rows"` / `"compact"`, one row of a bordered list;
  * compact rows are for long lists: text on the left, facts and controls on the same line): the title is the link, stretched over the whole card so
  * a click anywhere opens it, while `trailing` controls (a switch, a menu) sit above
- * it and stay clickable. `footer` carries the entry's facts; `dimmed` quiets
- * entries that are not live (paused, ended).
+ * it and stay clickable. `footer` carries the entry's facts; `dimmed` sets
+ * entries that are not live (paused, ended) on a sunken background; their own
+ * status label says why.
  */
 import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
@@ -84,13 +85,15 @@ const styles = stylex.create({
     transitionDuration: { default: durationVars['--duration-fast-min'], '@media (prefers-reduced-motion: reduce)': '0s' },
   },
   compactMain: { display: 'flex', flexDirection: 'column', flexGrow: 1, flexBasis: 240, minWidth: 0 },
-  compactFacts: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, flexShrink: 0 },
+  // On a phone the facts always take their own line, so every row breaks in the same place.
+  compactFacts: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4, flexShrink: 0, flexBasis: { default: 'auto', '@media (max-width: 767.98px)': '100%' } },
   // Row cells: the leading tile and the controls span the text lines between them.
   rowLeading: { gridColumn: 1, gridRow: '1 / span 3', marginInlineEnd: 12 },
   rowTitle: { gridColumn: 2, minWidth: 0 },
   rowBody: { gridColumn: 2, display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
   rowTrailing: { gridColumn: 3, gridRow: '1 / span 3', marginInlineStart: 12 },
-  dimmed: { opacity: 0.7 },
+  // Not live (paused, ended): a sunken background, not lower opacity, so its text keeps full contrast (WCAG 1.4.3).
+  dimmed: { backgroundColor: colorVars['--color-background-surface'] },
   head: { display: 'flex', alignItems: 'center', gap: 12 },
   title: { flex: 1, minWidth: 0 },
   // The title link's click area covers the whole card.

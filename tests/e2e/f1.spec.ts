@@ -291,8 +291,8 @@ test('a delegated subagent shows live status, then expands to its own activity',
 
 test('the chat title menu stars a chat; it stays under Starred after a reload', async ({ page }) => {
   await signIn(page)
-  // A blank new chat has no title in its header.
-  await expect(page.locator('header').first()).toHaveText('')
+  // A blank new chat has no title in its top bar.
+  await expect(page.getByTestId('top-bar').first()).toHaveText('')
   await startChat(page, 'Keep this chat')
   await expect(assistantMessages(page).last()).toContainText('You said: Keep this chat')
 

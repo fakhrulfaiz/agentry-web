@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import '../helpers/dom'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Bot, Room } from '@/api/types'
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/overview',
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+}))
+
+const apiMock = vi.hoisted(() => ({
+  listBots: vi.fn(), listRooms: vi.fn(), listRoomMessages: vi.fn(), getSession: vi.fn(),
+  listSessions: vi.fn(), listBotComputers: vi.fn(), listBotDepartments: vi.fn(), listSchedules: vi.fn(),
+}))
+vi.mock('@/api/client', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/api/client')>()
+  return { ...original, api: { ...original.api, ...apiMock } }
+})
+
+const { OverviewPage } = await import('@/ui/overview/OverviewPage')
+const { resetBotRosterCache } = await import('@/ui/bots/use-bot-roster')
+
+const ada: Bot = {
+  id: 'bot_ada', bot_id: 'bot_ada', object: 'bot', source_agent_id: null, name: 'Ada', description: null, handle: 'ada',
+  greeting: null, social_prompt: null, presence: 'available', contact_scope: null, created_at: 1, updated_at: 2,
+}
+const room: Room = {
+  id: 'room_ada', object: 'room', kind: 'dm', name: null, member_bot_ids: ['bot_ada'], busy: false,
+  created_at: '2026-11-30T00:00:00Z', updated_at: '2026-11-30T00:00:00Z',
+}
+const now = Math.floor(Date.now() / 1000)
+const session = (id: string, status: string, title: string) => ({
+  id, status, last_active_at: now, metadata: { title }, agent: { id: 'agent_w', name: 'Writer' },
+})
+
+function setup(opts: { needs: boolean; sessions: unknown[]; bots?: Bot[]; busy?: boolean; lastText?: string }) {
+  resetBotRosterCache()
+  for (const fn of Object.values(apiMock)) fn.mockReset()
+  apiMock.listBots.mockResolvedValue({ object: 'list', data: opts.bots ?? [ada] })
+  apiMock.listRooms.mockResolvedValue({ object: 'list', data: opts.bots?.length === 0 ? [] : [{ ...room, busy: opts.busy ?? false }] })
+  apiMock.listRoomMessages.mockResolvedValue({
+    object: 'list',
+    data: opts.lastText !== undefined ? [{ id: 'm0', object: 'room.message', room_id: 'room_ada', author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text: opts.lastText, created_at: '2026-11-30T00:00:01Z' }] : opts.needs ? [{ id: 'm1', object: 'room.message', room_id: 'room_ada', author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'approval', text: 'Allow push?', session_id: 'sess_1', action: { id: 'a1' }, created_at: '2026-11-30T00:00:01Z' }] : [],
+  })
+  apiMock.getSession.mockResolvedValue({ id: 'sess_1', status: 'requires_action', required_actions: [{ type: 'approval', id: 'a1', kind: 'tool_approval', prompt: 'Allow push?', options: ['approve', 'deny'] }] })
+  apiMock.listSessions.mockResolvedValue({ object: 'list', data: opts.sessions })
+  apiMock.listBotComputers.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.listBotDepartments.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [] })
+}
+afterEach(() => cleanup())
+beforeEach(() => undefined)
+
+describe('Overview', () => {
+  it('shows Needs you first and hides sections with nothing in them', async () => {
+    setup({ needs: true, sessions: [session('s1', 'idle', 'Quarterly notes')] })
+    render(<OverviewPage />)
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Needs you' })).toBeInTheDocument())
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(headings).toEqual(['Needs you', 'Working now', 'Finished today', 'Your bots'])
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 thing needs you.')
+  })
+
+  it('omits Needs you when nothing waits and lists a running chat', async () => {
+    setup({ needs: false, sessions: [session('s2', 'in_progress', 'Draft report')] })
+    render(<OverviewPage />)
+    await waitFor(() => expect(screen.getByText('Draft report')).toBeInTheDocument())
+    expect(screen.queryByRole('heading', { name: 'Needs you' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Finished today' })).toBeNull()
+    expect(screen.getByText('Draft report').closest('li')?.querySelector('a')).toHaveAttribute('href', '/c/s2')
+  })
+
+  it('says so for a new user', async () => {
+    setup({ needs: false, sessions: [], bots: [] })
+    render(<OverviewPage />)
+    await waitFor(() => expect(screen.getByText('Nothing to show yet.')).toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'New bot' })).toBeInTheDocument()
+  })
+
+  it('opens with a status sentence and keeps an idle bot as a quiet row with plain text', async () => {
+    setup({ needs: false, sessions: [session('s2', 'in_progress', 'Draft report')] })
+    render(<OverviewPage />)
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Nothing needs you.'))
+    expect(screen.getByText(/1 chat running/)).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Active bots' })).toBeNull()
+    expect(screen.getByRole('link', { name: /Ada/ })).toHaveAttribute('href', expect.stringContaining('bot_ada'))
+  })
+
+  it('leads with a card for a working bot', async () => {
+    setup({ needs: false, sessions: [], busy: true, lastText: '**Done** with `build`' })
+    render(<OverviewPage />)
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Active bots' })).toBeInTheDocument())
+    expect(screen.getByText(/1 bot working/)).toBeInTheDocument()
+    expect(screen.getAllByText('Working').length).toBeGreaterThan(0)
+    expect(screen.getByText('Working without a screen')).toBeInTheDocument()
+    expect(screen.getByText('Done with build')).toBeInTheDocument()
+  })
+})

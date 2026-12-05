@@ -30,7 +30,7 @@ describe('sandbox environment format', () => {
 })
 
 describe('template editor body', () => {
-  const form = { name: ' Data ', provider: 'sandbox', image: 'python:3.13', system: 'jq, curl', python: 'pandas\nrich', npm: '', setup: 'echo a\n\necho b', env: 'A=1\n# note\nB = two', network: false, cpus: '2', memoryGb: '4' }
+  const form = { name: ' Data ', provider: 'sandbox', image: 'python:3.13', system: 'jq, curl', python: 'pandas\nrich', npm: '', setup: 'echo a\n\necho b', env: 'A=1\n# note\nB = two', networkMode: 'off' as const, sites: '', isolation: 'standard' as const, cpus: '2', memoryGb: '4' }
   const all = ['image', 'packages', 'setup_commands', 'env', 'network', 'files', 'resources']
 
   it('builds every field the provider applies', () => {
@@ -38,7 +38,7 @@ describe('template editor body', () => {
       name: 'Data', provider: 'sandbox', image: 'python:3.13',
       packages: { system: ['jq', 'curl'], python: ['pandas', 'rich'], npm: [] },
       setup_commands: [{ command: 'echo a' }, { command: 'echo b' }],
-      env: { A: '1', B: 'two' }, network: { access: 'disabled' }, resources: { cpus: 2, memory_mb: 4096 },
+      env: { A: '1', B: 'two' }, network: 'off', resources: { cpus: 2, memory_mb: 4096 },
     } })
   })
 
@@ -87,7 +87,7 @@ describe('template summaries', () => {
 
 describe('places in the template body', () => {
   it('carries place and gpus only when the provider applies them', () => {
-    const form = { name: 'T', provider: 'sandbox', image: '', system: '', python: '', npm: '', setup: '', env: '', network: true, cpus: '', memoryGb: '', place: 'gpu-box', gpus: 'all' }
+    const form = { name: 'T', provider: 'sandbox', image: '', system: '', python: '', npm: '', setup: '', env: '', networkMode: 'open' as const, sites: '', isolation: 'standard' as const, cpus: '', memoryGb: '', place: 'gpu-box', gpus: 'all' }
     expect(templateBody(form, ['gpus'])).toEqual({ body: { name: 'T', provider: 'sandbox', place: 'gpu-box', gpus: 'all' } })
     expect(templateBody({ ...form, gpus: '0' }, ['gpus'])).toEqual({ body: { name: 'T', provider: 'sandbox', place: 'gpu-box' } })
     expect(templateBody(form, [])).toEqual({ body: { name: 'T', provider: 'sandbox', place: 'gpu-box' } })

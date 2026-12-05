@@ -119,7 +119,7 @@ export const agentryTheme = {
     "--color-background-card": "light-dark(#ffffff, #262626)",
     "--color-background-popover": "light-dark(#ffffff, #262626)",
     "--color-background-muted": "light-dark(#f3f4f6, #262626)",
-    "--color-accent": "light-dark(#3b82f6, #3b82f6)",
+    "--color-accent": "light-dark(#2563eb, #3b82f6)",
     "--color-accent-muted": "light-dark(#e0f2fe, #1e3a8a)",
     "--color-neutral": "light-dark(#0000000F, #ffffff1A)",
     "--color-overlay": "light-dark(#00000080, #000000CC)",
@@ -344,6 +344,9 @@ export const agentryTheme = {
       "variant:destructive": {
         "backgroundColor": "var(--color-error-muted)",
         "color": "var(--color-on-error-muted)"
+      },
+      "base": {
+        "flexShrink": "0"
       }
     },
     "badge": {

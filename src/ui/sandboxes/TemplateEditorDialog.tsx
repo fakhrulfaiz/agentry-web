@@ -14,8 +14,8 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { StackItem } from '@astryxdesign/core/Layout'
+import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
 import { Selector } from '@astryxdesign/core/Selector'
-import { Switch } from '@astryxdesign/core/Switch'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
@@ -28,10 +28,10 @@ import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { SandboxProvider, SandboxTemplate } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
-import { BROWSER_SANDBOX_IMAGE, fieldWords, formatBytes, formFromTemplate, providerTitle, splitList, templateBody, templateUpdateBody, toBase64, type TemplateForm } from './format'
+import { BROWSER_SANDBOX_IMAGE, DESKTOP_IMAGE, fieldWords, formatBytes, formFromTemplate, parseSites, providerTitle, splitList, templateBody, templateUpdateBody, toBase64, type NetworkMode, type TemplateForm } from './format'
+import { BrowserChoice, useAllowedBrowsers } from './BrowserChoice'
 import { defaultPlace, richestProvider, RunsOnPicker } from './RunsOnPicker'
 import { Entrance } from '@/ui/shared/Entrance'
-import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { SECTION_NAV_QUERY, SectionNav } from '@/ui/shared/SectionNav'
 
 const MAX_STARTER_FILE = 1024 * 1024
@@ -42,10 +42,10 @@ const SECTIONS: { value: Section; label: string; fields: string[]; intro: string
   { value: 'software', label: 'Software', fields: ['image', 'packages'], intro: 'What is installed before the agent starts. Leave it empty to use the standard image as it is.' },
   { value: 'startup', label: 'Startup', fields: ['files', 'setup_commands'], intro: 'Files the workspace starts with, and commands that run once when the sandbox is first set up.' },
   { value: 'variables', label: 'Variables', fields: ['env'], intro: 'Environment variables every command sees. Do not put secrets you would not show the agent here.' },
-  { value: 'limits', label: 'Internet and limits', fields: ['network', 'resources'], intro: 'Private networks are always blocked. Empty limits use the service defaults.' },
+  { value: 'limits', label: 'Internet and limits', fields: ['network', 'isolation', 'resources'], intro: 'Private networks are always blocked. Empty limits use the service defaults.' },
 ]
 
-const EMPTY: TemplateForm = { name: '', provider: '', image: '', system: '', python: '', npm: '', setup: '', env: '', network: true, cpus: '', memoryGb: '', place: '', gpus: '' }
+const EMPTY: TemplateForm = { name: '', provider: '', image: '', system: '', python: '', npm: '', setup: '', env: '', networkMode: 'open', sites: '', isolation: 'standard', cpus: '', memoryGb: '', place: '', gpus: '', browser: 'chromium', firefox: false }
 
 const WIDE = '@media (min-width: 900px)'
 const ui = stylex.create({
@@ -111,7 +111,7 @@ function tabNote(section: Section, f: TemplateForm, files: number): string {
   if (section === 'software') return n((f.image.trim() ? 1 : 0) + splitList(f.system).length + splitList(f.python).length + splitList(f.npm).length)
   if (section === 'startup') return n(files + lines(f.setup).length)
   if (section === 'variables') return n(lines(f.env).length)
-  return f.network ? '' : 'Offline'
+  return f.networkMode === 'off' ? 'Offline' : f.networkMode === 'sites' ? 'Some sites' : ''
 }
 
 /** What the template will set up, one line each, for the summary on the left. */
@@ -127,7 +127,8 @@ function summary(f: TemplateForm, files: number, fields: string[], image?: strin
   if (has('files')) out.push({ text: files ? plural(files, 'starter file') : 'Empty workspace', set: files > 0 })
   if (has('setup_commands')) out.push({ text: commands ? plural(commands, 'setup command') : 'No setup commands', set: commands > 0 })
   if (has('env')) out.push({ text: vars ? plural(vars, 'variable') : 'No variables', set: vars > 0 })
-  if (has('network')) out.push({ text: f.network ? 'Internet on' : 'Internet off', set: !f.network })
+  if (has('network')) out.push(f.networkMode === 'sites' ? { text: `Internet: ${plural(parseSites(f.sites).length, 'site')} only`, set: true } : { text: f.networkMode === 'off' ? 'Internet off' : 'Internet on', set: f.networkMode === 'off' })
+  if (has('isolation') && f.isolation === 'strong') out.push({ text: 'Strong isolation (gVisor)', set: true })
   if (has('resources')) {
     const limits = [f.cpus.trim() && `${f.cpus.trim()} CPU`, f.memoryGb.trim() && `${f.memoryGb.trim()} GB memory`].filter(Boolean).join(', ')
     out.push({ text: limits || 'Default CPU and memory', set: Boolean(limits) })
@@ -171,6 +172,7 @@ export function TemplateEditorDialog({
     setError(null)
   }, [isOpen, providers, template, mode])
 
+  const allowedBrowsers = useAllowedBrowsers(isOpen && form.image.trim() === DESKTOP_IMAGE)
   const words = WORDS[mode]
   // The API does not send setup commands, variables or starter file contents back.
   const keepsHidden = mode !== 'create' && template !== null && template !== undefined && template.setup_commands === undefined
@@ -181,9 +183,19 @@ export function TemplateEditorDialog({
   const current = sections.find((s) => s.value === section) ?? sections[0]
   const unsupported = SECTIONS.flatMap((s) => s.fields).filter((f) => !has(f))
   const defaultImage = target?.default_image
-  const imageChoice = form.image === '' ? 'standard' : form.image === BROWSER_SANDBOX_IMAGE ? 'browser' : 'custom'
+  const imageChoice = form.image === '' ? 'standard' : form.image === BROWSER_SANDBOX_IMAGE ? 'browser' : form.image === DESKTOP_IMAGE ? 'desktop' : 'custom'
   const chosenPlace = target?.places?.find((pl) => pl.id === form.place)
   const gpuCount = chosenPlace?.gpus?.count ?? 0
+  // Places this template could run on: the chosen one, else any that is up.
+  const candidates = chosenPlace ? [chosenPlace] : (target?.places ?? []).filter((pl) => pl.available)
+  const sitesOffered = candidates.some((pl) => pl.network_modes?.includes('sites'))
+  const strongOffered = candidates.some((pl) => pl.isolation?.includes('strong'))
+  const hasGpus = (form.gpus ?? '').trim() !== '' && form.gpus !== '0'
+  const strongWhy = hasGpus
+    ? 'GPU sandboxes use standard isolation; gVisor supports GPUs only in part.'
+    : !strongOffered
+      ? 'Strong isolation needs gVisor (runsc) on the machine. No place here has it; ask your admin to install it.'
+      : ''
 
   function pick(value: File | File[] | null) {
     const files = value === null ? [] : Array.isArray(value) ? value : [value]
@@ -191,7 +203,8 @@ export function TemplateEditorDialog({
   }
 
   async function save() {
-    const built = templateBody(form, fields)
+    // A choice the place cannot take is not sent.
+    const built = templateBody(strongWhy ? { ...form, isolation: 'standard' } : form, fields)
     if (isWide && !form.name.trim()) setSection('basics')
     if ('error' in built) return setError(built.error)
     const tooBig = starters.find((f) => f.size > MAX_STARTER_FILE)
@@ -256,10 +269,11 @@ export function TemplateEditorDialog({
               options={[
                 { value: 'standard', label: 'Standard', description: 'No browser; the smaller default image' },
                 { value: 'browser', label: 'Web and browser', description: 'Chromium and Playwright MCP' },
+                { value: 'desktop', label: 'Desktop', description: 'A screen and a browser the agent drives' },
                 { value: 'custom', label: 'Custom image', description: 'Type a reference below' },
               ]}
               value={imageChoice}
-              onChange={(value) => set('image')(value === 'browser' ? BROWSER_SANDBOX_IMAGE : '')}
+              onChange={(value) => set('image')(value === 'browser' ? BROWSER_SANDBOX_IMAGE : value === 'desktop' ? DESKTOP_IMAGE : '')}
             />
           )}
           {has('image') && (
@@ -272,6 +286,15 @@ export function TemplateEditorDialog({
                 : 'Any Linux image with a shell. Empty uses the standard image.'}
               value={form.image}
               onChange={set('image')}
+            />
+          )}
+          {has('env') && form.image.trim() === DESKTOP_IMAGE && (
+            <BrowserChoice
+              browser={form.browser ?? 'chromium'}
+              firefox={form.firefox === true}
+              allowed={allowedBrowsers}
+              onBrowser={(browser) => setForm((f) => ({ ...f, browser }))}
+              onFirefox={(on) => setForm((f) => ({ ...f, firefox: on }))}
             />
           )}
           {has('packages') && (
@@ -309,11 +332,32 @@ export function TemplateEditorDialog({
       {current?.value === 'limits' && (
         <>
           {has('network') && (
-            <SettingList>
-              <SettingRow>
-                <Switch label="Internet access" description="Off blocks every outbound connection, including package installs after setup." value={form.network} onChange={set('network')} />
-              </SettingRow>
-            </SettingList>
+            <VStack gap={2}>
+              <RadioList label="Internet" value={form.networkMode} onChange={(v) => set('networkMode')(v as NetworkMode)}>
+                <RadioListItem value="open" label="Open" description="Reaches the public internet. Private networks stay blocked. Not logged." />
+                <RadioListItem value="sites" label="Only these sites" isDisabled={!sitesOffered && form.networkMode !== 'sites'} description={sitesOffered ? 'Everything else is refused, and every request is logged on the Network tab.' : 'No place here offers this. It needs an Agentry Sandbox place on Docker; E2B places cannot.'} />
+                <RadioListItem value="off" label="Off" description="No internet at all, including package installs after setup." />
+              </RadioList>
+              {form.networkMode === 'sites' && (
+                <TextArea
+                  label="Allowed sites"
+                  description="One per line. Write github.com for that site only; subdomains need *., as in *.github.com. Add :port for another port (default 80 and 443). Up to 200."
+                  rows={6}
+                  placeholder={'github.com\n*.github.com\npypi.org\napi.example.com:8443'}
+                  value={form.sites}
+                  onChange={set('sites')}
+                />
+              )}
+            </VStack>
+          )}
+          {has('isolation') && (
+            <VStack gap={2}>
+              <RadioList label="Isolation" value={strongWhy ? 'standard' : form.isolation} onChange={(v) => set('isolation')(v === 'strong' ? 'strong' : 'standard')}>
+                <RadioListItem value="standard" label="Standard" description="A normal container." />
+                <RadioListItem value="strong" label="Strong (gVisor)" isDisabled={Boolean(strongWhy)} description="Runs under gVisor, a stronger wall between the sandbox and the machine. A little slower." />
+              </RadioList>
+              {strongWhy && <Text type="supporting" color="secondary">{strongWhy}</Text>}
+            </VStack>
           )}
           {has('resources') && (
             <HStack gap={3} vAlign="start">
@@ -351,7 +395,7 @@ export function TemplateEditorDialog({
   return (
     <Dialog isOpen={isOpen} onOpenChange={(open: boolean) => !open && onClose()} width="min(1120px, 96vw)" maxHeight="94dvh" padding={0} purpose="form" aria-label={words.title}>
       <div {...stylex.props(ui.shell)}>
-        <header {...stylex.props(ui.header)}>
+        <div {...stylex.props(ui.header)}>
           <div {...stylex.props(ui.titles)}>
             <Heading level={2} maxLines={1}>{mode === 'create' ? form.name.trim() || words.title : words.title}</Heading>
             <Text type="supporting" color="secondary" maxLines={2}>
@@ -361,7 +405,7 @@ export function TemplateEditorDialog({
             </Text>
           </div>
           <IconButton label="Close" icon={<Icon icon={XMarkIcon} />} variant="ghost" size="sm" onClick={onClose} />
-        </header>
+        </div>
 
         {isWide ? (
         <div {...stylex.props(ui.split)}>

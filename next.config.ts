@@ -31,6 +31,26 @@ const csp = [
  * (the preview dialog's PDF), and run no script even when served as HTML.
  */
 const artifactCsp = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'"
+
+/**
+ * The mini-app frame page (`public/app-frame.html`) runs agent-written HTML inside a sandboxed iframe (an opaque
+ * origin, no `allow-same-origin`). It gets its own CSP instead of the app's: scripts and styles run inline and load
+ * only from three public CDNs and Google Fonts, and nothing can make a network request (`connect-src 'none'`), submit
+ * a form or be framed by another site.
+ */
+const appFrameCsp = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com",
+  "style-src 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com",
+  "font-src https://fonts.gstatic.com data:",
+  'img-src data: blob:',
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'self'",
+].join('; ')
+const APP_FRAME = '/app-frame.html'
+
 const ARTIFACT_CONTENT = '/api/agentry/agents/artifacts/:id/content'
 
 const nextConfig: NextConfig = {
@@ -65,7 +85,16 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/:path((?!api/agentry/agents/artifacts/[^/]+/content$|preview/).*)',
+        source: APP_FRAME,
+        headers: [
+          { key: 'Content-Security-Policy', value: appFrameCsp },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        ],
+      },
+      {
+        source: '/:path((?!api/agentry/agents/artifacts/[^/]+/content$|app-frame[.]html$|preview/).*)',
         headers: [
           { key: 'Content-Security-Policy', value: csp },
           { key: 'X-Content-Type-Options', value: 'nosniff' },

@@ -73,12 +73,12 @@ export function SettingsDialog({ identity, theme, model, canConfigureChannels }:
   return (
     <Dialog isOpen onOpenChange={open => { if (!open) go(null) }} width="min(1040px, 96vw)" maxHeight="94dvh" padding={0} aria-label="Settings">
       <div {...stylex.props(ui.shell)}>
-        <header {...stylex.props(ui.header)}>
+        <div {...stylex.props(ui.header)}>
           <div {...stylex.props(ui.title)}>
             <Heading level={2}>Settings</Heading>
           </div>
           <IconButton label="Close settings" tooltip="Close (Esc)" icon={<Icon icon={XMarkIcon} />} variant="ghost" size="sm" onClick={() => go(null)} />
-        </header>
+        </div>
         <div {...stylex.props(ui.split)}>
           <div {...stylex.props(ui.menu)}>
             <SettingsSidebar page={page} onPick={go} />

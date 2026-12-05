@@ -1,6 +1,9 @@
 'use client'
 
-/** Add or edit a Vault secret. The value field is write-only: editing with it empty keeps the stored value. */
+/**
+ * Add or edit a Vault secret: a password or key, or a login (site, username, password). The value and password fields
+ * are write-only: editing with them empty keeps the stored one. The username is not secret and is shown.
+ */
 import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList'
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -29,7 +32,10 @@ export function VaultSecretDialog({ secret, choices, onClose, onSaved }: {
 }) {
   const isNew = secret === null
   const [name, setName] = useState(secret?.name ?? '')
+  const [kind, setKind] = useState<'value' | 'login'>(secret?.kind ?? 'value')
   const [value, setValue] = useState('')
+  const [site, setSite] = useState(secret?.site ?? '')
+  const [username, setUsername] = useState(secret?.username ?? '')
   const [note, setNote] = useState(secret?.note ?? '')
   const [scope, setScope] = useState<'all' | 'some'>(secret === null || secret.agents === 'all' ? 'all' : 'some')
   const [picked, setPicked] = useState<string[]>(secret !== null && secret.agents !== 'all' ? secret.agents : [])
@@ -38,14 +44,21 @@ export function VaultSecretDialog({ secret, choices, onClose, onSaved }: {
 
   const nameProblem = isNew && name !== '' && !NAME.test(name) ? 'Use capital letters, digits and _, starting with a letter' : undefined
   const valueProblem = value !== '' && value.trim().length < 4 ? 'At least 4 characters' : undefined
-  const canSave = !busy && NAME.test(name) && (isNew ? value.trim().length >= 4 : valueProblem === undefined) && (scope === 'all' || picked.length > 0)
+  const login = kind === 'login'
+  const secretOk = isNew ? value.trim().length >= 4 : valueProblem === undefined
+  const canSave = !busy && NAME.test(name) && (login ? site.trim() !== '' && username.trim() !== '' && secretOk : secretOk) && (scope === 'all' || picked.length > 0)
 
   async function save() {
     if (!canSave) return
     setBusy(true)
     setError(null)
     const input: VaultSecretInput = { note: note.trim() === '' ? null : note.trim(), agents: scope === 'all' ? 'all' : picked }
-    if (value !== '') input.value = value
+    if (login) {
+      input.kind = 'login'
+      input.site = site.trim()
+      input.username = username
+      if (value !== '') input.password = value
+    } else if (value !== '') input.value = value
     try {
       const saved = await api.saveVaultSecret(name, input)
       setValue('')
@@ -62,13 +75,19 @@ export function VaultSecretDialog({ secret, choices, onClose, onSaved }: {
     <FormDialog
       isOpen
       onClose={onClose}
-      title={isNew ? 'Add secret' : `Edit ${secret.name}`}
-      note="The value is never shown again after saving."
+      title={isNew ? (login ? 'Add login' : 'Add secret') : `Edit ${secret.name}`}
+      note={login ? 'The password is never shown again after saving.' : 'The value is never shown again after saving.'}
       action={{ label: 'Save', isLoading: busy, isDisabled: !canSave }}
       isBusy={busy}
       onSubmit={event => { event.preventDefault(); void save() }}
     >
       <VStack gap={3}>
+        {isNew && (
+          <RadioList label="What is it" value={kind} onChange={v => setKind(v === 'login' ? 'login' : 'value')}>
+            <RadioListItem value="value" label="Password or key" />
+            <RadioListItem value="login" label="Login" />
+          </RadioList>
+        )}
         {isNew && (
           <TextInput
             label="Name"
@@ -78,12 +97,14 @@ export function VaultSecretDialog({ secret, choices, onClose, onSaved }: {
             {...(nameProblem === undefined ? {} : { status: { type: 'error' as const, message: nameProblem } })}
           />
         )}
+        {login && <TextInput label="Site" description="The website, like news.ycombinator.com. Agents can only type this login there." value={site} onChange={setSite} />}
+        {login && <TextInput label="Username" value={username} onChange={setUsername} />}
         <TextInput
-          label="Value"
+          label={login ? 'Password' : 'Value'}
           type="password"
           value={value}
           onChange={setValue}
-          {...(isNew ? {} : { placeholder: 'Leave empty to keep the current value' })}
+          {...(isNew ? {} : { placeholder: login ? 'Leave empty to keep it' : 'Leave empty to keep the current value' })}
           {...(valueProblem === undefined ? {} : { status: { type: 'error' as const, message: valueProblem } })}
         />
         <TextInput label="Note" isOptional description="What it is for; agents see this." value={note} onChange={setNote} />

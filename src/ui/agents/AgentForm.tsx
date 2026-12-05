@@ -443,7 +443,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
 
   return (
     <div {...stylex.props(ui.shell)}>
-      <header {...stylex.props(ui.header)} style={hue ? { backgroundColor: tint(hue, 8) } : undefined}>
+      <div {...stylex.props(ui.header)} style={hue ? { backgroundColor: tint(hue, 8) } : undefined}>
         {form ? (
           <Popover
             isOpen={avatarOpen}
@@ -466,10 +466,10 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           </Text>
         </div>
         <IconButton label="Close" icon={<Icon icon={XMarkIcon} />} variant="ghost" size="sm" onClick={close} />
-      </header>
+      </div>
 
       {!form ? (
-        <div {...stylex.props(ui.body)} aria-busy="true" aria-label="Loading agent">
+        <div {...stylex.props(ui.body)} role="status" aria-busy="true" aria-label="Loading agent">
           <VStack gap={4} padding={6}>
             <Skeleton height={40} />
             <Skeleton height={40} index={1} />

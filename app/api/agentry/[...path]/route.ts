@@ -28,7 +28,7 @@ async function handle(req: Request): Promise<Response> {
   }
   if (STATE_CHANGING.has(req.method) && !checkCsrf(req, auth.session)) return jsonError(403, 'forbidden')
 
-  const extra: Record<string, string> = { accept: req.method === 'GET' && path.endsWith('/content') ? '*/*' : 'application/json' }
+  const extra: Record<string, string> = { accept: req.method === 'GET' && path.endsWith('/content') || path.endsWith('/screen.png') || path.endsWith('/stream.mjpg') ? '*/*' : 'application/json' }
   const type = req.headers.get('content-type')
   if (type) extra['content-type'] = type
   // Bodies pass through unchanged: the API adds connectors and enforces app grants itself.

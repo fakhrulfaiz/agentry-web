@@ -44,6 +44,7 @@ describe('isAllowed', () => {
     ['GET', '/agents/environments/env_1/folders'],
     ['GET', '/agents/environments/env_1/ports'],
     ['GET', '/agents/environments/env_1/snapshots'],
+    ['GET', '/agents/environments/env_1/network-log'],
     ['POST', '/agents/environments/env_1/snapshots'],
     ['POST', '/agents/environments/env_1/restore'],
     ['DELETE', '/agents/environments/snapshots/snap_0123456789abcdef0123456789abcdef'],
@@ -238,6 +239,7 @@ describe('sandbox routes', () => {
     expect(isAllowed('PUT', '/agents/environments/snapshots/import')).toBe(false)
     expect(isAllowed('GET', '/agents/environments/snapshots/import')).toBe(false)
     expect(isAllowed('PUT', '/agents/environments/env_1/snapshots')).toBe(false)
+    expect(isAllowed('POST', '/agents/environments/env_1/network-log')).toBe(false)
     expect(isAllowed('DELETE', '/agents/environments/env_1/restore')).toBe(false)
     expect(isAllowed('POST', '/agents/environments/runtimes')).toBe(false)
     expect(isAllowed('DELETE', '/agents/environments')).toBe(false)
@@ -311,6 +313,7 @@ describe('bot and room routes', () => {
     expect(isAllowed('PUT', '/agents/vault/secrets/GITHUB_TOKEN')).toBe(true)
     expect(isAllowed('DELETE', '/agents/vault/secrets/GITHUB_TOKEN')).toBe(true)
     expect(isAllowed('POST', '/agents/vault/secrets/GITHUB_TOKEN')).toBe(false)
+    expect(isAllowed('POST', '/agents/vault/requests/appr_1')).toBe(true)
     expect(isAllowed('GET', '/agents/vault/secrets/GITHUB_TOKEN')).toBe(false)
     expect(isAllowed('GET', '/agents/vault')).toBe(false)
   })

@@ -22,11 +22,13 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
+import { NARROW_QUERY } from '@/ui/shell/SidePanel'
 import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, IdentificationIcon, LightBulbIcon, ServerStackIcon, SparklesIcon, TrashIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment } from '@/api/types'
+import type { BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo } from '@/agents/form-data'
 import { descriptionError, grantsOf } from '@/agents/form'
 import { goToLogin } from '@/chat/use-conversation'
@@ -38,6 +40,8 @@ import { BotRoutines } from '@/ui/bots/BotRoutines'
 import { BotAvatar, botMascotOf } from '@/ui/bots/BotAvatar'
 import { BotMascotPicker } from '@/ui/bots/BotMascotPicker'
 import { canChatIn } from '@/ui/sandboxes/format'
+import { BotComputerSection } from '@/ui/bots/BotComputerSection'
+import { botComputerRow, COMPUTER_CHOICES, computerOf } from '@/ui/bots/computer'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
 const handleKey = (value: string) => value.trim().replace(/^@/, '').toLowerCase()
@@ -56,7 +60,7 @@ type BotAgentSettings = {
 /** What every bot does, whatever is stored: learn, remember, and ask before using it. */
 const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 
-const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Runs on', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills' }
+const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills' }
 
 export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   bot: Bot
@@ -84,9 +88,18 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const [avatar, setAvatar] = useState(() => botMascotOf(bot))
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [environmentId, setEnvironmentId] = useState(bot.environment_id ?? '')
+  const [computerKind, setComputerKind] = useState<BotComputerKind>(() => computerOf(bot).kind)
+  const [environmentId, setEnvironmentId] = useState(computerOf(bot).environment_id ?? '')
+  const [computerRow, setComputerRow] = useState<BotComputer | undefined>(undefined)
+  useEffect(() => {
+    // One list call; an older API without it just leaves the state line out.
+    let alive = true
+    Promise.resolve().then(() => api.listBotComputers()).then((list) => { if (alive) setComputerRow(botComputerRow(list.data, bot.id)) }, () => {})
+    return () => { alive = false }
+  }, [bot.id, bot.updated_at])
   const [sandboxes, setSandboxes] = useState<SandboxEnvironment[] | null>(null)
   const [section, setSection] = useState<Section | null>(null)
+  const narrow = useMediaQuery(NARROW_QUERY)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [agentSettings, setAgentSettings] = useState<BotAgentSettings | null>(null)
   const [hostTools, setHostTools] = useState<HostToolInfo[]>([])
@@ -158,11 +171,20 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     setPresenceTouched(false)
     setAvatar(botMascotOf(bot))
     setAvatarOpen(false)
-    setEnvironmentId(bot.environment_id ?? '')
+    setComputerKind(computerOf(bot).kind)
+    setEnvironmentId(computerOf(bot).environment_id ?? '')
     setError(null)
     setSection(next)
   }
 
+  /** The computer, only when it changed. An API without computers gets the old sandbox id instead. */
+  const computerPatch = (): UpdateBotParams => {
+    const before = computerOf(bot)
+    const chosenId = computerKind === 'sandbox' ? environmentId : ''
+    if (computerKind === before.kind && chosenId === (computerKind === 'sandbox' ? before.environment_id ?? '' : '')) return {}
+    if (bot.computer === undefined) return { environment_id: chosenId === '' ? null : chosenId }
+    return { computer: computerKind === 'sandbox' ? { kind: computerKind, environment_id: environmentId } : { kind: computerKind } }
+  }
   const key = handleKey(handle)
   const handleError = !key ? 'A handle is required.' : bots.some((other) => other.id !== bot.id && handleKey(other.handle) === key) ? 'This handle is already used.' : null
   const save = (event?: FormEvent<HTMLFormElement>) => {
@@ -180,6 +202,10 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     }
     if (handleError !== null) {
       // The handle already has an inline status.
+      return
+    }
+    if (section === 'where' && computerKind === 'sandbox' && environmentId === '') {
+      setError('Pick a sandbox, or choose another kind of computer.')
       return
     }
     setSaving(true)
@@ -200,7 +226,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         // Live working/needs_you state is set by the turn engine; an untouched
         // selector must never write an "available" over it.
         ...(presenceTouched ? { presence } : {}),
-        ...(environmentId !== (bot.environment_id ?? '') ? { environment_id: environmentId === '' ? null : environmentId } : {}),
+        ...computerPatch(),
         color: avatar.color,
         mascot_body: avatar.body,
         mascot_face: avatar.face,
@@ -264,7 +290,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     { section: 'tools', icon: WrenchScrewdriverIcon },
     { section: 'apps', icon: SparklesIcon },
     { section: 'skills', icon: LightBulbIcon },
-    { section: 'where', icon: ServerStackIcon, value: (bot.environment_id ? sandboxes?.find((env) => env.id === bot.environment_id)?.name ?? 'Sandbox' : 'This server') },
+    { section: 'where', icon: ServerStackIcon, value: COMPUTER_CHOICES.find((choice) => choice.kind === computerOf(bot).kind)?.title },
     { section: 'behaviour', icon: ChatBubbleLeftEllipsisIcon, value: bot.presence === 'paused' ? 'Paused' : undefined },
   ]
   // Agentry is managed by Agentry: only its behaviour (pause) and what it remembers are open.
@@ -292,7 +318,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           <IconButton label="Back" size="sm" variant="ghost" icon={<Icon icon={ChevronLeftIcon} />} onClick={() => { setSection(null); setError(null) }} />
         )}
         <StackItem size="fill">{section !== null && <Heading level={2}>{TITLES[section]}</Heading>}</StackItem>
-        <IconButton label="Close details" size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} />} onClick={onClose} />
+        {/* In the drawer (narrow) its header already has the close button. */}
+        {!narrow && <IconButton label="Close details" size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} />} onClick={onClose} />}
       </HStack>
       {section === null && (
         <>
@@ -438,23 +465,15 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                 </SettingList>
             )}
             {section === 'where' && (
-                <SettingList label="Where it works">
-                  <SettingRow title="Runs on" description="Applies from the next message, in a new session.">
-                    <Selector
-                      label="Runs on"
-                      isLabelHidden
-                      value={environmentId}
-                      onChange={(value) => setEnvironmentId(value ?? '')}
-                      options={[
-                        { value: '', label: 'This server' },
-                        ...(sandboxes ?? []).map((env) => ({ value: env.id, label: env.name ?? env.id })),
-                        ...(environmentId !== '' && sandboxes !== null && !sandboxes.some((env) => env.id === environmentId)
-                          ? [{ value: environmentId, label: 'Removed sandbox' }]
-                          : []),
-                      ]}
-                    />
-                  </SettingRow>
-                </SettingList>
+              <BotComputerSection
+                bot={bot}
+                bots={bots}
+                kind={computerKind}
+                environmentId={environmentId}
+                onChange={(next) => { setComputerKind(next.kind); setEnvironmentId(next.environmentId) }}
+                sandboxes={sandboxes}
+                row={computerRow}
+              />
             )}
             {editable && <Button label="Save" variant="primary" isLoading={saving} isDisabled={saving} onClick={() => save()} />}
           </VStack>

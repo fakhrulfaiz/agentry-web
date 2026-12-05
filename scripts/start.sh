@@ -44,7 +44,7 @@ run_node() {
   else
     ui_ok "Build is up to date (--rebuild to force)."
   fi
-  exec pnpm exec next start -p "$PORT"
+  exec node server.mjs -p "$PORT"
 }
 
 ensure_gum

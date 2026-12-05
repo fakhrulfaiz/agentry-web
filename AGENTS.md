@@ -8,31 +8,7 @@ Read this first in every session. `CLAUDE.md` is a symlink to this file; edit `A
 
 ## Status
 
-- F1 (shell + sign-in + chat): **implemented** on `feat/f1` (all 8 plan tasks). The final whole-branch review is done and its fixes are in (Markdown images, Keycloak refresh/logout hardening, stream snapshot ordering, security headers). Keycloak live check DONE 2026-11-28 (P0 below). **Pending:** the live check against a real Agentry (`docs/live-check.md` has no recorded result).
-  - Spec: `docs/superpowers/specs/2026-11-08-agentry-web-f1-design.md`
-  - Plan: `docs/superpowers/plans/2026-11-08-agentry-web-f1.md` (8 tasks)
-- F1.1 (chat fidelity): **implemented** on `feat/f1-1` and through its final review fix wave. Live reasoning and tool cards from the real backend's item log, expandable subagent cards, the Trajectory view (ledger, overview, Event details), the full-featured composer (model and effort for new chats and mid-chat, slash-command slot), chat title menu with starred chats, and less rounded inputs. Pinned by fixtures recorded from the live backend (`tests/fixtures/live/`).
-  - Plan: `docs/superpowers/plans/2026-11-09-f1-1-chat-fidelity.md`
-- Agentry Sandbox (2026-11-24, backend only): separate service `~/code/agentry-sandbox` (Docker, E2B envd, egress guard, configurable limits) is the API's `sandbox` environment provider; chats on a sandbox environment run every tool inside it (plan `docs/superpowers/plans/2026-11-25-agentry-sandbox-integration.md`, spec `docs/superpowers/specs/2026-11-25-agentry-sandbox-design.md`). Plan 3 (web, 2026-11-24, complete): named environments with live sandbox state, Start/Stop/Reset and New chat here on the detail page, the two-pane template editor (software, startup, variables, internet and CPU/memory limits), "Runs on" choices in plain words with availability, the Providers tab with the standard image's software, and provider and state in the composer's environment menu. Dev: start `agentry-sandbox` before the API and set `AGENTRY_SANDBOX_URL`/`AGENTRY_SANDBOX_KEY` for it. User guide (setup, tutorial, limits, API, troubleshooting): `docs/sandboxes.md`.
-- Agents page (2026-11-10): saved agents CRUD at `/agents`, bundled starters, agent menu in new chats, per-agent app grants enforced by the API (spec `docs/superpowers/specs/2026-11-10-agents-page-design.md`). Done 2026-11-28 (spec `2026-11-26-agents-import-and-owner-connectors-design.md`): import from a GitHub/gist link or pasted text, Export (JSON/Markdown), Save as agent on a subagent card, connector keys in the API (every session, scheduled runs included), BFF soft app note removed. Delegating to a saved agent by name DONE 2026-11-29 (API CHANGELOG: accepts a unique name or id). Still to do: deleting `src/server/connectors-store.ts` once no file entries are left (it only migrates old keys now).
-- Later specs: F2 admin, F3 artifacts/files, F4 trace inspector + subagent views (F4 also: keyboard access for the trajectory overview). Drafts 2026-11-26 (not built, open questions inside): F3 remainder `docs/superpowers/specs/2026-11-26-f3-workspace-panel-design.md` + plan `docs/superpowers/plans/2026-11-26-f3-workspace-panel.md`; F4 `docs/superpowers/specs/2026-11-26-f4-trace-inspector-design.md` + plan `docs/superpowers/plans/2026-11-26-f4-trace-inspector.md`.
-
-## Working-tree provenance (2026-11-10)
-
-Parts of the current uncommitted work under `main` were authored by a different agent session (skills/commands `/` menu, the Artifacts page, the scheduled-list restyle and wire-type updates, fonts, the thinking row and single-scrollbar fixes — see their CHANGELOG entries). Commits per the user's call come later; until then:
-
-- Scheduled tasks detail page (`/scheduled/{id}`, `src/ui/scheduled/ScheduleDetail.tsx` + route + `tests/component/schedule-detail.spec.tsx`): authored 2026-11-10 in a separate session (mockups: claude.ai detail + DeepSeek automation panel).
-- `tests/component/slash-menu.spec.tsx` mock typing was fixed by the detail-page session so `pnpm typecheck` passes.
-- Artifacts rewiring (2026-11-10, this session): the other agent's Artifacts page was built against the F3 cowork spec (`GET /v1/agents/artifacts`), which the backend never implemented; `src/api/client.ts` (`listSessionArtifacts`), `src/api/types.ts` (`SessionArtifactEntry/List`, slimmed `Artifact`), `src/artifacts/{artifact.ts,kind.ts}`, `src/ui/artifacts/*`, `src/ui/chat/SessionArtifacts.tsx`, `src/server/{allowlist.ts,artifact-bytes.ts}` and `app/api/agentry/agents/sessions/[id]/artifacts/[...path]/route.ts` (the old `agents/artifacts/[id]/content` route is deleted) now speak the backend's per-session endpoints. Suite flakiness (reveal, schedule-detail, agent-form, sandboxes hitting the 5s timeout) was CPU contention from one worker per core on heavy jsdom renders; `vitest.config.ts` now sets `maxWorkers: 3` (2026-11-26). If a full run still times out on a loaded machine, use `--no-file-parallelism`.
-- The cards 403 test and the trajectory draft test listed here earlier pass (checked 2026-11-26; the 403 test's dynamic import is now static).
-
-## Resume / start the F1 plan
-
-In a Claude Code session opened in `~/code/agentry-web`, say:
-
-> Execute docs/superpowers/plans/2026-11-08-agentry-web-f1.md with subagent-driven-development (implementers on Opus, reviewers on Sonnet).
-
-Progress is tracked in the plan's ledger under `.superpowers/sdd/` (git-ignored); if one exists, resume from it instead of restarting.
+Built (details in CHANGELOG.md): F1 shell, sign-in and chat; F1.1 chat fidelity (live reasoning and tool cards, subagent cards, Trajectory, full composer); Agents page (CRUD, Library, import/export, delegation to saved agents, self-learning); Sandboxes (named environments, templates, snapshots, terminals); bots, Vault and settings; scheduled tasks; artifacts and the workspace panel. Specs: `docs/superpowers/specs/`; plans: `docs/superpowers/plans/`. The Agentry API is in `~/code/dsh-agents-api` (see its `AGENTS.md`), the sandbox service in `~/code/agentry-sandbox`; sandbox user guide: `docs/sandboxes.md`. Open work, live checks and ideas: `docs/backlog.md`.
 
 ## Rules
 
@@ -59,7 +35,9 @@ Agentry has both agents and bots, and both are current focus. They may need to b
 ## Toolchain and commands
 
 - The `pnpm` on the default WSL PATH is a Windows binary. Prefix shells with `export PATH=$HOME/.nvm/versions/node/v24.19.0/bin:$PATH` (Node 24, pnpm 11).
-- Launchers (README "Running it"): `scripts/dev.sh` (`next dev`), `scripts/dev.sh image` (Docker image → `dist/agentry-web-<tag>.tar`), `scripts/start.sh` (deploys the newest tar as container `agentry-web`; `--no-docker` for `next start`). All check that the Agentry API is up first.
+- Custom server (2026-12-05): `server.mjs` wraps Next (`pnpm dev` = `node server.mjs --dev`, `pnpm start`, the Docker image's `CMD`); it adds the screen WebSocket `/api/agentry-ws/screen` (Origin check, session via the internal route `app/api/internal/screen-auth`, pipe to the API). Do not run bare `next dev`/`next start` when you need Watch over VNC. In dev it starts `next dev` on an internal loopback port through `node_modules/.bin/next` and forwards to it: running Next in-process (or `node .../next/dist/bin/next dev` directly) breaks Turbopack ("Could not parse module '[project]/instrumentation.ts', file not found") and leaves a bad `.next/dev` cache; if you see that error, `rm -rf .next/dev`.
+- Launchers (README "Running it"): `scripts/dev.sh` (`node server.mjs --dev`), `scripts/dev.sh image` (Docker image → `dist/agentry-web-<tag>.tar`), `scripts/start.sh` (deploys the newest tar as container `agentry-web`; `--no-docker` for `next start`). All check that the Agentry API is up first.
+- Vitest runs with `maxWorkers: 3` (`vitest.config.ts`); if a full run still times out on a loaded machine, use `--no-file-parallelism`.
 - Branches: work on `develop`; `main` only via a `develop` → `main` PR. CI (`.github/workflows/ci.yml`) runs typecheck + Vitest on pushes to `develop`, plus e2e and a Docker build on PRs to `main`; `publish.yml` releases on merge to `main`: image to GHCR, tag `v<version>`, GitHub Release. A release needs a new `package.json` version (the PR fails otherwise) and a `## <version>` CHANGELOG section for its notes.
 - `pnpm dev` · `pnpm build` · `pnpm start` · `pnpm typecheck` · `pnpm test` (Vitest) · `pnpm test:e2e` (Playwright).
 - pnpm 11 blocks dependency build scripts; decisions live in `pnpm-workspace.yaml` (`allowBuilds`).
@@ -78,14 +56,24 @@ Agentry has both agents and bots, and both are current focus. They may need to b
 
 Generic, reused pieces. New generic UI goes in `src/ui/shared/` with a one-line doc comment saying what it is; add it here.
 
+- `src/ui/shared/BrowserLogo.tsx`: a browser's logo (Chrome, Edge, Brave, Firefox, Chromium) on the white logo tile, from `public/logos/` (2026-12-05, browser cards for desktops).
 - `src/ui/shared/IconTile.tsx`: coloured icon tile (agents, environments, cards).
 - `src/ui/shared/FolderPicker.tsx`: Finder-style column folder browser (breadcrumb, lazy columns, new folder); takes any `listFolders(path)` loader (2026-11-28, used by the project dialog).
 - `src/ui/shared/AppLogo.tsx`: a connected app's or agent's logo (Composio logo host) with a letter-avatar fallback (2026-11-29, Connect cards, Connect agents).
 - `src/ui/shared/PromptChips.tsx`: wrapping row of small clickable suggestion chips (starter prompts) (2026-11-28, Ask Agentry on the new-chat page).
+- `src/ui/shared/AppFrame.tsx`: runs agent-written HTML in a locked frame (`sandbox="allow-scripts"` only, own CSP via `public/app-frame.html` + `next.config.ts`; theme colours in, height out, own-iframe messages only); `src/ui/chat/AppCard.tsx` is the chat card (Full screen, Download, replaced-by-newer line), `src/chat/mini-app.ts` reads a `show_app` call (2026-12-05, mini apps in chat; the card is for any chat, bots store `app` lines).
 - `src/ui/shared/DefinitionRow.tsx`: label/value rows for About panels; `src/ui/shared/CopyButton.tsx`: copy-to-clipboard icon button (2026-11-28, Sandboxes detail).
+- `src/ui/shared/RemoteScreen.tsx`: live remote screen (MJPEG stream, falling back to `LiveImage` screenshots) with take-control input: hover, drag, wheel, keys, paste (2026-12-05).
+- `src/ui/shared/DesktopScreen.tsx`: a desktop's live screen (VNC, MJPEG fallback) with Take control (the 6081 control lease) and a labelled Full screen button in one toolbar row; takes the environment id, a name and the surrounding words; `screen-control-request.ts` lets a sign-in card ask it to take control when it shows (2026-12-05, bot Watch panel and a desktop's Screen tab).
+- `src/ui/shared/VncScreen.tsx`: noVNC remote screen over a WebSocket (view-only or controlling, clipboard both ways); noVNC is imported only in the browser (2026-12-05, Watch).
+- `src/ui/shared/LiveImage.tsx`: an image that refreshes itself about once a second while active and the tab is visible, swapping without a flash, with waiting and failed text (2026-12-05, Watch a desktop bot).
+- `src/ui/shared/LiveScreenThumb.tsx`: small 16:10 picture of a desktop's screen (takes an environment id, refreshes about every 3 s while `isLive`, once a minute otherwise) that opens something on click (2026-12-05, Overview and the bot roster).
+- `src/ui/bots/BotStatusMark.tsx`: `WithStatusMark` puts the working / needs you / paused mark on an avatar and `statusWords` gives the plain words, from `roomStatus` (2026-12-05).
+- `src/ui/shared/FullscreenFrame.tsx`: wraps content (a remote screen) with a Full screen button and, in full screen, an overlay bar (your controls + Exit) and optional Keyboard Lock for Esc (2026-12-05, Watch).
 - `src/ui/shared/FlowGraph.tsx`: root card joined by elbow lines to a column of status node cards; stacks when narrow (2026-11-29, Tasks tab Flow view).
 - `src/ui/cards/EntityCard.tsx`: `EntityCard`, `CardGrid` (`layout="grid"`, `"rows"` or `"compact"` for long lists), `Fact` for card grids and bordered lists (Agents, Sandboxes, Scheduled, Skills).
 - `src/ui/shared/FormDialog.tsx`: the one dialog layout (title with close, fields, footer note + Cancel + action); use it for every form or confirm dialog that needs fields (2026-11-29).
+- `src/ui/shared/StepChecklist.tsx`: rounded checklist of steps (done check, spinner, failed mark with reason, numbered later steps); each step can carry detail or controls (2026-12-05, Add a machine).
 - `src/ui/shared/SectionNav.tsx`: side menu of sections for a wide editor dialog (`SECTION_NAV_QUERY` picks the width) (2026-11-29).
 - `src/ui/shared/lift.ts`: `liftStyles.card`, the hover lift for a card you can act on (2026-11-29).
 - `src/ui/shared/SettingList.tsx`: `SettingList` + `SettingRow`, bordered setting rows with the control on the right; use for settings in dialogs instead of loose toggles (2026-11-29).

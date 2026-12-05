@@ -49,7 +49,7 @@ export function StarterCard({ name, onPick, onDismiss }: { name: string; onPick(
         </HStack>
         <List density="balanced">
           {STARTING_POINTS.map((choice, index) => (
-            <ListItem key={choice} label={choice} endContent={<Text type="supporting" color="secondary" aria-hidden="true">{letter(index)}</Text>} onClick={() => onPick(choice)} />
+            <ListItem key={choice} label={<Text>{choice}</Text>} align="first-line" endContent={<Text type="supporting" color="secondary" aria-hidden="true">{letter(index)}</Text>} onClick={() => onPick(choice)} />
           ))}
         </List>
       </VStack>

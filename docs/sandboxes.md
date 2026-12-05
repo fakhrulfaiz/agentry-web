@@ -67,7 +67,7 @@ hc run --bg --no-parent --outlive-parent --name agentry-web --cwd ~/code/agentry
 
 Check it:
 - `hc read agentry-sandbox` shows the service listening on 3090, plus the admin page line when an admin key is set.
-- In the web app, **Sandboxes → Providers** shows "Isolated sandbox" as **Available**, with its Docker version and the standard image's software.
+- In the web app, **Sandboxes → Machines** shows "Isolated sandbox" as **Available**, with its Docker version and the standard image's software.
 
 After pulling new API code, restart the API; it rebuilds when it starts. After changing the sandbox images, run `pnpm images:build` again.
 
@@ -223,7 +223,7 @@ The full contract is in `~/code/dsh-agents-api/openapi/agentry.yaml`. The sandbo
 | No "Isolated sandbox" choice | The API has no `AGENTRY_SANDBOX_URL`/`AGENTRY_SANDBOX_KEY`. Set both and restart the API |
 | "Isolated sandbox" disabled, "not reachable" | Start the sandbox service (`hc read agentry-sandbox` for its log), then reload |
 | "refused the configured key" | The API's `AGENTRY_SANDBOX_KEY` doesn't match the service's `AGENTRY_SANDBOX_API_KEYS` hash. Recompute it from the same key file |
-| "Docker is not reachable" | Start Docker Desktop, then reload the Providers tab |
+| "Docker is not reachable" | Start Docker Desktop, then reload the Machines tab |
 | Create fails with "limit … reached" | Delete or stop sandboxes you don't need, or raise the limit (see Limits) |
 | Failed: `setup command "…" failed (exit N)` | Fix the template's command (it runs as `agent` in the workspace; use `sudo` for system changes), then create a new environment or **Reset** |
 | Card says **Unreachable** | The service is down or slow; the environment is fine. Restart the service |

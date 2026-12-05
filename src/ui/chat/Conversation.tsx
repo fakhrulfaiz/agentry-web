@@ -42,6 +42,7 @@ import { useSkillCommands, useSkillsLoader } from '@/skills/skills-store'
 import { goToLogin, useConversation, type ActionAnswer, type ClosedReason } from '@/chat/use-conversation'
 import { ErrorBanner, isUnavailable } from '@/ui/errors/ErrorBanner'
 import { ChatEnvironmentChip } from './ChatEnvironmentChip'
+import { SignInHandoffContext } from './sign-in-handoff'
 import { ChatTitleMenu } from '@/ui/shell/ChatTitleMenu'
 import { RenameDialog, SESSIONS_CHANGED, type SessionRef } from '@/ui/shell/session-actions'
 import { TopBar } from '@/ui/shell/TopBar'
@@ -60,6 +61,8 @@ import { HelpersButton } from './HelpersButton'
 import { LearningNotices } from './LearningNotices'
 import { ConnectionPill } from './ConnectionPill'
 import { Message, renderRows } from './Message'
+import { ReplacedApps } from './AppCard'
+import { replacedApps } from '@/chat/mini-app'
 import { scrollToItem } from './reveal'
 import { StreamScrollButton } from './StreamScrollButton'
 import { DeliveredFiles, useSessionDeliverables } from './SessionArtifacts'
@@ -407,6 +410,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     turnEnded,
   })
   const retries = retryTexts(state.items)
+  const replaced = useMemo(() => replacedApps(state.items), [state.items])
   // A running turn folds into one live line too, unless "Always show steps" is on.
   const entries = groupTurns(split.items, state.turnOf, state.turns, { live: !showSteps, waitingSubagents: new Set(split.bySubagent.keys()) })
   const changesAt = changesPlacement(entries, state.turnOf, state.turns)
@@ -414,9 +418,16 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   const unplacedFiles = [...deliverables.byTurn].filter(([turnId]) => !placedTurns.has(turnId)).flatMap(([, files]) => files)
   // A chat with nothing in it yet has no trajectory to switch to (unknown while its history loads).
   const blank = loaded && state.items.length === 0 && state.turns.length === 0
+  // A sign-in card's Take control: the desktop's own page, on its Screen tab with control, in a new tab so this chat stays put.
+  const desktopId = sandboxEnvironmentProp(session?.environment).environmentId
+  const signInHandoff = useMemo(
+    () => desktopId === undefined ? null : () => { window.open(`/sandboxes/${encodeURIComponent(desktopId)}?screen=control`, '_blank') },
+    [desktopId],
+  )
   const shown: View = blank ? 'chat' : view
 
   return (
+    <SignInHandoffContext.Provider value={signInHandoff}>
     <PreviewPanelProvider sessionId={session?.id ?? null}>
     <PanelConversationContext.Provider value={panelData}>
     <BrowserAutoOpen loaded={loaded && ready} />
@@ -464,6 +475,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
               />
             }
           >
+            <ReplacedApps.Provider value={replaced}>
             <SubagentItems.Provider value={subagentItems}>
               <SubagentActions.Provider value={split.bySubagent}>
               <ChatMessageList isStreaming={streaming}>
@@ -513,6 +525,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
               </ChatMessageList>
               </SubagentActions.Provider>
             </SubagentItems.Provider>
+            </ReplacedApps.Provider>
           </ChatLayout>
         </VStack>
         {!blank && (
@@ -528,5 +541,6 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     </SessionFilesContext.Provider>
     </PanelConversationContext.Provider>
     </PreviewPanelProvider>
+    </SignInHandoffContext.Provider>
   )
 }

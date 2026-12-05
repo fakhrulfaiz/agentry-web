@@ -100,6 +100,22 @@ describe('room reducer', () => {
     expect(selectLines(next).at(-1)).toMatchObject({ id: 'm3', text: 'Saved' })
   })
 
+  it('drops a finished turn’s narration once its reply is stored, and does not bring it back from the stream', () => {
+    const narration = [
+      { kind: 'assistant' as const, id: 'item_1', text: 'Opening the Terminal.', streaming: false },
+      { kind: 'assistant' as const, id: 'item_2', text: 'Both are done.', streaming: false },
+    ]
+    const working = roomReducer(loaded(), { type: 'live', sessionId: 'sess_1', botId: 'bot_ada', views: narration })
+    expect(selectLines(working).map((line) => line.text)).toEqual(['Opening the Terminal.', 'Both are done.'])
+
+    const stored = roomReducer(working, {
+      type: 'message',
+      message: message('m3', { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text: 'Both are done.', session_id: 'sess_1', item_id: 'item_2' }),
+    })
+    const replayed = roomReducer(stored, { type: 'live', sessionId: 'sess_1', botId: 'bot_ada', views: narration })
+    expect(selectLines(replayed).map((line) => line.text)).toEqual(['Both are done.'])
+  })
+
   it('merges live assistant items into the transcript by session id without duplicating them', () => {
     const withStored = roomReducer(loaded(), {
       type: 'message',

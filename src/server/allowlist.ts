@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -29,6 +29,8 @@ const DEPARTMENT = { id: 'department' } as const
 const CHANNEL_PROVIDER = { id: 'channel_provider' } as const
 const TERMINAL = { id: 'terminal' } as const
 const VAULT_SECRET = { id: 'vault_secret' } as const
+const VAULT_REQUEST = { id: 'vault_request' } as const
+const MACHINE = { id: 'machine' } as const
 const TURN = { id: 'turn' } as const
 const JOB = { id: 'job' } as const
 const BOT = { id: 'bot' } as const
@@ -91,9 +93,18 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'folders'] },
   // Ports an app in the sandbox listens on. The preview itself (`ports/{port}/...`) is served by `/preview/<token>/`, never through this proxy.
   { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'ports'] },
+  // A desktop sandbox's screen as one PNG, or live as MJPEG (Watch); the only dotted segments the proxy lets through.
+  { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'ports', '6081', 'screen.png'] },
+  { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'ports', '6081', 'stream.mjpg'] },
+  // Who controls that screen: read it, take it, renew it, release it.
+  { methods: ['GET', 'POST'], segments: ['agents', 'environments', ENVIRONMENT, 'ports', '6081', 'control'] },
+  // A person taking control of that desktop: one click, scroll, text or key per request.
+  { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'ports', '6081', 'input'] },
   // Snapshots of a sandbox: save, list, restore; a snapshot has its own id (`snap_…`) and outlives its environment.
   { methods: ['GET', 'POST'], segments: ['agents', 'environments', ENVIRONMENT, 'snapshots'] },
   { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'restore'] },
+  // What a sites-mode sandbox reached (read only).
+  { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'network-log'] },
   { methods: ['GET'], segments: ['agents', 'environments', 'snapshots'] },
   { methods: ['DELETE'], segments: ['agents', 'environments', 'snapshots', SNAPSHOT] },
   // A files-only snapshot's tar.gz: the download and the upload have their own routes (streamed, not buffered), which check these entries.
@@ -113,6 +124,17 @@ const RULES: readonly Rule[] = [
   // Vault: list without values; save (the only request carrying a value) and delete by name.
   { methods: ['GET'], segments: ['agents', 'vault', 'secrets'] },
   { methods: ['PUT', 'DELETE'], segments: ['agents', 'vault', 'secrets', VAULT_SECRET] },
+  // A secret_request login card sends its username and password here (never through the approval answer).
+  { methods: ['POST'], segments: ['agents', 'vault', 'requests', VAULT_REQUEST] },
+  // Who is signed in, and the admin-only machine routes (the API answers 403 to anyone else).
+  { methods: ['GET'], segments: ['agents', 'me'] },
+  { methods: ['GET'], segments: ['agents', 'desktop-options'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'admin', 'machines'] },
+  { methods: ['POST'], segments: ['agents', 'admin', 'machines', 'test'] },
+  { methods: ['PUT', 'DELETE'], segments: ['agents', 'admin', 'machines', MACHINE] },
+  { methods: ['GET', 'PUT', 'DELETE'], segments: ['agents', 'admin', 'sandbox-limits'] },
+  { methods: ['GET', 'PUT'], segments: ['agents', 'admin', 'desktop-settings'] },
+  { methods: ['GET'], segments: ['agents', 'admin', 'sandbox-overview'] },
   { methods: ['GET'], segments: ['agents', 'channels', 'catalog'] },
   { methods: ['GET'], segments: ['agents', 'channels', 'config'] },
   { methods: ['GET'], segments: ['agents', 'channels'] },
@@ -177,6 +199,7 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'skills', SKILL, 'update'] },
   // Bots (separate agent rows) and rooms. Paths are relative to `/v1`, as every rule above.
   // `update` is a POST on the gateway, not a PUT on the bot resource.
+  { methods: ['GET'], segments: ['agents', 'bots', 'computers'] },
   { methods: ['GET', 'POST'], segments: ['bots'] },
   { methods: ['GET', 'DELETE'], segments: ['bots', BOT] },
   { methods: ['POST'], segments: ['bots', BOT, 'update'] },
@@ -198,11 +221,15 @@ function matches(rule: Segment, part: string): boolean {
   if (rule.id === 'department') return DEPARTMENT_ID.test(part)
   if (rule.id === 'channel') return CHANNEL_ID.test(part)
   if (rule.id === 'channel_provider') return CHANNEL_PROVIDER_ID.test(part)
+  // `test` is a route, never a machine id.
+  if (rule.id === 'machine') return part !== 'test'
   if (rule.id === 'index') return INDEX_SEGMENT.test(part)
   // Environment ids are `env_…`, so `providers`, `runtimes` and `templates` never pass as one.
   if (rule.id === 'environment') return part.startsWith('env_')
   return rule.id !== 'agent' || !RESERVED_AGENT_IDS.has(part)
 }
+
+const SCREEN_FILES = new Set(['screen.png', 'stream.mjpg'])
 
 /**
  * The normalized path (one trailing slash dropped) when `method path` is on the
@@ -213,7 +240,9 @@ export function allowedPath(method: string, path: string): string | null {
   if (!path.startsWith('/')) return null
   const normalized = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
   const parts = normalized.slice(1).split('/')
-  if (!parts.every((part) => ID_SEGMENT.test(part))) return null
+  // The two dotted names are only allowed as the last segment of `agents/environments/{id}/ports/6081/<name>`.
+  const screenFile = parts.length === 6 && parts[0] === 'agents' && parts[1] === 'environments' && parts[3] === 'ports' && parts[4] === '6081'
+  if (!parts.every((part, i) => ID_SEGMENT.test(part) || (screenFile && i === 5 && SCREEN_FILES.has(part)))) return null
   const verb = method.toUpperCase()
   const ok = RULES.some(
     (rule) =>

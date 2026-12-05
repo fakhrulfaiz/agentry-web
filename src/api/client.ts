@@ -8,7 +8,10 @@ import { sessionEnvironment } from '@/ui/sandboxes/format'
 import type { LibraryItem } from '@/agents/library/library'
 import { isImageType, type UserFile } from '@/chat/attachments'
 import type {
+  ScreenControl,
+  ScreenInput,
   VaultSecret,
+  VaultLoginAnswer,
   VaultSecretInput,
   VaultSecretList,
   AgentLearning,
@@ -39,9 +42,17 @@ import type {
   EnvironmentPortList,
   SandboxEnvironment,
   EnvironmentSnapshot,
+  NetworkLogList,
   SnapshotLevel,
   SandboxPage,
   SandboxProvider,
+  Me,
+  Machine,
+  MachineInput,
+  MachineTest,
+  MachineUpdate,
+  SandboxLimits,
+  DesktopBrowserId, DesktopOptions, DesktopSettings, LimitValues,
   SandboxRuntimes,
   SandboxTemplate,
   CreateSessionParams,
@@ -68,6 +79,7 @@ import type {
   UpdateScheduleParams,
   Bot,
   BotList,
+  BotComputerList,
   CreateBotParams,
   UpdateBotParams,
   Room,
@@ -567,6 +579,10 @@ export const api = {
   listEnvironmentSnapshots(id: string): Promise<SandboxPage<EnvironmentSnapshot>> {
     return request('GET', `${AGENTRY}/agents/environments/${seg(id)}/snapshots`)
   },
+  /** What a `sites` sandbox reached, grouped by host (blocked and allowed). */
+  getEnvironmentNetworkLog(id: string): Promise<NetworkLogList> {
+    return request('GET', `${AGENTRY}/agents/environments/${seg(id)}/network-log?group=host&limit=500`)
+  },
   /** Every snapshot of the caller, newest first, including uploaded ones and those whose environment was deleted (`environment_id: null`). */
   listAllEnvironmentSnapshots(): Promise<SandboxPage<EnvironmentSnapshot>> {
     return request('GET', `${AGENTRY}/agents/environments/snapshots`)
@@ -874,6 +890,54 @@ export const api = {
 
   // Bots and rooms are owner-scoped in the API; the client never sends an owner or credential.
 
+  /** Who is signed in and whether they are an admin; 404 on an API without it. */
+  getMe(): Promise<Me> {
+    return request('GET', `${AGENTRY}/agents/me`)
+  },
+
+  // Machines (admin). A private key or API key travels only in the body of a test or create.
+  listMachines(): Promise<SandboxPage<Machine>> {
+    return request('GET', `${AGENTRY}/agents/admin/machines`)
+  },
+  testMachine(input: MachineInput): Promise<MachineTest> {
+    return request('POST', `${AGENTRY}/agents/admin/machines/test`, input)
+  },
+  createMachine(input: MachineInput): Promise<Machine> {
+    return request('POST', `${AGENTRY}/agents/admin/machines`, input)
+  },
+  updateMachine(id: string, input: MachineUpdate): Promise<Machine> {
+    return request('PUT', `${AGENTRY}/agents/admin/machines/${seg(id)}`, input)
+  },
+  async removeMachine(id: string): Promise<void> {
+    await request('DELETE', `${AGENTRY}/agents/admin/machines/${seg(id)}`)
+  },
+  getSandboxLimits(): Promise<SandboxLimits> {
+    return request('GET', `${AGENTRY}/agents/admin/sandbox-limits`)
+  },
+  saveSandboxLimits(overrides: Partial<LimitValues>): Promise<SandboxLimits> {
+    return request('PUT', `${AGENTRY}/agents/admin/sandbox-limits`, { overrides })
+  },
+  resetSandboxLimits(): Promise<SandboxLimits> {
+    return request('DELETE', `${AGENTRY}/agents/admin/sandbox-limits`)
+  },
+  getDesktopSettings(): Promise<DesktopSettings> {
+    return request('GET', `${AGENTRY}/agents/admin/desktop-settings`)
+  },
+  saveDesktopSettings(settings: DesktopSettings): Promise<DesktopSettings> {
+    return request('PUT', `${AGENTRY}/agents/admin/desktop-settings`, settings)
+  },
+  /** The browsers the admin allows on desktops; readable by every owner. */
+  getDesktopOptions(): Promise<DesktopOptions> {
+    return request('GET', `${AGENTRY}/agents/desktop-options`)
+  },
+  /** Sets a desktop's browser and/or its Firefox extra; applies at its next start. */
+  setDesktopChoice(id: string, choice: { browser?: DesktopBrowserId; firefox?: boolean }): Promise<SandboxEnvironment> {
+    return request('POST', `${AGENTRY}/agents/environments/${seg(id)}`, { ...(choice.browser !== undefined ? { desktop_browser: choice.browser } : {}), ...(choice.firefox !== undefined ? { desktop_firefox: choice.firefox } : {}) })
+  },
+  getSandboxOverview(): Promise<Record<string, unknown>> {
+    return request('GET', `${AGENTRY}/agents/admin/sandbox-overview`)
+  },
+
   // Vault: values go up on save only and are never read back.
   listVaultSecrets(): Promise<VaultSecretList> {
     return request('GET', `${AGENTRY}/agents/vault/secrets`)
@@ -881,6 +945,11 @@ export const api = {
 
   saveVaultSecret(name: string, input: VaultSecretInput): Promise<VaultSecret> {
     return request('PUT', `${AGENTRY}/agents/vault/secrets/${seg(name)}`, input)
+  },
+
+  /** Send a login card's values to the API (the approval answer carries none). */
+  async answerVaultRequest(actionId: string, answer: VaultLoginAnswer): Promise<void> {
+    await request('POST', `${AGENTRY}/agents/vault/requests/${seg(actionId)}`, answer)
   },
 
   async deleteVaultSecret(name: string): Promise<void> {
@@ -959,6 +1028,31 @@ export const api = {
 
   getRoom(id: string): Promise<Room> {
     return request('GET', `${AGENTRY}/rooms/${seg(id)}`)
+  },
+
+  /** Where every bot (and any chat with its own computer) works, and how it is now. One call for the roster. */
+  listBotComputers(): Promise<BotComputerList> {
+    return request('GET', `${AGENTRY}/agents/bots/computers`)
+  },
+
+  /** Gives one chat its own computer, or `null` to go back to the bot's. */
+  /** One input on a desktop sandbox's screen (a person taking control). */
+  sendScreenInput(environmentId: string, input: ScreenInput): Promise<void> {
+    return request('POST', `${AGENTRY}/agents/environments/${seg(environmentId)}/ports/6081/input`, input)
+  },
+
+  /** Who holds a desktop's screen now. */
+  getScreenControl(environmentId: string): Promise<ScreenControl> {
+    return request('GET', `${AGENTRY}/agents/environments/${seg(environmentId)}/ports/6081/control`)
+  },
+
+  /** Takes (or renews) or releases a person's control of a desktop's screen. */
+  setScreenControl(environmentId: string, action: 'take' | 'release'): Promise<ScreenControl> {
+    return request('POST', `${AGENTRY}/agents/environments/${seg(environmentId)}/ports/6081/control`, { action })
+  },
+
+  setRoomComputer(id: string, computer: { kind: 'sandbox' | 'server'; environment_id?: string | null } | null): Promise<Room> {
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}`, { computer })
   },
 
   renameRoom(id: string, name: string): Promise<Room> {

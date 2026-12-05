@@ -81,9 +81,9 @@ export function VaultPage() {
       <HStack hAlign="between" vAlign="center" gap={2}>
         <VStack gap={1}>
           <Heading level={2}>Vault</Heading>
-          <Text type="supporting" color="secondary">Keys and tokens your agents use in sandbox chats. Agents get them in their commands and never see the values; any value printed shows as [secret NAME].</Text>
+          <Text type="supporting" color="secondary">Keys, tokens and logins your agents use in sandbox chats. Agents get them in their commands and never see the values; any value printed shows as [secret NAME].</Text>
         </VStack>
-        {enabled && <Button label="Add secret" variant="primary" onClick={() => setEditing('new')} />}
+        {enabled && <Button label="Add" variant="primary" onClick={() => setEditing('new')} />}
       </HStack>
       {failed && <Banner status="error" title="Could not load the Vault" description="Reload to try again." />}
       {!enabled && <Text type="supporting">This server can&apos;t store secrets yet. Ask the administrator to set AGENTRY_SECRETS_KEY.</Text>}
@@ -96,7 +96,9 @@ export function VaultPage() {
             <SettingRow
               key={secret.name}
               title={secret.name}
-              description={`${secret.note === null ? '' : `${secret.note} · `}${whoMayUse(secret, choices)} · •••• ${secret.last4}`}
+              description={secret.kind === 'login'
+                ? `Login · ${secret.site ?? ''} · ${secret.username ?? ''} · ${secret.note === null ? '' : `${secret.note} · `}${whoMayUse(secret, choices)}`
+                : `${secret.note === null ? '' : `${secret.note} · `}${whoMayUse(secret, choices)} · •••• ${secret.last4}`}
               control={
                 <HStack gap={1}>
                   <IconButton label={`Edit ${secret.name}`} tooltip="Edit" variant="ghost" size="sm" icon={<Icon icon={PencilSquareIcon} size="sm" />} onClick={() => setEditing(secret)} />

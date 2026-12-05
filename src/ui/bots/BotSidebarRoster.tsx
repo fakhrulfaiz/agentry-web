@@ -21,9 +21,14 @@ import type { StyleXStyles } from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { BotAvatar, botMascotOf } from './BotAvatar'
+import { WithStatusMark } from './BotStatusMark'
+import { liveThumbs } from './live-thumbs'
+import { LiveScreenThumb } from '@/ui/shared/LiveScreenThumb'
 import { IconTile } from '@/ui/shared/IconTile'
 import { botRows, type BotRow } from './bot-rows'
 import { groupBots, useFolded, type BotSection } from './bot-sections'
+import { ComputerBadge } from './ComputerBadge'
+import { botComputerRow } from './computer'
 import { BotMenu } from './BotMenu'
 import { DeleteDepartmentDialog, DepartmentNameDialog } from './DepartmentDialogs'
 import { SectionHeader } from '@/ui/shell/SectionHeader'
@@ -82,7 +87,7 @@ function RosterSection({ section, renderRow, rowFor, onRename, onDelete }: {
 
 export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string | null; isCollapsed: boolean }) {
   const router = useRouter()
-  const { bots, departments, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, loaded, error, refresh } = useBotRoster()
+  const { bots, departments, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, computers, loaded, error, refresh } = useBotRoster()
   const [query, setQuery] = useState('')
   const { addBot, error: addError } = useNewBot()
   const [renaming, setRenaming] = useState<BotDepartment | null | undefined>(undefined)
@@ -99,15 +104,28 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
   const rowByBot = new Map(rows.map((row) => [row.bot.id, row]))
   const grouped = groupBots(rows.map((row) => row.bot), departments)
 
+  const thumbs = liveThumbs(rows, computers)
+
   function renderRow(row: BotRow) {
     const time = timeText(row.lastAt)
     const href = chatHref(row.bot.id)
+    const thumb = thumbs.get(row.bot.id)
     return (
       <ListItem
         key={row.bot.id}
-        label={<HStack gap={1} vAlign="center"><Text weight="semibold">{row.bot.name}</Text>{row.bot.crowned === true && <Text aria-label="Crowned">👑</Text>}</HStack>}
-        description={row.subtitle}
-        startContent={<BotAvatar {...botMascotOf(row.bot)} size="md" label={row.bot.name} />}
+        label={<HStack gap={1} vAlign="center"><Text weight="semibold">{row.bot.name}</Text>{row.bot.crowned === true && <Text aria-label="Crowned">👑</Text>}<ComputerBadge row={botComputerRow(computers, row.bot.id)} /></HStack>}
+        description={thumb === undefined ? row.subtitle : (
+          <VStack gap={1}>
+            <span>{row.subtitle}</span>
+            <LiveScreenThumb
+              environmentId={thumb}
+              label={`Watch ${row.bot.name}’s screen`}
+              isLive
+              onOpen={() => { botPanel.open('watch'); router.push(href) }}
+            />
+          </VStack>
+        )}
+        startContent={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="md" label={row.bot.name} /></WithStatusMark>}
         endContent={
           <HStack gap={1} vAlign="center">
             {time !== undefined && <Text type="supporting" color="secondary">{time}</Text>}
@@ -117,7 +135,11 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
         href={href}
         isSelected={pathname === href}
         // Item's link row renders an anchor that swallows a plain onClick; capture still reaches it.
-        onClickCapture={(e) => { e.preventDefault(); router.push(href) }}
+        onClickCapture={(e) => {
+          e.preventDefault()
+          // The live screen opens Watch itself.
+          if (!(e.target instanceof Element && e.target.closest('[data-screen-thumb]'))) router.push(href)
+        }}
       />
     )
   }
@@ -135,7 +157,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
               label={row.bot.name}
               size="sm"
               href={href}
-              icon={<BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} />}
+              icon={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} /></WithStatusMark>}
               isSelected={selected}
               onClick={(e) => { e.preventDefault(); router.push(href) }}
             />

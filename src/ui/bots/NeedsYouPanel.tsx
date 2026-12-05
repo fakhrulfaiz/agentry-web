@@ -31,6 +31,8 @@ export interface NeedsSnapshot {
   queued: Map<string, number>
   /** `created_at` of each room's last stored line, for sidebar activity times. */
   lastAt: Map<string, string>
+  /** The last spoken line (yours or the bot's) of each room, for one-line previews. */
+  lastText: Map<string, string>
 }
 
 /** Reads unanswered cards from the owning sessions; a stored approval line alone is not proof it is still pending. */
@@ -40,6 +42,7 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
   const rooms = { data: allRooms.data.filter((room) => room.kind === 'dm') }
   const queued = new Map<string, number>()
   const lastAt = new Map<string, string>()
+  const lastText = new Map<string, string>()
   // Rooms load in parallel; results are merged in room order so the output is stable.
   const perRoom = await Promise.all(
     rooms.data.map(async (room) => {
@@ -47,6 +50,8 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
       const messages = (await api.listRoomMessages(room.id)).data
       const last = messages.at(-1)
       if (last !== undefined) lastAt.set(room.id, last.created_at)
+      const spoken = messages.findLast((message) => message.role === 'user' || message.role === 'assistant')
+      if (spoken !== undefined) lastText.set(room.id, spoken.text)
       if (room.busy && last?.role === 'user') queued.set(room.id, 1)
       const found = await Promise.all(
         approvalsIn(messages).map(async (approval) => {
@@ -73,6 +78,7 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
     needs: needs.filter((need, index) => needs.findIndex((other) => other.actionId === need.actionId) === index),
     queued,
     lastAt,
+    lastText,
   }
 }
 

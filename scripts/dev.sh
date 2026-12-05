@@ -29,8 +29,8 @@ if [ "$cmd" = image ]; then
   exit 0
 fi
 
-ui_box "Agentry Web · development" "next dev on http://localhost:$PORT" "For daily use: scripts/dev.sh image, then scripts/start.sh."
+ui_box "Agentry Web · development" "next dev (custom server) on http://localhost:$PORT" "For daily use: scripts/dev.sh image, then scripts/start.sh."
 require_api
 check_port "$PORT"
 cd "$ROOT"
-exec pnpm exec next dev -p "$PORT"
+exec node server.mjs --dev -p "$PORT"

@@ -6,7 +6,6 @@
  */
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { List, ListItem } from '@astryxdesign/core/List'
-import { Button } from '@astryxdesign/core/Button'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useRouter } from 'next/navigation'
@@ -16,7 +15,7 @@ import { NeedsYouPanel } from './NeedsYouPanel'
 import { relativeTime } from './room-time'
 import { useBotRoster } from './use-bot-roster'
 
-export function InboxBody({ onClose }: { onClose(): void }) {
+export function InboxBody() {
   const router = useRouter()
   const roster = useBotRoster()
   const { working, recent } = inboxSections(roster)
@@ -37,7 +36,6 @@ export function InboxBody({ onClose }: { onClose(): void }) {
   )
   return (
     <VStack gap={4}>
-      <Button label="Close inbox" size="sm" variant="secondary" onClick={onClose} />
       <NeedsYouPanel hideWhenEmpty />
       {rows('Working', working)}
       {rows('Recent', recent)}

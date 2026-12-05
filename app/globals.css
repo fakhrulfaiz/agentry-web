@@ -69,3 +69,39 @@
 dialog .astryx-layout-content {
   scrollbar-gutter: auto;
 }
+
+/*
+ * Touch screens: every small control gets a 44px-tall invisible hit area (WCAG 2.5.8; Apple and
+ * Material's 44px), so a thumb lands on the control it aims at. The control keeps its drawn size; a
+ * transparent ::after grows past it to 44px (never shrinks it). Side-by-side items (segmented
+ * controls, tabs) grow only vertically, so neighbours never cover each other. `:where()` keeps these
+ * rules weaker than astryx's own, so an astryx position or pseudo-element is never overridden.
+ */
+@media (pointer: coarse) {
+  :where(
+    .astryx-button,
+    .astryx-segmented-control-item,
+    .astryx-tab,
+    button[role="combobox"],
+    button[aria-label^="Open "],
+    a[aria-label^="Download "]
+  ) {
+    position: relative;
+  }
+  :where(
+    .astryx-button,
+    button[role="combobox"],
+    button[aria-label^="Open "],
+    a[aria-label^="Download "]
+  )::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
+  :where(.astryx-segmented-control-item, .astryx-tab)::after {
+    content: "";
+    position: absolute;
+    inset-block: min(0px, calc((100% - 44px) / 2));
+    inset-inline: 0;
+  }
+}

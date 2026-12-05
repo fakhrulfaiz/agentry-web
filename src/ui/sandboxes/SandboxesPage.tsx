@@ -2,8 +2,8 @@
 
 /**
  * The Sandboxes page: Environments (where agents run, with their state and
- * files), Templates (reusable setups) and Providers (the places an
- * environment can run, and what each one has).
+ * files), Templates (reusable setups) and Machines (where an
+ * environment can run, with an admin's controls, and what each kind gives you).
  */
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -37,7 +37,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { EnvironmentSnapshot, SandboxEnvironment, SandboxProvider, SandboxRuntimes, SandboxTemplate } from '@/api/types'
+import type { EnvironmentSnapshot, Me, SandboxEnvironment, SandboxProvider, SandboxRuntimes, SandboxTemplate } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid, EntityCard, Fact } from '@/ui/cards/EntityCard'
 import { IconTile } from '@/ui/shared/IconTile'
@@ -55,9 +55,10 @@ import { levelShort, snapshotSource } from './snapshots'
 import { ago } from './overview'
 import { useCachedState } from '@/ui/page-cache'
 import { Entrance } from '@/ui/shared/Entrance'
+import { MachinesTab } from './MachinesTab'
 
 const COLUMN_WIDTH = 1000
-type View = 'environments' | 'templates' | 'providers'
+type View = 'environments' | 'templates' | 'machines'
 /** While any environment is changing state, the list refreshes this often. */
 const SETTLING_POLL_MS = 3000
 
@@ -203,6 +204,7 @@ export function SandboxesPage() {
   const [templates, setTemplates] = useCachedState<SandboxTemplate[]>('sandboxes.templates')
   const [providers, setProviders] = useCachedState<SandboxProvider[]>('sandboxes.providers')
   const [runtimes, setRuntimes] = useCachedState<SandboxRuntimes>('sandboxes.runtimes')
+  const [me, setMe] = useState<Me | null>(null)
   const [snapshots, setSnapshots] = useState<EnvironmentSnapshot[]>([])
   const [snapNewFrom, setSnapNewFrom] = useState<EnvironmentSnapshot | null>(null)
   const [snapDeleting, setSnapDeleting] = useState<EnvironmentSnapshot | null>(null)
@@ -267,6 +269,8 @@ export function SandboxesPage() {
       setProviders(provs.data)
       setError(null)
       // The runtimes are informative; an older backend without the endpoint just shows less.
+      // Not an admin (or an older API without /me): no admin controls.
+      api.getMe().then(setMe, () => setMe(null))
       api.listSandboxRuntimes().then(setRuntimes, () => undefined)
       api.listAllEnvironmentSnapshots().then((page) => setSnapshots(page.data), () => undefined)
     } catch (err) {
@@ -356,7 +360,7 @@ export function SandboxesPage() {
             <HStack gap={1} vAlign="center" role="group" aria-label="Sandboxes view">
               <ToggleButton label="Sandboxes" size="sm" isPressed={view === 'environments'} onPressedChange={() => setView('environments')} />
               <ToggleButton label="Templates" size="sm" isPressed={view === 'templates'} onPressedChange={() => setView('templates')} />
-              <ToggleButton label="Providers" size="sm" isPressed={view === 'providers'} onPressedChange={() => setView('providers')} />
+              <ToggleButton label="Machines" size="sm" isPressed={view === 'machines'} onPressedChange={() => setView('machines')} />
             </HStack>
           </StackItem>
           {view === 'environments' && <Button label="New sandbox" variant="primary" onClick={() => setDialog('environment')} />}
@@ -468,12 +472,19 @@ export function SandboxesPage() {
                 ))}
               </CardGrid>
             )
-          ) : providers.length === 0 ? (
-            <EmptyState icon={<Icon icon={CommandLineIcon} size="lg" color="secondary" />} title="No providers registered." description="The server has no sandbox provider configured." />
           ) : (
-            <CardGrid label="Providers">
-              {providers.map((p) => <ProviderCard key={p.name} provider={p} runtimes={runtimes} />)}
-            </CardGrid>
+            <MachinesTab me={me} places={places} onChanged={() => void load()}>
+              {providers.length === 0 ? (
+                <EmptyState icon={<Icon icon={CommandLineIcon} size="lg" color="secondary" />} title="No providers registered." description="The server has no sandbox provider configured." />
+              ) : (
+                <VStack gap={2}>
+                  <Heading level={2} type="display-3">What each kind gives you</Heading>
+                  <CardGrid label="Providers">
+                    {providers.map((p) => <ProviderCard key={p.name} provider={p} runtimes={runtimes} />)}
+                  </CardGrid>
+                </VStack>
+              )}
+            </MachinesTab>
           )}
         </Entrance>
       </VStack>

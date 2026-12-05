@@ -16,6 +16,8 @@ import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
 import type { MessageView } from '@/chat/reducer'
 import type { ActionAnswer } from '@/chat/use-conversation'
+import { isMiniApp, buildingTitle, miniAppOf } from '@/chat/mini-app'
+import { AppBuilding, AppCard } from './AppCard'
 import { ApprovalCard } from './ApprovalCard'
 import { CommandResult } from './CommandResult'
 import { appLabel } from './ConnectCard'
@@ -54,7 +56,8 @@ export function renderRows(views: readonly MessageView[], row: (view: MessageVie
     run = []
   }
   for (const view of views) {
-    if (view.kind === 'tool') run.push(view)
+    // A mini app is a card of its own, never one line of a run of tool calls.
+    if (view.kind === 'tool' && !isMiniApp(view)) run.push(view)
     else {
       flush()
       out.push(row(view))
@@ -140,12 +143,22 @@ export function Message({
           <ReasoningBlock text={view.text} streaming={view.streaming} />
         </AssistantRow>
       )
-    case 'tool':
+    case 'tool': {
+      if (isMiniApp(view)) {
+        const app = miniAppOf(view)
+        // Complete arguments: the app. Failed or unusable HTML falls through to the tool card.
+        if (app !== null) return <AssistantRow anchor={anchor} highlighted={highlighted}><AppCard viewId={view.id} app={app} /></AssistantRow>
+        // Arguments still streaming (cut-off JSON).
+        if (view.status === 'running' && typeof view.args === 'string') {
+          return <AssistantRow anchor={anchor} highlighted={highlighted}><AppBuilding title={buildingTitle(view)} /></AssistantRow>
+        }
+      }
       return (
         <AssistantRow anchor={anchor} highlighted={highlighted}>
           <ToolCard view={view} />
         </AssistantRow>
       )
+    }
     case 'subagent':
       return (
         <AssistantRow anchor={anchor} highlighted={highlighted}>

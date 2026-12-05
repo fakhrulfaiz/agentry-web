@@ -14,8 +14,13 @@ import { neutralTheme } from '@astryxdesign/theme-neutral'
 const SANS = 'var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
 const MONO = 'var(--font-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace'
 
-/** Palette as [light, dark]. */
-const ACCENT: [string, string] = ['#3b82f6', '#3b82f6']
+/**
+ * Palette as [light, dark]. The accent is the fill behind button text (primary
+ * buttons, the Ask Agentry launcher). Light mode puts white text on it, so it
+ * is blue-600 there (5.2:1, WCAG AA; blue-500 gave only 3.7:1). Dark mode puts
+ * near-black text on it, which needs the lighter blue-500 (5.7:1).
+ */
+const ACCENT: [string, string] = ['#2563eb', '#3b82f6']
 /** Accent used as text or icon colour: darker on light for contrast, lighter on dark. */
 const ACCENT_TEXT: [string, string] = ['#2563eb', '#60a5fa']
 const ACCENT_MUTED: [string, string] = ['#e0f2fe', '#1e3a8a']
@@ -35,6 +40,9 @@ const TEXT_SECONDARY: [string, string] = ['#4b5563', '#a3a3a3']
  * `--radius-container` (instead of `--radius-chat`, which only it uses).
  */
 const INPUT_RADIUS = { borderRadius: 'var(--radius-inner)' }
+
+/** Buttons keep their full label in a crowded row (a header beside long text): the text beside them wraps instead. */
+const NO_SHRINK = { flexShrink: '0' }
 
 export const agentryTheme = defineTheme({
   name: 'agentry',
@@ -66,6 +74,7 @@ export const agentryTheme = defineTheme({
     'text-area': { base: INPUT_RADIUS },
     selector: { base: INPUT_RADIUS },
     typeahead: { base: INPUT_RADIUS },
+    button: { base: NO_SHRINK },
   },
 })
 

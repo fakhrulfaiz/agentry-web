@@ -107,15 +107,18 @@ export function AgentsPage() {
     <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: '24px 16px' }}>
       <VStack gap={4}>
         <Heading level={1} type="display-2">Agents</Heading>
-        <HStack gap={3} vAlign="center">
+        {/* Wraps on a phone: the tabs keep one row, the view switch and actions move together to the next. */}
+        <HStack gap={3} vAlign="center" wrap="wrap">
           <TabList value={tab} onChange={(v) => setTab(v === 'library' ? 'library' : 'yours')} size="sm" aria-label="Agent groups">
             <Tab value="yours" label="Yours" />
             <Tab value="library" label="Library" />
           </TabList>
           <StackItem size="fill" />
-          <ViewToggle value={view} onChange={setView} />
-          <IconButton label="Import an agent" tooltip="Import from a link or pasted text" variant="ghost" size="sm" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => setImporting(true)} />
-          <Button label="New agent" variant="primary" onClick={() => go('/agents?new=1')} />
+          <HStack gap={3} vAlign="center">
+            <ViewToggle value={view} onChange={setView} />
+            <IconButton label="Import an agent" tooltip="Import from a link or pasted text" variant="ghost" size="sm" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => setImporting(true)} />
+            <Button label="New agent" variant="primary" onClick={() => go('/agents?new=1')} />
+          </HStack>
         </HStack>
         {error !== null && (
           <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />

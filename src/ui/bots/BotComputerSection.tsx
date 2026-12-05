@@ -1,0 +1,98 @@
+'use client'
+
+/**
+ * A bot's computer, in plain words: its own, a desktop, a sandbox you pick (with who else
+ * uses it) or this server; and how that computer is right now.
+ */
+import { HStack } from '@astryxdesign/core/HStack'
+import { SelectableCard } from '@astryxdesign/core/SelectableCard'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Text } from '@astryxdesign/core/Text'
+import { VStack } from '@astryxdesign/core/VStack'
+import { ComputerDesktopIcon, CpuChipIcon, CubeTransparentIcon, ServerIcon } from '@heroicons/react/24/outline'
+import type { Bot, BotComputer, BotComputerKind, SandboxEnvironment } from '@/api/types'
+import { IconTile } from '@/ui/shared/IconTile'
+import { environmentName } from '@/ui/sandboxes/format'
+import { COMPUTER_CHOICES, computerOf, computerStateText } from './computer'
+
+const ICONS = { own: CpuChipIcon, desktop: ComputerDesktopIcon, sandbox: CubeTransparentIcon, server: ServerIcon } as const
+const HUES = { own: 'blue', desktop: 'violet', sandbox: 'teal', server: 'slate' } as const
+
+/** The other bots that work in each sandbox, by sandbox id. */
+export function sharersBySandbox(bot: Bot, bots: readonly Bot[]): Map<string, string[]> {
+  const map = new Map<string, string[]>()
+  for (const other of bots) {
+    if (other.id === bot.id) continue
+    const computer = computerOf(other)
+    if (computer.kind !== 'sandbox' || !computer.environment_id) continue
+    map.set(computer.environment_id, [...(map.get(computer.environment_id) ?? []), other.name])
+  }
+  return map
+}
+
+export function BotComputerSection({ bot, bots, kind, environmentId, onChange, sandboxes, row }: {
+  bot: Bot
+  bots: readonly Bot[]
+  kind: BotComputerKind
+  environmentId: string
+  onChange(next: { kind: BotComputerKind; environmentId: string }): void
+  /** Your sandboxes a chat can run in; `null` while they have not loaded. */
+  sandboxes: SandboxEnvironment[] | null
+  /** The bot's row in the computers list, when the API has one. */
+  row: BotComputer | undefined
+}) {
+  const sharers = sharersBySandbox(bot, bots)
+  const saved = computerOf(bot)
+  const stateLine = row === undefined ? null : computerStateText(row.kind, row.state)
+  return (
+    <VStack gap={3}>
+      <VStack gap={2} role="radiogroup" aria-label="Computer">
+        {COMPUTER_CHOICES.map((choice) => (
+          <SelectableCard
+            key={choice.kind}
+            label={choice.title}
+            isSelected={kind === choice.kind}
+            onChange={(on) => on && onChange({ kind: choice.kind, environmentId })}
+            padding={3}
+          >
+            <HStack gap={3} vAlign="start">
+              <IconTile icon={ICONS[choice.kind]} hue={HUES[choice.kind]} size="sm" />
+              <VStack gap={0.5}>
+                <Text weight="medium">{choice.title}</Text>
+                <Text type="supporting" color="secondary">{choice.blurb}</Text>
+              </VStack>
+            </HStack>
+          </SelectableCard>
+        ))}
+      </VStack>
+      {kind === 'sandbox' && (
+        <Selector
+          label="Sandbox"
+          placeholder="Pick a sandbox"
+          value={environmentId === '' ? undefined : environmentId}
+          onChange={(value) => onChange({ kind, environmentId: value ?? '' })}
+          options={[
+            ...(sandboxes ?? []).map((env) => {
+              const others = sharers.get(env.id)
+              return {
+                value: env.id,
+                label: environmentName(env),
+                ...(others === undefined ? {} : { description: `Also used by ${others.join(', ')}` }),
+              }
+            }),
+            ...(environmentId !== '' && sandboxes !== null && !sandboxes.some((env) => env.id === environmentId)
+              ? [{ value: environmentId, label: 'Removed sandbox' }]
+              : []),
+          ]}
+        />
+      )}
+      {stateLine !== null && saved.kind === row?.kind && (
+        <HStack gap={2} vAlign="center">
+          <Text type="supporting" color="secondary">Now:</Text>
+          <Text type="supporting">{stateLine}</Text>
+        </HStack>
+      )}
+      <Text type="supporting" color="secondary">Applies from the next message, in a new session.</Text>
+    </VStack>
+  )
+}

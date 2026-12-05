@@ -56,7 +56,7 @@ afterEach(() => cleanup())
 describe('Bots overview', () => {
   it('lists bot contacts only, under one quiet heading', async () => {
     render(<BotsPage />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Bot' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bots' })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Bots' })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Rooms' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Talk to Bob' })).toBeInTheDocument()

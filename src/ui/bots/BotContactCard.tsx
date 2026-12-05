@@ -4,14 +4,17 @@
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Text } from '@astryxdesign/core/Text'
-import type { Bot, BotDepartment } from '@/api/types'
+import type { Bot, BotComputer, BotDepartment } from '@/api/types'
 import { EntityCard } from '@/ui/cards/EntityCard'
 import { BotAvatar, botMascotOf } from './BotAvatar'
 import { BotMenu } from './BotMenu'
+import { ComputerBadge } from './ComputerBadge'
 import { botStatusLabel } from './room-status'
 
-export function BotContactCard({ bot, departments, onTalk, onError }: {
+export function BotContactCard({ bot, departments, computer, onTalk, onError }: {
   bot: Bot
+  /** The bot's row from the computers list, for its state badge. */
+  computer?: BotComputer | undefined
   departments: readonly BotDepartment[]
   onTalk(bot: Bot): void
   onError?(message: string): void
@@ -32,6 +35,7 @@ export function BotContactCard({ bot, departments, onTalk, onError }: {
           <Text type="supporting">@{bot.handle}</Text>
           <Text type="supporting" color="secondary">{place}</Text>
           <Text type="supporting" color="secondary">{botStatusLabel(bot.presence)}</Text>
+          <ComputerBadge row={computer} />
         </HStack>
       }
     />

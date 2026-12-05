@@ -20,12 +20,17 @@ import { EMPTY_PANEL, PanelConversationContext, type PanelConversation } from '@
 import { actionRecordLine } from '@/chat/action-record'
 import type { MessageView } from '@/chat/reducer'
 import { usePanelData } from '@/chat/use-panel-data'
+import { miniAppFromLine, replacedAppLines } from '@/chat/mini-app'
 import { PreviewPanelProvider } from '@/preview/store'
 import { sandboxEnvironmentId } from '@/ui/chat/environment-chip'
 import { SessionFilesContext } from '@/ui/chat/session-files'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 import { goToLogin, useConversation } from '@/chat/use-conversation'
+import { AppCard, ReplacedApps } from '@/ui/chat/AppCard'
 import { ApprovalCard } from '@/ui/chat/ApprovalCard'
+import { SignInHandoffContext } from '@/ui/chat/sign-in-handoff'
+import { screenControlRequest } from '@/ui/shared/screen-control-request'
+import { botPanel } from './panel-store'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
 import { QuestionCard } from '@/ui/chat/QuestionCard'
@@ -36,6 +41,7 @@ import { BotDock } from './BotDock'
 import { announceBotRosterChanged } from './bot-roster-events'
 import { RoomHeader } from './RoomHeader'
 import { StarterCard } from './StarterCard'
+import { ScreenCard } from './ScreenCard'
 import { BotAvatar, botMascotOf } from './BotAvatar'
 import { mentionTrigger } from './bot-mention'
 import { activeBot, initialRoomState, roomReducer, selectLines, type RoomState } from './room-reducer'
@@ -63,14 +69,14 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive }: {
   const active = state.status === 'in_progress' || state.status === 'requires_action'
   useEffect(() => onActive(active), [active, onActive])
   return (
-    <>
+    <SignInHandoffContext.Provider value={openWatchWithControl}>
       {actions.map((view) => view.action.kind === 'user_question'
         ? <QuestionCard key={view.id} action={view.action} answer={answer} />
         : <ApprovalCard key={view.id} action={view.action} answer={answer} />)}
       {state.status === 'in_progress' && actions.length === 0 && (
         <Thinking label={currentStepLabel(state.items[state.items.length - 1])} />
       )}
-    </>
+    </SignInHandoffContext.Provider>
   )
 }
 
@@ -86,7 +92,7 @@ const styles = stylex.create({
 
 /** A line is a bubble unless it is a notice or a stored approval card. Queued words are still your words. */
 function isBubble(line: RoomLine): boolean {
-  return line.role !== 'activity' && line.role !== 'approval'
+  return line.role !== 'activity' && line.role !== 'approval' && line.role !== 'app'
 }
 
 function authorKey(line: RoomLine): string {
@@ -110,6 +116,9 @@ function bubbleGroup(lines: readonly RoomLine[], index: number, dividerBefore: r
   return next !== undefined && authorKey(next) === authorKey(line) ? 'middle' : 'last'
 }
 
+/** A sign-in card's Take control: open the Watch panel and take control as soon as its screen shows. */
+const openWatchWithControl = () => { botPanel.open('watch'); screenControlRequest.ask() }
+
 function TranscriptLine({ line, group }: {
   line: RoomLine
   group: 'first' | 'middle' | 'last'
@@ -117,6 +126,17 @@ function TranscriptLine({ line, group }: {
   // A chat is just you and one bot: names and avatars on every line are noise.
   const fromBot = 'bot_id' in line.author
 
+  if (line.role === 'app') {
+    const app = miniAppFromLine(line.text)
+    if (app !== null) {
+      return (
+        <ChatMessage sender="assistant">
+          <ChatMessageBubble variant="ghost" width="100%"><AppCard viewId={line.id} app={app} /></ChatMessageBubble>
+        </ChatMessage>
+      )
+    }
+    return null
+  }
   if (line.role === 'activity' || line.role === 'approval') {
     return (
       <ChatSystemMessage>
@@ -302,6 +322,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
     dividerBefore.push(needsDivider(previousDatedLine?.created_at, line.created_at))
     if (line.created_at) previousDatedLine = line
   }
+  const replacedLines = replacedAppLines(lines)
   const dmBot = state.bots.find((bot) => bot.id === state.room?.member_bot_ids[0])
   const mention = useMemo(() => (dmBot === undefined ? null : mentionTrigger(state.bots, dmBot)), [state.bots, dmBot])
   const greeting = lines.length === 0 ? dmBot?.greeting ?? undefined : undefined
@@ -341,6 +362,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
             onStop={() => setConfirmStop(true)}
             isEmpty={!lines.some((line) => line.role === 'user')}
             onError={(message) => dispatch({ type: 'error', message })}
+            onChanged={() => void load()}
           />
         </LayoutHeader>
       }
@@ -353,15 +375,19 @@ export function BotRoom({ roomId }: { roomId: string }) {
               xstyle={styles.chat}
               density="spacious"
               composer={
-                <Composer
-                  onSend={send}
-                  isRunning={state.room?.busy === true}
-                  density="compact"
-                  placeholder={dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
-                  {...(mention === null ? {} : { extraTriggers: [mention] })}
-                />
+                <VStack gap={2}>
+                  <ScreenCard bot={dmBot} isBusy={state.room?.busy === true} />
+                  <Composer
+                    onSend={send}
+                    isRunning={state.room?.busy === true}
+                    density="compact"
+                    placeholder={dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
+                    {...(mention === null ? {} : { extraTriggers: [mention] })}
+                  />
+                </VStack>
               }
             >
+              <ReplacedApps.Provider value={replacedLines}>
               <ChatMessageList align="bottom" gap={2}>
                 {lines.flatMap((line, index) => {
                   const entries: ReactNode[] = []
@@ -396,6 +422,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
                   <Thinking label="Bot is thinking…" />
                 )}
               </ChatMessageList>
+              </ReplacedApps.Provider>
             </ChatLayout>
             <FormDialog
               isOpen={confirmStop}

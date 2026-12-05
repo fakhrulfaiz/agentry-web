@@ -816,8 +816,40 @@ export interface BotProfile {
   contact_scope: string[] | null
   /** Sandbox environment the bot works in; `null` runs on this server. */
   environment_id?: string | null
+  /** Its computer (older APIs omit it; then `environment_id` says it all). */
+  computer?: BotComputerSetting
   created_at: number
   updated_at: number
+}
+
+/** What kind of computer a bot works on. */
+export type BotComputerKind = 'own' | 'desktop' | 'sandbox' | 'server'
+
+/** A bot's computer choice; `environment_id` is set once its own computer exists or a sandbox is picked. */
+export interface BotComputerSetting {
+  kind: BotComputerKind
+  environment_id: string | null
+}
+
+/** How a bot's computer is right now. */
+export type BotComputerState = 'ready' | 'asleep' | 'starting' | 'unreachable' | 'none'
+
+/** One row of `GET /v1/agents/bots/computers`: a bot's computer, or a chat whose override differs. */
+export interface BotComputer {
+  bot_id: string
+  room_id?: string
+  kind: BotComputerKind
+  environment_id: string | null
+  name: string | null
+  place: string | null
+  state: BotComputerState
+  state_at?: number | null
+}
+
+export interface BotComputerList {
+  object: 'list'
+  now?: number
+  data: BotComputer[]
 }
 
 /** The wire shape returned by the bot routes; kept short for UI callers. */
@@ -847,6 +879,7 @@ export interface UpdateBotParams {
   presence?: BotPresence
   contact_scope?: string[] | null
   environment_id?: string | null
+  computer?: { kind: BotComputerKind; environment_id?: string | null }
 }
 
 export interface BotList {
@@ -879,13 +912,16 @@ export interface Room {
   member_bot_ids: string[]
   /** True while one turn owns the room; new lines queue instead of running in parallel. */
   busy: boolean
+  /** This chat's own computer, or `null`/absent to use the bot's. */
+  computer?: { kind: 'sandbox' | 'server'; environment_id?: string | null } | null
   created_at: string
   updated_at: string
 }
 
 /** Who wrote a room line; the owner is not a member row. */
 export type RoomMessageAuthor = { kind: 'you' } | { kind: 'bot'; bot_id: string }
-export type RoomMessageRole = 'user' | 'assistant' | 'system' | 'activity' | 'approval'
+/** `app`: a mini app the bot showed; `text` is JSON `{ app_id, title, html }`. */
+export type RoomMessageRole = 'user' | 'assistant' | 'system' | 'activity' | 'approval' | 'app'
 
 /** A question or permission request kept in a transcript; shared by any kind of chat. */
 export interface ActionRecord {
@@ -1207,17 +1243,42 @@ export interface SandboxPlace {
   capabilities: { reset: boolean; keepFilesOnReset?: boolean; isolated: boolean; gpu: boolean }
   /** The snapshot levels a sandbox here can take. */
   snapshot_levels?: SnapshotLevel[]
+  /** What a sandbox here can take (absent on older APIs: open and off only, standard isolation). */
+  network_modes?: Array<'open' | 'sites' | 'off'>
+  isolation?: Array<'standard' | 'strong'>
+}
+
+/** What a sandbox reached: one host (`GET /agents/environments/{id}/network-log?group=host`). */
+export interface NetworkLogHost {
+  host: string
+  count: number
+  /** Seconds or an ISO time, as the service sends it. */
+  last_at: number | string
+  allowed: boolean
+}
+
+export interface NetworkLogList {
+  object?: 'list'
+  data: NetworkLogHost[]
 }
 
 /** An environment template (`agent.environment.template`). */
 export interface SandboxTemplate {
   id: string
   object: 'agent.environment.template'
+  /** A desktop template's browser (absent is Chromium) and Firefox extra. */
+  desktop_browser?: DesktopBrowserId
+  desktop_firefox?: boolean
   name: string | null
   created_at: number
   updated_at: number
   files: Array<{ type: 'inline' | 'file_id'; path: string; size_bytes?: number }>
   network: { access: 'enabled' | 'disabled' | 'restricted'; allowed_domains: string[] }
+  /** The internet choice (absent on older APIs: read `network.access`) and the sites for `sites`. */
+  network_mode?: 'open' | 'sites' | 'off'
+  allowed_sites?: string[]
+  /** `strong` runs the sandbox under gVisor (absent on older APIs). */
+  isolation?: 'standard' | 'strong'
   packages: { npm: string[]; python: string[]; system: string[] }
   provider: string
   image?: string
@@ -1248,6 +1309,8 @@ export interface SandboxEnvironment {
   name?: string
   /** Agentry Sandbox environments: the sandbox's live state. */
   sandbox?: SandboxState
+  /** Provider data; a desktop's choice shows as `desktop_browser` (chrome, edge or brave; absent is Chromium) and `desktop_firefox` (`1`). */
+  provider_metadata?: Record<string, string>
 }
 
 /** Where a sandbox's setup is, while its state is `provisioning`. */
@@ -1313,10 +1376,16 @@ export interface CreateTemplateParams {
   packages?: { npm: string[]; python: string[]; system: string[] }
   setup_commands?: Array<{ command: string }>
   env?: Record<string, string>
-  network?: { access: 'enabled' | 'disabled' }
+  /** `open`, `sites` (with `allowed_sites`) or `off`. */
+  network?: 'open' | 'sites' | 'off' | { access: 'enabled' | 'disabled' }
+  allowed_sites?: string[]
+  isolation?: 'standard' | 'strong'
   resources?: { cpus?: number; memory_mb?: number }
   place?: string
   gpus?: number | 'all'
+  /** A desktop template's own browser and Firefox extra; the API folds them into the template's variables. */
+  desktop_browser?: DesktopBrowserId
+  desktop_firefox?: boolean
 }
 
 /** The script runtimes the host bundles for every agent (`GET /agents/environments/runtimes`). */
@@ -1354,6 +1423,12 @@ export interface AppToolList {
 export interface VaultSecret {
   object: 'vault.secret'
   name: string
+  /** `value` is a key or password; `login` has a site, username and password. */
+  kind: 'value' | 'login'
+  /** A login's host name. */
+  site: string | null
+  /** A login's username (not secret). */
+  username: string | null
   note: string | null
   /** `all`, or the ids of the agents (and bots) that may use it. */
   agents: 'all' | string[]
@@ -1371,7 +1446,118 @@ export interface VaultSecretList {
 
 /** Body of `PUT /v1/agents/vault/secrets/{name}`; `value` omitted keeps the stored one. */
 export interface VaultSecretInput {
+  kind?: 'value' | 'login'
   value?: string
+  /** Login only. */
+  site?: string
+  username?: string
+  /** Login only; omitted keeps the stored one. */
+  password?: string
   note?: string | null
   agents?: 'all' | string[]
+}
+
+/** Body of `POST /v1/agents/vault/requests/{action_id}`: the values of a login card (`chat` = this chat only). */
+export interface VaultLoginAnswer {
+  scope: 'vault' | 'chat'
+  username: string
+  password: string
+}
+
+/** The signed-in owner (`GET /agents/me`). */
+export interface Me {
+  object: 'owner'
+  id: string
+  is_admin: boolean
+  /** The API can reach the sandbox service's admin routes (`AGENTRY_SANDBOX_ADMIN_KEY` is set). */
+  can_manage_machines: boolean
+}
+
+export type MachineKind = 'docker' | 'docker-ssh' | 'ssh-machine' | 'e2b'
+
+/** A machine sandboxes can run on, as the admin list returns it. Secrets are never included. */
+export interface Machine {
+  id: string
+  name: string
+  kind: MachineKind
+  enabled: boolean
+  default: boolean
+  max_running?: number | null
+  config: { url?: string; host_key?: string; [key: string]: unknown }
+  has_secrets: boolean
+  available: boolean
+  reason?: string
+  gpus?: { count: number; models: string[] }
+  sandboxes?: number
+}
+
+/** The body of a machine test or create. `secrets` is only ever sent here, never read back. */
+export interface MachineInput {
+  name: string
+  kind: Exclude<MachineKind, 'docker'>
+  config: { url?: string; host_key?: string; [key: string]: unknown }
+  secrets?: { private_key: string } | { api_key: string }
+  host_key?: string
+  enabled?: boolean
+  max_running?: number | null
+}
+
+/** What a test of a machine found. `host_key` is the fingerprint seen on a first connection. */
+export interface MachineTest {
+  ok: boolean
+  reason?: string
+  host_key?: string
+  gpus?: { count: number; models: string[] }
+}
+
+/** Fields an edit can change; `config`, `secrets` and `host_key` only when the connection changes. */
+export type MachineUpdate = Partial<Pick<MachineInput, 'name' | 'config' | 'secrets' | 'host_key' | 'enabled' | 'max_running'>> & { default?: boolean }
+
+/** A browser a desktop can run as its main browser (all Chromium-based, so the bot drives them). */
+export type DesktopBrowserId = 'chromium' | 'chrome' | 'edge' | 'brave'
+/** What an admin can allow on desktops: vendor browsers, and Firefox as an extra app. */
+export type AllowedBrowser = 'chrome' | 'edge' | 'brave' | 'firefox'
+
+/** The sandbox service's desktop settings (`/agents/admin/desktop-settings`): the browsers desktops may choose (Chromium is always allowed). */
+export interface DesktopSettings {
+  allowed_browsers: AllowedBrowser[]
+}
+
+/** `GET /agents/desktop-options`: the same list, readable by every owner. */
+export interface DesktopOptions {
+  object: 'desktop_options'
+  allowed_browsers: AllowedBrowser[]
+}
+
+/** The sandbox service's limits (`/agents/admin/sandbox-limits`): the live numbers, the environment defaults and the saved overrides. */
+export interface SandboxLimits {
+  limits: LimitValues
+  defaults: LimitValues
+  overrides: Partial<LimitValues>
+}
+export interface LimitValues {
+  maxPerOwner: number
+  maxRunningPerOwner: number
+  maxTotal: number
+  maxRunningTotal: number
+  maxCreatesPerHour: number
+  maxCpus: number
+  maxMemoryMb: number
+  owners?: Record<string, Partial<Record<'maxPerOwner' | 'maxRunningPerOwner' | 'maxCreatesPerHour', number>>>
+}
+
+/** One input on a desktop screen, in screen pixels (the desktop sandbox's screen server, `POST /input`). */
+export type ScreenInput =
+  | { type: 'click'; x: number; y: number; button?: 1 | 2 | 3; double?: boolean }
+  | { type: 'scroll'; x: number; y: number; dy: number }
+  | { type: 'type'; text: string }
+  | { type: 'key'; key: string }
+  | { type: 'move'; x: number; y: number }
+  | { type: 'down' | 'up'; x: number; y: number; button?: 1 | 2 | 3 }
+
+/** Who holds a desktop's screen (`GET/POST /control` on the screen server). */
+export interface ScreenControl {
+  holder: 'person' | null
+  since: number | null
+  idle_timeout_seconds: number
 }

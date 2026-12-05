@@ -17,6 +17,7 @@ import type { Bot } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid } from '@/ui/cards/EntityCard'
 import { BotContactCard } from './BotContactCard'
+import { botComputerRow } from './computer'
 import { groupBots } from './bot-sections'
 import { DepartmentNameDialog } from './DepartmentDialogs'
 import { BotDock } from './BotDock'
@@ -26,7 +27,7 @@ import { useNewBot } from './use-new-bot'
 
 export function BotsPage() {
   const router = useRouter()
-  const { bots, departments, error, loaded, refresh } = useBotRoster()
+  const { bots, departments, computers, error, loaded, refresh } = useBotRoster()
   const [naming, setNaming] = useState(false)
   const [menuError, setMenuError] = useState<string | null>(null)
   const grouped = groupBots(bots, departments)
@@ -37,9 +38,10 @@ export function BotsPage() {
   return (
     <BotDock>
     <Layout height="auto" padding={4} contentWidth={900}>
-      <VStack gap={5} paddingBlock={6}>
+      {/* contentWidth replaces the Layout padding with centring padding (0 on a phone), so the column keeps its own margin. */}
+      <VStack gap={5} paddingBlock={6} paddingInline={4}>
         <VStack gap={1}>
-          <Heading level={1} type="display-2">Bot</Heading>
+          <Heading level={1} type="display-2">Bots</Heading>
           <Text color="secondary">Chat with one of your bots.</Text>
           <HStack gap={2}>
             <Button label="New bot" variant="primary" isLoading={busy} onClick={() => void addBot()} />
@@ -55,7 +57,7 @@ export function BotsPage() {
           <VStack gap={4}>
             {grouped.crown !== null && (
               <CardGrid label="Agentry" layout="compact">
-                <BotContactCard bot={grouped.crown} departments={departments} onTalk={talk} onError={setMenuError} />
+                <BotContactCard bot={grouped.crown} computer={botComputerRow(computers, grouped.crown.id)} departments={departments} onTalk={talk} onError={setMenuError} />
               </CardGrid>
             )}
             {grouped.sections.map((section) => (
@@ -65,7 +67,7 @@ export function BotsPage() {
                   ? <Text type="supporting" color="secondary">No bots yet.</Text>
                   : (
                     <CardGrid label={section.label} layout="compact">
-                      {section.bots.map((bot) => <BotContactCard key={bot.id} bot={bot} departments={departments} onTalk={talk} onError={setMenuError} />)}
+                      {section.bots.map((bot) => <BotContactCard key={bot.id} bot={bot} computer={botComputerRow(computers, bot.id)} departments={departments} onTalk={talk} onError={setMenuError} />)}
                     </CardGrid>
                   )}
               </VStack>

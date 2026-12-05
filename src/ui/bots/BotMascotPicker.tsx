@@ -30,7 +30,7 @@ export function BotMascotPicker({ body, face, color, onChange }: {
             label={item.name}
             size="sm"
             isIconOnly
-            icon={<BotAvatar body={item.id} face={face} color={color} size="sm" />}
+            icon={<BotAvatar body={item.id} face={face} color={color} size="sm" isStill />}
             isPressed={body === item.id}
             onPressedChange={() => onChange({ mascot_body: item.id })}
           />
@@ -44,7 +44,7 @@ export function BotMascotPicker({ body, face, color, onChange }: {
             label={item.name}
             size="sm"
             isIconOnly
-            icon={<BotAvatar body={body} face={item.id} color={color} size="sm" />}
+            icon={<BotAvatar body={body} face={item.id} color={color} size="sm" isStill />}
             isPressed={face === item.id}
             onPressedChange={() => onChange({ mascot_face: item.id })}
           />
