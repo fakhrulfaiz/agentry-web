@@ -585,15 +585,18 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     </SideNavItem>
   )
 
-  // Bot mode's tools, in the bots' words, compact under Overview: each opens the same page inside Bot mode.
+  // Bot mode keeps the sidebar for the bots: Published shows (like OpenMausBot), the rest folds under More.
+  const inBotMore = ['/bots/scheduled', '/bots/files', '/bots/apps', '/bots/computers'].some((path) => pathname.startsWith(path))
   const botTools = (
     <VStack gap={0.5}>
-      <SideNavItem label="Routines" size="sm" icon={ClockIcon} href="/bots/scheduled" isSelected={pathname.startsWith('/bots/scheduled')} />
-      <SideNavItem label="Files" size="sm" icon={RectangleStackIcon} href="/bots/files" isSelected={pathname.startsWith('/bots/files')} />
-      <SideNavItem label="Apps" size="sm" icon={PuzzlePieceIcon} href="/bots/apps" isSelected={pathname.startsWith('/bots/apps')} />
-      <SideNavItem label="Computers" size="sm" icon={ServerStackIcon} href="/bots/computers" isSelected={pathname.startsWith('/bots/computers')} />
       <SideNavItem label="Published" size="sm" icon={GlobeAltIcon} href="/bots/published" isSelected={pathname.startsWith('/bots/published')} />
-      {usageLink}
+      <SideNavItem label="More" size="sm" icon={EllipsisHorizontalCircleIcon} collapsible={{ defaultIsCollapsed: !inBotMore }}>
+        <SideNavItem label="Routines" size="sm" icon={ClockIcon} href="/bots/scheduled" isSelected={pathname.startsWith('/bots/scheduled')} />
+        <SideNavItem label="Files" size="sm" icon={RectangleStackIcon} href="/bots/files" isSelected={pathname.startsWith('/bots/files')} />
+        <SideNavItem label="Apps" size="sm" icon={PuzzlePieceIcon} href="/bots/apps" isSelected={pathname.startsWith('/bots/apps')} />
+        <SideNavItem label="Computers" size="sm" icon={ServerStackIcon} href="/bots/computers" isSelected={pathname.startsWith('/bots/computers')} />
+        {usageLink}
+      </SideNavItem>
     </VStack>
   )
 
@@ -630,7 +633,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           )
         }
         topContent={
-          isBots ? <VStack gap={2}>{overviewLink}{botTools}</VStack> : (
+          isBots ? <VStack gap={0.5}>{overviewLink}{botTools}</VStack> : (
             <VStack gap={2}>
               <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
               {overviewLink}
