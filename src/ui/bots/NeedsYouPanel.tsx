@@ -21,7 +21,7 @@ import { announceBotRosterChanged } from './bot-roster-events'
 import { chatHref } from './room-navigation'
 import { approvalsIn, roomTitle, type RoomApproval } from './room-status'
 
-export type Need = RoomApproval & { roomId: string; roomName: string; botName: string; href: string }
+export type Need = RoomApproval & { roomId: string; roomName: string; botName: string; botId?: string; href: string }
 
 export interface NeedsSnapshot {
   rooms: Room[]
@@ -64,7 +64,7 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
           const line = messages.find((candidate) => candidate.session_id === approval.sessionId && candidate.author.kind === 'bot')
           const botId = line !== undefined && 'bot_id' in line.author ? line.author.bot_id : undefined
           const bot = bots.data.find((candidate) => candidate.id === botId)
-          return { ...approval, roomId: room.id, roomName: roomTitle(room, bots.data), botName: bot?.name ?? 'A bot', href: chatHref(room.member_bot_ids[0] ?? '', approval.sessionId, room.id) } as Need
+          return { ...approval, roomId: room.id, roomName: roomTitle(room, bots.data), botName: bot?.name ?? 'A bot', ...(bot === undefined ? {} : { botId: bot.id }), href: chatHref(room.member_bot_ids[0] ?? '', approval.sessionId, room.id) } as Need
         }),
       )
       for (const need of found) if (need !== null) roomNeeds.push(need)
@@ -82,9 +82,10 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
   }
 }
 
-export function NeedsYouPanel({ hideWhenEmpty = false }: { hideWhenEmpty?: boolean }) {
-  const [needs, setNeeds] = useState<Need[]>([])
+export function NeedsYouPanel({ hideWhenEmpty = false, only }: { hideWhenEmpty?: boolean; /** Shows only the needs this accepts (the Inbox's From picker). */ only?: (need: Need) => boolean }) {
+  const [allNeeds, setNeeds] = useState<Need[]>([])
   const [loaded, setLoaded] = useState(false)
+  const needs = only === undefined ? allNeeds : allNeeds.filter(only)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {

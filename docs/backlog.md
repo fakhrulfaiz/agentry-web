@@ -103,9 +103,7 @@ and the "Sandbox next" spec `2026-11-26-sandbox-next-design.md`).
 
 2. [ ] **Real checkpoints (CRIU)**: freeze-when-idle (`docker pause`) is built (2026-12-05); a checkpoint that survives a stop or host restart needs a CRIU-enabled Docker. L.
 4. [ ] **Desktop recordings**: MP4 of the bot's screen, played back like browser recordings; feeds "Replay what the bot did". M.
-5. [ ] **gVisor (`runsc`) as a runtime option** for stronger isolation. S.
 6. [ ] **More places**: Firecracker, Daytona (AGPL: run as a place, never embed) or Modal. L each.
-7. [ ] **Network control**: allowed sites per sandbox set from the UI, plus a log of what it reached. M.
 8. [ ] **Metrics and audit log**: CPU/memory over time, who did what. M.
 9. [ ] **MCP-made sandboxes in the web app** (from "Sandbox next"). M.
 10. [ ] **Use outside Agentry**: CLI, Python and TypeScript SDKs, a screen ticket for standalone noVNC, maybe an E2B-compatible API. M each.
@@ -113,10 +111,10 @@ and the "Sandbox next" spec `2026-11-26-sandbox-next-design.md`).
 
 ## From the OpenMausBot comparison (agreed 2026-12-05)
 
+Done 2026-12-05: usage page, spending limits, Problems in the Inbox and Inbox filters (spec `docs/superpowers/specs/2026-12-05-usage-limits-and-problems-design.md`). Still open from them: **Pause** for agents; usage of helper agents and self-learning (not in the ledger yet; if the Usage page and the provider's own bill differ, add a model gateway); a "Details" disclosure with the raw error on a problem; Retry for bot chats and with attachments.
+
 Research: `docs/research/2026-12-05-openmausbot-compare.md`. Items apply to agents and bots alike. Settings layout and Vault v1 are built (plan `docs/superpowers/plans/2026-12-05-settings-and-vault.md`); still owed: a live sandbox chat check (agent runs a command with a secret; tool card and Trajectory show `[secret NAME]`). In order:
 
-1. [ ] **Usage page**: tokens and estimated cost per day, agent/bot and model, from a new usage table written when each model call finishes (subagents and the learning reviewer included; only usage from then on); an admin price list in the API config (per model, $ per million input / cached input / output), a built-in list as fallback, "no price" otherwise. M.
-2. [ ] **Spending limits** per owner and per agent (tokens or dollars, day or month, UTC), checked before each turn and scheduled run with a clear notice; **Pause** for agents (bots have one). Needs 1. M.
 3. [ ] **Vault: website logins** filled into the agent's browser (Playwright), with one-time codes. M.
 4. [ ] **Vault: open-source managers as optional sources**: Vaultwarden/Bitwarden first, then Infisical; values read only when used. M each.
 5. [ ] **Vault: secrets in chats that run on the server** (not only sandboxes). S–M.
@@ -125,7 +123,6 @@ Research: `docs/research/2026-12-05-openmausbot-compare.md`. Items apply to agen
 8. [ ] **Model picker** keeps unavailable models visible with the reason. S.
 9. [ ] **Add an MCP server by pasting** a URL, `claude mcp add` line, `npx`/`uvx`/`docker run` line or `mcpServers` JSON; never save `$VAR`/placeholders as values (ask, store in Vault); connection test ("Connected: 12 tools"), names the header to fix on 401. S–M.
 10. [ ] **Tool selection** per agent (allow / exclude by tool name). Measure prompt size first (P2 "Prompt size per session"); OpenMausBot measured that hiding tools behind search saved no money once the prompt cache is warm. S.
-11. [ ] **Problems in the Inbox**: failed, stalled (no activity for ~20 min) and unstartable chats and failed scheduled runs, with Retry; the crowned Agentry bot may get the report for bots. M.
 12. [ ] **Publish what a bot or agent built** (one `publish_site` tool, several destinations; revisit before building; notes 2026-12-05, compared with `~/code/OpenMausBot`). Today's Preview is only a temporary, signed-in view of a running sandbox port.
     - **OpenMausBot does it three ways, all static:** `publish_page` (its own server hosts a folder with `index.html`, ≤5 MB, same link on republish, optional live republish; works self-hosted), a Netlify skill (deploys to the person's own Netlify with their token, `*.netlify.app`), and `publish_app` (included hosting through their Cloud's relay, paid plan only, bot never sees the token). Plus a Published apps page (list, Delete, manage link), a site card in chat, and a filter that keeps `.env`, keys and `node_modules` out of uploads.
     - **Ours, in order:** (1) Netlify / Cloudflare Pages / Vercel with the user's token from the Vault, used by the API, never shown to the bot (like `type_secret`). M. (2) Our own static links: the API hosts the folder at `/p/<id>` or `<name>.apps.<domain>` (needs a public API address; good for self-hosting). M. (3) Coolify for full apps (servers, databases): bot pushes to a GitHub repo via the GitHub connector, then Coolify's API creates or redeploys the app; Coolify URL + token in the Vault. L.
@@ -133,7 +130,7 @@ Research: `docs/research/2026-12-05-openmausbot-compare.md`. Items apply to agen
 13. [ ] **Browser stays signed in per agent** (persistent browser profile between chats). M.
 14. [ ] **Installable web app** (manifest, icons, standalone layout) and **phone notifications** (web push) for "needs you" and finished scheduled runs. M.
 15. [ ] **Your own computers, steps 1–2**: users see the places their agents can run on (online, sandboxes running); add your own SSH machine or Docker host as a private, owner-scoped place. Document running Agentry on a Tailscale network. L.
-16. [ ] **Laptop connector**: a small program on your computer that connects out to the API (no inbound port), so a chat can run there; also enables "use your own Chrome". Own spec. XL.
+16. [ ] **Use my own Chrome and screen**: reaching another computer already works (Tailscale + Add a machine over SSH, like the GPU box). What's left is a small program on a laptop that connects out to the API and lends its own Chrome (with your sign-ins), screen and chosen folders, with a "being used" indicator (OpenMausBot's lending: `electron/device-link-protocol.mjs`, one WebSocket carrying many streams). Only once Agentry runs on a server. Own spec. L.
 17. [ ] **Export and install several agents/bots** with skills and schedules (paused, never chats, memory or secrets), with a review list; becomes the Import & export settings page. M.
 18. [ ] **Narrow keys and webhooks**: an API key that reaches one agent or bot (shown once, stored hashed), and inbound webhooks that start an agent. S–M.
 19. [ ] **Advanced mode** in settings, once there are enough technical pages to hide. S.

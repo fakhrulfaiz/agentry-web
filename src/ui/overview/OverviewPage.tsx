@@ -37,6 +37,8 @@ import { botChats, chatHref } from '@/ui/bots/room-navigation'
 import { relativeTime } from '@/ui/bots/room-time'
 import { useBotRoster } from '@/ui/bots/use-bot-roster'
 import { botComputerRow } from '@/ui/bots/computer'
+import { useProblems } from '@/problems/use-problems'
+import { ProblemRows } from '@/ui/problems/ProblemRows'
 import { IconTile } from '@/ui/shared/IconTile'
 import { LiveScreenThumb } from '@/ui/shared/LiveScreenThumb'
 import { ActiveBotCard, StateWord } from './ActiveBotCard'
@@ -123,6 +125,8 @@ function LoadingShape() {
 export function OverviewPage() {
   const router = useRouter()
   const roster = useBotRoster()
+  const { problems, refresh: refreshProblems } = useProblems()
+  const needCount = roster.needs.length + problems.length
   const [sessions, setSessions] = useState<OAIAgentSession[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
@@ -213,7 +217,7 @@ export function OverviewPage() {
         {!loaded && !isEmpty && <LoadingShape />}
         {loaded && !isEmpty && (
           <VStack gap={1}>
-            <Heading level={1} type="display-1" xstyle={styles.headline}>{statusHeadline(roster.needs.length)}</Heading>
+            <Heading level={1} type="display-1" xstyle={styles.headline}>{statusHeadline(needCount)}</Heading>
             <Text color="secondary">{statusDetail({ day: dayWords(now), botsWorking, chatsRunning: running.length, finished: finished.length })}</Text>
           </VStack>
         )}
@@ -231,9 +235,9 @@ export function OverviewPage() {
         {loaded && !isEmpty && (
           <div {...stylex.props(styles.columns)}>
             <VStack gap={6}>
-              {roster.needs.length > 0 && (
+              {needCount > 0 && (
                 <Section title="Needs you">
-                  <List aria-label="Needs you" density="compact" hasDividers>
+                  {roster.needs.length > 0 && <List aria-label="Needs you" density="compact" hasDividers>
                     {roster.needs.map((need) => (
                       <Item
                         key={need.actionId}
@@ -243,7 +247,8 @@ export function OverviewPage() {
                         endContent={<Button label="Open" size="sm" variant="secondary" onClick={() => router.push(need.href)} />}
                       />
                     ))}
-                  </List>
+                  </List>}
+                  {problems.length > 0 && <ProblemRows problems={problems} label="Problems" hrefFor={(problem) => (problem.bot_id !== null ? chatHref(problem.bot_id, problem.session_id ?? undefined) : problem.session_id !== null ? `/c/${encodeURIComponent(problem.session_id)}` : problem.task_id !== null ? '/scheduled' : null)} onChanged={() => void refreshProblems()} />}
                 </Section>
               )}
               <Section title="Working now">

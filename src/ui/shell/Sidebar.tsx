@@ -24,7 +24,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, ChartBarIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
@@ -569,6 +569,10 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     <SideNavItem label="Overview" size="sm" icon={Squares2X2Icon} href="/overview" isSelected={pathname.startsWith('/overview')} />
   )
 
+  const usageLink = (
+    <SideNavItem label="Usage" size="sm" icon={ChartBarIcon} href="/usage" isSelected={pathname.startsWith('/usage')} />
+  )
+
   return (
     <>
       <SideNav
@@ -602,10 +606,11 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           )
         }
         topContent={
-          isBots ? overviewLink : (
+          isBots ? <VStack gap={2}>{overviewLink}{usageLink}</VStack> : (
             <VStack gap={2}>
               <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
               {overviewLink}
+              {usageLink}
               <SideNavItem
                 label="Scheduled"
                 size="sm"

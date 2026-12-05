@@ -14,7 +14,8 @@ import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { api, ApiError, isSignedOut } from '@/api/client'
+import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
+import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
 import type { Bot, OAIApprovalAction } from '@/api/types'
 import { EMPTY_PANEL, PanelConversationContext, type PanelConversation } from '@/chat/panel-data'
 import { actionRecordLine } from '@/chat/action-record'
@@ -163,6 +164,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const router = useRouter()
   const [state, dispatch] = useReducer(roomReducer, undefined, initialRoomState)
   const [confirmStop, setConfirmStop] = useState(false)
+  const [limitMessage, setLimitMessage] = useState<string | null>(null)
   const [starterClosed, setStarterClosed] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
   // A just-sent line is waiting for the bot to visibly start; the stream, a stored
@@ -271,6 +273,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
   }, [settleAwaiting])
 
   const send = async (text: string) => {
+    setLimitMessage(null)
     try {
       const result = await api.sendRoomMessage(roomId, text)
       announceBotRosterChanged()
@@ -291,6 +294,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
       settleAwaiting()
+      if (isUsageLimit(err)) { setLimitMessage((err as ApiError).message); return }
       dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not send that line.' })
     }
   }
@@ -370,6 +374,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
         <LayoutContent padding={0} isScrollable={false}>
           <HStack gap={0} xstyle={styles.page}>
           <VStack gap={2} xstyle={styles.column}>
+            {limitMessage !== null && <UsageLimitBanner message={limitMessage} />}
             {state.error !== null && <Banner status="error" title={state.error} />}
             <ChatLayout
               xstyle={styles.chat}

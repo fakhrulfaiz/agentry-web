@@ -11,7 +11,7 @@ import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, ApiError, isSignedOut } from '@/api/client'
+import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
 import type { OAIAgent, OAIProject, SandboxEnvironment, SandboxProvider, SandboxTemplate } from '@/api/types'
 import { seedText } from '@/artifacts/seed'
 import { descriptionOf } from '@/agents/form'
@@ -23,6 +23,7 @@ import { setPendingFirst } from '@/chat/pending-first'
 import { goToLogin } from '@/chat/use-conversation'
 import { Wordmark } from '@/ui/brand/Wordmark'
 import { ErrorBanner, isUnavailable } from '@/ui/errors/ErrorBanner'
+import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
 import { SESSIONS_CHANGED } from '@/ui/shell/session-actions'
 import { TopBar } from '@/ui/shell/TopBar'
 import type { UserFile } from '@/chat/attachments'
@@ -38,7 +39,7 @@ const styles = stylex.create({
   chat: { flexGrow: 1, minBlockSize: 0 },
 })
 
-type Failure = { message: string; unavailable: boolean; retry: () => void }
+type Failure = { message: string; unavailable: boolean; limit?: boolean; retry: () => void }
 
 
 function NewChatInner() {
@@ -203,7 +204,7 @@ function NewChatInner() {
       setPending(null)
       setRestore((r) => ({ text, n: (r?.n ?? 0) + 1 }))
       if (isSignedOut(error)) goToLogin()
-      else setFailure({ message: error instanceof ApiError ? error.message : 'Could not start the chat.', unavailable: isUnavailable(error), retry: () => setFailure(null) })
+      else setFailure({ message: error instanceof ApiError ? error.message : 'Could not start the chat.', unavailable: isUnavailable(error), limit: isUsageLimit(error), retry: () => setFailure(null) })
       throw error
     }
   }
@@ -243,7 +244,7 @@ function NewChatInner() {
       initialValue={restore?.text ?? initialValue}
       placeholder="How can Agentry help today?"
       status={
-        failure && !failure.unavailable
+        failure && !failure.unavailable && !failure.limit
           ? { type: 'error', message: failure.message }
           : noModels
             ? { type: 'warning', message: 'No models are configured.' }
@@ -259,6 +260,7 @@ function NewChatInner() {
   return (
     <VStack xstyle={styles.page}>
       <TopBar />
+      {failure?.limit && <UsageLimitBanner message={failure.message} />}
       {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={failure.retry} />}
       {pending ? (
         // Like an open chat from the first send: the message on top, the composer docked at the bottom.

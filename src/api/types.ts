@@ -1561,3 +1561,63 @@ export interface ScreenControl {
   since: number | null
   idle_timeout_seconds: number
 }
+
+// Usage, limits and problems (design 2026-12-05).
+export type UsageGroup = 'day' | 'model' | 'agent' | 'bot' | 'session'
+
+export interface UsageRow {
+  key: string
+  label: string
+  /** Null when no price is known for what was used. */
+  cost_usd: number | null
+  input_tokens: number
+  output_tokens: number
+  cached_tokens: number
+  turns: number
+}
+
+export interface UsageReport {
+  object: 'list'
+  from: string
+  to: string
+  total: { cost_usd: number; input_tokens: number; output_tokens: number; cached_tokens: number; turns: number; unpriced_turns: number }
+  data: UsageRow[]
+}
+
+export interface UsagePrice {
+  model: string
+  provider: string
+  /** USD per million tokens; null when unknown. */
+  input: number | null
+  output: number | null
+  cached_input: number | null
+  source: 'catalog' | 'custom' | 'none'
+}
+
+export interface UsagePriceInput { model: string; input: number | null; output: number | null; cached_input: number | null }
+
+export interface UsageLimits {
+  daily_usd: number | null
+  monthly_usd: number | null
+  per_bot: Record<string, { daily_usd: number | null }>
+  per_agent: Record<string, { daily_usd: number | null }>
+  warn_at: number
+}
+
+export type ProblemKind = 'turn_failed' | 'stalled' | 'waiting_long' | 'schedule_failed' | 'limit_reached' | 'limit_warning'
+export type ProblemAction = 'retry' | 'open' | 'stop' | 'run_now' | 'change_limit' | 'dismiss'
+
+export interface Problem {
+  id: string
+  kind: ProblemKind
+  /** Unix seconds. */
+  created_at: number
+  state?: 'open' | 'dismissed' | 'resolved'
+  title: string
+  detail: string | null
+  session_id: string | null
+  agent_id: string | null
+  bot_id: string | null
+  task_id: string | null
+  actions: ProblemAction[]
+}

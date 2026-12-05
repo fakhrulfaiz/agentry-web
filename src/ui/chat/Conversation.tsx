@@ -32,7 +32,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, ApiError, isSignedOut, SETTING_NOT_LIVE } from '@/api/client'
+import { api, ApiError, isSignedOut, isUsageLimit, SETTING_NOT_LIVE } from '@/api/client'
 import type { OAIAgentSession } from '@/api/types'
 import type { MessageView } from '@/chat/reducer'
 import { AppCommandError, chooseEffort, chooseModel, type AppCommandHandlers } from '@/commands/app-commands'
@@ -41,6 +41,7 @@ import { REFRESH_MS } from '@/commands/list-store'
 import { useSkillCommands, useSkillsLoader } from '@/skills/skills-store'
 import { goToLogin, useConversation, type ActionAnswer, type ClosedReason } from '@/chat/use-conversation'
 import { ErrorBanner, isUnavailable } from '@/ui/errors/ErrorBanner'
+import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
 import { ChatEnvironmentChip } from './ChatEnvironmentChip'
 import { SignInHandoffContext } from './sign-in-handoff'
 import { ChatTitleMenu } from '@/ui/shell/ChatTitleMenu'
@@ -132,7 +133,7 @@ const CLOSED_NOTICE: Record<ClosedReason, { title: string; description: string }
   },
 }
 
-type Failure = { message: string; retry?: () => void; unavailable: boolean }
+type Failure = { message: string; retry?: () => void; unavailable: boolean; limit?: boolean }
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
@@ -269,7 +270,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     } catch (error) {
       if (isSignedOut(error)) return goToLogin()
       if (error instanceof ApiError && error.status === 404) return setMissing(true)
-      setFailure({ message: messageOf(error), retry: () => void loadSession(), unavailable: isUnavailable(error) })
+      setFailure({ message: messageOf(error), retry: () => void loadSession(), unavailable: isUnavailable(error), limit: isUsageLimit(error) })
     }
   }, [sessionId])
   useEffect(() => {
@@ -302,7 +303,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
       await call()
       setFailure(null)
     } catch (error) {
-      if (!isSignedOut(error)) setFailure({ message: messageOf(error), retry: () => void run(call), unavailable: isUnavailable(error) })
+      if (!isSignedOut(error)) setFailure({ message: messageOf(error), retry: () => void run(call), unavailable: isUnavailable(error), limit: isUsageLimit(error) })
       throw error
     }
   }, [])
@@ -341,7 +342,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
           void refreshCommands(sessionId, Date.now() + REFRESH_MS)
           throw new AppCommandError('That command is no longer available')
         }
-        if (!isSignedOut(error)) setFailure({ message: messageOf(error), retry: () => void onRunCommand(name, input).catch(() => {}), unavailable: isUnavailable(error) })
+        if (!isSignedOut(error)) setFailure({ message: messageOf(error), retry: () => void onRunCommand(name, input).catch(() => {}), unavailable: isUnavailable(error), limit: isUsageLimit(error) })
         throw error
       }
     },
@@ -445,6 +446,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
         tabs={blank ? undefined : <ViewTabs views={VIEWS} value={view} onChange={setView} />}
       />
       {closedReason && <Banner status="warning" container="section" {...CLOSED_NOTICE[closedReason]} />}
+      {failure?.limit && <UsageLimitBanner message={failure.message} />}
       {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={() => failure.retry?.()} />}
       <HStack gap={0} xstyle={styles.chat}>
       <VStack xstyle={styles.views}>
@@ -471,7 +473,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
                   effort: settings.effort,
                   onEffortChange: settings.setEffort,
                 }}
-                status={failure && !failure.unavailable ? { type: 'error', message: failure.message } : undefined}
+                status={failure && !failure.unavailable && !failure.limit ? { type: 'error', message: failure.message } : undefined}
               />
             }
           >

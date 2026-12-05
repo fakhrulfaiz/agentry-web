@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -154,6 +154,13 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'restore'] },
   { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'learn'] },
   { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'move-to-library'] },
+  // Usage (ledger report, prices, limits) and Problems (list, dismiss, retry).
+  { methods: ['GET'], segments: ['agents', 'usage'] },
+  { methods: ['GET', 'PUT'], segments: ['agents', 'usage', 'prices'] },
+  { methods: ['GET', 'PUT'], segments: ['agents', 'usage', 'limits'] },
+  { methods: ['GET'], segments: ['agents', 'problems'] },
+  { methods: ['POST'], segments: ['agents', 'problems', { id: 'problem' }, 'dismiss'] },
+  { methods: ['POST'], segments: ['agents', 'problems', { id: 'problem' }, 'retry'] },
   // Saved app tools: list and delete (made by the Agentry assistant).
   { methods: ['GET'], segments: ['agents', 'app-tools'] },
   { methods: ['DELETE'], segments: ['agents', 'app-tools', APP_TOOL] },

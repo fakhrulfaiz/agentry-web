@@ -1,5 +1,5 @@
 /** The settings pages and the words that find them in the settings search. */
-export type SettingsPageId = 'general' | 'vault' | 'channels'
+export type SettingsPageId = 'general' | 'vault' | 'channels' | 'usage'
 
 export interface SettingsPage {
   label: string
@@ -13,6 +13,7 @@ export interface SettingsPage {
 export const SETTINGS_PAGES: SettingsPage[] = [
   { id: 'general', label: 'General', synonyms: ['theme', 'appearance', 'model', 'name', 'account', 'dark', 'light'] },
   { id: 'vault', label: 'Vault', synonyms: ['password', 'secret', 'key', 'token', 'credential', 'api key'] },
+  { id: 'usage', label: 'Usage & limits', synonyms: ['spending', 'cost', 'budget', 'limit', 'price', 'tokens', 'money', 'dollars'] },
   { id: 'channels', label: 'Channels', synonyms: ['telegram', 'slack', 'messaging'] },
   { href: '/plugins', label: 'Connectors & plugins', synonyms: ['connector', 'app', 'mcp', 'skill', 'plugin', 'composio'] },
   { href: '/sandboxes', label: 'Sandboxes', synonyms: ['sandbox', 'environment', 'machine', 'template', 'snapshot'] },

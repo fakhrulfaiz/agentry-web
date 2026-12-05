@@ -75,6 +75,9 @@ Generic, reused pieces. New generic UI goes in `src/ui/shared/` with a one-line 
 - `src/ui/shared/FormDialog.tsx`: the one dialog layout (title with close, fields, footer note + Cancel + action); use it for every form or confirm dialog that needs fields (2026-11-29).
 - `src/ui/shared/StepChecklist.tsx`: rounded checklist of steps (done check, spinner, failed mark with reason, numbered later steps); each step can carry detail or controls (2026-12-05, Add a machine).
 - `src/ui/shared/SectionNav.tsx`: side menu of sections for a wide editor dialog (`SECTION_NAV_QUERY` picks the width) (2026-11-29).
+- `src/ui/shared/FilterChips.tsx`: row of filter chips with counts (zero stays visible but quiet) and `useStoredChoice(name, fallback, valid)` that remembers the choice in this browser (2026-12-05, Inbox filters).
+- `src/ui/shared/UsageLimitBanner.tsx`: warning banner for a turn refused by a spending limit, with Change limit (opens Settings → Usage & limits) (2026-12-05, chat, new chat, bot room).
+- `src/ui/problems/ProblemRows.tsx` + `src/problems/use-problems.ts`: open problems as rows with their actions, and the 30 s visible-tab poll (2026-12-05, Inbox and Overview).
 - `src/ui/shared/lift.ts`: `liftStyles.card`, the hover lift for a card you can act on (2026-11-29).
 - `src/ui/shared/SettingList.tsx`: `SettingList` + `SettingRow`, bordered setting rows with the control on the right; use for settings in dialogs instead of loose toggles (2026-11-29).
 - `src/ui/shared/ViewToggle.tsx`: Grid / List switch and `useViewMode(name)` that remembers it (2026-11-29). Give every `Drawer` a Close button (Ask Agentry sits beside it).

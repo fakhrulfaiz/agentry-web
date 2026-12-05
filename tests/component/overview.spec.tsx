@@ -12,7 +12,7 @@ vi.mock('next/navigation', () => ({
 
 const apiMock = vi.hoisted(() => ({
   listBots: vi.fn(), listRooms: vi.fn(), listRoomMessages: vi.fn(), getSession: vi.fn(),
-  listSessions: vi.fn(), listBotComputers: vi.fn(), listBotDepartments: vi.fn(), listSchedules: vi.fn(),
+  listSessions: vi.fn(), listBotComputers: vi.fn(), listBotDepartments: vi.fn(), listSchedules: vi.fn(), listProblems: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
@@ -46,6 +46,7 @@ function setup(opts: { needs: boolean; sessions: unknown[]; bots?: Bot[]; busy?:
   })
   apiMock.getSession.mockResolvedValue({ id: 'sess_1', status: 'requires_action', required_actions: [{ type: 'approval', id: 'a1', kind: 'tool_approval', prompt: 'Allow push?', options: ['approve', 'deny'] }] })
   apiMock.listSessions.mockResolvedValue({ object: 'list', data: opts.sessions })
+  apiMock.listProblems.mockResolvedValue({ object: 'list', data: [] })
   apiMock.listBotComputers.mockResolvedValue({ object: 'list', data: [] })
   apiMock.listBotDepartments.mockResolvedValue({ object: 'list', data: [] })
   apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [] })

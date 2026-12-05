@@ -317,4 +317,17 @@ describe('bot and room routes', () => {
     expect(isAllowed('GET', '/agents/vault/secrets/GITHUB_TOKEN')).toBe(false)
     expect(isAllowed('GET', '/agents/vault')).toBe(false)
   })
+
+  it('allows the Usage and Problems routes with their methods only', () => {
+    expect(isAllowed('GET', '/agents/usage')).toBe(true)
+    expect(isAllowed('POST', '/agents/usage')).toBe(false)
+    expect(isAllowed('PUT', '/agents/usage/prices')).toBe(true)
+    expect(isAllowed('PUT', '/agents/usage/limits')).toBe(true)
+    expect(isAllowed('DELETE', '/agents/usage/limits')).toBe(false)
+    expect(isAllowed('GET', '/agents/problems')).toBe(true)
+    expect(isAllowed('POST', '/agents/problems/prob_1/dismiss')).toBe(true)
+    expect(isAllowed('POST', '/agents/problems/prob_1/retry')).toBe(true)
+    expect(isAllowed('GET', '/agents/problems/prob_1/retry')).toBe(false)
+    expect(isAllowed('DELETE', '/agents/problems')).toBe(false)
+  })
 })

@@ -14,6 +14,12 @@ import type {
   VaultLoginAnswer,
   VaultSecretInput,
   VaultSecretList,
+  Problem,
+  UsageGroup,
+  UsageLimits,
+  UsagePrice,
+  UsagePriceInput,
+  UsageReport,
   AgentLearning,
   LearningUsage,
   LearningActivity,
@@ -123,6 +129,11 @@ export class ApiError extends Error {
     this.status = status
     this.code = code
   }
+}
+
+/** The API refused a turn because a spending limit is reached (429 `usage_limit_reached`). */
+export function isUsageLimit(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 429 && error.code === 'usage_limit_reached'
 }
 
 export function isSignedOut(error: unknown): boolean {
@@ -936,6 +947,40 @@ export const api = {
   },
   getSandboxOverview(): Promise<Record<string, unknown>> {
     return request('GET', `${AGENTRY}/agents/admin/sandbox-overview`)
+  },
+
+  // Usage and spending limits.
+  getUsage(q: { from?: string; to?: string; group: UsageGroup }): Promise<UsageReport> {
+    const query = new URLSearchParams({ group: q.group })
+    if (q.from) query.set('from', q.from)
+    if (q.to) query.set('to', q.to)
+    // Days are the browser's local days, so the API buckets in the same zone.
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (tz) query.set('tz', tz)
+    return request('GET', `${AGENTRY}/agents/usage?${query}`)
+  },
+  listUsagePrices(): Promise<{ data: UsagePrice[] }> {
+    return request('GET', `${AGENTRY}/agents/usage/prices`)
+  },
+  saveUsagePrice(input: UsagePriceInput): Promise<{ data: UsagePrice[] }> {
+    return request('PUT', `${AGENTRY}/agents/usage/prices`, input)
+  },
+  getUsageLimits(): Promise<UsageLimits> {
+    return request('GET', `${AGENTRY}/agents/usage/limits`)
+  },
+  saveUsageLimits(limits: UsageLimits): Promise<UsageLimits> {
+    return request('PUT', `${AGENTRY}/agents/usage/limits`, limits)
+  },
+
+  // Problems: what went wrong (failed turns, stalls, refused runs) and the actions on each.
+  listProblems(state: 'open' | 'all' = 'open'): Promise<{ object: 'list'; data: Problem[] }> {
+    return request('GET', `${AGENTRY}/agents/problems?state=${state}`)
+  },
+  async dismissProblem(id: string): Promise<void> {
+    await request('POST', `${AGENTRY}/agents/problems/${seg(id)}/dismiss`)
+  },
+  async retryProblem(id: string): Promise<void> {
+    await request('POST', `${AGENTRY}/agents/problems/${seg(id)}/retry`)
   },
 
   // Vault: values go up on save only and are never read back.

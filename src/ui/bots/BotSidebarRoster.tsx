@@ -15,6 +15,7 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
+import { useProblems } from '@/problems/use-problems'
 import { InboxIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import type { StyleXStyles } from '@stylexjs/stylex'
@@ -88,6 +89,7 @@ function RosterSection({ section, renderRow, rowFor, onRename, onDelete }: {
 export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string | null; isCollapsed: boolean }) {
   const router = useRouter()
   const { bots, departments, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, computers, loaded, error, refresh } = useBotRoster()
+  const { problems } = useProblems()
   const [query, setQuery] = useState('')
   const { addBot, error: addError } = useNewBot()
   const [renaming, setRenaming] = useState<BotDepartment | null | undefined>(undefined)
@@ -200,7 +202,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
         size="sm"
         icon={InboxIcon}
         onClick={() => botPanel.toggle('inbox')}
-        {...(needs.length === 0 ? {} : { endContent: <Badge label={needs.length} variant="warning" /> })}
+        {...(needs.length + problems.length === 0 ? {} : { endContent: <Badge label={needs.length + problems.length} variant="warning" /> })}
       />
       {grouped.crown !== null && rowByBot.get(grouped.crown.id) !== undefined && (
         <List density="balanced" xstyle={styles.roster as unknown as StyleXStyles}>
