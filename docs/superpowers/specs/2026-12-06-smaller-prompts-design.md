@@ -237,6 +237,10 @@ change reaches every agent that follows it, except what that agent changed itsel
 agent and bot**, and agents with no preset follow it; there is not enough going on yet to need leaner defaults. The
 presets below are opt-in. Prompt-cache stability comes first: a chat's tool list is built in a fixed order and never
 changes mid-chat; a test pins that the same agent gives byte-identical tool schemas.
+Standard is per kind: plain agents leave out the bot-only tools (`bot_*`, `delegate_to_bot`); bots get today's set.
+Tool order shares the cache across agents and bots: tools every agent and bot has come first (Core, fixed order), then
+groups that differ by kind, then per-agent tools last (apps, saved app tools, the agent's own MCP servers and
+function tools).
 
 Opt-in shipped presets (server config, read-only; an operator can change or add them in config):
 

@@ -276,8 +276,8 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
     }
   }, [agentId, fromDraft])
 
-  // A new agent starts on General (or the first shipped preset) unless a draft or the person chose otherwise.
-  const startPreset = capData.presets.find((p) => p.id === 'general')?.id ?? capData.presets.find((p) => p.shipped)?.id ?? null
+  // A new agent starts on Standard (or the first shipped preset) unless a draft or the person chose otherwise.
+  const startPreset = capData.presets.find((p) => p.id === 'standard')?.id ?? capData.presets.find((p) => p.shipped)?.id ?? null
   const needsPreset = !agentId && !fromDraft && form !== null && form.preset === null && startPreset !== null
   useEffect(() => {
     if (needsPreset) setForm((cur) => (cur && cur.preset === null ? { ...cur, preset: startPreset } : cur))
@@ -379,7 +379,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
       {!agentId && capData.presets.length > 0 && (
         <VStack gap={2}>
           <Text weight="medium">Start from</Text>
-          <PresetCards presets={capData.presets} value={form.preset} onChange={(preset) => set({ preset, toolGroups: {} })} />
+          <PresetCards presets={[...capData.presets].sort((a, b) => Number(b.id === 'standard') - Number(a.id === 'standard'))} value={form.preset} onChange={(preset) => set({ preset, toolGroups: {} })} />
         </VStack>
       )}
       <TextInput label="Name" value={form.name} onChange={(name) => set({ name })} placeholder="Inbox assistant" isRequired />
