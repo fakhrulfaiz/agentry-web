@@ -118,7 +118,7 @@ Research: `docs/research/2026-12-05-openmausbot-compare.md`. Items apply to agen
 3. [x] DONE (user tested it live, confirmed 2026-12-06). **Vault: website logins** filled into the agent's browser (Playwright), with one-time codes. M.
 4. [ ] **Vault: open-source managers as optional sources**: Vaultwarden/Bitwarden first, then Infisical; values read only when used. M each.
 5. [ ] **Vault: secrets in chats that run on the server** (not only sandboxes). S–M.
-6. [ ] **Approval levels** per agent and per chat (Ask / Full access), inherited by helpers and schedules, never higher than the chat; "Always allow" on the approval card. M.
+6. [x] DONE 2026-12-06 (live check by the user pending): **Approval levels** per agent and per chat (Ask / Full access), inherited by helpers and schedules, never higher than the chat; "Always allow" on the approval card. M.
 7. [ ] **Backup model** when the main one fails before any output, with a line in chat naming the model that answered. S–M.
 8. [ ] **Model picker** keeps unavailable models visible with the reason. S.
 9. [ ] **Add an MCP server by pasting** a URL, `claude mcp add` line, `npx`/`uvx`/`docker run` line or `mcpServers` JSON; never save `$VAR`/placeholders as values (ask, store in Vault); connection test ("Connected: 12 tools"), names the header to fix on 401. S–M.
