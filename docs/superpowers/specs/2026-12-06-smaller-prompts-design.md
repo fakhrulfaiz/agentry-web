@@ -30,6 +30,12 @@ The first user message also carries ~0.8k of context (runtime context 170, skill
 
 Coder carries all of the management and bot-department tools though it never manages anything.
 
+**Cache check (2026-12-06, live):** a new Wren chat, two messages: 29,916 input tokens with 29,696 cached, then
+29,903 with 29,056 cached (~97–99%). DeepSeek's cache already holds the tools and instructions, even across chats
+of the same bot (the first message hit a prefix cached by earlier chats). So today's money cost is mostly cache-hit
+price; the size still matters when the cache misses (a new tool set, a changed instruction, a cold cache after hours),
+for the context window, and for how well the model picks tools. Keeping the prefix stable is part of every step.
+
 ## How production systems handle many tools
 
 1. **Prompt caching.** Tools and instructions are the request's prefix; providers cache an unchanged prefix (DeepSeek
