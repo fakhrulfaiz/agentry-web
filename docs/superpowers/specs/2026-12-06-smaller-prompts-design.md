@@ -89,10 +89,9 @@ Defaults:
 The groups above are defaults, not rules. The API is the product (other services call it without the web app), so
 every choice is open to a caller, at three levels, each overriding the one before:
 
-1. **Server defaults** (config, not code): `tools.defaults.<kind>` for `agent`, `bot`, `builtin`, mapping each group to
-   `on` | `off` | `deferred` (deferred = loaded on demand, phase 3; until then it reads as `on`). The table above is
+1. **Server defaults** (config, not code): `tools.defaults.<kind>` for `agent`, `bot`, `builtin`, mapping each group to a loading mode (`loaded` | `listed` | `searchable` | `off`, section 5). The table above is
    the shipped default.
-2. **Per agent or bot**: `tool_groups: { "<group>": "on" | "off" | "deferred" }` on create, update and read; only
+2. **Per agent or bot**: `tool_groups: { "<group>": "<mode>" }` on create, update and read; only
    the groups given are changed, the rest follow the server default. Plus the existing `host_tools.allow` /
    `host_tools.deny`, which now apply to **every** tool by name, ours and Composio's (`mcp__composio__*`) included,
    not only DSH's.
@@ -140,13 +139,42 @@ app_tool_create, sandbox_create, remember, secret_request, show_app, learn_skill
 - Cache check: one live run with two messages in a chat, reading `input_tokens_details.cached_tokens` of turn 2.
   If the cache does not hit, find what changes in the prefix before phase 3.
 
-### 5. Phase 3 (later): load on demand
+### 5. How tools load: all at once, listed, or found on demand (user, 2026-12-06: "so much flexibility")
 
-First test whether DeepSeek's endpoint honours `defer_loading` with Anthropic's tool-search tool (DSH already passes
-`defer_loading` through; our gateway rejects it). If yes, mark rarely-used groups deferred. If not, our own
-`tools_find(query)`: returns matching tools from a deferred list (Composio workbench, workflow, MCP resources, saved app
-tools beyond 10 per app) and appends them to the chat's tool list from the next step (appended at the end, so the
-cached prefix before them holds).
+Every group, and every single tool by name, has one of four loading modes. They replace `on | off | deferred` above:
+
+| Mode | In the prompt | How the model uses it |
+|---|---|---|
+| `loaded` | full schema | calls it directly (today's behaviour) |
+| `listed` | name + one short line in a "More tools" list | `tool_load(names)` first, then calls it |
+| `searchable` | nothing | `tool_find(query)` → names + short lines, then `tool_load`, then calls it |
+| `off` | nothing | cannot use it |
+
+A whole chat can also pick a strategy, so a caller does not have to set every group:
+
+- `tool_loading: "all"`: everything the agent may use is `loaded` (simplest, best when the cache hits).
+- `tool_loading: "on_demand"`: only Core is `loaded`; every other allowed group is `listed`, big sets (Composio
+  extras, saved app tools beyond 10 per app) `searchable`.
+- `tool_loading: "auto"` (default): each group's own mode from server default → agent → chat, as in 1b.
+
+Where it is set: server config (`tools.loading` and per-kind group modes), the agent or bot (`tool_loading`,
+`tool_groups`, per-tool modes in `host_tools` as `{ "<tool>": "<mode>" }`), and the chat (same fields on session create
+and schedule runs). Discovery endpoints report each tool's mode and which tokens are paid up front.
+
+Mechanics:
+- `tool_find` and `tool_load` are Core tools, present only when the chat has something `listed` or `searchable`.
+- A loaded tool stays loaded for the rest of the chat. It is added through DSH's own tool history
+  (`developer/message` `tool-addition` blocks, `core/session/src/tool-history.ts`), which appends it after the cached
+  prefix, so the cache before it still holds. The builder checks first that DeepSeek accepts the result; if a model
+  provider does not, the fallback is **call-through**: `tool_find` returns the schema in its result and
+  `tool_call(name, arguments)` runs the tool as a nested call through the normal pipeline (approvals, grants and guards
+  apply, as for saved app tools), so the tool list never changes.
+- Provider-native tool search (Anthropic `defer_loading` + tool-search tool) is used when the chat's model provider
+  supports it (a capability flag per provider); otherwise ours. DSH already passes `defer_loading` through.
+- Events: `tool_load` shows in the chat as a quiet line ("Loaded schedule tools"), so a person can see why.
+
+Trade-off told to the user in the Tools tab: `loaded` costs tokens on every first message but never an extra step;
+`listed` / `searchable` cost a step the first time a tool is needed.
 
 ## Expected result
 
@@ -166,7 +194,8 @@ Saved on every first message of a chat and every routine run; later messages sav
    tool, the two discovery endpoints (API, OpenAPI); migration keeping existing agents as today; then the
    Capabilities block in the Tools tab (web). M.
 3. Shorter descriptions. S.
-4. Load on demand (after the DeepSeek test). M.
+4. Loading modes (`loaded` / `listed` / `searchable` / `off`), `tool_loading` strategies, `tool_find` / `tool_load`
+   on DSH's tool history with the call-through fallback, provider-native search where supported. M.
 
 ## Not in scope
 
