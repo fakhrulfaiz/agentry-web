@@ -187,17 +187,34 @@ Trade-off told to the user in the Tools tab: `loaded` costs tokens on every firs
 
 Saved on every first message of a chat and every routine run; later messages save it too when the cache misses.
 
-## Build order
+## Reuse from DSH (user: build on what DeepSeek Harness has, do not duplicate)
+
+- **Hiding tools**: DSH's host-tool mask (`host_tools`, applied by DSH itself; `maskHostCatalog`, and for tools our
+  API mounts, `withToolFilter` in `agent-setup.ts`). Tool groups compile down to this mask; no second filter.
+- **DSH agent presets** (`@deepseek-ai/dsh-agent-preset`, `ctx.agentPresets`: which plugins an agent mounts,
+  selected per session; the API already mounts `AGENTRY_PRESET_ID`, `delegatePresets`, `sandboxPresets`). Agentry
+  presets are a different layer (settings bundles over one DSH composition) and must not be confused with them: in
+  code call ours `agent profiles` or `agentry presets` and say so in OpenAPI. Where a group means "this plugin is not
+  needed at all" (e.g. no sandbox), prefer choosing/mounting less over masking after mount, if the preset registry
+  makes that cheap.
+- **Token estimates**: `@deepseek-ai/dsh-token-meter` (`estimate.ts`) instead of characters / 4, if it can price a
+  tool schema; otherwise characters / 4 is fine and the doc says so.
+- **Config**: server defaults and shipped presets in the API plugin's existing config schema (Cordis YAML), not a
+  new config file.
+- **Loading on demand (wave 2)**: DSH's tool history (`developer/message` `tool-addition` / `tool-removal`,
+  `core/session/src/tool-history.ts`) and `deferLoading` passthrough (`llm-deepseek/src/serialize.ts`).
+
+## Build order (wave 1 = steps 1–3 by Sonnet agents, API and web in parallel; wave 2 = steps 4–5, loading modes designed in detail first)
 
 1. Composio trim + bot departments to the Agentry bot + debug size log + budget test + cache check (API only). S.
 2. Tool groups as data, server defaults in config, `tool_groups` on agents, bots and chats, `host_tools` over every
    tool, the two discovery endpoints (API, OpenAPI); migration keeping existing agents as today; then the
    Capabilities block in the Tools tab (web). M.
-3. Shorter descriptions. S.
-5. Presets (shipped in config, owner presets API, `preset` on agents/bots/chats; web preset cards, from-preset marks,
+3. Presets (shipped in config, owner presets API, `preset` on agents/bots/chats; web preset cards, from-preset marks,
    Save as preset). M.
 4. Loading modes (`loaded` / `listed` / `searchable` / `off`), `tool_loading` strategies, `tool_find` / `tool_load`
    on DSH's tool history with the call-through fallback, provider-native search where supported. M.
+5. Shorter descriptions. S.
 
 ## Not in scope
 
