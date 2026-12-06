@@ -21,7 +21,8 @@ const styles = stylex.create({
     borderBlockStartStyle: 'solid',
     borderBlockStartColor: colorVars['--color-border'],
   },
-  text: { minWidth: 160 },
+  // Basis 0: the text shrinks before the control wraps under it, so controls stay in one right-hand column.
+  text: { minWidth: 160, flexBasis: 0 },
 })
 
 export function SettingList({ label, children }: { label?: string; children: ReactNode }) {

@@ -39,4 +39,14 @@ describe('AddMcpServerDialog', () => {
     })
     expect(onAdded).toHaveBeenCalled()
   })
+
+  it('keeps a typed value when the paste is edited', async () => {
+    render(<AddMcpServerDialog agentId="agent_1" usedLabels={[]} onClose={() => undefined} onAdded={() => undefined} />)
+    const paste = screen.getByRole('textbox', { name: /Paste it here/ })
+    await userEvent.click(paste)
+    await userEvent.paste('claude mcp add --transport http example https://mcp.example.com/mcp -H "Authorization: Bearer $EXAMPLE_TOKEN"')
+    await userEvent.type(await screen.findByLabelText(/Value for EXAMPLE_TOKEN/), 'fake-token-123')
+    await userEvent.type(paste, ' ')
+    expect(screen.getByLabelText(/Value for EXAMPLE_TOKEN/)).toHaveValue('fake-token-123')
+  })
 })

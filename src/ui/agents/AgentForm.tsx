@@ -191,6 +191,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const router = useRouter()
   const close = onClose ?? (() => router.push('/agents'))
   const [form, setForm] = useState<FormState | null>(null)
+  const [presetOpen, setPresetOpen] = useState(false)
   const [tools, setTools] = useState<HostToolInfo[]>([])
   const [apps, setApps] = useState<string[] | null>(null)
   const [models, setModels] = useState<string[]>([])
@@ -376,12 +377,6 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           }
         />
       )}
-      {!agentId && capData.presets.length > 0 && (
-        <VStack gap={2}>
-          <Text weight="medium">Start from</Text>
-          <PresetCards presets={[...capData.presets].sort((a, b) => Number(b.id === 'standard') - Number(a.id === 'standard'))} value={form.preset} onChange={(preset) => set({ preset, toolGroups: {} })} />
-        </VStack>
-      )}
       <TextInput label="Name" value={form.name} onChange={(name) => set({ name })} placeholder="Inbox assistant" isRequired />
       <TextInput
         label="Description"
@@ -399,6 +394,15 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} />
         </StackItem>
       </HStack>
+      {!agentId && capData.presets.length > 0 && (
+        <VStack gap={2}>
+          <HStack gap={1} vAlign="center">
+            <Text type="supporting" color="secondary">{`Start from: ${capData.presets.find((p) => p.id === form.preset)?.name ?? 'Standard'}`}</Text>
+            <Button label={presetOpen ? 'Done' : 'Change'} size="sm" variant="ghost" onClick={() => setPresetOpen((o) => !o)} />
+          </HStack>
+          {presetOpen && <PresetCards presets={[...capData.presets].sort((a, b) => Number(b.id === 'standard') - Number(a.id === 'standard'))} value={form.preset} onChange={(preset) => set({ preset, toolGroups: {} })} />}
+        </VStack>
+      )}
       <TextArea
         label="Instructions"
         description="What this agent is for and how it should work. It reads this at the start of every chat."

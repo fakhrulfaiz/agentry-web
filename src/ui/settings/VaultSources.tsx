@@ -46,7 +46,7 @@ export function VaultSources({ source, onChange }: { source: VaultSource | null;
   }
 
   const description = !source.cli
-    ? 'The Bitwarden command-line tool is not installed on this server.'
+    ? 'Install the Bitwarden CLI (`bw`) on the Agentry server, then restart the API.'
     : source.connected
       ? `${hostOf(source.server)} · ${source.items ?? 0} items${source.refreshed_at !== null ? ` · refreshed ${ago(source.refreshed_at)}` : ''}`
       : 'Use passwords and keys from your Bitwarden or Vaultwarden account without copying them.'

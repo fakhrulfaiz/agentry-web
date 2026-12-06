@@ -4,6 +4,7 @@
  * The Capabilities part of a Tools tab: pick the preset the agent follows, see each tool group's mode
  * against it, and Save as preset. Used for agents and bots (the same API fields); knows neither by name.
  */
+import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -12,7 +13,7 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useState } from 'react'
-import { baseModes, effectiveModes } from '@/agents/capabilities'
+import { baseModes, changedGroups, effectiveModes } from '@/agents/capabilities'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { AgentPreset, ToolGroupInfo, ToolGroupModes } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
@@ -34,6 +35,8 @@ export function CapabilitiesPanel({ groups, presets, kind = 'agent', preset, too
 }) {
   const current = presets.find((p) => p.id === (preset ?? DEFAULT_PRESET)) ?? null
   const base = baseModes(groups, current, kind)
+  const changedCount = changedGroups(base, toolGroups).length
+  const [switchTo, setSwitchTo] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [name, setName] = useState('')
   const [line, setLine] = useState('')
@@ -64,15 +67,24 @@ export function CapabilitiesPanel({ groups, presets, kind = 'agent', preset, too
           <StackItem size="fill">
             <Selector
               label="Preset"
-              options={presets.map((p) => ({ value: p.id, label: p.name }))}
+              options={presets.map((p) => ({ value: p.id, label: p.id === (preset ?? DEFAULT_PRESET) && changedCount > 0 ? `${p.name} · ${String(changedCount)} changed` : p.name }))}
               value={preset ?? DEFAULT_PRESET}
-              onChange={(id) => onChange({ preset: String(id), toolGroups: {} })}
+              onChange={(id) => { const next = String(id); if (next === (preset ?? DEFAULT_PRESET)) return; if (changedCount > 0) setSwitchTo(next); else onChange({ preset: next, toolGroups: {} }) }}
             />
           </StackItem>
           <Button label="Save as preset" variant="ghost" onClick={() => { setName(''); setLine(''); setError(null); setSaving(true) }} />
         </HStack>
       )}
-      <CapabilitiesBlock groups={groups} base={base} overrides={toolGroups} baseName={current?.name ?? null} onChange={(next) => onChange({ preset, toolGroups: next })} />
+      <CapabilitiesBlock groups={groups} base={base} overrides={toolGroups} baseName={current?.name ?? null} kind={kind} onChange={(next) => onChange({ preset, toolGroups: next })} />
+      <AlertDialog
+        isOpen={switchTo !== null}
+        onOpenChange={(open) => !open && setSwitchTo(null)}
+        title={`Discard ${String(changedCount)} ${changedCount === 1 ? 'change' : 'changes'}?`}
+        description="Switching preset clears the changes you made to this agent's tools."
+        actionLabel="Discard and switch"
+        cancelLabel="Keep changes"
+        onAction={() => { if (switchTo !== null) onChange({ preset: switchTo, toolGroups: {} }); setSwitchTo(null) }}
+      />
       <FormDialog
         isOpen={saving}
         onClose={() => setSaving(false)}

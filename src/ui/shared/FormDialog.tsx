@@ -31,6 +31,7 @@ export function FormDialog({
   note,
   action,
   cancel,
+  hideCancel = false,
   isBusy = false,
   onSubmit,
   children,
@@ -46,12 +47,15 @@ export function FormDialog({
   action: FormDialogAction
   /** Replaces "Cancel" (e.g. "Discard"). */
   cancel?: { label: string; onClick(): void }
+  /** A dialog with one button (the action) and no Cancel. */
+  hideCancel?: boolean
   /** While true the dialog cannot be closed. */
   isBusy?: boolean
   onSubmit?(event: FormEvent<HTMLFormElement>): void
   children: ReactNode
 }) {
   const formId = useId()
+  const noteId = useId()
   const close = (open: boolean) => {
     if (!open && !isBusy) onClose()
   }
@@ -70,14 +74,15 @@ export function FormDialog({
           <LayoutFooter hasDivider>
             <HStack gap={2} vAlign="center" wrap="wrap">
               <StackItem size="fill">
-                {note !== undefined && <Text type="supporting" color="secondary">{note}</Text>}
+                {note !== undefined && <Text id={noteId} type="supporting" color="secondary">{note}</Text>}
               </StackItem>
-              <Button label={cancel?.label ?? 'Cancel'} variant="ghost" onClick={cancel?.onClick ?? onClose} isDisabled={isBusy} />
+              {!hideCancel && <Button label={cancel?.label ?? 'Cancel'} variant="ghost" onClick={cancel?.onClick ?? onClose} isDisabled={isBusy} />}
               <Button
                 label={action.label}
                 variant={action.variant ?? 'primary'}
                 isLoading={action.isLoading}
                 isDisabled={action.isDisabled}
+                {...(note !== undefined && action.isDisabled ? { 'aria-describedby': noteId } : {})}
                 {...(action.onClick ? { onClick: action.onClick } : { type: 'submit' as const, form: formId })}
               />
             </HStack>

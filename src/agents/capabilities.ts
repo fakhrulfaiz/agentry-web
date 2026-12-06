@@ -36,3 +36,9 @@ export function tokenWords(tokens: number): string {
   if (tokens < 100) return 'under 100 tokens a message'
   return `about ${tokens >= 1000 ? `${(tokens / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(Math.round(tokens / 10) * 10)} tokens a message`
 }
+
+/** "19.8k" or "850": a token count for a line of text. */
+export function compactTokens(tokens: number): string {
+  const n = Math.abs(tokens)
+  return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(Math.round(n / 10) * 10)
+}

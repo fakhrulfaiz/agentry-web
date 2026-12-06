@@ -78,7 +78,7 @@ export function PresetsDialog({ isOpen, onClose }: { isOpen: boolean; onClose():
       title={p.name}
       description={`${p.description} ${tokenWords(p.estimated_tokens)[0].toUpperCase()}${tokenWords(p.estimated_tokens).slice(1)}.`}
       control={
-        p.shipped ? <Text type="supporting" color="secondary">Shipped</Text> : (
+        p.shipped ? undefined : (
           <HStack gap={1}>
             <Button label="Rename" size="sm" variant="ghost" onClick={() => { setRenaming(p); setName(p.name); setDescription(p.description) }} />
             <Button label="Delete" size="sm" variant="ghost" onClick={() => setDeleting(p)} />
@@ -89,7 +89,7 @@ export function PresetsDialog({ isOpen, onClose }: { isOpen: boolean; onClose():
   )
   return (
     <>
-      <FormDialog isOpen={isOpen} onClose={onClose} title="Presets" subtitle="A preset is a starting set of tools for an agent. Save one from an agent's Tools tab." width={640} action={{ label: 'Done', onClick: onClose }} cancel={{ label: 'Close', onClick: onClose }}>
+      <FormDialog isOpen={isOpen} onClose={onClose} title="Presets" subtitle="A preset is a starting set of tools for an agent. Save one from an agent's Tools tab." width={640} action={{ label: 'Close', onClick: onClose }} hideCancel>
         <VStack gap={4}>
           {error !== null && <Banner status="error" title={error} />}
           {presets === null ? <Text type="supporting" color="secondary">Loading…</Text> : (

@@ -18,8 +18,7 @@ describe('CapabilitiesBlock', () => {
     const onChange = vi.fn()
     render(<CapabilitiesBlock groups={groups} base={{ routines: 'off', sandboxes: 'loaded' }} overrides={{ routines: 'loaded' }} baseName="Coding" onChange={onChange} />)
     expect(screen.getByText('changed')).toBeInTheDocument()
-    expect(screen.getByText('from preset')).toBeInTheDocument()
-    expect(screen.getByText(/about 1.2k tokens a message/i)).toBeInTheDocument()
+    expect(screen.getByText(/About 2.6k tokens on every first message/)).toHaveTextContent('+1.2k vs Coding')
     await userEvent.click(screen.getByRole('button', { name: 'Reset to preset' }))
     expect(onChange).toHaveBeenCalledWith({})
   })
@@ -27,7 +26,7 @@ describe('CapabilitiesBlock', () => {
   it('switches a group off and only stores real changes', async () => {
     const onChange = vi.fn()
     render(<CapabilitiesBlock groups={groups} base={{ routines: 'off', sandboxes: 'loaded' }} overrides={{}} baseName="Coding" onChange={onChange} />)
-    await userEvent.click(screen.getAllByRole('radio', { name: 'Off' })[1])
+    await userEvent.click(screen.getAllByRole('radio', { name: 'Off' })[0])
     expect(onChange).toHaveBeenCalledWith({ sandboxes: 'off' })
   })
 })

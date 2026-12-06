@@ -4,6 +4,7 @@
  * The agent's MCP servers (Tools tab): one row per `mcp` tool with where it connects, Remove, and Add MCP server.
  * Saved agents only.
  */
+import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Heading } from '@astryxdesign/core/Heading'
@@ -47,6 +48,7 @@ export function McpServersSection({ agentId, tools, onChange }: {
 }) {
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const rows = mcpRows(tools)
 
@@ -82,11 +84,20 @@ export function McpServersSection({ agentId, tools, onChange }: {
               key={row.label}
               title={row.label}
               description={`${row.where}${row.vault.length > 0 ? ` · Uses Vault: ${row.vault.join(', ')}` : ''}`}
-              control={<Button label="Remove" size="sm" variant="ghost" isLoading={removing === row.label} isDisabled={agentId === undefined || removing !== null} onClick={() => void remove(row.label)} />}
+              control={<Button label="Remove" size="sm" variant="ghost" isLoading={removing === row.label} isDisabled={agentId === undefined || removing !== null} onClick={() => setConfirm(row.label)} />}
             />
           ))}
         </SettingList>
       )}
+      <AlertDialog
+        isOpen={confirm !== null}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        title="Remove server?"
+        description={`${confirm ?? ''} is removed from this agent. Vault secrets it used stay in the Vault.`}
+        actionLabel="Remove"
+        cancelLabel="Cancel"
+        onAction={() => { const label = confirm; setConfirm(null); if (label !== null) void remove(label) }}
+      />
       {adding && agentId !== undefined && (
         <AddMcpServerDialog agentId={agentId} usedLabels={rows.map((r) => r.label)} onClose={() => setAdding(false)} onAdded={onChange} />
       )}

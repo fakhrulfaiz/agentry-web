@@ -76,6 +76,12 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
   const [done, setDone] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [settled, setSettled] = useState('')
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettled(text), 400)
+    return () => window.clearTimeout(t)
+  }, [text])
 
   useEffect(() => {
     api.listVaultSecrets().then((list) => setExisting(list.data.filter((s) => s.kind === 'value')), () => undefined)
@@ -84,15 +90,34 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
   const parsed = useMemo(() => (text.trim() === '' ? null : parseMcpPaste(text)), [text])
   const servers = parsed?.ok ? parsed.servers : []
 
+  /** A paste edit keeps what was typed for every server (matched by name) and field; only entries whose key disappeared go. */
   function change(next: string) {
+    const after = next.trim() === '' ? null : parseMcpPaste(next)
+    const nextServers = after?.ok ? after.servers : []
+    const moved = new Map<number, number>()
+    servers.forEach((old, i) => {
+      const j = nextServers.findIndex((s, k) => s.name === old.name && ![...moved.values()].includes(k))
+      if (j >= 0) moved.set(i, j)
+    })
+    const liveKeys = new Set(nextServers.flatMap((s, j) => fieldsOf(s, j).map((f) => f.key)))
+    const rekey = (map: Record<string, string>) => {
+      const out: Record<string, string> = {}
+      for (const [key, value] of Object.entries(map)) {
+        const sep = key.indexOf(':')
+        const j = moved.get(Number(key.slice(0, sep)))
+        if (j !== undefined && liveKeys.has(`${String(j)}${key.slice(sep)}`)) out[`${String(j)}${key.slice(sep)}`] = value
+      }
+      return out
+    }
+    const byIndex = <T,>(map: Record<number, T>) => Object.fromEntries(Object.entries(map).flatMap(([i, v]) => (moved.has(Number(i)) ? [[moved.get(Number(i)), v]] : [])))
     setText(next)
-    setNames({})
-    setValues({})
-    setVaultNames({})
-    setPicks({})
-    setTests({})
-    setShown({})
-    setDone(new Set())
+    setNames(byIndex(names))
+    setValues(rekey(values))
+    setVaultNames(rekey(vaultNames))
+    setPicks(rekey(picks))
+    setTests(byIndex(tests))
+    setShown(byIndex(shown))
+    setDone(new Set([...done].flatMap((i) => (moved.has(i) ? [moved.get(i) as number] : []))))
     setError(null)
   }
 
@@ -116,12 +141,24 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
     if (!needsVault(f.kind, f.secret) || picked(f)) return undefined
     const n = vaultNameOf(f, i)
     if (!VAULT_NAME.test(n)) return 'Use capital letters, digits and _, starting with a letter'
-    if (existing.some((s) => s.name === n)) return 'The Vault already has this name: pick it under Use saved'
+    if (existing.some((s) => s.name === n)) return 'Already in the Vault: pick it in the list above.'
     if (newNames.filter((x) => x === n).length > 1) return 'Used twice here'
     return undefined
   }
   const complete = servers.length > 0 && allFields.every((fields, i) => labelProblem(i) === undefined && fields.every((f) => filled(f) && vaultProblem(f, i) === undefined))
-  const filledOnly = servers.length > 0 && allFields.every((fields) => fields.every(filled))
+  const missing = (fields: Field[]) => fields.find((f) => !filled(f))
+  const missingText = (f: Field) => `Enter a value for ${f.secret.variable ?? f.secret.name}`
+  const addReason = ((): string | undefined => {
+    if (complete || servers.length === 0) return undefined
+    for (let i = 0; i < servers.length; i += 1) {
+      const lp = labelProblem(i)
+      if (lp !== undefined) return `${nameOf(i)}: ${lp}`
+      const m = missing(allFields[i])
+      if (m) return missingText(m)
+      for (const f of allFields[i]) { const vp = vaultProblem(f, i); if (vp !== undefined) return vp }
+    }
+    return undefined
+  })()
 
   /** Plain values (for Test connection) or `{{vault.NAME}}` references (to save). */
   function transportOf(i: number, mode: 'plain' | 'ref'): McpHttpTransport | McpStdioTransport {
@@ -182,7 +219,7 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
     }
   }
 
-  const options = [{ value: NONE, label: 'Save a new secret' }, ...existing.map((s) => ({ value: s.name, label: s.name }))]
+  const options = [{ value: NONE, label: 'Enter it now' }, ...existing.map((s) => ({ value: s.name, label: s.name }))]
 
   return (
     <FormDialog
@@ -190,7 +227,7 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
       onClose={onClose}
       title="Add MCP server"
       width={560}
-      note="Keys go to the Vault; the agent keeps only a reference."
+      note={addReason ?? 'Keys go to the Vault; the agent keeps only a reference.'}
       action={{ label: servers.length > 1 ? `Add ${servers.length} servers` : 'Add', isLoading: busy, isDisabled: !complete }}
       isBusy={busy}
       onSubmit={(event) => { event.preventDefault(); void add() }}
@@ -202,8 +239,9 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
           rows={5}
           value={text}
           onChange={change}
+          onBlur={() => setSettled(text)}
           placeholder={'https://mcp.example.com/mcp\nclaude mcp add --transport http example https://mcp.example.com/mcp -H "Authorization: Bearer YOUR_TOKEN"\nnpx -y fake-example-mcp'}
-          {...(parsed && !parsed.ok ? { status: { type: 'error' as const, message: PASTE_ERRORS[parsed.error] } } : {})}
+          {...(parsed && !parsed.ok && settled === text ? { status: { type: 'error' as const, message: PASTE_ERRORS[parsed.error] } } : {})}
         />
         {servers.map((server, i) => {
           const fields = allFields[i]
@@ -221,7 +259,7 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
                   <VStack gap={0.5}>
                     <Text type="supporting" color="secondary">Connects to</Text>
                     <Text>{server.transport === 'http' ? server.url : [server.command, ...server.args].join(' ')}</Text>
-                    {server.transport === 'stdio' && <Text type="supporting" color="secondary">Runs on the Agentry server.</Text>}
+                    {server.transport === 'stdio' && <Text type="supporting" color="secondary">Runs on the Agentry server with its permissions.</Text>}
                     {server.note && <Text type="supporting" color="secondary">{server.note}</Text>}
                   </VStack>
                   {fields.map((f) => {
@@ -232,7 +270,7 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
                     return (
                       <VStack key={f.key} gap={2}>
                         <Selector
-                          label={f.kind === 'header' ? `${f.secret.name} header` : `${f.secret.name} variable`}
+                          label={`Where the key comes from (${f.kind === 'header' ? `${f.secret.name} header` : `${f.secret.name} variable`})`}
                           size="sm"
                           options={options}
                           value={picks[f.key] ?? NONE}
@@ -260,7 +298,8 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
                     )
                   })}
                   <HStack gap={2} vAlign="center" wrap="wrap">
-                    <Button label="Test connection" size="sm" variant="secondary" isDisabled={!filledOnly || result === 'testing'} isLoading={result === 'testing'} onClick={() => void test(i)} />
+                    <Button label="Test connection" size="sm" variant="secondary" aria-describedby={missing(fields) ? `mcp-test-why-${String(i)}` : undefined} isDisabled={missing(fields) !== undefined || result === 'testing'} isLoading={result === 'testing'} onClick={() => void test(i)} />
+                    {missing(fields) !== undefined && <Text id={`mcp-test-why-${String(i)}`} type="supporting" color="secondary">{missingText(missing(fields) as Field)}</Text>}
                     {result !== undefined && result !== 'testing' && result.ok && (
                       <>
                         <Text role="status">Connected: {result.tools.length} {result.tools.length === 1 ? 'tool' : 'tools'}</Text>
