@@ -120,16 +120,16 @@ export function NetworkPanel({ environmentId, template, onTemplateChanged, onSum
         <EmptyState title="Nothing reached yet" description="Sites the sandbox asks for show up here." isCompact />
       ) : (
         <>
-          <HStack gap={2} align="center" justify="space-between" style={{ flexWrap: 'wrap' }}>
+          <HStack gap={2} align="center" justify="between" style={{ flexWrap: 'wrap' }}>
             <Text color="secondary">{sorted.length} {sorted.length === 1 ? 'site' : 'sites'}, {blocked} blocked</Text>
             <HStack gap={2} align="center">
               <Button
                 label="Blocked only"
                 size="sm"
-                kind={filter === 'blocked' ? 'primary' : 'secondary'}
+                variant={filter === 'blocked' ? 'primary' : 'secondary'}
                 onClick={() => setFilter((f) => (f === 'blocked' ? 'all' : 'blocked'))}
               />
-              <Button label={refreshing ? 'Refreshing…' : 'Refresh'} size="sm" kind="secondary" onClick={() => void load()} isDisabled={refreshing} />
+              <Button label={refreshing ? 'Refreshing…' : 'Refresh'} size="sm" variant="secondary" onClick={() => void load()} isDisabled={refreshing} />
             </HStack>
           </HStack>
           {rows.length === 0 ? (

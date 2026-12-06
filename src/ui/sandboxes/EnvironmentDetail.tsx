@@ -48,7 +48,7 @@ import { NetworkPanel } from './NetworkPanel'
 import { SnapshotsPanel } from './SnapshotsPanel'
 import { ago, cardName, statusLine, templateFacts, unavailablePlace } from './overview'
 import { useEnvironmentChats } from './use-environment-chats'
-import { canChatIn, formatBytes, gpuLabel, providerTitle, setupProgressText, shortDate, shortId, toBase64 } from './format'
+import { canChatIn, formatBytes, gpuLabel, providerTitle, setupProgressText, shortDate, shortId, templateNetworkMode, toBase64 } from './format'
 import { Entrance } from '@/ui/shared/Entrance'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
@@ -113,6 +113,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const [snapshotCount, setSnapshotCount] = useState<number | null>(null)
   const [templates, setTemplates] = useState<SandboxTemplate[]>([])
   const [showAllSoftware, setShowAllSoftware] = useState(false)
+  const [networkSummary, setNetworkSummary] = useState<{ total: number; blocked: number } | null>(null)
   const fileInput = useRef<HTMLInputElement | null>(null)
   const chatsByEnv = useEnvironmentChats()
   const chats = chatsByEnv?.get(environmentId) ?? []
@@ -295,11 +296,12 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('screen') === 'control') screenControlRequest.ask()
   }, [])
+  const blockedCount = networkSummary?.blocked ?? 0
   const tabs = [
     ...(isDesktop ? [{ value: 'screen', label: 'Screen' }] : []),
     { value: 'files', label: 'Files' },
     ...(env?.provider === 'sandbox' ? [{ value: 'terminal', label: 'Terminal' }, { value: 'snapshots', label: 'Snapshots' }] : []),
-    ...(env?.provider === 'sandbox' && template ? [{ value: 'network', label: 'Network' }] : []),
+    ...(env?.provider === 'sandbox' && template ? [{ value: 'network', label: blockedCount > 0 ? `Network (${blockedCount} blocked)` : 'Network' }] : []),
     { value: 'chats', label: 'Chats' },
   ]
   const startChat = () => router.push(`/?environment=${encodeURIComponent(environmentId)}`)
@@ -332,6 +334,11 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
           <DefinitionRow label="Internet" stacked={template?.network.access === 'restricted'}>
             {facts.internet.replace('Internet ', '').replace(/^./u, (c) => c.toUpperCase())}
             {template?.network.access === 'restricted' && template.network.allowed_domains.length > 0 && <Text type="supporting" color="secondary">{template.network.allowed_domains.join(', ')}</Text>}
+          </DefinitionRow>
+        )}
+        {template && templateNetworkMode(template) === 'sites' && blockedCount > 0 && (
+          <DefinitionRow label="Blocked">
+            <Token label={`${blockedCount} blocked`} color="red" />
           </DefinitionRow>
         )}
         {template?.isolation === 'strong' && <DefinitionRow label="Isolation">Strong (gVisor)</DefinitionRow>}
@@ -416,6 +423,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
       environmentId={environmentId}
       template={template}
       onTemplateChanged={() => void api.listSandboxTemplates().then((page) => setTemplates(page.data)).catch(() => undefined)}
+      onSummary={setNetworkSummary}
     />
   ) : null
   const snapshotsPanel = (

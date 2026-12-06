@@ -21,6 +21,8 @@ const apiMock = vi.hoisted(() => ({
   deleteSandboxEnvironment: vi.fn(),
   uploadEnvironmentFile: vi.fn(),
   listSandboxTemplates: vi.fn(),
+  getEnvironmentNetworkLog: vi.fn(),
+  updateSandboxTemplate: vi.fn(),
   listSessions: vi.fn(),
   listEnvironmentSnapshots: vi.fn(),
   listAllEnvironmentSnapshots: vi.fn(),
@@ -41,6 +43,8 @@ beforeEach(() => {
   apiMock.listEnvironmentFiles.mockResolvedValue({ object: 'list', data: [], has_more: false })
   apiMock.listSandboxProviders.mockRejectedValue(new Error('no places'))
   apiMock.listSandboxTemplates.mockResolvedValue({ object: 'list', data: [], has_more: false })
+  apiMock.getEnvironmentNetworkLog.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.updateSandboxTemplate.mockResolvedValue({})
   apiMock.listEnvironmentSnapshots.mockResolvedValue({ object: 'list', data: [], has_more: false })
   apiMock.listAllEnvironmentSnapshots.mockResolvedValue({ object: 'list', data: [], has_more: false })
   apiMock.listSessions.mockResolvedValue({ object: 'list', data: [], has_more: false, first_id: null, last_id: null })
@@ -248,5 +252,41 @@ describe('EnvironmentDetail', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Also delete its 1 snapshot' }))
     await user.click(screen.getByRole('button', { name: 'Delete sandbox' }))
     await waitFor(() => expect(apiMock.deleteSandboxEnvironment).toHaveBeenCalledWith('env_sbx', { deleteSnapshots: true }))
+  })
+
+  it('shows network mode in About and blocked count from the network log', async () => {
+    apiMock.getSandboxEnvironment.mockResolvedValue({ ...base, template_id: 'tpl_sites', sandbox: { state: 'running', image: 'python:3.13' } })
+    apiMock.listSandboxTemplates.mockResolvedValue({
+      object: 'list',
+      data: [{
+        id: 'tpl_sites', object: 'agent.environment.template', name: 'Locked down',
+        resources: { cpus: 1, memory_mb: 1024 },
+        packages: { system: [], python: [], npm: [] },
+        network: { access: 'restricted', allowed_domains: ['github.com'] }, allowed_sites: ['github.com'],
+        files: [],
+        provider: 'sandbox',
+        image: 'img:1',
+        built_in: false,
+        place: 'place_1',
+        unsupported_fields: [],
+        created_at: 1, updated_at: 1,
+      }],
+      has_more: false,
+    })
+    apiMock.getEnvironmentNetworkLog.mockResolvedValue({
+      object: 'list',
+      data: [
+        { host: 'github.com', count: 2, allowed: true, last_at: 1_760_000_000 },
+        { host: 'evil.com', count: 1, allowed: false, last_at: 1_760_000_100 },
+      ],
+    })
+    const user = userEvent.setup()
+    render(<EnvironmentDetail environmentId="env_sbx" />)
+    expect(await screen.findByText('Some sites')).toBeInTheDocument()
+    expect(screen.getByText('github.com')).toBeInTheDocument()
+    await user.click(await screen.findByRole('tab', { name: /Network/ }))
+    expect(await screen.findByText('evil.com')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Network \(1 blocked\)/ })).toBeInTheDocument())
+    expect(screen.getAllByText('1 blocked').length).toBeGreaterThan(0)
   })
 })
