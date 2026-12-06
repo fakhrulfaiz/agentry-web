@@ -10,6 +10,7 @@ All three repos. Size: S under half a day, M about a day, L several days, XL a w
 - SKIPPED 2026-11-28 (user's decision): live check of schedule tools with two owners (needs `apiKeys` mode with a second key; unit tests cover the owner filter).
 
 **P1 (largest user-facing wins)**
+- [ ] **Sandbox ops visibility A2 + Docker sbx provider B (A2 done, B foundation landed, 2026-12-06).** Spec: `docs/superpowers/specs/2026-12-06-sandbox-ops-and-docker-sbx-design.md`, plans: `docs/superpowers/plans/2026-12-06-sandbox-ops-a2-plan.md`, `docs/superpowers/plans/2026-12-06-sandbox-docker-sbx-plan.md`. A2 landed (web + admin network-log). B foundation landed in `~/code/agentry-sandbox`: `docker-sbx` place kind registered (local), probe/login (PAT `--password-stdin`), lifecycle command mapping, admin/API config. **Still open for B:** install/start envd inside the sbx microVM and wire `envdEndpoint` (local tunnel over `docker sandbox exec`), confirm mountless create flags/name stability, `sites` network-mode parity (or keep open/off only), cloud mode, CPU/mem stats. M/L.
 - [ ] API live checks: agent management tools (a real model creating an agent, two skill providers coexisting); scheduled tasks (restart delivery, second owner). S.
 - [ ] Live check of F1 against a real Agentry (steps in `docs/live-check.md`; no result recorded). S.
 - [ ] Delete `src/server/connectors-store.ts` once no file entries are left (it only migrates old Composio keys now). S.
