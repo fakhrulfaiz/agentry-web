@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -118,6 +118,10 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'terminals', TERMINAL, 'resize'] },
   { methods: ['GET', 'POST'], segments: ['agents'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', AGENT] },
+  // MCP servers on an agent: add, remove by label, and a connection test (`mcp_servers` is a route, never an agent id).
+  { methods: ['POST'], segments: ['agents', AGENT, 'mcp_servers'] },
+  { methods: ['DELETE'], segments: ['agents', AGENT, 'mcp_servers', { id: 'mcp_label' }] },
+  { methods: ['POST'], segments: ['agents', 'mcp_servers', 'test'] },
   // Self-learning: availability, an agent's notes and learned skills (review, edit, forget).
   { methods: ['GET'], segments: ['agents', 'learning'] },
   { methods: ['GET'], segments: ['agents', 'learning', 'usage'] },
@@ -127,6 +131,11 @@ const RULES: readonly Rule[] = [
   { methods: ['PUT', 'DELETE'], segments: ['agents', 'vault', 'secrets', VAULT_SECRET] },
   // A secret_request login card sends its username and password here (never through the approval answer).
   { methods: ['POST'], segments: ['agents', 'vault', 'requests', VAULT_REQUEST] },
+  // Vault sources: the Bitwarden connection (the PUT carries its credentials to the API, which seals them), refresh, item names.
+  { methods: ['GET'], segments: ['agents', 'vault', 'sources'] },
+  { methods: ['PUT', 'DELETE'], segments: ['agents', 'vault', 'sources', 'bitwarden'] },
+  { methods: ['POST'], segments: ['agents', 'vault', 'sources', 'bitwarden', 'refresh'] },
+  { methods: ['GET'], segments: ['agents', 'vault', 'sources', 'bitwarden', 'items'] },
   // Who is signed in, and the admin-only machine routes (the API answers 403 to anyone else).
   { methods: ['GET'], segments: ['agents', 'me'] },
   { methods: ['GET'], segments: ['agents', 'desktop-options'] },

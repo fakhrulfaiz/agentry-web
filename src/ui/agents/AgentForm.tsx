@@ -32,7 +32,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { HostToolInfo } from '@/api/types'
+import type { HostToolInfo, OAIAgent } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo, modelsMemo } from '@/agents/form-data'
 import { agentToForm, delegationError, descriptionError, emptyForm, formToParams, MAX_SUBAGENTS, type AgentForm as FormState, type EffortChoice } from '@/agents/form'
 import { applyDraft, pendingDraft, type PendingDraft } from '@/agents/draft'
@@ -44,6 +44,7 @@ import { AvatarPicker } from './AvatarPicker'
 import { DelegationSection } from './DelegationSection'
 import { LearningSection, NO_LEARNING } from './LearningSection'
 import { SkillsSection } from './SkillsSection'
+import { McpServersSection } from './McpServersSection'
 import { ToolsPicker } from './ToolsPicker'
 import { Entrance } from '@/ui/shared/Entrance'
 import { ApprovalsSetting } from '@/ui/shared/ApprovalsSetting'
@@ -204,6 +205,9 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   // Learning shows only when the server has it on; `pending` is how many proposals wait for review.
   const [learningOn, setLearningOn] = useState(false)
   const [isBot, setIsBot] = useState(false)
+  const [builtIn, setBuiltIn] = useState(false)
+  // The agent's saved `tools` (MCP servers); they change through their own endpoints, not Save.
+  const [agentTools, setAgentTools] = useState<OAIAgent['tools']>([])
   const [pending, setPending] = useState(0)
   const showLearning = learningOn && !isBot
   const sections = showLearning ? SECTIONS : SECTIONS.filter((s) => s.value !== 'learning')
@@ -248,6 +252,8 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
         const defaultModel = modelList[0] ?? ''
         let base = agent ? agentToForm(agent, defaultModel) : emptyForm(defaultModel)
         setIsBot(agent?.metadata?.kind === 'bot')
+        setBuiltIn(agent?.built_in === true)
+        setAgentTools(agent?.tools ?? [])
         const held = !agentId && fromDraft ? pendingDraft() : null
         if (held) base = applyDraft(base, held.draft, toolList.map((t) => t.name), modelList)
         setDraftInfo(held)
@@ -403,6 +409,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
             </SegmentedControl>
           </SettingRow>
         </SettingList>
+        {!isBot && !builtIn && <McpServersSection agentId={agentId} tools={agentTools} onChange={(agent) => setAgentTools(agent.tools)} />}
         <ToolsPicker tools={tools} allTools={form.allTools} value={form.tools} onChange={(next) => set(next)} />
       </VStack>
     )}

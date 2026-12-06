@@ -1,0 +1,95 @@
+'use client'
+
+/**
+ * The agent's MCP servers (Tools tab): one row per `mcp` tool with where it connects, Remove, and Add MCP server.
+ * Saved agents only.
+ */
+import { Button } from '@astryxdesign/core/Button'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Text } from '@astryxdesign/core/Text'
+import { VStack } from '@astryxdesign/core/VStack'
+import { useState } from 'react'
+import { api, isSignedOut } from '@/api/client'
+import type { OAIAgent, OAIToolConfig } from '@/api/types'
+import { goToLogin } from '@/chat/use-conversation'
+import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { AddMcpServerDialog } from './AddMcpServerDialog'
+
+interface McpRow { label: string; where: string; vault: string[] }
+
+const REF = /\{\{vault\.([A-Z][A-Z0-9_]*)\}\}/g
+
+/** The `mcp` tools of an agent as rows: label, host or command, and the Vault names they use. */
+export function mcpRows(tools: readonly OAIToolConfig[]): McpRow[] {
+  const rows: McpRow[] = []
+  for (const tool of tools) {
+    if (tool.type !== 'mcp') continue
+    const t = (tool.transport ?? {}) as { type?: string; server_url?: string; command?: string; args?: string[]; headers?: Record<string, string>; env?: Record<string, string> }
+    let where = ''
+    if (t.type === 'stdio') where = `Runs ${t.command ?? ''}`
+    else {
+      try { where = new URL(t.server_url ?? '').host } catch { where = t.server_url ?? '' }
+    }
+    const names = new Set<string>()
+    for (const v of [...Object.values(t.headers ?? {}), ...Object.values(t.env ?? {})]) for (const m of String(v).matchAll(REF)) names.add(m[1])
+    rows.push({ label: String(tool.server_label ?? ''), where, vault: [...names] })
+  }
+  return rows
+}
+
+export function McpServersSection({ agentId, tools, onChange }: {
+  /** Absent for an agent that is not saved yet. */
+  agentId?: string
+  tools: readonly OAIToolConfig[]
+  onChange(agent: OAIAgent): void
+}) {
+  const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const rows = mcpRows(tools)
+
+  async function remove(label: string) {
+    if (agentId === undefined) return
+    setRemoving(label)
+    setError(null)
+    try {
+      onChange(await api.removeMcpServer(agentId, label))
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setError(e instanceof Error && e.message ? e.message : 'Could not remove the server. Try again.')
+    } finally {
+      setRemoving(null)
+    }
+  }
+
+  return (
+    <VStack gap={3}>
+      <HStack gap={2} vAlign="center" hAlign="between">
+        <VStack gap={0.5}>
+          <Heading level={3}>MCP servers</Heading>
+          <Text type="supporting" color="secondary">Tools from other services, added by pasting a URL, a command or JSON.</Text>
+        </VStack>
+        {agentId !== undefined && <Button label="Add MCP server" variant="secondary" size="sm" onClick={() => setAdding(true)} />}
+      </HStack>
+      {agentId === undefined && <Text type="supporting" color="secondary">Save the agent first, then add servers.</Text>}
+      {error !== null && <Banner status="error" title="Not removed" description={error} />}
+      {rows.length > 0 && (
+        <SettingList label="MCP servers">
+          {rows.map((row) => (
+            <SettingRow
+              key={row.label}
+              title={row.label}
+              description={`${row.where}${row.vault.length > 0 ? ` · Uses Vault: ${row.vault.join(', ')}` : ''}`}
+              control={<Button label="Remove" size="sm" variant="ghost" isLoading={removing === row.label} isDisabled={agentId === undefined || removing !== null} onClick={() => void remove(row.label)} />}
+            />
+          ))}
+        </SettingList>
+      )}
+      {adding && agentId !== undefined && (
+        <AddMcpServerDialog agentId={agentId} usedLabels={rows.map((r) => r.label)} onClose={() => setAdding(false)} onAdded={onChange} />
+      )}
+    </VStack>
+  )
+}

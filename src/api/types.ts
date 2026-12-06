@@ -1463,7 +1463,10 @@ export interface VaultSecret {
   note: string | null
   /** `all`, or the ids of the agents (and bots) that may use it. */
   agents: 'all' | string[]
+  /** Empty for a secret linked to a password manager. */
   last4: string
+  /** `bitwarden` when the value is read from Bitwarden on use instead of stored. */
+  source?: 'bitwarden' | null
   created_at: number
   updated_at: number
 }
@@ -1486,7 +1489,58 @@ export interface VaultSecretInput {
   password?: string
   note?: string | null
   agents?: 'all' | string[]
+  /** Link to a Bitwarden item field instead of sending `value` / `password`. */
+  source?: { kind: 'bitwarden'; item_id: string; field: string }
 }
+
+/** A connected password manager (`GET /agents/vault/sources`). */
+export interface VaultSource {
+  kind: 'bitwarden'
+  connected: boolean
+  server: string | null
+  items: number | null
+  /** Unix seconds. */
+  refreshed_at: number | null
+  last_error: string | null
+  /** False when the server has no Bitwarden CLI. */
+  cli: boolean
+}
+
+/** Body of `PUT /agents/vault/sources/bitwarden`; the API seals it and never returns it. */
+export interface BitwardenConnectInput {
+  server_url: string
+  client_id: string
+  client_secret: string
+  master_password: string
+}
+
+/** A Bitwarden item by name only (no values). */
+export interface BitwardenItem {
+  id: string
+  name: string
+  type: 'login' | 'note' | 'card' | 'identity'
+  site?: string
+  username?: string
+  /** Names of custom fields. */
+  fields: string[]
+}
+
+export interface McpHttpTransport { type: 'http'; server_url: string; headers?: Record<string, string> }
+export interface McpStdioTransport { type: 'stdio'; command: string; args?: string[]; env?: Record<string, string> }
+
+/** Body of `POST /agents/{id}/mcp_servers` and `POST /agents/mcp_servers/test` (the latter sends `transport` alone). */
+export interface McpServerInput {
+  server_label: string
+  transport: McpHttpTransport | McpStdioTransport
+  allowed_tools?: string[]
+  required?: boolean
+}
+
+export type McpTestErrorCode = 'unauthorized' | 'not_found' | 'unreachable' | 'timeout' | 'command_failed' | 'invalid'
+
+export type McpTestResult =
+  | { ok: true; tools: { name: string; description?: string }[] }
+  | { ok: false; error: { code: McpTestErrorCode; message: string; header?: string } }
 
 /** Body of `POST /v1/agents/vault/requests/{action_id}`: the values of a login card (`chat` = this chat only). */
 export interface VaultLoginAnswer {

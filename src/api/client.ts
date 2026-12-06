@@ -11,6 +11,13 @@ import type {
   ScreenControl,
   ScreenInput,
   VaultSecret,
+  VaultSource,
+  BitwardenConnectInput,
+  BitwardenItem,
+  McpServerInput,
+  McpHttpTransport,
+  McpStdioTransport,
+  McpTestResult,
   VaultLoginAnswer,
   VaultSecretInput,
   VaultSecretList,
@@ -1009,6 +1016,32 @@ export const api = {
     await request('POST', `${AGENTRY}/agents/vault/requests/${seg(actionId)}`, answer)
   },
 
+  listVaultSources(): Promise<{ data: VaultSource[] }> {
+    return request('GET', `${AGENTRY}/agents/vault/sources`)
+  },
+  connectBitwarden(input: BitwardenConnectInput): Promise<VaultSource> {
+    return request('PUT', `${AGENTRY}/agents/vault/sources/bitwarden`, input)
+  },
+  refreshBitwarden(): Promise<VaultSource> {
+    return request('POST', `${AGENTRY}/agents/vault/sources/bitwarden/refresh`)
+  },
+  async disconnectBitwarden(): Promise<void> {
+    await request('DELETE', `${AGENTRY}/agents/vault/sources/bitwarden`)
+  },
+  listBitwardenItems(q = ''): Promise<{ data: BitwardenItem[] }> {
+    return request('GET', `${AGENTRY}/agents/vault/sources/bitwarden/items${q === '' ? '' : `?q=${encodeURIComponent(q)}`}`)
+  },
+
+  // MCP servers on a saved agent; values may be `{{vault.NAME}}` references.
+  addMcpServer(agentId: string, input: McpServerInput): Promise<OAIAgent> {
+    return request('POST', `${AGENTRY}/agents/${seg(agentId)}/mcp_servers`, input)
+  },
+  removeMcpServer(agentId: string, label: string): Promise<OAIAgent> {
+    return request('DELETE', `${AGENTRY}/agents/${seg(agentId)}/mcp_servers/${seg(label)}`)
+  },
+  testMcpServer(transport: McpHttpTransport | McpStdioTransport, agentId?: string): Promise<McpTestResult> {
+    return request('POST', `${AGENTRY}/agents/mcp_servers/test`, { transport, ...(agentId ? { agent_id: agentId } : {}) })
+  },
   async deleteVaultSecret(name: string): Promise<void> {
     await request('DELETE', `${AGENTRY}/agents/vault/secrets/${seg(name)}`)
   },

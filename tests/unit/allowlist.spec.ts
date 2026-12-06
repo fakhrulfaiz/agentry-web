@@ -350,3 +350,22 @@ describe('bot and room routes', () => {
     expect(isAllowed('DELETE', '/agents/bots/bot_1/replays/rp_1/video')).toBe(false)
   })
 })
+
+describe('MCP server and Vault source routes', () => {
+  it('allows add, remove and test, and never reads mcp_servers as an agent id', () => {
+    expect(isAllowed('POST', '/agents/agent_1/mcp_servers')).toBe(true)
+    expect(isAllowed('DELETE', '/agents/agent_1/mcp_servers/linear')).toBe(true)
+    expect(isAllowed('POST', '/agents/mcp_servers/test')).toBe(true)
+    expect(isAllowed('GET', '/agents/agent_1/mcp_servers')).toBe(false)
+    expect(isAllowed('POST', '/agents/mcp_servers/mcp_servers')).toBe(false)
+  })
+  it('allows the Bitwarden source routes only', () => {
+    expect(isAllowed('GET', '/agents/vault/sources')).toBe(true)
+    expect(isAllowed('PUT', '/agents/vault/sources/bitwarden')).toBe(true)
+    expect(isAllowed('DELETE', '/agents/vault/sources/bitwarden')).toBe(true)
+    expect(isAllowed('POST', '/agents/vault/sources/bitwarden/refresh')).toBe(true)
+    expect(isAllowed('GET', '/agents/vault/sources/bitwarden/items')).toBe(true)
+    expect(isAllowed('PUT', '/agents/vault/sources/other')).toBe(false)
+    expect(isAllowed('GET', '/agents/vault/sources/bitwarden')).toBe(false)
+  })
+})

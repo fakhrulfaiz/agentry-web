@@ -16,9 +16,10 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useEffect, useState } from 'react'
 import { api, isSignedOut } from '@/api/client'
-import type { VaultSecret } from '@/api/types'
+import type { VaultSecret, VaultSource } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { VaultSources } from './VaultSources'
 import { VaultSecretDialog, type AgentChoice } from './VaultSecretDialog'
 
 function whoMayUse(secret: VaultSecret, agents: readonly AgentChoice[]): string {
@@ -40,6 +41,7 @@ export function VaultPage() {
   const [secrets, setSecrets] = useState<VaultSecret[] | null>(null)
   const [enabled, setEnabled] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [source, setSource] = useState<VaultSource | null>(null)
   const [choices, setChoices] = useState<AgentChoice[]>([])
   const [editing, setEditing] = useState<VaultSecret | 'new' | null>(null)
   const [deleting, setDeleting] = useState<VaultSecret | null>(null)
@@ -52,6 +54,7 @@ export function VaultPage() {
       list => { if (live) { setSecrets(list.data); setEnabled(list.enabled) } },
       e => { if (isSignedOut(e)) goToLogin(); else if (live) setFailed(true) },
     )
+    api.listVaultSources().then(list => { if (live) setSource((list.data ?? []).find(row => row.kind === 'bitwarden') ?? null) }, () => undefined)
     loadChoices().then(list => { if (live) setChoices(list) }, () => undefined)
     return () => { live = false }
   }, [])
@@ -97,8 +100,8 @@ export function VaultPage() {
               key={secret.name}
               title={secret.name}
               description={secret.kind === 'login'
-                ? `Login · ${secret.site ?? ''} · ${secret.username ?? ''} · ${secret.note === null ? '' : `${secret.note} · `}${whoMayUse(secret, choices)}`
-                : `${secret.note === null ? '' : `${secret.note} · `}${whoMayUse(secret, choices)} · •••• ${secret.last4}`}
+                ? `Login · ${secret.site ?? ''} · ${secret.username ?? ''} · ${secret.note === null ? '' : `${secret.note} · `}${whoMayUse(secret, choices)}${secret.source === 'bitwarden' ? ' · From Bitwarden' : ''}`
+                : `${secret.note === null ? '' : `${secret.note} · `}${whoMayUse(secret, choices)} · ${secret.source === 'bitwarden' ? 'From Bitwarden' : `•••• ${secret.last4}`}`}
               control={
                 <HStack gap={1}>
                   <IconButton label={`Edit ${secret.name}`} tooltip="Edit" variant="ghost" size="sm" icon={<Icon icon={PencilSquareIcon} size="sm" />} onClick={() => setEditing(secret)} />
@@ -110,8 +113,9 @@ export function VaultPage() {
         </SettingList>
       )}
       {editing !== null && (
-        <VaultSecretDialog secret={editing === 'new' ? null : editing} choices={choices} onClose={() => setEditing(null)} onSaved={saved} />
+        <VaultSecretDialog secret={editing === 'new' ? null : editing} choices={choices} bitwarden={source?.connected === true} onClose={() => setEditing(null)} onSaved={saved} />
       )}
+      {enabled && <VaultSources source={source} onChange={setSource} />}
       <AlertDialog
         isOpen={deleting !== null}
         onOpenChange={open => !open && setDeleting(null)}
