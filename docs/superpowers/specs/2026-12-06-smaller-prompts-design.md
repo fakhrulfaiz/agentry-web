@@ -200,3 +200,11 @@ Saved on every first message of a chat and every routine run; later messages sav
 ## Not in scope
 
 Tools as code; per-turn tool routing (breaks the cache); changes inside DSH.
+
+## Later: a weaker, cheaper model for side jobs (user, 2026-12-06)
+
+Model roles, set like everything else (server → agent → chat): `main` (the chat), and cheaper models for side jobs:
+`tool_finder` (ranks `tool_find` results, or picks which listed tools to load before the main step), `title`
+(chat titles; today a separate call on the main model), `summary` (compaction, Notifier summaries), `reviewer`
+(self-learning review) and `helper` (default model for helpers and routines). Unset roles use `main`. Each role
+reports its own usage so the Usage page can show what the side jobs cost.
