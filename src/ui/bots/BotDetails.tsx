@@ -25,11 +25,11 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { NARROW_QUERY } from '@/ui/shell/SidePanel'
-import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, FilmIcon, IdentificationIcon, LightBulbIcon, ServerStackIcon, SparklesIcon, TrashIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, FilmIcon, IdentificationIcon, LightBulbIcon, ServerStackIcon, ShieldCheckIcon, SparklesIcon, TrashIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
+import type { ApprovalMode, BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo } from '@/agents/form-data'
 import { descriptionError, grantsOf } from '@/agents/form'
 import { goToLogin } from '@/chat/use-conversation'
@@ -44,12 +44,14 @@ import { BotMascotPicker } from '@/ui/bots/BotMascotPicker'
 import { canChatIn } from '@/ui/sandboxes/format'
 import { BotComputerSection } from '@/ui/bots/BotComputerSection'
 import { botComputerRow, COMPUTER_CHOICES, computerOf } from '@/ui/bots/computer'
+import { ApprovalsSetting } from '@/ui/shared/ApprovalsSetting'
+import { APPROVAL_LEVELS, approvalModeOf } from '@/approvals/levels'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
 const handleKey = (value: string) => value.trim().replace(/^@/, '').toLowerCase()
 
 /** The handles the bot may address, or null for the owner-wide roster. */
-type Section = 'profile' | 'behaviour' | 'where' | 'routines' | 'memory' | 'tools' | 'apps' | 'skills' | 'replays'
+type Section = 'profile' | 'behaviour' | 'where' | 'routines' | 'memory' | 'tools' | 'apps' | 'skills' | 'approvals' | 'replays'
 type BotAgentSettings = {
   allTools: boolean
   tools: string[]
@@ -62,7 +64,7 @@ type BotAgentSettings = {
 /** What every bot does, whatever is stored: learn, remember, and ask before using it. */
 const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 
-const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', replays: 'Replays' }
+const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', approvals: 'Approvals', replays: 'Replays' }
 
 export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   bot: Bot
@@ -90,6 +92,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const [avatar, setAvatar] = useState(() => botMascotOf(bot))
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [approvalMode, setApprovalMode] = useState<ApprovalMode>(() => approvalModeOf(bot.approval_mode))
+  const [alwaysAllow, setAlwaysAllow] = useState<string[]>(() => bot.always_allow ?? [])
   const [recordScreen, setRecordScreen] = useState(() => bot.record_screen !== false)
   const [computerKind, setComputerKind] = useState<BotComputerKind>(() => computerOf(bot).kind)
   const [environmentId, setEnvironmentId] = useState(computerOf(bot).environment_id ?? '')
@@ -176,6 +180,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     setAvatarOpen(false)
     setComputerKind(computerOf(bot).kind)
     setRecordScreen(bot.record_screen !== false)
+    setApprovalMode(approvalModeOf(bot.approval_mode))
+    setAlwaysAllow(bot.always_allow ?? [])
     setEnvironmentId(computerOf(bot).environment_id ?? '')
     setError(null)
     setSection(next)
@@ -232,6 +238,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         ...(presenceTouched ? { presence } : {}),
         ...computerPatch(),
         ...(recordScreen !== (bot.record_screen !== false) ? { record_screen: recordScreen } : {}),
+        ...(section === 'approvals' ? { approval_mode: approvalMode, always_allow: alwaysAllow } : {}),
         color: avatar.color,
         mascot_body: avatar.body,
         mascot_face: avatar.face,
@@ -295,6 +302,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     { section: 'tools', icon: WrenchScrewdriverIcon },
     { section: 'apps', icon: SparklesIcon },
     { section: 'skills', icon: LightBulbIcon },
+    { section: 'approvals', icon: ShieldCheckIcon, value: APPROVAL_LEVELS.find((l) => l.value === approvalModeOf(bot.approval_mode))?.short },
     { section: 'replays', icon: FilmIcon },
     { section: 'where', icon: ServerStackIcon, value: COMPUTER_CHOICES.find((choice) => choice.kind === computerOf(bot).kind)?.title },
     { section: 'behaviour', icon: ChatBubbleLeftEllipsisIcon, value: bot.presence === 'paused' ? 'Paused' : undefined },
@@ -315,7 +323,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
       onClick={() => openSection(row.section)}
     />
   )
-  const editable = section === 'profile' || section === 'behaviour' || section === 'where'
+  const editable = section === 'profile' || section === 'behaviour' || section === 'where' || section === 'approvals'
 
   return (
     <VStack gap={4}>
@@ -469,6 +477,9 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                     />
                   </SettingRow>
                 </SettingList>
+            )}
+            {section === 'approvals' && (
+              <ApprovalsSetting mode={approvalMode} alwaysAllow={alwaysAllow} onMode={setApprovalMode} onAlwaysAllow={setAlwaysAllow} />
             )}
             {section === 'where' && (
               <BotComputerSection

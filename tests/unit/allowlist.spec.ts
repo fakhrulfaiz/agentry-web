@@ -266,6 +266,8 @@ describe('browser take-over routes', () => {
 
 describe('background job routes', () => {
   it('allows the list, one job and Stop, and nothing else', () => {
+    expect(isAllowed('POST', `/agents/sessions/${ID}/approval_mode`)).toBe(true)
+    expect(isAllowed('GET', `/agents/sessions/${ID}/approval_mode`)).toBe(false)
     expect(isAllowed('GET', `/agents/sessions/${ID}/jobs`)).toBe(true)
     expect(isAllowed('GET', `/agents/sessions/${ID}/jobs/bash-3f2a9c1e`)).toBe(true)
     expect(isAllowed('POST', `/agents/sessions/${ID}/jobs/bash-3f2a9c1e/kill`)).toBe(true)

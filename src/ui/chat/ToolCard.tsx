@@ -137,6 +137,11 @@ export function ToolCard({ view, anchor }: { view: ToolView; /** `data-item-id` 
               : {}),
             resultDetail: (
               <VStack gap={2}>
+                {view.autoAllowed !== undefined && (
+                  <Text type="supporting" size="sm" color="secondary">
+                    {view.autoAllowed === "always_allow" ? "Always allowed: ran without asking." : "Ran without asking: allowed by this chat's approval level."}
+                  </Text>
+                )}
                 <Text type="label">Input</Text>
                 <CodeBlock
                   code={formatValue(view.args)}

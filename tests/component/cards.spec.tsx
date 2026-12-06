@@ -241,6 +241,16 @@ describe('ApprovalCard', () => {
     expect(answer).toHaveBeenCalledWith('appr_1', { decision: 'approve' })
   })
 
+  it('Always allow answers approve with remember, only when the call can be remembered', async () => {
+    const user = userEvent.setup()
+    const answer = vi.fn(async () => {})
+    const { rerender } = render(<Message view={{ kind: 'action', id: 'action:appr_1', action: approval }} answer={answer} />)
+    expect(screen.queryByRole('button', { name: 'Always allow' })).toBeNull()
+    rerender(<Message view={{ kind: 'action', id: 'action:appr_1', action: { ...approval, can_remember: true, remember_key: 'tool:delete_files' } }} answer={answer} />)
+    await user.click(screen.getByRole('button', { name: 'Always allow' }))
+    expect(answer).toHaveBeenCalledWith('appr_1', { decision: 'approve', remember: true })
+  })
+
   it('Deny answers deny', async () => {
     const user = userEvent.setup()
     const answer = vi.fn(async () => {})

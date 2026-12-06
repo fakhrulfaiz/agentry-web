@@ -67,6 +67,7 @@ import { replacedApps } from '@/chat/mini-app'
 import { scrollToItem } from './reveal'
 import { StreamScrollButton } from './StreamScrollButton'
 import { DeliveredFiles, useSessionDeliverables } from './SessionArtifacts'
+import { ApprovalLevelChip } from '@/ui/shared/ApprovalLevelChip'
 import { SessionFilesContext } from './session-files'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { SubagentActions, SubagentItems } from './SubagentCard'
@@ -457,7 +458,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
             scrollButton={<StreamScrollButton />}
             composer={
               <Composer
-                extraActions={<HelpersButton />}
+                extraActions={<>{session && !blank && <ApprovalLevelChip sessionId={session.id} mode={session.approval_mode} />}<HelpersButton /></>}
                 onSend={onSend}
                 onStop={onStop}
                 isRunning={running}

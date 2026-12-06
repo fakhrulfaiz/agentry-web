@@ -22,34 +22,39 @@ const TITLE = { tool_approval: 'Approval needed', sandbox_escalation: 'Permissio
 export function ApprovalCard({
   action,
   answer,
+  ownerName,
 }: {
   action: OAIApprovalAction
   answer(actionId: string, a: ActionAnswer): Promise<void>
+  /** The agent or bot this chat runs as, named in the Always allow hint. */
+  ownerName?: string | undefined
 }) {
   const secret = action.tool_name === 'secret_request' ? parseSecretRequest(action.prompt) : null
   if (secret !== null) return <SecretRequestCard action={action} request={secret} answer={answer} />
   const signIn = action.tool_name === 'request_sign_in' ? parseSignIn(action.prompt) : null
   if (signIn !== null) return <SignInCard action={action} request={signIn} answer={answer} />
-  return <AllowDenyCard action={action} answer={answer} />
+  return <AllowDenyCard action={action} answer={answer} ownerName={ownerName} />
 }
 
 function AllowDenyCard({
   action,
   answer,
+  ownerName,
 }: {
   action: OAIApprovalAction
   answer(actionId: string, a: ActionAnswer): Promise<void>
+  ownerName: string | undefined
 }) {
   const ref = useFocusFirstControl<HTMLElement>()
-  const [busy, setBusy] = useState<'approve' | 'deny' | null>(null)
+  const [busy, setBusy] = useState<'approve' | 'always' | 'deny' | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  async function decide(decision: 'approve' | 'deny') {
+  async function decide(decision: 'approve' | 'deny', remember = false) {
     if (busy) return
-    setBusy(decision)
+    setBusy(remember ? 'always' : decision)
     setError(null)
     try {
-      await answer(action.id, { decision })
+      await answer(action.id, remember ? { decision, remember: true } : { decision })
       // An approved skill install lands once the tool runs; refresh the `/` menus now and shortly after.
       if (decision === 'approve' && action.prompt.startsWith('Install skill')) {
         announceSkillsChanged()
@@ -75,8 +80,17 @@ function AllowDenyCard({
           <Banner status="warning" title="This skill includes scripts that run in your agent's sandbox." />
         )}
         <HStack gap={2}>
-          <Button label="Allow" variant="primary" isLoading={busy === 'approve'} isDisabled={busy === 'deny'} onClick={() => void decide('approve')} />
-          <Button label="Deny" isLoading={busy === 'deny'} isDisabled={busy === 'approve'} onClick={() => void decide('deny')} />
+          <Button label="Allow" variant="primary" isLoading={busy === 'approve'} isDisabled={busy !== null && busy !== 'approve'} onClick={() => void decide('approve')} />
+          {action.can_remember === true && (
+            <Button
+              label="Always allow"
+              tooltip={ownerName ? `Stop asking for this in ${ownerName}` : 'Stop asking for this'}
+              isLoading={busy === 'always'}
+              isDisabled={busy !== null && busy !== 'always'}
+              onClick={() => void decide('approve', true)}
+            />
+          )}
+          <Button label="Deny" isLoading={busy === 'deny'} isDisabled={busy !== null && busy !== 'deny'} onClick={() => void decide('deny')} />
         </HStack>
         {error && (
           <Text type="supporting" role="alert">

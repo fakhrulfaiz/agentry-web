@@ -193,7 +193,14 @@ export interface OAIAgent {
   learning?: AgentLearningSettings | null
   /** Read-only: learned notes and skills waiting for review. */
   learning_pending?: number
+  /** When tools ask before running (default `ask`). */
+  approval_mode?: ApprovalMode
+  /** Keys remembered by Always allow (at most 50). */
+  always_allow?: string[]
 }
+
+/** How much a chat, agent or bot asks before acting: `ask`, auto-accept `edits`, or `full` access. */
+export type ApprovalMode = 'ask' | 'edits' | 'full'
 
 /** What an agent may learn from its chats (the server's `AGENTRY_SELF_LEARNING_ENABLED` only makes it available). */
 export interface AgentLearningSettings {
@@ -303,6 +310,8 @@ export interface CreateAgentParams {
   description?: string | null
   delegation?: AgentDelegation | null
   learning?: AgentLearningSettings | null
+  approval_mode?: ApprovalMode
+  always_allow?: string[]
 }
 export type UpdateAgentParams = Partial<CreateAgentParams>
 
@@ -399,6 +408,10 @@ export interface OAIApprovalAction {
   questions?: AskUserQuestionItem[]
   /** Set when a subagent of this session asked (its id in `/subagents`); answer it on this session as usual. */
   subagent_id?: string
+  /** True when Always allow may be offered for this call. */
+  can_remember?: boolean
+  /** What Always allow would remember (`cmd:npm test`, `composio:GMAIL_SEND_EMAIL`, `tool:x`). */
+  remember_key?: string
 }
 
 /** Action the application must complete before work can continue. */
@@ -432,6 +445,8 @@ export interface OAIAgentSession {
   project_id: string | null
   required_actions: OAIRequiredAction[]
   usage: OAITokenUsage | null
+  /** The level this chat runs at (its own, else the agent's or bot's). */
+  approval_mode?: ApprovalMode
 }
 
 /** One cycle of work inside a session. */
@@ -824,6 +839,8 @@ export interface BotProfile {
   computer?: BotComputerSetting
   /** Record the bot's screen while it works (default on for bots with a computer). */
   record_screen?: boolean
+  approval_mode?: ApprovalMode
+  always_allow?: string[]
   created_at: number
   updated_at: number
 }
@@ -887,6 +904,8 @@ export interface UpdateBotParams {
   environment_id?: string | null
   computer?: { kind: BotComputerKind; environment_id?: string | null }
   record_screen?: boolean
+  approval_mode?: ApprovalMode
+  always_allow?: string[]
 }
 
 export interface BotList {
@@ -1057,6 +1076,9 @@ export interface ChannelPairCode {
 }
 
 /** Output event written on the session SSE stream. */
+/** Who allowed a call without asking: the chat's approval level, or an Always-allow entry. */
+export type AutoAllowed = 'level' | 'always_allow'
+
 export type OAISessionEvent =
   | { type: 'agent.session.created'; event_id: string; session: OAIAgentSession }
   | { type: 'agent.session.idle'; event_id: string; session: OAIAgentSession }
@@ -1084,6 +1106,8 @@ export type OAISessionEvent =
   | { type: 'agent.session.job.removed'; event_id: string; session_id: string; job_id: string }
   // Live only: an agent with learning on proposed (or saved) a skill or note after a turn.
   | { type: 'agent.session.learning.proposed'; event_id: string; session_id: string; agent_id: string; kind: 'skill' | 'note'; name?: string; preview: string; status: 'pending_review' | 'active' }
+  // Live only: a tool call was allowed without asking, by the chat's approval level or an Always-allow entry.
+  | { type: 'agent.session.approval.auto'; event_id: string; session_id: string; approval_id: string; tool_name: string; call_id?: string; prompt: string; decided_by: AutoAllowed; subagent_id?: string }
 
 /** Session-status events: each carries the full session resource. */
 export type OAISessionStatusEvent = Extract<OAISessionEvent, { session: OAIAgentSession }>

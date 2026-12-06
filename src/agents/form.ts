@@ -1,7 +1,8 @@
 /** Agents page logic: saved agent <-> form <-> request body. Client-safe and pure. */
+import { approvalModeOf } from '@/approvals/levels'
 import { avatarOf, defaultAvatar } from './avatar'
 import type { HueName } from '@/ui/brand/palette'
-import type { AgentAppGrants, AgentDelegation, AgentLearningSettings, AgentSkillSelection, CreateAgentParams, OAIAgent, ReasoningEffort } from '@/api/types'
+import type { ApprovalMode, AgentAppGrants, AgentDelegation, AgentLearningSettings, AgentSkillSelection, CreateAgentParams, OAIAgent, ReasoningEffort } from '@/api/types'
 
 export type EffortChoice = 'auto' | Extract<ReasoningEffort, 'low' | 'medium' | 'high'>
 
@@ -35,6 +36,9 @@ export interface AgentForm {
   delegation: AgentDelegation
   /** Self-learning opt-in; `null` leaves it unset (nothing is sent). */
   learning: AgentLearningSettings | null
+  /** When tools ask before running, and the keys remembered by Always allow. */
+  approvalMode: ApprovalMode
+  alwaysAllow: string[]
   /** Other metadata keys on the record, kept as they were. */
   extraMetadata: Record<string, string>
 }
@@ -47,7 +51,7 @@ export const DESCRIPTION_MAX = 160
 export const emptyForm = (model = ''): AgentForm => ({
   name: '', ...defaultAvatar(`new-${String(Date.now())}`), model, effort: 'auto', description: '', instructions: '', allTools: true, tools: [], deniedTools: [],
   apps: null, skills: null, sendPolicy: 'ask', browser: 'auto', subagents: false, maxSubagents: 3,
-  delegation: { mode: 'any', agent_ids: [] }, learning: null, extraMetadata: {},
+  delegation: { mode: 'any', agent_ids: [] }, learning: null, approvalMode: 'ask', alwaysAllow: [], extraMetadata: {},
 })
 
 /** The agent's description, or the legacy fallback: `metadata.description`, then the first instruction line. */
@@ -116,6 +120,8 @@ export function agentToForm(agent: OAIAgent, defaultModel = ''): AgentForm {
     maxSubagents: Math.min(MAX_SUBAGENTS, Math.max(1, agent.multi_agent?.max_concurrent_subagents ?? 3)),
     delegation: normalizeDelegation(agent.delegation),
     learning: agent.learning ? { enabled: agent.learning.enabled === true, memory: agent.learning.memory === true, auto_approve: agent.learning.auto_approve === true } : null,
+    approvalMode: approvalModeOf(agent.approval_mode),
+    alwaysAllow: agent.always_allow ?? [],
     extraMetadata,
   }
 }
@@ -142,5 +148,7 @@ export function formToParams(form: AgentForm, catalog: string[] = []): CreateAge
     browser: form.browser === 'on' ? true : form.browser === 'off' ? false : null,
     delegation: normalizeDelegation(form.delegation),
     ...(form.learning ? { learning: form.learning } : {}),
+    approval_mode: form.approvalMode,
+    always_allow: form.alwaysAllow,
   }
 }

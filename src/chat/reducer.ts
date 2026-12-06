@@ -64,7 +64,7 @@
  * drops an approval that the session snapshot reported. Action views are kept
  * at the end of `items`.
  */
-import type { ConnectRequest, OAIOutputImagePart } from '@/api/types'
+import type { AutoAllowed, ConnectRequest, OAIOutputImagePart } from '@/api/types'
 import type { UserFile } from './attachments'
 import type {
   OAIRequiredAction,
@@ -83,7 +83,7 @@ export type MessageView =
   | { kind: 'user'; id: string; text: string; files?: UserFile[] }
   | { kind: 'assistant'; id: string; text: string; streaming: boolean }
   | { kind: 'reasoning'; id: string; text: string; streaming: boolean }
-  | { kind: 'tool'; id: string; callId: string; name: string; args: unknown; status: 'running' | 'done' | 'failed'; output?: unknown; connect?: ConnectRequest; images?: OAIOutputImagePart[] }
+  | { kind: 'tool'; id: string; callId: string; name: string; args: unknown; status: 'running' | 'done' | 'failed'; output?: unknown; connect?: ConnectRequest; images?: OAIOutputImagePart[]; /** Allowed without asking (live only). */ autoAllowed?: AutoAllowed }
   | {
     kind: 'subagent'
     id: string
@@ -138,6 +138,8 @@ export interface ConversationState {
   jobs: OAIJob[]
   /** Learning proposals announced on the stream (not replayed), oldest first. */
   learning: LearningNotice[]
+  /** Call id → who allowed it without asking (live `approval.auto` events; kept for cards that show later). */
+  autoAllowed: ReadonlyMap<string, AutoAllowed>
 }
 
 type ToolView = Extract<MessageView, { kind: 'tool' }>
@@ -156,7 +158,7 @@ export interface SubagentActivity {
 export const LOCAL_PREFIX = 'local:'
 
 export function initialState(sessionId: string): ConversationState {
-  return { sessionId, status: 'idle', items: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], subagents: [], jobs: [], learning: [] }
+  return { sessionId, status: 'idle', items: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], subagents: [], jobs: [], learning: [], autoAllowed: new Map() }
 }
 
 /**
@@ -422,6 +424,8 @@ function reduce(s: ConversationState, event: OAISessionEvent, ephemeral: boolean
     case 'agent.session.learning.proposed':
       if (s.learning.some((n) => n.id === event.event_id)) return s
       return { ...s, learning: [...s.learning, { id: event.event_id, agentId: event.agent_id, kind: event.kind, name: event.name, preview: event.preview, status: event.status }] }
+    case 'agent.session.approval.auto':
+      return applyAutoAllowed(s, event.call_id, event.decided_by)
     case 'agent.session.turn.output_text.delta': {
       const current = find(s.items, event.item_id)
       if (current?.kind === 'assistant' && !current.streaming) return s // replay of a finished message
@@ -669,8 +673,23 @@ function parseArgs(args: Record<string, unknown> | string): unknown {
  * A re-sent call item never regresses a finished tool or drops its output. A
  * call first seen after its turn ended is settled at once.
  */
-function placeTool(s: ConversationState, view: ToolView, turn: string | undefined): ConversationState {
-  const current = find(s.items, view.id)
+/**
+ * Marks the call a live `approval.auto` event names; with no call id (or none shown yet that matches) it marks the
+ * newest running call, since a call is allowed just before it runs.
+ */
+function applyAutoAllowed(s: ConversationState, callId: string | undefined, by: AutoAllowed): ConversationState {
+  const view =
+    (callId === undefined ? undefined : s.items.find((v): v is ToolView => v.kind === 'tool' && v.callId === callId)) ??
+    s.items.findLast((v): v is ToolView => v.kind === 'tool' && v.status === 'running' && v.autoAllowed === undefined)
+  const autoAllowed = callId === undefined ? s.autoAllowed : new Map(s.autoAllowed).set(callId, by)
+  if (view === undefined) return { ...s, autoAllowed }
+  return { ...s, autoAllowed, items: s.items.map((v) => (v === view ? { ...view, autoAllowed: by } : v)) }
+}
+
+function placeTool(s: ConversationState, next: ToolView, turn: string | undefined): ConversationState {
+  const current = find(s.items, next.id)
+  const by = (current?.kind === 'tool' ? current.autoAllowed : undefined) ?? s.autoAllowed.get(next.callId)
+  const view = by === undefined ? next : { ...next, autoAllowed: by }
   if (current?.kind === 'tool' && current.status !== 'running') {
     return place(s, { ...view, status: current.status, ...withOutput(current.output ?? view.output) }, turn)
   }

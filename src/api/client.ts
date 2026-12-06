@@ -66,6 +66,7 @@ import type {
   AppToolList,
   CreateProjectParams,
   UpdateProjectParams,
+  ApprovalMode,
   OAIAgentSession,
   OAIInputEvent,
   AgentImportResult,
@@ -394,7 +395,7 @@ export const api = {
   answerAction(
     id: string,
     actionId: string,
-    answer: { decision: 'approve' | 'deny' | 'answer'; payload?: unknown },
+    answer: { decision: 'approve' | 'deny' | 'answer'; payload?: unknown; remember?: boolean },
   ): Promise<void> {
     return postEvents(id, [
       {
@@ -402,8 +403,14 @@ export const api = {
         id: actionId,
         decision: answer.decision,
         ...(answer.payload === undefined ? {} : { payload: answer.payload }),
+        ...(answer.remember === true ? { remember: true } : {}),
       },
     ])
+  },
+
+  /** Changes this chat's approval level; `null` goes back to the agent's or bot's. Returns the session. */
+  setSessionApprovalMode(id: string, approvalMode: ApprovalMode | null): Promise<OAIAgentSession> {
+    return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}/approval_mode`, { approval_mode: approvalMode })
   },
 
   /**

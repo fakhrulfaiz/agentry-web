@@ -183,6 +183,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST'], segments: ['agents', 'sessions'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'sessions', SESSION] },
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'events'] },
+  { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'approval_mode'] },
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'commands', { id: 'command' }] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'items'] },
   // The live browser view (`sessions/{id}/browser/live`, SSE) has its own route, like the event stream.

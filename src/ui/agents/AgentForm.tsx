@@ -46,19 +46,22 @@ import { LearningSection, NO_LEARNING } from './LearningSection'
 import { SkillsSection } from './SkillsSection'
 import { ToolsPicker } from './ToolsPicker'
 import { Entrance } from '@/ui/shared/Entrance'
+import { ApprovalsSetting } from '@/ui/shared/ApprovalsSetting'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { APPROVAL_LEVELS } from '@/approvals/levels'
 import { SECTION_NAV_QUERY, SectionNav } from '@/ui/shared/SectionNav'
 
 const EFFORTS: { value: EffortChoice; label: string }[] = [
   { value: 'auto', label: 'Auto' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' },
 ]
 
-type Section = 'tools' | 'skills' | 'apps' | 'subagents' | 'learning'
+type Section = 'tools' | 'skills' | 'apps' | 'approvals' | 'subagents' | 'learning'
 
 const SECTIONS: { value: Section; label: string }[] = [
   { value: 'tools', label: 'Tools' },
   { value: 'skills', label: 'Skills' },
   { value: 'apps', label: 'Apps' },
+  { value: 'approvals', label: 'Approvals' },
   { value: 'subagents', label: 'Subagents' },
   { value: 'learning', label: 'Learning' },
 ]
@@ -138,6 +141,7 @@ const INTROS: Record<Section, string> = {
   tools: 'Actions the agent can take on its own, such as reading files, searching the web or running code.',
   skills: 'Know-how the agent loads when a task calls for it, such as writing a Word document or using an app.',
   apps: 'Your connected accounts, such as Gmail or GitHub, that the agent may use for you.',
+  approvals: 'When the agent asks before it acts, and what you told it never to ask about again.',
   subagents: 'Helpers the agent can start to work on parts of a task at the same time.',
   learning: 'What this agent picks up from your chats with it. Nothing it learns is used until you approve it, and only this agent uses it.',
 }
@@ -162,6 +166,8 @@ export function tabNote(section: Section, form: FormState, pending = 0): string 
       return form.skills === null ? 'Built-in' : String(form.skills.builtin.length + form.skills.library.length)
     case 'apps':
       return form.apps === null ? 'Any' : String(Object.keys(form.apps).length)
+    case 'approvals':
+      return APPROVAL_LEVELS.find((l) => l.value === form.approvalMode)?.short ?? 'Ask'
     case 'subagents':
       return form.subagents ? `Up to ${String(form.maxSubagents)}` : 'Off'
     case 'learning':
@@ -403,6 +409,9 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
     {capability === 'skills' && <SkillsSection agentId={agentId} value={form.skills} onChange={(skills) => set({ skills })} />}
     {capability === 'apps' && (
       <AppsSection connected={apps} value={form.apps} onChange={(grants) => set({ apps: grants })} sendPolicy={form.sendPolicy} onSendPolicy={(sendPolicy) => set({ sendPolicy })} />
+    )}
+    {capability === 'approvals' && (
+      <ApprovalsSetting mode={form.approvalMode} alwaysAllow={form.alwaysAllow} onMode={(approvalMode) => set({ approvalMode })} onAlwaysAllow={(alwaysAllow) => set({ alwaysAllow })} />
     )}
     {capability === 'subagents' && (
       <VStack gap={4}>

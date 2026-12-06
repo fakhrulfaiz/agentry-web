@@ -77,7 +77,7 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive }: {
     <SignInHandoffContext.Provider value={openWatchWithControl}>
       {actions.map((view) => view.action.kind === 'user_question'
         ? <QuestionCard key={view.id} action={view.action} answer={answer} />
-        : <ApprovalCard key={view.id} action={view.action} answer={answer} />)}
+        : <ApprovalCard key={view.id} action={view.action} answer={answer} ownerName={agentName} />)}
       {state.status === 'in_progress' && actions.length === 0 && (
         <Thinking label={currentStepLabel(state.items[state.items.length - 1])} />
       )}

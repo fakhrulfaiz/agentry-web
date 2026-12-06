@@ -8,6 +8,15 @@ const agent = (over: Partial<OAIAgent> = {}): OAIAgent => ({
 })
 
 describe('agent form', () => {
+  it('saves the approval level and Always allow list', () => {
+    const form = agentToForm(agent({ approval_mode: 'edits', always_allow: ['cmd:npm test'] }))
+    expect(form.approvalMode).toBe('edits')
+    const params = formToParams({ ...form, approvalMode: 'full', alwaysAllow: [] })
+    expect(params.approval_mode).toBe('full')
+    expect(params.always_allow).toEqual([])
+    expect(agentToForm(agent()).approvalMode).toBe('ask')
+  })
+
   it('round-trips a saved agent and keeps other metadata', () => {
     const form = agentToForm(agent({ host_tools: { allow: ['read_file'] }, multi_agent: { enabled: true, max_concurrent_subagents: 2 }, reasoning: { effort: 'high' } }))
     expect(form).toMatchObject({ allTools: false, tools: ['read_file'], apps: { gmail: 'all', github: 'all' }, subagents: true, maxSubagents: 2, effort: 'high', extraMetadata: { owner_note: 'x' } })

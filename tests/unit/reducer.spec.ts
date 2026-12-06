@@ -104,6 +104,17 @@ describe('conversation reducer', () => {
     expect(s.items).toEqual([{ kind: 'tool', id: 'f1', callId: 'c1', name: 'x', args: { a: 1 }, status: 'failed', output: 'boom' }])
   })
 
+  it('marks a call allowed without asking, even when the event comes before the call shows', () => {
+    let s = applyEvent(initialState(SID), {
+      event: { type: 'agent.session.approval.auto', event_id: 'a1', session_id: SID, approval_id: 'ap1', tool_name: 'x', call_id: 'c1', prompt: 'Run x', decided_by: 'always_allow' },
+    })
+    s = applyEvent(s, {
+      id: '1',
+      event: { type: 'agent.session.turn.item.added', event_id: 'e1', session_id: SID, turn_id: 't', item: { id: 'f1', type: 'function_call', name: 'x', call_id: 'c1', arguments: '{}', status: 'in_progress', turn_id: 't' } },
+    })
+    expect(s.items[0]).toMatchObject({ kind: 'tool', callId: 'c1', autoAllowed: 'always_allow' })
+  })
+
   it('adds an action view on requires_action and removes it once answered', () => {
     const frames = APPROVAL.frames
     const ask = frames.findIndex((f) => f.event.type === 'agent.session.requires_action')
