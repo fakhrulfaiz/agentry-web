@@ -1,0 +1,144 @@
+# Smaller prompts: tools by what an agent does (2026-12-06)
+
+Backlog P2 "Prompt size per session" and OpenMausBot item 10 (tool selection). The user asked how to cut the tools
+every chat carries and how production systems handle many tools. Design first; build after the user agrees.
+
+## What we measured (2026-12-06)
+
+Four new chats, first message "Reply with the single word ok.", model requests recorded by a local capture proxy
+(bodies only), tokens from the turn's real `usage` (≈ 4 characters per token):
+
+| Chat | Input tokens | Instructions | Tools |
+|---|---|---|---|
+| Agentry assistant | 11.7k | 3.4k | 42 tools, 8.0k |
+| Coder (saved agent, no apps) | 15.4k | 2.5k | 68 tools, 12.6k |
+| Web agent (apps on) | 27.3k | 2.6k | 96 tools, 24.1k |
+| Wren (bot, apps on) | 29.9k | 3.1k | 104 tools, 26.2k |
+
+The first user message also carries ~0.8k of context (runtime context 170, skills list 520, time 73). Tools are
+80–85% of every prompt. Wren's biggest families:
+
+- Composio's own 12 tools **7.9k**: SEARCH_TOOLS 1.9k, REMOTE_WORKBENCH 1.3k, MULTI_EXECUTE 1.2k,
+  MANAGE_CONNECTIONS 0.8k, MANAGE_SKILL 0.6k, PROXY_EXECUTE 0.5k, SUBMIT_FEEDBACK 0.5k, GET_TOOL_SCHEMAS 0.3k,
+  REMOTE_BASH 0.3k, WAIT_FOR_CONNECTIONS 0.2k, SEARCH_SKILLS, USE_SKILL.
+- Agentry management **~5k** on every saved agent: `agent_*` 1.4k, `bot_*` 0.7k (4 of them bot departments),
+  `project_*` 0.65k, `library_*` 0.26k, `app_tool_*` 0.64k, `environment_list`, `chat_move_to_project`.
+- Schedules 1.2k (`schedule_create` alone 0.66k); sandbox management 1.4k (9 tools); Gmail + Calendar 1.9k (11).
+- Helpers: `workflow` 0.88k, `subagent` 0.41k, `subagent_fork` 0.33k, goals 0.45k, `send_message`,
+  `interrupt_agent`, `list_subagent_models`.
+- Rarely used DSH tools: MCP resources (3 tools, 0.27k), `load_workspace_dependencies` 0.16k.
+
+Coder carries all of the management and bot-department tools though it never manages anything.
+
+## How production systems handle many tools
+
+1. **Prompt caching.** Tools and instructions are the request's prefix; providers cache an unchanged prefix (DeepSeek
+   automatically, Anthropic at about a tenth of the input price). A big prompt then costs full price once per chat,
+   not every message. Requires a stable prefix: same tools, same order, nothing that changes per turn (we already
+   put time and runtime context in the user message).
+2. **Load on demand** (Anthropic's Tool Search with `defer_loading`, Claude Code's deferred tools): the model sees
+   names only and loads a schema when it needs it. Big savings with many rarely-used tools; one extra step on first use.
+3. **Scope per agent** (GitHub MCP toolsets, Composio per app): each agent gets only its job's tools. Simple and keeps
+   the cache stable.
+4. **Search-and-run / helpers**: one search + one run tool over a big catalogue (Composio itself), or a helper agent
+   that carries a specialised tool set.
+5. **Tools as code** (code execution with MCP, programmatic tool calling): the agent reads only the APIs it needs and
+   big results stay out of the prompt. Biggest change; DSH has the pieces (`ptc-runtime`), our gateway rejects it.
+
+Agentry uses 1 + 3 now, 2 next, 4 where it already exists; 5 is not in scope.
+
+## Where the tools come from (all filterable without changing DSH)
+
+- DSH built-ins (`read`, `bash`, `workflow`, `subagent`, MCP resources, …): the agent's `host_tools` mask, which DSH
+  applies itself (a hidden tool is not sent).
+- Our tools (`agent_*`, `bot_*`, `project_*`, `schedule_*`, sandbox, Gmail/Calendar, saved app tools, …): our API
+  mounts them; it already skips `host_tools.deny` names (`agent-setup.ts`, `withToolFilter`).
+- Composio: our relay answers `tools/list`, so it can leave tools out.
+
+## Design
+
+### 1. Tool groups decided once per chat
+
+When a chat starts, the API picks the groups from the agent's settings. The list does not change mid-chat (except
+tools loaded on demand, appended at the end, phase 3), and tools are emitted in a fixed order (group order, then name)
+so the cached prefix holds.
+
+| Group | Tools | Who gets it |
+|---|---|---|
+| Core | read, write, edit, bash, glob, grep, read_image, ask_user_question, todo_write, skill, web_search, web_fetch, present, job_list/job_output/job_kill, working_directory, show_app, secret_request, publish_site | everyone (as today) |
+| Apps | apps_list, apps_connect; Composio SEARCH_TOOLS, MULTI_EXECUTE_TOOL, GET_TOOL_SCHEMAS; Gmail/Calendar tools and saved app tools for granted apps | agents with any app grant (Gmail/Calendar/saved tools only for their granted apps, as today) |
+| Manage Agentry | agent_*, bot_list, bot_new, bot_move, bot_set_presence, project_*, library_*, environment_list, chat_move_to_project, apps_tools_search, app_tool_* , skill_create, skill_install | the Agentry assistant, the Agentry bot, the bot maker; saved agents and bots only when **Manage Agentry** is on |
+| Bot departments | bot_department_* | the Agentry bot only |
+| Routines | schedule_* | bots and the assistant; saved agents when **Routines** is on |
+| Sandboxes | sandbox_* (create, start, stop, delete, exec, push, pull, list, templates) | the assistant; others when **Sandboxes** is on (a chat inside a sandbox still has bash and files there) |
+| Helpers | subagent, subagent_fork, workflow, list_subagent_models, interrupt_agent, send_message, delegate_to_agent / delegate_to_bot, create_goal / get_goal / update_goal | when the existing **Subagents** setting is on (check today's behaviour: Echo helper has it off; confirm these are hidden) |
+| Learning | remember, learn_skill, session_search | when learning is on (remember already is) |
+| MCP resources | list_mcp_resources, list_mcp_resource_templates, read_mcp_resource | only when the agent has an MCP server of its own |
+| Workspace deps | load_workspace_dependencies | coding agents (Sandboxes or a sandbox chat) |
+
+Defaults:
+- **New saved agents**: Manage Agentry off, Routines off, Sandboxes off. Templates can turn them on (a "Coder"
+  template: Sandboxes on).
+- **New bots**: Routines on, Manage Agentry off.
+- **Existing agents and bots keep what they have today** (all on, migration writes it) except bot departments
+  (Agentry bot only) and the Composio trim, which apply to everyone. The Tools tab shows each switch with its cost
+  ("about 1.4k tokens a message") so the user can turn things off.
+
+Settings live on the agent as `tool_groups: { manage, routines, sandboxes }` (helpers and learning keep their existing
+settings). Web: the Tools tab gets a **Capabilities** block (three switches with plain-words help and the token cost)
+above the existing tool picker.
+
+### 2. Composio trimmed in the relay
+
+The relay's `tools/list` keeps SEARCH_TOOLS, MULTI_EXECUTE_TOOL and GET_TOOL_SCHEMAS. Dropped: MANAGE_CONNECTIONS and
+WAIT_FOR_CONNECTIONS (`apps_connect` replaces them), REMOTE_WORKBENCH, REMOTE_BASH, PROXY_EXECUTE, MANAGE_SKILL,
+SEARCH_SKILLS, USE_SKILL, SUBMIT_FEEDBACK. REMOTE_WORKBENCH comes back in phase 3 as an on-demand tool. The relay also
+shortens SEARCH_TOOLS' and MULTI_EXECUTE's descriptions (kept meaning, about half the words); the guidance text stops
+naming the workbench. A direct (non-relay) Composio connection gets the same list through the MCP tool's
+`allowed_tools`. Saves ~4.5k per app chat.
+
+### 3. Shorter descriptions
+
+Rewrite our longest tool descriptions to about two thirds: schedule_create, agent_create, agent_update,
+app_tool_create, sandbox_create, remember, secret_request, show_app, learn_skill, publish_site. DSH's own
+(`workflow`, `bash`, `subagent`) stay as they are (no DSH edits). Target ~1.5k saved where they are loaded.
+
+### 4. Measuring, kept in the product
+
+- `AGENTRY_DEBUG_PROMPT_SIZE=1`: on each chat's first model step the API logs one line per tool group with its
+  estimated tokens (characters / 4) and the total. Labels and numbers only.
+- A unit test builds the tool list for three fixture agents (plain saved agent, app agent, bot) and fails if the
+  total schema size grows past a budget (plain ≤ 6k tokens, app agent ≤ 12k, bot ≤ 15k), so new tools have to fit.
+- Cache check: one live run with two messages in a chat, reading `input_tokens_details.cached_tokens` of turn 2.
+  If the cache does not hit, find what changes in the prefix before phase 3.
+
+### 5. Phase 3 (later): load on demand
+
+First test whether DeepSeek's endpoint honours `defer_loading` with Anthropic's tool-search tool (DSH already passes
+`defer_loading` through; our gateway rejects it). If yes, mark rarely-used groups deferred. If not, our own
+`tools_find(query)`: returns matching tools from a deferred list (Composio workbench, workflow, MCP resources, saved app
+tools beyond 10 per app) and appends them to the chat's tool list from the next step (appended at the end, so the
+cached prefix before them holds).
+
+## Expected result
+
+| Chat | Today | After phases 1–2 |
+|---|---|---|
+| Plain saved agent (Coder-like, all off) | 15.4k | ~8k |
+| App agent | 27.3k | ~16k |
+| Bot (Routines on) | 29.9k | ~18k |
+| Agentry assistant | 11.7k | ~11k |
+
+Saved on every first message of a chat and every routine run; later messages save it too when the cache misses.
+
+## Build order
+
+1. Composio trim + bot departments to the Agentry bot + debug size log + budget test + cache check (API only). S.
+2. Tool groups (`tool_groups` on agents and bots, migration keeping existing ones as today, the mount checks) and
+   the Capabilities block in the Tools tab (web). M.
+3. Shorter descriptions. S.
+4. Load on demand (after the DeepSeek test). M.
+
+## Not in scope
+
+Tools as code; per-turn tool routing (breaks the cache); changes inside DSH.
