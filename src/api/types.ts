@@ -193,6 +193,9 @@ export interface OAIAgent {
   learning?: AgentLearningSettings | null
   /** Read-only: learned notes and skills waiting for review. */
   learning_pending?: number
+  /** The preset this agent follows (`general`, an owner preset id) and only the tool-group modes it changes itself. */
+  preset?: string | null
+  tool_groups?: ToolGroupModes | null
   /** When tools ask before running (default `ask`). */
   approval_mode?: ApprovalMode
   /** Keys remembered by Always allow (at most 50). */
@@ -312,6 +315,8 @@ export interface CreateAgentParams {
   learning?: AgentLearningSettings | null
   approval_mode?: ApprovalMode
   always_allow?: string[]
+  preset?: string | null
+  tool_groups?: ToolGroupModes | null
 }
 export type UpdateAgentParams = Partial<CreateAgentParams>
 
@@ -337,6 +342,45 @@ export interface LibraryCandidate {
   name: string
   description: string
   url: string
+}
+
+/** How a tool group loads. Wave 1 uses `loaded` and `off`; `listed` and `searchable` come later and read as loaded. */
+export type ToolGroupMode = 'loaded' | 'off' | 'listed' | 'searchable'
+export type ToolGroupModes = Record<string, ToolGroupMode>
+
+/** One group from `GET /v1/agents/tool_groups`: its tools, token cost and the server default per kind. */
+export interface ToolGroupInfo {
+  name: string
+  title: string
+  description: string
+  tools: Array<{ name: string; tokens: number }>
+  tokens: number
+  defaults: { agent: ToolGroupMode; bot?: ToolGroupMode; builtin?: ToolGroupMode }
+}
+
+/** `GET /v1/agents/{id}/tools`: what a new chat with the agent would carry. */
+export interface AgentToolsReport {
+  object: 'agent.tools'
+  groups: Array<{ name: string; mode: ToolGroupMode; source: 'server' | 'preset' | 'agent'; tokens: number }>
+  tools: Array<{ name: string; group: string; tokens: number }>
+  total_tokens: number
+}
+
+/** An Agentry preset (not a DSH agent preset): a named bundle of tool-group modes. Shipped ones are read-only. */
+export interface AgentPreset {
+  id: string
+  name: string
+  description: string
+  shipped: boolean
+  tool_groups: ToolGroupModes
+  settings?: Record<string, unknown>
+  estimated_tokens: number
+}
+export interface PresetParams {
+  name: string
+  description?: string
+  tool_groups: ToolGroupModes
+  settings?: Record<string, unknown>
 }
 
 /** One Host tool from `GET /v1/agents/tools`. */

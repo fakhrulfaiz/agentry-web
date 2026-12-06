@@ -233,11 +233,16 @@ settings it wants to fix (learning, subagents, approval level, model roles later
 before: **server default → preset → agent → chat**. An agent stores `preset` plus only what it changes; a preset
 change reaches every agent that follows it, except what that agent changed itself.
 
-Shipped presets (server config, read-only; an operator can change or add them in config):
+**Default (user, 2026-12-06): a shipped preset `standard` equal to today's tool set is the default for every new
+agent and bot**, and agents with no preset follow it; there is not enough going on yet to need leaner defaults. The
+presets below are opt-in. Prompt-cache stability comes first: a chat's tool list is built in a fixed order and never
+changes mid-chat; a test pins that the same agent gives byte-identical tool schemas.
+
+Opt-in shipped presets (server config, read-only; an operator can change or add them in config):
 
 | Preset | Loaded | Listed | Off | Other |
 |---|---|---|---|---|
-| **General** (default) | Core | Apps (if granted), Routines, Helpers | Manage, Sandboxes, MCP resources | learning off |
+| **General** | Core | Apps (if granted), Routines, Helpers | Manage, Sandboxes, MCP resources | learning off |
 | **Coding** | Core, Sandboxes, Helpers (subagent, workflow), Workspace deps | Routines | Apps, Manage | learning off |
 | **Assistant** | Core, Apps, Routines | Helpers | Sandboxes, Manage | learning (memory) on |
 | **Research** | Core, Helpers (workflow) | Apps, Routines | Sandboxes, Manage | learning off |

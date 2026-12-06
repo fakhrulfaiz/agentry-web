@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'tool_groups', 'presets'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -36,6 +36,7 @@ const JOB = { id: 'job' } as const
 const BOT = { id: 'bot' } as const
 const ROOM = { id: 'room' } as const
 const REPLAY = { id: 'replay' } as const
+const PRESET = { id: 'preset' } as const
 /** A file's position in a turn's changes. */
 const INDEX = { id: 'index' } as const
 const INDEX_SEGMENT = /^[0-9]{1,5}$/
@@ -116,6 +117,11 @@ const RULES: readonly Rule[] = [
   { methods: ['DELETE'], segments: ['agents', 'environments', ENVIRONMENT, 'terminals', TERMINAL] },
   { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'terminals', TERMINAL, 'input'] },
   { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'terminals', TERMINAL, 'resize'] },
+  // Tool groups and presets (smaller prompts); `{id}/tools` is the tool list a new chat with that agent would get.
+  { methods: ['GET'], segments: ['agents', 'tool_groups'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'presets'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'presets', PRESET] },
+  { methods: ['GET'], segments: ['agents', AGENT, 'tools'] },
   { methods: ['GET', 'POST'], segments: ['agents'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', AGENT] },
   // MCP servers on an agent: add, remove by label, and a connection test (`mcp_servers` is a route, never an agent id).

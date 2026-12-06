@@ -28,6 +28,12 @@ describe('isAllowed', () => {
     ['GET', '/agents'],
     ['GET', '/agents/agent_123'],
     ['GET', '/agents/tools'],
+    ['GET', '/agents/tool_groups'],
+    ['GET', '/agents/agent_123/tools'],
+    ['GET', '/agents/presets'],
+    ['POST', '/agents/presets'],
+    ['POST', '/agents/presets/preset_abc'],
+    ['DELETE', '/agents/presets/preset_abc'],
     ['GET', '/agents/environments/providers'],
     ['GET', '/agents/environments/runtimes'],
     ['GET', '/agents/environments/templates'],
@@ -135,6 +141,11 @@ describe('isAllowed', () => {
     expect(isAllowed('GET', '/agents/sessions')).toBe(true)
     expect(isAllowed('GET', '/agents/tools')).toBe(true)
     expect(isAllowed('POST', '/agents/tools')).toBe(false)
+    // `presets` and `tool_groups` are routes, never agent ids.
+    expect(isAllowed('GET', '/agents/presets/tools')).toBe(false)
+    expect(isAllowed('GET', '/agents/tool_groups/tools')).toBe(false)
+    expect(isAllowed('POST', '/agents/tool_groups')).toBe(false)
+    expect(isAllowed('DELETE', '/agents/presets')).toBe(false)
   })
 
   it.each(SUBAGENT_ROUTES)('allows GET %s (subagent activity) and no other method', (path) => {

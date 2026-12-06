@@ -36,6 +36,7 @@ import type { HostToolInfo, OAIAgent } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo, modelsMemo } from '@/agents/form-data'
 import { agentToForm, delegationError, descriptionError, emptyForm, formToParams, MAX_SUBAGENTS, type AgentForm as FormState, type EffortChoice } from '@/agents/form'
 import { applyDraft, pendingDraft, type PendingDraft } from '@/agents/draft'
+import { useCapabilityData } from '@/agents/use-capability-data'
 import { goToLogin } from '@/chat/use-conversation'
 import { HUES, tint } from '@/ui/brand/palette'
 import { AgentAvatar } from './AgentAvatar'
@@ -46,6 +47,8 @@ import { LearningSection, NO_LEARNING } from './LearningSection'
 import { SkillsSection } from './SkillsSection'
 import { McpServersSection } from './McpServersSection'
 import { ToolsPicker } from './ToolsPicker'
+import { CapabilitiesPanel } from './CapabilitiesPanel'
+import { PresetCards } from '@/ui/shared/PresetCards'
 import { Entrance } from '@/ui/shared/Entrance'
 import { ApprovalsSetting } from '@/ui/shared/ApprovalsSetting'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
@@ -209,6 +212,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   // The agent's saved `tools` (MCP servers); they change through their own endpoints, not Save.
   const [agentTools, setAgentTools] = useState<OAIAgent['tools']>([])
   const [pending, setPending] = useState(0)
+  const capData = useCapabilityData()
   const showLearning = learningOn && !isBot
   const sections = showLearning ? SECTIONS : SECTIONS.filter((s) => s.value !== 'learning')
   useEffect(() => {
@@ -271,6 +275,13 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
       alive = false
     }
   }, [agentId, fromDraft])
+
+  // A new agent starts on General (or the first shipped preset) unless a draft or the person chose otherwise.
+  const startPreset = capData.presets.find((p) => p.id === 'general')?.id ?? capData.presets.find((p) => p.shipped)?.id ?? null
+  const needsPreset = !agentId && !fromDraft && form !== null && form.preset === null && startPreset !== null
+  useEffect(() => {
+    if (needsPreset) setForm((cur) => (cur && cur.preset === null ? { ...cur, preset: startPreset } : cur))
+  }, [needsPreset, startPreset])
 
   const set = (patch: Partial<FormState>) => {
     setSaved(false)
@@ -365,6 +376,12 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           }
         />
       )}
+      {!agentId && capData.presets.length > 0 && (
+        <VStack gap={2}>
+          <Text weight="medium">Start from</Text>
+          <PresetCards presets={capData.presets} value={form.preset} onChange={(preset) => set({ preset, toolGroups: {} })} />
+        </VStack>
+      )}
       <TextInput label="Name" value={form.name} onChange={(name) => set({ name })} placeholder="Inbox assistant" isRequired />
       <TextInput
         label="Description"
@@ -400,6 +417,15 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
     <Text type="supporting" color="secondary">{INTROS[capability]}</Text>
     {capability === 'tools' && (
       <VStack gap={4}>
+        <CapabilitiesPanel
+          groups={capData.groups}
+          presets={capData.presets}
+          kind={isBot ? 'bot' : 'agent'}
+          preset={form.preset}
+          toolGroups={form.toolGroups}
+          onChange={(next) => set(next)}
+          onPresetSaved={capData.reloadPresets}
+        />
         <SettingList>
           <SettingRow title="Web browser" description="Open web pages in a headless Chromium, read them, click, type and take screenshots. Runs in sandbox chats only, inside the sandbox; chats on the server get no browser. Auto turns it on when the chat's sandbox has one (the Web and browser template does).">
             <SegmentedControl label="Web browser" value={form.browser} onChange={(browser) => set({ browser: browser as 'auto' | 'on' | 'off' })}>

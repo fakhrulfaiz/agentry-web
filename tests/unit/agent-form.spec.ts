@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OAIAgent } from '@/api/types'
+import { baseModes, effectiveModes, loadedTokens, withMode } from '@/agents/capabilities'
 import { agentToForm, delegationError, descriptionError, emptyForm, formToParams } from '@/agents/form'
 
 const agent = (over: Partial<OAIAgent> = {}): OAIAgent => ({
@@ -138,5 +139,26 @@ describe('learning field', () => {
     expect(on.learning).toEqual({ enabled: true, memory: false, auto_approve: false })
     expect(formToParams(on).learning).toEqual({ enabled: true, memory: false, auto_approve: false })
     expect(agentToForm(agent({ metadata: {} })).learning).toBeNull()
+  })
+
+  it('sends the preset and only the groups the agent changed', () => {
+    const form = agentToForm(agent({ preset: 'coding', tool_groups: { routines: 'loaded' } }))
+    expect(form).toMatchObject({ preset: 'coding', toolGroups: { routines: 'loaded' } })
+    expect(formToParams({ ...form, toolGroups: { sandboxes: 'off' } })).toMatchObject({ preset: 'coding', tool_groups: { sandboxes: 'off' } })
+    expect(agentToForm(agent()).toolGroups).toEqual({})
+  })
+
+  it('stores a group only when it differs from the preset', () => {
+    const groups = [
+      { name: 'routines', title: 'Routines', description: '', tools: [], tokens: 1200, defaults: { agent: 'off' as const, bot: 'loaded' as const } },
+      { name: 'sandboxes', title: 'Sandboxes', description: '', tools: [], tokens: 1400, defaults: { agent: 'off' as const } },
+    ]
+    const base = baseModes(groups, { id: 'p', name: 'P', description: '', shipped: false, tool_groups: { sandboxes: 'loaded' }, estimated_tokens: 0 })
+    expect(base).toEqual({ routines: 'off', sandboxes: 'loaded' })
+    const changed = withMode(base, {}, 'routines', 'loaded')
+    expect(changed).toEqual({ routines: 'loaded' })
+    expect(withMode(base, changed, 'routines', 'off')).toEqual({})
+    expect(loadedTokens(groups, effectiveModes(base, changed))).toBe(2600)
+    expect(baseModes(groups, null, 'bot').routines).toBe('loaded')
   })
 })

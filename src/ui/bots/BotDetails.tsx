@@ -36,6 +36,9 @@ import { goToLogin } from '@/chat/use-conversation'
 import { LearningSection, pendingCount } from '@/ui/agents/LearningSection'
 import { AppsSection } from '@/ui/agents/AppsSection'
 import { SkillsSection } from '@/ui/agents/SkillsSection'
+import { CapabilitiesPanel } from '@/ui/agents/CapabilitiesPanel'
+import { useCapabilityData } from '@/agents/use-capability-data'
+import type { ToolGroupModes } from '@/api/types'
 import { ToolsPicker } from '@/ui/agents/ToolsPicker'
 import { BotRoutines } from '@/ui/bots/BotRoutines'
 import { BotReplays } from '@/ui/bots/BotReplays'
@@ -59,6 +62,8 @@ type BotAgentSettings = {
   apps: AgentAppGrants | null
   sendPolicy: 'ask' | 'auto'
   skills: AgentSkillSelection | null
+  preset: string | null
+  toolGroups: ToolGroupModes
 }
 
 /** What every bot does, whatever is stored: learn, remember, and ask before using it. */
@@ -109,6 +114,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const narrow = useMediaQuery(NARROW_QUERY)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [agentSettings, setAgentSettings] = useState<BotAgentSettings | null>(null)
+  const capData = useCapabilityData()
   const [hostTools, setHostTools] = useState<HostToolInfo[]>([])
   const [connectedApps, setConnectedApps] = useState<string[] | null>(null)
   const [learning, setLearning] = useState<AgentLearning | null>(null)
@@ -130,6 +136,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         apps: grantsOf(agent),
         sendPolicy: agent.send_policy === 'auto' ? 'auto' : 'ask',
         skills: agent.skills ?? null,
+        preset: agent.preset ?? null,
+        toolGroups: agent.tool_groups ?? {},
       })
       setDescription(agent.description ?? agent.metadata?.description ?? bot.description ?? '')
       setInstructions(agent.instructions ?? '')
@@ -259,6 +267,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
       if (section === 'tools') {
         await api.updateAgent(bot.id, {
           host_tools: { allow: agentSettings.allTools ? null : agentSettings.tools, deny: agentSettings.deniedTools },
+          preset: agentSettings.preset,
+          tool_groups: agentSettings.toolGroups,
         })
       } else if (section === 'apps') {
         await api.updateAgent(bot.id, { apps: agentSettings.apps, send_policy: agentSettings.sendPolicy })
@@ -511,6 +521,15 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         <VStack gap={3}>
           {error !== null && <Banner status="error" title={error} />}
           {configLoading || agentSettings === null ? <Text type="supporting" color="secondary">Loading settings…</Text> : <>
+            {section === 'tools' && <CapabilitiesPanel
+              groups={capData.groups}
+              presets={capData.presets}
+              kind="bot"
+              preset={agentSettings.preset}
+              toolGroups={agentSettings.toolGroups}
+              onChange={(next) => setAgentSettings((current) => current ? { ...current, ...next } : current)}
+              onPresetSaved={capData.reloadPresets}
+            />}
             {section === 'tools' && <ToolsPicker
               tools={hostTools}
               allTools={agentSettings.allTools}

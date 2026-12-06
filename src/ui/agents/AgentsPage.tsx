@@ -31,6 +31,7 @@ import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid, EntityCard, Fact } from '@/ui/cards/EntityCard'
 import { AgentEditorDialog, editorTargetOf } from './AgentEditorDialog'
 import { useCachedState } from '@/ui/page-cache'
+import { PresetsDialog } from './PresetsDialog'
 import { ImportAgentDialog } from './ImportAgentDialog'
 import { setPendingDraft, type PendingDraft } from '@/agents/draft'
 import { LibraryTab } from './LibraryTab'
@@ -76,6 +77,7 @@ export function AgentsPage() {
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [importing, setImporting] = useState(false)
+  const [presetsOpen, setPresetsOpen] = useState(false)
   const [evolving, setEvolving] = useState<OAIAgent | null>(null)
   const [view, setView] = useViewMode('agents')
   const [tab, setTab] = useState<'yours' | 'library'>(() => (params.get('tab') === 'library' ? 'library' : 'yours'))
@@ -117,6 +119,7 @@ export function AgentsPage() {
           <StackItem size="fill" />
           <HStack gap={3} vAlign="center">
             <ViewToggle value={view} onChange={setView} />
+            <Button label="Presets" variant="ghost" size="sm" onClick={() => setPresetsOpen(true)} />
             <IconButton label="Import an agent" tooltip="Import from a link or pasted text" variant="ghost" size="sm" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => setImporting(true)} />
             <Button label="New agent" variant="primary" onClick={() => go('/agents?new=1')} />
           </HStack>
@@ -226,6 +229,7 @@ export function AgentsPage() {
           openDraft(draft)
         }}
       />
+      <PresetsDialog isOpen={presetsOpen} onClose={() => setPresetsOpen(false)} />
       <AgentEditorDialog
         target={target}
         onClose={close}

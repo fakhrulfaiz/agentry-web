@@ -56,6 +56,7 @@ Agentry has both agents and bots, and both are current focus. They may need to b
 
 Generic, reused pieces. New generic UI goes in `src/ui/shared/` with a one-line doc comment saying what it is; add it here.
 
+- `src/ui/shared/CapabilitiesBlock.tsx`: tool groups as rows (help, token cost, Loaded / Off, "from preset" / "changed", Reset to preset); `src/ui/shared/PresetCards.tsx`: preset cards to start from; `src/ui/agents/CapabilitiesPanel.tsx` adds the preset picker and Save as preset for agents and bots, `src/agents/capabilities.ts` the mode maths (2026-12-06).
 - `src/ui/shared/PageTitle.tsx`: `PageTitle` (the h1 of every top-level page, 1.5rem semibold) and `PAGE_PADDING` (room above the title) (2026-12-05).
 - `src/ui/shared/BrowserLogo.tsx`: a browser's logo (Chrome, Edge, Brave, Firefox, Chromium) on the white logo tile, from `public/logos/` (2026-12-05, browser cards for desktops).
 - `src/ui/shared/IconTile.tsx`: coloured icon tile (agents, environments, cards).

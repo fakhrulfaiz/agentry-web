@@ -82,6 +82,10 @@ import type {
   CreateAgentParams,
   HostToolInfo,
   OAIAgent,
+  AgentPreset,
+  AgentToolsReport,
+  PresetParams,
+  ToolGroupInfo,
   OAIListResponse,
   OAISubagent,
   OAITurn,
@@ -742,6 +746,27 @@ export const api = {
   },
   async deleteAgent(id: string): Promise<void> {
     await request('DELETE', `${AGENTRY}/agents/${seg(id)}`)
+  },
+  /** Every tool group with its tools, token cost and server defaults. */
+  listToolGroups(): Promise<{ object: 'list'; data: ToolGroupInfo[] }> {
+    return request('GET', `${AGENTRY}/agents/tool_groups`)
+  },
+  /** The tool list a new chat with this agent (or bot) would get, with token estimates. */
+  getAgentTools(id: string): Promise<AgentToolsReport> {
+    return request('GET', `${AGENTRY}/agents/${seg(id)}/tools`)
+  },
+  /** Shipped presets plus the caller's own. */
+  listPresets(): Promise<{ object: 'list'; data: AgentPreset[] }> {
+    return request('GET', `${AGENTRY}/agents/presets`)
+  },
+  createPreset(params: PresetParams): Promise<AgentPreset> {
+    return request('POST', `${AGENTRY}/agents/presets`, params)
+  },
+  updatePreset(id: string, params: Partial<PresetParams>): Promise<AgentPreset> {
+    return request('POST', `${AGENTRY}/agents/presets/${seg(id)}`, params)
+  },
+  async deletePreset(id: string): Promise<void> {
+    await request('DELETE', `${AGENTRY}/agents/presets/${seg(id)}`)
   },
 
   /** Whether the server has self-learning turned on (agents can opt in). */
