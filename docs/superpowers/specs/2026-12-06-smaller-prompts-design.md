@@ -194,6 +194,8 @@ Saved on every first message of a chat and every routine run; later messages sav
    tool, the two discovery endpoints (API, OpenAPI); migration keeping existing agents as today; then the
    Capabilities block in the Tools tab (web). M.
 3. Shorter descriptions. S.
+5. Presets (shipped in config, owner presets API, `preset` on agents/bots/chats; web preset cards, from-preset marks,
+   Save as preset). M.
 4. Loading modes (`loaded` / `listed` / `searchable` / `off`), `tool_loading` strategies, `tool_find` / `tool_load`
    on DSH's tool history with the call-through fallback, provider-native search where supported. M.
 
@@ -201,7 +203,34 @@ Saved on every first message of a chat and every routine run; later messages sav
 
 Tools as code; per-turn tool routing (breaks the cache); changes inside DSH.
 
-## Later: a weaker, cheaper model for side jobs (user, 2026-12-06)
+### 6. Presets (user, 2026-12-06)
+
+A preset is a named bundle of settings an agent starts from: group modes, `tool_loading`, and the other agent
+settings it wants to fix (learning, subagents, approval level, model roles later). Layers, each overriding the one
+before: **server default → preset → agent → chat**. An agent stores `preset` plus only what it changes; a preset
+change reaches every agent that follows it, except what that agent changed itself.
+
+Shipped presets (server config, read-only; an operator can change or add them in config):
+
+| Preset | Loaded | Listed | Off | Other |
+|---|---|---|---|---|
+| **General** (default) | Core | Apps (if granted), Routines, Helpers | Manage, Sandboxes, MCP resources | learning off |
+| **Coding** | Core, Sandboxes, Helpers (subagent, workflow), Workspace deps | Routines | Apps, Manage | learning off |
+| **Assistant** | Core, Apps, Routines | Helpers | Sandboxes, Manage | learning (memory) on |
+| **Research** | Core, Helpers (workflow) | Apps, Routines | Sandboxes, Manage | learning off |
+| **Lean** | Core only | everything else allowed, `searchable` for big sets | — | `tool_loading: on_demand`, for cheap high-volume API use |
+| **Manager** | Core, Manage, Sandboxes, Routines | Apps, Helpers | — | the Agentry assistant's set |
+
+Owners make their own: `GET /v1/agents/presets` (shipped + own, each with its estimated first-message tokens),
+`POST /v1/agents/presets`, `POST /v1/agents/presets/{id}` (update), `DELETE /v1/agents/presets/{id}` (shipped ones
+cannot be changed or deleted; agents following a deleted preset fall back to General with their own changes kept).
+`preset` on agent and bot create/update/read; session create may name a preset for that chat only.
+
+Web: New agent starts with preset cards (name, one line, token cost), then the Tools tab shows each group's mode with
+"from preset" / "changed" so the person sees what they overrode, and **Reset to preset**. "Save as preset" on an
+agent turns its settings into an owner preset.
+
+ for side jobs (user, 2026-12-06)
 
 Model roles, set like everything else (server → agent → chat): `main` (the chat), and cheaper models for side jobs:
 `tool_finder` (ranks `tool_find` results, or picks which listed tools to load before the main step), `title`
