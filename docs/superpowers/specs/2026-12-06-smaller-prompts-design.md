@@ -84,9 +84,37 @@ Defaults:
   (Agentry bot only) and the Composio trim, which apply to everyone. The Tools tab shows each switch with its cost
   ("about 1.4k tokens a message") so the user can turn things off.
 
-Settings live on the agent as `tool_groups: { manage, routines, sandboxes }` (helpers and learning keep their existing
-settings). Web: the Tools tab gets a **Capabilities** block (three switches with plain-words help and the token cost)
-above the existing tool picker.
+### 1b. Flexible in the API (user, 2026-12-06: "I want this agents API to be very flexible")
+
+The groups above are defaults, not rules. The API is the product (other services call it without the web app), so
+every choice is open to a caller, at three levels, each overriding the one before:
+
+1. **Server defaults** (config, not code): `tools.defaults.<kind>` for `agent`, `bot`, `builtin`, mapping each group to
+   `on` | `off` | `deferred` (deferred = loaded on demand, phase 3; until then it reads as `on`). The table above is
+   the shipped default.
+2. **Per agent or bot**: `tool_groups: { "<group>": "on" | "off" | "deferred" }` on create, update and read; only
+   the groups given are changed, the rest follow the server default. Plus the existing `host_tools.allow` /
+   `host_tools.deny`, which now apply to **every** tool by name, ours and Composio's (`mcp__composio__*`) included,
+   not only DSH's.
+3. **Per chat**: `tool_groups` and `host_tools` on session create (and on a schedule's run), narrowing or widening
+   for that chat only; checked against the owner's rights as today (a chat cannot grant apps the agent lacks).
+
+Discovery:
+- `GET /v1/agents/tool_groups` → every group with its tools, each tool's description and estimated tokens, and the
+  server default per kind. A caller can build its own picker or budget from it.
+- `GET /v1/agents/{id}/tools?session_overrides=…` → the exact tool list a new chat with this agent would get, with
+  per-tool and total token estimates (what the web shows as the cost).
+- Session reads include `tool_groups` (effective) and `tool_tokens` (estimated size of the chat's tool list).
+
+Rules that stay fixed whatever the caller sends: a group's tools still need their rights (apps need grants, Manage
+needs the owner, sandbox tools need sandboxes enabled), the approval rules apply, and the always-ask tools stay
+always-ask. Unknown group names → 400, so typos are caught.
+
+Groups are data in one table in the API (`src/tool-groups.ts`: group name → tool names, plus a predicate for tools
+added at run time such as saved app tools), so adding a group or moving a tool is a one-line change.
+
+Web: the Tools tab gets a **Capabilities** block (a switch per group with plain-words help and the token cost from
+the tools endpoint) above the existing tool picker; the tool picker itself covers every tool by name.
 
 ### 2. Composio trimmed in the relay
 
@@ -134,8 +162,9 @@ Saved on every first message of a chat and every routine run; later messages sav
 ## Build order
 
 1. Composio trim + bot departments to the Agentry bot + debug size log + budget test + cache check (API only). S.
-2. Tool groups (`tool_groups` on agents and bots, migration keeping existing ones as today, the mount checks) and
-   the Capabilities block in the Tools tab (web). M.
+2. Tool groups as data, server defaults in config, `tool_groups` on agents, bots and chats, `host_tools` over every
+   tool, the two discovery endpoints (API, OpenAPI); migration keeping existing agents as today; then the
+   Capabilities block in the Tools tab (web). M.
 3. Shorter descriptions. S.
 4. Load on demand (after the DeepSeek test). M.
 
