@@ -102,6 +102,11 @@ export function statusLine(env: SandboxEnvironment, places: SandboxPlace[], now 
   return { variant: look.variant, text: `${look.text}${where}`, busy: state === 'deleting' }
 }
 
+/** Number of hosts the sandbox tried to reach but the allowlist blocked. */
+export function blockedHostCount(hosts: { allowed: boolean }[]): number {
+  return hosts.filter((h) => !h.allowed).length
+}
+
 /** The last path segment of an image: `ghcr.io/x/agentry-sandbox:1` becomes `agentry-sandbox:1`. */
 export const imageShort = (image: string): string => image.split('/').pop() || image
 
