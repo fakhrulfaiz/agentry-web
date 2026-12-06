@@ -1266,6 +1266,7 @@ interface WireToolGroup {
   tools: Array<{ name: string; tokens: number | null }>
   tokens: number
   defaults: ToolGroupInfo['defaults']
+  locked?: boolean
 }
 interface WireAgentTools {
   groups: Array<{ id: string; mode: AgentToolsReport['groups'][number]['mode']; source: AgentToolsReport['groups'][number]['source']; tokens: number }>
@@ -1282,7 +1283,7 @@ interface WirePreset {
 }
 
 function toToolGroup(g: WireToolGroup): ToolGroupInfo {
-  return { name: g.id, title: g.label, description: g.summary, tools: g.tools.map((t) => ({ name: t.name, tokens: t.tokens ?? 0 })), tokens: g.tokens, defaults: g.defaults }
+  return { name: g.id, title: g.label, description: g.summary, tools: g.tools.map((t) => ({ name: t.name, tokens: t.tokens ?? 0 })), tokens: g.tokens, defaults: g.defaults, ...(g.locked ? { locked: true } : {}) }
 }
 
 function toPreset(p: WirePreset): AgentPreset {

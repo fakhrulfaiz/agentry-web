@@ -42,7 +42,7 @@ export function CapabilitiesBlock({ groups, base, overrides, baseName, onChange 
             key={g.name}
             title={g.title}
             description={`${g.description} ${tokenWords(g.tokens)[0].toUpperCase()}${tokenWords(g.tokens).slice(1)}.`}
-            control={
+            control={g.locked ? <Text type="supporting" color="secondary">Always on</Text> : (
               <HStack gap={2} vAlign="center">
                 {baseName && <Text type="supporting" color="secondary">{changed.includes(g.name) ? 'changed' : 'from preset'}</Text>}
                 <SegmentedControl label={g.title} size="sm" value={modes[g.name] ?? 'loaded'} onChange={(m) => onChange(withMode(base, overrides, g.name, m === 'off' ? 'off' : 'loaded'))}>
@@ -50,7 +50,7 @@ export function CapabilitiesBlock({ groups, base, overrides, baseName, onChange 
                   <SegmentedControlItem value="off" label="Off" />
                 </SegmentedControl>
               </HStack>
-            }
+            )}
           />
         ))}
       </SettingList>

@@ -356,6 +356,8 @@ export interface ToolGroupInfo {
   tools: Array<{ name: string; tokens: number }>
   tokens: number
   defaults: { agent: ToolGroupMode; bot?: ToolGroupMode; builtin?: ToolGroupMode }
+  /** Cannot be turned off (Core). */
+  locked?: boolean
 }
 
 /** `GET /v1/agents/{id}/tools`: what a new chat with the agent would carry. */
