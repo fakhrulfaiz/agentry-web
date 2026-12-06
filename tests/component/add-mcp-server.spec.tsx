@@ -26,16 +26,16 @@ describe('AddMcpServerDialog', () => {
     await userEvent.paste('claude mcp add --transport http example https://mcp.example.com/mcp -H "Authorization: Bearer $EXAMPLE_TOKEN"')
     const add = screen.getByRole('button', { name: 'Add' })
     expect(add).toHaveAttribute('aria-disabled', 'true')
-    await userEvent.type(await screen.findByLabelText('Value for Authorization'), 'fake-token-123')
+    await userEvent.type(await screen.findByLabelText(/Value for EXAMPLE_TOKEN/), 'fake-token-123')
     await userEvent.click(screen.getByRole('button', { name: 'Test connection' }))
     expect(await screen.findByText('Connected: 2 tools')).toBeInTheDocument()
     expect(apiMock.testMcpServer).toHaveBeenCalledWith({ type: 'http', server_url: 'https://mcp.example.com/mcp', headers: { Authorization: 'Bearer fake-token-123' } }, 'agent_1')
     await userEvent.click(add)
     await waitFor(() => expect(apiMock.addMcpServer).toHaveBeenCalled())
-    expect(apiMock.saveVaultSecret).toHaveBeenCalledWith('EXAMPLE_AUTHORIZATION', { value: 'fake-token-123', agents: ['agent_1'], note: 'For the example MCP server' })
+    expect(apiMock.saveVaultSecret).toHaveBeenCalledWith('EXAMPLE_TOKEN', { value: 'fake-token-123', agents: ['agent_1'], note: 'For the example MCP server' })
     expect(apiMock.addMcpServer).toHaveBeenCalledWith('agent_1', {
       server_label: 'example',
-      transport: { type: 'http', server_url: 'https://mcp.example.com/mcp', headers: { Authorization: 'Bearer {{vault.EXAMPLE_AUTHORIZATION}}' } },
+      transport: { type: 'http', server_url: 'https://mcp.example.com/mcp', headers: { Authorization: 'Bearer {{vault.EXAMPLE_TOKEN}}' } },
     })
     expect(onAdded).toHaveBeenCalled()
   })

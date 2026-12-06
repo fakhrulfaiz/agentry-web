@@ -98,7 +98,8 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
 
   const nameOf = (i: number) => names[i] ?? servers[i]?.name ?? ''
   const valueOf = (f: Field) => values[f.key] ?? f.secret.value
-  const vaultNameOf = (f: Field, i: number) => vaultNames[f.key] ?? upperSnake(`${nameOf(i)}_${f.secret.name}`)
+  const vaultNameOf = (f: Field, i: number) =>
+    vaultNames[f.key] ?? (f.secret.variable !== undefined && VAULT_NAME.test(f.secret.variable.toUpperCase()) ? f.secret.variable.toUpperCase() : upperSnake(`${nameOf(i)}_${f.secret.name}`))
   const picked = (f: Field) => (picks[f.key] ?? NONE) !== NONE
   const filled = (f: Field) => !needsVault(f.kind, f.secret) || picked(f) || valueOf(f).trim() !== ''
 
@@ -231,7 +232,7 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
                     return (
                       <VStack key={f.key} gap={2}>
                         <Selector
-                          label={`Source of ${f.secret.name}`}
+                          label={f.kind === 'header' ? `${f.secret.name} header` : `${f.secret.name} variable`}
                           size="sm"
                           options={options}
                           value={picks[f.key] ?? NONE}
@@ -239,7 +240,13 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
                         />
                         {!picked(f) && (
                           <>
-                            <TextInput label={`Value for ${f.secret.name}`} type="password" value={valueOf(f)} onChange={(v) => setValues((x) => ({ ...x, [f.key]: v }))} />
+                            <TextInput
+                              label={`Value for ${f.secret.variable ?? f.secret.name}`}
+                              {...(f.secret.gap && (f.secret.before || f.secret.after) ? { description: `Sent as: ${f.secret.before ?? ''}<your value>${f.secret.after ?? ''}` } : {})}
+                              type="password"
+                              value={valueOf(f)}
+                              onChange={(v) => setValues((x) => ({ ...x, [f.key]: v }))}
+                            />
                             <TextInput
                               label="Vault name"
                               size="sm"

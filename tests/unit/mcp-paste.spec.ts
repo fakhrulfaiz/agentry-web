@@ -15,7 +15,7 @@ describe('parseMcpPaste', () => {
   it('reads claude mcp add for http (headers, sse note) and stdio', () => {
     const [http] = servers('claude mcp add --transport http github https://api.example.com/mcp -H "Authorization: Bearer $GITHUB_TOKEN"')
     expect(http).toMatchObject({ name: 'github', transport: 'http' })
-    expect(http.headers).toEqual([{ name: 'Authorization', value: '', gap: true, before: 'Bearer ', after: '' }])
+    expect(http.headers).toEqual([{ name: 'Authorization', value: '', gap: true, before: 'Bearer ', after: '', variable: 'GITHUB_TOKEN' }])
     expect(servers('claude mcp add -t sse -s user foo https://x.example.com/sse')[0].note).toMatch(/SSE/)
     const [stdio] = servers('claude mcp add db -e API_KEY=fake-token-123 -- npx -y fake-db-mcp --flag')
     expect(stdio).toMatchObject({ name: 'db', transport: 'stdio', command: 'npx', args: ['-y', 'fake-db-mcp', '--flag'] })

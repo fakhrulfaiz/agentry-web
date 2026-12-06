@@ -13,6 +13,8 @@ export interface PastedSecret {
   /** Text around a gap that is kept (`Bearer $TOKEN` → before `Bearer `). */
   before?: string
   after?: string
+  /** The variable a gap named (`$GITHUB_TOKEN` → `GITHUB_TOKEN`), a good Vault name. */
+  variable?: string
 }
 
 export interface PastedServer {
@@ -115,7 +117,10 @@ export function toSecret(name: string, raw: string): PastedSecret {
   const value = raw.trim()
   if (value === '') return { name, value: '', gap: true, before: '', after: '' }
   const ref = /\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*|<[^<>\n]+>/.exec(value)
-  if (ref) return { name, value: '', gap: true, before: value.slice(0, ref.index), after: value.slice(ref.index + ref[0].length) }
+  if (ref) {
+    const variable = /^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$/.exec(ref[0])?.[1]
+    return { name, value: '', gap: true, before: value.slice(0, ref.index), after: value.slice(ref.index + ref[0].length), ...(variable ? { variable } : {}) }
+  }
   const prefix = /^(Bearer|Basic|Token)\s+/i.exec(value)
   const rest = prefix ? value.slice(prefix[0].length) : value
   if (PLACEHOLDER_REST.test(rest) || PLACEHOLDER_END.test(rest)) {

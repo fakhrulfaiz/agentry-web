@@ -58,7 +58,7 @@ export function BitwardenConnectDialog({ onClose, onConnected }: { onClose(): vo
       isOpen
       onClose={onClose}
       title="Connect Bitwarden"
-      note="Stored sealed on the server and never shown again."
+      note="Sealed; never shown again."
       action={{ label: 'Connect', isLoading: busy, isDisabled: !canSave }}
       isBusy={busy}
       onSubmit={(event) => { event.preventDefault(); void connect() }}
