@@ -747,23 +747,31 @@ export const api = {
   async deleteAgent(id: string): Promise<void> {
     await request('DELETE', `${AGENTRY}/agents/${seg(id)}`)
   },
-  /** Every tool group with its tools, token cost and server defaults. */
-  listToolGroups(): Promise<{ object: 'list'; data: ToolGroupInfo[] }> {
-    return request('GET', `${AGENTRY}/agents/tool_groups`)
+  /** Every tool group with its tools, token cost and server defaults (wire `id`/`label`/`summary` read as name/title/description). */
+  async listToolGroups(): Promise<{ object: 'list'; data: ToolGroupInfo[] }> {
+    const res = await request<{ object: 'list'; data: WireToolGroup[] }>('GET', `${AGENTRY}/agents/tool_groups`)
+    return { object: 'list', data: (res.data ?? []).map(toToolGroup) }
   },
   /** The tool list a new chat with this agent (or bot) would get, with token estimates. */
-  getAgentTools(id: string): Promise<AgentToolsReport> {
-    return request('GET', `${AGENTRY}/agents/${seg(id)}/tools`)
+  async getAgentTools(id: string): Promise<AgentToolsReport> {
+    const res = await request<WireAgentTools>('GET', `${AGENTRY}/agents/${seg(id)}/tools`)
+    return {
+      object: 'agent.tools',
+      groups: res.groups.map((g) => ({ name: g.id, mode: g.mode, source: g.source, tokens: g.tokens })),
+      tools: res.tools.map((t) => ({ name: t.name, group: t.group, tokens: t.tokens ?? 0 })),
+      total_tokens: res.tokens,
+    }
   },
   /** Shipped presets plus the caller's own. */
-  listPresets(): Promise<{ object: 'list'; data: AgentPreset[] }> {
-    return request('GET', `${AGENTRY}/agents/presets`)
+  async listPresets(): Promise<{ object: 'list'; data: AgentPreset[] }> {
+    const res = await request<{ object: 'list'; data: WirePreset[] }>('GET', `${AGENTRY}/agents/presets`)
+    return { object: 'list', data: (res.data ?? []).map(toPreset) }
   },
-  createPreset(params: PresetParams): Promise<AgentPreset> {
-    return request('POST', `${AGENTRY}/agents/presets`, params)
+  async createPreset(params: PresetParams): Promise<AgentPreset> {
+    return toPreset(await request<WirePreset>('POST', `${AGENTRY}/agents/presets`, params))
   },
-  updatePreset(id: string, params: Partial<PresetParams>): Promise<AgentPreset> {
-    return request('POST', `${AGENTRY}/agents/presets/${seg(id)}`, params)
+  async updatePreset(id: string, params: Partial<PresetParams>): Promise<AgentPreset> {
+    return toPreset(await request<WirePreset>('POST', `${AGENTRY}/agents/presets/${seg(id)}`, params))
   },
   async deletePreset(id: string): Promise<void> {
     await request('DELETE', `${AGENTRY}/agents/presets/${seg(id)}`)
@@ -1248,4 +1256,35 @@ export const api = {
       throw error
     }
   },
+}
+
+/** `GET /agents/tool_groups` entry as the API sends it. */
+interface WireToolGroup {
+  id: string
+  label: string
+  summary: string
+  tools: Array<{ name: string; tokens: number | null }>
+  tokens: number
+  defaults: ToolGroupInfo['defaults']
+}
+interface WireAgentTools {
+  groups: Array<{ id: string; mode: AgentToolsReport['groups'][number]['mode']; source: AgentToolsReport['groups'][number]['source']; tokens: number }>
+  tools: Array<{ name: string; group: string; tokens: number | null }>
+  tokens: number
+}
+interface WirePreset {
+  id: string
+  name: string
+  description?: string | null
+  built_in: boolean
+  tool_groups: AgentPreset['tool_groups'] | null
+  tool_tokens?: { agent: number; bot: number }
+}
+
+function toToolGroup(g: WireToolGroup): ToolGroupInfo {
+  return { name: g.id, title: g.label, description: g.summary, tools: g.tools.map((t) => ({ name: t.name, tokens: t.tokens ?? 0 })), tokens: g.tokens, defaults: g.defaults }
+}
+
+function toPreset(p: WirePreset): AgentPreset {
+  return { id: p.id, name: p.name, description: p.description ?? '', shipped: p.built_in, tool_groups: p.tool_groups ?? {}, estimated_tokens: p.tool_tokens?.agent ?? 0 }
 }

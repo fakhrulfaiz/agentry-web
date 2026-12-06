@@ -361,7 +361,7 @@ export interface ToolGroupInfo {
 /** `GET /v1/agents/{id}/tools`: what a new chat with the agent would carry. */
 export interface AgentToolsReport {
   object: 'agent.tools'
-  groups: Array<{ name: string; mode: ToolGroupMode; source: 'server' | 'preset' | 'agent'; tokens: number }>
+  groups: Array<{ name: string; mode: ToolGroupMode; source: 'server' | 'preset' | 'agent' | 'chat'; tokens: number }>
   tools: Array<{ name: string; group: string; tokens: number }>
   total_tokens: number
 }
