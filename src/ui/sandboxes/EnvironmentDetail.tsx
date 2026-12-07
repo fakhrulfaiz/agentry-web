@@ -301,7 +301,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
     ...(isDesktop ? [{ value: 'screen', label: 'Screen' }] : []),
     { value: 'files', label: 'Files' },
     ...(env?.provider === 'sandbox' ? [{ value: 'terminal', label: 'Terminal' }, { value: 'snapshots', label: 'Snapshots' }] : []),
-    ...(env?.provider === 'sandbox' && template ? [{ value: 'network', label: blockedCount > 0 ? `Network (${blockedCount} blocked)` : 'Network' }] : []),
+    ...(env?.provider === 'sandbox' ? [{ value: 'network', label: blockedCount > 0 ? `Network (${blockedCount} blocked)` : 'Network' }] : []),
     { value: 'chats', label: 'Chats' },
   ]
   const startChat = () => router.push(`/?environment=${encodeURIComponent(environmentId)}`)
@@ -418,14 +418,15 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
 
   // Without the place's levels (providers did not load) offer files only, which every place takes.
   const snapshotLevels = place ? (place.snapshot_levels ?? []) : (['workspace'] as const)
-  const networkPanel = template ? (
+  const networkPanel = (
     <NetworkPanel
       environmentId={environmentId}
-      template={template}
+      template={template ?? null}
       onTemplateChanged={() => void api.listSandboxTemplates().then((page) => setTemplates(page.data)).catch(() => undefined)}
       onSummary={setNetworkSummary}
+      onModeChanged={() => void load()}
     />
-  ) : null
+  )
   const snapshotsPanel = (
     <SnapshotsPanel
       environmentId={environmentId}

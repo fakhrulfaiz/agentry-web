@@ -617,6 +617,10 @@ export const api = {
   getEnvironmentNetworkLog(id: string): Promise<NetworkLogList> {
     return request('GET', `${AGENTRY}/agents/environments/${seg(id)}/network-log?group=host&limit=500`)
   },
+  /** Changes an environment's network mode / allowed sites. */
+  updateSandboxEnvironmentNetwork(id: string, input: { network?: 'open' | 'sites' | 'off'; allowed_sites?: string[] }): Promise<SandboxEnvironment> {
+    return request('PUT', `${AGENTRY}/agents/environments/${seg(id)}/network`, input)
+  },
   /** Every snapshot of the caller, newest first, including uploaded ones and those whose environment was deleted (`environment_id: null`). */
   listAllEnvironmentSnapshots(): Promise<SandboxPage<EnvironmentSnapshot>> {
     return request('GET', `${AGENTRY}/agents/environments/snapshots`)
