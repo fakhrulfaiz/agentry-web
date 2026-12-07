@@ -84,6 +84,25 @@ export function VncScreen({ url, isViewOnly, onStatus, onActivity, label }: {
     if (!isViewOnly) rfb.current.focus()
   }, [isViewOnly, connected])
 
+  // noVNC hides the local cursor when it shows a remote one; in view-only there is no local
+  // mouse movement to move the remote cursor, so the screen ends up with no cursor at all.
+  // Keep a normal cursor visible while only watching.
+  useEffect(() => {
+    const el = target.current
+    if (el === null) return
+    const apply = () => {
+      const value = isViewOnly ? 'default' : ''
+      const important = isViewOnly ? 'important' : ''
+      el.style.setProperty('cursor', value, important)
+      for (const node of el.querySelectorAll('canvas')) (node as HTMLElement).style.setProperty('cursor', value, important)
+    }
+    apply()
+    if (!isViewOnly) return
+    const obs = new MutationObserver(apply)
+    obs.observe(el, { subtree: true, attributes: true, attributeFilter: ['style'], childList: true })
+    return () => obs.disconnect()
+  }, [isViewOnly, connected])
+
   const onPaste = (e: ClipboardEvent) => {
     if (isViewOnly) return
     const text = e.clipboardData.getData('text')
