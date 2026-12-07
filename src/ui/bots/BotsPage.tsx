@@ -37,7 +37,7 @@ export function BotsPage() {
   const talk = (bot: Bot) => router.push(chatHref(bot.id))
   const shownError = addError ?? menuError ?? error
   return (
-    <BotDock>
+    <BotDock scrollContent>
     <Layout height="auto" padding={4} contentWidth={900}>
       {/* contentWidth replaces the Layout padding with centring padding (0 on a phone), so the column keeps its own margin. */}
       <VStack gap={5} paddingBlock={10} paddingInline={4}>

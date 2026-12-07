@@ -14,12 +14,14 @@ import { InboxBody } from './InboxPanel'
 import { ReplayPanel } from './ReplayPanel'
 import { botPanel, useBotPanelView, useOpenReplay } from './panel-store'
 
-export function BotDock({ bot, bots = [], model, onSaved, children }: {
+export function BotDock({ bot, bots = [], model, onSaved, scrollContent = false, children }: {
   /** The bot whose chat is open; without one only the inbox can show. */
   bot?: Bot | undefined
   bots?: Bot[]
   model?: string | undefined
   onSaved?(next: Bot | null): void
+  /** Let the page scroll here (off for the chat ledger, which scrolls itself). */
+  scrollContent?: boolean
   children: ReactNode
 }) {
   const view = useBotPanelView()
@@ -37,6 +39,7 @@ export function BotDock({ bot, bots = [], model, onSaved, children }: {
       width={showing === 'watch' ? 640 : showing === 'replay' ? 720 : undefined}
       isOpen={showing !== null}
       onOpenChange={(open) => { if (!open) botPanel.close() }}
+      scrollContent={scrollContent}
       panel={showing === 'replay' && replay !== null
         ? <ReplayPanel key={replay.replay.id} open={replay} />
         : showing === 'watch' && bot !== undefined

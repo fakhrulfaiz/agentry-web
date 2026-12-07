@@ -29,6 +29,8 @@ const styles = stylex.create({
   // The page owns the slot's height: content that scrolls itself (the ledger) shrinks
   // to it instead of growing past the shell and adding a second page scrollbar.
   content: { display: 'flex', flexDirection: 'column', minBlockSize: 0, minInlineSize: 0, maxInlineSize: '100%' },
+  // A normal page scrolls here (the ledger case above manages its own scroll instead).
+  scroll: { minBlockSize: 0, minInlineSize: 0, maxInlineSize: '100%' },
 })
 
 export function SidePanelLayout({
@@ -38,6 +40,7 @@ export function SidePanelLayout({
   isOpen,
   onOpenChange,
   panel,
+  scrollContent = false,
   children,
 }: {
   /** The panel's heading and accessible name. */
@@ -49,6 +52,8 @@ export function SidePanelLayout({
   isOpen: boolean
   onOpenChange(isOpen: boolean): void
   panel: ReactNode
+  /** Let the page scroll here. Off for a page that scrolls itself (the chat ledger). */
+  scrollContent?: boolean
   children: ReactNode
 }) {
   const narrow = useMediaQuery(NARROW_QUERY)
@@ -58,7 +63,7 @@ export function SidePanelLayout({
         xstyle={styles.frame}
         padding={0}
         content={
-          <LayoutContent isScrollable={false} padding={0} xstyle={styles.content}>
+          <LayoutContent isScrollable={scrollContent} padding={0} xstyle={scrollContent ? styles.scroll : styles.content}>
             {children}
           </LayoutContent>
         }

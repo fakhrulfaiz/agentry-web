@@ -26,5 +26,5 @@ function Scoped({ children }: { children: ReactNode }) {
 }
 
 export function BotPageFrame({ scoped = true, children }: { scoped?: boolean; children: ReactNode }) {
-  return <BotDock>{scoped ? <Scoped>{children}</Scoped> : children}</BotDock>
+  return <BotDock scrollContent>{scoped ? <Scoped>{children}</Scoped> : children}</BotDock>
 }
