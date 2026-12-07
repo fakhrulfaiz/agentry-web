@@ -1,7 +1,15 @@
 # Sandbox ops visibility (A2) + Docker sbx provider (B) — design
 
-Status: **approved direction, not implemented** (2026-12-06).  
+Status: **A2 implemented; B foundation landed, not end-to-end** (2026-12-08).
+
 Owner handoff: this doc + `docs/backlog.md` are the source of truth if work continues in a new session.
+
+## Implementation status (2026-12-08)
+
+- **A2 (done):** web Network tab polls the egress log while visible, sorts blocked first, filters blocked-only, shows the blocked count in detail, and keeps the template allow action. The sandbox-service admin console has the read-only per-sandbox network log. Web commits `9926570`, `111e710`, `ffe06fe`, `1a65e7c`; sandbox commit `877156c`.
+- **Runtime network policy (done):** the Network tab changes this sandbox's own mode (`open` / `sites` / `off`) and replaces its own `allowed_sites`; the API and sandbox service apply it to a running sandbox immediately. Environment reads now report the live `sandbox.network` / `sandbox.allowed_sites`, not the template. “Allow this site” is still a template change for every sandbox made from it. Web `f2f3659`, `29666e3`; sandbox `f4ac349`; API `7886856`, `761d457`.
+- **B (foundation only):** `docker-sbx` place kind, probe/login, lifecycle mapping and config landed in sandbox `2c8b3d6`. Not end-to-end: envd is not installed/started inside the microVM, `envdEndpoint()` still throws, and no local tunnel exists. `sites` parity and cloud mode are still unproven/unimplemented.
+- All commits are local on `develop`; nothing was pushed.
 
 ## Context
 

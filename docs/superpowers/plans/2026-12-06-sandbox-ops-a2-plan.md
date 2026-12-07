@@ -228,6 +228,12 @@ Run: `cd /home/mffaiz/code/agentry-sandbox && pnpm typecheck && pnpm test -- --r
 cd /home/mffaiz/code/agentry-web && git add docs/backlog.md CHANGELOG.md && git commit -m "docs: record sandbox A2 network ops progress"
 ```
 
+## Status
+
+- 2026-12-06: Tasks 1–6 committed: web `9926570` (blocked-count helper), `111e710` (poll/filter/refresh/Allow), `ffe06fe` (detail mode and blocked count), `1a65e7c` (handoff docs); sandbox `877156c` (admin network-log endpoint and console panel).
+- 2026-12-08: Follow-on runtime policy committed: web `f2f3659` and `29666e3`; sandbox `f4ac349`; API `7886856` and `761d457`. The Network tab now changes this sandbox's own mode and site list, and the detail reads the live policy from `sandbox.network` / `sandbox.allowed_sites`. Also landed around this work: bot-mode page scrolling (`ae9cb92`) and the view-only VNC cursor (`7805b84`).
+- A2 is complete. Checkboxes above are not maintained; use git and `CHANGELOG.md`.
+
 ## Follow-on (B, separate plan)
 
 `docker-sbx` place kind (local first), approach 1 (envd inside sbx microVM), PAT sealed secret for non-interactive login. See spec section “Design — B”. Write `docs/superpowers/plans/2026-12-06-sandbox-docker-sbx-plan.md` before implementing B.

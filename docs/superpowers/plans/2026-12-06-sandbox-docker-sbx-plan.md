@@ -56,3 +56,6 @@
 ## Status
 
 - 2026-12-06: plan written; implementation NOT started in this turn (handoff).
+- 2026-12-06: foundation landed in `~/code/agentry-sandbox` commit `2c8b3d6`: `docker-sbx` place kind and factory, probe/login with a sealed `docker_pat` (`--password-stdin`), create/start/stop/rm/ls mapping, admin/API config, `open`/`off` network modes, and tests. Task 1, Task 3 and most of Task 4 are done.
+- 2026-12-08: network policy changes now flow through the same place model: sandbox service `PUT /v1/sandboxes/{id}/network` (`f4ac349`) and API `PUT /agents/environments/{id}/network` (`7886856`), plus live policy reporting (`761d457`). This does not add `sites` support to `docker-sbx`; its capabilities still expose `open`/`off` only.
+- **Still open (Task 2 / Task 5):** install and start envd inside the sbx microVM, implement `envdEndpoint()` as a local bridge, confirm the real `docker sandbox create` mountless/detached flags and stable name, add port preview, then run the end-to-end live check. `sites` parity and cloud mode remain open questions from the spec. Commits are local on `develop`; nothing was pushed.
