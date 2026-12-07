@@ -422,6 +422,8 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
     <NetworkPanel
       environmentId={environmentId}
       template={template ?? null}
+      network={env?.sandbox?.network}
+      allowedSites={env?.sandbox?.allowed_sites}
       onTemplateChanged={() => void api.listSandboxTemplates().then((page) => setTemplates(page.data)).catch(() => undefined)}
       onSummary={setNetworkSummary}
       onModeChanged={() => void load()}
@@ -515,7 +517,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
                 </TabList>
                 <div role="tabpanel" id="environment-panel" aria-label={tabs.find((t) => t.value === tab)?.label}>
                   <Entrance key={tab}>
-                    {tab === 'terminal' && env?.provider === 'sandbox' ? terminalPanel : tab === 'snapshots' && env?.provider === 'sandbox' ? snapshotsPanel : tab === 'network' && template ? networkPanel : tab === 'chats' ? chatsPanel : tab === 'screen' && isDesktop ? screenPanel : filesPanel}
+                    {tab === 'terminal' && env?.provider === 'sandbox' ? terminalPanel : tab === 'snapshots' && env?.provider === 'sandbox' ? snapshotsPanel : tab === 'network' && env?.provider === 'sandbox' ? networkPanel : tab === 'chats' ? chatsPanel : tab === 'screen' && isDesktop ? screenPanel : filesPanel}
                   </Entrance>
                 </div>
               </VStack>

@@ -9,6 +9,7 @@ import type { NetworkLogHost, SandboxTemplate } from '@/api/types'
 const apiMock = vi.hoisted(() => ({
   getEnvironmentNetworkLog: vi.fn(),
   updateSandboxTemplate: vi.fn(),
+  updateSandboxEnvironmentNetwork: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/client')>()),
@@ -48,6 +49,7 @@ const host = (over: Partial<NetworkLogHost>): NetworkLogHost => ({
 beforeEach(() => {
   apiMock.getEnvironmentNetworkLog.mockReset()
   apiMock.updateSandboxTemplate.mockReset()
+  apiMock.updateSandboxEnvironmentNetwork.mockReset()
 })
 afterEach(cleanup)
 
@@ -85,6 +87,36 @@ describe('NetworkPanel', () => {
       allowed_sites: ['github.com', 'bad.com'],
     }))
     expect(onTemplateChanged).toHaveBeenCalled()
+  })
+
+  it('changes this sandbox network mode without touching the template', async () => {
+    const user = userEvent.setup()
+    apiMock.getEnvironmentNetworkLog.mockResolvedValue({ object: 'list', data: [] })
+    apiMock.updateSandboxEnvironmentNetwork.mockResolvedValue({})
+    const onModeChanged = vi.fn()
+    const onTemplateChanged = vi.fn()
+    render(<NetworkPanel environmentId="env_1" template={template()} network="sites" allowedSites={['github.com']} onTemplateChanged={onTemplateChanged} onModeChanged={onModeChanged} />)
+
+    await screen.findByText(/1 allowed host/)
+    await user.click(screen.getByRole('combobox', { name: /network access/i }))
+    await user.click(await screen.findByRole('option', { name: /no internet/i }))
+    await waitFor(() => expect(apiMock.updateSandboxEnvironmentNetwork).toHaveBeenCalledWith('env_1', { network: 'off', allowed_sites: ['github.com'] }))
+    expect(onModeChanged).toHaveBeenCalled()
+    expect(onTemplateChanged).not.toHaveBeenCalled()
+  })
+
+  it('edits the sandbox own allowed sites', async () => {
+    const user = userEvent.setup()
+    apiMock.getEnvironmentNetworkLog.mockResolvedValue({ object: 'list', data: [] })
+    apiMock.updateSandboxEnvironmentNetwork.mockResolvedValue({})
+    render(<NetworkPanel environmentId="env_1" template={template()} network="sites" allowedSites={['github.com']} onTemplateChanged={vi.fn()} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Edit sites' }))
+    const input = screen.getByRole('textbox', { name: /hosts/i })
+    await user.clear(input)
+    await user.type(input, 'example.com, *.test.com')
+    await user.click(screen.getByRole('button', { name: 'Save sites' }))
+    await waitFor(() => expect(apiMock.updateSandboxEnvironmentNetwork).toHaveBeenCalledWith('env_1', { network: 'sites', allowed_sites: ['example.com', '*.test.com'] }))
   })
 
   it('shows a plain note for open mode and does not fetch the log', () => {

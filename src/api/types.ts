@@ -1406,6 +1406,9 @@ export interface SandboxState {
   image?: string
   place?: string
   gpus?: number | 'all'
+  /** This sandbox's own network policy (it may differ from its template). */
+  network?: 'open' | 'sites' | 'off'
+  allowed_sites?: string[]
   started_at?: number | null
   last_used_at?: number | null
   /** Only while `state` is `provisioning`. */
