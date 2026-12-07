@@ -51,6 +51,7 @@ describe('isAllowed', () => {
     ['GET', '/agents/environments/env_1/ports'],
     ['GET', '/agents/environments/env_1/snapshots'],
     ['GET', '/agents/environments/env_1/network-log'],
+    ['PUT', '/agents/environments/env_1/network'],
     ['POST', '/agents/environments/env_1/snapshots'],
     ['POST', '/agents/environments/env_1/restore'],
     ['DELETE', '/agents/environments/snapshots/snap_0123456789abcdef0123456789abcdef'],

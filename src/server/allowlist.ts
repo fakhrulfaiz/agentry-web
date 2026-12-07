@@ -105,8 +105,9 @@ const RULES: readonly Rule[] = [
   // Snapshots of a sandbox: save, list, restore; a snapshot has its own id (`snap_…`) and outlives its environment.
   { methods: ['GET', 'POST'], segments: ['agents', 'environments', ENVIRONMENT, 'snapshots'] },
   { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'restore'] },
-  // What a sites-mode sandbox reached (read only).
+  // What a sites-mode sandbox reached (read only), and this sandbox's own network mode and site list.
   { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'network-log'] },
+  { methods: ['PUT'], segments: ['agents', 'environments', ENVIRONMENT, 'network'] },
   { methods: ['GET'], segments: ['agents', 'environments', 'snapshots'] },
   { methods: ['DELETE'], segments: ['agents', 'environments', 'snapshots', SNAPSHOT] },
   // A files-only snapshot's tar.gz: the download and the upload have their own routes (streamed, not buffered), which check these entries.

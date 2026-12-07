@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-08: Fix changing a sandbox's network access failing with `not_found`. The BFF allow-list had the read-only `GET …/network-log` but not `PUT /agents/environments/{id}/network`, so the proxy answered 404 before the API saw the request. The PUT is now allowed (test in `tests/unit/allowlist.spec.ts`).
 - 2026-12-08: Change an existing sandbox's network policy. The sandbox Network tab now has a Network access selector (Open / Only these sites / No internet) that applies to the running sandbox immediately, plus Edit sites to replace that sandbox's own allowed-host list; the selector reads the sandbox's real policy from its live state, not the template. "Allow this site" still adds the host to the template allowlist for every sandbox made from it. The BFF passes `PUT /agents/environments/{id}/network` to the Agentry API.
 - 2026-12-06: Fix the desktop Watch screen hiding the mouse cursor while only watching (view-only VNC). The local cursor now stays visible; control mode is unchanged.
 - 2026-12-06: Fix Sandboxes/Computers and other Bot-mode pages not scrolling (the side-panel frame now scrolls normal pages; the chat ledger still scrolls itself).
