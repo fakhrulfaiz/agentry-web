@@ -1,5 +1,4 @@
 Bots Office furniture models (desk, executive desk, chair, couch, seating, plants,
-pantry) and the human character model (man.glb: bots and the walk-mode player)
-are adapted from hermes-desktop (github.com/fathah), MIT-licensed;
-see HERMES-LICENSE.txt in this folder. Layout, collision, routing and rig
+pantry), the tree and the street lamp are adapted from hermes-desktop (github.com/fathah), MIT-licensed;
+see HERMES-LICENSE.txt in this folder. Layout, collision and routing
 code ported with attribution in src/ui/bots/office/.

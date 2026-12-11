@@ -12,9 +12,13 @@ import type { WorldPalette } from './layout'
 
 export const SceneEnvironment = memo(function SceneEnvironment({
   palette,
+  sun = [14, 36, 16],
+  fog = '#d6dde5',
   shadowHalfExtent = 24,
 }: {
   palette: WorldPalette
+  sun?: [number, number, number]
+  fog?: string
   shadowHalfExtent?: number
 }) {
   const lightRef = useRef<THREE.DirectionalLight>(null)
@@ -29,8 +33,8 @@ export const SceneEnvironment = memo(function SceneEnvironment({
   return (
     <>
       {/* Procedural day-sky gradient. Sun direction matches the key light. */}
-      <Sky distance={400} sunPosition={[14, 36, 16]} turbidity={4} rayleigh={0.5} />
-      <fog attach="fog" args={['#d6dde5', 70, 280]} />
+      <Sky distance={400} sunPosition={sun} turbidity={4} rayleigh={0.5} />
+      <fog attach="fog" args={[fog, 70, 280]} />
       {/* Soft image-based lighting baked once from in-scene Lightformers — no
           external HDRI fetch, so it stays within the app's strict CSP. */}
       <Environment frames={1} resolution={256} background={false}>
@@ -75,7 +79,7 @@ export const SceneEnvironment = memo(function SceneEnvironment({
       <directionalLight
         key={`key-light-office-${shadowHalfExtent}`}
         ref={lightRef}
-        position={[14, 36, 16]}
+        position={sun}
         intensity={palette.directional}
         color={palette.keyColor}
         castShadow

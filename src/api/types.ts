@@ -1790,7 +1790,7 @@ export interface NotificationSettingsPatch {
   destinations?: Array<{ binding_id: string; enabled: boolean }>
 }
 
-export type PublishDestination = 'netlify' | 'agentry'
+export type PublishDestination = 'netlify' | 'vercel' | 'agentry'
 
 /** One site an agent or bot published. Times are unix seconds. */
 export interface PublishedSite {

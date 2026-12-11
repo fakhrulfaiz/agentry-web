@@ -1,0 +1,32 @@
+/** Where `publish_site` can put a site, and the Vault secret each host needs. */
+import type { PublishDestination } from '@/api/types'
+
+export interface PublishHost {
+  id: PublishDestination
+  name: string
+  /** The Vault secret holding its token; null when the API server sets it up itself. */
+  secret: string | null
+  /** Where the person creates that token. */
+  tokenUrl: string | null
+}
+
+export const PUBLISH_HOSTS: readonly PublishHost[] = [
+  { id: 'netlify', name: 'Netlify', secret: 'NETLIFY_TOKEN', tokenUrl: 'https://app.netlify.com/user/applications#personal-access-tokens' },
+  { id: 'vercel', name: 'Vercel', secret: 'VERCEL_TOKEN', tokenUrl: 'https://vercel.com/account/tokens' },
+  { id: 'agentry', name: 'Agentry link', secret: null, tokenUrl: null },
+]
+
+export const hostName = (id: PublishDestination): string => PUBLISH_HOSTS.find((host) => host.id === id)!.name
+
+export const SITE_STARTERS: readonly { label: string; text: string }[] = [
+  { label: 'Landing page', text: 'A one-page landing page for ' },
+  { label: 'Portfolio', text: 'A portfolio showing my work: ' },
+  { label: 'Event page', text: 'An event page with the date, place and schedule for ' },
+  { label: 'Link list', text: 'A simple page of links to ' },
+  { label: 'Docs', text: 'A small documentation site explaining ' },
+  { label: 'Calculator', text: 'A calculator that works out ' },
+]
+
+/** The message that asks an agent to build and publish. */
+export const publishPrompt = (description: string, host: PublishDestination): string =>
+  `Build this as a website with an index.html, then publish it with publish_site (destination "${host}"): ${description.trim()}`

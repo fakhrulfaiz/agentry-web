@@ -247,9 +247,16 @@ export function BotRoom({ roomId }: { roomId: string }) {
           const wanted = bots.data.find((bot) => bot.id === botId)?.environment_id ?? ''
           const current = sessions.data.find((session) =>
             session.metadata?.schedule !== 'true' && (session.metadata?.bot_environment_id ?? '') === wanted)
-          selectSession(current?.id ?? null)
-          setModel(current?.agent?.model)
-          setEnvironmentId(sandboxEnvironmentId(current?.environment))
+          // A question or approval still waiting lives in its own session (the bot may have moved computers since):
+          // open that one so its card is in the chat, where you answer it.
+          const asked = approvalsIn(messages.data).at(-1)
+          const waiting = asked !== undefined && asked.sessionId !== current?.id
+            ? await api.getSession(asked.sessionId).then((one) => (one.required_actions.some((a) => a.type === 'approval' && a.id === asked.actionId) ? one : undefined), () => undefined)
+            : undefined
+          const shown = waiting ?? current
+          selectSession(shown?.id ?? null)
+          setModel(shown?.agent?.model)
+          setEnvironmentId(sandboxEnvironmentId(shown?.environment))
         } catch {
           // The transcript still works without a live stream.
           selectSession(null)

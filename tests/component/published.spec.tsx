@@ -7,12 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PublishedSite, PublishSiteResult } from '@/api/types'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/published', useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
-const apiMock = vi.hoisted(() => ({ listPublished: vi.fn(), listAgents: vi.fn(), listBots: vi.fn(), unpublish: vi.fn() }))
+const apiMock = vi.hoisted(() => ({ listPublished: vi.fn(), listAgents: vi.fn(), listBots: vi.fn(), unpublish: vi.fn(), listVaultSecrets: vi.fn(), saveVaultSecret: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/client')>()), api: apiMock }))
 vi.mock('@/chat/use-conversation', () => ({ goToLogin: vi.fn() }))
 
 const { PublishedPage } = await import('@/ui/published/PublishedPage')
 const { PublishCard } = await import('@/ui/chat/PublishCard')
+const { peekDraft } = await import('@/chat/draft')
 
 const site: PublishedSite = { id: 'site_1', name: 'loan-calculator', destination: 'netlify', url: 'https://loan-1234.netlify.app', files: 14, size_bytes: 380_000, created_at: 1_760_000_000, updated_at: 1_760_000_100, session_id: 's1', agent_id: 'agent_1', bot_id: null }
 
@@ -22,6 +23,8 @@ beforeEach(() => {
   apiMock.listAgents.mockResolvedValue({ data: [{ id: 'agent_1', name: 'Builder' }] })
   apiMock.listBots.mockResolvedValue({ data: [] })
   apiMock.unpublish.mockResolvedValue(undefined)
+  apiMock.listVaultSecrets.mockResolvedValue({ object: 'list', enabled: true, data: [] })
+  apiMock.saveVaultSecret.mockResolvedValue({})
 })
 afterEach(() => cleanup())
 
@@ -36,6 +39,22 @@ describe('Published page', () => {
     await user.click(buttons[buttons.length - 1]!)
     await waitFor(() => expect(apiMock.unpublish).toHaveBeenCalledWith('site_1'))
     await waitFor(() => expect(screen.queryByText('loan-calculator')).not.toBeInTheDocument())
+  })
+})
+
+describe('publishing a site', () => {
+  it('connects a host and drafts the request for it', async () => {
+    const user = userEvent.setup()
+    render(<PublishedPage />)
+    await user.click(await screen.findByRole('button', { name: 'Connect Vercel' }))
+    apiMock.listVaultSecrets.mockResolvedValue({ object: 'list', enabled: true, data: [{ name: 'VERCEL_TOKEN', last4: 'abcd' }] })
+    await user.type(screen.getByLabelText('Access token'), 'tok_123')
+    await user.click(screen.getByRole('button', { name: 'Save token' }))
+    expect(apiMock.saveVaultSecret).toHaveBeenCalledWith('VERCEL_TOKEN', { kind: 'value', value: 'tok_123', agents: 'all' })
+    expect(await screen.findByText('Connected · token ending abcd')).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: 'What should the site be?' }), 'A party page')
+    await user.click(screen.getByRole('button', { name: 'Build and publish' }))
+    expect(peekDraft()).toContain('destination "vercel"): A party page')
   })
 })
 

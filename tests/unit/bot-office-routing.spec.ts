@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildOfficeColliders, resolveStaticColliders } from '@/ui/bots/office/colliders'
 import { DIVIDER_X, DOOR_Y, REST_SEATS, buildWorkstations, toWorld } from '@/ui/bots/office/layout'
-import { officeRoute } from '@/ui/bots/office/routing'
-import { createBotSim, goalKeyFor, stepBotSim } from '@/ui/bots/office/sim'
+import { officeRoute, visitRoute } from '@/ui/bots/office/routing'
+import { createBotSim, goalKeyFor, sendOnErrand, stepBotSim } from '@/ui/bots/office/sim'
 
 describe('office routing', () => {
   it('routes desk → rest room through the partition doorway', () => {
@@ -25,6 +25,16 @@ describe('office routing', () => {
   })
 })
 
+describe('walking to a bot', () => {
+  it('uses the doors and ends beside it', () => {
+    const route = visitRoute({ x: 900, y: 1400 }, { x: 300, y: 1360 })
+    // In through the CEO's glass door, not through the glass.
+    expect(route.some((p) => p.x === 480 && p.y === 1530)).toBe(true)
+    expect(route.at(-1)).toEqual({ x: 390, y: 1360 })
+    expect(visitRoute({ x: 900, y: 1400 }, { x: 1300, y: 400 }).some((p) => p.y === DOOR_Y)).toBe(true)
+  })
+})
+
 describe('bot sim', () => {
   it('maps status to desk/rest goals (CEO always desk)', () => {
     expect(goalKeyFor('working', false)).toBe('desk')
@@ -44,6 +54,46 @@ describe('bot sim', () => {
     expect(state.anim).toBe('sit')
     expect(Math.hypot(state.x - deskSeat.x, state.y - deskSeat.y)).toBeLessThan(12)
     expect(state.path).toHaveLength(0)
+  })
+})
+
+describe('office life', () => {
+  const rest = REST_SEATS[0]!
+  const seat = { x: rest.x, y: rest.y, facing: rest.facing }
+  const run = (state: ReturnType<typeof createBotSim>, seconds: number, canStroll = false) => {
+    for (let i = 0; i < seconds * 60; i++) stepBotSim(state, seat, 'rest', 1 / 60, [], canStroll)
+  }
+
+  it('walks in from the entrance and sits down', () => {
+    const state = createBotSim('bot_1', seat, 'rest', 1)
+    expect(state.y).toBeGreaterThan(1600)
+    run(state, 20)
+    expect(state.anim).toBe('sit')
+    expect(Math.hypot(state.x - seat.x, state.y - seat.y)).toBeLessThan(12)
+  })
+
+  it('strolls away while resting and comes back', () => {
+    const state = createBotSim('bot_1', seat, 'rest')
+    state.nextStroll = 0
+    run(state, 1, true)
+    expect(state.stroll).not.toBeNull()
+    // Spots are at different distances: wait for the walk there and back, with no new stroll.
+    for (let i = 0; i < 60 && !(state.stroll === null && state.anim === 'sit'); i++) run(state, 1)
+    expect(state.stroll).toBeNull()
+    expect(state.anim).toBe('sit')
+    expect(Math.hypot(state.x - seat.x, state.y - seat.y)).toBeLessThan(12)
+  })
+})
+
+describe('errand', () => {
+  it('finishes even when the bot’s seat changes on the way, then goes to the new seat', () => {
+    const [first, second] = [REST_SEATS[0]!, REST_SEATS[1]!]
+    const state = createBotSim('bot_1', first, 'rest')
+    sendOnErrand(state, { x: 700, y: 1320, facing: Math.PI }, 1)
+    stepBotSim(state, second, 'rest', 1 / 60, [])
+    expect(state.stroll?.isErrand).toBe(true)
+    for (let i = 0; i < 60 * 90 && !(state.stroll === null && state.anim === 'sit'); i++) stepBotSim(state, second, 'rest', 1 / 60, [])
+    expect(Math.hypot(state.x - second.x, state.y - second.y)).toBeLessThan(12)
   })
 })
 

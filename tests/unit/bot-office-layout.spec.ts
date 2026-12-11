@@ -6,7 +6,6 @@ import {
   buildWorkstations,
   toWorld,
 } from '@/ui/bots/office/layout'
-import { botShapeFor } from '@/ui/bots/office/bot-shape'
 
 describe('bot office layout (Hermes canvas space)', () => {
   it('places employees on the 5-column grid and the CEO at the executive desk', () => {
@@ -40,13 +39,5 @@ describe('bot office layout (Hermes canvas space)', () => {
     expect(REST_SEATS).toHaveLength(6)
     expect(REST_FURNITURE.filter((f) => f.type === 'beanbag')).toHaveLength(6)
     expect(REST_SEATS.every((s) => s.x > 1180)).toBe(true)
-  })
-
-  it('maps a bot id to a stable shape/color', () => {
-    const a = botShapeFor('bot_1', 'Alpha')
-    const b = botShapeFor('bot_1', 'Alpha')
-    expect(a).toEqual(b)
-    expect(['box', 'capsule', 'sphere']).toContain(a.shape)
-    expect(a.color).toMatch(/^#/)
   })
 })

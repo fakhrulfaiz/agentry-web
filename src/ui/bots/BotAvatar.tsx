@@ -6,11 +6,12 @@
  * hops, sways, blinks and looks at the pointer. With reduced motion on it stays still.
  */
 import * as stylex from '@stylexjs/stylex'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { Bot, BotMascotBody, BotMascotFace } from '@/api/types'
 import { avatarOf } from '@/agents/avatar'
 import { HUES, type HueName } from '@/ui/brand/palette'
 import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
+import { BODIES, FACES } from './mascot-shapes'
 
 export const BOT_MASCOT_BODIES: readonly { id: BotMascotBody; name: string }[] = [
   { id: 'pointer', name: 'Pointer' },
@@ -40,51 +41,6 @@ export function botMascotOf(bot: Pick<Bot, 'id' | 'icon' | 'color' | 'mascot_bod
     color: avatarOf(bot).color,
   } as const
 }
-
-/** Each silhouette in a 40-unit box, and where its face sits (centre and scale). */
-const BODIES: Record<BotMascotBody, { shape: ReactNode; face: [number, number, number] }> = {
-  pointer: { shape: <path d="M5 4 36 15.5 23.5 21.5 16.5 36Z" />, face: [17, 16.5, 0.74] },
-  orb: { shape: <circle cx="20" cy="20.5" r="16.5" />, face: [20, 20.5, 1] },
-  tile: { shape: <rect x="4" y="4.5" width="32" height="32" rx="10" />, face: [20, 20.5, 1] },
-  capsule: { shape: <rect x="8.5" y="3" width="23" height="34.5" rx="11.5" />, face: [20, 18.5, 0.88] },
-  drop: { shape: <path d="M20 3C16 10 7.5 17 7.5 24.5a12.5 12.5 0 0 0 25 0C32.5 17 24 10 20 3Z" />, face: [20, 24.5, 0.88] },
-  prism: { shape: <path d="M12.5 4h15l8.5 10.5-3 16-13 6-13.5-6.5-2.5-15.5Z" />, face: [20, 19.5, 0.95] },
-  comet: { shape: <path d="M21.5 3c2 8.5 6 12.5 15.5 16-9 2-13 6-16.5 18-2-9.5-6-14-16-17C14 17.5 18 12.5 21.5 3Z" />, face: [20.5, 20.5, 0.72] },
-}
-
-type Eye = { kind: 'open'; x: number; y: number; rx: number; ry: number } | { kind: 'shut'; d: string }
-
-/** Faces in units around their own centre (about 16 wide): eyes, then mouth and any brow. */
-const FACES: Record<string, { eyes: Eye[]; marks: ReactNode }> = {
-  friendly: {
-    eyes: [{ kind: 'open', x: -4.3, y: -1.6, rx: 2.8, ry: 3.6 }, { kind: 'open', x: 4.3, y: -1.6, rx: 2.8, ry: 3.6 }],
-    marks: <path d="M-3 3.6q3 2.8 6 0" />,
-  },
-  calm: {
-    eyes: [{ kind: 'shut', d: 'M-6.6-1.2q2.3-2.6 4.6 0' }, { kind: 'shut', d: 'M2-1.2q2.3-2.6 4.6 0' }],
-    marks: <path d="M-2.2 4q2.2 1.8 4.4 0" />,
-  },
-  curious: {
-    eyes: [{ kind: 'open', x: -4.3, y: -1.2, rx: 2.6, ry: 3.2 }, { kind: 'open', x: 4.5, y: -2, rx: 3.2, ry: 4.1 }],
-    marks: <><path d="M1.8-7.2q2.7-1.7 5.4 0" /><path d="M-1.6 4.4q1.6-1.1 3.2 0" /></>,
-  },
-  wink: {
-    eyes: [{ kind: 'open', x: -4.3, y: -1.6, rx: 2.8, ry: 3.6 }, { kind: 'shut', d: 'M2-1.2q2.3 2 4.6 0' }],
-    marks: <path d="M-3.4 3.2q3.4 3.6 6.8 0" />,
-  },
-  thoughtful: {
-    eyes: [{ kind: 'open', x: -3.6, y: -2.4, rx: 2.5, ry: 3.1 }, { kind: 'open', x: 4.9, y: -2.4, rx: 2.5, ry: 3.1 }],
-    marks: <path d="M-0.6 4.4h3.4" />,
-  },
-  surprised: {
-    eyes: [{ kind: 'open', x: -4.4, y: -1.8, rx: 3.4, ry: 3.8 }, { kind: 'open', x: 4.4, y: -1.8, rx: 3.4, ry: 3.8 }],
-    marks: <ellipse cx="0" cy="4.6" rx="1.5" ry="1.9" fill="white" stroke="none" />,
-  },
-}
-// Older names stored on bots before the faces were renamed.
-FACES.focused = FACES.thoughtful!
-FACES.sleepy = FACES.calm!
-FACES.playful = FACES.wink!
 
 const hop = stylex.keyframes({
   '0%': { transform: 'translateY(0) rotate(0deg)' },
@@ -176,7 +132,8 @@ export function BotAvatar({
   }, [moves])
 
   const hue = HUES[color]
-  const { shape, face: [fx, fy, fs] } = BODIES[body] ?? BODIES.orb
+  const { d, face: [fx, fy, fs] } = BODIES[body] ?? BODIES.orb
+  const shape = <path d={d} />
   const { eyes, marks } = FACES[face] ?? FACES.friendly!
   const lively = moves && awake
   return (
@@ -201,7 +158,9 @@ export function BotAvatar({
                   ? <ellipse key={i} cx={eye.x} cy={eye.y} rx={eye.rx} ry={eye.ry} />
                   : <path key={i} d={eye.d} fill="none" stroke="white" strokeWidth="1.9" strokeLinecap="round" />)}
               </g>
-              <g fill="none" stroke="white" strokeWidth="1.7" strokeLinecap="round">{marks}</g>
+              <g fill="none" stroke="white" strokeWidth="1.7" strokeLinecap="round">
+                {marks.map((mark) => <path key={mark.d} d={mark.d} {...(mark.filled ? { fill: 'white', stroke: 'none' } : {})} />)}
+              </g>
             </g>
           </g>
         </g>

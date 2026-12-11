@@ -1,5 +1,6 @@
 /** Reading a `publish_site` tool result from a tool view. Pure; no UI. */
 import type { PublishDestination, PublishSiteResult } from '@/api/types'
+import { hostName } from '@/publish/hosts'
 import type { MessageView } from './reducer'
 
 type ToolView = Extract<MessageView, { kind: 'tool' }>
@@ -27,7 +28,7 @@ export function publishResultOf(view: ToolView): PublishSiteResult | null {
     id: typeof out.id === 'string' ? out.id : '',
     name: typeof out.name === 'string' && out.name !== '' ? out.name : 'Your site',
     url: out.url,
-    destination: out.destination === 'agentry' ? 'agentry' : 'netlify',
+    destination: out.destination === 'agentry' || out.destination === 'vercel' ? out.destination : 'netlify',
     files: typeof out.files === 'number' ? out.files : 0,
     size_bytes: typeof out.size_bytes === 'number' ? out.size_bytes : 0,
     skipped: Array.isArray(out.skipped) ? out.skipped.filter((item): item is string => typeof item === 'string') : [],
@@ -37,7 +38,7 @@ export function publishResultOf(view: ToolView): PublishSiteResult | null {
 
 /** Where a site lives, in words. */
 export function destinationLabel(destination: PublishDestination): string {
-  return destination === 'netlify' ? 'Netlify' : 'Agentry link'
+  return hostName(destination)
 }
 
 /** "14 files, 380 KB". */

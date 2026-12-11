@@ -1,0 +1,164 @@
+'use client'
+
+/**
+ * A bot's own Agentry mascot as a 3D office character: its silhouette puffed
+ * into a body, its face on the front, and two little feet. Same shapes and
+ * colour as the flat `BotAvatar`. The caller picks the motion via `animRef`.
+ */
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import * as THREE from 'three'
+import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js'
+import type { BotMascotBody, BotMascotFace } from '@/api/types'
+import { HUES, type HueName } from '@/ui/brand/palette'
+import { BODIES, FACES } from '../mascot-shapes'
+import type { RigAnim } from './sim'
+
+export interface MascotLook {
+  body: BotMascotBody
+  face: BotMascotFace
+  color: HueName
+}
+
+export interface AnimRequest {
+  clip: RigAnim
+}
+
+/** World units per unit of the mascot's 40-unit box (about 1 unit tall). */
+const UNIT = 0.028
+const DEPTH = 7
+const BEVEL = 4.5
+/** Gap under the body, where the feet are (world units). */
+const HOVER = 0.22
+
+/** The silhouette extruded into a rounded body standing on y = 0; `base` is its lowest point in box units. */
+function bodyGeometry(d: string) {
+  const path = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`).paths[0]!
+  const outline = SVGLoader.createShapes(path)[0]!.getPoints(24)
+  const base = Math.max(...outline.map((p) => p.y))
+  const shape = new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x - 20, base - p.y)))
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: DEPTH,
+    bevelThickness: BEVEL,
+    bevelSize: 2,
+    bevelSegments: 8,
+    curveSegments: 24,
+  })
+  geometry.translate(0, 0, -DEPTH / 2)
+  return { geometry, base }
+}
+
+/** White strokes on a clear canvas covering [-10, 10] face units. */
+function faceTexture(draw: (ctx: CanvasRenderingContext2D) => void) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  const ctx = canvas.getContext('2d')!
+  ctx.translate(128, 128)
+  ctx.scale(12.8, 12.8)
+  ctx.fillStyle = ctx.strokeStyle = '#ffffff'
+  ctx.lineCap = 'round'
+  draw(ctx)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+export function MascotRig({ look, animRef, isCalling = false }: {
+  look: MascotLook
+  animRef: RefObject<AnimRequest>
+  /** Hops to get your attention while it is not walking. */
+  isCalling?: boolean
+}) {
+  const bodyRef = useRef<THREE.Group>(null)
+  const eyesRef = useRef<THREE.Mesh>(null)
+  const feetRef = useRef<THREE.Group>(null)
+  // Each character moves on its own beat.
+  const offset = useRef(Math.random() * 10)
+
+  const { d, face: [fx, fy, fs] } = BODIES[look.body] ?? BODIES.orb
+  const body = useMemo(() => bodyGeometry(d), [d])
+  const face = useMemo(() => {
+    const { eyes, marks } = FACES[look.face] ?? FACES.friendly!
+    return {
+      eyes: faceTexture((ctx) => {
+        for (const eye of eyes) {
+          if (eye.kind === 'open') {
+            ctx.beginPath()
+            ctx.ellipse(eye.x, eye.y, eye.rx, eye.ry, 0, 0, Math.PI * 2)
+            ctx.fill()
+          } else {
+            ctx.lineWidth = 1.9
+            ctx.stroke(new Path2D(eye.d))
+          }
+        }
+      }),
+      marks: faceTexture((ctx) => {
+        ctx.lineWidth = 1.7
+        for (const mark of marks) {
+          if (mark.filled) ctx.fill(new Path2D(mark.d))
+          else ctx.stroke(new Path2D(mark.d))
+        }
+      }),
+    }
+  }, [look.face])
+
+  useEffect(() => () => body.geometry.dispose(), [body])
+  useEffect(() => () => {
+    face.eyes.dispose()
+    face.marks.dispose()
+  }, [face])
+
+  useFrame(({ clock }) => {
+    const g = bodyRef.current
+    const feet = feetRef.current
+    if (!g || !feet) return
+    const t = clock.elapsedTime + offset.current
+    const clip = animRef.current?.clip ?? 'idle'
+    const pace = clip === 'run' ? 14 : 9
+    const moving = clip === 'walk' || clip === 'run'
+    const stride = moving ? Math.sin(t * pace) : 0
+    const rest = isCalling ? Math.abs(Math.sin(t * 5)) * 0.22 : Math.sin(t * 2) * 0.015
+    g.position.y = HOVER + (moving ? Math.abs(stride) * 0.12 : rest)
+    g.rotation.z = stride * 0.08
+    feet.visible = clip !== 'sit'
+    feet.children.forEach((foot, i) => {
+      const swing = i === 0 ? stride : -stride
+      foot.position.z = swing * 0.14
+      foot.position.y = 0.09 + Math.max(0, swing) * 0.08
+    })
+    if (eyesRef.current) eyesRef.current.scale.y = t % 3.6 < 0.13 ? 0.15 : 1
+  })
+
+  const color = HUES[look.color]
+  const size = 20 * fs * 1.22
+  return (
+    <group>
+      <group ref={bodyRef}>
+        <group scale={UNIT}>
+          <mesh geometry={body.geometry} castShadow receiveShadow>
+            <meshStandardMaterial color={color} roughness={0.42} />
+          </mesh>
+          <group position={[fx - 20, body.base - fy, DEPTH / 2 + BEVEL + 0.15]}>
+            <mesh ref={eyesRef}>
+              <planeGeometry args={[size, size]} />
+              <meshBasicMaterial map={face.eyes} transparent depthWrite={false} toneMapped={false} />
+            </mesh>
+            <mesh>
+              <planeGeometry args={[size, size]} />
+              <meshBasicMaterial map={face.marks} transparent depthWrite={false} toneMapped={false} />
+            </mesh>
+          </group>
+        </group>
+      </group>
+      <group ref={feetRef}>
+        {[-0.18, 0.18].map((x) => (
+          <mesh key={x} position={[x, 0.09, 0]} scale={[1, 0.7, 1.35]} castShadow>
+            <sphereGeometry args={[0.12, 16, 12]} />
+            <meshStandardMaterial color={color} roughness={0.7} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  )
+}

@@ -21,6 +21,7 @@ import { promptText } from '@/connectors/catalog'
 import { scheduleSeedText } from '@/schedule/seed'
 import { useSkillCommands } from '@/skills/skills-store'
 import { setPendingFirst } from '@/chat/pending-first'
+import { clearDraft, peekDraft } from '@/chat/draft'
 import { goToLogin } from '@/chat/use-conversation'
 import { Wordmark } from '@/ui/brand/Wordmark'
 import { ErrorBanner, isUnavailable } from '@/ui/errors/ErrorBanner'
@@ -58,7 +59,8 @@ function NewChatInner() {
   const [wantedProject] = useState(() => params.get('project'))
   // `?agent=` (the sidebar's Ask Agentry) preselects that agent in the agent menu.
   const [wantedAgent] = useState(() => params.get('agent'))
-  const [initialValue] = useState(() => seedText(seed) ?? (schedule === '1' ? scheduleSeedText() : promptText(prompt)))
+  const [initialValue] = useState(() => seedText(seed) ?? (schedule === '1' ? scheduleSeedText() : peekDraft() ?? promptText(prompt)))
+  useEffect(clearDraft, [])
   useEffect(() => {
     // Clean the URL so presets don't linger; the outer wrapper ignores this cleanup navigation.
     if (seed !== null || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null) {

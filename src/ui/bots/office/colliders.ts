@@ -17,6 +17,9 @@ import {
   toWorld,
   type Workstation,
 } from './layout'
+import { MEETING_TABLE, SHOWN_STANDS, standPosition } from './decor-layout'
+import { STATIONS } from './station-spots'
+import { RACK_DEPTH, RACK_WIDTH, rackPosition, SHOWN_RACKS } from './racks'
 
 export type StaticCollider =
   | { kind: 'box'; minX: number; maxX: number; minZ: number; maxZ: number }
@@ -146,9 +149,21 @@ const CEO_FURNITURE: StaticCollider[] = [
  * the seat side so a person's own chair (just north of the desk) stays
  * reachable. The CEO's executive desk is skipped for the same reason.
  */
-export function buildOfficeColliders(workstations: Workstation[], hasCeo: boolean): StaticCollider[] {
+export function buildOfficeColliders(workstations: Workstation[], hasCeo: boolean, racks = 0, meetingTable = false, stands = 0): StaticCollider[] {
   const list = [...OFFICE_WALLS, ...OFFICE_FURNITURE]
   if (hasCeo) list.push(...CEO_FURNITURE)
+  for (let i = 0; i < Math.min(stands, SHOWN_STANDS); i++) {
+    const { x, y } = standPosition(i)
+    list.push(canvasCircle(x, y, 0.45))
+  }
+  // The bookshelf station is part of the wall.
+  for (const station of STATIONS) if (station.kind !== 'skills') list.push(canvasCircle(station.x, station.y, 0.4))
+  if (meetingTable) list.push(canvasCircle(MEETING_TABLE.x, MEETING_TABLE.y, MEETING_TABLE.radius))
+  for (let i = 0; i < Math.min(racks, SHOWN_RACKS); i++) {
+    const { x, y } = rackPosition(i)
+    const [wx, , wz] = toWorld(x, y)
+    list.push(box(wx - RACK_WIDTH / 2, wx + RACK_WIDTH / 2, wz - RACK_DEPTH / 2, wz + RACK_DEPTH / 2))
+  }
   for (const w of workstations) {
     if (w.isExecutive) continue
     list.push(canvasBox(w.deskX, w.deskY - 14, 100, 15))

@@ -11,24 +11,36 @@
  */
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Suspense, useMemo, useRef, type ComponentRef, type RefObject } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react'
 import * as THREE from 'three'
+import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
 import { buildOfficeColliders } from './colliders'
 import { BotAvatar, type OfficeBot } from './BotAvatar'
+import { CameraKeys } from './CameraKeys'
+import { Decor } from './Decor'
+import { hasMeetingTable, SHOWN_STANDS, standPosition } from './decor-layout'
+import { Outdoors } from './Outdoors'
+import { currentHour, daylightAt } from './daylight'
+import { Showroom, type OfficeSite } from './Showroom'
+import { Stations, type OfficeStation } from './Stations'
+import { DeskScreen } from './DeskScreen'
 import { FurniturePieces, Workstations } from './furniture'
 import {
-  DAY_PALETTE,
   EXECUTIVE_DECOR,
   REST_FURNITURE,
   REST_SEATS,
+  SCALE,
   WORLD_H,
   WORLD_W,
   buildWorkstations,
+  toWorld,
 } from './layout'
 import { CeoOfficeExtras, GlassWalls, InteriorWalls, Room } from './OfficeShell'
 import { Player, type FollowControls } from './Player'
 import { SceneEnvironment } from './SceneEnvironment'
-import { createBotSim, goalKeyFor, stepBotSim, type BotGoal, type BotSeat, type BotSimState } from './sim'
+import { rackPosition, SHOWN_RACKS } from './racks'
+import { ServerRoom, type OfficeRack } from './ServerRoom'
+import { createBotSim, goalKeyFor, MAX_STROLLERS, sendOnErrand, stepBotSim, type BotGoal, type BotSeat, type BotSimState } from './sim'
 
 // Hermes office-interior camera preset (LOCATIONS.office).
 const CAMERA_POSITION: [number, number, number] = [0, 20, 24]
@@ -45,7 +57,9 @@ function SimDriver({
   botsRef,
   simRef,
   seatsRef,
+  strolling,
 }: {
+  strolling: boolean
   botsRef: RefObject<OfficeBot[]>
   simRef: RefObject<Map<string, BotSimState> | null>
   seatsRef: RefObject<Map<string, SeatAssignment>>
@@ -54,31 +68,58 @@ function SimDriver({
     const sims = simRef.current
     const seats = seatsRef.current
     if (!sims || !seats) return
+    let strollers = 0
+    for (const sim of sims.values()) if (sim.stroll) strollers++
     for (const bot of botsRef.current) {
       const sim = sims.get(bot.id)
       const assignment = seats.get(bot.id)
       if (!sim || !assignment) continue
       const others: { x: number; y: number }[] = []
       for (const other of sims.values()) {
-        if (other.id !== sim.id) others.push({ x: other.x, y: other.y })
+        if (other.id !== sim.id && other.wait <= 0) others.push({ x: other.x, y: other.y })
       }
-      stepBotSim(sim, assignment.seat, assignment.goal, delta, others)
+      const canStroll = strolling && bot.status === 'available' && !bot.isCeo && strollers < MAX_STROLLERS
+      const wasStrolling = sim.stroll !== null
+      stepBotSim(sim, assignment.seat, assignment.goal, delta, others, canStroll)
+      if (!wasStrolling && sim.stroll) strollers++
     }
   })
   return null
 }
 
-export default function BotsOfficeScene({ bots, walkMode }: { bots: OfficeBot[]; walkMode: boolean }) {
+export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, errand, stations }: {
+  bots: OfficeBot[]
+  walkMode: boolean
+  racks: OfficeRack[]
+  /** Go to this bot (walk there, or point the camera at it); a new `seq` goes again. */
+  visit: { botId: string; seq: number } | null
+  sites: OfficeSite[]
+  stations: OfficeStation[]
+  /** A bot that just published: it walks to that site's stand. */
+  errand: { botId: string; siteId: string; seq: number } | null
+}) {
+  const reducedMotion = usePrefersReducedMotion()
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null)
   const ceoId = useMemo(() => bots.find((b) => b.isCeo)?.id ?? null, [bots])
   const workstations = useMemo(
     () => buildWorkstations(bots.map((b) => b.id), ceoId),
     [bots, ceoId],
   )
+  const meetingTable = hasMeetingTable(bots.length - (ceoId ? 1 : 0))
+  const counts = {
+    working: bots.filter((b) => b.status === 'working' || b.status === 'queued').length,
+    waiting: bots.filter((b) => b.status === 'needs you').length,
+    resting: bots.filter((b) => b.status === 'available' || b.status === 'paused').length,
+  }
   const colliders = useMemo(
-    () => buildOfficeColliders(workstations, ceoId != null),
-    [workstations, ceoId],
+    () => buildOfficeColliders(workstations, ceoId != null, racks.length, meetingTable, sites.length),
+    [workstations, ceoId, racks.length, meetingTable, sites.length],
   )
+  const places = [
+    ...racks.slice(0, SHOWN_RACKS).map((rack, i) => ({ ...rack, ...rackPosition(i) })),
+    ...sites.slice(0, SHOWN_STANDS).map((site, i) => ({ ...site, ...standPosition(i) })),
+    ...stations,
+  ]
   const byId = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots])
 
   // Desired seat per bot: desk seat while working (CEO always), else the next
@@ -108,20 +149,36 @@ export default function BotsOfficeScene({ bots, walkMode }: { bots: OfficeBot[];
   const seatsRef = useRef(seatByBotId)
   seatsRef.current = seatByBotId
 
-  // Sim states persist across status flips (bots walk to new seats); rebuilt
-  // only when the roster's id set changes, placing everyone at their seat.
+  // Sim states persist across status flips and roster changes (bots walk to
+  // new seats); newcomers come in through the entrance one after another.
   const simRef = useRef<Map<string, BotSimState> | null>(null)
   const simKeyRef = useRef('')
   const idsKey = bots.map((b) => b.id).join('|')
   if (simRef.current === null || simKeyRef.current !== idsKey) {
     const next = new Map<string, BotSimState>()
+    let entering = 0
     for (const bot of bots) {
       const assignment = seatByBotId.get(bot.id)
-      if (assignment) next.set(bot.id, createBotSim(bot.id, assignment.seat, assignment.goal))
+      if (!assignment) continue
+      const enterAfter = reducedMotion || bot.isCeo ? undefined : entering * 0.7
+      const known = simRef.current?.get(bot.id)
+      if (!known && enterAfter !== undefined) entering++
+      next.set(bot.id, known ?? createBotSim(bot.id, assignment.seat, assignment.goal, enterAfter))
     }
     simRef.current = next
     simKeyRef.current = idsKey
   }
+
+  const sitesRef = useRef(sites)
+  sitesRef.current = sites
+  useEffect(() => {
+    const sim = errand && simRef.current?.get(errand.botId)
+    const index = errand ? sitesRef.current.findIndex((site) => site.id === errand.siteId) : -1
+    if (!sim || index < 0 || index >= SHOWN_STANDS) return
+    const { x, y } = standPosition(index)
+    // In front of the stand, facing it.
+    sendOnErrand(sim, { x, y: y + 70, facing: Math.PI })
+  }, [errand])
 
   const clampTarget = (controls: { target: THREE.Vector3 }) => {
     const t = controls.target
@@ -130,6 +187,16 @@ export default function BotsOfficeScene({ bots, walkMode }: { bots: OfficeBot[];
     const z = THREE.MathUtils.clamp(t.z, -WORLD_H / 2, WORLD_H / 2)
     if (x !== t.x || y !== t.y || z !== t.z) t.set(x, y, z)
   }
+
+  // The light follows the clock; reread every 10 minutes.
+  const [hour, setHour] = useState(() => currentHour())
+  useEffect(() => {
+    const timer = setInterval(() => setHour(currentHour()), 600_000)
+    return () => clearInterval(timer)
+  }, [])
+  const light = useMemo(() => daylightAt(hour), [hour])
+  // Click the floor in walk mode to walk there.
+  const [goto, setGoto] = useState<{ x: number; y: number; seq: number } | null>(null)
 
   return (
     <Canvas
@@ -143,16 +210,41 @@ export default function BotsOfficeScene({ bots, walkMode }: { bots: OfficeBot[];
       }}
       style={{ width: '100%', height: '100%' }}
     >
-      <SceneEnvironment palette={DAY_PALETTE} shadowHalfExtent={24} />
-      <Room palette={DAY_PALETTE} />
-      <InteriorWalls palette={DAY_PALETTE} />
+      {/* Keyed by the light level: the reflections are baked once, so a new level rebuilds them. */}
+      <SceneEnvironment key={light.level} palette={light.palette} sun={light.sun} fog={light.fog} shadowHalfExtent={24} />
+      <Room palette={light.palette} />
+      <ServerRoom racks={racks} />
+      <Showroom sites={sites} />
+      <Stations stations={stations} />
+      <Suspense fallback={null}>
+        <Outdoors />
+        <Decor team={bots} counts={counts} meetingTable={meetingTable} />
+      </Suspense>
+      <InteriorWalls palette={light.palette} />
       {ceoId && (
         <>
           <GlassWalls />
           <CeoOfficeExtras />
         </>
       )}
-      <SimDriver botsRef={botsRef} simRef={simRef} seatsRef={seatsRef} />
+      <CameraKeys controlsRef={controlsRef} walkMode={walkMode} visit={visit} botsRef={simRef} />
+      {walkMode && (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.02, 0]}
+          onClick={(e) => {
+            // Only when the floor itself is what was clicked.
+            if (e.intersections[0]?.object !== e.object) return
+            const x = (e.point.x + WORLD_W / 2) / SCALE
+            const y = (e.point.z + WORLD_H / 2) / SCALE
+            setGoto((last) => ({ x: Math.min(1760, Math.max(40, x)), y: Math.min(1700, Math.max(140, y)), seq: (last?.seq ?? 0) + 1 }))
+          }}
+        >
+          <planeGeometry args={[WORLD_W, WORLD_H]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+      <SimDriver botsRef={botsRef} simRef={simRef} seatsRef={seatsRef} strolling={!reducedMotion} />
       <Suspense fallback={null}>
         <Workstations
           workstations={workstations}
@@ -163,11 +255,28 @@ export default function BotsOfficeScene({ bots, walkMode }: { bots: OfficeBot[];
         {bots.map((bot) => (
           <BotAvatar key={bot.id} bot={bot} simRef={simRef} />
         ))}
+        {workstations.map((station) => {
+          const bot = byId.get(station.agentId)
+          if (!bot?.screen) return null
+          const [x, , z] = toWorld(station.seatX, station.seatY)
+          return (
+            <DeskScreen
+              key={station.id}
+              screen={bot.screen}
+              position={[x + 1.65, 1.35, z]}
+              onOpen={() => bot.onWatch?.()}
+            />
+          )
+        })}
         {walkMode && (
           <Player
             controlsRef={controlsRef as unknown as RefObject<FollowControls | null>}
             colliders={colliders}
             botsRef={simRef}
+            people={bots}
+            places={places}
+            visit={visit}
+            goto={goto}
           />
         )}
       </Suspense>

@@ -21,7 +21,7 @@ import { announceBotRosterChanged } from './bot-roster-events'
 import { chatHref } from './room-navigation'
 import { approvalsIn, roomTitle, type RoomApproval } from './room-status'
 
-export type Need = RoomApproval & { roomId: string; roomName: string; botName: string; botId?: string; href: string }
+export type Need = RoomApproval & { roomId: string; roomName: string; botName: string; botId?: string; href: string; /** A question to answer in the chat, not an approval to approve or deny. */ isQuestion?: boolean }
 
 export interface NeedsSnapshot {
   rooms: Room[]
@@ -64,7 +64,7 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
           const line = messages.find((candidate) => candidate.session_id === approval.sessionId && candidate.author.kind === 'bot')
           const botId = line !== undefined && 'bot_id' in line.author ? line.author.bot_id : undefined
           const bot = bots.data.find((candidate) => candidate.id === botId)
-          return { ...approval, roomId: room.id, roomName: roomTitle(room, bots.data), botName: bot?.name ?? 'A bot', ...(bot === undefined ? {} : { botId: bot.id }), href: chatHref(room.member_bot_ids[0] ?? '', approval.sessionId, room.id) } as Need
+          return { ...approval, roomId: room.id, roomName: roomTitle(room, bots.data), botName: bot?.name ?? 'A bot', ...(live.kind === 'user_question' ? { isQuestion: true } : {}), ...(bot === undefined ? {} : { botId: bot.id }), href: chatHref(room.member_bot_ids[0] ?? '', approval.sessionId, room.id) } as Need
         }),
       )
       for (const need of found) if (need !== null) roomNeeds.push(need)
@@ -132,12 +132,15 @@ export function NeedsYouPanel({ hideWhenEmpty = false, only }: { hideWhenEmpty?:
               as="li"
               label={<Link href={need.href}>{need.roomName}</Link>}
               description={`${need.botName}: ${need.prompt}`}
-              endContent={
-                <VStack gap={1}>
-                  <Button label="Approve" size="sm" variant="primary" onClick={() => void answer(need, 'approve')} />
-                  <Button label="Deny" size="sm" variant="secondary" onClick={() => void answer(need, 'deny')} />
-                </VStack>
-              }
+              endContent={need.isQuestion
+                // A question has options or free text, which the chat's card takes; Approve would be refused.
+                ? <Button label="Answer" size="sm" variant="primary" href={need.href} />
+                : (
+                  <VStack gap={1}>
+                    <Button label="Approve" size="sm" variant="primary" onClick={() => void answer(need, 'approve')} />
+                    <Button label="Deny" size="sm" variant="secondary" onClick={() => void answer(need, 'deny')} />
+                  </VStack>
+                )}
             />
           ))}
         </List>
