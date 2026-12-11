@@ -38,6 +38,7 @@ export function BotsOfficePage() {
     id: row.bot.id,
     name: row.bot.name,
     status: row.status,
+    isCeo: Boolean(row.bot.crowned),
     onSelect: () => router.push(chatHref(row.bot.id)),
   }))
 
@@ -55,13 +56,14 @@ export function BotsOfficePage() {
           </HStack>
           {roster.error && <Banner status="error" title={roster.error} />}
           {!roster.loaded ? <Spinner size="sm" label="Loading your bots…" /> : (
-            <div style={{ width: '100%', height: 'min(70vh, 720px)', minHeight: 420, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--color-border-secondary, #dfe3ea)' }}>
-              {bots.length === 0 ? (
-                <VStack gap={2} padding={6} hAlign="center">
-                  <Text color="secondary">No bots yet.</Text>
-                </VStack>
-              ) : <BotsOfficeScene bots={bots} />}
-            </div>
+            <>
+              <div style={{ width: '100%', height: 'min(74vh, 760px)', minHeight: 440, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--color-border-secondary, #dfe3ea)' }}>
+                <BotsOfficeScene bots={bots} />
+              </div>
+              {bots.length === 0 && (
+                <Text color="secondary">No bots yet — create one from the Bots page and it will appear in the office.</Text>
+              )}
+            </>
           )}
         </VStack>
       </Layout>

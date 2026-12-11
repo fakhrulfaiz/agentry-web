@@ -1,105 +1,142 @@
 'use client'
 
+/**
+ * The Bots Office interior, ported from Hermes desktop's office location
+ * (MIT, github.com/fathah/hermes-desktop, office3d/Office3D.tsx): same room
+ * shell, furniture, glass CEO office, rest room and lighting rig. Bots are
+ * our own shapes (no person models): working bots sit at their desks like
+ * Hermes agents, idle/paused bots rest on beanbags, and the crowned Agentry
+ * bot always sits at the CEO desk. Clicking a bot or its desk opens its chat.
+ */
 import { OrbitControls } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
-import { ROOM, DIVIDER_X, DOOR_Z_MIN, DOOR_Z_MAX, CEO_OFFICE, officeDesks } from './layout'
+import { Suspense, useMemo } from 'react'
+import * as THREE from 'three'
+import {
+  DAY_PALETTE,
+  EXECUTIVE_DECOR,
+  REST_FURNITURE,
+  REST_SEATS,
+  WORLD_H,
+  WORLD_W,
+  buildWorkstations,
+  toWorld,
+} from './layout'
 import { BotMarker, type OfficeBot } from './BotMarker'
+import { FurniturePieces, Workstations } from './furniture'
+import { CeoOfficeExtras, GlassWalls, InteriorWalls, Room } from './OfficeShell'
+import { SceneEnvironment } from './SceneEnvironment'
 
-function RoomShell() {
-  const w = ROOM.maxX - ROOM.minX
-  const d = ROOM.maxZ - ROOM.minZ
-  const cx = (ROOM.minX + ROOM.maxX) / 2
-  const cz = (ROOM.minZ + ROOM.maxZ) / 2
-  return (
-    <group>
-      {/* floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0, cz]} receiveShadow>
-        <planeGeometry args={[w, d]} />
-        <meshStandardMaterial color="#f3f4f7" />
-      </mesh>
-      {/* back wall */}
-      <mesh position={[cx, 1.2, ROOM.minZ]}>
-        <boxGeometry args={[w, 2.4, 0.2]} />
-        <meshStandardMaterial color="#e7e9ee" />
-      </mesh>
-      {/* left wall */}
-      <mesh position={[ROOM.minX, 1.2, cz]}>
-        <boxGeometry args={[0.2, 2.4, d]} />
-        <meshStandardMaterial color="#eceef3" />
-      </mesh>
-      {/* right wall */}
-      <mesh position={[ROOM.maxX, 1.2, cz]}>
-        <boxGeometry args={[0.2, 2.4, d]} />
-        <meshStandardMaterial color="#eceef3" />
-      </mesh>
-      {/* divider with door gap */}
-      <mesh position={[DIVIDER_X, 1.2, (ROOM.minZ + DOOR_Z_MIN) / 2]}>
-        <boxGeometry args={[0.15, 2.4, DOOR_Z_MIN - ROOM.minZ]} />
-        <meshStandardMaterial color="#dde1e8" />
-      </mesh>
-      <mesh position={[DIVIDER_X, 1.2, (DOOR_Z_MAX + ROOM.maxZ) / 2]}>
-        <boxGeometry args={[0.15, 2.4, ROOM.maxZ - DOOR_Z_MAX]} />
-        <meshStandardMaterial color="#dde1e8" />
-      </mesh>
-      {/* CEO corner outline */}
-      <mesh position={[(CEO_OFFICE.minX + CEO_OFFICE.maxX) / 2, 0.03, CEO_OFFICE.minZ]}>
-        <boxGeometry args={[CEO_OFFICE.maxX - CEO_OFFICE.minX, 0.06, 0.08]} />
-        <meshStandardMaterial color="#b9c7e6" />
-      </mesh>
-      <mesh position={[CEO_OFFICE.maxX, 0.03, (CEO_OFFICE.minZ + CEO_OFFICE.maxZ) / 2]}>
-        <boxGeometry args={[0.08, 0.06, CEO_OFFICE.maxZ - CEO_OFFICE.minZ]} />
-        <meshStandardMaterial color="#b9c7e6" />
-      </mesh>
-    </group>
-  )
-}
+// Hermes office-interior camera preset (LOCATIONS.office).
+const CAMERA_POSITION: [number, number, number] = [0, 20, 24]
+const CAMERA_TARGET: [number, number, number] = [0, 0, 0]
 
-function Desks({ count }: { count: number }) {
-  const desks = officeDesks(count)
-  return (
-    <group>
-      {desks.map((desk) => (
-        <group key={desk.id} position={[desk.x, 0, desk.z]}>
-          <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
-            <boxGeometry args={[1.2, 0.08, 0.7]} />
-            <meshStandardMaterial color="#d8cfc4" />
-          </mesh>
-          <mesh position={[0.5, 0.17, 0.25]}>
-            <boxGeometry args={[0.08, 0.34, 0.08]} />
-            <meshStandardMaterial color="#c7beb2" />
-          </mesh>
-          <mesh position={[-0.5, 0.17, 0.25]}>
-            <boxGeometry args={[0.08, 0.34, 0.08]} />
-            <meshStandardMaterial color="#c7beb2" />
-          </mesh>
-          <mesh position={[0.5, 0.17, -0.25]}>
-            <boxGeometry args={[0.08, 0.34, 0.08]} />
-            <meshStandardMaterial color="#c7beb2" />
-          </mesh>
-          <mesh position={[-0.5, 0.17, -0.25]}>
-            <boxGeometry args={[0.08, 0.34, 0.08]} />
-            <meshStandardMaterial color="#c7beb2" />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  )
+/** Hermes rule: working agents sit at their desk; idle agents rest on beanbags (round-robin). */
+function botPlacement(
+  bot: OfficeBot,
+  station: ReturnType<typeof buildWorkstations>[number] | undefined,
+  restIndex: number,
+): { position: [number, number, number]; facing: number } {
+  if (bot.isCeo && station) {
+    const [x, , z] = toWorld(station.seatX, station.seatY)
+    return { position: [x, 0.92, z], facing: station.seatFacing }
+  }
+  if ((bot.status === 'working' || bot.status === 'needs you' || bot.status === 'queued') && station) {
+    const [x, , z] = toWorld(station.seatX, station.seatY)
+    return { position: [x, 0.92, z], facing: station.seatFacing }
+  }
+  const seat = REST_SEATS[restIndex % REST_SEATS.length] ?? REST_SEATS[0]!
+  const [x, , z] = toWorld(seat.x, seat.y)
+  return { position: [x, 0.72, z], facing: seat.facing }
 }
 
 export default function BotsOfficeScene({ bots }: { bots: OfficeBot[] }) {
-  const desks = officeDesks(Math.max(bots.length, 1))
+  const ceoId = useMemo(() => bots.find((b) => b.isCeo)?.id ?? null, [bots])
+  const workstations = useMemo(
+    () => buildWorkstations(bots.map((b) => b.id), ceoId),
+    [bots, ceoId],
+  )
+  const stationByBotId = useMemo(
+    () => new Map(workstations.map((w) => [w.agentId, w])),
+    [workstations],
+  )
+  const byId = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots])
+
+  // Idle/paused bots take beanbag seats round-robin, in roster order.
+  const restIndexByBotId = useMemo(() => {
+    const map = new Map<string, number>()
+    let next = 0
+    for (const bot of bots) {
+      if (bot.isCeo) continue
+      if (bot.status === 'available' || bot.status === 'paused') map.set(bot.id, next++)
+    }
+    return map
+  }, [bots])
+
+  const clampTarget = (controls: { target: THREE.Vector3 }) => {
+    const t = controls.target
+    const x = THREE.MathUtils.clamp(t.x, -WORLD_W / 2, WORLD_W / 2)
+    const y = THREE.MathUtils.clamp(t.y, 0, 6)
+    const z = THREE.MathUtils.clamp(t.z, -WORLD_H / 2, WORLD_H / 2)
+    if (x !== t.x || y !== t.y || z !== t.z) t.set(x, y, z)
+  }
+
   return (
-    <Canvas shadows camera={{ position: [0, 11, 11], fov: 45 }} style={{ width: '100%', height: '100%' }}>
-      <color attach="background" args={['#eef2f8']} />
-      <ambientLight intensity={0.9} />
-      <directionalLight position={[6, 10, 6]} intensity={1.1} castShadow />
-      <RoomShell />
-      <Desks count={Math.max(bots.length, 1)} />
-      {bots.map((bot, index) => {
-        const desk = desks[index] ?? desks[desks.length - 1]!
-        return <BotMarker key={bot.id} bot={bot} position={[desk.x, 0.75, desk.z - 0.55]} facing={desk.facing} />
+    <Canvas
+      shadows="percentage"
+      dpr={[1, 2]}
+      camera={{ position: CAMERA_POSITION, fov: 50, near: 1, far: 1000 }}
+      gl={{
+        antialias: true,
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.05,
+      }}
+      style={{ width: '100%', height: '100%' }}
+    >
+      <SceneEnvironment palette={DAY_PALETTE} shadowHalfExtent={24} />
+      <Room palette={DAY_PALETTE} />
+      <InteriorWalls palette={DAY_PALETTE} />
+      {ceoId && (
+        <>
+          <GlassWalls />
+          <CeoOfficeExtras />
+        </>
+      )}
+      <Suspense fallback={null}>
+        <Workstations
+          workstations={workstations}
+          onDeskActivate={(agentId) => byId.get(agentId)?.onSelect()}
+        />
+        <FurniturePieces pieces={REST_FURNITURE} />
+        {ceoId && <FurniturePieces pieces={EXECUTIVE_DECOR} />}
+      </Suspense>
+      {bots.map((bot) => {
+        const placement = botPlacement(
+          bot,
+          stationByBotId.get(bot.id),
+          restIndexByBotId.get(bot.id) ?? 0,
+        )
+        return (
+          <BotMarker key={bot.id} bot={bot} position={placement.position} facing={placement.facing} />
+        )
       })}
-      <OrbitControls enablePan={false} minDistance={8} maxDistance={24} maxPolarAngle={Math.PI / 2.2} target={[0, 0, 0]} />
+      <OrbitControls
+        makeDefault
+        enableDamping
+        dampingFactor={0.08}
+        rotateSpeed={0.75}
+        panSpeed={0.9}
+        zoomSpeed={0.65}
+        screenSpacePanning={false}
+        zoomToCursor
+        minDistance={4}
+        maxDistance={46}
+        maxPolarAngle={Math.PI / 2.15}
+        target={CAMERA_TARGET}
+        onChange={(e) => {
+          if (e) clampTarget(e.target as unknown as { target: THREE.Vector3 })
+        }}
+      />
     </Canvas>
   )
 }

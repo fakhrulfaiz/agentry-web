@@ -24,10 +24,9 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, ChartBarIcon, EllipsisHorizontalCircleIcon, GlobeAltIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, EllipsisHorizontalCircleIcon, GlobeAltIcon, BookOpenIcon, BuildingOffice2Icon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
-import { settingsHref } from '@/ui/settings/settings-index'
 import type React from 'react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
@@ -571,31 +570,29 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   )
 
   // Pages you open now and then: under More, which opens in place (and starts open on one of its pages).
-  const inMore = ['/artifacts', '/plugins', '/sandboxes', '/published'].some((path) => pathname.startsWith(path))
-  const usageLink = (
-    <SideNavItem label="Usage" size="sm" icon={ChartBarIcon} href={settingsHref(pathname ?? '/', '', 'usage')} onClick={(e) => { e.preventDefault(); router.replace(settingsHref(pathname ?? '/', window.location.search.slice(1), 'usage'), { scroll: false }) }} />
-  )
+  const inMore = ['/artifacts', '/plugins', '/sandboxes', '/published', '/memory'].some((path) => pathname.startsWith(path))
   const moreGroup = (
     <SideNavItem label="More" size="sm" icon={EllipsisHorizontalCircleIcon} collapsible={{ defaultIsCollapsed: !inMore }}>
       <SideNavItem label="Artifacts" size="sm" icon={RectangleStackIcon} href="/artifacts" isSelected={pathname.startsWith('/artifacts')} />
       <SideNavItem label="Plugins" size="sm" icon={PuzzlePieceIcon} href="/plugins" isSelected={pathname.startsWith('/plugins')} />
       <SideNavItem label="Sandboxes" size="sm" icon={ServerStackIcon} href="/sandboxes" isSelected={pathname.startsWith('/sandboxes')} />
       <SideNavItem label="Published" size="sm" icon={GlobeAltIcon} href="/published" isSelected={pathname.startsWith('/published')} />
-      {usageLink}
+      <SideNavItem label="Memory" size="sm" icon={BookOpenIcon} href="/memory" isSelected={pathname.startsWith('/memory')} />
     </SideNavItem>
   )
 
   // Bot mode keeps the sidebar for the bots: Published shows (like OpenMausBot), the rest folds under More.
-  const inBotMore = ['/bots/scheduled', '/bots/files', '/bots/apps', '/bots/computers'].some((path) => pathname.startsWith(path))
+  const inBotMore = ['/bots/scheduled', '/bots/files', '/bots/apps', '/bots/computers', '/memory'].some((path) => pathname.startsWith(path))
   const botTools = (
     <VStack gap={0.5}>
+      <SideNavItem label="Office" size="sm" icon={BuildingOffice2Icon} href="/bots/office" isSelected={pathname.startsWith('/bots/office')} />
       <SideNavItem label="Published" size="sm" icon={GlobeAltIcon} href="/bots/published" isSelected={pathname.startsWith('/bots/published')} />
       <SideNavItem label="More" size="sm" icon={EllipsisHorizontalCircleIcon} collapsible={{ defaultIsCollapsed: !inBotMore }}>
         <SideNavItem label="Routines" size="sm" icon={ClockIcon} href="/bots/scheduled" isSelected={pathname.startsWith('/bots/scheduled')} />
         <SideNavItem label="Files" size="sm" icon={RectangleStackIcon} href="/bots/files" isSelected={pathname.startsWith('/bots/files')} />
         <SideNavItem label="Apps" size="sm" icon={PuzzlePieceIcon} href="/bots/apps" isSelected={pathname.startsWith('/bots/apps')} />
         <SideNavItem label="Computers" size="sm" icon={ServerStackIcon} href="/bots/computers" isSelected={pathname.startsWith('/bots/computers')} />
-        {usageLink}
+        <SideNavItem label="Memory" size="sm" icon={BookOpenIcon} href="/memory" isSelected={pathname.startsWith('/memory')} />
       </SideNavItem>
     </VStack>
   )

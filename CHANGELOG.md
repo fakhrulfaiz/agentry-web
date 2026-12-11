@@ -6,7 +6,8 @@ All notable changes to Agentry Web are recorded here.
 
 - 2026-12-11: Memory page (More → Memory) to review and manage what each agent or bot remembers (notes, learned skills, pending review) in one place.
 - 2026-12-11: Skills and MCP server discovery from configurable registry index sources (empty by default; add a registry URL in Plugins → Skills → Discover).
-- 2026-12-11: Bots Office MVP (`/bots/office`) — simple 3D office (Hermes-inspired layout, no person/GLB assets) showing bots as shapes with status; click a bot to open chat.
+- 2026-12-11: Bots Office (`/bots/office`, sidebar Office in Bot mode) — faithful port of the Hermes desktop office interior (MIT, furniture models in `public/office/`): same room, desk grid, glass CEO office and rest room, with bots as shapes (working at desks, idle on beanbags, crowned Agentry at the CEO desk); click a bot or its desk to open chat.
+- 2026-12-11: Sidebar no longer lists Usage (still under Settings).
 
 ## 0.5.0 - 2026-12-11
 
