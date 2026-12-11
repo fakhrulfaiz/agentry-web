@@ -12,6 +12,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
+import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgent, OAIProject, SandboxEnvironment, SandboxProvider, SandboxTemplate } from '@/api/types'
 import { seedText } from '@/artifacts/seed'
 import { descriptionOf } from '@/agents/form'
@@ -113,6 +114,7 @@ function NewChatInner() {
   }, [])
   useEffect(() => {
     void loadModels()
+    return onModelsChanged(() => void loadModels())
   }, [loadModels])
   useEffect(() => {
     // The saved agent's model wins over the cookie default, but only when the model list offers it.

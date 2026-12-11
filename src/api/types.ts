@@ -1855,3 +1855,29 @@ export interface ReplayStep {
 export interface ReplayStepList {
   data: ReplayStep[]
 }
+
+/** A model provider the server can call (Settings → Models). */
+export interface ModelProvider {
+  id: string
+  name: string
+  custom: boolean
+  has_key: boolean
+  base_url: string | null
+  api: string | null
+  models: string[]
+  error: string | null
+}
+
+export interface ModelProviderList {
+  data: ModelProvider[]
+  /** Catalog providers that can be added. */
+  available: Array<{ id: string; name: string }>
+  protocols: string[]
+  can_configure: boolean
+}
+
+export interface ModelProviderInput {
+  api_key?: string
+  base_url?: string
+  api?: string
+}

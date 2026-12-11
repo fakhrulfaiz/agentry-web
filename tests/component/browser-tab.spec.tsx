@@ -47,12 +47,12 @@ describe('Browser tab', () => {
     render(<Panel browser={EMPTY_BROWSER} />)
     act(() => controls!.showStart())
     await userEvent.click(await screen.findByRole('button', { name: /Browser/ }))
-    expect(await screen.findByText('No browsing yet')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No browsing yet' })).toBeInTheDocument()
   })
 
   it('opens by itself on a new browser call and shows the page, screenshot and history', async () => {
     const { rerender } = render(<Panel browser={EMPTY_BROWSER} />)
-    expect(screen.queryByText('No browsing yet')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No browsing yet' })).not.toBeInTheDocument()
     rerender(<Panel browser={browsing} />)
     const tab = await screen.findByTestId('browser-tab')
     expect(tab).toBeInTheDocument()
@@ -120,7 +120,7 @@ describe('Browser tab live view', () => {
 
   it('shows live frames even before any browser call is in the history', () => {
     openBrowserTab(EMPTY_BROWSER)
-    expect(screen.getByText('No browsing yet')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'No browsing yet' })).toBeInTheDocument()
     lastSource().emit('frame', { data: 'AAA', url: 'about:blank', title: '' })
     expect(screen.getByRole('img', { name: /live view/i })).toBeInTheDocument()
   })
@@ -134,13 +134,13 @@ describe('Browser tab live view', () => {
     lastSource().emit('idle', { reason })
     expect(screen.getByText(title)).toBeInTheDocument()
     expect(screen.getByText(description)).toBeInTheDocument()
-    expect(screen.queryByText('No browsing yet')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No browsing yet' })).not.toBeInTheDocument()
   })
 
   it('keeps saying "No browsing yet" while the browser has not started', () => {
     openBrowserTab(EMPTY_BROWSER)
     lastSource().emit('idle', { reason: 'not_started' })
-    expect(screen.getByText('No browsing yet')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'No browsing yet' })).toBeInTheDocument()
   })
 
   it('stops the stream while the page is hidden and reopens it when shown', () => {

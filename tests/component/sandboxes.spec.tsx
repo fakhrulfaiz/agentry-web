@@ -307,7 +307,6 @@ describe('SandboxesPage', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('matplotlib, seaborn, scipy, scikit-learn')).toBeInTheDocument()
     expect(within(dialog).getByText('ripgrep')).toBeInTheDocument()
-    expect(within(dialog).getByText('Built in. It cannot be changed or deleted.')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
@@ -346,7 +345,6 @@ describe('SandboxesPage', () => {
       const dialog = await screen.findByRole('dialog')
       expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue('Data work')
       expect(within(dialog).getByRole('textbox', { name: /Python packages/ })).toHaveValue('polars')
-      expect(within(dialog).getByText(/Changes apply to new sandboxes only/)).toBeInTheDocument()
       await user.type(within(dialog).getByRole('textbox', { name: /npm packages/ }), 'tsx')
       await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
       await waitFor(() => expect(apiMock.updateSandboxTemplate).toHaveBeenCalledWith('tpl_sbx', {

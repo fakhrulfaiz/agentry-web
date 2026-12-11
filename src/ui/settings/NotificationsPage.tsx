@@ -87,7 +87,6 @@ export function NotificationsPage({ onOpenChannels }: { onOpenChannels(): void }
     <VStack gap={6} padding={4} width="100%" maxWidth={720}>
       <VStack gap={1}>
         <Heading level={2}>Notifications</Heading>
-        <Text type="supporting" color="secondary">Agentry can message you first, so you do not have to watch the screen. Messages carry no secrets or file contents.</Text>
       </VStack>
       {error !== null && <Banner status="error" title={error} isDismissable onDismiss={() => setError(null)} />}
       {settings === null ? (
@@ -148,7 +147,6 @@ export function NotificationsPage({ onOpenChannels }: { onOpenChannels(): void }
             <SettingList label="Quiet hours">
               <SettingRow
                 title="Hold messages at night"
-                description={quiet === null ? 'Off. Messages are sent as they happen.' : `Messages wait and arrive as one summary when it ends (${quiet.tz}). Approvals waiting still show then.`}
                 control={<Switch label="Quiet hours" isLabelHidden value={quiet !== null} isDisabled={busy} onChange={(value) => void save({ quiet_hours: value ? { ...DEFAULT_QUIET, tz: browserTimeZone() } : null })} />}
               >
                 {quiet !== null && (

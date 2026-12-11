@@ -1,0 +1,148 @@
+'use client'
+
+/** Add or edit one model provider: its key (and endpoint, if custom) and the models the picker offers. */
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { VStack } from '@astryxdesign/core/VStack'
+import * as stylex from '@stylexjs/stylex'
+import { useState } from 'react'
+import { api, isSignedOut } from '@/api/client'
+import type { ModelProvider, ModelProviderList } from '@/api/types'
+import { goToLogin } from '@/chat/use-conversation'
+import { FormDialog } from '@/ui/shared/FormDialog'
+
+const CUSTOM = 'custom'
+/** Rows shown at once; search narrows a long catalog. */
+const SHOWN = 50
+
+// The list scrolls by itself, so the dialog stays short and an error at its top stays in view.
+const styles = stylex.create({ models: { maxBlockSize: '30dvh', overflowY: 'auto' } })
+
+export function ModelProviderDialog({ provider, list, onClose, onSaved }: {
+  /** `null` adds a provider. */
+  provider: ModelProvider | null
+  list: ModelProviderList
+  onClose(): void
+  onSaved(): void
+}) {
+  const [kind, setKind] = useState(provider === null ? '' : provider.custom ? CUSTOM : provider.id)
+  const [customId, setCustomId] = useState(provider?.custom ? provider.id : '')
+  const [apiKey, setApiKey] = useState('')
+  const [baseUrl, setBaseUrl] = useState(provider?.base_url ?? '')
+  const [protocol, setProtocol] = useState(provider?.api ?? list.protocols[0] ?? '')
+  const [chosen, setChosen] = useState<string[]>(provider?.models ?? [])
+  const [offered, setOffered] = useState<string[]>([])
+  const [query, setQuery] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const isCustom = kind === CUSTOM
+  const id = isCustom ? customId.trim() : kind
+  const connection = {
+    ...(apiKey.trim() ? { api_key: apiKey.trim() } : {}),
+    ...(isCustom ? { base_url: baseUrl.trim(), api: protocol } : {}),
+  }
+  const ready = id !== '' && (!isCustom || baseUrl.trim() !== '')
+
+  const failed = (e: unknown) => {
+    if (isSignedOut(e)) return goToLogin()
+    setError(e instanceof Error ? e.message : 'Something went wrong. Try again.')
+  }
+
+  function pickKind(next: string) {
+    setKind(next)
+    setOffered([])
+    setChosen([])
+    setError(null)
+  }
+
+  async function load() {
+    setLoading(true)
+    setError(null)
+    try {
+      const found = await api.discoverProviderModels(id, connection)
+      setOffered(found)
+      if (found.length === 0) setError('The provider listed no models. Type a model id below.')
+    } catch (e) {
+      failed(e)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function save() {
+    if (!ready || chosen.length === 0 || saving) return
+    if (provider === null && list.data.some(row => row.id === id)) return setError(`"${id}" is already added. Edit it instead.`)
+    setSaving(true)
+    setError(null)
+    try {
+      await api.saveModelProvider(id, { ...connection, models: chosen })
+      onSaved()
+    } catch (e) {
+      failed(e)
+      setSaving(false)
+    }
+  }
+
+  const needle = query.trim().toLowerCase()
+  const all = [...new Set([...chosen, ...offered])]
+  const matches = all.filter(model => model.toLowerCase().includes(needle))
+  const typed = query.trim()
+
+  return (
+    <FormDialog
+      isOpen
+      onClose={onClose}
+      title={provider === null ? 'Add provider' : `Edit ${provider.name}`}
+      width={520}
+      isBusy={saving}
+      action={{ label: 'Save', isLoading: saving, isDisabled: !ready || chosen.length === 0, onClick: save }}
+    >
+      {error !== null && <Banner status="error" title={error} />}
+      {provider === null && (
+        <Selector
+          label="Provider"
+          hasSearch
+          options={[
+            { value: CUSTOM, label: 'Custom endpoint' },
+            ...list.available.filter(row => !list.data.some(added => added.id === row.id)).map(row => ({ value: row.id, label: row.name })),
+          ]}
+          value={kind || undefined}
+          onChange={value => pickKind(value ?? '')}
+        />
+      )}
+      {isCustom && provider === null && <TextInput label="Name" placeholder="my-server" description="Lowercase letters, digits and hyphens." value={customId} onChange={setCustomId} />}
+      {isCustom && (
+        <>
+          <TextInput label="Base URL" placeholder="https://host/v1" value={baseUrl} onChange={setBaseUrl} />
+          <Selector label="Protocol" options={list.protocols} value={protocol} onChange={value => setProtocol(value ?? '')} />
+        </>
+      )}
+      {kind !== '' && (
+        <>
+          <TextInput label="API key" type="password" placeholder={provider?.has_key ? 'Saved — leave empty to keep it' : ''} value={apiKey} onChange={setApiKey} />
+          <Button label="Load models" variant="secondary" isLoading={loading} isDisabled={!ready} onClick={() => void load()} />
+          <TextInput label="Search or add a model id" value={query} onChange={setQuery} />
+          <Text type="supporting" color="secondary">{chosen.length} selected</Text>
+          <VStack gap={2} role="group" aria-label="Models" xstyle={styles.models}>
+            {matches.slice(0, SHOWN).map(model => (
+              <CheckboxInput
+                key={model}
+                label={model}
+                value={chosen.includes(model)}
+                onChange={checked => setChosen(now => checked ? [...now, model] : now.filter(row => row !== model))}
+              />
+            ))}
+          </VStack>
+          {matches.length > SHOWN && <Text type="supporting" color="secondary">{matches.length - SHOWN} more. Search to narrow.</Text>}
+          {typed !== '' && !all.includes(typed) && <Button label={`Add "${typed}"`} variant="ghost" onClick={() => { setChosen(now => [...now, typed]); setQuery('') }} />}
+        </>
+      )}
+    </FormDialog>
+  )
+}

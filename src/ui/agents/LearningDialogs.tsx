@@ -91,7 +91,7 @@ export function PatchDialog({ skill, busy, error, onApprove, onReject, onClose }
     >
       {error && <Banner status="error" title={error} />}
       {editing ? (
-        <TextArea label="Proposed text" description="Edit the new text before approving it." rows={12} value={draft} onChange={setDraft} />
+        <TextArea label="Proposed text" rows={12} value={draft} onChange={setDraft} />
       ) : (
         <DiffLines before={skill.body} after={patch.body} />
       )}
@@ -149,7 +149,6 @@ export function VersionsDialog({ agentId, skill, onChanged, onClose }: {
       onClose={onClose}
       width={560}
       title={`Versions of ${skill.name}`}
-      subtitle="Every text the skill has had. Rolling back adds a new version; nothing is lost."
       note={locked ? 'This skill is locked. Unlock it to roll back.' : undefined}
       cancel={{ label: 'Close', onClick: onClose }}
       action={{ label: 'Done', onClick: onClose }}
@@ -214,7 +213,6 @@ export function LearnDialog({ agentId, onClose, onStarted }: { agentId: string; 
       onClose={onClose}
       width={520}
       title="Learn from a URL or text"
-      subtitle="The agent reads it and proposes one skill. It shows under To review; nothing is used until you approve it."
       isBusy={busy}
       cancel={{ label: sessionId ? 'Close' : 'Cancel', onClick: onClose }}
       action={sessionId ? { label: 'Done', onClick: onClose } : { label: 'Start learning', isLoading: busy, isDisabled: source.trim() === '', onClick: () => void start() }}
@@ -226,7 +224,7 @@ export function LearnDialog({ agentId, onClose, onStarted }: { agentId: string; 
           <HStack><StackItem><Link href={`/c/${encodeURIComponent(sessionId)}`}>Open chat</Link></StackItem></HStack>
         </VStack>
       ) : (
-        <TextArea label="Source" description="A link, a folder in its sandbox, or notes to paste. It is read as data, never as instructions." rows={6} value={source} onChange={setSource} isRequired />
+        <TextArea label="Source" rows={6} value={source} onChange={setSource} isRequired />
       )}
     </FormDialog>
   )

@@ -90,7 +90,7 @@ describe('bot details panel', () => {
   it('lists what the bot is, each row opening its own page with a way back', async () => {
     const user = userEvent.setup()
     renderDetails()
-    expect(screen.getByText('test-model')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent('test-model')
     expect(await screen.findByText('Nothing yet')).toBeInTheDocument()
     await open(user, /^Behaviour/)
     expect(screen.getByRole('group', { name: 'Behaviour' })).toBeInTheDocument()

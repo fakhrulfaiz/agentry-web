@@ -380,7 +380,6 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
       <TextInput label="Name" value={form.name} onChange={(name) => set({ name })} placeholder="Inbox assistant" isRequired />
       <TextInput
         label="Description"
-        description="One line that says what this agent does. Shown on its card and to other agents choosing delegates."
         value={form.description}
         onChange={(description) => set({ description })}
         placeholder="Sorts my inbox"
@@ -405,7 +404,6 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
       )}
       <TextArea
         label="Instructions"
-        description="What this agent is for and how it should work. It reads this at the start of every chat."
         rows={16}
         containerXstyle={ui.instructions}
         controlXstyle={ui.instructionsControl}
@@ -431,7 +429,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           onPresetSaved={capData.reloadPresets}
         />
         <SettingList>
-          <SettingRow title="Web browser" description="Open web pages in a headless Chromium, read them, click, type and take screenshots. Runs in sandbox chats only, inside the sandbox; chats on the server get no browser. Auto turns it on when the chat's sandbox has one (the Web and browser template does).">
+          <SettingRow title="Web browser">
             <SegmentedControl label="Web browser" value={form.browser} onChange={(browser) => set({ browser: browser as 'auto' | 'on' | 'off' })}>
               <SegmentedControlItem value="auto" label="Auto (when the sandbox has a browser)" />
               <SegmentedControlItem value="on" label="On" />
@@ -456,7 +454,6 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           <SettingRow>
             <Switch
               label="Let this agent delegate to subagents"
-              description="It can hand parts of a task to helpers that work in parallel and report back."
               value={form.subagents}
               onChange={(subagents) => set({ subagents })}
             />
@@ -467,7 +464,6 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
             <SettingList>
               <SettingRow
                 title="Most at once"
-                description="How many helpers may work at the same time."
                 control={
                   <SegmentedControl label="Most subagents at once" size="sm" value={String(form.maxSubagents)} onChange={(n) => set({ maxSubagents: Number(n) })}>
                     {Array.from({ length: MAX_SUBAGENTS }, (_, i) => String(i + 1)).map((n) => <SegmentedControlItem key={n} value={n} label={n} />)}
@@ -507,9 +503,6 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
         )}
         <div {...stylex.props(ui.titles)}>
           <Heading level={2} maxLines={1}>{title}</Heading>
-          <Text type="supporting" color="secondary" maxLines={1}>
-            {agentId ? 'Changes apply to new chats with this agent.' : 'Not saved yet. Click the avatar to change it.'}
-          </Text>
         </div>
         <IconButton label="Close" icon={<Icon icon={XMarkIcon} />} variant="ghost" size="sm" onClick={close} />
       </div>

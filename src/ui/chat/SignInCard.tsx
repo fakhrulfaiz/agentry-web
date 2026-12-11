@@ -103,13 +103,13 @@ export function SignInCard({ action, request, answer }: {
         {login !== null && (
           <RadioList label="How to sign in" value={choice} onChange={v => setChoice(v === 'login' ? 'login' : 'self')}>
             <RadioListItem value="self" label="Sign in myself" description="Take over the screen, sign in, then press Done." />
-            <RadioListItem value="login" label={`Let ${request.agent} sign in`} description="Give a username and password. They never go into the chat." />
+            <RadioListItem value="login" label={`Let ${request.agent} sign in`} description="Kept out of the chat." />
           </RadioList>
         )}
         {login !== null && choice === 'login' && (
           <>
             <TextInput label="Username" value={username} onChange={setUsername} />
-            <TextInput label="Password" type="password" value={password} onChange={setPassword} description="Goes straight to Agentry, never into the chat. The agent types it without seeing it." />
+            <TextInput label="Password" type="password" value={password} onChange={setPassword} description="The agent never sees it." />
             <RadioList label="Keep it" value={scope} onChange={v => setScope(v === 'chat' ? 'chat' : 'vault')}>
               <RadioListItem value="vault" label="Save to Vault" />
               <RadioListItem value="chat" label="Use for this chat only" />

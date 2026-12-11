@@ -65,9 +65,8 @@ describe('NetworkPanel', () => {
     expect(await screen.findByText('bad.com')).toBeInTheDocument()
     expect(screen.getByText('ok.com')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /refresh/i })).toBeInTheDocument()
-    expect(screen.getByText(/1 blocked/i)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /blocked only/i }))
+    await user.click(screen.getByRole('radio', { name: 'Blocked 1' }))
     expect(screen.getByText('bad.com')).toBeInTheDocument()
     expect(screen.queryByText('ok.com')).not.toBeInTheDocument()
   })
@@ -97,7 +96,7 @@ describe('NetworkPanel', () => {
     const onTemplateChanged = vi.fn()
     render(<NetworkPanel environmentId="env_1" template={template()} network="sites" allowedSites={['github.com']} onTemplateChanged={onTemplateChanged} onModeChanged={onModeChanged} />)
 
-    await screen.findByText(/1 allowed host/)
+    await screen.findByText('github.com')
     await user.click(screen.getByRole('combobox', { name: /network access/i }))
     await user.click(await screen.findByRole('option', { name: /no internet/i }))
     await waitFor(() => expect(apiMock.updateSandboxEnvironmentNetwork).toHaveBeenCalledWith('env_1', { network: 'off', allowed_sites: ['github.com'] }))
@@ -119,15 +118,15 @@ describe('NetworkPanel', () => {
     await waitFor(() => expect(apiMock.updateSandboxEnvironmentNetwork).toHaveBeenCalledWith('env_1', { network: 'sites', allowed_sites: ['example.com', '*.test.com'] }))
   })
 
-  it('shows a plain note for open mode and does not fetch the log', () => {
+  it('shows only the mode for open and does not fetch the log', () => {
     render(<NetworkPanel environmentId="env_1" template={template({ network: { access: 'enabled', allowed_domains: [] } })} onTemplateChanged={vi.fn()} />)
-    expect(screen.getByText(/Not logged/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit sites' })).not.toBeInTheDocument()
     expect(apiMock.getEnvironmentNetworkLog).not.toHaveBeenCalled()
   })
 
-  it('shows no-internet note for off mode and does not fetch the log', () => {
+  it('shows only the mode for off and does not fetch the log', () => {
     render(<NetworkPanel environmentId="env_1" template={template({ network: { access: 'disabled', allowed_domains: [] } })} onTemplateChanged={vi.fn()} />)
-    expect(screen.getByText('No internet.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit sites' })).not.toBeInTheDocument()
     expect(apiMock.getEnvironmentNetworkLog).not.toHaveBeenCalled()
   })
 })

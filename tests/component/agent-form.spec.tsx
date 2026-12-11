@@ -113,7 +113,6 @@ describe('AgentForm', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /Description/ }), 'Researches topics')
     await userEvent.click(screen.getByRole('tab', { name: /^Tools/ }))
     expect(await screen.findByRole('radio', { name: /^Auto/ })).toBeChecked()
-    expect(screen.getByText(/Runs in sandbox chats only/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: label }))
     await userEvent.click(screen.getByRole('button', { name: 'Create agent' }))
     await waitFor(() => expect(apiMock.createAgent).toHaveBeenCalled())

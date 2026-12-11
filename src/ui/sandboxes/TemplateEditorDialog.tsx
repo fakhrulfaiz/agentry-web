@@ -265,7 +265,6 @@ export function TemplateEditorDialog({
           {has('image') && (
             <Selector
               label="Image preset"
-              description="Web and browser adds Chromium and Playwright MCP for agents with the browser turned on."
               options={[
                 { value: 'standard', label: 'Standard', description: 'No browser; the smaller default image' },
                 { value: 'browser', label: 'Web and browser', description: 'Chromium and Playwright MCP' },
@@ -299,8 +298,8 @@ export function TemplateEditorDialog({
           )}
           {has('packages') && (
             <>
-              <TextInput label="System packages" isOptional description="Installed with apt or apk, comma separated." placeholder="ffmpeg, poppler-utils" value={form.system} onChange={set('system')} />
-              <TextInput label="Python packages" isOptional description="Installed with pip for the agent user." placeholder="polars, matplotlib" value={form.python} onChange={set('python')} />
+              <TextInput label="System packages" isOptional description="Comma separated." placeholder="ffmpeg, poppler-utils" value={form.system} onChange={set('system')} />
+              <TextInput label="Python packages" isOptional description="pip, comma separated." placeholder="polars, matplotlib" value={form.python} onChange={set('python')} />
               <TextInput label="npm packages" isOptional description="Installed globally." placeholder="typescript, tsx" value={form.npm} onChange={set('npm')} />
             </>
           )}
@@ -320,13 +319,13 @@ export function TemplateEditorDialog({
             />
           )}
           {has('setup_commands') && (
-            <TextArea label="Setup commands" isOptional description={`One per line, run in order in the workspace as the agent user. Setup stops at the first command that fails.${keepsHidden ? (mode === 'edit' ? ' The saved commands are not shown; leave this empty to keep them, or type to replace them all.' : ' The saved commands cannot be read back, so they are not copied.') : ''}`} rows={6} placeholder={'git clone https://github.com/you/project .\npnpm install'} value={form.setup} onChange={set('setup')} />
+            <TextArea label="Setup commands" isOptional description={keepsHidden ? (mode === 'edit' ? 'One per line. Empty keeps the saved commands.' : 'One per line. Saved commands are not copied.') : 'One per line.'} rows={6} placeholder={'git clone https://github.com/you/project .\npnpm install'} value={form.setup} onChange={set('setup')} />
           )}
         </>
       )}
 
       {current?.value === 'variables' && has('env') && (
-        <TextArea label="Environment variables" isOptional description={`One NAME=value per line. Lines starting with # are ignored.${keepsHidden ? (mode === 'edit' ? ' The saved variables are not shown; leave this empty to keep them, or type to replace them all.' : ' The saved variables cannot be read back, so they are not copied.') : ''}`} rows={8} placeholder={'TZ=Asia/Kuala_Lumpur\nPIP_INDEX_URL=https://pypi.org/simple'} value={form.env} onChange={set('env')} />
+        <TextArea label="Environment variables" isOptional description={keepsHidden ? (mode === 'edit' ? 'NAME=value per line. Empty keeps the saved variables.' : 'NAME=value per line. Saved variables are not copied.') : 'NAME=value per line.'} rows={8} placeholder={'TZ=Asia/Kuala_Lumpur\nPIP_INDEX_URL=https://pypi.org/simple'} value={form.env} onChange={set('env')} />
       )}
 
       {current?.value === 'limits' && (
@@ -334,14 +333,14 @@ export function TemplateEditorDialog({
           {has('network') && (
             <VStack gap={2}>
               <RadioList label="Internet" value={form.networkMode} onChange={(v) => set('networkMode')(v as NetworkMode)}>
-                <RadioListItem value="open" label="Open" description="Reaches the public internet. Private networks stay blocked. Not logged." />
-                <RadioListItem value="sites" label="Only these sites" isDisabled={!sitesOffered && form.networkMode !== 'sites'} description={sitesOffered ? 'Everything else is refused, and every request is logged on the Network tab.' : 'No place here offers this. It needs an Agentry Sandbox place on Docker; E2B places cannot.'} />
-                <RadioListItem value="off" label="Off" description="No internet at all, including package installs after setup." />
+                <RadioListItem value="open" label="Open" />
+                <RadioListItem value="sites" label="Only these sites" isDisabled={!sitesOffered && form.networkMode !== 'sites'} description={sitesOffered ? undefined : 'Needs a Docker place.'} />
+                <RadioListItem value="off" label="Off" />
               </RadioList>
               {form.networkMode === 'sites' && (
                 <TextArea
                   label="Allowed sites"
-                  description="One per line. Write github.com for that site only; subdomains need *., as in *.github.com. Add :port for another port (default 80 and 443). Up to 200."
+                  description="One per line, such as github.com or *.github.com."
                   rows={6}
                   placeholder={'github.com\n*.github.com\npypi.org\napi.example.com:8443'}
                   value={form.sites}
@@ -354,7 +353,7 @@ export function TemplateEditorDialog({
             <VStack gap={2}>
               <RadioList label="Isolation" value={strongWhy ? 'standard' : form.isolation} onChange={(v) => set('isolation')(v === 'strong' ? 'strong' : 'standard')}>
                 <RadioListItem value="standard" label="Standard" description="A normal container." />
-                <RadioListItem value="strong" label="Strong (gVisor)" isDisabled={Boolean(strongWhy)} description="Runs under gVisor, a stronger wall between the sandbox and the machine. A little slower." />
+                <RadioListItem value="strong" label="Strong (gVisor)" isDisabled={Boolean(strongWhy)} description="gVisor. A little slower." />
               </RadioList>
               {strongWhy && <Text type="supporting" color="secondary">{strongWhy}</Text>}
             </VStack>
@@ -376,7 +375,6 @@ export function TemplateEditorDialog({
         <Selector
           label="GPUs"
           isOptional
-          description={`${chosenPlace?.name ?? 'This place'} has ${gpuCount}. They are reserved for the sandbox while it runs.`}
           options={[...Array.from({ length: gpuCount + 1 }, (_, n) => ({ value: String(n), label: String(n) })), { value: 'all', label: 'All' }]}
           value={form.gpus || '0'}
           onChange={set('gpus')}
@@ -398,11 +396,6 @@ export function TemplateEditorDialog({
         <div {...stylex.props(ui.header)}>
           <div {...stylex.props(ui.titles)}>
             <Heading level={2} maxLines={1}>{mode === 'create' ? form.name.trim() || words.title : words.title}</Heading>
-            <Text type="supporting" color="secondary" maxLines={2}>
-              {mode === 'edit'
-                ? 'Changes apply to new sandboxes only. Sandboxes already made from this template keep the setup they were created with.'
-                : 'A setup new sandboxes start from. Editing it later leaves existing sandboxes as they are.'}
-            </Text>
           </div>
           <IconButton label="Close" icon={<Icon icon={XMarkIcon} />} variant="ghost" size="sm" onClick={onClose} />
         </div>

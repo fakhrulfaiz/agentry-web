@@ -2,10 +2,10 @@
 import type { Bot, BotComputer, BotComputerKind, BotComputerSetting, BotComputerState } from '@/api/types'
 
 export const COMPUTER_CHOICES: { kind: BotComputerKind; title: string; blurb: string }[] = [
-  { kind: 'own', title: 'Its own computer', blurb: 'Recommended. Agentry makes a sandbox for this bot the first time it needs one and keeps it between chats.' },
-  { kind: 'desktop', title: 'A desktop it can use', blurb: 'Like its own computer, with a screen and a browser it drives. You can watch it work.' },
-  { kind: 'sandbox', title: 'A sandbox you choose', blurb: 'One of your sandboxes, shared with whoever else uses it.' },
-  { kind: 'server', title: 'This server, no sandbox', blurb: 'Works in a folder on the Agentry server.' },
+  { kind: 'own', title: 'Its own computer', blurb: 'Its own sandbox, kept between chats. Recommended.' },
+  { kind: 'desktop', title: 'A desktop it can use', blurb: 'A screen and browser you can watch.' },
+  { kind: 'sandbox', title: 'A sandbox you choose', blurb: 'Shared with others who use it.' },
+  { kind: 'server', title: 'This server, no sandbox', blurb: 'A folder on the Agentry server.' },
 ]
 
 /** The bot's computer, read from older APIs too (a sandbox id means a sandbox, none means this server). */

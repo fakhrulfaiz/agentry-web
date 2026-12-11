@@ -59,7 +59,6 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
       isOpen={isOpen}
       onClose={onClose}
       title="Computer for this chat"
-      note="Applies from the next message."
       isBusy={saving}
       action={{ label: 'Save', isLoading: saving, onClick: () => void save() }}
       onSubmit={(event) => { event.preventDefault(); void save() }}

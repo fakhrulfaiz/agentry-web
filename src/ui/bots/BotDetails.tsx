@@ -29,6 +29,7 @@ import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIco
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
+import { onModelsChanged } from '@/api/models-changed'
 import type { ApprovalMode, BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo } from '@/agents/form-data'
 import { descriptionError, grantsOf } from '@/agents/form'
@@ -115,6 +116,17 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [agentSettings, setAgentSettings] = useState<BotAgentSettings | null>(null)
   const capData = useCapabilityData()
+  // The bot's saved model; `model` (the open chat's) only stands in until it loads.
+  const [savedModel, setSavedModel] = useState<string | null>(null)
+  const [models, setModels] = useState<string[]>([])
+  const [savingModel, setSavingModel] = useState(false)
+  useEffect(() => {
+    let alive = true
+    const load = () => Promise.resolve().then(() => api.models()).then((list) => { if (alive) setModels(list) }, () => {})
+    void load()
+    const unsubscribe = onModelsChanged(() => void load())
+    return () => { alive = false; unsubscribe() }
+  }, [])
   const [hostTools, setHostTools] = useState<HostToolInfo[]>([])
   const [connectedApps, setConnectedApps] = useState<string[] | null>(null)
   const [learning, setLearning] = useState<AgentLearning | null>(null)
@@ -139,6 +151,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         preset: agent.preset ?? null,
         toolGroups: agent.tool_groups ?? {},
       })
+      setSavedModel(agent.model)
       setDescription(agent.description ?? agent.metadata?.description ?? bot.description ?? '')
       setInstructions(agent.instructions ?? '')
       setHostTools(tools)
@@ -259,6 +272,19 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     }).finally(() => setSaving(false))
   }
 
+  function changeModel(next: string) {
+    const before = savedModel
+    if (next === before) return
+    setSavedModel(next)
+    setSavingModel(true)
+    setError(null)
+    api.updateAgent(bot.id, { model: next }).catch((err: unknown) => {
+      if (isSignedOut(err)) return goToLogin()
+      setSavedModel(before)
+      setError(err instanceof ApiError ? err.message : 'Could not change the model.')
+    }).finally(() => setSavingModel(false))
+  }
+
   async function saveAgentSettings() {
     if (agentSettings === null) return
     setSaving(true)
@@ -354,8 +380,16 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           </VStack>
           <List density="balanced">
             {rows.map(rowItem)}
-            <ListItem label="Model" startContent={<Icon icon={SparklesIcon} />} endContent={<Text color="secondary">{model ?? 'Default'}</Text>} />
           </List>
+          <Selector
+            label="Model"
+            startIcon={SparklesIcon}
+            options={[...new Set([...(savedModel ?? model ? [(savedModel ?? model) as string] : []), ...models])]}
+            value={savedModel ?? model}
+            placeholder="Default"
+            onChange={(value) => { if (value) changeModel(value) }}
+            isDisabled={savedModel === null || savingModel}
+          />
           {error !== null && <Banner status="error" title={error} />}
           {crowned
             ? <Text type="supporting" color="secondary">Agentry is your main bot and is managed by Agentry. You can chat with it and pause it.</Text>
@@ -381,16 +415,16 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
             {error !== null && <Banner status="error" title={error} />}
             {section === 'profile' && (
                 <SettingList label="Identity">
-                  <SettingRow title="Name" description="The name shown in your bot list and chats.">
+                  <SettingRow title="Name">
                     <TextInput label="Name" isLabelHidden value={name} onChange={setName} isRequired />
                   </SettingRow>
-                  <SettingRow title="Description" description="A short summary shown with the bot.">
+                  <SettingRow title="Description">
                     <TextInput label="Description" isLabelHidden value={description} onChange={setDescription} isRequired />
                   </SettingRow>
-                  <SettingRow title="Instructions" description="How this bot should do its work. Changes apply to new turns.">
+                  <SettingRow title="Instructions">
                     <TextArea label="Instructions" isLabelHidden rows={10} value={instructions} onChange={setInstructions} />
                   </SettingRow>
-                  <SettingRow title="Mascot" description="Choose a body, face and colour for this bot.">
+                  <SettingRow title="Mascot">
                     <Popover
                       isOpen={avatarOpen}
                       onOpenChange={setAvatarOpen}
@@ -426,7 +460,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                       />
                     </Popover>
                   </SettingRow>
-                  <SettingRow title="Department" description="Where this bot is filed. Departments are folders: they never limit who a bot can ask.">
+                  <SettingRow title="Department">
                     <Selector
                       label="Department"
                       isLabelHidden
@@ -435,10 +469,10 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                       options={[{ value: '', label: 'No department' }, ...departments.map((row) => ({ value: row.id, label: row.name }))]}
                     />
                   </SettingRow>
-                  <SettingRow title="Mention handle" description="How you and other bots @mention this bot.">
+                  <SettingRow title="Mention handle">
                     <TextInput label="Handle" isLabelHidden value={handle} onChange={setHandle} status={handleError ? { type: 'error', message: handleError } : undefined} />
                   </SettingRow>
-                  <SettingRow title="Greeting" description="Shown when a new chat opens.">
+                  <SettingRow title="Greeting">
                     <TextInput label="Greeting" isLabelHidden value={greeting} onChange={setGreeting} />
                   </SettingRow>
                 </SettingList>
@@ -474,7 +508,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                       </VStack>
                     </SettingRow>
                   )}
-                  <SettingRow title="Presence" description="Working and needs you are set while it runs, not here.">
+                  <SettingRow title="Presence">
                     <Selector
                       label="Presence"
                       isLabelHidden
@@ -506,7 +540,6 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
               <SettingList label="Screen recording">
                 <SettingRow
                   title="Record its screen while it works"
-                  description="Each turn that uses the screen is saved as a replay you can watch. Your own typing is never recorded."
                   control={<Switch label="Record its screen while it works" isLabelHidden value={recordScreen} onChange={setRecordScreen} />}
                 />
               </SettingList>

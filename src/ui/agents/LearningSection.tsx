@@ -133,7 +133,6 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
           <SettingRow>
             <Switch
               label="Learn from chats"
-              description="Every few turns it reviews the chat and may propose a skill or a note."
               value={value.enabled}
               onChange={(enabled) => set({ enabled })}
             />
@@ -141,7 +140,6 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
           <SettingRow>
             <Switch
               label="Use what it learned"
-              description="Approved notes are added to the start of every chat with this agent."
               value={value.memory}
               isDisabled={!value.enabled}
               onChange={(memory) => set({ memory })}
@@ -149,7 +147,6 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
           </SettingRow>
           <SettingRow
             title="New skills"
-            description="Approving automatically skips the review below."
             control={
               <SegmentedControl label="New skills" size="sm" value={value.auto_approve ? 'auto' : 'ask'} onChange={(v) => set({ auto_approve: v === 'auto' })}>
                 <SegmentedControlItem value="ask" label="Ask me first" isDisabled={!value.enabled} />
@@ -174,7 +171,7 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
                   {waiting > 0 && <Token label={`${String(waiting)} waiting`} size="sm" color="yellow" />}
                 </HStack>
                 {(data.curator?.proposals ?? 0) > 0 && (
-                  <Banner status="info" title={`The curator suggested merging similar skills (${String(data.curator?.proposals)} so far).`} description="A merged skill waits below like any other. Approving it archives the skills it replaces; you can restore them." />
+                  <Banner status="info" title={`The curator suggested merging similar skills (${String(data.curator?.proposals)} so far).`} />
                 )}
                 {waiting === 0 ? (
                   <Text type="supporting" color="secondary">Nothing waiting. New proposals show up here and on the agent&apos;s card.</Text>
@@ -300,7 +297,6 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
               <SettingList>
                 <SettingRow
                   title="Forget everything this agent learned"
-                  description="Deletes its notes, learned skills and proposals. Its instructions stay."
                   control={<Button label="Forget everything" variant="secondary" isDisabled={busy !== null || (data.notes.length === 0 && data.skills.length === 0)} onClick={() => setForgetting(true)} />}
                 />
               </SettingList>
@@ -391,7 +387,6 @@ function NoteDialog({ note, busy, error, onSave, onClose }: {
       onClose={onClose}
       width={520}
       title={note ? 'Edit note' : 'Add a note'}
-      subtitle="The agent reads its notes at the start of every chat."
       isBusy={busy}
       action={{ label: note?.status === 'pending_review' ? 'Save and approve' : 'Save note', isLoading: busy, isDisabled: text === '' || text.length > NOTE_MAX, onClick: () => onSave({ kind, content: text }) }}
     >

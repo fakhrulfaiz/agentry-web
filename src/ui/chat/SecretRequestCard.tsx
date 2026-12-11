@@ -110,7 +110,7 @@ export function SecretRequestCard({ action, request, answer }: {
           type="password"
           value={value}
           onChange={setValue}
-          description={request.login === undefined ? 'Saved to your Vault. The agent uses it in commands and never sees it.' : 'Goes straight to Agentry, never into the chat. The agent types it without seeing it.'}
+          description={request.login === undefined ? 'Saved to your Vault. The agent never sees it.' : 'The agent never sees it.'}
         />
         {request.login !== undefined && (
           <RadioList label="Keep it" value={scope} onChange={v => setScope(v === 'chat' ? 'chat' : 'vault')}>

@@ -328,7 +328,6 @@ export function ArtifactsPage() {
       <EmptyState
         icon={<Icon icon={RectangleStackIcon} size="lg" color="secondary" />}
         title={inBots ? "No files yet." : "No artifacts yet."}
-        description={inBots ? "Files your bots make in their chats appear here." : "Files the agent creates in your chats appear here."}
       />
     ) : null;
 

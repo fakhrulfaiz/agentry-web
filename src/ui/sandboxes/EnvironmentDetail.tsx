@@ -392,7 +392,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
       {shown === null ? (
         <Skeleton height={120} />
       ) : tree === null ? (
-        <Text type="supporting" color="secondary" role="status">{hiddenCount > 0 ? 'Only hidden files so far.' : 'No files yet. Files the agent writes in /workspace show here.'}</Text>
+        <Text type="supporting" color="secondary" role="status">{hiddenCount > 0 ? 'Only hidden files so far.' : 'No files yet.'}</Text>
       ) : (
         <FileTree
           tree={tree}
@@ -441,7 +441,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   )
 
   const chatsPanel = chats.length === 0 ? (
-    <EmptyState title="No chats here yet." description={chatsByEnv ? 'Chats you start in this sandbox are listed here.' : 'Chats on this sandbox will show here once they load.'} actions={canChat ? <Button label="New chat here" onClick={startChat} /> : undefined} />
+    <EmptyState title="No chats here yet." actions={canChat ? <Button label="New chat here" onClick={startChat} /> : undefined} />
   ) : (
     <ul aria-label="Chats" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
       {chats.slice(0, 50).map((chat) => (

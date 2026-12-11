@@ -89,7 +89,7 @@ export function PresetsDialog({ isOpen, onClose }: { isOpen: boolean; onClose():
   )
   return (
     <>
-      <FormDialog isOpen={isOpen} onClose={onClose} title="Presets" subtitle="A preset is a starting set of tools for an agent. Save one from an agent's Tools tab." width={640} action={{ label: 'Close', onClick: onClose }} hideCancel>
+      <FormDialog isOpen={isOpen} onClose={onClose} title="Presets" width={640} action={{ label: 'Close', onClick: onClose }} hideCancel>
         <VStack gap={4}>
           {error !== null && <Banner status="error" title={error} />}
           {presets === null ? <Text type="supporting" color="secondary">Loading…</Text> : (

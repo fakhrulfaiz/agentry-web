@@ -51,7 +51,6 @@ export function RenameEnvironmentDialog({
       <TextInput
         label="Name"
         placeholder="Data analysis"
-        description="Leave it empty to show the sandbox's id instead."
         value={name}
         onChange={(v) => { setName(v); setError(null) }}
         hasAutoFocus

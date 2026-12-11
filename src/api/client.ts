@@ -117,6 +117,7 @@ import type {
   ChannelConfigList,
   ChannelBindingList,
   ChannelPairCode,
+  ModelProviderInput, ModelProviderList
 } from './types'
 import type { BrowserControlGrant, BrowserInputEvent } from '@/chat/browser-input'
 
@@ -506,7 +507,26 @@ export const api = {
     return listAll(`${AGENTRY}/agents/sessions/${seg(id)}/subagents/${seg(subagentId)}/items`)
   },
 
-  /** Offered models: the configured list first, then the models of the user's saved agents. */
+  /** Model providers this server has, and the ones that can be added. */
+  listModelProviders(): Promise<ModelProviderList> {
+    return request('GET', `${AGENTRY}/agents/model-providers`)
+  },
+
+  saveModelProvider(id: string, input: ModelProviderInput & { models: string[] }): Promise<void> {
+    return request('POST', `${AGENTRY}/agents/model-providers/${seg(id)}`, input)
+  },
+
+  deleteModelProvider(id: string): Promise<void> {
+    return request('DELETE', `${AGENTRY}/agents/model-providers/${seg(id)}`)
+  },
+
+  /** Model ids a provider offers. */
+  async discoverProviderModels(id: string, input: ModelProviderInput): Promise<string[]> {
+    const body = await request<{ data: Array<{ id: string }> }>('POST', `${AGENTRY}/agents/model-providers/${seg(id)}/discover`, input)
+    return body.data.map((model) => model.id)
+  },
+
+  /** Offered models: the configured list, the providers' chosen models, then those of the user's saved agents. */
   async models(): Promise<string[]> {
     const body = await request<{ models: string[] }>('GET', '/api/models')
     return body.models

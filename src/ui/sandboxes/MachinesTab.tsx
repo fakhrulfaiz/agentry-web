@@ -54,14 +54,14 @@ const KIND_LOOK: Record<string, { icon: TileIcon; hue: 'teal' | 'orange' | 'blue
   e2b: { icon: CloudIcon, hue: 'blue' },
 }
 
-const LIMIT_FIELDS: Array<{ key: keyof Omit<LimitValues, 'owners'>; title: string; help: string }> = [
-  { key: 'maxPerOwner', title: 'Sandboxes per person', help: 'Most sandboxes one person can have, running or stopped.' },
-  { key: 'maxRunningPerOwner', title: 'Running at once per person', help: 'Most one person can have running together.' },
-  { key: 'maxTotal', title: 'Sandboxes in total', help: 'Most across everyone.' },
-  { key: 'maxRunningTotal', title: 'Running at once in total', help: 'Most running together across everyone.' },
-  { key: 'maxCreatesPerHour', title: 'New sandboxes per hour', help: 'How often one person can create or reset sandboxes.' },
-  { key: 'maxCpus', title: 'CPUs per sandbox', help: 'The most a template can ask for.' },
-  { key: 'maxMemoryMb', title: 'Memory per sandbox (MB)', help: 'The most a template can ask for.' },
+const LIMIT_FIELDS: Array<{ key: keyof Omit<LimitValues, 'owners'>; title: string }> = [
+  { key: 'maxPerOwner', title: 'Sandboxes per person' },
+  { key: 'maxRunningPerOwner', title: 'Running at once per person' },
+  { key: 'maxTotal', title: 'Sandboxes in total' },
+  { key: 'maxRunningTotal', title: 'Running at once in total' },
+  { key: 'maxCreatesPerHour', title: 'New sandboxes per hour' },
+  { key: 'maxCpus', title: 'CPUs per sandbox' },
+  { key: 'maxMemoryMb', title: 'Memory per sandbox (MB)' },
 ]
 
 function DesktopBrowsers() {
@@ -88,7 +88,7 @@ function DesktopBrowsers() {
   return (
     <VStack gap={2}>
       <Heading level={2}>Browsers desktops may use</Heading>
-      <Text type="supporting" color="secondary">Desktops can then choose them. Each one downloads its browser from the vendor once (about a minute); the vendors’ terms apply. Chrome and Edge: Intel and AMD machines only. Chromium is always there.</Text>
+      <Text type="supporting" color="secondary">Vendor terms apply. Chrome and Edge need Intel or AMD.</Text>
       {error !== null && <Banner status="error" title={error} />}
       <AllowedBrowsersEditor value={choice} onChange={setChoice} />
       <HStack gap={2} hAlign="end">
@@ -124,14 +124,12 @@ function Limits() {
   return (
     <VStack gap={2}>
       <Heading level={2}>Limits</Heading>
-      <Text type="supporting" color="secondary">How much people can run. Changes apply at once and win over the server settings until you reset them.</Text>
       {error !== null && <Banner status="error" title={error} />}
       <SettingList label="Sandbox limits">
-        {LIMIT_FIELDS.map(({ key, title, help }) => (
+        {LIMIT_FIELDS.map(({ key, title }) => (
           <SettingRow
             key={key}
             title={title}
-            description={help}
             control={<NumberInput label={title} isLabelHidden min={0} step={1} value={draft[key] ?? data.limits[key]} onChange={(v) => setDraft((d) => ({ ...d, [key]: v }))} />}
           />
         ))}
@@ -189,7 +187,6 @@ export function MachinesTab({ me, places, onChanged, children }: { me: Me | null
           <StackItem size="fill">
             <VStack gap={0.5}>
               <Heading level={2}>Machines</Heading>
-              <Text type="supporting" color="secondary">The computers sandboxes can run on.</Text>
             </VStack>
           </StackItem>
           {manage && <Button label="Add a machine" variant="primary" onClick={() => setAdding(true)} />}

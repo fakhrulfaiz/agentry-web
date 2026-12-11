@@ -125,13 +125,11 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
       isOpen={isOpen}
       onClose={onClose}
       title={project ? 'Edit project' : 'New project'}
-      subtitle="A home for a group of chats, with its own defaults."
       onSubmit={save}
       action={{ label: 'Save', isLoading: saving }}
     >
       <TextInput
         label="Name"
-        description="Shown in the sidebar and above every chat in this project."
         value={name}
         onChange={(value) => {
           setName(value)
@@ -143,7 +141,6 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
       />
       <Selector
         label="Default agent"
-        description="Used for new chats started in this project; you can change it per chat."
         value={agentId}
         onChange={(value) => setAgentId(value ?? '')}
         options={[
@@ -153,7 +150,6 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
       />
       <Selector
         label="Runs in"
-        description="Pick a sandbox to give this project its own workspace and files."
         value={environmentId}
         onChange={(value) => {
           // A folder belongs to one environment's workspace.
@@ -187,7 +183,7 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
               />
             )}
           </HStack>
-          <Text type="supporting" color="secondary">Inside /workspace. Chats in this project start here; it is created if missing. Leave it on the whole workspace for no folder.</Text>
+          <Text type="supporting" color="secondary">Inside /workspace. Created if missing.</Text>
           {folderError && <Text type="supporting" role="alert">{folderError}</Text>}
           <FolderPicker
             rootLabel="/workspace"
@@ -206,7 +202,7 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
           />
         </VStack>
       )}
-      <Switch label="Pinned" description="Keep this project at the top of the sidebar." value={pinned} onChange={setPinned} />
+      <Switch label="Pinned" value={pinned} onChange={setPinned} />
     </FormDialog>
   )
 }

@@ -34,7 +34,7 @@ export function ApprovalsSetting({ mode, alwaysAllow, onMode, onAlwaysAllow }: {
         ))}
       </SettingList>
       <SettingList label="Always allowed">
-        <SettingRow title="Always allowed" description="Things you chose to stop being asked about.">
+        <SettingRow title="Always allowed">
           {alwaysAllow.length === 0 ? (
             <Text type="supporting" color="secondary">Nothing yet. Use Always allow on an approval card.</Text>
           ) : (

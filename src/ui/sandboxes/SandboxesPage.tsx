@@ -110,11 +110,11 @@ function NewEnvironmentDialog({
   return (
     <Dialog isOpen={isOpen} onOpenChange={(open: boolean) => !open && onClose()} purpose="form" width={520}>
       <Layout
-        header={<DialogHeader title="New sandbox" subtitle="An isolated machine an agent runs in, with its own files." onOpenChange={(open: boolean) => !open && onClose()} />}
+        header={<DialogHeader title="New sandbox" onOpenChange={(open: boolean) => !open && onClose()} />}
         content={
           <LayoutContent>
             <VStack gap={4}>
-              <TextInput label="Name" isOptional placeholder="Data analysis" description="Shown in the list and in the new-chat 'Runs in' menu." value={name} onChange={setName} />
+              <TextInput label="Name" isOptional placeholder="Data analysis" value={name} onChange={setName} />
               {providers.length > 0 && <RunsOnPicker
                 providers={providers}
                 value={provider}
@@ -124,7 +124,6 @@ function NewEnvironmentDialog({
               />}
               <Selector
                 label="Template"
-                description={fitting.length > 0 ? 'Start from a saved setup, or from nothing.' : `No templates for ${providerTitle(provider).toLowerCase()} yet. It starts from nothing.`}
                 options={[{ value: '', label: 'Start from nothing' }, ...fitting.map((t) => ({ value: t.id, label: t.name || 'Untitled template', description: templateSummary(t) }))]}
                 value={templateId}
                 onChange={setTemplateId}
@@ -134,7 +133,6 @@ function NewEnvironmentDialog({
                 <Selector
                   label="Start from a snapshot"
                   isOptional
-                  description={locked ? 'It starts on the place that saved it, with the snapshot instead of a template.' : 'Begin with the files of a saved snapshot instead of a template.'}
                   options={[{ value: '', label: 'No snapshot' }, ...snapshots.map((x) => ({ value: x.id, label: x.name, description: `${levelShort[x.level]} · ${snapshotSource(x, names)} · ${ago(x.created_at)}` }))]}
                   value={snapshotId}
                   onChange={setSnapshotId}
@@ -359,7 +357,6 @@ export function SandboxesPage() {
       <VStack gap={4}>
         <VStack gap={1}>
           <PageTitle>{inBots ? 'Computers' : 'Sandboxes'}</PageTitle>
-          <Text color="secondary">Where your agents run their commands and keep their files.</Text>
           {view === 'environments' && environments && environments.length > 0 && <Text type="supporting" color="secondary">{summarize(environments, places)}</Text>}
         </VStack>
         <HStack gap={3} vAlign="center" wrap="wrap">
@@ -383,7 +380,6 @@ export function SandboxesPage() {
               <EmptyState
                 icon={<Icon icon={CircleStackIcon} size="lg" color="secondary" />}
                 title="No sandboxes yet."
-                description="A sandbox is an isolated machine an agent runs in, with its own files. Create one, then pick it when you start a chat."
                 actions={<Button label="New sandbox" onClick={() => setDialog('environment')} />}
               />
             ) : (
@@ -442,7 +438,6 @@ export function SandboxesPage() {
               <EmptyState
                 icon={<Icon icon={DocumentDuplicateIcon} size="lg" color="secondary" />}
                 title="No templates yet."
-                description="A template saves a setup (software, starter files, commands) so every new sandbox begins the same way."
                 actions={<Button label="New template" onClick={() => setDialog('template')} />}
               />
             ) : (

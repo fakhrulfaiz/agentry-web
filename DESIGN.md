@@ -2,12 +2,12 @@
 name: Agentry
 description: A familiar, quiet chat desk for working with your own agents and bots.
 colors:
-  signal-blue: "#2563eb"
-  signal-blue-dark: "#3b82f6"
-  signal-blue-ink: "#2563eb"
-  signal-blue-ink-dark: "#60a5fa"
-  signal-blue-wash: "#e0f2fe"
-  signal-blue-wash-dark: "#1e3a8a"
+  signal-blue: "#19398d"
+  signal-blue-dark: "#6a8dd8"
+  signal-blue-ink: "#19398d"
+  signal-blue-ink-dark: "#6a8dd8"
+  signal-blue-wash: "#e3e8f6"
+  signal-blue-wash-dark: "#1c2742"
   paper: "#ffffff"
   paper-dark: "#171717"
   card: "#ffffff"
@@ -69,7 +69,7 @@ typography:
     lineHeight: 1.5
 rounded:
   inner: "0.25rem"
-  element: "0.375rem"
+  element: "0.5rem"
   container: "0.5rem"
   page: "0.75rem"
   full: "9999px"
@@ -113,6 +113,9 @@ components:
     rounded: "10px"
     size: "40px"
 ---
+
+> **2026-12-08:** the palette, radii (0.375 / 0.5 / 0.75 / 1rem) and shadows changed to the user's tweakcn theme: deep blue `#19398d` (dark `#6a8dd8`), cool paper `#f3f5fb` beside a white sidebar, near-black secondary buttons, and raised primary, secondary and destructive buttons (an exception to Flat-at-Rest). `src/ui/theme/brand.ts` is the source of truth where this file differs.
+
 
 # Design System: Agentry
 

@@ -2,7 +2,7 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'tool_groups', 'presets'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'tool_groups', 'presets', 'model-providers'])
 
 type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' }
 interface Rule {
@@ -187,6 +187,10 @@ const RULES: readonly Rule[] = [
   // Saved app tools: list and delete (made by the Agentry assistant).
   { methods: ['GET'], segments: ['agents', 'app-tools'] },
   { methods: ['DELETE'], segments: ['agents', 'app-tools', APP_TOOL] },
+  // Model providers (Settings → Models); keys go up and are never returned.
+  { methods: ['GET'], segments: ['agents', 'model-providers'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER] },
+  { methods: ['POST'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER, 'discover'] },
   // Claude Code: sign-in status, sign out, and the two-step sign-in (the token stays in the API).
   { methods: ['GET', 'DELETE'], segments: ['agents', 'connectors', 'claude-code'] },
   { methods: ['POST'], segments: ['agents', 'connectors', 'claude-code', 'sign-in'] },

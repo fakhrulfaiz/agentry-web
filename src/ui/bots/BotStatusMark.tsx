@@ -17,7 +17,7 @@ const styles = stylex.create({
 const MARKS: Record<Exclude<RoomStatus, 'available'>, { variant: 'accent' | 'warning' | 'neutral'; pulsing: boolean; words: string }> = {
   working: { variant: 'accent', pulsing: true, words: 'Working' },
   queued: { variant: 'accent', pulsing: true, words: 'Has a message waiting' },
-  'needs you': { variant: 'warning', pulsing: false, words: 'Needs you' },
+  'needs you': { variant: 'warning', pulsing: true, words: 'Needs you' },
   paused: { variant: 'neutral', pulsing: false, words: 'Paused' },
 }
 

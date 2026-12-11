@@ -108,7 +108,6 @@ export function ConnectorsForm({ configured, last4, disabled = false }: { config
                 }}
                 status={error ? { type: 'error', message: error } : undefined}
               />
-              <Text type="supporting">Your key lets chats use your connected apps. It is stored encrypted and never shown again. A new key applies to chats you start after saving it.</Text>
               <HStack gap={2}>
                 <Button type="submit" variant="primary" label="Save" isLoading={pending} isDisabled={!key.trim()} />
                 {replacing && <Button variant="secondary" label="Cancel" onClick={() => { setReplacing(false); setKey(''); setError(null) }} isDisabled={pending} />}

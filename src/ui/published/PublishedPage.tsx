@@ -113,9 +113,6 @@ export function PublishedPage() {
       <VStack gap={4}>
         <VStack gap={1}>
           <PageTitle>Published</PageTitle>
-          <Text type="supporting" color="secondary">
-            {inBots ? 'Sites your bots put online.' : 'Sites your agents and bots put online. Anyone with the address can open them.'}
-          </Text>
         </VStack>
         {error !== null && <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />}
         {sites === null && error === null ? (
@@ -124,7 +121,6 @@ export function PublishedPage() {
           <EmptyState
             icon={<Icon icon={GlobeAltIcon} size="lg" color="secondary" />}
             title="Nothing published yet."
-            description={inBots ? 'Ask a bot to publish what it built. It asks you first.' : 'Ask an agent or a bot to publish a site it built. It asks you first.'}
           />
         ) : sites !== null && (
           <VStack gap={3}>

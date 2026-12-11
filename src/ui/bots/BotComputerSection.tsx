@@ -92,7 +92,6 @@ export function BotComputerSection({ bot, bots, kind, environmentId, onChange, s
           <Text type="supporting">{stateLine}</Text>
         </HStack>
       )}
-      <Text type="supporting" color="secondary">Applies from the next message, in a new session.</Text>
     </VStack>
   )
 }

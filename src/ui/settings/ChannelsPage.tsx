@@ -156,17 +156,16 @@ export function ChannelsPage({ isAdmin }: { isAdmin: boolean }) {
     <VStack gap={5} padding={4} width="100%" maxWidth={900}>
       <VStack gap={1}>
         <Heading level={1}>Channels</Heading>
-        <Text>Connect Agentry to messaging platforms and event sources supported by Chat SDK.</Text>
-        <Text type="supporting">{isAdmin ? 'Configure platform credentials here. The API checks admin access when you save; credentials are encrypted and never shown again.' : 'Ask an Agentry admin to configure platform credentials.'}</Text>
+{!isAdmin && <Text type="supporting">Ask an Agentry admin to configure platform credentials.</Text>}
       </VStack>
       {error && <Text type="supporting" role="alert">{error}</Text>}
       <Card padding={5}>
         <VStack gap={3}>
           <Heading level={2}>Connect a chat</Heading>
-          <Text>Choose a configured platform and the agent this account should talk to. Agentry keeps one chat session per paired account. Send <code>/pair CODE</code> in a direct message; for issue and event sources, mention the bot and include the code in the thread. Codes expire after 10 minutes.</Text>
+          <Text>Send <code>/pair CODE</code> to the bot within 10 minutes.</Text>
           <HStack gap={3} align="end">
             <Selector label="Platform" options={pairable.map((item) => ({ value: item.id, label: item.name }))} value={provider} onChange={setProvider} isDisabled={pairable.length === 0} />
-            <Selector label="Agent" description="New chats from this account will use this agent." options={agents.map((agent) => ({ value: agent.id, label: agent.name ?? agent.id, description: agent.description }))} value={agentId} onChange={setAgentId} isDisabled={agents.length === 0} />
+            <Selector label="Agent" options={agents.map((agent) => ({ value: agent.id, label: agent.name ?? agent.id, description: agent.description }))} value={agentId} onChange={setAgentId} isDisabled={agents.length === 0} />
             <Button label="Create pairing code" onClick={pairDevice} isDisabled={!provider || busy} />
           </HStack>
           {pairable.length === 0 && <Text type="supporting">No messaging adapters are configured. Add credentials on a platform card below to enable one.</Text>}
@@ -197,8 +196,7 @@ export function ChannelsPage({ isAdmin }: { isAdmin: boolean }) {
         isOpen={editing !== null}
         onClose={() => { if (!busy) setEditing(null) }}
         title={`Configure ${editing?.name ?? 'channel'}`}
-        subtitle="Credentials are encrypted server-side and cannot be read back. Saving applies the adapter immediately."
-        note={editing?.id === 'telegram' ? 'Choose polling for a local test. Webhook mode needs a public HTTPS endpoint and a secret token.' : editing?.setup?.notes ?? 'Credentials are encrypted and applied immediately after saving.'}
+        note={editing?.id === 'telegram' ? 'Webhook mode needs public HTTPS and a secret token.' : editing?.setup?.notes}
         action={{ label: 'Save and connect', isLoading: busy, isDisabled: busy }}
         isBusy={busy}
         onSubmit={(event) => { void saveConfig(event) }}
@@ -208,12 +206,12 @@ export function ChannelsPage({ isAdmin }: { isAdmin: boolean }) {
             <TextInput label="Bot token" type="password" autoComplete="off" value={telegram.botToken} onChange={(botToken) => setTelegram((current) => ({ ...current, botToken }))} isRequired />
             <TextInput label="Webhook secret token" type="password" autoComplete="off" description="Required for webhook mode; leave blank for polling." value={telegram.secretToken} onChange={(secretToken) => setTelegram((current) => ({ ...current, secretToken }))} isOptional />
             <TextInput label="Bot username" description="Optional; omit the @." value={telegram.userName} onChange={(userName) => setTelegram((current) => ({ ...current, userName }))} isOptional />
-            <Selector label="Connection mode" description="Polling works from localhost. Webhook needs a public HTTPS URL." options={[{ value: 'auto', label: 'Automatic', description: 'Use an existing webhook, or polling when none is set.' }, { value: 'polling', label: 'Polling', description: 'Best for local development; clears any configured webhook.' }, { value: 'webhook', label: 'Webhook', description: 'For a publicly reachable HTTPS endpoint.' }]} value={telegram.mode} onChange={(mode) => setTelegram((current) => ({ ...current, mode }))} />
+            <Selector label="Connection mode" options={[{ value: 'auto', label: 'Automatic', description: 'Use an existing webhook, or polling when none is set.' }, { value: 'polling', label: 'Polling', description: 'Best for local development; clears any configured webhook.' }, { value: 'webhook', label: 'Webhook', description: 'For a publicly reachable HTTPS endpoint.' }]} value={telegram.mode} onChange={(mode) => setTelegram((current) => ({ ...current, mode }))} />
           </VStack>
         ) : editing?.setup ? (
           <VStack gap={3}>
             {editing.setup.required.map((field) => <TextInput key={field.key} label={field.description} type={field.secret ? 'password' : 'text'} autoComplete="off" value={fieldValues[field.key] ?? ''} onChange={(value) => setFieldValues((current) => ({ ...current, [field.key]: value }))} isRequired />)}
-            {editing.setup.credential_modes.length > 0 && <Selector label="Authentication" description="Choose one credential method for this adapter." options={editing.setup.credential_modes.map((mode) => ({ value: mode.label, label: mode.label }))} value={credentialMode} onChange={setCredentialMode} />}
+            {editing.setup.credential_modes.length > 0 && <Selector label="Authentication" options={editing.setup.credential_modes.map((mode) => ({ value: mode.label, label: mode.label }))} value={credentialMode} onChange={setCredentialMode} />}
             {editing.setup.credential_modes.find((mode) => mode.label === credentialMode)?.fields.map((field) => <TextInput key={field.key} label={field.description} type={field.secret ? 'password' : 'text'} autoComplete="off" value={fieldValues[field.key] ?? ''} onChange={(value) => setFieldValues((current) => ({ ...current, [field.key]: value }))} isRequired />)}
             {editing.setup.optional.length > 0 && <details><summary>Optional settings</summary><VStack gap={3}>{editing.setup.optional.map((field) => <TextInput key={field.key} label={field.description} type={field.secret ? 'password' : 'text'} autoComplete="off" value={fieldValues[field.key] ?? ''} onChange={(value) => setFieldValues((current) => ({ ...current, [field.key]: value }))} isOptional />)}</VStack></details>}
             {editing.setup.config.length > 0 && <details><summary>Advanced options</summary><VStack gap={2}><Text type="supporting">Optional adapter constructor options: {editing.setup.config.join(', ')}.</Text><TextArea label="Additional options (JSON)" isOptional rows={5} value={optionsText} onChange={setOptionsText} /></VStack></details>}

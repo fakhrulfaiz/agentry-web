@@ -17,7 +17,7 @@ vi.mock('@/ui/settings/SettingsForm', () => ({ SettingsForm: () => <p>general pa
 
 import { SettingsDialog } from '@/ui/settings/SettingsDialog'
 
-const props = { identity: { owner: 'o', roles: [], displayName: 'O' }, theme: 'system' as const, model: null, canConfigureChannels: false }
+const props = { identity: { owner: 'o', roles: [], displayName: 'O' }, theme: 'system' as const, canConfigureChannels: false }
 
 afterEach(() => {
   cleanup()

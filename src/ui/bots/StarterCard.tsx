@@ -43,7 +43,6 @@ export function StarterCard({ name, onPick, onDismiss }: { name: string; onPick(
         <HStack gap={2} vAlign="start">
           <StackItem size="fill">
             <Heading level={2}>Pick a starting point</Heading>
-            <Text type="supporting" color="secondary">{`${name} sets itself up for whichever you choose, or type your own below.`}</Text>
           </StackItem>
           <IconButton label="Close starting points" size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} />} onClick={onDismiss} />
         </HStack>

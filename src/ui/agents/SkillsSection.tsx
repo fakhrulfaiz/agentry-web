@@ -51,7 +51,6 @@ export function SkillsSection({ agentId, value, onChange }: { agentId?: string; 
         <SettingRow>
           <Switch
             label="Use all built-in skills"
-            description="Turn off to choose which built-in and library skills this agent loads."
             value={value === null}
             onChange={(all) => onChange(all ? null : { builtin: builtins, library: [] })}
           />
@@ -80,7 +79,6 @@ export function SkillsSection({ agentId, value, onChange }: { agentId?: string; 
       {agentId && (
         <VStack gap={2}>
           <Text weight="medium">Private skills</Text>
-          <Text type="supporting" color="secondary">Only this agent loads these.</Text>
           {own.length > 0 && (
             <List hasDividers density="compact">
               {own.map((s) => (

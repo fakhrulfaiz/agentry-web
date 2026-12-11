@@ -53,7 +53,6 @@ export function BotReplays({ bot }: { bot: Bot }) {
 
   return (
     <VStack gap={3}>
-      <Text type="supporting" color="secondary">Recordings of what {bot.name} did on its computer. Old ones are removed after 7 days.</Text>
       {error !== null && <Banner status="error" title={error} isDismissable onDismiss={() => setError(null)} />}
       {replays === null ? (
         error === null && <Spinner size="sm" label="Loading replays…" />

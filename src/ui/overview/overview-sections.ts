@@ -14,7 +14,8 @@ export const FINISHED_LIMIT = 30
 
 /** A bot's chat runs as a session tagged with its room; the Overview lists those through rooms instead. */
 export function isBotSession(session: Pick<OAIAgentSession, 'metadata'>): boolean {
-  const { room_id: roomId, bot_id: botId, kind } = session.metadata
+  const meta = session.metadata ?? {}
+  const { room_id: roomId, bot_id: botId, kind } = meta as Record<string, unknown>
   return roomId !== undefined || botId !== undefined || kind === 'room' || kind === 'room_chat' || kind === 'bot'
 }
 

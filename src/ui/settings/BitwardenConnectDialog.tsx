@@ -58,13 +58,12 @@ export function BitwardenConnectDialog({ onClose, onConnected }: { onClose(): vo
       isOpen
       onClose={onClose}
       title="Connect Bitwarden"
-      note="Stored encrypted on this server. You will not see it again."
       action={{ label: 'Connect', isLoading: busy, isDisabled: !canSave }}
       isBusy={busy}
       onSubmit={(event) => { event.preventDefault(); void connect() }}
     >
       <VStack gap={3}>
-        <Text type="supporting" color="secondary">Use a dedicated account that only sees what your agents should. In Bitwarden: Account settings → Security → Keys → View API key.</Text>
+        <Text type="supporting" color="secondary">Use a dedicated account. In Bitwarden: Account settings → Security → Keys → View API key.</Text>
         <RadioList label="Server" value={server} onChange={(v) => setServer(v === 'eu' ? 'eu' : v === 'self' ? 'self' : 'com')}>
           <RadioListItem value="com" label="Bitwarden.com" />
           <RadioListItem value="eu" label="Bitwarden.eu" />

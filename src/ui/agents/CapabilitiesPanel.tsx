@@ -89,14 +89,13 @@ export function CapabilitiesPanel({ groups, presets, kind = 'agent', preset, too
         isOpen={saving}
         onClose={() => setSaving(false)}
         title="Save as preset"
-        subtitle="Keeps these tool groups as a starting point for other agents."
         isBusy={busy}
         action={{ label: 'Save preset', isLoading: busy, isDisabled: !name.trim() }}
         onSubmit={(e) => { e.preventDefault(); if (name.trim()) void saveAsPreset() }}
       >
         {error !== null && <Banner status="error" title={error} />}
         <TextInput label="Name" value={name} onChange={setName} isRequired />
-        <TextInput label="One line" description="What agents on this preset are for." value={line} onChange={setLine} />
+        <TextInput label="One line" value={line} onChange={setLine} />
       </FormDialog>
     </VStack>
   )

@@ -46,9 +46,6 @@ export async function PluginsView({ searchParams, title = 'Plugins' }: { searchP
   const directory = status?.configured && authorization ? await loadDirectory(knownStatus(owner, keyStamp(status), authorization)) : null
   const connectors = (
     <VStack gap={5}>
-      <Text type="supporting" color="secondary">
-        Browse the apps your chats can use. Connect starts a chat that sets up your account.
-      </Text>
       <ConnectorsForm configured={status?.configured === true} last4={status?.last4 ?? null} disabled={disabled} />
       {directory}
     </VStack>
@@ -56,18 +53,12 @@ export async function PluginsView({ searchParams, title = 'Plugins' }: { searchP
   const skills = <SkillsTab />
   const connectAgents = (
     <VStack gap={5}>
-      <Text type="supporting" color="secondary">
-        Other agents your agents can hand work to. They run inside the chat&apos;s sandbox with your own account.
-      </Text>
       <ClaudeCodeSignIn />
       <LaterAgents />
     </VStack>
   )
   const appTools = (
     <VStack gap={5}>
-      <Text type="supporting" color="secondary">
-        Small tools Agentry saved for actions you use often. Every agent allowed that app can use them.
-      </Text>
       <AppTools />
     </VStack>
   )

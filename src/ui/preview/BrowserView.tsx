@@ -60,7 +60,7 @@ export function BrowserTab({ sessionId = null }: { sessionId?: string | null }) 
   const blocked = live.status === 'idle' ? CANNOT_BROWSE[live.reason] : undefined
   if (browser.calls === 0 && live.status !== 'live') {
     if (blocked) return <EmptyState title={blocked.title} description={blocked.description} headingLevel={2} />
-    return <EmptyState title="No browsing yet" description="When the agent uses its web browser, you can watch it here, with the pages it visited." headingLevel={2} />
+    return <EmptyState title="No browsing yet" headingLevel={2} />
   }
   const isLive = live.status === 'live'
   const current = isLive && live.frame.url ? live.frame : browser.current
@@ -113,13 +113,12 @@ export function BrowserTab({ sessionId = null }: { sessionId?: string | null }) 
       <VStack gap={3} xstyle={styles.notes}>
         {blocked && <Text type="supporting" color="secondary">{blocked.title}. {blocked.description}</Text>}
         {control.status === 'on' && (
-          <Text type="supporting" color="secondary">The agent waits until you hand the browser back. Esc leaves the page view; control returns to the agent after 5 minutes without input.</Text>
+          <Text type="supporting" color="secondary">The agent is waiting. Control returns after 5 idle minutes.</Text>
         )}
         {control.status === 'held' && <Text type="supporting" color="secondary">Take control here to use the page. The other tab hands it back when you do.</Text>}
         {control.status === 'off' && (control.error || (control.ended && ENDED[control.ended])) && (
           <Text type="supporting" color="secondary">{control.error ?? ENDED[control.ended!]}</Text>
         )}
-        {control.status !== 'on' && <Text type="supporting" color="secondary">You are watching the agent's browser. Take control to click and type in it yourself; the agent waits until you hand it back.</Text>}
         {browser.visited.length > 0 && <BrowserHistory pages={browser.visited} />}
       </VStack>
     </VStack>

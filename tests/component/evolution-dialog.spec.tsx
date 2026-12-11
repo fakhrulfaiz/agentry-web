@@ -65,7 +65,6 @@ describe('Evolve to bot', () => {
   it('shows one plain list of optional steps under a concise title and summary', async () => {
     const { dialog } = await openDialog()
     expect(dialog).toHaveAccessibleName('Make a bot from Ada')
-    expect(dialog).toHaveTextContent('A separate bot; the source agent is not changed.')
     for (const label of [
       'Seed memory', 'Open its chat', 'Proactive schedule',
     ]) {

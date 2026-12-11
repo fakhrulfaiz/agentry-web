@@ -48,7 +48,6 @@ export function DepartmentNameDialog({ isOpen, department, onClose, onDone }: {
       isOpen={isOpen}
       onClose={onClose}
       title={department === null ? 'New department' : 'Rename department'}
-      subtitle="A folder for your bots. It never limits who a bot can ask."
       isBusy={busy}
       onSubmit={(e) => { e.preventDefault(); submit() }}
       action={{ label: department === null ? 'Create' : 'Save', isLoading: busy, isDisabled: name.trim() === '' }}

@@ -229,7 +229,6 @@ export function OverviewPage() {
           <EmptyState
             icon={<Icon icon={Squares2X2Icon} size="lg" color="secondary" />}
             title="Nothing to show yet."
-            description="Start a chat or make a bot and it shows up here."
             actions={<HStack gap={2}><Button label="New chat" onClick={() => router.push('/')} /><Button label="New bot" variant="secondary" onClick={() => router.push('/bots')} /></HStack>}
           />
         )}

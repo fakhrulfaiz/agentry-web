@@ -125,7 +125,7 @@ function UploadDialog({ isOpen, onClose, onUploaded }: { isOpen: boolean; onClos
   }
 
   return (
-    <FormDialog isOpen={isOpen} onClose={onClose} isBusy={busy} width={460} title="Upload snapshot" subtitle="A .tar.gz of workspace files, such as one you downloaded." onSubmit={(e) => void upload(e)} action={{ label: 'Upload', isLoading: busy, isDisabled: !file }}>
+    <FormDialog isOpen={isOpen} onClose={onClose} isBusy={busy} width={460} title="Upload snapshot" onSubmit={(e) => void upload(e)} action={{ label: 'Upload', isLoading: busy, isDisabled: !file }}>
       <FileInput label="Archive" accept=".tar.gz,.tgz,.tar,application/gzip,application/x-tar" value={file} onChange={(v) => { setFile(Array.isArray(v) ? (v[0] ?? null) : v); setError(null) }} isDisabled={busy} />
       <TextInput label="Name" isOptional placeholder="Before the refactor" value={name} onChange={(v) => { setName(v); setError(null) }} isDisabled={busy} />
       {busy && <ProgressBar label="Uploading" value={Math.round(progress * 100)} />}
@@ -319,7 +319,7 @@ export function SnapshotsPanel({ environmentId, levels, canSave, onRestored, onN
       {snaps === null ? (
         <Skeleton height={96} />
       ) : snaps.length === 0 ? (
-        <EmptyState title="No snapshots yet." description="Save one before a risky change." />
+        <EmptyState title="No snapshots yet." />
       ) : (
         <SnapshotList label="Snapshots" snaps={snaps} onRestore={setRestoring} onNewFrom={setNewFrom} onDelete={setDeleting} />
       )}

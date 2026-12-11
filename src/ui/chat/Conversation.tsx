@@ -33,6 +33,7 @@ import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut, isUsageLimit, SETTING_NOT_LIVE } from '@/api/client'
+import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgentSession } from '@/api/types'
 import type { MessageView } from '@/chat/reducer'
 import { AppCommandError, chooseEffort, chooseModel, type AppCommandHandlers } from '@/commands/app-commands'
@@ -281,15 +282,18 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   // The model menu offers the same models as a new chat; without them it still names the session's.
   useEffect(() => {
     let live = true
-    api.models().then(
+    const load = () => api.models().then(
       (list) => live && setModels(list),
       (error: unknown) => {
         if (isSignedOut(error)) return goToLogin()
         if (live) setModels([])
       },
     )
+    void load()
+    const unsubscribe = onModelsChanged(() => void load())
     return () => {
       live = false
+      unsubscribe()
     }
   }, [])
   const modelOptions = useMemo(() => {

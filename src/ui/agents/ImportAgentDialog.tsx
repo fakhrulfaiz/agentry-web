@@ -72,8 +72,6 @@ export function ImportAgentDialog({ isOpen, onClose, onDraft }: {
       onClose={() => { reset(); onClose() }}
       width="min(560px, 96vw)"
       title="Import an agent"
-      subtitle="A Claude Code agent file or an Agentry agent, from GitHub, a gist, or pasted text."
-      note="Nothing is saved until you review the agent and save it."
       onSubmit={submit}
       action={{ label: 'Read', isLoading: pending, isDisabled: mode === 'link' ? !url.trim() : !text.trim() }}
     >

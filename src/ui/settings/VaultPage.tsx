@@ -84,14 +84,13 @@ export function VaultPage() {
       <HStack hAlign="between" vAlign="center" gap={2}>
         <VStack gap={1}>
           <Heading level={2}>Vault</Heading>
-          <Text type="supporting" color="secondary">Keys, tokens and logins your agents use in sandbox chats. Agents get them in their commands and never see the values; any value printed shows as [secret NAME].</Text>
         </VStack>
         {enabled && <Button label="Add" variant="primary" onClick={() => setEditing('new')} />}
       </HStack>
       {failed && <Banner status="error" title="Could not load the Vault" description="Reload to try again." />}
       {!enabled && <Text type="supporting">This server can&apos;t store secrets yet. Ask the administrator to set AGENTRY_SECRETS_KEY.</Text>}
       {enabled && secrets !== null && secrets.length === 0 && (
-        <Text type="supporting">No secrets yet. Add one, or an agent asks for it with a card when it needs one.</Text>
+        <Text type="supporting">No secrets yet.</Text>
       )}
       {enabled && secrets !== null && secrets.length > 0 && (
         <SettingList label="Secrets">

@@ -115,7 +115,7 @@ export function TasksTab() {
   const view = useTasksView()
   const now = useNow(tasks.some((t) => t.status === 'running') || jobs.some(isLiveJob))
   const shown = visibleJobs(jobs, now)
-  if (tasks.length === 0 && shown.length === 0) return <EmptyState title="No background tasks" description="Subagents and background commands this chat starts will be listed here." headingLevel={2} />
+  if (tasks.length === 0 && shown.length === 0) return <EmptyState title="No background tasks" headingLevel={2} />
   const flow = view === 'flow' && tasks.length > 0
   return (
     <VStack gap={3} data-testid="tasks-list">
@@ -144,7 +144,7 @@ const TODO_ICON: Record<TodoStatus, typeof CheckCircleIcon> = { completed: Check
 /** The agent's current to-do list. */
 export function PlanTab() {
   const { todos } = usePanelConversation()
-  if (todos.length === 0) return <EmptyState title="No plan yet" description="When the agent keeps a to-do list, it appears here and ticks off as it works." headingLevel={2} />
+  if (todos.length === 0) return <EmptyState title="No plan yet" headingLevel={2} />
   return (
     <VStack gap={2} data-testid="plan-list">
       {todos.map((t, i) => (

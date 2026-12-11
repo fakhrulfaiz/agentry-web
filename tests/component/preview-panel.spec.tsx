@@ -70,7 +70,7 @@ describe('PreviewPanel start page and terminals', () => {
       </PreviewPanelProvider>,
     )
     act(() => controls!.showStart())
-    expect(await screen.findByText('Only chats that run in a sandbox have a terminal')).toBeInTheDocument()
+    expect(await screen.findAllByText('Needs a sandbox chat')).not.toHaveLength(0)
     expect(screen.getByRole('button', { name: /^Files/ })).toBeInTheDocument()
     rerender(
       <PreviewPanelProvider sessionId="s1">

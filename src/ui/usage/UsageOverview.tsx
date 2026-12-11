@@ -242,7 +242,6 @@ export function UsageOverview({ onSetPrice }: { onSetPrice?: () => void }) {
             {onSetPrice !== undefined && <Button label="Set a price" size="sm" variant="ghost" onClick={onSetPrice} />}
           </HStack>
         )}
-        <Text type="supporting" color="secondary">Chat, bot and scheduled turns are counted as they finish. Helper agents and self-learning are not counted yet.</Text>
       </VStack>
 
       <VStack gap={3}>
@@ -251,7 +250,7 @@ export function UsageOverview({ onSetPrice }: { onSetPrice?: () => void }) {
           <Selector label="Break down by" isLabelHidden size="sm" variant="secondary" value={board} onChange={(value) => value !== null && setBoard(value as Board)} options={BOARDS.map((entry) => ({ value: entry.value, label: entry.label }))} />
         </HStack>
         {source === null ? <Skeleton width="100%" height="6rem" /> : boardRows.length === 0
-          ? <Text type="supporting" color="secondary">Nothing in this range yet. Chats, bots and scheduled runs show up here once they use a model.</Text>
+          ? <Text type="supporting" color="secondary">Nothing in this range.</Text>
           : <Table<BoardRow> aria-label={`Usage by ${board}`} density="compact" data={boardRows} columns={columns} idKey="key" hasHover />}
       </VStack>
     </VStack>

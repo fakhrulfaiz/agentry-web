@@ -144,7 +144,7 @@ export function PortPreview({ environmentId }: { environmentId: string }) {
       ) : port === null && ports.length === 0 && choice !== OTHER ? (
         <EmptyState
           title="Nothing is listening yet"
-          description="Ask the agent to start your app, for example `npm run dev -- --host 0.0.0.0`. Apps listening on all addresses are listed here; for any other port, choose Other port."
+          description="Start an app on 0.0.0.0, or choose Other port."
           headingLevel={2}
           data-testid="preview-empty"
         />

@@ -803,7 +803,7 @@ describe('Shell', () => {
   it('renders the sidebar inline at desktop width', async () => {
     setViewport(false)
     apiMock.listSessions.mockResolvedValue(page([session('s1', 'Plan the launch')]))
-    render(<Shell identity={IDENTITY} settings={{ theme: 'system', model: null, canConfigureChannels: false }}>content</Shell>)
+    render(<Shell identity={IDENTITY} settings={{ theme: 'system', canConfigureChannels: false }}>content</Shell>)
     expect(await screen.findByRole('link', { name: 'Plan the launch' })).toBeVisible()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -812,7 +812,7 @@ describe('Shell', () => {
     setViewport(true)
     apiMock.listSessions.mockResolvedValue(page([session('s1', 'Plan the launch')]))
     const user = userEvent.setup()
-    render(<Shell identity={IDENTITY} settings={{ theme: 'system', model: null, canConfigureChannels: false }}>content</Shell>)
+    render(<Shell identity={IDENTITY} settings={{ theme: 'system', canConfigureChannels: false }}>content</Shell>)
     await waitFor(() => expect(apiMock.listSessions).toHaveBeenCalled())
     expect(screen.queryByRole('link', { name: 'Plan the launch' })).not.toBeInTheDocument()
 
@@ -904,7 +904,7 @@ describe('Bots mode', () => {
   it('hides the floating Ask Agentry launcher and shortcut in the Bots area', () => {
     nav.pathname = '/bots'
     askAgentryStore.reset()
-    render(<Shell identity={IDENTITY} settings={{ theme: 'system', model: null, canConfigureChannels: false }}>content</Shell>)
+    render(<Shell identity={IDENTITY} settings={{ theme: 'system', canConfigureChannels: false }}>content</Shell>)
     expect(screen.queryByRole('button', { name: 'Ask Agentry' })).not.toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'a', ctrlKey: true, shiftKey: true })
     expect(askAgentryStore.get().isOpen).toBe(false)

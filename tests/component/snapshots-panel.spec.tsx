@@ -103,8 +103,7 @@ describe('SnapshotsPanel', () => {
   it('shows one line and the save button when there are none', async () => {
     apiMock.listEnvironmentSnapshots.mockResolvedValue(page([]))
     renderPanel()
-    expect(await screen.findByText('No snapshots yet.')).toBeInTheDocument()
-    expect(screen.getByText('Save one before a risky change.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No snapshots yet.' })).toBeInTheDocument()
   })
 
   it('saves from the dialog: only the place levels, plain words, name optional', async () => {
@@ -189,7 +188,7 @@ describe('SnapshotsPanel', () => {
     apiMock.listEnvironmentSnapshots.mockResolvedValue(page([]))
     await user.click(screen.getByRole('button', { name: 'Delete snapshot' }))
     await waitFor(() => expect(apiMock.deleteEnvironmentSnapshot).toHaveBeenCalledWith(`snap_${'a'.repeat(32)}`))
-    expect(await screen.findByText('No snapshots yet.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No snapshots yet.' })).toBeInTheDocument()
   })
 
   it('starts a new environment from a snapshot', async () => {

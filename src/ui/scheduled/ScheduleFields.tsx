@@ -88,7 +88,6 @@ export function ScheduleFields({
             <HStack gap={3} vAlign="center" justify="between" padding={3}>
               <VStack gap={0.5}>
                 <Text weight="medium">Tell me when it&apos;s done</Text>
-                <Text type="supporting" color="secondary">Message you in a paired channel (Settings → Notifications) when a run finishes.</Text>
               </VStack>
               <Switch label="Tell me when it's done" isLabelHidden value={values.notifyOnFinish} onChange={(notifyOnFinish) => onChange({ notifyOnFinish })} />
             </HStack>

@@ -37,7 +37,7 @@ export function DeleteEnvironmentDialog({ environmentId, name, isOpen, onClose, 
   return (
     <FormDialog isOpen={isOpen} onClose={onClose} width={440} title={`Delete ${name}?`} action={{ label: 'Delete sandbox', variant: 'destructive', onClick: () => onConfirm(count > 0 && also) }}>
       <Text>Its workspace and every file in it are removed. Chats that used it keep their history.</Text>
-      {count > 0 && <CheckboxInput label={`Also delete its ${String(count)} ${count === 1 ? 'snapshot' : 'snapshots'}`} description="Otherwise they are kept and can still start a new sandbox." value={also} onChange={setAlso} />}
+      {count > 0 && <CheckboxInput label={`Also delete its ${String(count)} ${count === 1 ? 'snapshot' : 'snapshots'}`} value={also} onChange={setAlso} />}
     </FormDialog>
   )
 }

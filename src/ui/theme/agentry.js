@@ -114,26 +114,26 @@ export const agentryTheme = {
     "--color-syntax-diff-header": "transparent",
     "--color-syntax-added-marker": "var(--color-syntax-punctuation)",
     "--color-syntax-removed-marker": "var(--color-syntax-punctuation)",
-    "--color-background-surface": "light-dark(#f9fafb, #1f1f1f)",
-    "--color-background-body": "light-dark(#ffffff, #171717)",
-    "--color-background-card": "light-dark(#ffffff, #262626)",
-    "--color-background-popover": "light-dark(#ffffff, #262626)",
-    "--color-background-muted": "light-dark(#f3f4f6, #262626)",
-    "--color-accent": "light-dark(#2563eb, #3b82f6)",
-    "--color-accent-muted": "light-dark(#e0f2fe, #1e3a8a)",
+    "--color-background-surface": "light-dark(#f3f5fb, #050505)",
+    "--color-background-body": "light-dark(#ffffff, #050505)",
+    "--color-background-card": "light-dark(#ffffff, #0a0a0a)",
+    "--color-background-popover": "light-dark(#ffffff, #171717)",
+    "--color-background-muted": "light-dark(#f5f5f5, #262626)",
+    "--color-accent": "light-dark(#19398d, #6a8dd8)",
+    "--color-accent-muted": "light-dark(#e3e8f6, #1c2742)",
     "--color-neutral": "light-dark(#0000000F, #ffffff1A)",
     "--color-overlay": "light-dark(#00000080, #000000CC)",
     "--color-overlay-hover": "light-dark(#0000000D, #ffffff0D)",
     "--color-overlay-pressed": "light-dark(#0000001A, #ffffff1A)",
-    "--color-text-primary": "light-dark(#262626, #e5e5e5)",
-    "--color-text-secondary": "light-dark(#4b5563, #a3a3a3)",
+    "--color-text-primary": "light-dark(#010101, #fafafa)",
+    "--color-text-secondary": "light-dark(#454545, #a1a1a1)",
     "--color-text-disabled": "light-dark(#919191, #525252)",
-    "--color-text-accent": "light-dark(#2563eb, #60a5fa)",
+    "--color-text-accent": "light-dark(#19398d, #6a8dd8)",
     "--color-on-dark": "#ffffff",
     "--color-on-light": "#111111",
-    "--color-on-accent": "light-dark(#ffffff, #111111)",
+    "--color-on-accent": "light-dark(#f3f5f9, #0a0a0a)",
     "--color-on-success": "light-dark(#ffffff, #111111)",
-    "--color-on-error": "light-dark(#ffffff, #111111)",
+    "--color-on-error": "light-dark(#ffffff, #0a0a0a)",
     "--color-on-warning": "#111111",
     "--color-info": "light-dark(#0074e2, #6d9cfe)",
     "--color-info-muted": "light-dark(#b9d7ff, #88bcff3D)",
@@ -146,17 +146,17 @@ export const agentryTheme = {
     "--color-on-success-muted": "light-dark(#00490b, #90ca90)",
     "--color-on-warning-muted": "light-dark(#4b3900, #eec448)",
     "--color-on-error-muted": "light-dark(#76000c, #ffaea7)",
-    "--color-icon-accent": "light-dark(#2563eb, #60a5fa)",
-    "--color-icon-primary": "light-dark(#000000, #ffffff)",
-    "--color-icon-secondary": "light-dark(#6a6a6a, #9e9e9e)",
+    "--color-icon-accent": "light-dark(#19398d, #6a8dd8)",
+    "--color-icon-primary": "light-dark(#010101, #fafafa)",
+    "--color-icon-secondary": "light-dark(#454545, #a1a1a1)",
     "--color-icon-disabled": "light-dark(#919191, #525252)",
     "--color-success": "light-dark(#198100, #64af4c)",
     "--color-warning": "#ffce2f",
-    "--color-error": "light-dark(#c9303a, #ff705d)",
+    "--color-error": "light-dark(#9b0033, #cd6e7b)",
     "--color-success-muted": "light-dark(#bce0bb, #90ca903D)",
     "--color-error-muted": "light-dark(#ffc4be, #ff98903D)",
     "--color-warning-muted": "light-dark(#fae19e, #e2b6233D)",
-    "--color-border": "light-dark(#e5e7eb, #404040)",
+    "--color-border": "light-dark(#e3e3e3, #282828)",
     "--color-border-emphasized": "light-dark(#d4d4d4, #525252)",
     "--color-skeleton": "light-dark(#d4d4d4, #525252)",
     "--color-shadow": "light-dark(#0000001A, #0000004D)",
@@ -202,10 +202,10 @@ export const agentryTheme = {
     "--color-icon-gray": "light-dark(#474747, #9e9e9e)",
     "--color-text-gray": "light-dark(#1b1b1b, #d4d4d4)",
     "--radius-none": "0px",
-    "--radius-inner": "0.25rem",
-    "--radius-element": "0.375rem",
-    "--radius-container": "0.5rem",
-    "--radius-page": "0.75rem",
+    "--radius-inner": "0.375rem",
+    "--radius-element": "0.5rem",
+    "--radius-container": "0.75rem",
+    "--radius-page": "1rem",
     "--radius-chat": "1rem",
     "--radius-full": "9999px",
     "--shadow-low": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 25%)), 0 4px 8px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 8%))",
@@ -342,11 +342,31 @@ export const agentryTheme = {
     },
     "button": {
       "variant:destructive": {
-        "backgroundColor": "var(--color-error-muted)",
-        "color": "var(--color-on-error-muted)"
+        "backgroundColor": "light-dark(#9b0033, #cd6e7b)",
+        "color": "light-dark(#ffffff, #0a0a0a)",
+        "boxShadow": "inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(16 24 48 / 0.28), 0 3px 6px -2px rgb(16 24 48 / 0.24)",
+        ":active": {
+          "boxShadow": "inset 0 1px 2px rgb(0 0 0 / 0.3)"
+        }
       },
       "base": {
         "flexShrink": "0"
+      },
+      "variant:primary": {
+        "boxShadow": "inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(16 24 48 / 0.28), 0 3px 6px -2px rgb(16 24 48 / 0.24)",
+        ":active": {
+          "boxShadow": "inset 0 1px 2px rgb(0 0 0 / 0.3)"
+        }
+      },
+      "variant:secondary": {
+        "boxShadow": "inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(16 24 48 / 0.28), 0 3px 6px -2px rgb(16 24 48 / 0.24)",
+        ":active": {
+          "boxShadow": "inset 0 1px 2px rgb(0 0 0 / 0.3)"
+        },
+        "backgroundColor": "light-dark(#0a0a0a, #171717)",
+        "color": "light-dark(#f5f7fb, #fafafa)",
+        "--color-icon-primary": "light-dark(#f5f7fb, #fafafa)",
+        "--color-text-primary": "light-dark(#f5f7fb, #fafafa)"
       }
     },
     "badge": {
@@ -437,7 +457,8 @@ export const agentryTheme = {
     },
     "card": {
       "base": {
-        "padding": "var(--spacing-3)"
+        "padding": "var(--spacing-3)",
+        "boxShadow": "0 1px 2px 0 rgb(26 33 55 / 0.06), 0 2px 4px -1px rgb(26 33 55 / 0.06)"
       },
       "variant:blue": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)"
@@ -474,22 +495,31 @@ export const agentryTheme = {
     },
     "text-input": {
       "base": {
-        "borderRadius": "var(--radius-inner)"
+        "borderRadius": "var(--radius-element)",
+        "backgroundColor": "light-dark(#ffffff, #121212)"
       }
     },
     "text-area": {
       "base": {
-        "borderRadius": "var(--radius-inner)"
+        "borderRadius": "var(--radius-element)",
+        "backgroundColor": "light-dark(#ffffff, #121212)"
       }
     },
     "selector": {
       "base": {
-        "borderRadius": "var(--radius-inner)"
+        "borderRadius": "var(--radius-element)",
+        "backgroundColor": "light-dark(#ffffff, #121212)"
       }
     },
     "typeahead": {
       "base": {
-        "borderRadius": "var(--radius-inner)"
+        "borderRadius": "var(--radius-element)",
+        "backgroundColor": "light-dark(#ffffff, #121212)"
+      }
+    },
+    "dialog": {
+      "base": {
+        "backgroundColor": "light-dark(#ffffff, #171717)"
       }
     }
   },

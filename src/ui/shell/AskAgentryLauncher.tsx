@@ -164,7 +164,6 @@ export function AskAgentryLauncher() {
             header={
               <DrawerHeader
                 title="Ask Agentry"
-                subtitle="Asks before it changes anything"
                 startContent={<IconTile icon={SparklesIcon} hue="blue" size="sm" />}
                 hasDivider
                 className="ask-agentry-header"

@@ -58,14 +58,10 @@ export function AppsSection({ connected, value, onChange, sendPolicy, onSendPoli
         <Text type="supporting" color="secondary">Connect apps on the <Link href="/plugins?tab=connectors">Plugins page</Link> to choose which this agent may use.</Text>
       ) : (
         <>
-        <Text type="supporting" color="secondary">
-          Choose the apps this agent may use. Gmail and Google Calendar can be enabled here before connecting an account; the agent will ask you to connect one when it needs it. You can also connect accounts on the <Link href="/plugins?tab=connectors">Plugins page</Link>.
-        </Text>
         <SettingList label={`Apps (${String(apps.length)})`}>
           <SettingRow>
             <Switch
               label="Limit this agent to specific apps"
-              description="Off: the agent may use every app you connect."
               value={value !== null}
               onChange={(limit) => onChange(limit ? Object.fromEntries(apps.map((slug) => [slug, 'all' as const])) : null)}
             />
@@ -95,7 +91,6 @@ export function AppsSection({ connected, value, onChange, sendPolicy, onSendPoli
       <SettingList>
         <SettingRow
           title="Sending on your behalf"
-          description="Emails, messages, posts and other changes an app makes for you."
           control={
             <SegmentedControl label="Sending on your behalf" size="sm" value={sendPolicy} onChange={(next) => onSendPolicy(next as 'ask' | 'auto')}>
               <SegmentedControlItem value="ask" label="Ask every time" />

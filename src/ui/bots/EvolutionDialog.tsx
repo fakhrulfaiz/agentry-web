@@ -14,6 +14,7 @@ import { api, ApiError, isSignedOut } from '@/api/client'
 import type { OAIAgent } from '@/api/types'
 import { setPendingFirst } from '@/chat/pending-first'
 import { goToLogin } from '@/chat/use-conversation'
+import { readModelCookie } from '@/ui/chat/model-cookie'
 import { SESSIONS_CHANGED } from '@/ui/shell/session-actions'
 import { FormDialog } from '@/ui/shared/FormDialog'
 
@@ -47,6 +48,10 @@ export function EvolutionDialog({ agent, isOpen, onClose }: { agent: OAIAgent | 
         api.createBot({ source_agent_id: agent.id, name: agent.name || undefined }),
         api.models(),
       ])
+      const defaultModel = readModelCookie()
+      if (defaultModel) {
+        try { await api.updateAgent(bot.id, { model: defaultModel }) } catch { /* keep the created bot */ }
+      }
       const steps = STEPS.filter((step) => chosen[step.id]).map((step) => step.label.toLowerCase())
       const text = [
         `Evolve saved agent ${agent.id} ("${agent.name || 'Untitled agent'}") into bot ${bot.id} (@${bot.handle}). The copy is already made.`,
@@ -71,9 +76,8 @@ export function EvolutionDialog({ agent, isOpen, onClose }: { agent: OAIAgent | 
       isOpen={isOpen}
       onClose={onClose}
       title={`Make a bot from ${agent?.name || 'this agent'}`}
-      subtitle="A separate bot; the source agent is not changed."
       width={520}
-      note={error ?? 'The maker will propose a plan and ask before each step.'}
+      note={error ?? undefined}
       isBusy={busy}
       action={{ label: 'Make bot', isLoading: busy, isDisabled: busy }}
       onSubmit={(event) => void submit(event)}

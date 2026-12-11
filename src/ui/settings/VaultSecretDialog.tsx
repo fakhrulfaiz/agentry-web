@@ -107,7 +107,6 @@ export function VaultSecretDialog({ secret, choices, bitwarden = false, onClose,
       isOpen
       onClose={onClose}
       title={isNew ? (login ? 'Add login' : 'Add secret') : `Edit ${secret.name}`}
-      note={login ? 'The password is never shown again after saving.' : 'The value is never shown again after saving.'}
       action={{ label: 'Save', isLoading: busy, isDisabled: !canSave }}
       isBusy={busy}
       onSubmit={event => { event.preventDefault(); void save() }}
@@ -122,13 +121,12 @@ export function VaultSecretDialog({ secret, choices, bitwarden = false, onClose,
         {isNew && (
           <TextInput
             label="Name"
-            description="How agents refer to it, like GITHUB_TOKEN."
             value={name}
             onChange={raw => setName(normalizeSecretName(raw))}
             {...(nameProblem === undefined ? {} : { status: { type: 'error' as const, message: nameProblem } })}
           />
         )}
-        {login && <TextInput label="Site" description="The website, like news.ycombinator.com. Agents can only type this login there." value={site} onChange={setSite} />}
+        {login && <TextInput label="Site" value={site} onChange={setSite} />}
         {login && <TextInput label="Username" value={username} onChange={setUsername} />}
         {isNew && bitwarden && (
           <RadioList label="Where the value comes from" value={from} onChange={v => setFrom(v === 'bitwarden' ? 'bitwarden' : 'value')}>
@@ -159,7 +157,7 @@ export function VaultSecretDialog({ secret, choices, bitwarden = false, onClose,
           {...(isNew ? {} : { placeholder: login ? 'Leave empty to keep it' : 'Leave empty to keep the current value' })}
           {...(valueProblem === undefined ? {} : { status: { type: 'error' as const, message: valueProblem } })}
         />}
-        <TextInput label="Note" isOptional description="What it is for; agents see this." value={note} onChange={setNote} />
+        <TextInput label="Note" isOptional description="Agents see this." value={note} onChange={setNote} />
         <RadioList label="Who may use it" value={scope} onChange={v => setScope(v === 'some' ? 'some' : 'all')}>
           <RadioListItem value="all" label="All agents" />
           <RadioListItem value="some" label="Choose agents" />

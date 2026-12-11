@@ -71,7 +71,6 @@ export function McpServersSection({ agentId, tools, onChange }: {
       <HStack gap={2} vAlign="center" hAlign="between">
         <VStack gap={0.5}>
           <Heading level={3}>MCP servers</Heading>
-          <Text type="supporting" color="secondary">Tools from other services, added by pasting a URL, a command or JSON.</Text>
         </VStack>
         {agentId !== undefined && <Button label="Add MCP server" variant="secondary" size="sm" onClick={() => setAdding(true)} />}
       </HStack>

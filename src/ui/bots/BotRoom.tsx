@@ -181,6 +181,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
   // reply, an error or Stop ends it. It survives a reload so the wait never looks stuck.
   const [awaitingResponse, setAwaitingResponse] = useState(false)
   const awaitingSince = useRef<string | null>(null)
+  const awaitingStartedAt = useRef<number | null>(null)
   const loading = useRef(false)
   const currentSession = useRef<string | null>(null)
   const [model, setModel] = useState<string | undefined>(undefined)
@@ -202,6 +203,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
 
   const settleAwaiting = useCallback(() => {
     awaitingSince.current = null
+    awaitingStartedAt.current = null
     setAwaitingResponse(false)
   }, [])
 
@@ -214,7 +216,15 @@ export function BotRoom({ roomId }: { roomId: string }) {
       // A stored bot line newer than the sent one means the turn has run; the
       // live stream may not be mounted yet (a brand-new chat), so this is the fallback.
       const since = awaitingSince.current
-      if (since !== null && messages.data.some((line) => line.role !== 'user' && line.created_at >= since)) settleAwaiting()
+      if (since !== null) {
+        const answered = messages.data.some((line) => line.role !== 'user' && line.created_at >= since)
+        if (answered) settleAwaiting()
+        // A failed turn (e.g. insufficient balance) can leave the room idle with no bot reply; stop the wait.
+        else if (room.busy !== true && awaitingStartedAt.current !== null && Date.now() - awaitingStartedAt.current > 8_000) {
+          settleAwaiting()
+          botPanel.open('inbox')
+        }
+      }
       if (linkedSession !== null) {
         const linked = messages.data.find((line) => line.session_id === linkedSession && 'bot_id' in line.author)
         const linkedBotId = linked !== undefined && 'bot_id' in linked.author ? linked.author.bot_id : undefined
@@ -299,6 +309,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
       // keeps the existing one until the current turn answers.
       if (!result.queued) {
         awaitingSince.current = result.message.created_at
+        awaitingStartedAt.current = Date.now()
         setAwaitingResponse(true)
       }
       await load()
@@ -456,8 +467,6 @@ export function BotRoom({ roomId }: { roomId: string }) {
               isOpen={confirmStop}
               onClose={() => setConfirmStop(false)}
               title="Stop this turn?"
-              subtitle="Only the turn in progress is cancelled."
-              note="Queued lines are kept and will be seen by the next turn."
               action={{ label: 'Stop turn', variant: 'destructive', onClick: () => void stop() }}
             >
               <Text>The current bot stops working; nothing already queued is lost.</Text>

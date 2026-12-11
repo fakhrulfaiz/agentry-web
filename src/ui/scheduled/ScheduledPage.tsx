@@ -347,7 +347,6 @@ export function ScheduledPage() {
           <EmptyState
             icon={<Icon icon={ClockIcon} size="lg" color="secondary" />}
             title={inBots ? "No routines yet." : "No scheduled tasks yet."}
-            description={inBots ? "Ask a bot in its chat to do something on a schedule, like every morning, and it shows up here." : "Set one up yourself, or start from a template below."}
             actions={
               inBots ? undefined : (
                 <Button

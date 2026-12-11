@@ -220,7 +220,7 @@ describe('EnvironmentDetail', () => {
 
   it('says what an empty workspace is for', async () => {
     render(<EnvironmentDetail environmentId="env_sbx" />)
-    expect(await screen.findByText('No files yet. Files the agent writes in /workspace show here.')).toBeInTheDocument()
+    expect(await screen.findByText('No files yet.')).toBeInTheDocument()
   })
 
   it('switches between Files, Terminal and Chats, and lists the chats on this environment newest first', async () => {

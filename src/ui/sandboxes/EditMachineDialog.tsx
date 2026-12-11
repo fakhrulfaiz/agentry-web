@@ -116,7 +116,6 @@ export function EditMachineDialog({ machine, onClose, onSaved }: { machine: Mach
       isOpen
       onClose={onClose}
       title={checking ? 'Check the new connection' : `Edit ${machine.name}`}
-      subtitle={checking ? undefined : 'Changes apply to new sandboxes. Ones already running keep going.'}
       width={560}
       label="Edit machine"
       isBusy={busy}
@@ -129,21 +128,21 @@ export function EditMachineDialog({ machine, onClose, onSaved }: { machine: Mach
         <>
           {error !== null && <Banner status="error" title={error} />}
           <TextInput label="Name" value={name} onChange={setName} isRequired />
-          <NumberInput label="Most sandboxes at once" isOptional min={1} step={1} description="Leave empty for no limit on this machine." value={maxRunning} onChange={setMaxRunning} />
-          <Switch label="On" description="When off, new sandboxes cannot start here. Ones already there are not touched." value={enabled} onChange={setEnabled} />
+          <NumberInput label="Most sandboxes at once" isOptional min={1} step={1} description="Empty means no limit." value={maxRunning} onChange={setMaxRunning} />
+          <Switch label="On" value={enabled} onChange={setEnabled} />
           {machine.kind !== 'docker' && (
             changing ? (
               <VStack gap={3}>
                 {isSsh && (
                   <HStack gap={3} vAlign="start">
-                    <StackItem size="fill"><TextInput label="Address" description="The user and the machine, like user@host." value={address} onChange={setAddress} isRequired /></StackItem>
+                    <StackItem size="fill"><TextInput label="Address" value={address} onChange={setAddress} isRequired /></StackItem>
                     <NumberInput label="Port" min={1} max={65535} value={port} onChange={setPort} />
                   </HStack>
                 )}
                 {isSsh ? (
-                  <TextArea label="Private key" rows={5} hasSpellCheck={false} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" description="The saved key is never shown, so enter it again to change the address. It is checked before anything is saved." value={secret} onChange={setSecret} isRequired />
+                  <TextArea label="Private key" rows={5} hasSpellCheck={false} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" description="Enter the key again to change the address." value={secret} onChange={setSecret} isRequired />
                 ) : (
-                  <TextInput label="API key" type="password" description="The new key is checked before anything is saved." value={secret} onChange={setSecret} isRequired />
+                  <TextInput label="API key" type="password" value={secret} onChange={setSecret} isRequired />
                 )}
                 <HStack><Button label="Keep the current connection" variant="ghost" size="sm" onClick={() => { setChanging(false); setSecret('') }} /></HStack>
               </VStack>

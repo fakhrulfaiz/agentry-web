@@ -14,6 +14,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import type { ShellIdentity } from '@/ui/shell/UserMenu'
 import type { ThemeMode } from '@/ui/theme/theme-cookie'
 import { ChannelsPage } from './ChannelsPage'
+import { ModelsPage } from './ModelsPage'
 import { NotificationsPage } from './NotificationsPage'
 import { SettingsForm } from './SettingsForm'
 import { SettingsSidebar } from './SettingsSidebar'
@@ -58,12 +59,11 @@ const ui = stylex.create({
 export interface SettingsDialogProps {
   identity: ShellIdentity
   theme: ThemeMode
-  model: string | null
   /** Whether channel controls are shown (the API still checks admin on writes). */
   canConfigureChannels: boolean
 }
 
-export function SettingsDialog({ identity, theme, model, canConfigureChannels }: SettingsDialogProps) {
+export function SettingsDialog({ identity, theme, canConfigureChannels }: SettingsDialogProps) {
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -86,7 +86,8 @@ export function SettingsDialog({ identity, theme, model, canConfigureChannels }:
             <SettingsSidebar page={page} onPick={go} />
           </div>
           <section aria-label="Settings page" {...stylex.props(ui.page)}>
-            {page === 'general' && <SettingsForm identity={identity} theme={theme} model={model} />}
+            {page === 'general' && <SettingsForm identity={identity} theme={theme} />}
+            {page === 'models' && <ModelsPage />}
             {page === 'vault' && <VaultPage />}
             {page === 'usage' && <UsageSettingsPage />}
             {page === 'notifications' && <NotificationsPage onOpenChannels={() => go('channels')} />}

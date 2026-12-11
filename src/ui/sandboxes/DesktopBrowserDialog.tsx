@@ -47,7 +47,7 @@ export function DesktopBrowserDialog({ environment, allowed, onClose, onChanged 
   }
 
   return (
-    <FormDialog isOpen={environment !== null} onClose={onClose} width={480} title="Browser" subtitle="Which browser this desktop uses." note="Applies the next time it starts." onSubmit={(e) => void save(e)} action={{ label: 'Save', isLoading: saving }} isBusy={saving}>
+    <FormDialog isOpen={environment !== null} onClose={onClose} width={480} title="Browser" note="Applies the next time it starts." onSubmit={(e) => void save(e)} action={{ label: 'Save', isLoading: saving }} isBusy={saving}>
       {error !== null && <Banner status="error" title={error} />}
       <BrowserChoice browser={browser} firefox={firefox} allowed={allowed} onBrowser={setBrowser} onFirefox={setFirefox} />
     </FormDialog>

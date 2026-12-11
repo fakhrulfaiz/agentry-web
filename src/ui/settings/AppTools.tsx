@@ -58,7 +58,7 @@ export function AppTools() {
   return (
     <VStack gap={2}>
       {tools.length === 0 ? (
-        <Text type="supporting">No app tools yet. Ask Agentry to save one for an app you use often.</Text>
+        <Text type="supporting">No app tools yet.</Text>
       ) : (
         <Card padding={2}>
           <List density="compact" hasDividers aria-label="App tools">

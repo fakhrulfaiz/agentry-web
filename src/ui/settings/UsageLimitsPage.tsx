@@ -147,19 +147,19 @@ export function UsageLimitsPage() {
     <VStack gap={4}>
       <VStack gap={1}>
         <Heading level={3}>Limits</Heading>
-        <Text type="supporting" color="secondary">In US dollars. Over a limit, new turns and scheduled runs wait and you get a Problem in the Inbox; a turn that is already running always finishes. Leave a field empty for no limit.</Text>
+        <Text type="supporting" color="secondary">US dollars. Empty means no limit.</Text>
       </VStack>
       {failed !== null && <Banner status="error" title={failed} />}
       {loaded && (
         <>
           <SettingList label="Spending limits">
-            <SettingRow title="Daily limit" description="Across everything you run, per day (UTC)." control={<AmountField label="Daily limit in dollars" value={daily} onChange={setDaily} />}>
+            <SettingRow title="Daily limit" control={<AmountField label="Daily limit in dollars" value={daily} onChange={setDaily} />}>
               <LimitMeter spent={spent.today} limit={parseAmount(daily)} warnAt={warnAt} period="Daily" />
             </SettingRow>
-            <SettingRow title="Monthly limit" description="Across everything you run, per calendar month (UTC)." control={<AmountField label="Monthly limit in dollars" value={monthly} onChange={setMonthly} />}>
+            <SettingRow title="Monthly limit" control={<AmountField label="Monthly limit in dollars" value={monthly} onChange={setMonthly} />}>
               <LimitMeter spent={spent.month} limit={parseAmount(monthly)} warnAt={warnAt} period="Monthly" />
             </SettingRow>
-            <SettingRow title="Warn me at" description="An Inbox note once per period when use passes this share of a limit." control={<HStack gap={1} vAlign="center"><AmountField label="Warning level in percent" placeholder="80" value={warn} onChange={setWarn} /><Text color="secondary">%</Text></HStack>} />
+            <SettingRow title="Warn me at" description="Inbox note at this share of a limit." control={<HStack gap={1} vAlign="center"><AmountField label="Warning level in percent" placeholder="80" value={warn} onChange={setWarn} /><Text color="secondary">%</Text></HStack>} />
           </SettingList>
           <VStack gap={2}>
             <HStack gap={3} vAlign="center" wrap="wrap">
@@ -281,7 +281,6 @@ export function UsageSettingsPage() {
     <VStack gap={8} padding={4} width="100%" maxWidth={860}>
       <VStack gap={1}>
         <Heading level={2}>Usage</Heading>
-        <Text type="supporting" color="secondary">What your agents and bots spent, where it went, and the limits that keep it in check.</Text>
       </VStack>
       <UsageOverview onSetPrice={() => prices.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
       <UsageLimitsPage />

@@ -167,7 +167,7 @@ export function SkillsTab() {
         </CardGrid>
       ) : view === 'learned' ? (
         learned === null ? null : learned.length === 0 ? (
-          <EmptyState title="Nothing learned yet" description="Skills your agents propose from your chats show up here, with the agent they belong to." />
+          <EmptyState title="Nothing learned yet" />
         ) : (
           <CardGrid label="Learned skills">
             {learned.map(({ agent, skill }) => {
@@ -196,7 +196,7 @@ export function SkillsTab() {
         <VStack gap={4}>
           <AddSkillMenu target={{ scope: 'library' }} onStaged={(s) => { void load(); void openReview(s) }} onCreated={() => { announceSkillsChanged(); void load() }} />
           {installed !== null && installed.length === 0 ? (
-            <EmptyState title="No skills yet" description="Upload a skill, import one from GitHub, write one here, or ask a chat to make one." />
+            <EmptyState title="No skills yet" />
           ) : (
             <CardGrid label="Library skills">
               {(installed ?? []).map((s) => {

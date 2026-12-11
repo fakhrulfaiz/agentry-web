@@ -44,7 +44,6 @@ export function ToolsPicker({ tools, allTools, value, onChange }: {
         <SettingRow>
           <Switch
             label="Allow every tool"
-            description="New tools Agentry adds later are included too. Turn off to choose."
             value={allTools}
             onChange={(all) => onChange({ allTools: all, tools: all ? value : value.length > 0 ? value : names })}
           />

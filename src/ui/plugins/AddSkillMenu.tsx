@@ -91,7 +91,6 @@ export function AddSkillMenu({ target, onStaged, onCreated }: {
         onClose={() => setGithub(null)}
         width={520}
         title="Import from GitHub"
-        subtitle="A public repository folder that holds SKILL.md."
         action={{ label: 'Import', onClick: () => void importFromGithub(), isLoading: busy, isDisabled: !github?.repo || !github?.path }}
       >
         {github && (

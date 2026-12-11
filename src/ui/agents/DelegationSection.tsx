@@ -58,7 +58,6 @@ export function DelegationSection({ value, onChange, selfId }: {
       <SettingList>
         <SettingRow
           title="Can delegate to"
-          description="Any saved agent can help, choose a shortlist, or turn delegation off. Built-in Agentry is always available when delegation is on."
           control={
             <SegmentedControl label="Can delegate to" size="sm" value={value.mode} onChange={(mode) => setMode(mode as AgentDelegationMode)}>
               {MODES.map(({ mode, label }) => <SegmentedControlItem key={mode} value={mode} label={label} />)}

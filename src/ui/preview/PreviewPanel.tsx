@@ -288,13 +288,13 @@ function FileView({
 
 function StartRow({
   icon, title, description, status, onOpen, disabled,
-}: { icon: IconType; title: string; description: string; status?: string; onOpen(): void; disabled?: boolean }) {
+}: { icon: IconType; title: string; description?: string; status?: string; onOpen(): void; disabled?: boolean }) {
   return (
     <button type="button" aria-disabled={disabled} onClick={disabled ? undefined : onOpen} {...stylex.props(styles.startRow, disabled && styles.startRowOff)}>
       <span {...stylex.props(styles.startIcon)}><Icon icon={icon} size="md" /></span>
       <span {...stylex.props(styles.startText)}>
         <Text weight="medium">{title}</Text>
-        <Text type="supporting" color="secondary" maxLines={1}>{description}</Text>
+        {description && <Text type="supporting" color="secondary" maxLines={1}>{description}</Text>}
       </span>
       {status && (
         <span {...stylex.props(styles.startStatus)}>
@@ -328,11 +328,11 @@ function StartPage({ canTerminal, fileCount }: { canTerminal: boolean; fileCount
     <div {...stylex.props(styles.startPage)} data-testid="preview-start">
       <div {...stylex.props(styles.startSection)}>
         <span {...stylex.props(styles.startHeading)}><Text type="supporting" weight="medium" color="secondary">Workspace</Text></span>
-        <StartRow icon={FolderIcon} title="Files" description="Everything in this chat’s workspace" status={fileCount > 0 ? plural(fileCount, 'file') : undefined} onOpen={actions.showFiles} />
+        <StartRow icon={FolderIcon} title="Files" status={fileCount > 0 ? plural(fileCount, 'file') : undefined} onOpen={actions.showFiles} />
         <StartRow
           icon={CommandLineIcon}
           title="Terminal"
-          description={canTerminal ? 'A shell in this chat’s sandbox' : 'Only chats that run in a sandbox have a terminal'}
+          description={canTerminal ? undefined : 'Needs a sandbox chat'}
           status={canTerminal && state.terminals.length > 0 ? `${String(state.terminals.length)} open` : undefined}
           onOpen={() => actions.openTerminal()}
           disabled={!canTerminal}
@@ -340,23 +340,22 @@ function StartPage({ canTerminal, fileCount }: { canTerminal: boolean; fileCount
         <StartRow
           icon={ComputerDesktopIcon}
           title="Preview"
-          description={canTerminal ? 'An app running in this chat’s sandbox' : 'Only chats that run in a sandbox can preview an app'}
+          description={canTerminal ? undefined : 'Needs a sandbox chat'}
           onOpen={() => actions.openView(PREVIEW_VIEW, PREVIEW_TITLE)}
           disabled={!canTerminal}
         />
         <StartRow
           icon={GlobeAltIcon}
           title="Browser"
-          description="Pages the agent’s web browser visited"
           status={browser.running ? 'Browsing…' : browser.current ? hostOf(browser.current.url) : undefined}
           onOpen={() => actions.openView(BROWSER_VIEW, BROWSER_TITLE)}
         />
       </div>
       <div {...stylex.props(styles.startSection)}>
         <span {...stylex.props(styles.startHeading)}><Text type="supporting" weight="medium" color="secondary">This chat</Text></span>
-        <StartRow icon={UserGroupIcon} title="Tasks" description="Subagents and background commands" status={taskStatus} onOpen={() => actions.openView('tasks', 'Tasks')} />
-        <StartRow icon={ListBulletIcon} title="Plan" description="The agent’s to-do list" status={count ? `${count} done` : undefined} onOpen={() => actions.openView('plan', 'Plan')} />
-        <StartRow icon={PencilSquareIcon} title="Changes" description="Files each turn changed, with diffs" onOpen={() => actions.openView('changes', 'Changes')} />
+        <StartRow icon={UserGroupIcon} title="Tasks" status={taskStatus} onOpen={() => actions.openView('tasks', 'Tasks')} />
+        <StartRow icon={ListBulletIcon} title="Plan" status={count ? `${count} done` : undefined} onOpen={() => actions.openView('plan', 'Plan')} />
+        <StartRow icon={PencilSquareIcon} title="Changes" onOpen={() => actions.openView('changes', 'Changes')} />
       </div>
     </div>
   )
@@ -500,7 +499,7 @@ export function PreviewPanel({ sessionId, idle, environmentId }: { sessionId: st
           </div>
         ) : onTerminal ? null : showingFiles ? (
           <div {...stylex.props(styles.filesPage)}>
-            {tree.length === 0 ? <EmptyState title="No files yet" description="Files the agent writes in this chat’s workspace appear here." headingLevel={2} /> : <FileTree tree={tree} onOpen={actions.openFile} />}
+            {tree.length === 0 ? <EmptyState title="No files yet" headingLevel={2} /> : <FileTree tree={tree} onOpen={actions.openFile} />}
           </div>
         ) : (
           <FileView sessionId={sessionId} path={state.active} size={entries.find((e) => e.path === state.active)?.size} tree={tree} reloadKey={reloadKey} onMissing={load} />

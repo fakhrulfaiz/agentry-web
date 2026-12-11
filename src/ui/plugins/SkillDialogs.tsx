@@ -94,12 +94,11 @@ export function SkillEditorDialog({ isOpen, initial, onSave, onClose, error, bus
       onClose={onClose}
       width={640}
       title={initial ? `Edit ${initial.name}` : 'Write a skill'}
-      subtitle="A skill is a set of instructions your agents load when a task needs it."
       action={{ label: actionLabel, onClick: () => onSave(draft), isLoading: busy, isDisabled: !draft.name || !draft.description || !draft.body }}
     >
       {error && <Banner status="error" title={error} />}
       <TextInput label="Name" description="Lowercase words joined by hyphens, such as weekly-report." value={draft.name} onChange={(name) => set({ name })} isDisabled={initial !== undefined} isRequired />
-      <TextInput label="Description" description="When an agent should use it." value={draft.description} onChange={(description) => set({ description })} isRequired />
+      <TextInput label="Description" value={draft.description} onChange={(description) => set({ description })} isRequired />
       <TextArea label="Instructions" description="Markdown." rows={12} value={draft.body} onChange={(body) => set({ body })} isRequired />
     </FormDialog>
   )

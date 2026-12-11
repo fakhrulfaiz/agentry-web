@@ -16,6 +16,7 @@ import { SparklesIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useMemo, useState } from 'react'
 import { api, ApiError, isSignedOut, SETTING_NOT_LIVE } from '@/api/client'
+import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgentSession } from '@/api/types'
 import type { UserFile } from '@/chat/attachments'
 import { browserState } from '@/chat/browser-tools'
@@ -77,7 +78,7 @@ function HelperStart({ onSessionCreated }: { onSessionCreated(id: string): void 
 
   useEffect(() => {
     let live = true
-    api.models().then(
+    const load = () => api.models().then(
       (list) => {
         if (!live) return
         setModels(list)
@@ -91,7 +92,9 @@ function HelperStart({ onSessionCreated }: { onSessionCreated(id: string): void 
         setFailure({ message: messageOf(error), unavailable: isUnavailable(error) })
       },
     )
-    return () => { live = false }
+    void load()
+    const unsubscribe = onModelsChanged(() => void load())
+    return () => { live = false; unsubscribe() }
   }, [])
 
   async function send(text: string) {
@@ -135,7 +138,6 @@ function HelperStart({ onSessionCreated }: { onSessionCreated(id: string): void 
             headingLevel={2}
             icon={<Icon icon={SparklesIcon} />}
             title="What can I help with?"
-            description="Ask about your chats, projects or sandboxes. Agentry asks before it changes anything."
           />
         ) : undefined}
         composer={
@@ -185,11 +187,13 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
         if (live) setFailure({ message: messageOf(error), unavailable: isUnavailable(error) })
       },
     )
-    api.models().then(
+    const load = () => api.models().then(
       (list) => { if (live) setModels(list) },
       () => { if (live) setModels([]) },
     )
-    return () => { live = false }
+    void load()
+    const unsubscribe = onModelsChanged(() => void load())
+    return () => { live = false; unsubscribe() }
   }, [sessionId])
 
   const modelOptions = useMemo(() => {

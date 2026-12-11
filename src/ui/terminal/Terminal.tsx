@@ -162,7 +162,7 @@ export function Terminal({ environmentId, isDisabled = false, variant = 'inline'
   return (
     <VStack gap={2}>
       <HStack gap={2} vAlign="center">
-        <StackItem size="fill"><Text type="supporting" color="secondary">A shell inside the sandbox, as the agent user.</Text></StackItem>
+        <StackItem size="fill"></StackItem>
         {!showing && <Button label="Open terminal" size="sm" isDisabled={isDisabled} onClick={() => void start()} />}
         {phase === 'ended' && <Button label="New terminal" size="sm" onClick={() => void start()} />}
         {showing && <Button label="Close" size="sm" variant="ghost" onClick={close} />}

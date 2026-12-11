@@ -29,9 +29,9 @@ type AddKind = Exclude<MachineKind, 'docker'>
 type Step = 'kind' | 'details' | 'check'
 
 const KINDS: Array<{ kind: AddKind; title: string; blurb: string; icon: TileIcon; hue: 'teal' | 'orange' | 'blue' }> = [
-  { kind: 'docker-ssh', title: 'Your own server', blurb: 'Runs Docker. Each sandbox is its own container, kept apart from the rest of the server. Recommended.', icon: ServerStackIcon, hue: 'teal' },
-  { kind: 'ssh-machine', title: 'Your own machine, no containers', blurb: 'Agents work straight on the machine, as the user you sign in with.', icon: CommandLineIcon, hue: 'orange' },
-  { kind: 'e2b', title: 'E2B, hosted', blurb: 'A hosted service that runs sandboxes for you. You need an E2B account.', icon: CloudIcon, hue: 'blue' },
+  { kind: 'docker-ssh', title: 'Your own server', blurb: 'One Docker container per sandbox. Recommended.', icon: ServerStackIcon, hue: 'teal' },
+  { kind: 'ssh-machine', title: 'Your own machine, no containers', blurb: 'Runs directly as your user.', icon: CommandLineIcon, hue: 'orange' },
+  { kind: 'e2b', title: 'E2B, hosted', blurb: 'Hosted. Needs an E2B account.', icon: CloudIcon, hue: 'blue' },
 ]
 
 /** `user@host` (a leading `ssh://` is fine) and a port become `ssh://user@host:port`; null when it is not an address. */
@@ -153,21 +153,21 @@ export function AddMachineDialog({ isOpen, onClose, onAdded }: { isOpen: boolean
           {kind === 'ssh-machine' && (
             <Banner status="warning" title="Nothing keeps agents apart from the machine." description="They run as the user you sign in with, with that user's sudo rights and every file it can reach. Use a machine you could rebuild, and a user made for this." />
           )}
-          <TextInput label="Name" isOptional placeholder={isSsh ? 'studio-mini' : 'E2B'} description="Shown in the list and when you pick where a sandbox runs." value={name} onChange={setName} />
+          <TextInput label="Name" isOptional placeholder={isSsh ? 'studio-mini' : 'E2B'} value={name} onChange={setName} />
           {isSsh ? (
             <>
               <HStack gap={3} vAlign="start">
                 <StackItem size="fill">
-                  <TextInput label="Address" placeholder="deploy@studio-mini.local" description="The user and the machine, like user@host." value={address} onChange={setAddress} isRequired />
+                  <TextInput label="Address" placeholder="deploy@studio-mini.local" value={address} onChange={setAddress} isRequired />
                 </StackItem>
                 <NumberInput label="Port" min={1} max={65535} value={port} onChange={setPort} />
               </HStack>
-              <TextArea label="Private key" rows={5} hasSpellCheck={false} placeholder={'-----BEGIN OPENSSH PRIVATE KEY-----'} description="The key for that user; its public half must already be allowed on the machine. Kept encrypted by the sandbox service and never shown again." value={privateKey} onChange={setPrivateKey} isRequired />
+              <TextArea label="Private key" rows={5} hasSpellCheck={false} placeholder={'-----BEGIN OPENSSH PRIVATE KEY-----'} description="Its public key must already be allowed on the machine." value={privateKey} onChange={setPrivateKey} isRequired />
             </>
           ) : (
             <>
-              <TextInput label="API key" type="password" value={apiKey} onChange={setApiKey} isRequired description="Kept encrypted by the sandbox service and never shown again." />
-              <TextInput label="Template" isOptional placeholder="base" description="The E2B template to start from. Leave empty for the default." value={template} onChange={setTemplate} />
+              <TextInput label="API key" type="password" value={apiKey} onChange={setApiKey} isRequired />
+              <TextInput label="Template" isOptional placeholder="base" description="Empty uses the default." value={template} onChange={setTemplate} />
             </>
           )}
         </>

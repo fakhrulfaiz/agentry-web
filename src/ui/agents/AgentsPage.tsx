@@ -136,7 +136,6 @@ export function AgentsPage() {
             <EmptyState
               icon={<Icon icon={UserGroupIcon} size="lg" color="secondary" />}
               title="No agents yet."
-              description="An agent is a saved setup: instructions, a model and the tools it may use. Pick one from the Library, import one, or create your own."
               actions={
                 <HStack gap={2}>
                   <Button label="Browse the Library" variant="primary" onClick={() => setTab('library')} />

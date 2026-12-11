@@ -1,5 +1,5 @@
 /** The settings pages and the words that find them in the settings search. */
-export type SettingsPageId = 'general' | 'vault' | 'channels' | 'usage' | 'notifications'
+export type SettingsPageId = 'general' | 'models' | 'vault' | 'channels' | 'usage' | 'notifications'
 
 export interface SettingsPage {
   label: string
@@ -12,6 +12,7 @@ export interface SettingsPage {
 
 export const SETTINGS_PAGES: SettingsPage[] = [
   { id: 'general', label: 'General', synonyms: ['theme', 'appearance', 'model', 'name', 'account', 'dark', 'light'] },
+  { id: 'models', label: 'Models', synonyms: ['llm', 'provider', 'openrouter', 'anthropic', 'openai', 'claude', 'api key', 'endpoint'] },
   { id: 'vault', label: 'Vault', synonyms: ['password', 'secret', 'key', 'token', 'credential', 'api key'] },
   { id: 'usage', label: 'Usage', synonyms: ['limits', 'spending', 'cost', 'budget', 'limit', 'price', 'tokens', 'money', 'dollars'] },
   { id: 'notifications', label: 'Notifications', synonyms: ['notify', 'alert', 'message', 'quiet hours', 'push', 'needs you', 'problems'] },

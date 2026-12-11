@@ -90,8 +90,7 @@ export function LibrarySourcesDialog({ isOpen, onClose, builtinCount, sources, o
       onClose={onClose}
       width="min(600px, 96vw)"
       title="Library sources"
-      subtitle="Folders of agent files on GitHub, or gists. Agents you add stay when a source is removed."
-      note={full ? `You have ${String(MAX_SOURCES)} sources, the most you can keep.` : 'Check each source’s license before you share agents made from it.'}
+      note={full ? `You have ${String(MAX_SOURCES)} sources, the most you can keep.` : undefined}
       onSubmit={(e) => void add(e)}
       action={{ label: 'Add', isLoading: pending, isDisabled: full || !label.trim() || !url.trim() }}
     >

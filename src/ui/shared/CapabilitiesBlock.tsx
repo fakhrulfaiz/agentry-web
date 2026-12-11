@@ -79,7 +79,6 @@ export function CapabilitiesBlock({ groups, base, overrides, baseName, kind = 'a
             About {compactTokens(total)} tokens on every first message
             {baseName && diff !== 0 ? ` (${diff < 0 ? '−' : '+'}${compactTokens(diff)} vs ${baseName})` : ''}
           </Text>
-          <Text type="supporting" color="secondary">Loaded tools are sent with every first message. Off tools are not available.</Text>
         </VStack>
         {baseName && changed.length > 0 && <Button label="Reset to preset" size="sm" variant="ghost" onClick={() => onChange({})} />}
       </HStack>

@@ -8,6 +8,9 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from '@astryxdesign/core/Table'
@@ -15,6 +18,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
+import { ArrowPathIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { NetworkLogHost, SandboxTemplate } from '@/api/types'
@@ -35,10 +39,10 @@ const lastSeen = (value: NetworkLogHost['last_at']): string => {
 }
 
 const MODE_OPTIONS = [
-  { value: 'open', label: 'Open', description: 'Reaches the internet directly.' },
-  { value: 'sites', label: 'Only these sites', description: 'Only allowed hosts; every request is logged.' },
-  { value: 'off', label: 'No internet', description: 'No outbound network.' },
-] as const
+  { value: 'open', label: 'Open' },
+  { value: 'sites', label: 'Only these sites' },
+  { value: 'off', label: 'No internet' },
+]
 
 type Mode = 'open' | 'sites' | 'off'
 
@@ -158,45 +162,42 @@ export function NetworkPanel({ environmentId, template, network, allowedSites, o
   const blocked = blockedHostCount(sorted)
   const rows = filter === 'blocked' ? sorted.filter((h) => !h.allowed) : sorted
   return (
-    <VStack gap={3}>
-      <Selector
-        label="Network access"
-        description="Changes this sandbox's policy; the template is unchanged."
-        options={MODE_OPTIONS.map((o) => ({ value: o.value, label: o.label, description: o.description }))}
-        value={mode}
-        onChange={(v) => { const next = v as Mode; if (next !== mode) void savePolicy(next, sites) }}
-        isDisabled={savingMode}
-      />
+    <VStack gap={4}>
+      <HStack gap={2} align="center" justify="between" wrap="wrap">
+        <Selector
+          label="Network access"
+          isLabelHidden
+          width={220}
+          options={MODE_OPTIONS}
+          value={mode}
+          onChange={(v) => { const next = v as Mode; if (next !== mode) void savePolicy(next, sites) }}
+          isDisabled={savingMode}
+        />
+        {mode === 'sites' && <Button label="Edit sites" variant="secondary" onClick={openSites} isDisabled={savingMode} />}
+      </HStack>
       {error !== null && <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />}
-      {mode === 'open' && <Text color="secondary">Not logged: this sandbox reaches the internet directly.</Text>}
-      {mode === 'off' && <Text color="secondary">No internet.</Text>}
       {mode === 'sites' && (
         <>
-          <Text color="secondary">Only the hosts in this sandbox's list can be reached. Every request is logged by host, never by page or content.</Text>
-          <HStack gap={2} align="center" justify="between" wrap="wrap">
-            <Text color="secondary">{sites.length} {sites.length === 1 ? 'allowed host' : 'allowed hosts'}</Text>
-            <Button label="Edit sites" size="sm" variant="secondary" onClick={openSites} isDisabled={savingMode} />
-          </HStack>
+          {sites.length > 0 && (
+            <HStack gap={1} wrap="wrap">
+              {sites.map((site) => <Token key={site} label={site} />)}
+            </HStack>
+          )}
           {hosts === null ? (
             <Skeleton width="100%" height={120} />
           ) : sorted.length === 0 ? (
-            <EmptyState title="Nothing reached yet" description="Sites the sandbox asks for show up here." isCompact />
+            <EmptyState title="No requests yet" isCompact />
           ) : (
-            <>
+            <VStack gap={2}>
               <HStack gap={2} align="center" justify="between" wrap="wrap">
-                <Text color="secondary">{sorted.length} {sorted.length === 1 ? 'site' : 'sites'}, {blocked} blocked</Text>
-                <HStack gap={2} align="center">
-                  <Button
-                    label="Blocked only"
-                    size="sm"
-                    variant={filter === 'blocked' ? 'primary' : 'secondary'}
-                    onClick={() => setFilter((f) => (f === 'blocked' ? 'all' : 'blocked'))}
-                  />
-                  <Button label={refreshing ? 'Refreshing…' : 'Refresh'} size="sm" variant="secondary" onClick={() => void load()} isDisabled={refreshing} />
-                </HStack>
+                <SegmentedControl label="Show requests" size="sm" value={filter} onChange={(v) => setFilter(v as 'all' | 'blocked')}>
+                  <SegmentedControlItem value="all" label={`All ${String(sorted.length)}`} />
+                  <SegmentedControlItem value="blocked" label={`Blocked ${String(blocked)}`} />
+                </SegmentedControl>
+                <IconButton label="Refresh" size="sm" variant="ghost" icon={<Icon icon={ArrowPathIcon} />} onClick={() => void load()} isDisabled={refreshing} />
               </HStack>
               {rows.length === 0 ? (
-                <EmptyState title="No blocked sites" description="Nothing is being blocked right now." isCompact />
+                <EmptyState title="No blocked sites" isCompact />
               ) : (
                 <Table density="compact" hasHover>
                   <TableHeader>
@@ -216,16 +217,15 @@ export function NetworkPanel({ environmentId, template, network, allowedSites, o
                         <TableCell><Text color="secondary">{lastSeen(h.last_at)}</Text></TableCell>
                         <TableCell><Token label={h.allowed ? 'Allowed' : 'Blocked'} color={h.allowed ? 'green' : 'red'} /></TableCell>
                         <TableCell>
-                          {!h.allowed && template && <Button label="Allow this site" size="sm" isDisabled={template.built_in === true} onClick={() => setAllowing(h.host)} />}
+                          {!h.allowed && template && template.built_in !== true && <Button label="Allow this site" size="sm" onClick={() => setAllowing(h.host)} />}
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               )}
-            </>
+            </VStack>
           )}
-          {template?.built_in === true && <Text type="supporting" color="secondary">This is a built-in template, so its list cannot change. Make a copy of the template to allow more sites.</Text>}
           <FormDialog
             isOpen={editingSites}
             onClose={() => setEditingSites(false)}
@@ -237,13 +237,12 @@ export function NetworkPanel({ environmentId, template, network, allowedSites, o
             <VStack gap={2}>
               <TextArea
                 label="Hosts"
-                description="One host per line: github.com, *.github.com or api.example.com:8443. At most 200."
+                description="One per line."
                 value={sitesText}
                 onChange={setSitesText}
                 rows={7}
                 placeholder={'github.com\n*.example.com'}
               />
-              <Text type="supporting" color="secondary">This changes only this sandbox. "Allow this site" below changes the template for every sandbox made from it.</Text>
             </VStack>
           </FormDialog>
           <FormDialog
@@ -254,7 +253,7 @@ export function NetworkPanel({ environmentId, template, network, allowedSites, o
             isBusy={busy}
             action={{ label: 'Allow site', isLoading: busy, onClick: () => void allow() }}
           >
-            <Text>{`This adds ${allowing ?? 'the site'} to the template's list. Every sandbox made from the template can then reach it, and running ones pick it up within seconds.`}</Text>
+            <Text>Adds it to the template, for every sandbox made from it.</Text>
           </FormDialog>
         </>
       )}

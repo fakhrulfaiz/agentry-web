@@ -227,7 +227,7 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
       onClose={onClose}
       title="Add MCP server"
       width={560}
-      note={addReason ?? 'Keys go to the Vault; the agent keeps only a reference.'}
+      note={addReason ?? undefined}
       action={{ label: servers.length > 1 ? `Add ${servers.length} servers` : 'Add', isLoading: busy, isDisabled: !complete }}
       isBusy={busy}
       onSubmit={(event) => { event.preventDefault(); void add() }}
@@ -235,7 +235,6 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
       <VStack gap={4}>
         <TextArea
           label="Paste it here"
-          description="A URL, a claude mcp add line, an npx, uvx or docker command, or JSON."
           rows={5}
           value={text}
           onChange={change}

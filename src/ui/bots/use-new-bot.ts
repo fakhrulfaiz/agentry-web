@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { goToLogin } from '@/chat/use-conversation'
+import { readModelCookie } from '@/ui/chat/model-cookie'
 import { announceBotRosterChanged } from './bot-roster-events'
 import { chatHref } from './room-navigation'
 
@@ -21,6 +22,14 @@ export function useNewBot() {
     setError(null)
     try {
       const bot = await api.createBot({})
+      const model = readModelCookie()
+      if (model) {
+        try {
+          await api.updateAgent(bot.id, { model })
+        } catch {
+          // The bot was created; open it even if the default model could not be applied.
+        }
+      }
       announceBotRosterChanged()
       router.push(chatHref(bot.id))
     } catch (err) {
