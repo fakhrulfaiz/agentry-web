@@ -7,6 +7,7 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
+import { StackItem } from '@astryxdesign/core/Layout'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
@@ -19,6 +20,7 @@ import { goToLogin } from '@/chat/use-conversation'
 import { needsVault, parseMcpPaste, type PastedSecret, type PastedServer } from '@/mcp/paste'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { fetchCatalog, fetchMcpManifest, readRegistrySources, type CatalogEntry, type McpManifest } from '@/registry/catalog'
 
 const VAULT_NAME = /^[A-Z][A-Z0-9_]{0,63}$/
 const NONE = '__new__'
@@ -57,6 +59,21 @@ function wrap(secret: PastedSecret, inner: string): string {
   return secret.gap ? `${secret.before ?? ''}${inner}${secret.after ?? ''}` : inner
 }
 
+function manifestToPaste(entry: CatalogEntry, manifest: McpManifest): string {
+  const name = (entry.name || entry.id).toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'server'
+  if (manifest.transport === 'http' || manifest.transport === 'sse' || manifest.url) {
+    const server: Record<string, unknown> = { type: manifest.transport === 'sse' ? 'sse' : 'http', url: manifest.url ?? '' }
+    const headers = manifest.headers && Object.keys(manifest.headers).length > 0 ? manifest.headers : undefined
+    if (headers) server.headers = headers
+    return JSON.stringify({ mcpServers: { [name]: server } }, null, 2)
+  }
+  const env = manifest.env && Object.keys(manifest.env).length > 0
+    ? Object.fromEntries(Object.entries(manifest.env).map(([k, v]) => [k, v && v !== '' ? v : `YOUR_${k.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`]))
+    : undefined
+  const server: Record<string, unknown> = { command: manifest.command ?? '', ...(manifest.args?.length ? { args: manifest.args } : {}), ...(env ? { env } : {}) }
+  return JSON.stringify({ mcpServers: { [name]: server } }, null, 2)
+}
+
 export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
   agentId: string
   /** Server labels already on the agent. */
@@ -77,6 +94,11 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [settled, setSettled] = useState('')
+  const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null)
+  const [catalogError, setCatalogError] = useState<string | null>(null)
+  const [catalogQuery, setCatalogQuery] = useState('')
+  const [loadingManifest, setLoadingManifest] = useState<string | null>(null)
+  const [showCatalog, setShowCatalog] = useState(false)
 
   useEffect(() => {
     const t = window.setTimeout(() => setSettled(text), 400)
@@ -86,6 +108,14 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
   useEffect(() => {
     api.listVaultSecrets().then((list) => setExisting(list.data.filter((s) => s.kind === 'value')), () => undefined)
   }, [])
+
+  useEffect(() => {
+    if (!showCatalog || catalog !== null) return
+    let alive = true
+    void fetchCatalog().then((all) => { if (alive) setCatalog(all.filter((e) => e.kind === 'mcp')) })
+      .catch((e) => { if (alive) setCatalogError(e instanceof Error ? e.message : 'Could not load catalog.') })
+    return () => { alive = false }
+  }, [showCatalog, catalog])
 
   const parsed = useMemo(() => (text.trim() === '' ? null : parseMcpPaste(text)), [text])
   const servers = parsed?.ok ? parsed.servers : []
@@ -220,6 +250,25 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
   }
 
   const options = [{ value: NONE, label: 'Enter it now' }, ...existing.map((s) => ({ value: s.name, label: s.name }))]
+  const catalogItems = (catalog ?? []).filter((e) => {
+    const q = catalogQuery.trim().toLowerCase()
+    if (!q) return true
+    return [e.name, e.description, ...(e.tags ?? [])].some((v) => v.toLowerCase().includes(q))
+  })
+
+  async function pickCatalog(entry: CatalogEntry) {
+    setLoadingManifest(entry.id)
+    setCatalogError(null)
+    try {
+      const manifest = await fetchMcpManifest(entry)
+      change(manifestToPaste(entry, manifest))
+      setShowCatalog(false)
+    } catch (e) {
+      setCatalogError(e instanceof Error ? e.message : 'Could not load this server.')
+    } finally {
+      setLoadingManifest(null)
+    }
+  }
 
   return (
     <FormDialog
@@ -233,6 +282,34 @@ export function AddMcpServerDialog({ agentId, usedLabels, onClose, onAdded }: {
       onSubmit={(event) => { event.preventDefault(); void add() }}
     >
       <VStack gap={4}>
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <Text type="supporting" color="secondary">Paste a config below, or pick a known MCP server.</Text>
+          <Button label={showCatalog ? 'Hide catalog' : 'Browse catalog'} size="sm" variant="ghost" onClick={() => setShowCatalog((v) => !v)} />
+        </HStack>
+        {showCatalog && (
+          <SettingList label="MCP catalog">
+            <SettingRow>
+              <VStack gap={3}>
+                <TextInput label="Search catalog" placeholder="Search MCP servers" value={catalogQuery} onChange={setCatalogQuery} />
+                {catalogError && <Banner status="error" title={catalogError} />}
+                {catalog === null && !catalogError && <Text type="supporting" color="secondary">Loading catalog…</Text>}
+                {catalog !== null && readRegistrySources().length === 0 && <Text type="supporting" color="secondary">No registries added. Add a registry index URL in Plugins → Skills → Discover.</Text>}
+                {catalog !== null && readRegistrySources().length > 0 && catalogItems.length === 0 && <Text type="supporting" color="secondary">No matching servers.</Text>}
+                {catalogItems.slice(0, 12).map((entry) => (
+                  <HStack key={entry.id} gap={2} vAlign="center">
+                    <VStack gap={0}>
+                      <Text>{entry.name}</Text>
+                      <Text type="supporting" color="secondary" maxLines={2}>{entry.description}</Text>
+                    </VStack>
+                    <StackItem size="fill" />
+                    <Button label="Use" size="sm" variant="secondary" isLoading={loadingManifest === entry.id} isDisabled={loadingManifest !== null} onClick={() => void pickCatalog(entry)} />
+                  </HStack>
+                ))}
+                {catalogItems.length > 12 && <Text type="supporting" color="secondary">Showing first 12 results. Refine your search.</Text>}
+              </VStack>
+            </SettingRow>
+          </SettingList>
+        )}
         <TextArea
           label="Paste it here"
           rows={5}

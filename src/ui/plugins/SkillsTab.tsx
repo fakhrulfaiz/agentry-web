@@ -30,6 +30,8 @@ import { SkillDetail } from './SkillDetail'
 import { skillVisual } from './skill-visual'
 import { SkillEditorDialog, SkillReviewDialog, type SkillDraft } from './SkillDialogs'
 import { useCachedState } from '@/ui/page-cache'
+import { fetchCatalog, readRegistrySources, addRegistrySource, removeRegistrySource, type CatalogEntry, type RegistrySource } from '@/registry/catalog'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 const NO_NAMES = new Map<string, string>()
 
@@ -44,7 +46,13 @@ export function SkillsTab() {
   const router = useRouter()
   const href = useSectionHref()
   const opened = useSearchParams().get('skill')
-  const [view, setView] = useState<'builtin' | 'library' | 'learned'>('builtin')
+  const [view, setView] = useState<'builtin' | 'library' | 'learned' | 'discover'>('builtin')
+  const [discover, setDiscover] = useState<CatalogEntry[] | null>(null)
+  const [discoverError, setDiscoverError] = useState<string | null>(null)
+  const [discoverQuery, setDiscoverQuery] = useState('')
+  const [addingId, setAddingId] = useState<string | null>(null)
+  const [sources, setSources] = useState<RegistrySource[]>([])
+  const [sourceUrl, setSourceUrl] = useState('')
   // Agents with learning on (or something waiting), and what they learned (read when the Learned tab opens).
   const [learners, setLearners] = useState<OAIAgent[]>([])
   const [learned, setLearned] = useState<{ agent: OAIAgent; skill: LearnedSkill }[] | null>(null)
@@ -71,6 +79,17 @@ export function SkillsTab() {
     }
   }, [])
   useEffect(() => { void load() }, [load])
+
+  useEffect(() => { if (view === 'discover') setSources(readRegistrySources()) }, [view])
+
+  useEffect(() => {
+    if (view !== 'discover' || discover !== null) return
+    let alive = true
+    void fetchCatalog().then((all) => {
+      if (alive) setDiscover(all.filter((e) => e.kind === 'skill'))
+    }).catch((e) => { if (alive) setDiscoverError(message(e)) })
+    return () => { alive = false }
+  }, [view, discover])
 
   useEffect(() => {
     if (view !== 'learned') return
@@ -138,12 +157,47 @@ export function SkillsTab() {
   const builtins = (catalog ?? []).filter((s) => s.kind === 'builtin' || s.kind === 'bundled' || s.kind === undefined)
   const toReview = learners.reduce((n, a) => n + (a.learning_pending ?? 0), 0)
   const usedBy = (skill: InstalledSkill) => skill.used_by.map((id) => agentNames.get(id) ?? id)
+  const discoverItems = (discover ?? []).filter((e) => {
+    const q = discoverQuery.trim().toLowerCase()
+    if (!q) return true
+    return [e.name, e.description, ...(e.tags ?? [])].some((v) => v.toLowerCase().includes(q))
+  })
+  const installedNames = new Set((installed ?? []).map((s) => s.name))
+  const addFromRegistry = (entry: CatalogEntry) => {
+    if (!entry.path || !entry.repo) return
+    setAddingId(entry.id)
+    void api.importSkill({ repo: entry.repo, path: entry.path, ref: 'main', scope: 'library' }).then(async (skill) => {
+      announceSkillsChanged()
+      await load()
+      await openReview(skill)
+    }).catch((e: unknown) => setError(message(e))).finally(() => setAddingId(null))
+  }
+  const addSource = () => {
+    const url = sourceUrl.trim()
+    if (!url) return
+    try {
+      const next = addRegistrySource({ indexUrl: url })
+      setSources(next)
+      setSourceUrl('')
+      setDiscover(null)
+      setDiscoverError(null)
+    } catch (e) {
+      setDiscoverError(message(e))
+    }
+  }
+  const removeSource = (id: string) => {
+    const next = removeRegistrySource(id)
+    setSources(next)
+    setDiscover(null)
+    setDiscoverError(null)
+  }
 
   return (
     <VStack gap={4}>
-      <TabList value={view} onChange={(v) => setView(v === 'library' || v === 'learned' ? v : 'builtin')} size="sm" aria-label="Skill groups">
+      <TabList value={view} onChange={(v) => setView(v === 'library' || v === 'learned' || v === 'discover' ? v : 'builtin')} size="sm" aria-label="Skill groups">
         <Tab value="builtin" label="Built-in" />
         <Tab value="library" label="Library" />
+        <Tab value="discover" label="Discover" />
         {learners.length > 0 && <Tab value="learned" label={toReview > 0 ? `Learned · ${String(toReview)} to review` : 'Learned'} />}
       </TabList>
       {error && <Banner status="error" title={error} />}
@@ -192,6 +246,71 @@ export function SkillsTab() {
             })}
           </CardGrid>
         )
+      ) : view === 'discover' ? (
+        <VStack gap={4}>
+          <VStack gap={2}>
+            <Text type="supporting" color="secondary">Add a skill registry index URL (JSON) to browse and install skills. Empty by default.</Text>
+            <HStack gap={2} vAlign="end" wrap="wrap">
+              <StackItem size="fill">
+                <TextInput label="Registry index URL" placeholder="https://raw.githubusercontent.com/owner/repo/main/index.json" value={sourceUrl} onChange={setSourceUrl} />
+              </StackItem>
+              <Button label="Add source" size="sm" variant="secondary" onClick={addSource} isDisabled={!sourceUrl.trim()} />
+              <Button label="Open skills.sh" size="sm" variant="ghost" onClick={() => window.open('https://skills.sh', '_blank', 'noopener,noreferrer')} />
+            </HStack>
+            {sources.length > 0 && (
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                {sources.map((src) => (
+                  <HStack key={src.id} gap={1} vAlign="center">
+                    <Token label={src.label} size="sm" />
+                    <Button label="Remove" size="sm" variant="ghost" onClick={() => removeSource(src.id)} />
+                  </HStack>
+                ))}
+              </HStack>
+            )}
+          </VStack>
+          <TextInput label="Search skills" placeholder="Search by name or description" value={discoverQuery} onChange={setDiscoverQuery} />
+          {discoverError && <Banner status="error" title={discoverError} />}
+          {sources.length === 0 ? (
+            <EmptyState title="No registries added" />
+          ) : discover === null && !discoverError ? (
+            <EmptyState title="Loading catalog…" />
+          ) : discover !== null && discoverItems.length === 0 ? (
+            <EmptyState title="No matching skills" />
+          ) : null}
+          {discoverItems.length > 0 && (
+            <CardGrid label="Discover skills">
+              {discoverItems.map((entry) => {
+                const visual = skillVisual({ name: entry.name, kind: 'library' })
+                const already = installedNames.has(entry.name)
+                return (
+                  <EntityCard
+                    key={entry.id}
+                    title={entry.name}
+                    leading={<IconTile icon={visual.icon} hue={visual.hue} />}
+                    trailing={already ? <Token label="Added" size="sm" color="green" /> : <Text type="supporting" color="secondary">{entry.author ?? entry.registry}</Text>}
+                    footer={
+                      <HStack gap={2} vAlign="center" wrap="wrap">
+                        {entry.tags.slice(0, 2).map((tag) => <Token key={tag} label={tag} size="sm" />)}
+                        <StackItem size="fill" />
+                        <Button
+                          label={already ? 'Added' : 'Add'}
+                          size="sm"
+                          variant={already ? 'ghost' : 'secondary'}
+                          isDisabled={already || !entry.path || !entry.repo || addingId === entry.id}
+                          isLoading={addingId === entry.id}
+                          onClick={() => addFromRegistry(entry)}
+                        />
+                      </HStack>
+                    }
+                  >
+                    <Text type="supporting" color="secondary" maxLines={2}>{entry.description}</Text>
+                  </EntityCard>
+                )
+              })}
+            </CardGrid>
+          )}
+          <Text type="supporting" color="secondary">From configured registries. You can also add any GitHub skill from the Library tab.</Text>
+        </VStack>
       ) : (
         <VStack gap={4}>
           <AddSkillMenu target={{ scope: 'library' }} onStaged={(s) => { void load(); void openReview(s) }} onCreated={() => { announceSkillsChanged(); void load() }} />
