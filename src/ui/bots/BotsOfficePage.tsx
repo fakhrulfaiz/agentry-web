@@ -22,14 +22,17 @@ const BotsOfficeScene = dynamic(() => import('./office/BotsOfficeScene'), { ssr:
 export function BotsOfficePage() {
   const router = useRouter()
   const roster = useBotRoster()
-  const rows = useMemo(() => botRows({
-    bots: roster.bots,
-    rooms: roster.rooms,
-    statusByRoomId: roster.statusByRoomId,
-    lastAtByRoomId: roster.lastAtByRoomId,
-    routineByBotId: roster.routineByBotId,
-    query: '',
-  }), [roster.bots, roster.rooms, roster.statusByRoomId, roster.lastAtByRoomId, roster.routineByBotId])
+  const rows = useMemo(() => {
+    const all = botRows({
+      bots: roster.bots,
+      rooms: roster.rooms,
+      statusByRoomId: roster.statusByRoomId,
+      lastAtByRoomId: roster.lastAtByRoomId,
+      routineByBotId: roster.routineByBotId,
+      query: '',
+    })
+    return [...all].sort((a, b) => Number(Boolean(b.bot.crowned)) - Number(Boolean(a.bot.crowned)))
+  }, [roster.bots, roster.rooms, roster.statusByRoomId, roster.lastAtByRoomId, roster.routineByBotId])
 
   const bots: OfficeBot[] = rows.map((row) => ({
     id: row.bot.id,
