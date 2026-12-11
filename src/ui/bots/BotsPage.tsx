@@ -44,9 +44,10 @@ export function BotsPage() {
         <VStack gap={1}>
           <PageTitle>Bots</PageTitle>
           <Text color="secondary">Chat with one of your bots.</Text>
-          <HStack gap={2}>
+          <HStack gap={2} wrap="wrap">
             <Button label="New bot" variant="primary" isLoading={busy} onClick={() => void addBot()} />
             <Button label="New department" variant="secondary" onClick={() => setNaming(true)} />
+            <Button label="Office" variant="secondary" onClick={() => router.push('/bots/office')} />
           </HStack>
         </VStack>
         {shownError !== null && <Banner status="error" title={shownError} endContent={<Text type="supporting">Try again.</Text>} />}
