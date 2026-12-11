@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-11
+
 - 2026-12-11: Default model moved to Settings → Models (used for new chats and new bots). New bots start with the saved default model instead of the server-picked one.
 - 2026-12-11: Bot chat no longer shows an endless “Bot is thinking…” when a turn ends with no reply (for example after a failed run): the wait clears and the Inbox opens so the problem is visible. “Needs you” status now blinks in the sidebar.
 - 2026-12-08: Change a bot's model in its details panel. It applies from the bot's next message (needs the matching Agentry API).
