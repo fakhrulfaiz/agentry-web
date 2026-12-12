@@ -1,11 +1,10 @@
 'use client'
 
 /**
- * Memory page: pick an agent or bot and manage what it remembers (notes, learned skills,
- * pending review). Reuses the same per-agent learning data as the agent editor / bot details.
+ * Memory page: pick an agent or bot, then what it remembers about you and your work, what waits for review, its
+ * learned skills and its settings. Inside a page scope only the scope's sources (in Bot mode, the bots) are offered.
  */
 import { Banner } from '@astryxdesign/core/Banner'
-import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -19,6 +18,7 @@ import type { AgentLearningSettings, Bot, OAIAgent } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { LearningSection, NO_LEARNING } from '@/ui/agents/LearningSection'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
+import { usePageScope } from '@/ui/shared/page-scope'
 
 type Choice = { id: string; kind: 'bot' | 'agent'; name: string; description: string | null; learning: AgentLearningSettings; isBot: boolean }
 
@@ -40,6 +40,7 @@ export function MemoryPage() {
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | undefined>(undefined)
   const [saving, setSaving] = useState(false)
+  const scope = usePageScope()
 
   useEffect(() => {
     let alive = true
@@ -61,7 +62,9 @@ export function MemoryPage() {
     return () => { alive = false }
   }, [])
 
-  const current = useMemo(() => choices?.find((c) => c.id === selected) ?? null, [choices, selected])
+  const inScope = useMemo(() => (scope === null ? null : new Set(scope.sources.map((s) => s.id))), [scope])
+  const offered = useMemo(() => (choices === null || inScope === null ? choices : choices.filter((c) => inScope.has(c.id))), [choices, inScope])
+  const current = useMemo(() => offered?.find((c) => c.id === selected) ?? offered?.[0] ?? null, [offered, selected])
 
   async function saveLearning(next: AgentLearningSettings) {
     if (!current || current.isBot) return
@@ -79,57 +82,49 @@ export function MemoryPage() {
 
   return (
     <div style={{ width: '100%', maxWidth: 980, margin: '0 auto', padding: PAGE_PADDING }}>
-      <VStack gap={6}>
-        <VStack gap={2}>
-          <PageTitle>Memory</PageTitle>
-          <Text type="supporting" color="secondary">
-            What each agent or bot remembers from your chats, and the skills it learned. Pick one to review and manage its memory.
-          </Text>
+      <VStack gap={5}>
+        <VStack gap={1}>
+          <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+            <PageTitle>Memory</PageTitle>
+            {offered !== null && offered.length > 0 && (
+              <Selector
+                label="Agent or bot"
+                isLabelHidden
+                width="16rem"
+                value={current?.id}
+                onChange={(value) => { if (typeof value === 'string') setSelected(value) }}
+                options={offered.map((c) => ({ value: c.id, label: c.name, description: c.kind === 'bot' ? 'Bot' : 'Agent' }))}
+              />
+            )}
+          </HStack>
+          {current && (current.description !== null || saving) && (
+            <Text type="supporting" color="secondary">{[current.description, saving ? 'Saving…' : null].filter(Boolean).join(' · ')}</Text>
+          )}
         </VStack>
 
         {error && <Banner status="error" title={error} isDismissable dismissLabel="Hide" onDismiss={() => setError(null)} />}
 
         {choices === null && !error && <Skeleton height={160} />}
 
-        {choices !== null && choices.length === 0 && (
+        {offered !== null && offered.length === 0 && (
           <VStack gap={2} padding={6} hAlign="center">
             <Icon icon={BookOpenIcon} color="secondary" />
-            <Text color="secondary">No agents or bots yet.</Text>
+            <Text color="secondary">{scope === null ? 'No agents or bots yet.' : 'No bots yet.'}</Text>
           </VStack>
         )}
 
-        {choices !== null && choices.length > 0 && (
-          <VStack gap={5}>
-            <Selector
-              label="Agent or bot"
-              value={selected}
-              onChange={(value) => { if (typeof value === 'string') setSelected(value) }}
-              options={choices.map((c) => ({ value: c.id, label: c.name, description: c.kind === 'bot' ? 'Bot' : 'Agent' }))}
-            />
-
-            {current && (
-              <VStack gap={4}>
-                <HStack gap={2} vAlign="center">
-                  <VStack gap={0}>
-                    <Heading level={2}>{current.name}</Heading>
-                    <Text type="supporting" color="secondary">{current.kind === 'bot' ? 'Bot' : 'Agent'}{current.description ? ` · ${current.description}` : ''}</Text>
-                  </VStack>
-                  {saving && <Text type="supporting" color="secondary">Saving…</Text>}
-                </HStack>
-
-                <LearningSection
-                  key={current.id}
-                  agentId={current.id}
-                  value={current.learning}
-                  onChange={(next) => {
-                    setChoices((prev) => prev?.map((c) => c.id === current.id ? { ...c, learning: next } : c) ?? prev)
-                    void saveLearning(next)
-                  }}
-                  isSettingsHidden={current.isBot}
-                />
-              </VStack>
-            )}
-          </VStack>
+        {current && (
+          <LearningSection
+            key={current.id}
+            layout="page"
+            agentId={current.id}
+            value={current.learning}
+            onChange={(next) => {
+              setChoices((prev) => prev?.map((c) => c.id === current.id ? { ...c, learning: next } : c) ?? prev)
+              void saveLearning(next)
+            }}
+            isSettingsHidden={current.isBot}
+          />
         )}
       </VStack>
     </div>

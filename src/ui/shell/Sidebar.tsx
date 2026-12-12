@@ -24,7 +24,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, EllipsisHorizontalCircleIcon, GlobeAltIcon, BookOpenIcon, BuildingOffice2Icon, ViewColumnsIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, GlobeAltIcon, BookOpenIcon, BuildingOffice2Icon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
@@ -42,6 +42,7 @@ import { groupSessionsForSidebar, type SidebarSection } from './project-groups'
 import { DeleteDialog, isStarred, RenameDialog, SESSIONS_CHANGED, useSessionChanges, useStarToggle } from './session-actions'
 import { UserMenu, type ShellIdentity } from './UserMenu'
 import { SectionHeader } from './SectionHeader'
+import { SidebarDock, type DockItem } from './SidebarDock'
 import { DEFAULT_VIEW, groupByEnvironment, orderProjects, orderSessions, readView, writeView, type GroupBy, type OrderBy, type ShowChats, type SidebarView } from './sidebar-view'
 
 const styles = stylex.create({
@@ -569,31 +570,21 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     <SideNavItem label="Overview" size="sm" icon={Squares2X2Icon} href="/overview" isSelected={pathname.startsWith('/overview')} />
   )
 
-  // Pages you open now and then: under More, which opens in place (and starts open on one of its pages).
-  const inMore = ['/artifacts', '/plugins', '/sandboxes', '/published', '/memory'].some((path) => pathname.startsWith(path))
-  const moreGroup = (
-    <SideNavItem label="More" size="sm" icon={EllipsisHorizontalCircleIcon} collapsible={{ defaultIsCollapsed: !inMore }}>
-      <SideNavItem label="Artifacts" size="sm" icon={RectangleStackIcon} href="/artifacts" isSelected={pathname.startsWith('/artifacts')} />
-      <SideNavItem label="Plugins" size="sm" icon={PuzzlePieceIcon} href="/plugins" isSelected={pathname.startsWith('/plugins')} />
-      <SideNavItem label="Sandboxes" size="sm" icon={ServerStackIcon} href="/sandboxes" isSelected={pathname.startsWith('/sandboxes')} />
-      <SideNavItem label="Published" size="sm" icon={GlobeAltIcon} href="/published" isSelected={pathname.startsWith('/published')} />
-      <SideNavItem label="Memory" size="sm" icon={BookOpenIcon} href="/memory" isSelected={pathname.startsWith('/memory')} />
-    </SideNavItem>
-  )
+  // Pages you open now and then, as icons above the profile. The same five in the same order in both modes,
+  // under Bot mode's own names; the pages you work in stay as named rows at the top.
+  const dockItems: DockItem[] = [
+    { label: isBots ? 'Files' : 'Artifacts', href: isBots ? '/bots/files' : '/artifacts', icon: RectangleStackIcon },
+    { label: isBots ? 'Apps' : 'Plugins', href: isBots ? '/bots/apps' : '/plugins', icon: PuzzlePieceIcon },
+    { label: isBots ? 'Computers' : 'Sandboxes', href: isBots ? '/bots/computers' : '/sandboxes', icon: ServerStackIcon },
+    { label: 'Published', href: isBots ? '/bots/published' : '/published', icon: GlobeAltIcon },
+    { label: 'Memory', href: isBots ? '/bots/memory' : '/memory', icon: BookOpenIcon },
+  ]
 
-  // Bot mode keeps the sidebar for the bots: Published shows (like OpenMausBot), the rest folds under More.
-  const inBotMore = ['/bots/scheduled', '/bots/files', '/bots/apps', '/bots/computers', '/memory'].some((path) => pathname.startsWith(path))
   const botTools = (
     <VStack gap={0.5}>
       <SideNavItem label="Office" size="sm" icon={BuildingOffice2Icon} href="/bots/office" isSelected={pathname.startsWith('/bots/office')} />
-      <SideNavItem label="Published" size="sm" icon={GlobeAltIcon} href="/bots/published" isSelected={pathname.startsWith('/bots/published')} />
-      <SideNavItem label="More" size="sm" icon={EllipsisHorizontalCircleIcon} collapsible={{ defaultIsCollapsed: !inBotMore }}>
-        <SideNavItem label="Routines" size="sm" icon={ClockIcon} href="/bots/scheduled" isSelected={pathname.startsWith('/bots/scheduled')} />
-        <SideNavItem label="Files" size="sm" icon={RectangleStackIcon} href="/bots/files" isSelected={pathname.startsWith('/bots/files')} />
-        <SideNavItem label="Apps" size="sm" icon={PuzzlePieceIcon} href="/bots/apps" isSelected={pathname.startsWith('/bots/apps')} />
-        <SideNavItem label="Computers" size="sm" icon={ServerStackIcon} href="/bots/computers" isSelected={pathname.startsWith('/bots/computers')} />
-        <SideNavItem label="Memory" size="sm" icon={BookOpenIcon} href="/memory" isSelected={pathname.startsWith('/memory')} />
-      </SideNavItem>
+      <SideNavItem label="Routines" size="sm" icon={ClockIcon} href="/bots/scheduled" isSelected={pathname.startsWith('/bots/scheduled')} />
+      <SideNavItem label="Kanban" size="sm" icon={ViewColumnsIcon} href="/bots/kanban" isSelected={pathname.startsWith('/bots/kanban')} />
     </VStack>
   )
 
@@ -655,12 +646,14 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
                 href="/agents"
                 isSelected={pathname.startsWith('/agents')}
               />
-              {moreGroup}
             </VStack>
           )
         }
         footer={
-          <UserMenu identity={identity} />
+          <VStack gap={2}>
+            <SidebarDock items={dockItems} pathname={pathname} isCollapsed={collapsed} />
+            <UserMenu identity={identity} />
+          </VStack>
         }
       >
         {isBots ? (

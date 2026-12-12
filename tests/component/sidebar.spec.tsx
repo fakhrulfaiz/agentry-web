@@ -866,6 +866,21 @@ describe('Bots mode', () => {
     expect(screen.queryByText('Workspace')).not.toBeInTheDocument()
   })
 
+  it('puts the five library pages in an icon row above the profile, the same order in both modes', async () => {
+    const dock = () => within(screen.getByRole('navigation', { name: 'Library' })).getAllByRole('link').map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])
+    nav.pathname = '/'
+    const chat = render(<Sidebar identity={IDENTITY} />)
+    expect(dock()).toEqual([['Artifacts', '/artifacts'], ['Plugins', '/plugins'], ['Sandboxes', '/sandboxes'], ['Published', '/published'], ['Memory', '/memory']])
+    expect(screen.queryByText('More')).not.toBeInTheDocument()
+    chat.unmount()
+    nav.pathname = '/bots/memory'
+    render(<Sidebar identity={IDENTITY} />)
+    expect(dock()).toEqual([['Files', '/bots/files'], ['Apps', '/bots/apps'], ['Computers', '/bots/computers'], ['Published', '/bots/published'], ['Memory', '/bots/memory']])
+    expect(screen.getByRole('link', { name: 'Memory' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Routines' })).toHaveAttribute('href', '/bots/scheduled')
+    expect(screen.getByRole('link', { name: 'Kanban' })).toHaveAttribute('href', '/bots/kanban')
+  })
+
   it('lists two-line bot rows, each opening that bot’s chat, and no group rooms', async () => {
     nav.pathname = '/bots/bot_ada'
     withRoster([teamRoom, dmRoom])

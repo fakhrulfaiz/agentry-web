@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-12: Kanban redesigned after Hermes' board (full-height lanes, agent chips with counts, moves on the card) and added to Bot mode; Memory redesigned (summary cards, tabs, one card per item) and added to Bot mode; the sidebar's More became an icon row above the profile.
+- 2026-12-12: Kanban fixes: parent progress is right under the agent filter and with archived parents, a slow refresh no longer overwrites newer data, the schedule time is a date and time field, and the move dialog starts empty for each card.
+- 2026-12-12: Kanban page (sidebar, under Scheduled): a board of cards you give to saved agents; a dispatcher starts a chat for each ready card, chained cards run in order, and a card ends Done, Blocked with a reason, or in Review. Guide in `docs/kanban.md`. Needs the API with `/v1/agents/kanban`.
 - 2026-12-12: Published page: ask for a new site there (starters, who builds it, which host; you approve in the chat), connect Netlify or Vercel by saving the token in the Vault, and a Change button back to the chat that made a site. Vercel is a new publish destination.
 - 2026-12-11: Memory page (More → Memory) to review and manage what each agent or bot remembers (notes, learned skills, pending review) in one place.
 - 2026-12-11: Skills and MCP server discovery from configurable registry index sources (empty by default; add a registry URL in Plugins → Skills → Discover).
@@ -12,6 +15,8 @@ All notable changes to Agentry Web are recorded here.
 - 2026-12-11: Chat inside the Office: E next to a bot (or a click) opens a panel with its latest lines, approval and question cards, and a message box (Esc closes, Full chat opens the page); a bot you message walks to its computer at once. No mouse needed: arrows turn and tilt the camera, + and − zoom, WASD walks (or slides the view when not walking).
 - 2026-12-12: Fix: a bot's question (ask the user) showed Approve and Deny in the Needs you list, which the API refused; it now shows Answer and opens the chat. The chat also opens the session that holds a waiting question or approval, so its card is in the chat.
 - 2026-12-12: The office light follows your clock (dimmer and cooler at night, never dark; `?hour=22` previews a time), and in walk mode a click on the floor walks you there.
+- 2026-12-12: Office: a minimap (click to go there; walks you in walk mode), Find (bots, servers and sites in one searchable list; a bot takes you to it), a state word on each nameplate, a one-time tour, optional synthesized sound (room hum and keyboard clicks that follow how many bots work, off by default) and seasonal decoration (a lit tree 1 Dec to 6 Jan, pumpkins in October; `?month=12` previews).
+- 2026-12-12: Office limits: 20 desks plus the CEO's, about 50 lounge spots instead of 6 beanbags (idle bots no longer stack), 10 server racks and 4 site stands. Past a limit the extras stay out of the room, a line under the hint says how many, and Find still lists them; a bot with no desk works from the lounge.
 - 2026-12-12: Office stations, click or E nearby: Skills (bookshelf), Schedule (run now), Mailbox (flag up when something waits), Spend (today on its sign), Filing cabinet (download bot files), Replay TV and connected Apps.
 - 2026-12-12: Office showroom: a display stand for each published site (newest four), lit up when just published; click, or E nearby, to open, copy the link or unpublish (with a second confirm). A bot that publishes walks over to its stand.
 - 2026-12-12: Every bot with a computer has a screen beside its desk: the live desktop, or the kind, name and state of its computer; click (or V nearby) to watch a desktop or manage a sandbox.

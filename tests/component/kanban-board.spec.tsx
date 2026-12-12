@@ -16,6 +16,8 @@ vi.mock('@/api/client', () => ({
 const { KanbanBoard } = await import('@/ui/kanban/KanbanBoard')
 const { MoveDialog } = await import('@/ui/kanban/CardDialogs')
 const { useKanban } = await import('@/kanban/use-kanban')
+const { KanbanPage } = await import('@/ui/kanban/KanbanPage')
+const { PageScopeProvider } = await import('@/ui/shared/page-scope')
 
 afterEach(cleanup)
 
@@ -62,5 +64,28 @@ describe('Kanban board', () => {
     await act(() => result.current.reload())
     await act(async () => { finishOld({ data: [card('old')] }) })
     expect(result.current.cards?.map(c => c.id)).toEqual(['new'])
+  })
+
+  it('offers a card its moves and runs the one clicked', async () => {
+    const onMove = vi.fn()
+    render(<KanbanBoard cards={[card('Ship', { status: 'blocked' })]} agents={[]} onOpen={vi.fn()} onMove={onMove} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Ready: Ship' }))
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: 'Ship' }), { status: 'ready' })
+  })
+
+  it('inside a scope shows only the sources\' cards', async () => {
+    list.mockResolvedValue({ data: [card('bot work', { assignee: 'bot_ada' }), card('agent work', { assignee: 'agent_a' }), card('nobody')] })
+    const scope = { sources: [{ id: 'bot_ada', label: 'Ada' }], sourceOf: () => undefined, sessions: () => [], chatHref: () => '/bots', featuredEnvironmentIds: new Set<string>() }
+    render(<PageScopeProvider scope={scope}><KanbanPage /></PageScopeProvider>)
+    expect(await screen.findByText('bot work')).toBeInTheDocument()
+    expect(screen.queryByText('agent work')).not.toBeInTheDocument()
+    expect(screen.queryByText('nobody')).not.toBeInTheDocument()
+  })
+
+  it('on the chat board leaves out the hidden assignees\' cards', async () => {
+    list.mockResolvedValue({ data: [card('bot work', { assignee: 'bot_ada' }), card('nobody')] })
+    render(<KanbanPage hiddenAssignees={new Set(['bot_ada'])} />)
+    expect(await screen.findByText('nobody')).toBeInTheDocument()
+    expect(screen.queryByText('bot work')).not.toBeInTheDocument()
   })
 })

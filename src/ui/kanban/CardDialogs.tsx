@@ -18,9 +18,11 @@ export function agentOptions(agents: readonly OAIAgent[]): { value: string; labe
   return [{ value: NONE, label: 'Unassigned' }, ...agents.map(a => ({ value: a.id, label: a.name ?? a.id }))]
 }
 
-export function NewCardDialog({ isOpen, agents, onClose, onCreate }: {
+export function NewCardDialog({ isOpen, agents, isAssigneeRequired = false, onClose, onCreate }: {
   isOpen: boolean
   agents: readonly OAIAgent[]
+  /** The board holds only assigned cards, so a new one needs an assignee. */
+  isAssigneeRequired?: boolean
   onClose(): void
   onCreate(input: { title: string; body: string; assignee: string | null; status: 'triage' | 'todo' | 'ready' }): Promise<boolean>
 }) {
@@ -40,7 +42,7 @@ export function NewCardDialog({ isOpen, agents, onClose, onCreate }: {
       isOpen={isOpen}
       onClose={onClose}
       title="New card"
-      action={{ label: 'Create', variant: 'primary', isLoading: busy, isDisabled: title.trim() === '' }}
+      action={{ label: 'Create', variant: 'primary', isLoading: busy, isDisabled: title.trim() === '' || (isAssigneeRequired && assignee === NONE) }}
       isBusy={busy}
       onSubmit={event => { event.preventDefault(); void submit() }}
     >

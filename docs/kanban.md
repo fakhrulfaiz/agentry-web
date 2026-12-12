@@ -1,6 +1,8 @@
 # Kanban: a board your agents work from
 
-The Kanban page (sidebar, under Scheduled) is a standing board of cards. You write a card, give it to one of your saved agents, and a dispatcher starts a chat for that agent when the card is ready. The agent works the card, then finishes it, asks you for help, or hands it to you to check. Every attempt is kept on the card, with a link to the chat it ran in.
+The Kanban page (sidebar) is a standing board of cards. Chat mode's board holds the cards of your saved agents; Bot mode has its own board for your bots, with the same columns and moves.
+
+A card is something you write and give to an agent or bot, and a dispatcher starts a chat for that agent when the card is ready. The agent works the card, then finishes it, asks you for help, or hands it to you to check. Every attempt is kept on the card, with a link to the chat it ran in.
 
 It is modelled on Hermes' Kanban ("JIRA for AI agents"). It is different from asking an agent to delegate to a helper inside one chat: cards last, can wait on each other, can be blocked and picked up again, and leave a record.
 
@@ -17,15 +19,16 @@ It is modelled on Hermes' Kanban ("JIRA for AI agents"). It is different from as
 | Review | The agent's chat ended without it finishing the card. Check it. |
 | Done | Finished. Its summary goes to the cards that depend on it. |
 
-Show archived adds an Archived list. Archive instead of deleting; only Triage or Archived cards can be deleted.
+The archive button in the header adds an Archived column. Archive instead of deleting; only Triage or Archived cards can be deleted.
 
 ## Basics
 
 1. **New card.** Give it a title and details, pick the agent, and choose where it starts: To do, Ready, or Triage. A card starting in Ready with an agent runs at the next dispatcher pass.
-2. **Nudge dispatcher.** The dispatcher runs about once a minute. Nudge runs it now.
-3. **Open a card.** Click it to see its details, runs, and comments. Change the title, details, priority (higher runs first), agent, or parents, then Save.
-4. **Move a card.** Drag it to another column, or use the buttons in its drawer. Done asks for a summary, Block asks for a reason, Scheduled asks for a time. You cannot drop onto In progress: only the dispatcher starts a card.
-5. **One card per agent.** An agent works one card at a time; its other ready cards wait their turn.
+2. **Dispatch.** The dispatcher runs about once a minute. Dispatch runs it now.
+3. **Filter.** The chips under the title show one agent's cards, with counts.
+4. **Open a card.** Click it to see its details, runs, and comments. Change the title, details, priority (higher runs first), agent, or parents, then Save.
+5. **Move a card.** Drag it to another column, use the icons that appear on the card, or the buttons in its drawer. Done asks for a summary, Block asks for a reason, Scheduled asks for a time. You cannot drop onto In progress: only the dispatcher starts a card.
+6. **One card per agent.** An agent works one card at a time; its other ready cards wait their turn.
 
 ## Story 1: build a feature in order
 
@@ -41,7 +44,7 @@ If a card has a parent that is not Done, Ready is refused and the board says whi
 
 ## Story 2: a pile of independent work
 
-Create one card per item (translate a page into three languages, summarise ten calls), assign them to the agents that fit, and start them in Ready. Each agent drains its own cards one at a time while the agents run side by side. Filter by agent at the top to watch one agent's lane.
+Create one card per item (translate a page into three languages, summarise ten calls), assign them to the agents that fit, and start them in Ready. Each agent drains its own cards one at a time while the agents run side by side. Filter by agent to watch one agent's lane.
 
 ## When an agent needs you
 

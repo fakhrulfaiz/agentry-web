@@ -249,8 +249,12 @@ The feel sits between refined and soft. The base is restrained (hairlines, flat 
 - **Rows:** bordered list rows, 14px × 16px padding (12px in compact), separated by hairlines.
 - **Not live** (paused, ended): the entry sits on Desk Surface with its own status label. Don't fade it with opacity, because faded text fails contrast.
 
+### Board and library pages
+- **Board (Kanban):** full-height lanes on the muted fill with a status dot, uppercase name and count; cards show their moves as icons on hover or focus.
+- **Library (Memory):** summary cards, then tabs, then one card per item (`EntryCard`).
+
 ### Navigation
-- **Sidebar:** astryx `Sidebar` on Desk Surface with page links and then chats. The selected row is highlighted, hover menus sit on each row, and the scrollbar is hidden so rows keep their full width.
+- **Sidebar:** astryx `Sidebar` on Desk Surface with named rows for the pages you work in and then chats (bots in Bot mode). Above the profile, an icon row (`SidebarDock`) holds the five library pages in the same order in both modes, named on hover. The selected row is highlighted, hover menus sit on each row, and the scrollbar is hidden so rows keep their full width.
 - **Section menus:** `SectionNav` sits down the side of wide editor and settings dialogs.
 
 ### Icon Tile (signature)

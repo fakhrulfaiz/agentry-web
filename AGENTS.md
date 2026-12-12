@@ -85,6 +85,8 @@ Generic, reused pieces. New generic UI goes in `src/ui/shared/` with a one-line 
 - `src/ui/shared/UsageLimitBanner.tsx`: warning banner for a turn refused by a spending limit, with Change limit (opens Settings → Usage & limits) (2026-12-05, chat, new chat, bot room).
 - `src/ui/problems/ProblemRows.tsx` + `src/problems/use-problems.ts`: open problems as rows with their actions, and the 30 s visible-tab poll (2026-12-05, Inbox and Overview).
 - `src/ui/published/PublishHosts.tsx` + `src/publish/hosts.ts`: Published page's host list (Netlify / Vercel tokens saved in the Vault, Agentry link), `PublishSite.tsx` the build-and-publish form; `src/chat/draft.ts` hands a first message to the new-chat composer; guide in `docs/publishing.md` (2026-12-12).
+- `src/ui/shared/EntryCards.tsx`: `EntryList` / `EntryCard`, one card per item (text, then what and when with its actions); same props as `SettingList` / `SettingRow` (2026-12-12, Memory page).
+- `src/ui/shell/SidebarDock.tsx`: the sidebar's icon row above the profile (label, href, icon; a column when collapsed) (2026-12-12).
 - `src/ui/shared/lift.ts`: `liftStyles.card`, the hover lift for a card you can act on (2026-11-29).
 - `src/ui/shared/SettingList.tsx`: `SettingList` + `SettingRow`, bordered setting rows with the control on the right; use for settings in dialogs instead of loose toggles (2026-11-29).
 - `src/ui/shared/ViewToggle.tsx`: Grid / List switch and `useViewMode(name)` that remembers it (2026-11-29). Give every `Drawer` a Close button (Ask Agentry sits beside it).

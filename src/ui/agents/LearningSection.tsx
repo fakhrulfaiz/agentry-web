@@ -14,7 +14,10 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { Card } from '@astryxdesign/core/Card'
+import { Grid } from '@astryxdesign/core/Grid'
 import { StackItem } from '@astryxdesign/core/Layout'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Switch } from '@astryxdesign/core/Switch'
@@ -34,6 +37,7 @@ import { FormDialog } from '@/ui/shared/FormDialog'
 import { LearningActivityList } from './LearningActivity'
 import { LearnDialog, PatchDialog, VersionsDialog } from './LearningDialogs'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { EntryCard, EntryList } from '@/ui/shared/EntryCards'
 
 /** Longest a note may be (the API's limit). */
 export const NOTE_MAX = 2200
@@ -42,6 +46,8 @@ export const NO_LEARNING: AgentLearningSettings = { enabled: false, memory: fals
 
 const KIND_LABEL = { user: 'About you', work: 'About your work' } as const
 
+type Tab_ = 'review' | 'notes' | 'skills' | 'settings'
+
 /** How many proposals wait for review. */
 export function pendingCount(learning: Pick<AgentLearning, 'notes' | 'skills'>): number {
   return learning.notes.filter((n) => n.status === 'pending_review').length + learning.skills.filter((k) => k.status === 'pending_review' || k.pending_patch).length
@@ -49,8 +55,9 @@ export function pendingCount(learning: Pick<AgentLearning, 'notes' | 'skills'>):
 
 const messageOf = (err: unknown, fallback: string): string => (err instanceof ApiError ? err.message : fallback)
 const when = (seconds: number): string => ago(seconds)
+const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`
 
-export function LearningSection({ agentId, value, onChange, onPending, isSettingsHidden = false }: {
+export function LearningSection({ agentId, value, onChange, onPending, isSettingsHidden = false, layout = 'stack' }: {
   /** Absent for an agent that is not saved yet: only the switches show. */
   agentId?: string
   value: AgentLearningSettings
@@ -59,6 +66,8 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
   onPending?(count: number): void
   /** For an agent whose learning is not a choice (a bot). */
   isSettingsHidden?: boolean
+  /** `page`: the Memory page (two summary cards, then tabs, one card per item). `stack`: everything in one column. */
+  layout?: 'stack' | 'page'
 }) {
   const [data, setData] = useState<AgentLearning | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -72,6 +81,8 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
   const [versionsOf, setVersionsOf] = useState<LearnedSkill | null>(null)
   const [learning, setLearning] = useState(false)
   const [usage, setUsage] = useState<LearningUsage | null>(null)
+  // Unset until chosen: the page opens on what waits for review, else on the notes.
+  const [chosenTab, setTab] = useState<Tab_ | null>(null)
 
   const load = useCallback(async () => {
     if (!agentId) return
@@ -118,8 +129,11 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
   const archivedSkills = data?.archived ?? []
   const waiting = pendingSkills.length + pendingNotes.length + patchSkills.length
 
-  return (
-    <VStack gap={5}>
+  const List = layout === 'page' ? EntryList : SettingList
+  const Row = layout === 'page' ? EntryCard : SettingRow
+  const tab: Tab_ = chosenTab ?? (waiting > 0 ? 'review' : 'notes')
+  const usageLines = (
+    <>
       {agentId && usage?.limits && (
         <Text type="supporting" color="secondary" data-testid="learning-usage">
           {`Reviews today: ${String(usage.reviews_today)} of ${String(usage.limits.reviews_per_day)} · tokens this month: ${usage.tokens.toLocaleString('en-US')} of ${usage.limits.review_tokens_per_month.toLocaleString('en-US')}`}
@@ -128,6 +142,10 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
       {agentId && usage && !usage.limits && (
         <Text type="supporting" color="secondary" data-testid="learning-usage">{`Reviews this month: ${String(usage.reviews)} · tokens: ${usage.tokens.toLocaleString('en-US')}`}</Text>
       )}
+    </>
+  )
+  const settingsList = (
+    <>
       {!isSettingsHidden && (
         <SettingList>
           <SettingRow>
@@ -156,19 +174,13 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
           />
         </SettingList>
       )}
-
-      {!agentId ? (
-        <Text type="supporting" color="secondary">What it learns shows up here once the agent is saved.</Text>
-      ) : (
-        <>
-          {error && <Banner status="error" title={error} isDismissable dismissLabel="Hide" onDismiss={() => setError(null)} />}
-          {!data && !error && <Skeleton height={120} />}
-          {data && (
-            <>
-              <VStack gap={2}>
+    </>
+  )
+  const reviewBlock = data && (
+<VStack gap={2}>
                 <HStack gap={2} vAlign="center">
-                  <Heading level={3}>To review</Heading>
-                  {waiting > 0 && <Token label={`${String(waiting)} waiting`} size="sm" color="yellow" />}
+                  {layout === 'stack' && <Heading level={3}>To review</Heading>}
+                  {waiting > 0 && layout === 'stack' && <Token label={`${String(waiting)} waiting`} size="sm" color="yellow" />}
                 </HStack>
                 {(data.curator?.proposals ?? 0) > 0 && (
                   <Banner status="info" title={`The curator suggested merging similar skills (${String(data.curator?.proposals)} so far).`} />
@@ -176,9 +188,9 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
                 {waiting === 0 ? (
                   <Text type="supporting" color="secondary">Nothing waiting. New proposals show up here and on the agent&apos;s card.</Text>
                 ) : (
-                  <SettingList label="To review">
+                  <List label="To review">
                     {patchSkills.map((k) => (
-                      <SettingRow
+                      <Row
                         key={`patch-${k.id}`}
                         title={`Proposed change to ${k.name}`}
                         description={k.pending_patch?.reason}
@@ -186,7 +198,7 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
                       />
                     ))}
                     {pendingSkills.map((k) => (
-                      <SettingRow
+                      <Row
                         key={k.id}
                         title={k.name}
                         description={`${k.description} Learned ${when(k.created_at)}.`}
@@ -194,115 +206,178 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
                           <HStack gap={1} vAlign="center">
                             <IconButton label={preview === k.id ? `Hide preview of ${k.name}` : `Preview ${k.name}`} tooltip={preview === k.id ? 'Hide preview' : 'Preview'} size="sm" variant="ghost" icon={<Icon icon={EyeIcon} size="sm" />} onClick={() => setPreview(preview === k.id ? null : k.id)} />
                             <IconButton label={`Edit ${k.name}`} tooltip="Edit" size="sm" variant="ghost" icon={<Icon icon={PencilIcon} size="sm" />} onClick={() => setEditSkill(k)} />
-                            <IconButton label={`Reject ${k.name}`} tooltip="Reject" size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.deleteLearnedSkill(agentId, k.id))} />
-                            <Button label="Approve" size="sm" variant="primary" isLoading={busy === k.id} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.approveLearnedSkill(agentId, k.id))} />
+                            <IconButton label={`Reject ${k.name}`} tooltip="Reject" size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.deleteLearnedSkill(agentId!, k.id))} />
+                            <Button label="Approve" size="sm" variant="primary" isLoading={busy === k.id} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.approveLearnedSkill(agentId!, k.id))} />
                           </HStack>
                         }
                       >
                         {preview === k.id && <Markdown text={k.body} />}
-                      </SettingRow>
+                      </Row>
                     ))}
                     {pendingNotes.map((n) => (
-                      <SettingRow
+                      <Row
                         key={n.id}
                         title={n.content}
                         description={`${KIND_LABEL[n.kind]} · learned ${when(n.created_at)}`}
                         control={
                           <HStack gap={1} vAlign="center">
                             <IconButton label="Edit note" tooltip="Edit" size="sm" variant="ghost" icon={<Icon icon={PencilIcon} size="sm" />} onClick={() => setNoteDialog({ note: n })} />
-                            <IconButton label="Reject note" tooltip="Reject" size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(n.id, () => api.deleteNote(agentId, n.id))} />
-                            <Button label="Approve" size="sm" variant="primary" isLoading={busy === n.id} isDisabled={busy !== null} onClick={() => void act(n.id, () => api.updateNote(agentId, n.id, { status: 'active' }))} />
+                            <IconButton label="Reject note" tooltip="Reject" size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(n.id, () => api.deleteNote(agentId!, n.id))} />
+                            <Button label="Approve" size="sm" variant="primary" isLoading={busy === n.id} isDisabled={busy !== null} onClick={() => void act(n.id, () => api.updateNote(agentId!, n.id, { status: 'active' }))} />
                           </HStack>
                         }
                       />
                     ))}
-                  </SettingList>
+                  </List>
                 )}
               </VStack>
-
-              <VStack gap={2}>
+  )
+  const notesBlock = data && (
+<VStack gap={2}>
                 <HStack gap={2} vAlign="center">
-                  <StackItem size="fill"><Heading level={3}>What it remembers</Heading></StackItem>
-                  <Button label="Add a note" size="sm" onClick={() => setNoteDialog({})} />
+                  <StackItem size="fill">{layout === 'page' ? <Text color="secondary">{plural(activeNotes.length, 'note')}</Text> : <Heading level={3}>What it remembers</Heading>}</StackItem>
+                  <Button label="Add a note" size="sm" variant={layout === 'page' ? 'primary' : 'secondary'} onClick={() => setNoteDialog({})} />
                 </HStack>
                 {activeNotes.length === 0 ? (
                   <Text type="supporting" color="secondary">No notes yet. Approved notes and ones you add appear here.</Text>
                 ) : (
-                  <SettingList label="Notes">
+                  <List label="Notes">
                     {activeNotes.map((n) => (
-                      <SettingRow
+                      <Row
                         key={n.id}
                         title={n.content}
                         description={`${KIND_LABEL[n.kind]} · ${when(n.updated_at)}`}
                         control={
                           <HStack gap={1} vAlign="center">
                             <IconButton label="Edit note" tooltip="Edit" size="sm" variant="ghost" icon={<Icon icon={PencilIcon} size="sm" />} onClick={() => setNoteDialog({ note: n })} />
-                            <IconButton label="Forget note" tooltip="Forget" size="sm" variant="ghost" icon={<Icon icon={TrashIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(n.id, () => api.deleteNote(agentId, n.id))} />
+                            <IconButton label="Forget note" tooltip="Forget" size="sm" variant="ghost" icon={<Icon icon={TrashIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(n.id, () => api.deleteNote(agentId!, n.id))} />
                           </HStack>
                         }
                       />
                     ))}
-                  </SettingList>
+                  </List>
                 )}
               </VStack>
-
-              <VStack gap={2}>
+  )
+  const skillsBlock = data && (
+<VStack gap={2}>
                 <HStack gap={2} vAlign="center">
-                  <StackItem size="fill"><Heading level={3}>Learned skills</Heading></StackItem>
+                  <StackItem size="fill">{layout === 'page' ? <Text color="secondary">{plural(activeSkills.length, 'skill')}</Text> : <Heading level={3}>Learned skills</Heading>}</StackItem>
                   <Button label="Learn from a URL or text" size="sm" isDisabled={!value.enabled} onClick={() => setLearning(true)} />
                 </HStack>
                 {activeSkills.length === 0 ? (
                   <Text type="supporting" color="secondary">No learned skills yet.</Text>
                 ) : (
-                  <SettingList label="Learned skills">
+                  <List label="Learned skills">
                     {activeSkills.map((k) => (
-                      <SettingRow
+                      <Row
                         key={k.id}
                         title={k.name}
                         description={`${k.description} Used ${String(k.used_count)} ${k.used_count === 1 ? 'time' : 'times'} · approved ${when(k.updated_at)}${k.lifecycle === 'stale' ? ' · stale: unused for a while, archived soon unless pinned' : ''}`}
                         control={
                           <HStack gap={1} vAlign="center">
                             {k.lifecycle === 'stale' && <Token label="Stale" size="sm" color="yellow" />}
-                            <IconButton label={`${k.locked ? 'Unlock' : 'Lock'} ${k.name}`} tooltip={k.locked ? 'Locked: it is never changed. Click to unlock.' : 'Lock: never change this skill'} size="sm" variant="ghost" icon={<Icon icon={k.locked ? LockClosedIcon : LockOpenIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.setSkillFlags(agentId, k.id, { locked: !k.locked }))} />
-                            <IconButton label={`${k.pinned ? 'Unpin' : 'Pin'} ${k.name}`} tooltip={k.pinned ? 'Pinned: never archived. Click to unpin.' : 'Pin: never archive this skill'} size="sm" variant={k.pinned ? 'secondary' : 'ghost'} icon={<Icon icon={MapPinIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.setSkillFlags(agentId, k.id, { pinned: !k.pinned }))} />
+                            <IconButton label={`${k.locked ? 'Unlock' : 'Lock'} ${k.name}`} tooltip={k.locked ? 'Locked: it is never changed. Click to unlock.' : 'Lock: never change this skill'} size="sm" variant="ghost" icon={<Icon icon={k.locked ? LockClosedIcon : LockOpenIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.setSkillFlags(agentId!, k.id, { locked: !k.locked }))} />
+                            <IconButton label={`${k.pinned ? 'Unpin' : 'Pin'} ${k.name}`} tooltip={k.pinned ? 'Pinned: never archived. Click to unpin.' : 'Pin: never archive this skill'} size="sm" variant={k.pinned ? 'secondary' : 'ghost'} icon={<Icon icon={MapPinIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.setSkillFlags(agentId!, k.id, { pinned: !k.pinned }))} />
                             <IconButton label={`Versions of ${k.name}`} tooltip="Version history" size="sm" variant="ghost" icon={<Icon icon={ClockIcon} size="sm" />} onClick={() => setVersionsOf(k)} />
-                            <IconButton label={`Move ${k.name} to your library`} tooltip="Move to your library" size="sm" variant="ghost" icon={<Icon icon={ArchiveBoxArrowDownIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.moveLearnedSkillToLibrary(agentId, k.id))} />
+                            <IconButton label={`Move ${k.name} to your library`} tooltip="Move to your library" size="sm" variant="ghost" icon={<Icon icon={ArchiveBoxArrowDownIcon} size="sm" />} isDisabled={busy !== null} onClick={() => void act(k.id, () => api.moveLearnedSkillToLibrary(agentId!, k.id))} />
                             <IconButton label={`Delete ${k.name}`} tooltip="Delete" size="sm" variant="ghost" icon={<Icon icon={TrashIcon} size="sm" />} isDisabled={busy !== null} onClick={() => setDeleting(k)} />
                           </HStack>
                         }
                       />
                     ))}
-                  </SettingList>
+                  </List>
                 )}
               </VStack>
-
+  )
+  const archivedBlock = data && (
+    <>
               {archivedSkills.length > 0 && (
                 <VStack gap={2}>
                   <Heading level={3}>Archived</Heading>
-                  <SettingList label="Archived skills">
+                  <List label="Archived skills">
                     {archivedSkills.map((k) => (
-                      <SettingRow
+                      <Row
                         key={k.id}
                         title={k.name}
                         description={`${k.description} Archived after sitting unused; the agent does not load it.`}
-                        control={<Button label="Restore" size="sm" aria-label={`Restore ${k.name}`} isLoading={busy === k.id} isDisabled={busy !== null} icon={<Icon icon={ArrowUturnLeftIcon} size="sm" />} onClick={() => void act(k.id, () => api.restoreLearnedSkill(agentId, k.id))} />}
+                        control={<Button label="Restore" size="sm" aria-label={`Restore ${k.name}`} isLoading={busy === k.id} isDisabled={busy !== null} icon={<Icon icon={ArrowUturnLeftIcon} size="sm" />} onClick={() => void act(k.id, () => api.restoreLearnedSkill(agentId!, k.id))} />}
                       />
                     ))}
-                  </SettingList>
+                  </List>
                 </VStack>
               )}
-
-              <LearningActivityList agentId={agentId} />
-
-              <SettingList>
+    </>
+  )
+  const activityBlock = data && agentId && <LearningActivityList agentId={agentId} />
+  const forgetBlock = data && (
+<SettingList>
                 <SettingRow
                   title="Forget everything this agent learned"
                   control={<Button label="Forget everything" variant="secondary" isDisabled={busy !== null || (data.notes.length === 0 && data.skills.length === 0)} onClick={() => setForgetting(true)} />}
                 />
               </SettingList>
+  )
+  const errorBanner = error && <Banner status="error" title={error} isDismissable dismissLabel="Hide" onDismiss={() => setError(null)} />
+  const unavailable = data === null && error && <EmptyState title="Learning is not available right now." description="Try again in a moment." headingLevel={3} />
+
+  return (
+    <VStack gap={5}>
+      {layout === 'stack' ? (
+        <>
+          {usageLines}
+          {settingsList}
+          {!agentId ? (
+            <Text type="supporting" color="secondary">What it learns shows up here once the agent is saved.</Text>
+          ) : (
+            <>
+              {errorBanner}
+              {!data && !error && <Skeleton height={120} />}
+              {reviewBlock}
+              {notesBlock}
+              {skillsBlock}
+              {archivedBlock}
+              {activityBlock}
+              {forgetBlock}
+              {unavailable}
             </>
           )}
-          {data === null && error && <EmptyState title="Learning is not available right now." description="Try again in a moment." headingLevel={3} />}
+        </>
+      ) : (
+        <>
+          {errorBanner}
+          {!data && !error && <Skeleton height={240} />}
+          {unavailable}
+          {data && (
+            <>
+              <Grid columns={{ minWidth: 260, max: 2 }} gap={3}>
+                {(['user', 'work'] as const).map((kind) => {
+                  const mine = activeNotes.filter((n) => n.kind === kind)
+                  const latest = Math.max(0, ...mine.map((n) => n.updated_at))
+                  return (
+                    <Card key={kind} padding={4}>
+                      <VStack gap={1}>
+                        <Text weight="semibold">{KIND_LABEL[kind]}</Text>
+                        <Text type="supporting" color="secondary">{`${plural(mine.length, 'note')}${latest > 0 ? ` · updated ${when(latest)}` : ''}`}</Text>
+                      </VStack>
+                    </Card>
+                  )
+                })}
+              </Grid>
+              <TabList value={tab} onChange={(next) => setTab(next as Tab_)} role="tablist" hasDivider>
+                <Tab value="review" panelId="memory-panel" label={waiting > 0 ? `To review (${String(waiting)})` : 'To review'} />
+                <Tab value="notes" panelId="memory-panel" label="Notes" />
+                <Tab value="skills" panelId="memory-panel" label="Skills" />
+                <Tab value="settings" panelId="memory-panel" label="Settings" />
+              </TabList>
+              <VStack gap={5} id="memory-panel" role="tabpanel">
+                {tab === 'review' && reviewBlock}
+                {tab === 'notes' && notesBlock}
+                {tab === 'skills' && <VStack gap={5}>{skillsBlock}{archivedBlock}</VStack>}
+                {tab === 'settings' && <VStack gap={5}>{settingsList}{usageLines}{activityBlock}{forgetBlock}</VStack>}
+              </VStack>
+            </>
+          )}
         </>
       )}
 
