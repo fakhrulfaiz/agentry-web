@@ -993,7 +993,7 @@ export interface Room {
 /** Who wrote a room line; the owner is not a member row. */
 export type RoomMessageAuthor = { kind: 'you' } | { kind: 'bot'; bot_id: string }
 /** `app`: a mini app the bot showed; `text` is JSON `{ app_id, title, html }`. */
-export type RoomMessageRole = 'user' | 'assistant' | 'system' | 'activity' | 'approval' | 'app'
+export type RoomMessageRole = 'user' | 'assistant' | 'system' | 'activity' | 'approval' | 'app' | 'files' | 'site'
 
 /** A question or permission request kept in a transcript; shared by any kind of chat. */
 export interface ActionRecord {

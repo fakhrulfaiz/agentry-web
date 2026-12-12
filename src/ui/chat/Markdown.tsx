@@ -16,10 +16,11 @@ import { Markdown as AstryxMarkdown, type MarkdownComponents } from '@astryxdesi
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import * as stylex from '@stylexjs/stylex'
-import { Children, isValidElement, type ReactNode, useMemo } from 'react'
+import { Children, isValidElement, type MouseEvent, type ReactNode, useMemo } from 'react'
 import { artifactUrl } from '@/artifacts/kind'
 import { artifactContentUrl } from '@/artifacts/artifact'
-import { workspaceImagePath } from '@/chat/workspace-image'
+import { isRelativeFileLink, workspaceImagePath } from '@/chat/workspace-image'
+import { usePreviewPanel } from '@/preview/store'
 import { useSessionFilesId } from './session-files'
 
 const imageStyles = stylex.create({
@@ -78,8 +79,31 @@ function plainText(node: ReactNode): string {
   return Children.toArray(node).map(plainText).join('')
 }
 
-/** Connect links become one primary button; every other link keeps the astryx Link styling. */
+/** A link to a file of the chat opens it in the workspace panel; followed as a page address it would 404. */
+function FileLink({ href, path, sessionId, children }: { href: string; path: string; sessionId: string; children: ReactNode }) {
+  const { actions } = usePreviewPanel()
+  return (
+    <Link
+      href={artifactUrl({ content_url: artifactContentUrl(sessionId, path) })}
+      tooltip={href}
+      onClick={(event: MouseEvent) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return
+        event.preventDefault()
+        actions.openFile(path)
+      }}
+    >
+      {children}
+    </Link>
+  )
+}
+
+/** Connect links become one primary button, file links open the file; every other link keeps the astryx Link styling. */
 function LinkView({ href, children }: { href: string; children: ReactNode }) {
+  const sessionId = useSessionFilesId()
+  const path = sessionId ? workspaceImagePath(href.split(/[?#]/)[0]!, sessionId) : null
+  if (sessionId && path) return <FileLink href={href} path={path} sessionId={sessionId}>{children}</FileLink>
+  // A file link with no chat to take the file from: the words, not a broken page.
+  if (isRelativeFileLink(href)) return <>{children}</>
   if (isConnectLink(href)) {
     const label = plainText(children).replace(/^[^\p{L}\p{N}]+/u, '').trim() || href
     return (

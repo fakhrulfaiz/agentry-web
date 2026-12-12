@@ -21,8 +21,12 @@ function object(value: unknown): Record<string, unknown> | undefined {
 
 /** The result of a finished call, or null while it runs, failed, or answered something else (show the normal tool card). */
 export function publishResultOf(view: ToolView): PublishSiteResult | null {
-  if (view.status !== 'done') return null
-  const out = object(view.output)
+  return view.status === 'done' ? publishResult(view.output) : null
+}
+
+/** A `publish_site` answer (an object or its JSON), or null when it names no address. */
+export function publishResult(output: unknown): PublishSiteResult | null {
+  const out = object(output)
   if (out === undefined || typeof out.url !== 'string' || !/^https?:\/\//u.test(out.url)) return null
   return {
     id: typeof out.id === 'string' ? out.id : '',

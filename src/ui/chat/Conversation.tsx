@@ -388,6 +388,14 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   // Delivered files sit after the turn whose `present` call delivered them; any whose turn is not shown go last.
   const deliverables = useSessionDeliverables(sessionId ?? null, ready, !running)
 
+  const replaced = useMemo(() => replacedApps(state.items), [state.items])
+  // A sign-in card's Take control: the desktop's own page, on its Screen tab with control, in a new tab so this chat stays put.
+  const desktopId = sandboxEnvironmentProp(session?.environment).environmentId
+  const signInHandoff = useMemo(
+    () => desktopId === undefined ? null : () => { window.open(`/sandboxes/${encodeURIComponent(desktopId)}?screen=control`, '_blank') },
+    [desktopId],
+  )
+
   if (missing) {
     return (
       <VStack xstyle={styles.page}>
@@ -416,7 +424,6 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     turnEnded,
   })
   const retries = retryTexts(state.items)
-  const replaced = useMemo(() => replacedApps(state.items), [state.items])
   // A running turn folds into one live line too, unless "Always show steps" is on.
   const entries = groupTurns(split.items, state.turnOf, state.turns, { live: !showSteps, waitingSubagents: new Set(split.bySubagent.keys()) })
   const changesAt = changesPlacement(entries, state.turnOf, state.turns)
@@ -424,12 +431,6 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   const unplacedFiles = [...deliverables.byTurn].filter(([turnId]) => !placedTurns.has(turnId)).flatMap(([, files]) => files)
   // A chat with nothing in it yet has no trajectory to switch to (unknown while its history loads).
   const blank = loaded && state.items.length === 0 && state.turns.length === 0
-  // A sign-in card's Take control: the desktop's own page, on its Screen tab with control, in a new tab so this chat stays put.
-  const desktopId = sandboxEnvironmentProp(session?.environment).environmentId
-  const signInHandoff = useMemo(
-    () => desktopId === undefined ? null : () => { window.open(`/sandboxes/${encodeURIComponent(desktopId)}?screen=control`, '_blank') },
-    [desktopId],
-  )
   const shown: View = blank ? 'chat' : view
 
   return (

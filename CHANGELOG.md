@@ -2,8 +2,10 @@
 
 All notable changes to Agentry Web are recorded here.
 
-## Unreleased
+## 0.5.0 - 2026-12-12
 
+- 2026-12-12: The Overview is now Bot mode's first page (`/bots`), in place of the plain bot list: it has New bot, New department, your bots by department with their menu, and lists bot chats only. Chat mode no longer has an Overview; `/overview` leads to it.
+- 2026-12-12: Bot chats show the files a bot delivers (cards that open in the workspace panel) and the sites it publishes. A link to a file in any chat now opens the file instead of a missing page, and "This chat does not exist" no longer crashes.
 - 2026-12-12: JSON from the API reaches the browser gzipped (the chat list goes from about 94 KB to under 10 KB), done in the web server around Next.
 - 2026-12-12: Kanban redesigned after Hermes' board (full-height lanes, agent chips with counts, moves on the card) and added to Bot mode; Memory redesigned (summary cards, tabs, one card per item) and added to Bot mode; the sidebar's More became an icon row above the profile.
 - 2026-12-12: Kanban fixes: parent progress is right under the agent filter and with archived parents, a slow refresh no longer overwrites newer data, the schedule time is a date and time field, and the move dialog starts empty for each card.
@@ -26,9 +28,6 @@ All notable changes to Agentry Web are recorded here.
 - 2026-12-11: Office bots move around like in Hermes desktop: they walk in through the entrance when the Office opens, and available ones now and then get up, stroll (pantry, couch, plants, work area) and come back, at most two at once. Off with reduced motion.
 - 2026-12-11: Bots Office (`/bots/office`, sidebar Office in Bot mode) — faithful port of the Hermes desktop office interior (MIT, furniture and human models in `public/office/`): same room, desk grid, glass CEO office and rest room, with bots as rigged humans (faces, per-bot shirt colours) that sit at their desk while working and rest on beanbags while idle, walking through the door when their status changes (crowned Agentry at the CEO desk); click a bot or its desk to open chat. "Walk in office" walks your own gold-shirt character with WASD/arrow keys (Shift runs, drag to look, scroll to zoom) under a chase camera, colliding with walls, furniture and bots.
 - 2026-12-11: Sidebar no longer lists Usage (still under Settings).
-
-## 0.5.0 - 2026-12-11
-
 - 2026-12-11: Default model moved to Settings → Models (used for new chats and new bots). New bots start with the saved default model instead of the server-picked one.
 - 2026-12-11: Bot chat no longer shows an endless “Bot is thinking…” when a turn ends with no reply (for example after a failed run): the wait clears and the Inbox opens so the problem is visible. “Needs you” status now blinks in the sidebar.
 - 2026-12-08: Change a bot's model in its details panel. It applies from the bot's next message (needs the matching Agentry API).

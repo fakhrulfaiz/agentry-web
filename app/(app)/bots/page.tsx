@@ -1,9 +1,10 @@
 import { requirePageSession } from '@/server/require-auth'
-import { BotsPage } from '@/ui/bots/BotsPage'
+import { BotDock } from '@/ui/bots/BotDock'
+import { OverviewPage } from '@/ui/overview/OverviewPage'
 
 export const dynamic = 'force-dynamic'
 
 export default async function BotsRoute() {
   await requirePageSession()
-  return <BotsPage />
+  return <BotDock scrollContent><OverviewPage /></BotDock>
 }

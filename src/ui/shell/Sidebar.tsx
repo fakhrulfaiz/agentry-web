@@ -566,10 +566,6 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     </VStack>
   )
 
-  const overviewLink = (
-    <SideNavItem label="Overview" size="sm" icon={Squares2X2Icon} href="/overview" isSelected={pathname.startsWith('/overview')} />
-  )
-
   // Pages you open now and then, as icons above the profile. The same five in the same order in both modes,
   // under Bot mode's own names; the pages you work in stay as named rows at the top.
   const dockItems: DockItem[] = [
@@ -582,6 +578,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
 
   const botTools = (
     <VStack gap={0.5}>
+      <SideNavItem label="Overview" size="sm" icon={Squares2X2Icon} href="/bots" isSelected={pathname === '/bots'} />
       <SideNavItem label="Office" size="sm" icon={BuildingOffice2Icon} href="/bots/office" isSelected={pathname.startsWith('/bots/office')} />
       <SideNavItem label="Routines" size="sm" icon={ClockIcon} href="/bots/scheduled" isSelected={pathname.startsWith('/bots/scheduled')} />
       <SideNavItem label="Kanban" size="sm" icon={ViewColumnsIcon} href="/bots/kanban" isSelected={pathname.startsWith('/bots/kanban')} />
@@ -621,10 +618,9 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           )
         }
         topContent={
-          isBots ? <VStack gap={0.5}>{overviewLink}{botTools}</VStack> : (
+          isBots ? botTools : (
             <VStack gap={2}>
               <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
-              {overviewLink}
               <SideNavItem
                 label="Scheduled"
                 size="sm"

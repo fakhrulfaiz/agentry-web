@@ -32,6 +32,12 @@ import { SessionFilesContext } from '@/ui/chat/session-files'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 import { goToLogin, useConversation } from '@/chat/use-conversation'
 import { AppCard, ReplacedApps } from '@/ui/chat/AppCard'
+import { PublishCard } from '@/ui/chat/PublishCard'
+import { DeliveredFiles } from '@/ui/chat/SessionArtifacts'
+import type { Artifact } from '@/api/types'
+import { artifactUrl } from '@/artifacts/kind'
+import { publishResult } from '@/chat/publish-site'
+import { filesFromLine } from '@/chat/room-files'
 import { ApprovalCard } from '@/ui/chat/ApprovalCard'
 import { SignInHandoffContext } from '@/ui/chat/sign-in-handoff'
 import { screenControlRequest } from '@/ui/shared/screen-control-request'
@@ -97,7 +103,7 @@ const styles = stylex.create({
 
 /** A line is a bubble unless it is a notice or a stored approval card. Queued words are still your words. */
 function isBubble(line: RoomLine): boolean {
-  return line.role !== 'activity' && line.role !== 'approval' && line.role !== 'app'
+  return line.role !== 'activity' && line.role !== 'approval' && line.role !== 'app' && line.role !== 'files' && line.role !== 'site'
 }
 
 function authorKey(line: RoomLine): string {
@@ -124,12 +130,14 @@ function bubbleGroup(lines: readonly RoomLine[], index: number, dividerBefore: r
 /** A sign-in card's Take control: open the Watch panel and take control as soon as its screen shows. */
 const openWatchWithControl = () => { botPanel.open('watch'); screenControlRequest.ask() }
 
-function TranscriptLine({ line, group, replay, botName }: {
+function TranscriptLine({ line, group, replay, botName, panelSessionId }: {
   line: RoomLine
   group: 'first' | 'middle' | 'last'
   /** The recording of the turn this reply ends, if it has one. */
   replay?: OpenReplay | undefined
   botName?: string | undefined
+  /** The chat the workspace panel shows. */
+  panelSessionId: string | null
 }) {
   // A chat is just you and one bot: names and avatars on every line are noise.
   const fromBot = 'bot_id' in line.author
@@ -144,6 +152,27 @@ function TranscriptLine({ line, group, replay, botName }: {
       )
     }
     return null
+  }
+  if (line.role === 'files') {
+    if (line.session_id === null) return null
+    // The panel shows one chat's files; a file from an earlier one opens on its own.
+    const elsewhere = line.session_id === panelSessionId ? undefined : (file: Artifact) => { window.open(artifactUrl(file), '_blank', 'noopener') }
+    return (
+      <ChatMessage sender="assistant">
+        <ChatMessageBubble variant="ghost" width="100%">
+          <DeliveredFiles files={filesFromLine(line.text, line.session_id)} label="Files from the bot" onOpen={elsewhere} />
+        </ChatMessageBubble>
+      </ChatMessage>
+    )
+  }
+  if (line.role === 'site') {
+    const site = publishResult(line.text)
+    if (site === null) return null
+    return (
+      <ChatMessage sender="assistant">
+        <ChatMessageBubble variant="ghost" width="100%"><PublishCard site={site} /></ChatMessageBubble>
+      </ChatMessage>
+    )
   }
   if (line.role === 'activity' || line.role === 'approval') {
     return (
@@ -448,6 +477,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
                       line={line}
                       group={bubbleGroup(lines, index, dividerBefore)}
                       botName={dmBot?.name}
+                      panelSessionId={sessionId}
                       replay={replayByLine.has(line.id) && dmBot !== undefined ? { botId: dmBot.id, botName: dmBot.name, replay: replayByLine.get(line.id)! } : undefined}
                     />,
                   )

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot, Room } from '@/api/types'
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/overview',
+  usePathname: () => '/bots',
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
 }))
 
@@ -60,31 +60,41 @@ describe('Overview', () => {
     render(<OverviewPage />)
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Needs you' })).toBeInTheDocument())
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(headings).toEqual(['Needs you', 'Working now', 'Finished today', 'Your bots'])
+    expect(headings).toEqual(['Needs you', 'Working now', 'Your bots'])
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 thing needs you.')
   })
 
-  it('omits Needs you when nothing waits and lists a running chat', async () => {
-    setup({ needs: false, sessions: [session('s2', 'in_progress', 'Draft report')] })
+  it('is about bots: agent chats are not listed', async () => {
+    setup({ needs: false, sessions: [session('s2', 'in_progress', 'Draft report'), session('s3', 'idle', 'Quarterly notes')] })
     render(<OverviewPage />)
-    await waitFor(() => expect(screen.getByText('Draft report')).toBeInTheDocument())
-    expect(screen.queryByRole('heading', { name: 'Needs you' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Finished today' })).toBeNull()
-    expect(screen.getByText('Draft report').closest('li')?.querySelector('a')).toHaveAttribute('href', '/c/s2')
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Nothing needs you.'))
+    expect(screen.queryByText('Draft report')).toBeNull()
+    expect(screen.queryByText('Quarterly notes')).toBeNull()
   })
 
   it('says so for a new user', async () => {
     setup({ needs: false, sessions: [], bots: [] })
     render(<OverviewPage />)
-    await waitFor(() => expect(screen.getByText('Nothing to show yet.')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('No bots yet.')).toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'New bot' })).toBeInTheDocument()
   })
 
+  it('lists bots by department with their menu, and can add a bot or a department', async () => {
+    setup({ needs: false, sessions: [], bots: [{ ...ada, id: 'bot_boss', name: 'Agentry', handle: 'agentry', crowned: true }, ada, { ...ada, id: 'bot_rex', name: 'Rex', handle: 'rex', department_id: 'dep_ops' }] })
+    apiMock.listBotDepartments.mockResolvedValue({ object: 'list', data: [{ id: 'dep_ops', object: 'bot.department', name: 'Operations', position: 0 }] })
+    render(<OverviewPage />)
+    expect(await screen.findByRole('list', { name: 'Operations' })).toHaveTextContent('Rex')
+    expect(screen.getByRole('list', { name: 'Bots' })).toHaveTextContent('Ada')
+    expect(screen.getByRole('list', { name: 'Agentry' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New bot' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New department' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Rex/ }).length).toBeGreaterThan(0)
+  })
+
   it('opens with a status sentence and keeps an idle bot as a quiet row with plain text', async () => {
-    setup({ needs: false, sessions: [session('s2', 'in_progress', 'Draft report')] })
+    setup({ needs: false, sessions: [] })
     render(<OverviewPage />)
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Nothing needs you.'))
-    expect(screen.getByText(/1 chat running/)).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Active bots' })).toBeNull()
     expect(screen.getByRole('link', { name: /Ada/ })).toHaveAttribute('href', expect.stringContaining('bot_ada'))
   })

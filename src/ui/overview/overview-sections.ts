@@ -1,40 +1,20 @@
 /**
- * What the Overview lists, derived from loaded data: agent chats running now, and the last chats
- * (agents and bots) that finished a turn today. Bot chats are rooms; agent chats are sessions.
+ * What the Overview lists, derived from loaded data: the bot chats that finished a turn today.
  */
-import type { Bot, OAIAgent, OAIAgentSession, Room } from '@/api/types'
-import { sessionTitle } from '@/ui/shell/group'
+import type { Bot, OAIAgentSession, Room } from '@/api/types'
 import { chatHref } from '@/ui/bots/room-navigation'
 import { roomTitle, type RoomStatus } from '@/ui/bots/room-status'
 
-/** A chat on the Overview: `bot` is set for a bot's chat, `agent` for an agent chat (for its avatar). */
-export interface OverviewChat { id: string; title: string; who: string; href: string; atMs: number; bot?: Bot; agent?: OAIAgent }
+/** A finished bot chat on the Overview. */
+export interface OverviewChat { id: string; title: string; who: string; href: string; atMs: number; bot?: Bot }
 
 export const FINISHED_LIMIT = 30
 
-/** A bot's chat runs as a session tagged with its room; the Overview lists those through rooms instead. */
+/** A bot's chat runs as a session tagged with its room. */
 export function isBotSession(session: Pick<OAIAgentSession, 'metadata'>): boolean {
   const meta = session.metadata ?? {}
   const { room_id: roomId, bot_id: botId, kind } = meta as Record<string, unknown>
   return roomId !== undefined || botId !== undefined || kind === 'room' || kind === 'room_chat' || kind === 'bot'
-}
-
-function sessionRow(session: OAIAgentSession): OverviewChat {
-  return {
-    id: session.id,
-    title: sessionTitle(session),
-    who: session.agent.name?.trim() || 'Chat',
-    agent: session.agent,
-    href: `/c/${encodeURIComponent(session.id)}`,
-    atMs: session.last_active_at * 1000,
-  }
-}
-
-export function runningNow(sessions: readonly OAIAgentSession[]): OverviewChat[] {
-  return sessions
-    .filter((session) => session.status === 'in_progress' && !isBotSession(session))
-    .map(sessionRow)
-    .sort((a, b) => b.atMs - a.atMs)
 }
 
 function isToday(ms: number, now: Date): boolean {
@@ -42,17 +22,13 @@ function isToday(ms: number, now: Date): boolean {
 }
 
 export function finishedToday(input: {
-  sessions: readonly OAIAgentSession[]
   rooms: readonly Room[]
   bots: readonly Bot[]
   statusByRoomId: Record<string, RoomStatus>
   lastAtByRoomId: Record<string, string>
   now: Date
 }): OverviewChat[] {
-  const agentChats = input.sessions
-    .filter((session) => session.status === 'idle' && !isBotSession(session) && isToday(session.last_active_at * 1000, input.now))
-    .map(sessionRow)
-  const botChats = input.rooms.flatMap((room): OverviewChat[] => {
+  const chats = input.rooms.flatMap((room): OverviewChat[] => {
     const status = input.statusByRoomId[room.id]
     const lastAt = input.lastAtByRoomId[room.id]
     if (lastAt === undefined || room.busy || (status !== 'available' && status !== 'paused')) return []
@@ -62,7 +38,7 @@ export function finishedToday(input: {
     const bot = input.bots.find((candidate) => candidate.id === botId)
     return [{ id: room.id, title: roomTitle(room, input.bots), who: bot?.name ?? 'A bot', ...(bot === undefined ? {} : { bot }), href: chatHref(botId, undefined, room.id), atMs }]
   })
-  return [...agentChats, ...botChats].sort((a, b) => b.atMs - a.atMs).slice(0, FINISHED_LIMIT)
+  return chats.sort((a, b) => b.atMs - a.atMs).slice(0, FINISHED_LIMIT)
 }
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
@@ -72,11 +48,10 @@ export function statusHeadline(needs: number): string {
   return needs > 0 ? `${plural(needs, 'thing needs', 'things need')} you.` : 'Nothing needs you.'
 }
 
-/** The line under the headline: the day, then what is working, running and finished (zero parts left out). */
-export function statusDetail(input: { day: string; botsWorking: number; chatsRunning: number; finished: number }): string {
+/** The line under the headline: the day, then what is working and finished (zero parts left out). */
+export function statusDetail(input: { day: string; botsWorking: number; finished: number }): string {
   const parts = [input.day]
   if (input.botsWorking > 0) parts.push(`${plural(input.botsWorking, 'bot', 'bots')} working`)
-  if (input.chatsRunning > 0) parts.push(`${plural(input.chatsRunning, 'chat', 'chats')} running`)
   if (input.finished > 0) parts.push(`${input.finished} finished today`)
   return parts.join(' · ')
 }

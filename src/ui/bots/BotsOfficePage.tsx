@@ -294,7 +294,7 @@ export function BotsOfficePage() {
                 )}
               </div>
               {bots.length === 0 && (
-                <Text color="secondary">No bots yet — create one from the Bots page and it will appear in the office.</Text>
+                <Text color="secondary">No bots yet — create one from the Overview and it will appear in the office.</Text>
               )}
             </>
           )}

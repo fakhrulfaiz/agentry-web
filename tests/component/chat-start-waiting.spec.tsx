@@ -55,6 +55,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe('a chat that does not exist', () => {
+  it('says so instead of crashing', async () => {
+    render(<Conversation sessionId={SID} />)
+    await act(async () => { resolveSession(Response.json({ error: { message: 'no such session', code: 'not_found' } }, { status: 404 })) })
+    expect(await screen.findByText('This chat does not exist')).toBeInTheDocument()
+  })
+})
+
 describe('first-send waiting row', () => {
   it('keeps the start label until the session is ready, then says thinking', async () => {
     setPendingFirst(SID, { text: 'hello there', startLabel: 'Starting the chat…' })

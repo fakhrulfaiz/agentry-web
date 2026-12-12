@@ -82,6 +82,7 @@ const styles = stylex.create({
     minWidth: 0,
     padding: 12,
     cursor: 'pointer',
+    textAlign: 'start',
     borderRadius: radiusVars['--radius-container'],
     outlineStyle: { default: 'none', ':focus-visible': 'solid' },
     outlineWidth: 2,
@@ -192,13 +193,18 @@ export function useSessionDeliverables(sessionId: string | null, enabled: boolea
 }
 
 /** A grid of delivered file cards; clicking one opens it in the side panel. */
-export function DeliveredFiles({ files, label = 'Files in this chat' }: { files: readonly Artifact[]; label?: string }) {
+export function DeliveredFiles({ files, label = 'Files in this chat', onOpen }: {
+  files: readonly Artifact[]
+  label?: string
+  /** Opens a file somewhere else than the workspace panel. */
+  onOpen?: ((artifact: Artifact) => void) | undefined
+}) {
   const { actions } = usePreviewPanel()
   if (files.length === 0) return null
   return (
     <ul {...stylex.props(styles.grid)} aria-label={label} data-testid="chat-artifacts">
       {files.map((artifact) => (
-        <FileCard key={artifact.id} artifact={artifact} onOpen={() => actions.openFile(artifact.path)} />
+        <FileCard key={artifact.id} artifact={artifact} onOpen={() => onOpen === undefined ? actions.openFile(artifact.path) : onOpen(artifact)} />
       ))}
     </ul>
   )

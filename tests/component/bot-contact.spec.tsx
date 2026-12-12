@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '@/api/types'
@@ -21,7 +21,7 @@ vi.mock('@/api/client', async (importOriginal) => {
   return { ...original, api: { ...original.api, ...apiMock } }
 })
 
-const { BotContactCard } = await import('@/ui/bots/BotContactCard')
+const { BotMenu } = await import('@/ui/bots/BotMenu')
 const { BotDetails } = await import('@/ui/bots/BotDetails')
 const { BotDock } = await import('@/ui/bots/BotDock')
 const { botPanel } = await import('@/ui/bots/panel-store')
@@ -62,13 +62,10 @@ async function open(user: ReturnType<typeof userEvent.setup>, row: RegExp) {
   await user.click(screen.getByRole('button', { name: row }))
 }
 
-describe('bot contact card', () => {
-  it('shows the handle and presence, and opens the bot’s chat with its details', async () => {
+describe('bot menu', () => {
+  it('opens the bot’s chat', async () => {
     const user = userEvent.setup()
-    render(<BotContactCard bot={BOTS[0]!} departments={[]} onTalk={vi.fn((_bot: Bot) => undefined)} />)
-    expect(screen.getByText('@ada')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Talk to Ada' })).toBeInTheDocument()
-    expect(screen.getByText('Bots')).toBeInTheDocument()
+    render(<BotMenu bot={BOTS[0]!} departments={[]} />)
     await user.click(screen.getByRole('button', { name: 'Actions for Ada' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Open chat' }))
     expect(nav.push).toHaveBeenCalledWith('/bots/bot_ada')

@@ -1,6 +1,6 @@
 'use client'
 
-/** The three-dot menu of one bot, shared by the sidebar row and the Bots page card. */
+/** The three-dot menu of one bot, shared by the sidebar row and the Overview row. */
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'

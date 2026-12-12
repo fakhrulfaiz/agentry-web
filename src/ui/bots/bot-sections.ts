@@ -1,5 +1,5 @@
 /**
- * Bot mode's grouping, shared by the sidebar and the Bots page: the crowned Agentry first, then the
+ * Bot mode's grouping, shared by the sidebar and the Overview: the crowned Agentry first, then the
  * **Bots** section (no department), then one section per department. Departments are folders, not walls.
  */
 import { useCallback, useState } from 'react'

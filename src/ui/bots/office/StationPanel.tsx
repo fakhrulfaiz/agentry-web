@@ -222,12 +222,12 @@ function Apps() {
 }
 
 const PANELS: Record<StationKind, { title: string; href: string; more: string; body(data: StationData): ReactNode }> = {
-  skills: { title: 'Skills', href: '/plugins', more: 'Manage', body: () => <Skills /> },
+  skills: { title: 'Skills', href: '/bots/apps', more: 'Manage', body: () => <Skills /> },
   schedule: { title: 'Schedule', href: '/bots/scheduled', more: 'All tasks', body: () => <Schedules /> },
-  inbox: { title: 'Mailbox', href: '/overview', more: 'Overview', body: (data) => <Inbox {...data} /> },
+  inbox: { title: 'Mailbox', href: '/bots', more: 'Overview', body: (data) => <Inbox {...data} /> },
   spend: { title: 'Spend', href: '/usage', more: 'Usage', body: () => <Spend /> },
   files: { title: 'Files', href: '/bots/files', more: 'All files', body: (data) => <Files {...data} /> },
-  replays: { title: 'Replays', href: '/bots', more: 'Bots', body: (data) => <Replays {...data} /> },
+  replays: { title: 'Replays', href: '/bots', more: 'Overview', body: (data) => <Replays {...data} /> },
   apps: { title: 'Connected apps', href: '/bots/apps', more: 'Connect more', body: () => <Apps /> },
 }
 

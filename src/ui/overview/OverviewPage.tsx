@@ -1,9 +1,9 @@
 'use client'
 
 /**
- * Overview: the headline is the answer ("Nothing needs you."). Wide screens split in two: what needs you, what is working
- * now (a card per active bot with a live look at its screen) and what finished today; beside it every bot as a compact
- * row. Refreshes on focus and every 10 s, but only while the tab is visible.
+ * Bot mode's first page: the headline is the answer ("Nothing needs you."). Wide screens split in two: what needs you, what
+ * is working now (a card per active bot with a live look at its screen) and what finished today; beside it every bot by
+ * department, with its menu. Refreshes on focus and every 10 s, but only while the tab is visible.
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -22,15 +22,16 @@ import { Squares2X2Icon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
-import { api, ApiError, isSignedOut } from '@/api/client'
-import type { OAIAgentSession } from '@/api/types'
 import { plainText } from '@/chat/plain-text'
-import { goToLogin } from '@/chat/use-conversation'
-import { AGENT_ICONS, avatarOf } from '@/agents/avatar'
 import { BotAvatar, botMascotOf } from '@/ui/bots/BotAvatar'
 import type { RoomStatus } from '@/ui/bots/room-status'
 import { WithStatusMark } from '@/ui/bots/BotStatusMark'
 import { botRows, type BotRow } from '@/ui/bots/bot-rows'
+import { BotMenu } from '@/ui/bots/BotMenu'
+import { groupBots } from '@/ui/bots/bot-sections'
+import { ComputerBadge } from '@/ui/bots/ComputerBadge'
+import { DepartmentNameDialog } from '@/ui/bots/DepartmentDialogs'
+import { useNewBot } from '@/ui/bots/use-new-bot'
 import { readyScreenEnvironment } from '@/ui/bots/live-thumbs'
 import { botPanel } from '@/ui/bots/panel-store'
 import { botChats, chatHref } from '@/ui/bots/room-navigation'
@@ -39,13 +40,11 @@ import { useBotRoster } from '@/ui/bots/use-bot-roster'
 import { botComputerRow } from '@/ui/bots/computer'
 import { useProblems } from '@/problems/use-problems'
 import { ProblemRows } from '@/ui/problems/ProblemRows'
-import { IconTile } from '@/ui/shared/IconTile'
 import { LiveScreenThumb } from '@/ui/shared/LiveScreenThumb'
 import { ActiveBotCard, StateWord } from './ActiveBotCard'
-import { finishedToday, lastActiveWords, runningNow, statusDetail, statusHeadline, type OverviewChat } from './overview-sections'
+import { finishedToday, lastActiveWords, statusDetail, statusHeadline, type OverviewChat } from './overview-sections'
 
 const REFRESH_MS = 10_000
-const SESSIONS_LIMIT = 50
 /** Finished chats shown before "Show all". */
 const FINISHED_SHOWN = 5
 /** Bots in these states lead as cards, in this order; the rest are quiet rows. */
@@ -82,14 +81,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-/** The face of a chat: a bot's mascot, or an agent's icon tile. */
-function ChatFace({ chat }: { chat: OverviewChat }) {
-  if (chat.bot !== undefined) return <BotAvatar {...botMascotOf(chat.bot)} size="sm" label={chat.bot.name} />
-  const avatar = avatarOf(chat.agent ?? { id: chat.id })
-  return <IconTile icon={AGENT_ICONS[avatar.icon]!.icon} hue={avatar.color} size="sm" />
-}
-
-function ChatRows({ label, chats, showTime }: { label: string; chats: OverviewChat[]; showTime: boolean }) {
+function ChatRows({ label, chats }: { label: string; chats: OverviewChat[] }) {
   const now = new Date()
   return (
     <List aria-label={label} density="compact" hasDividers>
@@ -98,10 +90,10 @@ function ChatRows({ label, chats, showTime }: { label: string; chats: OverviewCh
           key={chat.id}
           as="li"
           href={chat.href}
-          startContent={<ChatFace chat={chat} />}
+          {...(chat.bot === undefined ? {} : { startContent: <BotAvatar {...botMascotOf(chat.bot)} size="sm" label={chat.bot.name} /> })}
           label={chat.title}
           labelLines={1}
-          description={showTime ? `${chat.who} · ${relativeTime(new Date(chat.atMs).toISOString(), now)}` : chat.who}
+          description={`${chat.who} · ${relativeTime(new Date(chat.atMs).toISOString(), now)}`}
         />
       ))}
     </List>
@@ -128,22 +120,14 @@ export function OverviewPage() {
   const roster = useBotRoster()
   const { problems, refresh: refreshProblems } = useProblems()
   const needCount = roster.needs.length + problems.length
-  const [sessions, setSessions] = useState<OAIAgentSession[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [naming, setNaming] = useState(false)
+  const [menuError, setMenuError] = useState<string | null>(null)
+  const { addBot, error: addError, busy } = useNewBot()
   const { refresh } = roster
 
   const load = useCallback(async () => {
-    if (document.visibilityState !== 'visible') return
-    try {
-      // Both at once: the roster (bots, rooms, last lines) is the slow one and must not wait for the sessions list.
-      const [list] = await Promise.all([api.listSessions({ limit: SESSIONS_LIMIT }), refresh()])
-      setSessions(list.data)
-      setError(null)
-    } catch (err) {
-      if (isSignedOut(err)) return goToLogin()
-      setError(err instanceof ApiError ? err.message : 'Could not load the overview.')
-    }
+    if (document.visibilityState === 'visible') await refresh()
   }, [refresh])
 
   useEffect(() => {
@@ -159,11 +143,10 @@ export function OverviewPage() {
     }
   }, [load])
 
-  const loaded = roster.loaded && sessions !== null
+  const loaded = roster.loaded
   const now = new Date()
   const rows = botRows({ ...roster, query: '' })
   const active = ACTIVE_ORDER.flatMap((status) => rows.filter((row) => row.status === status))
-  const idle = rows.filter((row) => !ACTIVE_ORDER.includes(row.status))
   const lastLine = (row: BotRow) => {
     const chat = botChats(row.bot.id, roster.rooms)[0]
     return chat === undefined ? '' : plainText(roster.lastTextByRoomId[chat.id] ?? '')
@@ -205,31 +188,59 @@ export function OverviewPage() {
       />
     )
   }
-  const running = runningNow(sessions ?? [])
-  const finished = finishedToday({ sessions: sessions ?? [], rooms: roster.rooms, bots: roster.bots, statusByRoomId: roster.statusByRoomId, lastAtByRoomId: roster.lastAtByRoomId, now: now })
+  const finished = finishedToday({ rooms: roster.rooms, bots: roster.bots, statusByRoomId: roster.statusByRoomId, lastAtByRoomId: roster.lastAtByRoomId, now: now })
   const shown = showAll ? finished : finished.slice(0, FINISHED_SHOWN)
   const botsWorking = rows.filter((row) => row.status === 'working' || row.status === 'queued').length
-  const isEmpty = loaded && roster.bots.length === 0 && (sessions?.length ?? 0) === 0
-  const nothingWorking = active.length === 0 && running.length === 0
+  const isEmpty = loaded && roster.bots.length === 0
+  const grouped = groupBots(roster.bots, roster.departments)
+  // The crowned bot leads without a heading; department names show once there is more than one section.
+  const botGroups = [
+    ...(grouped.crown === null ? [] : [{ id: 'crown', label: grouped.crown.name, hasHeading: false, bots: [grouped.crown] }]),
+    ...grouped.sections.map((section) => ({ ...section, hasHeading: roster.departments.length > 0 })),
+  ]
+  const botItem = (row: BotRow) => (
+    <Item
+      key={row.bot.id}
+      as="li"
+      href={chatHref(row.bot.id)}
+      startContent={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} /></WithStatusMark>}
+      label={row.bot.crowned === true ? `👑 ${row.bot.name}` : row.bot.name}
+      description={
+        <HStack gap={2} align="center">
+          <StateWord status={row.status} weight="medium" />
+          <ComputerBadge row={botComputerRow(roster.computers, row.bot.id)} />
+          <Text type="supporting" color="secondary">{relativeTime(row.lastAt, now)}</Text>
+        </HStack>
+      }
+      endContent={<BotMenu bot={row.bot} departments={roster.departments} onError={setMenuError} />}
+    />
+  )
+  const shownError = addError ?? menuError ?? roster.error
 
   return (
     <Center axis="horizontal" paddingBlock={10} paddingInline={4}>
       <VStack gap={6} width="100%" maxWidth={1120} xstyle={styles.page} aria-busy={!loaded}>
-        {!loaded && !isEmpty && <LoadingShape />}
+        {!loaded && <LoadingShape />}
         {loaded && !isEmpty && (
-          <VStack gap={1}>
-            <Heading level={1} xstyle={styles.headline}>{statusHeadline(needCount)}</Heading>
-            <Text color="secondary">{statusDetail({ day: dayWords(now), botsWorking, chatsRunning: running.length, finished: finished.length })}</Text>
-          </VStack>
+          <HStack gap={3} wrap="wrap" justify="between" align="end">
+            <VStack gap={1}>
+              <Heading level={1} xstyle={styles.headline}>{statusHeadline(needCount)}</Heading>
+              <Text color="secondary">{statusDetail({ day: dayWords(now), botsWorking, finished: finished.length })}</Text>
+            </VStack>
+            <HStack gap={2} wrap="wrap">
+              <Button label="New department" variant="secondary" onClick={() => setNaming(true)} />
+              <Button label="New bot" variant="primary" isLoading={busy} onClick={() => void addBot()} />
+            </HStack>
+          </HStack>
         )}
-        {(error ?? roster.error) !== null && (
-          <Banner status="error" title={error ?? roster.error ?? ''} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />
+        {shownError !== null && (
+          <Banner status="error" title={shownError} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />
         )}
         {isEmpty && (
           <EmptyState
             icon={<Icon icon={Squares2X2Icon} size="lg" color="secondary" />}
-            title="Nothing to show yet."
-            actions={<HStack gap={2}><Button label="New chat" onClick={() => router.push('/')} /><Button label="New bot" variant="secondary" onClick={() => router.push('/bots')} /></HStack>}
+            title="No bots yet."
+            actions={<Button label="New bot" variant="primary" isLoading={busy} onClick={() => void addBot()} />}
           />
         )}
         {loaded && !isEmpty && (
@@ -248,45 +259,39 @@ export function OverviewPage() {
                       />
                     ))}
                   </List>}
-                  {problems.length > 0 && <ProblemRows problems={problems} label="Problems" hrefFor={(problem) => (problem.bot_id !== null ? chatHref(problem.bot_id, problem.session_id ?? undefined) : problem.session_id !== null ? `/c/${encodeURIComponent(problem.session_id)}` : problem.task_id !== null ? '/scheduled' : null)} onChanged={() => void refreshProblems()} />}
+                  {problems.length > 0 && <ProblemRows problems={problems} label="Problems" hrefFor={(problem) => (problem.bot_id !== null ? chatHref(problem.bot_id, problem.session_id ?? undefined) : problem.session_id !== null ? `/c/${encodeURIComponent(problem.session_id)}` : problem.task_id !== null ? '/bots/scheduled' : null)} onChanged={() => void refreshProblems()} />}
                 </Section>
               )}
               <Section title="Working now">
-                {nothingWorking && <Text color="secondary">No bot is working right now.</Text>}
+                {active.length === 0 && <Text color="secondary">No bot is working right now.</Text>}
                 {active.length > 0 && <ul aria-label="Active bots" {...stylex.props(styles.cards)}>{active.map((row) => activeCard(row))}</ul>}
-                {running.length > 0 && <ChatRows label="Chats running now" chats={running} showTime={false} />}
               </Section>
               {finished.length > 0 && (
                 <Section title="Finished today">
-                  <ChatRows label="Finished today" chats={shown} showTime />
+                  <ChatRows label="Finished today" chats={shown} />
                   {finished.length > FINISHED_SHOWN && (
                     <HStack><Button variant="ghost" size="sm" label={showAll ? 'Show fewer' : `Show all (${finished.length})`} onClick={() => setShowAll(!showAll)} /></HStack>
                   )}
                 </Section>
               )}
             </VStack>
-            {rows.length > 0 && (
-              <Section title="Your bots">
-                <List aria-label="Your bots" density="compact" hasDividers>
-                  {[...active, ...idle].map((row) => {
-                    const time = relativeTime(row.lastAt, now)
-                    return (
-                      <Item
-                        key={row.bot.id}
-                        as="li"
-                        href={chatHref(row.bot.id)}
-                        startContent={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} /></WithStatusMark>}
-                        label={row.bot.name}
-                        description={<StateWord status={row.status} weight="medium" />}
-                        endContent={<Text type="supporting" color="secondary">{time}</Text>}
-                      />
-                    )
-                  })}
-                </List>
-              </Section>
-            )}
+            <Section title="Your bots">
+              {botGroups.map((group) => (
+                <VStack key={group.id} gap={1}>
+                  {group.hasHeading && <Heading level={3}>{group.label}</Heading>}
+                  {group.bots.length === 0
+                    ? <Text type="supporting" color="secondary">No bots yet.</Text>
+                    : (
+                      <List aria-label={group.label} density="compact" hasDividers>
+                        {group.bots.flatMap((bot) => rows.filter((row) => row.bot.id === bot.id)).map(botItem)}
+                      </List>
+                    )}
+                </VStack>
+              ))}
+            </Section>
           </div>
         )}
+        <DepartmentNameDialog isOpen={naming} department={null} onClose={() => setNaming(false)} onDone={() => void refresh()} />
       </VStack>
     </Center>
   )

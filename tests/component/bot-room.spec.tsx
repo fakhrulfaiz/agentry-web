@@ -103,6 +103,18 @@ afterEach(() => cleanup())
 describe('BotRoom', () => {
 
 
+  it('shows the files and the site a bot delivered', async () => {
+    const from = { author: { kind: 'bot' as const, bot_id: 'bot_ada' }, session_id: 'sess_room_ada' }
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [
+      message('m-files', { ...from, role: 'files', text: JSON.stringify({ files: [{ path: 'report.pdf' }] }) }),
+      message('m-site', { ...from, role: 'site', text: JSON.stringify({ id: 'site_1', name: 'Menu', url: 'https://menu.example.app', destination: 'netlify', files: 2, size_bytes: 2048 }) }),
+    ] })
+    render(<BotRoom roomId="room_team" />)
+    expect(await screen.findByRole('button', { name: 'File report.pdf' })).toBeInTheDocument()
+    expect(screen.getByText('Menu')).toBeInTheDocument()
+    expect(screen.queryByText(/size_bytes/)).not.toBeInTheDocument()
+  })
+
   it('shows how a past question ended', async () => {
     apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [message('m-q', {
       author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'approval', text: 'Which folder?\nWhich file?', session_id: 'sess_room_ada',
