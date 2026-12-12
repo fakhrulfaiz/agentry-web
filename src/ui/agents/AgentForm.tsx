@@ -43,6 +43,8 @@ import { AgentAvatar } from './AgentAvatar'
 import { AppsSection } from './AppsSection'
 import { AvatarPicker } from './AvatarPicker'
 import { DelegationSection } from './DelegationSection'
+import { HandOverCoding } from './HandOverCoding'
+import { HANDED_OVER_TOOLS } from '@/coding/tools'
 import { LearningSection, NO_LEARNING } from './LearningSection'
 import { SkillsSection } from './SkillsSection'
 import { McpServersSection } from './McpServersSection'
@@ -438,7 +440,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           </SettingRow>
         </SettingList>
         {!isBot && !builtIn && <McpServersSection agentId={agentId} tools={agentTools} onChange={(agent) => setAgentTools(agent.tools)} />}
-        <ToolsPicker tools={tools} allTools={form.allTools} value={form.tools} onChange={(next) => set(next)} />
+        <ToolsPicker handedOver={form.handOverCoding ? HANDED_OVER_TOOLS : undefined} tools={tools} allTools={form.allTools} value={form.tools} onChange={(next) => set(next)} />
       </VStack>
     )}
     {capability === 'skills' && <SkillsSection agentId={agentId} value={form.skills} onChange={(skills) => set({ skills })} />}
@@ -474,6 +476,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
             <DelegationSection value={form.delegation} onChange={(delegation) => set({ delegation })} selfId={agentId} />
           </>
         )}
+        <HandOverCoding value={form.handOverCoding} onChange={(handOverCoding) => set({ handOverCoding })} delegationOn={form.subagents && form.delegation.mode !== 'off'} />
       </VStack>
     )}
     {capability === 'learning' && showLearning && (

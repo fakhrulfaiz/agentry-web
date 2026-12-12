@@ -17,7 +17,6 @@ interface Later {
 }
 
 const LATER: readonly Later[] = [
-  { name: 'Codex', logo: 'openai', what: "OpenAI's coding agent, with your ChatGPT or OpenAI account" },
   { name: 'Gemini CLI', logo: 'gemini', what: "Google's coding agent in the terminal" },
   { name: 'Cursor', logo: 'cursor', what: "Cursor's agent, run from its command line" },
   { name: 'Grok', logo: 'grok', what: "xAI's agent" },

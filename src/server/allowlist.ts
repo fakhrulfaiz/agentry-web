@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'tool_groups', 'presets', 'model-providers'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'tool_groups', 'presets', 'model-providers'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -22,6 +22,7 @@ const SNAPSHOT = { id: 'snapshot' } as const
 const APP_TOOL = { id: 'app_tool' } as const
 const PROJECT = { id: 'project' } as const
 const SIGN_IN = { id: 'sign_in' } as const
+const CODING_TOOL = { id: 'coding_tool' } as const
 const NOTE = { id: 'note' } as const
 const SOURCE = { id: 'source' } as const
 const CHANNEL = { id: 'channel' } as const
@@ -194,11 +195,12 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'model-providers'] },
   { methods: ['POST', 'DELETE'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER] },
   { methods: ['POST'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER, 'discover'] },
-  // Claude Code: sign-in status, sign out, and the two-step sign-in (the token stays in the API).
-  { methods: ['GET', 'DELETE'], segments: ['agents', 'connectors', 'claude-code'] },
-  { methods: ['POST'], segments: ['agents', 'connectors', 'claude-code', 'sign-in'] },
-  { methods: ['POST'], segments: ['agents', 'connectors', 'claude-code', 'sign-in', 'complete'] },
-  { methods: ['DELETE'], segments: ['agents', 'connectors', 'claude-code', 'sign-in', SIGN_IN] },
+  // Coding tools (Claude Code, Codex, ...): list, preferred tool, default model, sign-in (the token stays in the API), sign out.
+  { methods: ['GET', 'POST'], segments: ['agents', 'coding-tools'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL] },
+  { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in'] },
+  { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in', 'complete'] },
+  { methods: ['DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in', SIGN_IN] },
   { methods: ['GET', 'POST'], segments: ['agents', 'projects'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'projects', PROJECT] },
   { methods: ['POST'], segments: ['agents', 'projects', PROJECT, 'archive'] },
@@ -215,6 +217,9 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'browser', 'input'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'turns'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'subagents'] },
+  // Work sent straight to a coding tool (no model turn), and stopping a helper or coding run.
+  { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'delegations'] },
+  { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'subagents', SUBAGENT, 'stop'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'subagents', SUBAGENT] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'subagents', SUBAGENT, 'items'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'subagents', SUBAGENT, 'turns'] },

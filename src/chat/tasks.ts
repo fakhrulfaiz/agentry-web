@@ -1,5 +1,6 @@
 /** The chat's subagents as rows for the panel's Tasks tab. */
 import type { OAIApprovalAction } from '@/api/types'
+import { taskTitle } from './delegation'
 import type { MessageView, SubagentActivity } from './reducer'
 
 export type SubagentView = Extract<MessageView, { kind: 'subagent' }>
@@ -8,6 +9,8 @@ export type TaskStatus = 'running' | 'done' | 'failed' | 'closed'
 export interface TaskRow {
   id: string
   name: string
+  /** The first line of the task, for coding runs and `delegate` cards. */
+  title?: string
   status: TaskStatus
   model?: string
   startedAt?: number
@@ -40,6 +43,7 @@ export function deriveTasks(views: MessageView[], runs: SubagentActivity[], acti
       {
         id: v.subagentId,
         name: v.name,
+        ...(v.titled === true && taskTitle(v.prompt) !== undefined ? { title: taskTitle(v.prompt) as string } : {}),
         status: statusOf(v, run),
         model: v.model,
         startedAt: v.startedAt,

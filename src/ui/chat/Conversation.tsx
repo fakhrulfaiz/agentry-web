@@ -58,6 +58,8 @@ import { buildTrajectory, type TrajectoryRecord } from '@/ui/trajectory/build-tr
 import { TrajectoryView } from '@/ui/trajectory/TrajectoryView'
 import { useChatSettings, withSettings } from './chat-settings'
 import type { UserFile } from '@/chat/attachments'
+import { codingTools } from '@/coding/tools'
+import { useCodingMentions } from './use-coding-mentions'
 import { Composer } from './Composer'
 import { HelpersButton } from './HelpersButton'
 import { LearningNotices } from './LearningNotices'
@@ -296,6 +298,13 @@ export function Conversation({ sessionId }: { sessionId: string }) {
       unsubscribe()
     }
   }, [])
+  // Coding tools in the `@` menu: only in a sandbox chat; a run still going makes the tools Busy.
+  const codingRuns = useMemo(
+    () => state.subagents.flatMap((r) => (r.subagent.provider === undefined ? [] : [{ provider: r.subagent.provider, running: r.subagent.run_status === 'running' || (r.subagent.run_status === undefined && r.subagent.status === 'active') }])),
+    [state.subagents],
+  )
+  const codingMentions = useCodingMentions({ sandbox: sandboxEnvironmentProp(session?.environment).environmentId !== undefined, runs: codingRuns })
+  const runCoding = useCallback((toolId: string, task: string, newSession: boolean) => codingTools.run(sessionId, { to: toolId, task, newSession }).then(() => undefined), [sessionId])
   const modelOptions = useMemo(() => {
     const stored = session?.agent.model
     if (models === null) return null
@@ -465,6 +474,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
               <Composer
                 extraActions={<>{session && !blank && <ApprovalLevelChip sessionId={session.id} mode={session.approval_mode} />}<HelpersButton /></>}
                 onSend={onSend}
+                coding={{ tools: codingMentions, run: runCoding }}
                 onStop={onStop}
                 isRunning={running}
                 autoFocus

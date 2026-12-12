@@ -32,6 +32,8 @@ import type { UserFile } from '@/chat/attachments'
 import { Message } from './Message'
 import { RecentFiles } from './RecentFiles'
 import { Thinking } from './Thinking'
+import { codingTools } from '@/coding/tools'
+import { useCodingMentions } from './use-coding-mentions'
 import { Composer, ContextMenus, type ComposerSettings, type EffortChoice } from './Composer'
 import { canChatIn, environmentMenuLabel, NEW_SANDBOX, templateSummary } from '@/ui/sandboxes/format'
 import { pickModel, readModelCookie } from './model-cookie'
@@ -213,6 +215,21 @@ function NewChatInner() {
     }
   }
 
+  // Coding tools need a sandbox: the chat is made first, empty (no model turn), then the run starts in it.
+  const codingMentions = useCodingMentions({ sandbox: environmentId !== '', runs: [] })
+  async function startCoding(toolId: string, task: string, newSession: boolean) {
+    const session = await api.createSession({ text: '', title: task, model, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
+    try {
+      await codingTools.run(session.id, { to: toolId, task, newSession })
+    } catch (error) {
+      // Nothing started: the empty chat goes away and the text stays in the composer.
+      await api.deleteSession(session.id).catch(() => undefined)
+      throw error
+    }
+    window.dispatchEvent(new Event(SESSIONS_CHANGED))
+    router.push(`/c/${encodeURIComponent(session.id)}`)
+  }
+
   const appHandlers = useMemo<AppCommandHandlers>(
     () => ({
       new: (arg) => (arg ? start(arg) : undefined),
@@ -239,6 +256,7 @@ function NewChatInner() {
     <VStack gap={2}>
       <Composer
       onSend={start}
+      coding={{ tools: codingMentions, run: startCoding }}
       autoFocus
       isDisabled={!model}
       commands={commands}

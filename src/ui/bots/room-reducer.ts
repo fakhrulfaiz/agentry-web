@@ -5,6 +5,7 @@
  * API has already stored.
  */
 import type { Bot, Room, RoomMessage } from '@/api/types'
+import { relayedBot } from '@/chat/delegation'
 import { isMiniApp, miniAppOf } from '@/chat/mini-app'
 import { isPublishSite, publishResultOf } from '@/chat/publish-site'
 import type { MessageView } from '@/chat/reducer'
@@ -100,9 +101,9 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         })
       // A relay to another bot shows as a live-only note; the stored chat keeps only the lead's answer.
       const relays: RoomLine[] = action.views
-        .filter((view): view is Extract<MessageView, { kind: 'tool' }> => view.kind === 'tool' && view.name === 'delegate_to_bot')
+        .filter((view): view is Extract<MessageView, { kind: 'tool' }> => view.kind === 'tool' && relayedBot(view.name, view.args) !== null)
         .map((view): RoomLine => {
-          const target = typeof (view.args as { bot?: unknown } | null)?.bot === 'string' ? String((view.args as { bot: string }).bot).replace(/^@/u, '') : 'a bot'
+          const target = relayedBot(view.name, view.args) ?? 'a bot'
           const text = view.status === 'running' ? `@${target} is working…` : view.status === 'done' ? `@${target} answered` : `@${target} could not answer`
           return {
             id: `live:${action.sessionId}:${view.callId}`, object: 'room.message', room_id: state.room?.id ?? '',

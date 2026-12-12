@@ -5,6 +5,7 @@
  * Duration, Input, Output, Thinking and Timing. What Agentry did not record
  * says so ("Not recorded", "Not available"); nothing is estimated.
  */
+import { isDelegation } from '@/chat/delegation'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
@@ -87,7 +88,7 @@ export function Inspector({ record, onShowInChat }: { record: TrajectoryRecord; 
         </HStack>
         <Button label="Show in chat" variant="secondary" size="sm" onClick={() => onShowInChat(record)} />
       </VStack>
-      {record.name === 'subagent' && (record.model !== undefined || record.prompt !== undefined) && (
+      {record.name !== undefined && isDelegation(record.name) && (record.model !== undefined || record.prompt !== undefined) && (
         <Section title="Subagent">
           <VStack gap={2} data-testid="inspector-subagent">
             <Row label="Model" value={record.model ?? NOT_RECORDED} />

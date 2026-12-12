@@ -89,26 +89,6 @@ export interface AgentSkillSelection {
   library: string[]
 }
 
-/** The caller's Claude Code sign-in (`GET /agents/connectors/claude-code`); the token itself is never returned. */
-export interface ClaudeCodeStatus {
-  object: 'connector.claude_code'
-  /** The deployment turned the helper on. */
-  enabled: boolean
-  /** The server can store sign-in tokens. */
-  secrets_enabled: boolean
-  configured: boolean
-  updated_at: number | null
-  /** The id that stands for Claude Code in an agent's `delegation.agent_ids`. */
-  delegate_id: string
-}
-
-/** A started sign-in: Anthropic's page to open, and the id to finish with. */
-export interface ClaudeCodeSignInStart {
-  object: 'connector.claude_code.sign_in'
-  id: string
-  url: string
-}
-
 /** Which saved agents an agent may delegate to. `any` needs no ids; `off` never mounts the tool. */
 export type AgentDelegationMode = 'any' | 'choose' | 'off'
 export interface AgentDelegation {
@@ -200,6 +180,8 @@ export interface OAIAgent {
   approval_mode?: ApprovalMode
   /** Keys remembered by Always allow (at most 50). */
   always_allow?: string[]
+  /** Coding goes to a signed-in coding tool; this agent's own file-writing and command tools are removed. */
+  hand_over_coding?: boolean
 }
 
 /** How much a chat, agent or bot asks before acting: `ask`, auto-accept `edits`, or `full` access. */
@@ -317,6 +299,8 @@ export interface CreateAgentParams {
   always_allow?: string[]
   preset?: string | null
   tool_groups?: ToolGroupModes | null
+  /** Hand coding to a signed-in coding tool: this agent's own file-writing and command tools are removed. */
+  hand_over_coding?: boolean
 }
 export type UpdateAgentParams = Partial<CreateAgentParams>
 
@@ -530,6 +514,46 @@ export interface OAISubagent {
   provider?: string
   /** CLI session id used by `claude --resume`, when an external helper started one. */
   transcript_id?: string
+  /** Coding runs only: the user sent the task straight to the tool with `@` (no model call started it). */
+  direct?: boolean
+  /** Coding runs only: the full task text. */
+  task?: string
+  /** Coding runs only: the run's own status word (`status` stays `active` or `closed`). */
+  run_status?: CodingRunStatus
+  /** Coding runs only: why the run did not complete; null when it completed, was stopped or still runs. */
+  failure?: CodingFailure | null
+  /** Coding runs only: tokens and the tool's own cost estimate; null when it reported none. */
+  usage?: RunUsage | null
+  /** Coding runs only: plan windows the tool reported during the run. */
+  plan?: PlanWindow[]
+  /** Coding runs only: files the run changed. */
+  changes?: ChangedFile[]
+}
+
+export type CodingRunStatus = 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted'
+export type CodingFailure = 'limit' | 'signed_out' | 'lost_session' | 'timeout' | 'other'
+
+/** One plan window a coding tool reported. `used` is 0 to 1, or null when unknown or already reset. */
+export interface PlanWindow {
+  window: 'five_hour' | 'weekly' | 'other'
+  label: string
+  used: number | null
+  /** Unix seconds. */
+  resets_at: number | null
+  status: 'ok' | 'warning' | 'reached'
+}
+
+export interface RunUsage {
+  input_tokens: number
+  output_tokens: number
+  cached_tokens: number
+  cost_estimate_usd: number | null
+}
+
+export interface ChangedFile {
+  path: string
+  added: number
+  removed: number
 }
 
 /** The newest retained output of a background job (bounded by the route: 16 KiB in the list, 64 KiB for one job). */
@@ -887,6 +911,8 @@ export interface BotProfile {
   record_screen?: boolean
   approval_mode?: ApprovalMode
   always_allow?: string[]
+  /** Coding goes to a signed-in coding tool; the bot's own file-writing and command tools are removed. */
+  hand_over_coding?: boolean
   created_at: number
   updated_at: number
 }
@@ -952,6 +978,7 @@ export interface UpdateBotParams {
   record_screen?: boolean
   approval_mode?: ApprovalMode
   always_allow?: string[]
+  hand_over_coding?: boolean
 }
 
 export interface BotList {

@@ -14,7 +14,7 @@ import { SkillsTab } from '@/ui/plugins/SkillsTab'
 import { pluginsTabOf } from '@/ui/plugins/tab'
 import { ConnectorDirectory } from '@/ui/settings/ConnectorDirectory'
 import { AppTools } from '@/ui/settings/AppTools'
-import { ClaudeCodeSignIn } from '@/ui/settings/ClaudeCodeSignIn'
+import { CodingTools } from '@/ui/settings/CodingTools'
 import { LaterAgents } from '@/ui/settings/LaterAgents'
 import { ConnectorsForm } from '@/ui/settings/ConnectorsForm'
 import { TopBar } from '@/ui/shell/TopBar'
@@ -53,7 +53,7 @@ export async function PluginsView({ searchParams, title = 'Plugins' }: { searchP
   const skills = <SkillsTab />
   const connectAgents = (
     <VStack gap={5}>
-      <ClaudeCodeSignIn />
+      <CodingTools />
       <LaterAgents />
     </VStack>
   )

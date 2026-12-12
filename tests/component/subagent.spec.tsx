@@ -188,3 +188,50 @@ describe('SubagentCard', () => {
     expect(formatDuration(125)).toBe('2m 5s')
   })
 })
+
+describe('coding run cards', () => {
+  const run = (over: Partial<OAISubagent>): OAISubagent => ({ ...CHILD.subagent, provider: 'claude-code', name: 'Claude Code', task: 'Fix the login test\nmore detail', ...over })
+  const cardOf = (subagent: OAISubagent) => {
+    const s = applySubagents(initialState(SID), [{ subagent, turns: [] }])
+    return s.items.find((v): v is Extract<MessageView, { kind: 'subagent' }> => v.kind === 'subagent')!
+  }
+
+  it('shows the tool and the first line of the task, and Stop while running calls the stop route', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async (input) => String(input).endsWith('/stop') ? Response.json(run({ status: 'closed', run_status: 'cancelled' })) : Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    render(<Message view={cardOf(run({ status: 'active', run_status: 'running', closed_at: undefined }))} answer={noAnswer} />)
+    expect(screen.getByTestId('subagent-title')).toHaveTextContent('Fix the login test')
+    expect(screen.queryByText('Working')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(fetchMock.mock.calls.some(([url, init]) => String(url) === `/api/agentry/agents/sessions/${SID}/subagents/${CHILD.subagent.id}/stop` && init?.method === 'POST')).toBe(true)
+  })
+
+  it('a failed run shows its reason with Continue and no Stop; a done run has no Done label', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async (input) => String(input).endsWith('/turns')
+      ? Response.json({ object: 'list', data: [{ id: 't', object: 'agent.session.turn', status: 'failed', created_at: 1, error: { code: 'x', message: 'Claude Code stopped: it timed out.' } }], first_id: null, last_id: null, has_more: false })
+      : Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    const failed = render(<Message view={cardOf(run({ run_status: 'failed', failure: 'timeout' }))} answer={noAnswer} />)
+    expect(await screen.findByText('Claude Code stopped: it timed out.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    const sent = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/delegations'))
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ to: 'claude-code', task: 'Continue where you left off.' })
+    failed.unmount()
+    render(<Message view={cardOf(run({ run_status: 'completed', changes: [{ path: 'a.ts', added: 42, removed: 8 }] }))} answer={noAnswer} />)
+    expect(screen.queryByText('Done')).toBeNull()
+    expect(screen.getByRole('button', { name: /1 file \+42 −8/ })).toBeInTheDocument()
+  })
+
+  it('a plan limit offers another signed-in tool with the same task as a new session', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async (input) => String(input).endsWith('/coding-tools')
+      ? Response.json({ object: 'list', data: [{ id: 'claude-code', name: 'Claude Code', signed_in: true, sign_in: 'code', updated_at: 1, model: null }, { id: 'codex', name: 'Codex', signed_in: true, sign_in: 'device', updated_at: 1, model: null }], preferred: null, secrets_enabled: true })
+      : Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    render(<Message view={cardOf(run({ run_status: 'failed', failure: 'limit', plan: [{ window: 'five_hour', label: '5-hour', used: 1, resets_at: 1_795_000_000, status: 'reached' }] }))} answer={noAnswer} />)
+    expect(await screen.findByText(/Plan limit reached/)).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Try with Codex' }))
+    const sent = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/delegations'))
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ to: 'codex', task: 'Fix the login test\nmore detail', new_session: true })
+  })
+})

@@ -38,7 +38,6 @@ import type {
   KanbanCard,
   MoveKanbanCardParams,
   UpdateKanbanCardParams,
-  ClaudeCodeStatus,
   OAIJob,
   InstalledSkill,
   SkillManifest,
@@ -307,7 +306,7 @@ export const api = {
   },
 
   /** Starts a session with the first message (and `agent.reasoning.effort` when given); the title (session metadata) comes from that message. */
-  createSession(input: { text: string; model: string; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }): Promise<OAIAgentSession> {
+  createSession(input: { text: string; /** Names the chat when there is no text (a direct coding run starts without a model turn). */ title?: string; model: string; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }): Promise<OAIAgentSession> {
     const body: CreateSessionParams = {
       ...(input.projectId ? { project_id: input.projectId } : {}),
       ...(input.agentId ? { agent_id: input.agentId } : {}),
@@ -315,8 +314,9 @@ export const api = {
       // An environment id, or `new:` / `new:<template id>` for a fresh sandbox that belongs to this chat.
       // `directory` is a starting folder inside an existing environment's workspace (from a Project).
       ...(sessionEnvironment(input.environmentId ?? '') ? { environment: { ...sessionEnvironment(input.environmentId ?? ''), ...(input.directory ? { directory: input.directory } : {}) } } : {}),
-      input: input.files?.length ? [{ role: 'user', content: contentParts(input.text, input.files) }] : input.text,
-      metadata: { title: titleFrom(input.text || input.files?.[0]?.name || '') },
+      // No text and no files: the chat starts idle, without a model turn.
+      ...(input.text === '' && !input.files?.length ? {} : { input: input.files?.length ? [{ role: 'user', content: contentParts(input.text, input.files) }] : input.text }),
+      metadata: { title: titleFrom(input.text || input.title || input.files?.[0]?.name || '') },
     }
     return request('POST', `${AGENTRY}/agents/sessions`, body)
   },
@@ -743,10 +743,6 @@ export const api = {
   /** Reads an agent definition from a link or pasted text into a draft; nothing is saved. */
   importAgent(input: { url: string } | { text: string }): Promise<AgentImportResult> {
     return request('POST', `${AGENTRY}/agents/import`, input)
-  },
-  /** The caller's Claude Code sign-in status (never the token); `enabled` is false when the deployment has the helper off. */
-  getClaudeCodeStatus(): Promise<ClaudeCodeStatus> {
-    return request('GET', `${AGENTRY}/agents/connectors/claude-code`)
   },
   /** The built-in Library ("Agentry" source), with each agent's draft. */
   listBuiltinLibrary(): Promise<{ object: 'list'; data: LibraryItem[] }> {

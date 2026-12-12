@@ -1,0 +1,361 @@
+'use client'
+
+/**
+ * Plugins, Connect agents tab: the coding tools (Claude Code, Codex, ...) as one bordered list. A row shows the tool's
+ * logo, name, sign-in state, plan usage as of the last run, default model, and Sign in or a menu with Sign out. Sign-in
+ * opens inside the row as numbered steps: Claude Code asks for a pasted code, Codex shows its code to type and finishes by
+ * itself. "Use for coding" sits above the list once two tools are signed in. The sign-in token stays in the API; only
+ * the device code (meant to be typed on the tool's page) is shown.
+ */
+import { Button } from '@astryxdesign/core/Button'
+import { Divider } from '@astryxdesign/core/Divider'
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import { HStack } from '@astryxdesign/core/HStack'
+import { StackItem } from '@astryxdesign/core/Layout'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { VStack } from '@astryxdesign/core/VStack'
+import * as stylex from '@stylexjs/stylex'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { ApiError, isSignedOut } from '@/api/client'
+import { codingLogo, codingProblem, codingTools, planLine, type CodingTool, type CodingToolList, type SignInStart } from '@/coding/tools'
+import { goToLogin } from '@/chat/use-conversation'
+import { AppLogo } from '@/ui/shared/AppLogo'
+import { CopyButton } from '@/ui/shared/CopyButton'
+import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { SECRETS_DISABLED_MESSAGE } from './ConnectorsForm'
+
+/** How often a device sign-in asks whether the person has finished, and how long its code is worth waiting for. */
+export const DEVICE_POLL_MS = 2_000
+export const DEVICE_WAIT_MS = 15 * 60 * 1000
+
+const MODEL_NAME = /^[^\s-]\S*$/u
+
+const styles = stylex.create({
+  code: { fontFamily: 'var(--font-mono, ui-monospace, monospace)', letterSpacing: '0.08em' },
+  step: { minInlineSize: 0 },
+})
+
+function signedInOn(seconds: number | null): string {
+  return seconds === null ? 'Signed in' : `Signed in · ${new Date(seconds * 1000).toLocaleDateString()}`
+}
+
+/** True while the page is shown; sign-in polling waits when it is not. */
+function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState !== 'hidden')
+  useEffect(() => {
+    const update = () => setVisible(document.visibilityState !== 'hidden')
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+  return visible
+}
+
+interface Flow {
+  start: SignInStart
+  /** Device flow: no pasted code; the row asks the API until the person has finished. */
+  device: boolean
+  /** The code's time ran out or the API no longer knows the flow. */
+  expired: boolean
+  reason: string | null
+}
+
+/** One tool's sign-in steps, inside its row. */
+function SignInSteps({ tool, flow, pending, onFinish, onCancel, onRestart }: {
+  tool: CodingTool
+  flow: Flow
+  pending: boolean
+  onFinish(code: string): void
+  onCancel(): void
+  onRestart(): void
+}) {
+  const [code, setCode] = useState('')
+  const openRef = useRef<HTMLButtonElement | null>(null)
+  // Focus lands in the first thing to do: the code field, or the page to open for a device code.
+  useEffect(() => {
+    if (flow.device) openRef.current?.focus()
+  }, [flow.device, flow.start.id])
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    onFinish(code)
+  }
+  const openPage = (
+    <HStack gap={3} vAlign="center" wrap="wrap">
+      <Text weight="semibold" color="secondary">1</Text>
+      <StackItem size="fill" xstyle={styles.step}><Text>{flow.device ? `Open ${tool.name}'s sign-in page` : `Sign in on ${tool.name}'s page`}</Text></StackItem>
+      <Button ref={openRef} variant="secondary" size="sm" label="Open sign-in page" href={flow.start.url} target="_blank" rel="noopener noreferrer" />
+    </HStack>
+  )
+  if (flow.device) {
+    return (
+      <VStack gap={3}>
+        <Divider />
+        {openPage}
+        <HStack gap={3} vAlign="center" wrap="wrap">
+          <Text weight="semibold" color="secondary">2</Text>
+          <StackItem size="fill" xstyle={styles.step}>
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Text>Enter this code</Text>
+              {flow.start.user_code !== undefined && <Text weight="semibold" xstyle={styles.code} data-testid="device-code">{flow.start.user_code}</Text>}
+              {flow.start.user_code !== undefined && !flow.expired && <CopyButton text={flow.start.user_code} label="Copy code" />}
+            </HStack>
+          </StackItem>
+          {flow.expired
+            ? <Button variant="primary" size="sm" label="Get a new code" onClick={onRestart} isLoading={pending} />
+            : <Text type="supporting" color="secondary" role="status">Waiting</Text>}
+        </HStack>
+        {flow.expired && flow.reason !== null && <Text type="supporting" role="alert">{flow.reason}</Text>}
+        <HStack gap={2} hAlign="end"><Button variant="ghost" label="Cancel" onClick={onCancel} /></HStack>
+      </VStack>
+    )
+  }
+  return (
+    <form onSubmit={submit} noValidate>
+      <VStack gap={3}>
+        <Divider />
+        {openPage}
+        <HStack gap={3} vAlign="start">
+          <Text weight="semibold" color="secondary">2</Text>
+          <StackItem size="fill" xstyle={styles.step}>
+            <TextInput label="Paste the code it shows" htmlName={`${tool.id}-code`} value={code} onChange={setCode} hasAutoFocus />
+          </StackItem>
+        </HStack>
+        <HStack gap={2} hAlign="end">
+          <Button variant="ghost" label="Cancel" onClick={onCancel} isDisabled={pending} />
+          <Button type="submit" variant="primary" label="Finish sign-in" isLoading={pending} isDisabled={code.trim() === ''} />
+        </HStack>
+      </VStack>
+    </form>
+  )
+}
+
+/** The default model: free text the CLI accepts (no spaces, no leading dash); empty goes back to the tool's own. */
+function ModelField({ tool, onSaved, onError }: { tool: CodingTool; onSaved(next: CodingTool): void; onError(message: string | null): void }) {
+  const [value, setValue] = useState(tool.model ?? '')
+  const [saving, setSaving] = useState(false)
+  useEffect(() => setValue(tool.model ?? ''), [tool.model])
+  const trimmed = value.trim()
+  const dirty = trimmed !== (tool.model ?? '')
+  const invalid = trimmed !== '' && !MODEL_NAME.test(trimmed)
+  const save = async () => {
+    if (!dirty || invalid || saving) return
+    setSaving(true)
+    onError(null)
+    try {
+      onSaved(await codingTools.setModel(tool.id, trimmed === '' ? null : trimmed))
+    } catch (error) {
+      if (isSignedOut(error)) return goToLogin()
+      onError(codingProblem(error, 'Could not save the model.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <HStack gap={2} vAlign="end" wrap="wrap">
+      <TextInput
+        label="Default model"
+        size="sm"
+        width={240}
+        htmlName={`${tool.id}-model`}
+        placeholder="Tool default"
+        value={value}
+        onChange={setValue}
+        onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void save() } }}
+        status={invalid ? { type: 'error', message: 'No spaces, and no leading dash.' } : undefined}
+      />
+      {dirty && <Button variant="secondary" size="sm" label="Save" aria-label={`Save ${tool.name} model`} onClick={() => void save()} isLoading={saving} isDisabled={invalid} />}
+    </HStack>
+  )
+}
+
+function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secretsEnabled: boolean; onChange(next: CodingTool): void }) {
+  const [flow, setFlow] = useState<Flow | null>(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const visible = usePageVisible()
+  const flowId = flow?.start.id
+  const polling = flow !== null && flow.device && !flow.expired
+  const toolId = tool.id
+
+  const fail = useCallback((e: unknown, fallback: string) => {
+    if (isSignedOut(e)) return goToLogin()
+    setError(codingProblem(e, fallback))
+  }, [])
+
+  const begin = useCallback(async () => {
+    if (pending) return
+    setPending(true)
+    setError(null)
+    try {
+      const start = await codingTools.startSignIn(toolId)
+      setFlow({ start, device: start.user_code !== undefined, expired: false, reason: null })
+    } catch (e) {
+      fail(e, `Could not start signing in to ${tool.name}. Try again.`)
+    }
+    setPending(false)
+  }, [pending, toolId, tool.name, fail])
+
+  // A device sign-in asks about every 2 seconds while the page is shown, and stops when the code's time is up, the row
+  // closes (cancel, signed in) or the API no longer knows the flow.
+  useEffect(() => {
+    if (!polling || !visible || flowId === undefined) return
+    const startedAt = Date.now()
+    let busy = false
+    let live = true
+    const tick = async () => {
+      if (busy || !live) return
+      if (Date.now() - startedAt > DEVICE_WAIT_MS) {
+        setFlow((f) => (f === null ? f : { ...f, expired: true, reason: 'This code has expired.' }))
+        return
+      }
+      busy = true
+      try {
+        const result = await codingTools.completeSignIn(toolId, { id: flowId })
+        if (!live) return
+        if ('tool' in result) {
+          setFlow(null)
+          setError(null)
+          onChange(result.tool)
+        }
+      } catch (e) {
+        if (!live) return
+        if (isSignedOut(e)) return goToLogin()
+        setFlow((f) => (f === null ? f : { ...f, expired: true, reason: codingProblem(e, 'This code no longer works.') }))
+      } finally {
+        busy = false
+      }
+    }
+    const timer = window.setInterval(() => void tick(), DEVICE_POLL_MS)
+    return () => {
+      live = false
+      window.clearInterval(timer)
+    }
+  }, [polling, visible, flowId, toolId, onChange])
+
+  const finish = async (code: string) => {
+    if (flow === null || pending) return
+    setPending(true)
+    setError(null)
+    try {
+      const result = await codingTools.completeSignIn(toolId, { id: flow.start.id, code })
+      if ('tool' in result) {
+        setFlow(null)
+        onChange(result.tool)
+      }
+    } catch (e) {
+      fail(e, `Could not sign in to ${tool.name}. Try again.`)
+    }
+    setPending(false)
+  }
+  const cancel = () => {
+    if (flow !== null) void codingTools.cancelSignIn(toolId, flow.start.id).catch(() => undefined)
+    setFlow(null)
+    setError(null)
+  }
+  const restart = () => {
+    if (flow !== null) void codingTools.cancelSignIn(toolId, flow.start.id).catch(() => undefined)
+    setFlow(null)
+    void begin()
+  }
+  const signOut = async () => {
+    setError(null)
+    try {
+      onChange(await codingTools.signOut(toolId))
+    } catch (e) {
+      fail(e, `Could not sign out of ${tool.name}.`)
+    }
+  }
+
+  const terminal = tool.sign_in === 'terminal'
+  const state = tool.signed_in ? signedInOn(tool.updated_at) : terminal ? 'Sign in from a sandbox’s Terminal' : 'Not signed in'
+  const plan = tool.signed_in ? planLine(tool.plan, tool.plan_seen_at) : null
+  const control = tool.signed_in
+    ? <DropdownMenu button={{ label: `${tool.name} options`, variant: 'ghost', size: 'sm' }} items={[{ label: 'Sign out', onClick: () => void signOut() }]} alignment="end" />
+    : flow === null && !terminal
+      ? <Button variant="primary" size="sm" label="Sign in" aria-label={`Sign in to ${tool.name}`} onClick={() => void begin()} isLoading={pending} isDisabled={!secretsEnabled} />
+      : undefined
+
+  return (
+    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} control={control}>
+      <VStack gap={2}>
+        <Text type="supporting" color="secondary" role="status">{state}</Text>
+        {plan !== null && <Text type="supporting" color="secondary" hasTabularNumbers>{plan}</Text>}
+        {!tool.signed_in && !secretsEnabled && !terminal && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
+      </VStack>
+      {tool.signed_in && <ModelField tool={tool} onSaved={onChange} onError={setError} />}
+      {flow !== null && <SignInSteps tool={tool} flow={flow} pending={pending} onFinish={(code) => void finish(code)} onCancel={cancel} onRestart={restart} />}
+      {error !== null && <Text type="supporting" role="alert">{error}</Text>}
+    </SettingRow>
+  )
+}
+
+export function CodingTools() {
+  const [list, setList] = useState<CodingToolList | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [preferredError, setPreferredError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      setList(await codingTools.list())
+      setFailed(null)
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setFailed(e instanceof ApiError ? e.message : 'Could not load the coding tools.')
+    }
+  }, [])
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  // A tool changed (signed in or out, model, plan): swap its row, then read the list again for "Use for coding".
+  const changed = useCallback((next: CodingTool) => {
+    setList((current) => (current === null ? current : { ...current, data: current.data.map((t) => (t.id === next.id ? next : t)) }))
+    void load()
+  }, [load])
+
+  if (failed !== null) return <Text type="supporting" role="alert">{failed}</Text>
+  if (list === null) return <Skeleton height={120} />
+  if (list.data.length === 0) return null
+
+  const signedIn = list.data.filter((t) => t.signed_in)
+  const setPreferred = async (id: string | null) => {
+    setPreferredError(null)
+    try {
+      setList(await codingTools.setPreferred(id))
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setPreferredError(codingProblem(e, 'Could not change the tool.'))
+    }
+  }
+
+  return (
+    <VStack gap={3}>
+      {signedIn.length >= 2 && (
+        <VStack gap={2}>
+          <SettingList>
+            <SettingRow
+              title="Use for coding"
+              control={
+                <Selector
+                  label="Use for coding"
+                  isLabelHidden
+                  size="sm"
+                  variant="secondary"
+                  options={signedIn.map((t) => ({ value: t.id, label: t.name }))}
+                  value={list.preferred ?? signedIn[0]?.id ?? ''}
+                  onChange={(value) => void setPreferred(value)}
+                />
+              }
+            />
+          </SettingList>
+          {preferredError !== null && <Text type="supporting" role="alert">{preferredError}</Text>}
+        </VStack>
+      )}
+      <SettingList label="Coding tools">
+        {list.data.map((tool) => <ToolRow key={tool.id} tool={tool} secretsEnabled={list.secrets_enabled} onChange={changed} />)}
+      </SettingList>
+    </VStack>
+  )
+}

@@ -50,6 +50,8 @@ import { APP_COMMANDS, AppCommandError, parseSlashLine, type AppCommandHandlers 
 import type { UserFile } from '@/chat/attachments'
 import { AttachmentCards, useAttachments } from './ComposerAttachments'
 import { focusEditor } from './focus'
+import { directRunProblem } from '@/coding/tools'
+import { codingTrigger, leadingCodingMention, leadingTool, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
 
 /** Efforts offered; `auto` sends none (the agent's default). */
@@ -213,6 +215,7 @@ export function Composer({
   autoFocus = false,
   density = 'balanced',
   extraActions,
+  coding,
 }: {
   /** Resolves when the message was accepted; a rejection keeps the text in the composer. */
   onSend(text: string, files?: UserFile[]): Promise<void>
@@ -239,6 +242,18 @@ export function Composer({
   density?: 'compact' | 'balanced' | 'spacious'
   /** Extra controls after Attach in the footer (the open chat's Helpers button). */
   extraActions?: ReactNode
+  /**
+   * Coding tools in the `@` menu. With `run`, a message that starts with a tool and a task goes straight to it (the text
+   * clears only once the API accepted it; a refusal keeps it). Without `run` (a bot chat) the message is sent as usual
+   * and the API recognises the mention; the menu then offers only the plain entry.
+   */
+  coding?: {
+    tools: CodingMentionTool[]
+    botHandles?: string[]
+    /** The bot picker to merge into the same `@` menu, bots first. */
+    lead?: ChatComposerTrigger | null
+    run?(toolId: string, task: string, newSession: boolean): Promise<void>
+  }
 }) {
   const toast = useToast()
   const [value, setValue] = useState(initialValue)
@@ -248,6 +263,8 @@ export function Composer({
   const attachments = useAttachments()
   const picker = useRef<HTMLInputElement | null>(null)
   const [dragging, setDragging] = useState(false)
+  // The tool and whether "New session" was picked from the `@` menu, until the message is sent.
+  const picked = useRef<{ tool: string; newSession: boolean } | null>(null)
 
   // Focus goes to the editor once it is editable (a new chat's waits for the models), never to a button.
   useEffect(() => {
@@ -290,7 +307,11 @@ export function Composer({
     }
   }, [commands, dshCommands, app, onRunCommand, isRunning])
   // Only at the start of the message: a `/` later in the text is just text.
-  const triggerList = [...(slash && (value === '' || value.startsWith('/')) ? [slash] : []), ...(extraTriggers ?? [])]
+  const codingMenu = useMemo(
+    () => (coding === undefined ? null : codingTrigger({ tools: coding.tools, lead: coding.lead ?? null, plain: coding.run === undefined, onPick: (tool, newSession) => { picked.current = { tool: tool.id, newSession } } })),
+    [coding],
+  )
+  const triggerList = [...(codingMenu !== null && (value === '' || !value.startsWith('/')) ? [codingMenu] : []), ...(slash && (value === '' || value.startsWith('/')) ? [slash] : []), ...(extraTriggers ?? [])]
   const triggers = triggerList.length > 0 ? triggerList : undefined
 
   /** Opens the model or effort menu by clicking its trigger. */
@@ -327,6 +348,20 @@ export function Composer({
     setSending(true)
     try {
       const files = attachments.files()
+      const direct = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles)
+      if (direct !== undefined && coding?.run !== undefined) {
+        if (direct.tool.reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${direct.tool.reason}`)
+        if (files.length > 0) throw new AppCommandError('Attachments cannot go to a coding tool. Remove them to send.')
+        const choice = picked.current
+        try {
+          await coding.run(direct.tool.id, direct.task, choice?.tool === direct.tool.id && choice.newSession)
+        } catch (error) {
+          throw error instanceof AppCommandError ? error : new AppCommandError(directRunProblem(error))
+        }
+        picked.current = null
+        setValue('')
+        return
+      }
       if (!(await runSlash(text))) await (files.length > 0 ? onSend(text, files) : onSend(text))
       attachments.clear()
       setValue('')
@@ -341,6 +376,12 @@ export function Composer({
   }
   submitRef.current = submit
 
+  const leading = coding?.run === undefined ? undefined : leadingTool(value, coding.tools, coding.botHandles)
+  // While a coding tool leads the message, the model button shows that tool's model.
+  const { onModelChange: _model, onEffortChange: _effort, ...fixedSettings } = settings ?? ({} as ComposerSettings)
+  const toolSettings: ComposerSettings | undefined = settings && leading !== undefined
+    ? { ...fixedSettings, models: [leading.model ?? `${leading.name} default`], model: leading.model ?? `${leading.name} default`, hint: 'Set under Plugins, Connect agents' }
+    : undefined
   const stopShown = isRunning && !sending && !value.trim() && onStop !== undefined
   const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer.types).includes('Files')
 
@@ -406,7 +447,7 @@ export function Composer({
           {extraActions}
         </>
       }
-      sendActions={settings ? <ModelMenus settings={settings} /> : undefined}
+      sendActions={settings ? <ModelMenus settings={toolSettings ?? settings} /> : undefined}
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />
     </div>

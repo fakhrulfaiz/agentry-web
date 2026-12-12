@@ -23,14 +23,19 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ArrowTopRightOnSquareIcon, BookmarkIcon, CommandLineIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { Button } from '@astryxdesign/core/Button'
+import { ArrowTopRightOnSquareIcon, BookmarkIcon, CommandLineIcon, StopIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { setPendingDraft } from '@/agents/draft'
 import { subagentDraft } from '@/agents/from-subagent'
 import * as stylex from '@stylexjs/stylex'
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, ApiError } from '@/api/client'
 import type { OAIApprovalAction, StoredSessionItem } from '@/api/types'
+import { stepWords, taskTitle } from '@/chat/delegation'
 import { applyItems, initialState, type MessageView } from '@/chat/reducer'
+import { changesLine, clockOf, codingLogo, codingTools, directRunProblem, nearLimit, windowUsedText } from '@/coding/tools'
+import { AppLogo } from '@/ui/shared/AppLogo'
+import { Markdown } from './Markdown'
 import type { ActionAnswer } from '@/chat/use-conversation'
 import { usePreviewPanel } from '@/preview/store'
 import { ApprovalCard } from './ApprovalCard'
@@ -63,6 +68,8 @@ const styles = stylex.create({
   fixed: { flexShrink: 0 },
   name: { minInlineSize: 0, overflow: 'hidden' },
   model: { flexShrink: 1, minInlineSize: 0, overflow: 'hidden' },
+  // Stop keeps a 44px tap area on phones.
+  stop: { minBlockSize: 44 },
 })
 
 /** `17s`, `2m 5s`. */
@@ -79,16 +86,38 @@ function childViews(subagentId: string, items: StoredSessionItem[]): MessageView
   return applyItems(initialState(subagentId), own).items
 }
 
+/** Seconds since `startedAt`, ticking each second while `running`. */
+function useElapsed(view: SubagentView, running: boolean): number | null {
+  const [now, setNow] = useState(() => Date.now() / 1000)
+  useEffect(() => {
+    if (!running) return
+    setNow(Date.now() / 1000)
+    const timer = window.setInterval(() => setNow(Date.now() / 1000), 1000)
+    return () => window.clearInterval(timer)
+  }, [running])
+  if (view.startedAt === undefined) return null
+  if (view.endedAt !== undefined) return view.endedAt - view.startedAt
+  return running ? now - view.startedAt : null
+}
+
+const isRunning = (view: SubagentView) => view.status === 'in_progress' || view.status === 'queued'
+
 function Header({ view }: { view: SubagentView }) {
-  const running = view.status === 'in_progress' || view.status === 'queued'
-  const duration = view.startedAt !== undefined && view.endedAt !== undefined ? formatDuration(view.endedAt - view.startedAt) : null
+  const running = isRunning(view)
+  const elapsed = useElapsed(view, running)
+  const duration = elapsed === null ? null : formatDuration(elapsed)
+  const coding = view.provider !== undefined
+  const title = view.titled === true ? taskTitle(view.prompt) : undefined
   return (
     <HStack gap={2} vAlign="center" xstyle={styles.header}>
       <StackItem xstyle={styles.fixed}>
-        <Icon icon={UserGroupIcon} color="secondary" size="sm" />
+        {coding ? <AppLogo slug={codingLogo(view.provider ?? '')} name={view.name} size={20} /> : <Icon icon={UserGroupIcon} color="secondary" size="sm" />}
+      </StackItem>
+      <StackItem xstyle={styles.fixed}>
+        <Text maxLines={1} weight={view.titled === true ? 'medium' : undefined}>{view.name}</Text>
       </StackItem>
       <StackItem size="fill" xstyle={styles.name}>
-        <Text maxLines={1}>{view.name}</Text>
+        {title !== undefined && <Text type="supporting" color="secondary" maxLines={1} data-testid="subagent-title">{title}</Text>}
       </StackItem>
       {view.model && (
         <StackItem xstyle={styles.model}>
@@ -105,20 +134,23 @@ function Header({ view }: { view: SubagentView }) {
         </StackItem>
       )}
       {running && <Spinner size="sm" aria-label="Working" />}
-      <StackItem xstyle={styles.fixed}>
-        <Token size="sm" label={LABEL[view.status] ?? view.status} color={COLOR[view.status as keyof typeof COLOR] ?? 'default'} />
-      </StackItem>
+      {(view.titled !== true || view.status === 'failed' || view.status === 'cancelled') && (
+        <StackItem xstyle={styles.fixed}>
+          <Token size="sm" label={view.titled === true && view.status === 'cancelled' ? 'Stopped' : (LABEL[view.status] ?? view.status)} color={COLOR[view.status as keyof typeof COLOR] ?? 'default'} />
+        </StackItem>
+      )}
     </HStack>
   )
 }
 
-export function Activity({ view, depth }: { view: SubagentView; depth: number }) {
+/** The child's views, from the conversation's reads or one read of its own; `error` when that failed. */
+function useChildViews(view: SubagentView, enabled = true): { views: MessageView[] | null; error: string | null } {
   const provided = useContext(SubagentItems).get(view.subagentId)
   const [fetched, setFetched] = useState<StoredSessionItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (provided) return
+    if (provided || !enabled) return
     let cancelled = false
     api.subagentItems(view.sessionId, view.subagentId).then(
       (items) => {
@@ -134,10 +166,15 @@ export function Activity({ view, depth }: { view: SubagentView; depth: number })
       cancelled = true
     }
     // A status change (it finished) loads once more.
-  }, [provided, view.sessionId, view.subagentId, view.status])
+  }, [provided, enabled, view.sessionId, view.subagentId, view.status])
 
   const items = provided ?? fetched
   const views = useMemo(() => (items ? childViews(view.subagentId, items) : null), [items, view.subagentId])
+  return { views, error }
+}
+
+export function Activity({ view, depth }: { view: SubagentView; depth: number }) {
+  const { views, error } = useChildViews(view)
   if (error && !views) return <Text type="supporting">{error}</Text>
   if (!views) return <Spinner size="sm" aria-label="Loading" />
   if (views.length === 0) return <Text type="supporting">No activity yet.</Text>
@@ -184,6 +221,94 @@ export function SubagentTranscript({ view, depth = 1 }: { view: SubagentView; de
   )
 }
 
+const REASON: Record<string, string> = {
+  timeout: 'Timed out',
+  lost_session: 'The session was lost',
+  other: 'Did not finish',
+}
+
+/** Line 2 of a coding run's card: the current step while it runs, else why it ended, with the action that fits. */
+function RunState({ view, answer }: { view: SubagentView; answer: boolean }) {
+  const running = isRunning(view)
+  const [reason, setReason] = useState<string | null>(null)
+  const [others, setOthers] = useState<{ id: string; name: string }[]>([])
+  const [problem, setProblem] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const failed = view.status === 'failed'
+  const stopped = view.status === 'cancelled'
+  const limit = failed && view.failure === 'limit'
+  const signedOut = failed && view.failure === 'signed_out'
+  const { views } = useChildViews(view, running || answer)
+  const lastTool = [...(views ?? [])].reverse().find((v): v is Extract<MessageView, { kind: 'tool' }> => v.kind === 'tool')
+  const finalAnswer = answer && !running ? [...(views ?? [])].reverse().find((v) => v.kind === 'assistant') : undefined
+  const provider = view.provider ?? ''
+  const { actions: panel } = usePreviewPanel()
+
+  useEffect(() => {
+    if (!failed || limit || signedOut) return
+    let live = true
+    api.subagentTurns(view.sessionId, view.subagentId).then(
+      (turns) => { if (live) setReason(turns.findLast((t) => t.error?.message)?.error?.message ?? null) },
+      () => undefined,
+    )
+    return () => { live = false }
+  }, [failed, limit, signedOut, view.sessionId, view.subagentId])
+  useEffect(() => {
+    if (!limit) return
+    let live = true
+    codingTools.list().then(
+      (list) => { if (live) setOthers(list.data.filter((t) => t.signed_in && t.id !== provider).map((t) => ({ id: t.id, name: t.name }))) },
+      () => undefined,
+    )
+    return () => { live = false }
+  }, [limit, provider])
+
+  async function start(to: string, task: string, newSession: boolean) {
+    setBusy(true)
+    setProblem(null)
+    try {
+      await codingTools.run(view.sessionId, { to, task, newSession })
+    } catch (error) {
+      setProblem(directRunProblem(error))
+    }
+    setBusy(false)
+  }
+
+  const warning = nearLimit(view.plan)
+  const reached = view.plan?.find((w) => w.status === 'reached' && w.resets_at !== null)
+  let text: string | null = null
+  if (running) text = lastTool ? stepWords(lastTool.name, lastTool.args) : 'Starting'
+  else if (limit) text = `Plan limit reached.${reached?.resets_at != null ? ` Resets ${clockOf(reached.resets_at)}` : ''}`
+  else if (signedOut) text = 'Not signed in'
+  else if (stopped) text = 'Stopped'
+  else if (failed) text = reason ?? REASON[view.failure ?? 'other'] ?? 'Did not finish'
+  const changed = view.status === 'completed' ? changesLine(view.changes) : null
+
+  const actions: ReactNode[] = []
+  if (!running && failed && !limit && !signedOut && provider !== '') actions.push(<Button key="continue" variant="secondary" size="sm" label="Continue" isLoading={busy} onClick={() => void start(provider, 'Continue where you left off.', false)} />)
+  if (stopped && provider !== '') actions.push(<Button key="continue" variant="secondary" size="sm" label="Continue" isLoading={busy} onClick={() => void start(provider, 'Continue where you left off.', false)} />)
+  if (limit && view.prompt !== undefined) for (const other of others) actions.push(<Button key={other.id} variant="secondary" size="sm" label={`Try with ${other.name}`} isLoading={busy} onClick={() => void start(other.id, view.prompt ?? '', true)} />)
+  if (signedOut) actions.push(<Button key="sign-in" variant="secondary" size="sm" label="Sign in" href="/plugins?tab=connect-agents" />)
+
+  if (changed !== null) actions.unshift(<Button key="changes" variant="ghost" size="sm" label={changed} aria-label={`${changed}, open in panel`} onClick={() => panel.openView(`sub:${view.subagentId}`, view.name)} />)
+
+  if (text === null && actions.length === 0 && warning === undefined && finalAnswer === undefined && problem === null) return null
+  return (
+    <VStack gap={2} data-testid="subagent-state">
+      {(text !== null || actions.length > 0) && (
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          {text !== null && <Text type="supporting" color="secondary" role="status" maxLines={1}>{text}</Text>}
+          {warning !== undefined && <Text type="supporting" role="status">{windowUsedText(warning)}</Text>}
+          {actions}
+        </HStack>
+      )}
+      {text === null && warning !== undefined && <Text type="supporting" role="status">{windowUsedText(warning)}</Text>}
+      {problem !== null && <Text type="supporting" role="alert">{problem}</Text>}
+      {finalAnswer?.kind === 'assistant' && <Markdown text={finalAnswer.text} />}
+    </VStack>
+  )
+}
+
 export function SubagentCard({
   view,
   depth = 1,
@@ -195,12 +320,26 @@ export function SubagentCard({
   answer?(actionId: string, a: ActionAnswer): Promise<void>
 }) {
   const [open, setOpen] = useState(false)
+  const [stopping, setStopping] = useState(false)
+  const [stopProblem, setStopProblem] = useState<string | null>(null)
   const { actions: panel } = usePreviewPanel()
-  const running = view.status === 'in_progress' || view.status === 'queued'
-  // A finished Claude Code helper can resume its CLI session; no token, path or config override is ever put in the command.
-  const resumeId = !running && view.provider === 'claude-code' && view.transcriptId !== undefined && CLAUDE_TRANSCRIPT_ID.test(view.transcriptId) ? view.transcriptId : undefined
+  const running = isRunning(view)
+  // A finished Claude Code or Codex run can resume its CLI session; no token, path or config override is ever put in the command.
+  const resumeId = !running && (view.provider === 'claude-code' || view.provider === 'codex') && view.transcriptId !== undefined && CLAUDE_TRANSCRIPT_ID.test(view.transcriptId) ? view.transcriptId : undefined
+  const resumeCommand = view.provider === 'codex' ? `codex resume ${resumeId ?? ''}` : `claude --resume ${resumeId ?? ''}`
   const actions = useContext(SubagentActions).get(view.subagentId) ?? []
   const waiting = actions.length > 0 && <Waiting actions={actions} answer={answer} />
+  const stateLine = view.runStatus !== undefined ? <RunState view={view} answer={view.direct === true} /> : null
+  const stop = async () => {
+    setStopping(true)
+    setStopProblem(null)
+    try {
+      await codingTools.stop(view.sessionId, view.subagentId)
+    } catch (error) {
+      setStopProblem(error instanceof ApiError ? error.message : 'Could not stop it.')
+    }
+    setStopping(false)
+  }
   if (depth >= MAX_SUBAGENT_DEPTH) {
     return (
       <Card padding={3} width="100%" data-testid="subagent-card">
@@ -214,7 +353,7 @@ export function SubagentCard({
   return (
     <Card padding={3} width="100%" data-testid="subagent-card">
       <VStack gap={2}>
-        <HStack gap={1} vAlign="start">
+        <HStack gap={1} vAlign="start" wrap="wrap">
           <StackItem size="fill" xstyle={styles.name}>
             <Collapsible isOpen={open} onOpenChange={setOpen} chevronPosition="start" trigger={<Header view={view} />}>
               {open && <SubagentTranscript view={view} depth={depth} />}
@@ -222,6 +361,9 @@ export function SubagentCard({
           </StackItem>
           <StackItem xstyle={styles.fixed}>
             <HStack gap={0}>
+              {running && view.titled === true && (
+                <Button variant="ghost" size="sm" label="Stop" icon={<Icon icon={StopIcon} size="sm" />} onClick={() => void stop()} isLoading={stopping} xstyle={styles.stop} />
+              )}
               {resumeId !== undefined && (
                 <IconButton
                   label="Resume in terminal"
@@ -229,10 +371,10 @@ export function SubagentCard({
                   variant="ghost"
                   size="sm"
                   icon={<Icon icon={CommandLineIcon} size="sm" />}
-                  onClick={() => panel.openTerminal(`claude --resume ${resumeId}`)}
+                  onClick={() => panel.openTerminal(resumeCommand)}
                 />
               )}
-              {!running && view.prompt && (
+              {!running && view.prompt && view.provider === undefined && (
                 <IconButton
                   label="Save as agent"
                   tooltip="Save as agent"
@@ -247,6 +389,8 @@ export function SubagentCard({
             </HStack>
           </StackItem>
         </HStack>
+        {stateLine}
+        {stopProblem !== null && <Text type="supporting" role="alert">{stopProblem}</Text>}
         {waiting}
       </VStack>
     </Card>

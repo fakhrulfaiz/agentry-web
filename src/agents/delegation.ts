@@ -1,5 +1,6 @@
 /** The agent editor's delegate catalog: the owner's saved agents plus read-only Library entries. */
 import { api } from '@/api/client'
+import { codingTools } from '@/coding/tools'
 import type { OAIAgent } from '@/api/types'
 import { descriptionOf } from './form'
 import { sourceItems as sourceItemsOf, type LibraryItem } from './library/library'
@@ -17,11 +18,11 @@ export interface DelegateEntry {
 
 /** Saved agents and the built-in assistant first, then Library entries. */
 export async function loadDelegateCatalog(selfId?: string): Promise<DelegateEntry[]> {
-  const [saved, builtins, sources, claudeCode] = await Promise.all([
+  const [saved, builtins, sources, coding] = await Promise.all([
     api.listAgents().catch(() => null),
     api.listBuiltinLibrary().catch(() => null),
     api.listLibrarySources().catch(() => null),
-    Promise.resolve().then(() => api.getClaudeCodeStatus()).catch(() => null),
+    Promise.resolve().then(() => codingTools.list()).catch(() => null),
   ])
   const agents = saved?.data ?? []
   const sourceLists = await Promise.all((sources?.data ?? []).map(async (source) => {
@@ -29,13 +30,13 @@ export async function loadDelegateCatalog(selfId?: string): Promise<DelegateEntr
     return list ? sourceItemsOf(source, list.data) : []
   }))
   return [
-    ...(claudeCode?.enabled ? [{
-      id: claudeCode.delegate_id,
-      label: 'Claude Code',
-      description: 'Hands coding tasks to Claude Code inside the chat\'s sandbox, with your own Claude sign-in.',
+    ...(coding?.data ?? []).map((tool) => ({
+      id: tool.id,
+      label: tool.name,
+      description: tool.signed_in ? 'Signed in' : 'Not signed in',
       selectable: true,
       kind: 'coding-agent' as const,
-    }] : []),
+    })),
     ...agents.filter((agent: OAIAgent) => !agent.built_in && agent.id !== selfId).map((agent: OAIAgent) => ({
       id: agent.id,
       label: `${agent.name ?? 'Untitled agent'} (Yours)`,
