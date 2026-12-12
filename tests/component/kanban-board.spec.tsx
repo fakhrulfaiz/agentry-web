@@ -106,7 +106,7 @@ describe('Send back', () => {
 
   it('a stale revision says the card changed and reloads it', async () => {
     list.mockResolvedValue({ data: [card('a', { status: 'review', revision: 5 })] })
-    sendBack.mockRejectedValue(Object.assign(new ApiError(), { code: 'stale_revision' }))
+    sendBack.mockRejectedValue(Object.assign(new ApiError(409, 'stale_revision', 'stale'), { code: 'stale_revision' }))
     const { result } = renderHook(() => useKanban())
     await act(() => result.current.reload())
     list.mockClear()

@@ -414,6 +414,7 @@ export function SandboxesPage() {
                           places={places}
                           chats={chatsByEnv ? (chatsByEnv.get(env.id)?.length ?? 0) : null}
                           busy={acting === env.id}
+                          {...(title === 'Bot computers' && scope?.environmentUsers?.get(env.id) ? { users: scope.environmentUsers.get(env.id)! } : {})}
                           onRename={() => setRenaming(env)}
                           onDelete={() => setDeletingEnv(env)}
                           onLifecycle={(action) => void lifecycle(env, action)}

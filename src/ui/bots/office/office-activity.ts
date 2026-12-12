@@ -21,7 +21,7 @@ export interface BotActivity {
   computer: { title: string; detail: string; state: BotComputer['state']; environmentId: string | null } | null
 }
 
-const COMPUTER_TITLE = { own: 'Own computer', desktop: 'Desktop', sandbox: 'Sandbox', server: 'This server' } as const
+const COMPUTER_TITLE = { shared: 'Shared computer', own: 'Own computer', desktop: 'Desktop', sandbox: 'Sandbox', server: 'This server' } as const
 
 const BUBBLE_LENGTH = 60
 

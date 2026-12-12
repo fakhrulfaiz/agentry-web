@@ -18,6 +18,8 @@ export interface PageScope {
   chatHref(sessionId: string): string
   /** Computers that belong to the sources; listed first. */
   featuredEnvironmentIds: ReadonlySet<string>
+  /** The names of the sources working on each featured computer (a shared computer lists them all); absent from an older API. */
+  environmentUsers?: ReadonlyMap<string, readonly string[]>
 }
 
 const ScopeContext = createContext<PageScope | null>(null)

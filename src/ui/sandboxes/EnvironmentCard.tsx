@@ -27,13 +27,15 @@ export interface EnvironmentCardProps {
   template?: SandboxTemplate
   places: SandboxPlace[]
   chats: number | null
+  /** The bots working on this computer (Bot mode's list). */
+  users?: readonly string[]
   busy: boolean
   onRename(): void
   onDelete(): void
   onLifecycle(action: 'start' | 'stop'): void
 }
 
-export function EnvironmentCard({ env, template, places, chats, busy, onRename, onDelete, onLifecycle }: EnvironmentCardProps) {
+export function EnvironmentCard({ env, template, places, chats, users, busy, onRename, onDelete, onLifecycle }: EnvironmentCardProps) {
   const router = useRouter()
   const href = useSectionHref()
   const inBots = useInBotMode()
@@ -76,6 +78,7 @@ export function EnvironmentCard({ env, template, places, chats, busy, onRename, 
           <Text type="supporting" weight={live || line.busy || line.variant === 'error' ? 'medium' : 'normal'} color={live || line.busy ? 'primary' : 'secondary'} maxLines={2}>{line.text}</Text>
         </HStack>
         <Text type="supporting" color="secondary" maxLines={1}>{origin}</Text>
+        {users !== undefined && users.length > 0 && <Text type="supporting" color="secondary" maxLines={2}>Bots: {users.join(', ')}</Text>}
         {hasFacts && (
           <HStack gap={4} vAlign="center" wrap="wrap">
             {image && <Tooltip content={image}><Text type="code" color="secondary" maxLines={1}>{imageShort(image)}</Text></Tooltip>}

@@ -918,7 +918,7 @@ export interface BotProfile {
 }
 
 /** What kind of computer a bot works on. */
-export type BotComputerKind = 'own' | 'desktop' | 'sandbox' | 'server'
+export type BotComputerKind = 'shared' | 'own' | 'desktop' | 'sandbox' | 'server'
 
 /** A bot's computer choice; `environment_id` is set once its own computer exists or a sandbox is picked. */
 export interface BotComputerSetting {
@@ -1012,7 +1012,7 @@ export interface Room {
   /** True while one turn owns the room; new lines queue instead of running in parallel. */
   busy: boolean
   /** This chat's own computer, or `null`/absent to use the bot's. */
-  computer?: { kind: 'sandbox' | 'server'; environment_id?: string | null } | null
+  computer?: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null } | null
   created_at: string
   updated_at: string
 }

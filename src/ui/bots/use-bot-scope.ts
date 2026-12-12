@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { Bot, OAIAgentSession } from '@/api/types'
+import type { Bot, BotComputer, OAIAgentSession } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import type { PageScope } from '@/ui/shared/page-scope'
 import { chatHref } from './room-navigation'
@@ -21,7 +21,19 @@ export interface BotScopeState {
 }
 
 /** Builds the scope from loaded data; pure, so it can be tested. */
-export function buildBotScope(bots: readonly Bot[], sessionsByBot: ReadonlyMap<string, OAIAgentSession[]>, environmentIds: Iterable<string>): PageScope {
+/** The bots on each computer, by environment id; a chat's own override is not the bot's computer. */
+function usersByEnvironment(bots: readonly Bot[], computers: readonly BotComputer[]): Map<string, string[]> {
+  const names = new Map(bots.map((bot) => [bot.id, bot.name] as const))
+  const map = new Map<string, string[]>()
+  for (const row of computers) {
+    const name = names.get(row.bot_id)
+    if (row.room_id !== undefined || row.environment_id === null || name === undefined) continue
+    map.set(row.environment_id, [...(map.get(row.environment_id) ?? []), name].sort((a, b) => a.localeCompare(b)))
+  }
+  return map
+}
+
+export function buildBotScope(bots: readonly Bot[], sessionsByBot: ReadonlyMap<string, OAIAgentSession[]>, environmentIds: Iterable<string>, computers: readonly BotComputer[] = []): PageScope {
   const owner = new Map<string, { botId: string; session: OAIAgentSession }>()
   for (const [botId, sessions] of sessionsByBot) for (const session of sessions) owner.set(session.id, { botId, session })
   const newestFirst = (a: OAIAgentSession, b: OAIAgentSession) => b.last_active_at - a.last_active_at
@@ -34,6 +46,7 @@ export function buildBotScope(bots: readonly Bot[], sessionsByBot: ReadonlyMap<s
       return entry === undefined ? '/bots' : chatHref(entry.botId, undefined, entry.session.metadata['room_id'])
     },
     featuredEnvironmentIds: new Set(environmentIds),
+    environmentUsers: usersByEnvironment(bots, computers),
   }
 }
 
@@ -50,7 +63,7 @@ export function useBotScope(): BotScopeState {
         const lists = await Promise.all(bots.data.map((bot) => api.listSessions({ metadata: { bot_id: bot.id }, limit: SESSIONS_PER_BOT })))
         const byBot = new Map(bots.data.map((bot, index) => [bot.id, lists[index]?.data ?? []] as const))
         const environments = computers.data.flatMap((row) => (row.environment_id === null ? [] : [row.environment_id]))
-        if (live) setScope(buildBotScope(bots.data, byBot, environments))
+        if (live) setScope(buildBotScope(bots.data, byBot, environments, computers.data))
       } catch (err) {
         if (isSignedOut(err)) return goToLogin()
         if (live) setError(err instanceof ApiError ? err.message : 'Could not load your bots.')

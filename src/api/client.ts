@@ -1276,7 +1276,7 @@ export const api = {
     return request('POST', `${AGENTRY}/agents/environments/${seg(environmentId)}/ports/6081/control`, { action })
   },
 
-  setRoomComputer(id: string, computer: { kind: 'sandbox' | 'server'; environment_id?: string | null } | null): Promise<Room> {
+  setRoomComputer(id: string, computer: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null } | null): Promise<Room> {
     return request('POST', `${AGENTRY}/rooms/${seg(id)}`, { computer })
   },
 
