@@ -6,6 +6,8 @@
  */
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList'
+import { Grid } from '@astryxdesign/core/Grid'
+import { HStack } from '@astryxdesign/core/HStack'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
@@ -17,6 +19,7 @@ import type { AgentSkill, AgentSkillSelection, InstalledSkill, SkillManifest } f
 import { announceSkillsChanged } from '@/skills/skills-store'
 import { AddSkillMenu } from '@/ui/plugins/AddSkillMenu'
 import { SkillReviewDialog } from '@/ui/plugins/SkillDialogs'
+import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
 export function SkillsSection({ agentId, value, onChange }: { agentId?: string; value: AgentSkillSelection | null; onChange(next: AgentSkillSelection | null): void }) {
   const [catalog, setCatalog] = useState<AgentSkill[]>([])
@@ -44,17 +47,27 @@ export function SkillsSection({ agentId, value, onChange }: { agentId?: string; 
 
   return (
     <VStack gap={4}>
-      <Switch
-        label="Use all built-in skills"
-        description="Turn off to choose which built-in and library skills this agent loads."
-        value={value === null}
-        onChange={(all) => onChange(all ? null : { builtin: builtins, library: [] })}
-      />
+      <SettingList>
+        <SettingRow>
+          <Switch
+            label="Use all built-in skills"
+            value={value === null}
+            onChange={(all) => onChange(all ? null : { builtin: builtins, library: [] })}
+          />
+        </SettingRow>
+      </SettingList>
       {value === null && builtins.length + bundled.length > 0 && (
-        <List hasDividers density="compact" header={<Text type="supporting" color="secondary">Included ({builtins.length + bundled.length})</Text>}>
-          {builtins.map((name) => <ListItem key={name} label={name} description="Built-in" />)}
-          {bundled.map((name) => <ListItem key={name} label={name} description="Always on" />)}
-        </List>
+        <VStack gap={3}>
+          <Text type="supporting" color="secondary">Included ({builtins.length + bundled.length})</Text>
+          <Grid columns={{ minWidth: 240 }} columnGap={5} rowGap={2}>
+            {[...builtins.map((name) => ({ name, state: 'Built-in' })), ...bundled.map((name) => ({ name, state: 'Always on' }))].map((skill) => (
+              <HStack key={skill.name} gap={2} vAlign="center" justify="between">
+                <Text maxLines={1}>{skill.name}</Text>
+                <Token label={skill.state} size="sm" />
+              </HStack>
+            ))}
+          </Grid>
+        </VStack>
       )}
       {value !== null && (
         <CheckboxList label="Skills" isLabelHidden density="compact" value={checked} onChange={pick}>
@@ -66,7 +79,6 @@ export function SkillsSection({ agentId, value, onChange }: { agentId?: string; 
       {agentId && (
         <VStack gap={2}>
           <Text weight="medium">Private skills</Text>
-          <Text type="supporting" color="secondary">Only this agent loads these.</Text>
           {own.length > 0 && (
             <List hasDividers density="compact">
               {own.map((s) => (

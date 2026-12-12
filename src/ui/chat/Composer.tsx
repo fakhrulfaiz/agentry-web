@@ -44,7 +44,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
 import { LightBulbIcon, PaperClipIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { AgentCommand, ReasoningEffort } from '@/api/types'
 import { APP_COMMANDS, AppCommandError, parseSlashLine, type AppCommandHandlers } from '@/commands/app-commands'
 import type { UserFile } from '@/chat/attachments'
@@ -80,27 +80,31 @@ export interface ComposerSettings {
   efforts?: EffortChoice[]
   /** Why the menus without a change handler are disabled. */
   hint?: string
-  /** Saved agents for the agent menu (new chats only); the menu is hidden without any. */
-  agents?: { id: string; name: string }[]
+  /** Saved agents for the agent menu (new chats only); the menu is hidden without any. Built-in ones (with a description) lead it. */
+  agents?: { id: string; name: string; builtIn?: boolean; description?: string }[]
   /** The chosen saved agent's id; `''` is the default agent. */
   agentId?: string
   onAgentChange?(id: string): void
-  /** Ready sandbox environments for the environment menu (new chats only); hidden without any. */
+  /** Environment choices for the environment menu (new chats only); the menu shows "Default workspace" until they load. */
   environments?: { id: string; name: string; group?: 'new'; description?: string }[]
-  /** The chosen environment's id; `''` is the default workspace. */
+  /** The chosen environment's id; `''` is this server. */
   environmentId?: string
   onEnvironmentChange?(id: string): void
+  /** The environment choices are still loading (the trigger shows a spinner, but stays usable). */
+  environmentLoading?: boolean
 }
 
 /**
  * Who runs the chat and where (new chats only), in a row under the composer
  * so a long agent or sandbox name never crowds the input's footer; each menu
- * is capped and truncates its value. Renders nothing without any choice.
+ * is capped and truncates its value. Renders nothing when neither menu has a
+ * change handler; the environment menu stays available while its list loads.
  */
 export function ContextMenus({ settings }: { settings: ComposerSettings }) {
-  const { agents, agentId = '', onAgentChange, environments, environmentId = '', onEnvironmentChange } = settings
+  const { agents, agentId = '', onAgentChange, environments, environmentId = '', onEnvironmentChange, environmentLoading } = settings
   const hasAgents = agents && agents.length > 0 && onAgentChange
-  const hasEnvironments = environments && environments.length > 0 && onEnvironmentChange
+  // The baseline "Default workspace" is always selectable, even before the lists arrive.
+  const hasEnvironments = environments && onEnvironmentChange
   if (!hasAgents && !hasEnvironments) return null
   return (
     <HStack gap={1} vAlign="center" wrap="wrap" data-testid="composer-context">
@@ -112,14 +116,18 @@ export function ContextMenus({ settings }: { settings: ComposerSettings }) {
           variant="ghost"
           startIcon={UserGroupIcon}
           containerXstyle={contextStyles.menu}
-          options={[{ value: '', label: 'Default agent' }, ...agents.map((a) => ({ value: a.id, label: a.name || 'Untitled agent' }))]}
+          options={[
+            ...agents.filter((a) => a.builtIn).map((a) => ({ value: a.id, label: a.name, ...(a.description ? { description: a.description } : {}) })),
+            { value: '', label: 'Default agent' },
+            ...agents.filter((a) => !a.builtIn).map((a) => ({ value: a.id, label: a.name || 'Untitled agent' })),
+          ]}
           value={agentId}
           onChange={onAgentChange}
         />
       )}
-      {environments && environments.length > 0 && onEnvironmentChange && (
+      {environments && onEnvironmentChange && (
         <Selector
-          label="Environment"
+          label="Runs in"
           isLabelHidden
           size="sm"
           variant="ghost"
@@ -128,6 +136,7 @@ export function ContextMenus({ settings }: { settings: ComposerSettings }) {
           options={environmentOptions(environments)}
           value={environmentId}
           onChange={onEnvironmentChange}
+          isLoading={environmentLoading}
         />
       )}
     </HStack>
@@ -139,14 +148,14 @@ const contextStyles = stylex.create({
   menu: { maxWidth: 280, minWidth: 0 },
 })
 
-/** The environment menu: the default workspace, existing environments, then fresh sandboxes for this chat. */
+/** The environment menu: this server, existing environments, then fresh sandboxes for this chat. */
 function environmentOptions(environments: NonNullable<ComposerSettings['environments']>) {
   const option = (e: (typeof environments)[number]) => ({ value: e.id, label: e.name, ...(e.description ? { description: e.description } : {}) })
   const existing = environments.filter((e) => e.group !== 'new')
   const fresh = environments.filter((e) => e.group === 'new')
   return [
-    { value: '', label: 'Default workspace' },
-    ...(existing.length > 0 ? [{ type: 'section' as const, title: 'Your environments', options: existing.map(option) }] : []),
+    { value: '', label: 'This server' },
+    ...(existing.length > 0 ? [{ type: 'section' as const, title: 'Your sandboxes', options: existing.map(option) }] : []),
     ...(fresh.length > 0 ? [{ type: 'section' as const, title: 'New sandbox for this chat', options: fresh.map(option) }] : []),
   ]
 }
@@ -191,6 +200,7 @@ export function Composer({
   onSend,
   onStop,
   isRunning = false,
+  extraTriggers,
   isDisabled = false,
   placeholder = 'Message Agentry…',
   settings,
@@ -202,11 +212,14 @@ export function Composer({
   status,
   autoFocus = false,
   density = 'balanced',
+  extraActions,
 }: {
   /** Resolves when the message was accepted; a rejection keeps the text in the composer. */
   onSend(text: string, files?: UserFile[]): Promise<void>
   onStop?(): void
   isRunning?: boolean
+  /** Extra `@`-style triggers, for example the bot picker in a bot chat. */
+  extraTriggers?: ChatComposerTrigger[]
   isDisabled?: boolean
   placeholder?: string
   settings?: ComposerSettings
@@ -222,8 +235,10 @@ export function Composer({
   initialValue?: string
   status?: { type: 'error' | 'warning'; message?: string }
   autoFocus?: boolean
-  /** `spacious` makes the input taller (the new-chat page). */
-  density?: 'balanced' | 'spacious'
+  /** `compact` keeps bot rooms short; `spacious` makes the input taller (the new-chat page). */
+  density?: 'compact' | 'balanced' | 'spacious'
+  /** Extra controls after Attach in the footer (the open chat's Helpers button). */
+  extraActions?: ReactNode
 }) {
   const toast = useToast()
   const [value, setValue] = useState(initialValue)
@@ -275,7 +290,8 @@ export function Composer({
     }
   }, [commands, dshCommands, app, onRunCommand, isRunning])
   // Only at the start of the message: a `/` later in the text is just text.
-  const triggers = slash && (value === '' || value.startsWith('/')) ? [slash] : undefined
+  const triggerList = [...(slash && (value === '' || value.startsWith('/')) ? [slash] : []), ...(extraTriggers ?? [])]
+  const triggers = triggerList.length > 0 ? triggerList : undefined
 
   /** Opens the model or effort menu by clicking its trigger. */
   const openMenu = (menu: 'model' | 'effort'): boolean => {
@@ -387,6 +403,7 @@ export function Composer({
       footerActions={
         <>
           <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
+          {extraActions}
         </>
       }
       sendActions={settings ? <ModelMenus settings={settings} /> : undefined}

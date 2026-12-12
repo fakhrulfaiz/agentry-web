@@ -50,7 +50,7 @@ describe('New chat prefill from the URL', () => {
     nav.query = `seed=${seed}`
     render(<NewChat />)
     await waitFor(() => expect(input()).toHaveTextContent(text))
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/'))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
   })
 
   it('?schedule=1 starts the composer with the schedule request and the browser time zone, then clears the query', async () => {
@@ -60,7 +60,7 @@ describe('New chat prefill from the URL', () => {
     await waitFor(() => expect(input()).toHaveTextContent(`Set up a scheduled task:`))
     expect(input()).toHaveTextContent(`My time zone is ${zone}.`)
     expect(scheduleSeedText(zone)).toContain(zone)
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/'))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
   })
 
   it('?prompt= prefills sanitized, length-limited text without sending, then clears the query', async () => {
@@ -69,7 +69,7 @@ describe('New chat prefill from the URL', () => {
     await waitFor(() => expect(input()).toHaveTextContent('Connect my Gmail account x'))
     expect(input().textContent?.length).toBeLessThanOrEqual(200)
     expect(apiMock.createSession).not.toHaveBeenCalled()
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/'))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
   })
 
   it('an unknown seed or no query leaves the composer empty and does not rewrite the URL', async () => {
@@ -103,6 +103,17 @@ describe('New chat send', () => {
   })
 }, 15_000)
 
+describe('New chat starter prompts', () => {
+  it('does not show starter chips for the built-in Agentry assistant', async () => {
+    nav.query = 'agent=agentry'
+    apiMock.listAgents.mockResolvedValue({ object: 'list', data: [{ id: 'agentry', object: 'agent', created_at: 1, updated_at: 1, name: 'Agentry', instructions: null, model: 'm1', metadata: { description: 'Setup helper' }, tools: [], built_in: true }], has_more: false })
+    render(<NewChat />)
+    await waitFor(() => expect(apiMock.listAgents).toHaveBeenCalled())
+    expect(screen.queryByText('Starter prompts')).not.toBeInTheDocument()
+    expect(screen.queryByText(/I don't know what to build/)).not.toBeInTheDocument()
+  })
+})
+
 describe('New chat first prompt', () => {
   it('docks the composer under the sent message while the chat is created, like an open chat', async () => {
     nav.query = ''
@@ -135,7 +146,7 @@ describe('New chat environment menu', () => {
   it('offers existing environments and a fresh sandbox per template, and sends the choice', async () => {
     const user = userEvent.setup()
     render(<NewChat />)
-    await user.click(await screen.findByRole('combobox', { name: 'Environment' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Runs in' }))
     expect(await screen.findByText('Data box (Isolated sandbox, stopped)')).toBeInTheDocument()
     expect(screen.getByText('New sandbox for this chat')).toBeInTheDocument()
     expect(screen.getByText('Empty sandbox')).toBeInTheDocument()
@@ -145,11 +156,30 @@ describe('New chat environment menu', () => {
     await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({ environmentId: 'new:tpl_1' })))
   })
 
+  it('shows the environment menu while provider and template lists are still loading', async () => {
+    let releaseProviders!: (value: unknown) => void
+    let releaseTemplates!: (value: unknown) => void
+    apiMock.listSandboxProviders.mockReturnValue(new Promise((resolve) => { releaseProviders = resolve }))
+    apiMock.listSandboxTemplates.mockReturnValue(new Promise((resolve) => { releaseTemplates = resolve }))
+    const user = userEvent.setup()
+    render(<NewChat />)
+
+    // The menu is usable as soon as the environment list arrives, without waiting for the slow reads.
+    const menu = await screen.findByRole('combobox', { name: 'Runs in' })
+    await user.click(menu)
+    expect(await screen.findByText('Data box (Isolated sandbox, stopped)')).toBeInTheDocument()
+    expect(screen.queryByText('New sandbox for this chat')).not.toBeInTheDocument()
+
+    releaseProviders(page([{ object: 'sandbox.provider', name: 'sandbox', default: false, available: true, capabilities: { templateFields: ['image'], files: true, exec: true } }]))
+    releaseTemplates(page([{ id: 'tpl_1', object: 'agent.environment.template', name: 'Python data', provider: 'sandbox', files: [], packages: { npm: [], python: ['pandas'], system: [] }, network: { access: 'enabled', allowed_domains: [] }, unsupported_fields: [], created_at: 1, updated_at: 1 }]))
+    expect(await screen.findByText('New sandbox for this chat')).toBeInTheDocument()
+  })
+
   it('offers no fresh sandbox while the isolated sandbox is down', async () => {
     apiMock.listSandboxProviders.mockResolvedValue(page([{ object: 'sandbox.provider', name: 'sandbox', default: false, available: false, reason: 'down', capabilities: { templateFields: [], files: true, exec: true } }]))
     const user = userEvent.setup()
     render(<NewChat />)
-    await user.click(await screen.findByRole('combobox', { name: 'Environment' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Runs in' }))
     expect(await screen.findByText('Data box (Isolated sandbox, stopped)')).toBeInTheDocument()
     expect(screen.queryByText('New sandbox for this chat')).not.toBeInTheDocument()
   })
@@ -158,7 +188,7 @@ describe('New chat environment menu', () => {
     const user = userEvent.setup()
     apiMock.createSession.mockResolvedValue({ id: 'sess_created' } as never)
     render(<NewChat />)
-    await user.click(await screen.findByRole('combobox', { name: 'Environment' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Runs in' }))
     await user.click(screen.getByRole('option', { name: /Empty sandbox/ }))
     await user.click(input())
     await user.keyboard('hello{Enter}')
@@ -183,7 +213,7 @@ describe('New chat project preset', () => {
   })
   const selection = () => ({
     agent: screen.getByRole('combobox', { name: 'Agent' }),
-    environment: screen.getByRole('combobox', { name: 'Environment' }),
+    environment: screen.getByRole('combobox', { name: 'Runs in' }),
     model: screen.getByRole('combobox', { name: 'Model' }),
     effort: screen.getByRole('combobox', { name: 'Reasoning effort' }),
   })
@@ -214,7 +244,7 @@ describe('New chat project preset', () => {
     expect(selection().effort).toHaveTextContent('Medium')
     await send()
     expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_1', environmentId: 'env_1', projectId: 'proj_1' })
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/'))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
   })
 
   it('keeps the project folder on its environment, shows it, and drops it for another environment', async () => {
@@ -255,7 +285,7 @@ describe('New chat project preset', () => {
     apiMock.getProject.mockResolvedValue(project({ status: 'archived' }))
     render(<NewChat />)
     await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
-    expect(selection().environment).toHaveTextContent('Default workspace')
+    expect(selection().environment).toHaveTextContent('This server')
     expect(selection().model).toHaveTextContent('m-default')
     expect(selection().effort).toHaveTextContent('Auto')
     await send()
@@ -268,7 +298,7 @@ describe('New chat project preset', () => {
     render(<NewChat />)
     await waitFor(() => expect(apiMock.getProject).toHaveBeenCalledWith('bad_id'))
     await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
-    expect(selection().environment).toHaveTextContent('Default workspace')
+    expect(selection().environment).toHaveTextContent('This server')
     expect(selection().model).toHaveTextContent('m-default')
     expect(selection().effort).toHaveTextContent('Auto')
     await send()
@@ -284,6 +314,45 @@ describe('New chat project preset', () => {
     expect(apiMock.getProject).not.toHaveBeenCalled()
     expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' })
     expect(nav.replace).not.toHaveBeenCalled()
+  })
+
+  it('applies a project preset on an already-mounted / page and clears it for a plain New chat', async () => {
+    nav.query = ''
+    apiMock.models.mockResolvedValue(['m-default', 'm-saved'])
+    const view = render(<NewChat />)
+    await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
+    expect(selection().environment).toHaveTextContent('This server')
+    expect(nav.replace).not.toHaveBeenCalled()
+
+    nav.query = 'project=proj_1'
+    view.rerender(<NewChat />)
+    await waitFor(() => expect(selection().agent).toHaveTextContent('Research agent'))
+    expect(selection().environment).toHaveTextContent('Data box')
+    await waitFor(() => expect(selection().model).toHaveTextContent('m-saved'))
+    expect(selection().effort).toHaveTextContent('Medium')
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
+
+    // The inner cleanup replaces the URL; once it settles to plain /, a fresh New chat resets the preset.
+    nav.query = ''
+    view.rerender(<NewChat />)
+    nav.query = 'fresh=1'
+    view.rerender(<NewChat />)
+    await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
+    expect(selection().environment).toHaveTextContent('This server')
+    await waitFor(() => expect(selection().model).toHaveTextContent('m-default'))
+    expect(selection().effort).toHaveTextContent('Auto')
+  })
+
+  it('keeps a plain / page on defaults after reload-style mount', async () => {
+    nav.query = ''
+    apiMock.models.mockResolvedValue(['m-default', 'm-saved'])
+    render(<NewChat />)
+    await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
+    expect(selection().environment).toHaveTextContent('This server')
+    expect(selection().model).toHaveTextContent('m-default')
+    expect(selection().effort).toHaveTextContent('Auto')
+    await send()
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' })
   })
 })
 

@@ -1,13 +1,10 @@
 'use client'
 
 /** Renames an environment (the list card menu and the detail page); an empty name clears it. */
-import { Button } from '@astryxdesign/core/Button'
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
-import { HStack } from '@astryxdesign/core/HStack'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { VStack } from '@astryxdesign/core/VStack'
 import { type FormEvent, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
+import { FormDialog } from '@/ui/shared/FormDialog'
 import type { SandboxEnvironment } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 
@@ -43,33 +40,23 @@ export function RenameEnvironmentDialog({
       onClose()
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
-      setError(err instanceof ApiError ? err.message : 'Could not rename the environment.')
+      setError(err instanceof ApiError ? err.message : 'Could not rename the sandbox.')
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <Dialog isOpen={environment !== null} onOpenChange={(open: boolean) => !open && onClose()} purpose="form" width={440}>
-      <DialogHeader title="Rename environment" onOpenChange={(open: boolean) => !open && onClose()} />
-      <form onSubmit={(e) => void save(e)}>
-        <VStack gap={4} padding={4}>
-          <TextInput
-            label="Name"
-            placeholder="Data analysis"
-            description="Leave it empty to show the environment's id instead."
-            value={name}
-            onChange={(v) => { setName(v); setError(null) }}
-            hasAutoFocus
-            status={error ? { type: 'error', message: error } : undefined}
-            statusVariant="detached"
-          />
-          <HStack gap={2} hAlign="end">
-            <Button label="Cancel" variant="ghost" onClick={onClose} />
-            <Button label="Save" variant="primary" type="submit" isLoading={saving} />
-          </HStack>
-        </VStack>
-      </form>
-    </Dialog>
+    <FormDialog isOpen={environment !== null} onClose={onClose} width={440} title="Rename sandbox" onSubmit={(e) => void save(e)} action={{ label: 'Save', isLoading: saving }}>
+      <TextInput
+        label="Name"
+        placeholder="Data analysis"
+        value={name}
+        onChange={(v) => { setName(v); setError(null) }}
+        hasAutoFocus
+        status={error ? { type: 'error', message: error } : undefined}
+        statusVariant="detached"
+      />
+    </FormDialog>
   )
 }

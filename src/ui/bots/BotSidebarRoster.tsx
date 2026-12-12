@@ -1,0 +1,226 @@
+'use client'
+
+/**
+ * Bot mode's messenger contact list: searchable bots, with the
+ * shared needs inbox kept quiet when it has nothing to say.
+ */
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { HStack } from '@astryxdesign/core/HStack'
+import { StackItem } from '@astryxdesign/core/Layout'
+import { List, ListItem } from '@astryxdesign/core/List'
+import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { SideNavItem } from '@astryxdesign/core/SideNav'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { VStack } from '@astryxdesign/core/VStack'
+import { useProblems } from '@/problems/use-problems'
+import { InboxIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline'
+import * as stylex from '@stylexjs/stylex'
+import type { StyleXStyles } from '@stylexjs/stylex'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { BotAvatar, botMascotOf } from './BotAvatar'
+import { WithStatusMark } from './BotStatusMark'
+import { liveThumbs } from './live-thumbs'
+import { LiveScreenThumb } from '@/ui/shared/LiveScreenThumb'
+import { IconTile } from '@/ui/shared/IconTile'
+import { botRows, type BotRow } from './bot-rows'
+import { groupBots, useFolded, type BotSection } from './bot-sections'
+import { ComputerBadge } from './ComputerBadge'
+import { botComputerRow } from './computer'
+import { BotMenu } from './BotMenu'
+import { DeleteDepartmentDialog, DepartmentNameDialog } from './DepartmentDialogs'
+import { SectionHeader } from '@/ui/shell/SectionHeader'
+import type { BotDepartment } from '@/api/types'
+import { botPanel } from './panel-store'
+import { chatHref } from './room-navigation'
+import { useNewBot } from './use-new-bot'
+import { relativeTime } from './room-time'
+import { useBotRoster } from './use-bot-roster'
+
+const styles = stylex.create({
+  // A selected contact reads as a quiet grey row, not a solid accent block.
+  roster: { '--color-accent-muted': 'var(--color-background-muted)' },
+})
+
+/** A section label that starts on the same line as the row icons. */
+function sectionLabel(text: string) {
+  return <VStack paddingInline={2}><Text type="supporting" color="secondary">{text}</Text></VStack>
+}
+
+/** A row's quiet right-hand activity time, omitted before the first message. */
+function timeText(iso: string | undefined): string | undefined {
+  if (!iso) return undefined
+  const label = relativeTime(iso, new Date())
+  return label === '' ? undefined : label
+}
+
+/** One folding section: the Bots section or a department, with its own menu. */
+function RosterSection({ section, renderRow, rowFor, onRename, onDelete }: {
+  section: BotSection
+  renderRow(row: BotRow): React.ReactNode
+  rowFor(bot: BotSection['bots'][number]): BotRow | undefined
+  onRename(): void
+  onDelete(): void
+}) {
+  const [folded, setFolded] = useFolded(section.id)
+  return (
+    <VStack gap={0}>
+      <HStack gap={1} vAlign="center">
+        <StackItem size="fill"><SectionHeader label={section.label} isOpen={!folded} onToggle={() => setFolded(!folded)} /></StackItem>
+        {section.department !== null && (
+          <MoreMenu label={`Actions for ${section.label}`} size="sm" alignment="end" items={[
+            { label: 'Rename', onClick: onRename },
+            { label: 'Delete', onClick: onDelete },
+          ]} />
+        )}
+      </HStack>
+      {!folded && (section.bots.length === 0
+        ? <VStack paddingInline={2}><Text type="supporting" color="secondary">No bots yet.</Text></VStack>
+        : <List density="balanced" xstyle={styles.roster as unknown as StyleXStyles}>
+            {section.bots.map((bot) => rowFor(bot)).filter((row): row is BotRow => row !== undefined).map(renderRow)}
+          </List>)}
+    </VStack>
+  )
+}
+
+export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string | null; isCollapsed: boolean }) {
+  const router = useRouter()
+  const { bots, departments, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, computers, loaded, error, refresh } = useBotRoster()
+  const { problems } = useProblems()
+  const [query, setQuery] = useState('')
+  const { addBot, error: addError } = useNewBot()
+  const [renaming, setRenaming] = useState<BotDepartment | null | undefined>(undefined)
+  const [deleting, setDeleting] = useState<BotDepartment | null>(null)
+  const [menuError, setMenuError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const reload = () => { void refresh() }
+    window.addEventListener('focus', reload)
+    return () => window.removeEventListener('focus', reload)
+  }, [refresh])
+
+  const rows = botRows({ bots, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, query })
+  const rowByBot = new Map(rows.map((row) => [row.bot.id, row]))
+  const grouped = groupBots(rows.map((row) => row.bot), departments)
+
+  const thumbs = liveThumbs(rows, computers)
+
+  function renderRow(row: BotRow) {
+    const time = timeText(row.lastAt)
+    const href = chatHref(row.bot.id)
+    const thumb = thumbs.get(row.bot.id)
+    return (
+      <ListItem
+        key={row.bot.id}
+        label={<HStack gap={1} vAlign="center"><Text weight="semibold">{row.bot.name}</Text>{row.bot.crowned === true && <Text aria-label="Crowned">👑</Text>}<ComputerBadge row={botComputerRow(computers, row.bot.id)} /></HStack>}
+        description={thumb === undefined ? row.subtitle : (
+          <VStack gap={1}>
+            <span>{row.subtitle}</span>
+            <LiveScreenThumb
+              environmentId={thumb}
+              label={`Watch ${row.bot.name}’s screen`}
+              isLive
+              onOpen={() => { botPanel.open('watch'); router.push(href) }}
+            />
+          </VStack>
+        )}
+        startContent={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="md" label={row.bot.name} /></WithStatusMark>}
+        endContent={
+          <HStack gap={1} vAlign="center">
+            {time !== undefined && <Text type="supporting" color="secondary">{time}</Text>}
+            <BotMenu bot={row.bot} departments={departments} onError={setMenuError} />
+          </HStack>
+        }
+        href={href}
+        isSelected={pathname === href}
+        // Item's link row renders an anchor that swallows a plain onClick; capture still reaches it.
+        onClickCapture={(e) => {
+          e.preventDefault()
+          // The live screen opens Watch itself.
+          if (!(e.target instanceof Element && e.target.closest('[data-screen-thumb]'))) router.push(href)
+        }}
+      />
+    )
+  }
+
+  if (isCollapsed) {
+    return (
+      <VStack gap={1}>
+        {error !== null && <Banner status="error" title={error} />}
+        {[...rows].sort((a, b) => Number(b.bot.crowned === true) - Number(a.bot.crowned === true)).map((row) => {
+          const href = chatHref(row.bot.id)
+          const selected = pathname === href
+          return (
+            <SideNavItem
+              key={row.bot.id}
+              label={row.bot.name}
+              size="sm"
+              href={href}
+              icon={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} /></WithStatusMark>}
+              isSelected={selected}
+              onClick={(e) => { e.preventDefault(); router.push(href) }}
+            />
+          )
+        })}
+      </VStack>
+    )
+  }
+
+  return (
+    <VStack gap={2}>
+      <HStack gap={1} width="100%" vAlign="center">
+        <TextInput
+          label="Search bots"
+          isLabelHidden
+          placeholder="Search"
+          startIcon={MagnifyingGlassIcon}
+          size="sm"
+          hasClear
+          width="100%"
+          value={query}
+          onChange={setQuery}
+        />
+        <MoreMenu
+          label="New"
+          size="sm"
+          icon={<PlusIcon />}
+          items={[
+            { label: 'New bot', onClick: () => void addBot() },
+            { label: 'New department', onClick: () => setRenaming(null) },
+            { label: 'Make a bot from an agent', href: '/agents' },
+            { label: 'All bots', href: '/bots' },
+          ]}
+        />
+      </HStack>
+      {(addError ?? menuError ?? error) !== null && <Banner status="error" title={addError ?? menuError ?? error ?? ''} />}
+      {!loaded && <Spinner size="sm" label="Loading your bots…" />}
+      <SideNavItem
+        label="Inbox"
+        size="sm"
+        icon={InboxIcon}
+        onClick={() => botPanel.toggle('inbox')}
+        {...(needs.length + problems.length === 0 ? {} : { endContent: <Badge label={needs.length + problems.length} variant="warning" /> })}
+      />
+      {grouped.crown !== null && rowByBot.get(grouped.crown.id) !== undefined && (
+        <List density="balanced" xstyle={styles.roster as unknown as StyleXStyles}>
+          {renderRow(rowByBot.get(grouped.crown.id)!)}
+        </List>
+      )}
+      {grouped.sections.map((section) => (
+        <RosterSection
+          key={section.id}
+          section={section}
+          renderRow={renderRow}
+          rowFor={(bot) => rowByBot.get(bot.id)}
+          onRename={() => setRenaming(section.department)}
+          onDelete={() => setDeleting(section.department)}
+        />
+      ))}
+      <DepartmentNameDialog isOpen={renaming !== undefined} department={renaming ?? null} onClose={() => setRenaming(undefined)} onDone={() => void refresh()} />
+      <DeleteDepartmentDialog department={deleting} botCount={deleting === null ? 0 : bots.filter((bot) => bot.department_id === deleting.id).length} onClose={() => setDeleting(null)} onDone={() => void refresh()} />
+    </VStack>
+  )
+}

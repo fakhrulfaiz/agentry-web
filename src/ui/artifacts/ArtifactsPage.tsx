@@ -36,6 +36,9 @@ import {
   type ComponentType,
   type SVGProps,
 } from "react";
+import { usePageScope, useChatHref } from "@/ui/shared/page-scope";
+import { SourcePicker } from "@/ui/shared/SourcePicker";
+import { useInBotMode } from "@/ui/shell/section-href";
 import { api, ApiError, isSignedOut } from "@/api/client";
 import type { Artifact } from "@/api/types";
 import { deliverableEntries, toArtifact } from "@/artifacts/artifact";
@@ -48,6 +51,7 @@ import {
 import { seedHref, type ArtifactSeedId } from "@/artifacts/seed";
 import { goToLogin } from "@/chat/use-conversation";
 import { useCachedState } from "@/ui/page-cache";
+import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 /** Width of the page column, as on claude.ai. */
 const COLUMN_WIDTH = 880;
@@ -214,7 +218,11 @@ function ArtifactCard({
 
 export function ArtifactsPage() {
   const router = useRouter();
-  const [items, setItems] = useCachedState<Artifact[]>("artifacts");
+  const scope = usePageScope();
+  const inBots = useInBotMode();
+  const chatHref = useChatHref();
+  const [from, setFrom] = useState("");
+  const [items, setItems] = useCachedState<Artifact[]>(inBots ? "artifacts.bots" : "artifacts");
   const [hasMore, setHasMore] = useState(false);
   const [cursor, setCursor] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
@@ -223,10 +231,13 @@ export function ArtifactsPage() {
 
   const load = useCallback(async (after?: string) => {
     try {
-      const page = await api.listSessions({
-        limit: SESSIONS_PAGE,
-        ...(after ? { after } : {}),
-      });
+      // In Bot mode the scope already holds the bots' recent chats (a bot chat is not in the plain list).
+      const page = scope
+        ? { data: scope.sessions(from), has_more: false }
+        : await api.listSessions({
+            limit: SESSIONS_PAGE,
+            ...(after ? { after } : {}),
+          });
       // The backend keeps artifacts per session, so the page walks the recent
       // sessions; one without a workspace (404) simply contributes nothing.
       // At most DELIVERABLE_CONCURRENCY requests at once, cancelled when the page
@@ -269,7 +280,7 @@ export function ArtifactsPage() {
         err instanceof ApiError ? err.message : "Could not load artifacts.",
       );
     }
-  }, []);
+  }, [scope, from]);
 
   useEffect(() => {
     abortRef.current = new AbortController();
@@ -304,7 +315,9 @@ export function ArtifactsPage() {
               artifact={artifact}
               onOpen={() =>
                 router.push(
-                  `/c/${encodeURIComponent(artifact.session_id)}?file=${encodeURIComponent(artifact.path)}`,
+                  scope
+                    ? chatHref(artifact.session_id)
+                    : `/c/${encodeURIComponent(artifact.session_id)}?file=${encodeURIComponent(artifact.path)}`,
                 )
               }
             />
@@ -314,8 +327,7 @@ export function ArtifactsPage() {
     ) : items ? (
       <EmptyState
         icon={<Icon icon={RectangleStackIcon} size="lg" color="secondary" />}
-        title="No artifacts yet."
-        description="Files the agent creates in your chats appear here."
+        title={inBots ? "No files yet." : "No artifacts yet."}
       />
     ) : null;
 
@@ -326,13 +338,13 @@ export function ArtifactsPage() {
         width: "100%",
         maxWidth: COLUMN_WIDTH,
         margin: "0 auto",
-        padding: "24px 16px",
+        padding: PAGE_PADDING,
       }}
     >
       <VStack gap={4}>
-        <Heading level={1} type="display-2">
-          Artifacts
-        </Heading>
+        <PageTitle>
+          {inBots ? "Files" : "Artifacts"}
+        </PageTitle>
         <HStack
           gap={1}
           vAlign="center"
@@ -345,9 +357,10 @@ export function ArtifactsPage() {
             isPressed
             onPressedChange={() => {}}
           />
+          <SourcePicker value={from} onChange={setFrom} allLabel="all bots" />
         </HStack>
-        <VStack gap={3}>
-          <Heading level={2} type="display-3">
+        {!inBots && <VStack gap={3}>
+          <Heading level={2}>
             Make something new
           </Heading>
           <div {...stylex.props(styles.tiles)}>
@@ -359,7 +372,7 @@ export function ArtifactsPage() {
               />
             ))}
           </div>
-        </VStack>
+        </VStack>}
         {error !== null && (
           <Banner
             status="error"

@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'tool_groups', 'presets', 'model-providers'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -18,15 +18,42 @@ const FILE = { id: 'file' } as const
 const TEMPLATE = { id: 'template' } as const
 const ENVIRONMENT = { id: 'environment' } as const
 const SKILL = { id: 'skill' } as const
+const SNAPSHOT = { id: 'snapshot' } as const
+const APP_TOOL = { id: 'app_tool' } as const
 const PROJECT = { id: 'project' } as const
+const SIGN_IN = { id: 'sign_in' } as const
+const NOTE = { id: 'note' } as const
+const SOURCE = { id: 'source' } as const
+const CHANNEL = { id: 'channel' } as const
+const DEPARTMENT = { id: 'department' } as const
+const CHANNEL_PROVIDER = { id: 'channel_provider' } as const
 const TERMINAL = { id: 'terminal' } as const
+const VAULT_SECRET = { id: 'vault_secret' } as const
+const VAULT_REQUEST = { id: 'vault_request' } as const
+const MACHINE = { id: 'machine' } as const
 const TURN = { id: 'turn' } as const
 const JOB = { id: 'job' } as const
+const BOT = { id: 'bot' } as const
+const ROOM = { id: 'room' } as const
+const REPLAY = { id: 'replay' } as const
+const PRESET = { id: 'preset' } as const
+const KANBAN_CARD = { id: 'kanban_card' } as const
 /** A file's position in a turn's changes. */
 const INDEX = { id: 'index' } as const
 const INDEX_SEGMENT = /^[0-9]{1,5}$/
 /** Installed skill ids Agentry issues. */
 const SKILL_ID = /^skill_[a-f0-9]{32}$/
+/** Agent library source ids. */
+const SOURCE_ID = /^lsrc_[a-f0-9]{32}$/
+const DEPARTMENT_ID = /^dept_[a-f0-9]{32}$/
+const CHANNEL_ID = /^chb_[a-f0-9]{32}$/
+const CHANNEL_PROVIDER_ID = /^[a-z][a-z0-9-]{0,39}$/
+/** Sandbox snapshot ids. */
+const SNAPSHOT_ID = /^snap_[a-f0-9]{32}$/
+/** Learned note ids. */
+const NOTE_ID = /^note_[a-f0-9]{32}$/
+/** Kanban card ids. */
+const KANBAN_CARD_ID = /^kb_[a-f0-9]{32}$/
 
 /**
  * F1's allow-list, relative to the upstream `/v1` prefix (spec §5), plus the
@@ -34,6 +61,14 @@ const SKILL_ID = /^skill_[a-f0-9]{32}$/
  */
 const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'tools'] },
+  // Agent import: a draft from a GitHub/gist link or pasted text; nothing is saved.
+  { methods: ['POST'], segments: ['agents', 'import'] },
+  // Agent Library sources (label + GitHub folder or gist) and their agent files; adding one goes through import.
+  { methods: ['GET', 'POST'], segments: ['agents', 'library', 'sources'] },
+  // The built-in Library (served by the API).
+  { methods: ['GET'], segments: ['agents', 'library', 'builtin'] },
+  { methods: ['DELETE'], segments: ['agents', 'library', 'sources', SOURCE] },
+  { methods: ['GET'], segments: ['agents', 'library', 'sources', SOURCE, 'agents'] },
   { methods: ['GET'], segments: ['agents', 'skills'] },
   { methods: ['GET'], segments: ['agents', 'commands'] },
   // Artifacts listing; the bytes live under session workspace paths and their
@@ -61,13 +96,109 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'reset'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'environments', ENVIRONMENT, 'files'] },
   { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'folders'] },
+  // Ports an app in the sandbox listens on. The preview itself (`ports/{port}/...`) is served by `/preview/<token>/`, never through this proxy.
+  { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'ports'] },
+  // A desktop sandbox's screen as one PNG, or live as MJPEG (Watch); the only dotted segments the proxy lets through.
+  { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'ports', '6081', 'screen.png'] },
+  { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'ports', '6081', 'stream.mjpg'] },
+  // Who controls that screen: read it, take it, renew it, release it.
+  { methods: ['GET', 'POST'], segments: ['agents', 'environments', ENVIRONMENT, 'ports', '6081', 'control'] },
+  // A person taking control of that desktop: one click, scroll, text or key per request.
+  { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'ports', '6081', 'input'] },
+  // Snapshots of a sandbox: save, list, restore; a snapshot has its own id (`snap_…`) and outlives its environment.
+  { methods: ['GET', 'POST'], segments: ['agents', 'environments', ENVIRONMENT, 'snapshots'] },
+  { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'restore'] },
+  // What a sites-mode sandbox reached (read only), and this sandbox's own network mode and site list.
+  { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'network-log'] },
+  { methods: ['PUT'], segments: ['agents', 'environments', ENVIRONMENT, 'network'] },
+  { methods: ['GET'], segments: ['agents', 'environments', 'snapshots'] },
+  { methods: ['DELETE'], segments: ['agents', 'environments', 'snapshots', SNAPSHOT] },
+  // A files-only snapshot's tar.gz: the download and the upload have their own routes (streamed, not buffered), which check these entries.
+  { methods: ['GET'], segments: ['agents', 'environments', 'snapshots', SNAPSHOT, 'content'] },
+  { methods: ['POST'], segments: ['agents', 'environments', 'snapshots', 'import'] },
   // Interactive shell in a sandbox: open, type, resize, close. The output stream has its own route (SSE).
   { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'terminals'] },
   { methods: ['DELETE'], segments: ['agents', 'environments', ENVIRONMENT, 'terminals', TERMINAL] },
   { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'terminals', TERMINAL, 'input'] },
   { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'terminals', TERMINAL, 'resize'] },
+  // Tool groups and presets (smaller prompts); `{id}/tools` is the tool list a new chat with that agent would get.
+  { methods: ['GET'], segments: ['agents', 'tool_groups'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'presets'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'presets', PRESET] },
+  { methods: ['GET'], segments: ['agents', AGENT, 'tools'] },
   { methods: ['GET', 'POST'], segments: ['agents'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', AGENT] },
+  // MCP servers on an agent: add, remove by label, and a connection test (`mcp_servers` is a route, never an agent id).
+  { methods: ['POST'], segments: ['agents', AGENT, 'mcp_servers'] },
+  { methods: ['DELETE'], segments: ['agents', AGENT, 'mcp_servers', { id: 'mcp_label' }] },
+  { methods: ['POST'], segments: ['agents', 'mcp_servers', 'test'] },
+  // Self-learning: availability, an agent's notes and learned skills (review, edit, forget).
+  { methods: ['GET'], segments: ['agents', 'learning'] },
+  { methods: ['GET'], segments: ['agents', 'learning', 'usage'] },
+  // External chat platforms: credential writes proxy to the API, which encrypts them; reads return status only.
+  // Vault: list without values; save (the only request carrying a value) and delete by name.
+  { methods: ['GET'], segments: ['agents', 'vault', 'secrets'] },
+  { methods: ['PUT', 'DELETE'], segments: ['agents', 'vault', 'secrets', VAULT_SECRET] },
+  // A secret_request login card sends its username and password here (never through the approval answer).
+  { methods: ['POST'], segments: ['agents', 'vault', 'requests', VAULT_REQUEST] },
+  // Vault sources: the Bitwarden connection (the PUT carries its credentials to the API, which seals them), refresh, item names.
+  { methods: ['GET'], segments: ['agents', 'vault', 'sources'] },
+  { methods: ['PUT', 'DELETE'], segments: ['agents', 'vault', 'sources', 'bitwarden'] },
+  { methods: ['POST'], segments: ['agents', 'vault', 'sources', 'bitwarden', 'refresh'] },
+  { methods: ['GET'], segments: ['agents', 'vault', 'sources', 'bitwarden', 'items'] },
+  // Who is signed in, and the admin-only machine routes (the API answers 403 to anyone else).
+  { methods: ['GET'], segments: ['agents', 'me'] },
+  { methods: ['GET'], segments: ['agents', 'desktop-options'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'admin', 'machines'] },
+  { methods: ['POST'], segments: ['agents', 'admin', 'machines', 'test'] },
+  { methods: ['PUT', 'DELETE'], segments: ['agents', 'admin', 'machines', MACHINE] },
+  { methods: ['GET', 'PUT', 'DELETE'], segments: ['agents', 'admin', 'sandbox-limits'] },
+  { methods: ['GET', 'PUT'], segments: ['agents', 'admin', 'desktop-settings'] },
+  { methods: ['GET'], segments: ['agents', 'admin', 'sandbox-overview'] },
+  { methods: ['GET'], segments: ['agents', 'channels', 'catalog'] },
+  { methods: ['GET'], segments: ['agents', 'channels', 'config'] },
+  { methods: ['GET'], segments: ['agents', 'channels'] },
+  { methods: ['POST'], segments: ['agents', 'channels', 'pair-codes'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'channels', 'adapters', CHANNEL_PROVIDER] },
+  { methods: ['DELETE'], segments: ['agents', 'channels', CHANNEL] },
+  { methods: ['GET'], segments: ['agents', AGENT, 'learning', 'activity'] },
+  { methods: ['GET', 'DELETE'], segments: ['agents', AGENT, 'learning'] },
+  { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'notes'] },
+  { methods: ['PATCH', 'DELETE'], segments: ['agents', AGENT, 'learning', 'notes', NOTE] },
+  { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'approve'] },
+  { methods: ['PATCH', 'DELETE'], segments: ['agents', AGENT, 'learning', 'skills', SKILL] },
+  { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'patch', 'approve'] },
+  { methods: ['DELETE'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'patch'] },
+  { methods: ['GET'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'versions'] },
+  { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'rollback'] },
+  { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'restore'] },
+  { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'learn'] },
+  { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'move-to-library'] },
+  // Notifier: what to message the owner about, where, and a test message.
+  { methods: ['GET', 'PUT'], segments: ['agents', 'notifications'] },
+  { methods: ['POST'], segments: ['agents', 'notifications', 'test'] },
+  // Sites agents and bots published.
+  { methods: ['GET'], segments: ['agents', 'published'] },
+  { methods: ['DELETE'], segments: ['agents', 'published', { id: 'published' }] },
+  // Usage (ledger report, prices, limits) and Problems (list, dismiss, retry).
+  { methods: ['GET'], segments: ['agents', 'usage'] },
+  { methods: ['GET', 'PUT'], segments: ['agents', 'usage', 'prices'] },
+  { methods: ['GET', 'PUT'], segments: ['agents', 'usage', 'limits'] },
+  { methods: ['GET'], segments: ['agents', 'problems'] },
+  { methods: ['POST'], segments: ['agents', 'problems', { id: 'problem' }, 'dismiss'] },
+  { methods: ['POST'], segments: ['agents', 'problems', { id: 'problem' }, 'retry'] },
+  // Saved app tools: list and delete (made by the Agentry assistant).
+  { methods: ['GET'], segments: ['agents', 'app-tools'] },
+  { methods: ['DELETE'], segments: ['agents', 'app-tools', APP_TOOL] },
+  // Model providers (Settings → Models); keys go up and are never returned.
+  { methods: ['GET'], segments: ['agents', 'model-providers'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER] },
+  { methods: ['POST'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER, 'discover'] },
+  // Claude Code: sign-in status, sign out, and the two-step sign-in (the token stays in the API).
+  { methods: ['GET', 'DELETE'], segments: ['agents', 'connectors', 'claude-code'] },
+  { methods: ['POST'], segments: ['agents', 'connectors', 'claude-code', 'sign-in'] },
+  { methods: ['POST'], segments: ['agents', 'connectors', 'claude-code', 'sign-in', 'complete'] },
+  { methods: ['DELETE'], segments: ['agents', 'connectors', 'claude-code', 'sign-in', SIGN_IN] },
   { methods: ['GET', 'POST'], segments: ['agents', 'projects'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'projects', PROJECT] },
   { methods: ['POST'], segments: ['agents', 'projects', PROJECT, 'archive'] },
@@ -75,6 +206,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST'], segments: ['agents', 'sessions'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'sessions', SESSION] },
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'events'] },
+  { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'approval_mode'] },
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'commands', { id: 'command' }] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'items'] },
   // The live browser view (`sessions/{id}/browser/live`, SSE) has its own route, like the event stream.
@@ -90,6 +222,12 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'jobs'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'jobs', JOB] },
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'jobs', JOB, 'kill'] },
+  // Kanban board: cards, moves, comments and one dispatcher pass (`kanban` is a route, never an agent id).
+  { methods: ['GET', 'POST'], segments: ['agents', 'kanban', 'cards'] },
+  { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'kanban', 'cards', KANBAN_CARD] },
+  { methods: ['POST'], segments: ['agents', 'kanban', 'cards', KANBAN_CARD, 'move'] },
+  { methods: ['POST'], segments: ['agents', 'kanban', 'cards', KANBAN_CARD, 'comments'] },
+  { methods: ['POST'], segments: ['agents', 'kanban', 'dispatch'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'schedules'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'schedules', SCHEDULE] },
   { methods: ['POST'], segments: ['agents', 'schedules', SCHEDULE, 'pause'] },
@@ -103,17 +241,45 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'skills', SKILL] },
   { methods: ['POST'], segments: ['agents', 'skills', SKILL, 'activate'] },
   { methods: ['POST'], segments: ['agents', 'skills', SKILL, 'update'] },
+  // Bots (separate agent rows) and rooms. Paths are relative to `/v1`, as every rule above.
+  // `update` is a POST on the gateway, not a PUT on the bot resource.
+  { methods: ['GET'], segments: ['agents', 'bots', 'computers'] },
+  // Replays of a bot's turns on its computer; the video has its own route (Range), the allow-list covers the rest.
+  { methods: ['GET'], segments: ['agents', 'bots', BOT, 'replays'] },
+  { methods: ['GET', 'DELETE'], segments: ['agents', 'bots', BOT, 'replays', REPLAY] },
+  { methods: ['GET'], segments: ['agents', 'bots', BOT, 'replays', REPLAY, 'steps'] },
+  { methods: ['GET'], segments: ['agents', 'bots', BOT, 'replays', REPLAY, 'video'] },
+  { methods: ['GET', 'POST'], segments: ['bots'] },
+  { methods: ['GET', 'DELETE'], segments: ['bots', BOT] },
+  { methods: ['POST'], segments: ['bots', BOT, 'update'] },
+  { methods: ['GET', 'POST'], segments: ['bot-departments'] },
+  { methods: ['POST', 'DELETE'], segments: ['bot-departments', DEPARTMENT] },
+  { methods: ['GET', 'POST'], segments: ['rooms'] },
+  { methods: ['GET', 'POST', 'DELETE'], segments: ['rooms', ROOM] },
+  { methods: ['GET', 'POST'], segments: ['rooms', ROOM, 'messages'] },
+  { methods: ['POST'], segments: ['rooms', ROOM, 'stop'] },
 ]
 
 function matches(rule: Segment, part: string): boolean {
   if (typeof rule === 'string') return rule === part
   if (!ID_SEGMENT.test(part)) return false
   if (rule.id === 'skill') return SKILL_ID.test(part)
+  if (rule.id === 'note') return NOTE_ID.test(part)
+  if (rule.id === 'kanban_card') return KANBAN_CARD_ID.test(part)
+  if (rule.id === 'snapshot') return SNAPSHOT_ID.test(part)
+  if (rule.id === 'source') return SOURCE_ID.test(part)
+  if (rule.id === 'department') return DEPARTMENT_ID.test(part)
+  if (rule.id === 'channel') return CHANNEL_ID.test(part)
+  if (rule.id === 'channel_provider') return CHANNEL_PROVIDER_ID.test(part)
+  // `test` is a route, never a machine id.
+  if (rule.id === 'machine') return part !== 'test'
   if (rule.id === 'index') return INDEX_SEGMENT.test(part)
   // Environment ids are `env_…`, so `providers`, `runtimes` and `templates` never pass as one.
   if (rule.id === 'environment') return part.startsWith('env_')
   return rule.id !== 'agent' || !RESERVED_AGENT_IDS.has(part)
 }
+
+const SCREEN_FILES = new Set(['screen.png', 'stream.mjpg'])
 
 /**
  * The normalized path (one trailing slash dropped) when `method path` is on the
@@ -124,7 +290,9 @@ export function allowedPath(method: string, path: string): string | null {
   if (!path.startsWith('/')) return null
   const normalized = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
   const parts = normalized.slice(1).split('/')
-  if (!parts.every((part) => ID_SEGMENT.test(part))) return null
+  // The two dotted names are only allowed as the last segment of `agents/environments/{id}/ports/6081/<name>`.
+  const screenFile = parts.length === 6 && parts[0] === 'agents' && parts[1] === 'environments' && parts[3] === 'ports' && parts[4] === '6081'
+  if (!parts.every((part, i) => ID_SEGMENT.test(part) || (screenFile && i === 5 && SCREEN_FILES.has(part)))) return null
   const verb = method.toUpperCase()
   const ok = RULES.some(
     (rule) =>

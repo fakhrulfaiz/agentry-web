@@ -104,6 +104,17 @@ describe('conversation reducer', () => {
     expect(s.items).toEqual([{ kind: 'tool', id: 'f1', callId: 'c1', name: 'x', args: { a: 1 }, status: 'failed', output: 'boom' }])
   })
 
+  it('marks a call allowed without asking, even when the event comes before the call shows', () => {
+    let s = applyEvent(initialState(SID), {
+      event: { type: 'agent.session.approval.auto', event_id: 'a1', session_id: SID, approval_id: 'ap1', tool_name: 'x', call_id: 'c1', prompt: 'Run x', decided_by: 'always_allow' },
+    })
+    s = applyEvent(s, {
+      id: '1',
+      event: { type: 'agent.session.turn.item.added', event_id: 'e1', session_id: SID, turn_id: 't', item: { id: 'f1', type: 'function_call', name: 'x', call_id: 'c1', arguments: '{}', status: 'in_progress', turn_id: 't' } },
+    })
+    expect(s.items[0]).toMatchObject({ kind: 'tool', callId: 'c1', autoAllowed: 'always_allow' })
+  })
+
   it('adds an action view on requires_action and removes it once answered', () => {
     const frames = APPROVAL.frames
     const ask = frames.findIndex((f) => f.event.type === 'agent.session.requires_action')
@@ -387,6 +398,14 @@ describe('live subagent events', () => {
     expect(s.log).toEqual([])
     // Ephemeral: no id moves.
     expect(s.lastEventId).toBeNull()
+  })
+
+  it('names a delegated saved agent by its agent argument, without the qualifier, and shows its task', () => {
+    const call = { id: 'f9', type: 'function_call', name: 'delegate_to_agent', call_id: 'c9', arguments: '{"agent":"Echo helper (Yours)","task":"Echo PONG"}', status: 'completed', turn_id: 't' } as StoredSessionItem
+    const out = { id: 'o9', type: 'function_call_output', call_id: 'c9', output: '{"started":true,"subagent_id":"child_1"}', status: 'completed', turn_id: 't' } as StoredSessionItem
+    let s = applyItems(initialState(SID), [call, out])
+    s = applyEvent(s, { event: { type: 'agent.session.subagent.created', event_id: 'x1', session_id: SID, subagent } })
+    expect(s.items.find((v) => v.kind === 'subagent')).toMatchObject({ name: 'Echo helper', prompt: 'Echo PONG' })
   })
 
   it('drops an item for a child it does not know yet (the next /subagents read has it)', () => {

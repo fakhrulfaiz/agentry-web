@@ -71,7 +71,7 @@ describe('ScheduledPage', () => {
     apiMock.listSchedules.mockResolvedValue(page([]))
     render(<ScheduledPage />)
 
-    expect(await screen.findByText('No scheduled tasks yet.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No scheduled tasks yet.' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Scheduled tasks' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Set up manually' })).toBeInTheDocument()
     for (const title of ['Daily briefing', 'Weekly review', 'Monitor a topic', 'Content ideas']) {
@@ -135,7 +135,7 @@ describe('ScheduledPage', () => {
   it('reloads when a chat creates a task', async () => {
     apiMock.listSchedules.mockResolvedValue(page([]))
     render(<ScheduledPage />)
-    await screen.findByText('No scheduled tasks yet.')
+    await screen.findByRole('heading', { name: 'No scheduled tasks yet.' })
 
     apiMock.listSchedules.mockResolvedValue(page([task()]))
     window.dispatchEvent(new CustomEvent(SESSIONS_CHANGED))
@@ -198,7 +198,7 @@ describe('ScheduledPage', () => {
 
     expect(apiMock.deleteSchedule).toHaveBeenCalledWith('t1')
     await waitFor(() => expect(screen.queryByText('Standup')).not.toBeInTheDocument())
-    expect(await screen.findByText('No scheduled tasks yet.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No scheduled tasks yet.' })).toBeInTheDocument()
   })
 
   it('keeps the task when the delete is cancelled', async () => {

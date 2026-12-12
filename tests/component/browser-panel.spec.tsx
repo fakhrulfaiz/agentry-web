@@ -85,7 +85,7 @@ describe('Browser panel layout', () => {
     render(<PanelConversationContext.Provider value={panel()}><BrowserTab sessionId="s1" /></PanelConversationContext.Provider>)
     source().emit('frame', { data: 'AAA', url: 'https://e.com/', title: 'E', width: 1280, height: 800 })
     await user.click(screen.getByRole('button', { name: 'Take control' }))
-    const explanation = screen.getByText(/The agent waits until you hand the browser back/)
+    const explanation = screen.getByText(/The agent is waiting/)
     expect(follows(screen.getByTestId('browser-viewport'), explanation)).toBe(true)
     expect(within(screen.getByTestId('browser-toolbar')).getByText('You have control')).toBeInTheDocument()
   })

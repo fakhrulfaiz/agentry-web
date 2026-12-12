@@ -22,7 +22,7 @@ type Phase = 'idle' | 'starting' | 'open' | 'ended'
 
 const bytesFromBase64 = (value: string): Uint8Array => Uint8Array.from(atob(value), (c) => c.charCodeAt(0))
 
-export function Terminal({ environmentId, isDisabled = false, variant = 'inline' }: { environmentId: string; isDisabled?: boolean; variant?: 'inline' | 'pane' }) {
+export function Terminal({ environmentId, isDisabled = false, variant = 'inline', initialCommand }: { environmentId: string; isDisabled?: boolean; variant?: 'inline' | 'pane'; initialCommand?: string }) {
   const host = useRef<HTMLDivElement | null>(null)
   const teardown = useRef<(() => void) | null>(null)
   // Each start() is a run; unmounting (or starting again) invalidates earlier runs so a late open is closed, not leaked.
@@ -87,16 +87,6 @@ export function Terminal({ environmentId, isDisabled = false, variant = 'inline'
       term.write('\r\n\x1b[2m[session ended]\x1b[0m\r\n')
       setPhase('ended')
     })
-    // EventSource reconnects by itself after a drop, and the API replays the retained output to every new
-    // reader, so a reconnect starts from a clean screen instead of writing the replay on top of it.
-    let opened = false
-    source.addEventListener('open', () => {
-      if (opened) term.reset()
-      opened = true
-    })
-    source.onerror = () => {
-      if (source.readyState === EventSource.CLOSED) setPhase((cur) => (cur === 'open' ? 'ended' : cur))
-    }
     // Keystrokes go in order, batched while a request is in flight.
     let pending = ''
     let sending = false
@@ -115,6 +105,23 @@ export function Terminal({ environmentId, isDisabled = false, variant = 'inline'
         sending = false
       }
     }
+    // EventSource reconnects by itself after a drop, and the API replays the retained output to every new
+    // reader, so a reconnect starts from a clean screen instead of writing the replay on top of it.
+    let opened = false
+    let initialSent = false
+    source.addEventListener('open', () => {
+      if (opened) term.reset()
+      opened = true
+      // A one-shot command (a helper's `claude --resume`) belongs to this shell, not to later reconnects.
+      if (!initialSent && initialCommand !== undefined) {
+        initialSent = true
+        pending += `${initialCommand}\r`
+        void flush()
+      }
+    })
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED) setPhase((cur) => (cur === 'open' ? 'ended' : cur))
+    }
     const typed = term.onData((data) => {
       pending += data
       void flush()
@@ -132,7 +139,7 @@ export function Terminal({ environmentId, isDisabled = false, variant = 'inline'
       term.dispose()
       void api.closeTerminal(environmentId, terminalId).catch(() => undefined)
     }
-  }, [environmentId, stop])
+  }, [environmentId, initialCommand, stop])
 
   useEffect(() => {
     if (variant === 'pane') void start()
@@ -155,7 +162,7 @@ export function Terminal({ environmentId, isDisabled = false, variant = 'inline'
   return (
     <VStack gap={2}>
       <HStack gap={2} vAlign="center">
-        <StackItem size="fill"><Text type="supporting" color="secondary">A shell inside the sandbox, as the agent user.</Text></StackItem>
+        <StackItem size="fill"></StackItem>
         {!showing && <Button label="Open terminal" size="sm" isDisabled={isDisabled} onClick={() => void start()} />}
         {phase === 'ended' && <Button label="New terminal" size="sm" onClick={() => void start()} />}
         {showing && <Button label="Close" size="sm" variant="ghost" onClick={close} />}

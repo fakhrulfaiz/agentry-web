@@ -1,0 +1,499 @@
+'use client'
+
+/**
+ * One room: the stored transcript with author attribution, the active bot's
+ * live turn, and a composer that posts to the room (never to a private chat).
+ * Approvals are answered on the acting bot's own session.
+ */
+import { Banner } from '@astryxdesign/core/Banner'
+import { ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatSystemMessage } from '@astryxdesign/core/Chat'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout'
+import { Text } from '@astryxdesign/core/Text'
+import { VStack } from '@astryxdesign/core/VStack'
+import * as stylex from '@stylexjs/stylex'
+import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
+import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
+import type { Bot, BotReplay, OAIApprovalAction } from '@/api/types'
+import { Button } from '@astryxdesign/core/Button'
+import { PlayCircleIcon } from '@heroicons/react/24/outline'
+import { clockText } from '@/preview/replay'
+import { matchReplays } from './replay-match'
+import { EMPTY_PANEL, PanelConversationContext, type PanelConversation } from '@/chat/panel-data'
+import { actionRecordLine } from '@/chat/action-record'
+import type { MessageView } from '@/chat/reducer'
+import { usePanelData } from '@/chat/use-panel-data'
+import { miniAppFromLine, replacedAppLines } from '@/chat/mini-app'
+import { PreviewPanelProvider } from '@/preview/store'
+import { sandboxEnvironmentId } from '@/ui/chat/environment-chip'
+import { SessionFilesContext } from '@/ui/chat/session-files'
+import { PreviewPanel } from '@/ui/preview/PreviewPanel'
+import { goToLogin, useConversation } from '@/chat/use-conversation'
+import { AppCard, ReplacedApps } from '@/ui/chat/AppCard'
+import { ApprovalCard } from '@/ui/chat/ApprovalCard'
+import { SignInHandoffContext } from '@/ui/chat/sign-in-handoff'
+import { screenControlRequest } from '@/ui/shared/screen-control-request'
+import { botPanel, type OpenReplay } from './panel-store'
+import { Composer } from '@/ui/chat/Composer'
+import { Markdown } from '@/ui/chat/Markdown'
+import { QuestionCard } from '@/ui/chat/QuestionCard'
+import { Thinking } from '@/ui/chat/Thinking'
+import { currentStepLabel } from '@/ui/chat/TurnGroup'
+import { FormDialog } from '@/ui/shared/FormDialog'
+import { BotDock } from './BotDock'
+import { announceBotRosterChanged } from './bot-roster-events'
+import { RoomHeader } from './RoomHeader'
+import { StarterCard } from './StarterCard'
+import { ScreenCard } from './ScreenCard'
+import { BotAvatar, botMascotOf } from './BotAvatar'
+import { mentionTrigger } from './bot-mention'
+import { activeBot, initialRoomState, roomReducer, selectLines, type RoomState } from './room-reducer'
+import { dividerLabel, needsDivider } from './room-time'
+import { approvalPrompt, approvalsIn, roomStatus } from './room-status'
+
+/** Subscribes to only the current responder's session and folds its live items into the transcript. */
+function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive }: {
+  sessionId: string
+  botId: string
+  agentName: string
+  onLive: (sessionId: string, botId: string, views: readonly MessageView[]) => void
+  onPanel: (panel: PanelConversation) => void
+  /** True once the stream reports the turn (or its approval card), so the generic waiting row can go. */
+  onActive: (active: boolean) => void
+}) {
+  const { state, answer } = useConversation(sessionId)
+  const actions = state.items.filter((view): view is Extract<MessageView, { kind: 'action' }> & { action: OAIApprovalAction } =>
+    view.kind === 'action' && view.action.type === 'approval',
+  )
+  // The one stream subscription of this page also feeds the workspace panel.
+  const { panel } = usePanelData(agentName, state, answer)
+  useEffect(() => onPanel(panel), [panel, onPanel])
+  useEffect(() => onLive(sessionId, botId, state.items), [sessionId, botId, state.items, onLive])
+  const active = state.status === 'in_progress' || state.status === 'requires_action'
+  useEffect(() => onActive(active), [active, onActive])
+  return (
+    <SignInHandoffContext.Provider value={openWatchWithControl}>
+      {actions.map((view) => view.action.kind === 'user_question'
+        ? <QuestionCard key={view.id} action={view.action} answer={answer} />
+        : <ApprovalCard key={view.id} action={view.action} answer={answer} ownerName={agentName} />)}
+      {state.status === 'in_progress' && actions.length === 0 && (
+        <Thinking label={currentStepLabel(state.items[state.items.length - 1])} />
+      )}
+    </SignInHandoffContext.Provider>
+  )
+}
+
+type RoomLine = ReturnType<typeof selectLines>[number]
+
+const styles = stylex.create({
+  // LayoutContent is not a flex column, so the page needs its own height for the composer to dock.
+  page: { blockSize: '100%', minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
+  column: { flexGrow: 1, blockSize: '100%', minBlockSize: 0, minInlineSize: 0 },
+  // ChatLayout needs an explicit bounded box to scroll its transcript and dock the composer.
+  chat: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
+})
+
+/** A line is a bubble unless it is a notice or a stored approval card. Queued words are still your words. */
+function isBubble(line: RoomLine): boolean {
+  return line.role !== 'activity' && line.role !== 'approval' && line.role !== 'app'
+}
+
+function authorKey(line: RoomLine): string {
+  return 'bot_id' in line.author ? `bot:${line.author.bot_id}` : 'you'
+}
+
+/** Corner grouping for consecutive bubbles from the same speaker; a divider starts a fresh run. */
+function bubbleGroup(lines: readonly RoomLine[], index: number, dividerBefore: readonly boolean[]): 'first' | 'middle' | 'last' {
+  const line = lines[index]!
+  let previous: RoomLine | undefined
+  for (let i = index - 1; i >= 0; i--) {
+    if (dividerBefore[i] === true) break
+    if (isBubble(lines[i]!)) { previous = lines[i]!; break }
+  }
+  if (previous === undefined || authorKey(previous) !== authorKey(line)) return 'first'
+  let next: RoomLine | undefined
+  for (let i = index + 1; i < lines.length; i++) {
+    if (dividerBefore[i] === true) break
+    if (isBubble(lines[i]!)) { next = lines[i]!; break }
+  }
+  return next !== undefined && authorKey(next) === authorKey(line) ? 'middle' : 'last'
+}
+
+/** A sign-in card's Take control: open the Watch panel and take control as soon as its screen shows. */
+const openWatchWithControl = () => { botPanel.open('watch'); screenControlRequest.ask() }
+
+function TranscriptLine({ line, group, replay, botName }: {
+  line: RoomLine
+  group: 'first' | 'middle' | 'last'
+  /** The recording of the turn this reply ends, if it has one. */
+  replay?: OpenReplay | undefined
+  botName?: string | undefined
+}) {
+  // A chat is just you and one bot: names and avatars on every line are noise.
+  const fromBot = 'bot_id' in line.author
+
+  if (line.role === 'app') {
+    const app = miniAppFromLine(line.text)
+    if (app !== null) {
+      return (
+        <ChatMessage sender="assistant">
+          <ChatMessageBubble variant="ghost" width="100%"><AppCard viewId={line.id} app={app} /></ChatMessageBubble>
+        </ChatMessage>
+      )
+    }
+    return null
+  }
+  if (line.role === 'activity' || line.role === 'approval') {
+    return (
+      <ChatSystemMessage>
+        {line.role !== 'approval' ? line.text
+          : line.action === undefined ? approvalPrompt(line.text) : actionRecordLine(line.text, line.action)}
+      </ChatSystemMessage>
+    )
+  }
+  return (
+    <ChatMessage
+      sender={fromBot ? 'assistant' : 'user'}
+    >
+      <ChatMessageBubble
+        group={group}
+        {...(line.queued === true ? { metadata: 'Queued · waiting for the current turn' } : {})}
+      >
+        <Markdown text={line.text} />
+        {replay !== undefined && (
+          <Button label={`Watch what ${botName ?? 'it'} did (${clockText(replay.replay.duration_seconds)})`} size="sm" variant="ghost" icon={<PlayCircleIcon />} onClick={() => botPanel.openReplay(replay)} />
+        )}
+      </ChatMessageBubble>
+    </ChatMessage>
+  )
+}
+
+export function BotRoom({ roomId }: { roomId: string }) {
+  const router = useRouter()
+  const [state, dispatch] = useReducer(roomReducer, undefined, initialRoomState)
+  const [confirmStop, setConfirmStop] = useState(false)
+  const [limitMessage, setLimitMessage] = useState<string | null>(null)
+  const [starterClosed, setStarterClosed] = useState(false)
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  // A just-sent line is waiting for the bot to visibly start; the stream, a stored
+  // reply, an error or Stop ends it. It survives a reload so the wait never looks stuck.
+  const [awaitingResponse, setAwaitingResponse] = useState(false)
+  const awaitingSince = useRef<string | null>(null)
+  const awaitingStartedAt = useRef<number | null>(null)
+  const loading = useRef(false)
+  const currentSession = useRef<string | null>(null)
+  const [model, setModel] = useState<string | undefined>(undefined)
+  const [environmentId, setEnvironmentId] = useState<string | undefined>(undefined)
+  const [panel, setPanel] = useState<PanelConversation>(EMPTY_PANEL)
+  const [replays, setReplays] = useState<BotReplay[]>([])
+  /** The bot the API named in the last send, until a reload changes it. */
+  const addressed = useRef<string | null>(null)
+  /** A needs-you link names the session that owns the approval, not necessarily the active bot's. */
+  const linkedSession = useSearchParams().get('session')
+
+  const selectSession = useCallback((next: string | null) => {
+    if (currentSession.current !== next) {
+      currentSession.current = next
+      dispatch({ type: 'clear-live' })
+    }
+    setSessionId(next)
+  }, [])
+
+  const settleAwaiting = useCallback(() => {
+    awaitingSince.current = null
+    awaitingStartedAt.current = null
+    setAwaitingResponse(false)
+  }, [])
+
+  const load = useCallback(async () => {
+    if (loading.current) return
+    loading.current = true
+    try {
+      const [room, messages, bots] = await Promise.all([api.getRoom(roomId), api.listRoomMessages(roomId), api.listBots()])
+      dispatch({ type: 'loaded', room, messages: messages.data, bots: bots.data })
+      // A stored bot line newer than the sent one means the turn has run; the
+      // live stream may not be mounted yet (a brand-new chat), so this is the fallback.
+      const since = awaitingSince.current
+      if (since !== null) {
+        const answered = messages.data.some((line) => line.role !== 'user' && line.created_at >= since)
+        if (answered) settleAwaiting()
+        // A failed turn (e.g. insufficient balance) can leave the room idle with no bot reply; stop the wait.
+        else if (room.busy !== true && awaitingStartedAt.current !== null && Date.now() - awaitingStartedAt.current > 8_000) {
+          settleAwaiting()
+          botPanel.open('inbox')
+        }
+      }
+      if (linkedSession !== null) {
+        const linked = messages.data.find((line) => line.session_id === linkedSession && 'bot_id' in line.author)
+        const linkedBotId = linked !== undefined && 'bot_id' in linked.author ? linked.author.bot_id : undefined
+        addressed.current = linkedBotId ?? null
+        selectSession(linkedSession)
+        try {
+          const session = await api.getSession(linkedSession)
+          setModel(session.agent?.model)
+          setEnvironmentId(sandboxEnvironmentId(session.environment))
+        } catch {
+          // The transcript and the live stream still work without these details.
+        }
+        return
+      }
+      const botId = addressed.current ?? room.member_bot_ids[0] ?? null
+      if (botId !== null) {
+        try {
+          const sessions = await api.listSessions({ metadata: { room_id: roomId, bot_id: botId }, limit: 20 })
+          // The chat session made for where the bot works now; routine runs have sessions of their own.
+          const wanted = bots.data.find((bot) => bot.id === botId)?.environment_id ?? ''
+          const current = sessions.data.find((session) =>
+            session.metadata?.schedule !== 'true' && (session.metadata?.bot_environment_id ?? '') === wanted)
+          // A question or approval still waiting lives in its own session (the bot may have moved computers since):
+          // open that one so its card is in the chat, where you answer it.
+          const asked = approvalsIn(messages.data).at(-1)
+          const waiting = asked !== undefined && asked.sessionId !== current?.id
+            ? await api.getSession(asked.sessionId).then((one) => (one.required_actions.some((a) => a.type === 'approval' && a.id === asked.actionId) ? one : undefined), () => undefined)
+            : undefined
+          const shown = waiting ?? current
+          selectSession(shown?.id ?? null)
+          setModel(shown?.agent?.model)
+          setEnvironmentId(sandboxEnvironmentId(shown?.environment))
+        } catch {
+          // The transcript still works without a live stream.
+          selectSession(null)
+        }
+      } else selectSession(null)
+    } catch (err) {
+      if (isSignedOut(err)) return goToLogin()
+      dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not load this chat.' })
+    } finally {
+      loading.current = false
+    }
+  }, [roomId, linkedSession, selectSession, settleAwaiting])
+  useEffect(() => {
+    void load()
+  }, [load])
+  // The API has no room event stream yet; refresh while a turn owns the room.
+  useEffect(() => {
+    if (state.room?.busy !== true) return
+    const timer = window.setInterval(() => void load(), 2_000)
+    return () => window.clearInterval(timer)
+  }, [state.room?.busy, load])
+  // A just-sent line can land before the room reports busy; check quickly until the turn starts.
+  useEffect(() => {
+    if (state.room?.busy === true || !awaitingResponse) return
+    const timer = window.setInterval(() => void load(), 1_000)
+    return () => window.clearInterval(timer)
+  }, [state.room?.busy, awaitingResponse, load])
+  // A scheduled result is posted by an idle session, so it does not set `busy`; check more slowly for it.
+  useEffect(() => {
+    if (state.room?.busy !== false || awaitingResponse) return
+    const timer = window.setInterval(() => void load(), 10_000)
+    return () => window.clearInterval(timer)
+  }, [state.room?.busy, awaitingResponse, load])
+
+  const onLive = useCallback((sessionId: string, botId: string, views: readonly MessageView[]) => {
+    dispatch({ type: 'live', sessionId, botId, views })
+  }, [])
+
+  // The stream (not the poll) saw the turn start; its own thinking row takes over.
+  const onTurnActive = useCallback((active: boolean) => {
+    if (active) settleAwaiting()
+  }, [settleAwaiting])
+
+  const send = async (text: string) => {
+    setLimitMessage(null)
+    try {
+      const result = await api.sendRoomMessage(roomId, text)
+      announceBotRosterChanged()
+      dispatch({ type: 'message', message: result.message, queued: result.queued })
+      if (result.ambiguous) {
+        settleAwaiting()
+        dispatch({ type: 'error', message: 'More than one bot matched that name. Use a full @handle.' })
+        return
+      }
+      if (result.responders.length > 0) addressed.current = result.responders[0] ?? null
+      // A line that will run its own turn gets a waiting row at once; a queued line
+      // keeps the existing one until the current turn answers.
+      if (!result.queued) {
+        awaitingSince.current = result.message.created_at
+        awaitingStartedAt.current = Date.now()
+        setAwaitingResponse(true)
+      }
+      await load()
+    } catch (err) {
+      if (isSignedOut(err)) return goToLogin()
+      settleAwaiting()
+      if (isUsageLimit(err)) { setLimitMessage((err as ApiError).message); return }
+      dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not send that line.' })
+    }
+  }
+
+  const stop = async () => {
+    setConfirmStop(false)
+    settleAwaiting()
+    try {
+      await api.stopRoom(roomId)
+      await load()
+    } catch (err) {
+      if (isSignedOut(err)) return goToLogin()
+      dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not stop this turn.' })
+    }
+  }
+
+  const responder = activeBot(state)
+  const streamBot = state.bots.find((bot) => bot.id === addressed.current) ?? responder
+  // While its card is up, the stored question would only repeat it.
+  const lines = selectLines(state).filter((line) => {
+    if (line.role !== 'approval') return true
+    const [asked] = approvalsIn([line])
+    return asked === undefined || !state.approvals.includes(asked.actionId)
+  })
+  // The API's live lines have no timestamp; only stored lines anchor a divider.
+  const dividerBefore: boolean[] = []
+  let previousDatedLine: RoomLine | undefined
+  for (const line of lines) {
+    dividerBefore.push(needsDivider(previousDatedLine?.created_at, line.created_at))
+    if (line.created_at) previousDatedLine = line
+  }
+  const replacedLines = replacedAppLines(lines)
+  const replayByLine = useMemo(() => matchReplays(lines, replays), [lines, replays])
+  const dmBot = state.bots.find((bot) => bot.id === state.room?.member_bot_ids[0])
+  // The recordings of this bot's turns; read again when a turn ends so a fresh one shows at once.
+  const dmBotId = dmBot?.id
+  const roomBusy = state.room?.busy === true
+  useEffect(() => {
+    if (dmBotId === undefined || roomBusy) return
+    let live = true
+    api.listBotReplays(dmBotId).then((list) => { if (live) setReplays(list.data) }, () => { if (live) setReplays([]) })
+    return () => { live = false }
+  }, [dmBotId, roomBusy])
+  const mention = useMemo(() => (dmBot === undefined ? null : mentionTrigger(state.bots, dmBot)), [state.bots, dmBot])
+  const greeting = lines.length === 0 ? dmBot?.greeting ?? undefined : undefined
+  // Only a bot made from nothing needs to be told its job, and only until the user has said something.
+  const isNewBot = dmBot !== undefined && dmBot.source_agent_id === null && !lines.some((line) => line.role === 'user')
+  const queuedCount = lines.filter((line) => line.queued === true).length
+  const status = roomStatus({
+    busy: state.room?.busy === true,
+    queued: queuedCount,
+    // Only a live action on the open session still needs the owner.
+    needsYou: approvalsIn(selectLines(state)).some((approval) => state.approvals.includes(approval.actionId)),
+    activePresence: responder?.presence ?? 'available',
+  })
+
+  return (
+    <PreviewPanelProvider sessionId={sessionId}>
+    <PanelConversationContext.Provider value={sessionId === null ? EMPTY_PANEL : panel}>
+    <SessionFilesContext.Provider value={sessionId}>
+    <BotDock bot={dmBot} bots={state.bots} model={model} onSaved={(next) => {
+      announceBotRosterChanged()
+      if (next === null && state.room?.member_bot_ids.length === 1) {
+        router.push('/bots')
+        return
+      }
+      void load()
+    }}>
+    <Layout
+      height="fill"
+      header={
+        <LayoutHeader padding={3} hasDivider>
+          <RoomHeader
+            room={state.room}
+            bots={state.bots}
+            status={status}
+            queuedCount={queuedCount}
+            hasSession={sessionId !== null}
+            onStop={() => setConfirmStop(true)}
+            isEmpty={!lines.some((line) => line.role === 'user')}
+            onError={(message) => dispatch({ type: 'error', message })}
+            onChanged={() => void load()}
+          />
+        </LayoutHeader>
+      }
+      content={
+        <LayoutContent padding={0} isScrollable={false}>
+          <HStack gap={0} xstyle={styles.page}>
+          <VStack gap={2} xstyle={styles.column}>
+            {limitMessage !== null && <UsageLimitBanner message={limitMessage} />}
+            {state.error !== null && <Banner status="error" title={state.error} />}
+            <ChatLayout
+              xstyle={styles.chat}
+              density="spacious"
+              composer={
+                <VStack gap={2}>
+                  <ScreenCard bot={dmBot} isBusy={state.room?.busy === true} />
+                  <Composer
+                    onSend={send}
+                    isRunning={state.room?.busy === true}
+                    density="compact"
+                    placeholder={dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
+                    {...(mention === null ? {} : { extraTriggers: [mention] })}
+                  />
+                </VStack>
+              }
+            >
+              <ReplacedApps.Provider value={replacedLines}>
+              <ChatMessageList align="bottom" gap={2}>
+                {lines.flatMap((line, index) => {
+                  const entries: ReactNode[] = []
+                  if (dividerBefore[index] === true) {
+                    entries.push(
+                      <ChatSystemMessage key={`divider:${line.id}`} variant="divider">
+                        {dividerLabel(line.created_at, new Date())}
+                      </ChatSystemMessage>,
+                    )
+                  }
+                  entries.push(
+                    <TranscriptLine
+                      key={line.id}
+                      line={line}
+                      group={bubbleGroup(lines, index, dividerBefore)}
+                      botName={dmBot?.name}
+                      replay={replayByLine.has(line.id) && dmBot !== undefined ? { botId: dmBot.id, botName: dmBot.name, replay: replayByLine.get(line.id)! } : undefined}
+                    />,
+                  )
+                  return entries
+                })}
+                {greeting !== undefined && (
+                  <ChatMessage sender="assistant">
+                    <ChatMessageBubble><Markdown text={greeting} /></ChatMessageBubble>
+                  </ChatMessage>
+                )}
+                {isNewBot && !starterClosed && (
+                  <StarterCard name={dmBot.name} onPick={(text) => { setStarterClosed(true); void send(text) }} onDismiss={() => setStarterClosed(true)} />
+                )}
+                {sessionId !== null && streamBot !== undefined && (
+                  <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={setPanel} onActive={onTurnActive} />
+                )}
+                {awaitingResponse && (
+                  <Thinking label="Bot is thinking…" />
+                )}
+              </ChatMessageList>
+              </ReplacedApps.Provider>
+            </ChatLayout>
+            <FormDialog
+              isOpen={confirmStop}
+              onClose={() => setConfirmStop(false)}
+              title="Stop this turn?"
+              action={{ label: 'Stop turn', variant: 'destructive', onClick: () => void stop() }}
+            >
+              <Text>The current bot stops working; nothing already queued is lost.</Text>
+            </FormDialog>
+          </VStack>
+          {sessionId !== null && (
+            <PreviewPanel
+              key={sessionId}
+              sessionId={sessionId}
+              idle={state.room?.busy !== true}
+              {...(environmentId === undefined ? {} : { environmentId })}
+            />
+          )}
+          </HStack>
+        </LayoutContent>
+      }
+    />
+    </BotDock>
+    </SessionFilesContext.Provider>
+    </PanelConversationContext.Provider>
+    </PreviewPanelProvider>
+  )
+}

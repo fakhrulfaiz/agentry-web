@@ -9,6 +9,12 @@
   min-height: 4.5rem;
 }
 
+/* Ask Agentry's drawer has no padding (the chat runs edge to edge), so its header brings its own. */
+.ask-agentry-header > div {
+  padding-block: var(--spacing-3);
+  padding-inline: var(--spacing-4);
+}
+
 /* The composer's `/` and `@` suggestion menus size to their longest description; keep them about as wide as the composer. */
 .astryx-popover:has(> .astryx-trigger-menu),
 .astryx-trigger-menu {
@@ -33,10 +39,17 @@
  * elements such as truncated labels a reserved gutter would show as stray space.
  */
 .astryx-layout-content,
-.astryx-app-shell-sidenav,
-.astryx-side-nav > div,
 .astryx-chat-layout {
   scrollbar-gutter: stable;
+}
+
+/*
+ * The sidebar list scrolls without a visible scrollbar (wheel, trackpad, touch, keyboard), so its rows
+ * keep the full width of the page links above it instead of losing ~10px to a scrollbar or its gutter.
+ */
+.astryx-app-shell-sidenav,
+.astryx-side-nav > div {
+  scrollbar-width: none;
 }
 
 /*
@@ -50,4 +63,45 @@
 }
 .astryx-side-nav [role="group"][id$="-children"] .astryx-side-nav-item > a {
   padding-inline-start: 12px;
+}
+
+/* Dialogs keep equal side padding: no reserved scrollbar gutter inside them. */
+dialog .astryx-layout-content {
+  scrollbar-gutter: auto;
+}
+
+/*
+ * Touch screens: every small control gets a 44px-tall invisible hit area (WCAG 2.5.8; Apple and
+ * Material's 44px), so a thumb lands on the control it aims at. The control keeps its drawn size; a
+ * transparent ::after grows past it to 44px (never shrinks it). Side-by-side items (segmented
+ * controls, tabs) grow only vertically, so neighbours never cover each other. `:where()` keeps these
+ * rules weaker than astryx's own, so an astryx position or pseudo-element is never overridden.
+ */
+@media (pointer: coarse) {
+  :where(
+    .astryx-button,
+    .astryx-segmented-control-item,
+    .astryx-tab,
+    button[role="combobox"],
+    button[aria-label^="Open "],
+    a[aria-label^="Download "]
+  ) {
+    position: relative;
+  }
+  :where(
+    .astryx-button,
+    button[role="combobox"],
+    button[aria-label^="Open "],
+    a[aria-label^="Download "]
+  )::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
+  :where(.astryx-segmented-control-item, .astryx-tab)::after {
+    content: "";
+    position: absolute;
+    inset-block: min(0px, calc((100% - 44px) / 2));
+    inset-inline: 0;
+  }
 }

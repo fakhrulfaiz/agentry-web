@@ -9,6 +9,7 @@
  */
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { Icon } from '@astryxdesign/core/Icon'
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
 import { PencilIcon, StarIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { StarIcon as StarSolidIcon } from '@heroicons/react/24/solid'
 import { useRouter } from 'next/navigation'
@@ -30,6 +31,8 @@ export function ChatTitleMenu({ sessionId, metadata }: { sessionId: string; meta
 
   return (
     <>
+      {/* The chat's title is the page's level-one heading for screen readers; on screen it is the menu button. */}
+      <VisuallyHidden as="h1">{sessionTitle(current)}</VisuallyHidden>
       <DropdownMenu
         button={{ label: sessionTitle(current), variant: 'ghost', size: 'sm' }}
         items={[

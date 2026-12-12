@@ -8,11 +8,15 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { Drawer } from '@astryxdesign/core/Drawer'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { StackItem } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { SkillView } from '@/api/types'
@@ -60,6 +64,8 @@ export function SkillDetail({ name, description, onClose }: { name: string | nul
               <Text weight="medium" size="lg">/{name}</Text>
               {view && <HStack><Token label={KIND_LABEL[view.kind]} size="sm" /></HStack>}
             </VStack>
+            <StackItem size="fill" />
+            <IconButton label="Close" variant="ghost" size="sm" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={onClose} />
           </HStack>
           <Text color="secondary">{view?.description ?? description}</Text>
           {unavailable ? (

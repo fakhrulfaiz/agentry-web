@@ -11,11 +11,13 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
 import { StackItem } from "@astryxdesign/core/Layout";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
+import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState } from "react";
 import { checkedLabel, useConnectionStatus, type ConnectionStatus } from "@/connectors/status";
@@ -28,6 +30,7 @@ import {
   topCategories,
   type CatalogEntry,
 } from "@/connectors/catalog";
+import { liftStyles } from "@/ui/shared/lift";
 
 const LOGO_SIZE = 40;
 
@@ -80,7 +83,7 @@ function ConnectorCard({
     .join(" · ");
   return (
     <li>
-      <Card padding={4}>
+      <Card padding={4} xstyle={liftStyles.card}>
         <VStack gap={3}>
           <HStack gap={3} vAlign="center">
             <Logo entry={entry} />
@@ -94,9 +97,10 @@ function ConnectorCard({
             </div>
           </HStack>
           {connected ? (
-            <Text type="supporting" color="secondary">
-              Connected
-            </Text>
+            <HStack gap={1} vAlign="center">
+              <Icon icon={CheckCircleIcon} size="sm" color="success" />
+              <Text type="supporting">Connected</Text>
+            </HStack>
           ) : (
             <Button
               href={connectHref(entry.name)}
@@ -252,7 +256,7 @@ export function ConnectorDirectory({
         <VStack gap={3} as="section" aria-labelledby="connectors-connected">
           <HStack gap={3} vAlign="center">
             <StackItem size="fill">
-              <Heading level={2} type="display-3" id="connectors-connected">
+              <Heading level={2} id="connectors-connected">
                 Connected
               </Heading>
             </StackItem>
@@ -268,7 +272,7 @@ export function ConnectorDirectory({
 
       {!filtering && featuredToConnect.length > 0 && (
         <VStack gap={3} as="section" aria-labelledby="connectors-featured">
-          <Heading level={2} type="display-3" id="connectors-featured">
+          <Heading level={2} id="connectors-featured">
             Featured
           </Heading>
           <Grid
@@ -280,7 +284,7 @@ export function ConnectorDirectory({
       )}
 
       <VStack gap={3} as="section" aria-labelledby="connectors-all">
-        <Heading level={2} type="display-3" id="connectors-all">
+        <Heading level={2} id="connectors-all">
           {filtering ? "Results" : "All connectors"}
         </Heading>
         {results.length === 0 ? (

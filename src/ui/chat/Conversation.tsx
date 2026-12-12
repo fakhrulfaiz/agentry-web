@@ -32,7 +32,8 @@ import * as stylex from '@stylexjs/stylex'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, ApiError, isSignedOut, SETTING_NOT_LIVE } from '@/api/client'
+import { api, ApiError, isSignedOut, isUsageLimit, SETTING_NOT_LIVE } from '@/api/client'
+import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgentSession } from '@/api/types'
 import type { MessageView } from '@/chat/reducer'
 import { AppCommandError, chooseEffort, chooseModel, type AppCommandHandlers } from '@/commands/app-commands'
@@ -41,15 +42,16 @@ import { REFRESH_MS } from '@/commands/list-store'
 import { useSkillCommands, useSkillsLoader } from '@/skills/skills-store'
 import { goToLogin, useConversation, type ActionAnswer, type ClosedReason } from '@/chat/use-conversation'
 import { ErrorBanner, isUnavailable } from '@/ui/errors/ErrorBanner'
+import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
+import { ChatEnvironmentChip } from './ChatEnvironmentChip'
+import { SignInHandoffContext } from './sign-in-handoff'
 import { ChatTitleMenu } from '@/ui/shell/ChatTitleMenu'
 import { RenameDialog, SESSIONS_CHANGED, type SessionRef } from '@/ui/shell/session-actions'
 import { TopBar } from '@/ui/shell/TopBar'
 import { PreviewPanelProvider, usePreviewPanel } from '@/preview/store'
-import { PanelConversationContext, type PanelConversation } from '@/chat/panel-data'
-import { browserState } from '@/chat/browser-tools'
+import { PanelConversationContext } from '@/chat/panel-data'
+import { usePanelData } from '@/chat/use-panel-data'
 import { BrowserAutoOpen } from '@/ui/preview/BrowserView'
-import { deriveTasks } from '@/chat/tasks'
-import { deriveTodos } from '@/chat/todos'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 import { useSessionView, ViewTabs, type ViewOption } from '@/ui/shell/ViewTabs'
 import { buildTrajectory, type TrajectoryRecord } from '@/ui/trajectory/build-trajectory'
@@ -57,14 +59,20 @@ import { TrajectoryView } from '@/ui/trajectory/TrajectoryView'
 import { useChatSettings, withSettings } from './chat-settings'
 import type { UserFile } from '@/chat/attachments'
 import { Composer } from './Composer'
+import { HelpersButton } from './HelpersButton'
+import { LearningNotices } from './LearningNotices'
 import { ConnectionPill } from './ConnectionPill'
-import { Message } from './Message'
+import { Message, renderRows } from './Message'
+import { ReplacedApps } from './AppCard'
+import { replacedApps } from '@/chat/mini-app'
 import { scrollToItem } from './reveal'
+import { StreamScrollButton } from './StreamScrollButton'
 import { DeliveredFiles, useSessionDeliverables } from './SessionArtifacts'
+import { ApprovalLevelChip } from '@/ui/shared/ApprovalLevelChip'
 import { SessionFilesContext } from './session-files'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { SubagentActions, SubagentItems } from './SubagentCard'
-import { splitSubagentActions, waitingOnSubagentsOnly } from '@/chat/subagent-actions'
+import { waitingOnSubagentsOnly } from '@/chat/subagent-actions'
 import { Thinking } from './Thinking'
 import { groupTurns } from './group-turns'
 import { TurnGroup } from './TurnGroup'
@@ -127,7 +135,7 @@ const CLOSED_NOTICE: Record<ClosedReason, { title: string; description: string }
   },
 }
 
-type Failure = { message: string; retry?: () => void; unavailable: boolean }
+type Failure = { message: string; retry?: () => void; unavailable: boolean; limit?: boolean }
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
@@ -162,6 +170,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   const [view, setView] = useSessionView<View>(sessionId, VIEW_VALUES, 'chat')
   const [selected, setSelected] = useState<string | null>(null)
   const [reveal, setReveal] = useState<string | null>(null)
+  const [dismissedLearning, setDismissedLearning] = useState<ReadonlySet<string>>(new Set())
   const [highlight, setHighlight] = useState<string | null>(null)
   // Finished turns whose work block the user toggled away from the default (collapsed, or expanded with "Always show steps").
   const [showSteps, setShowSteps] = useState(false)
@@ -215,10 +224,6 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     [state.turns, state.log, state.subagents, model],
   )
   // Each subagent's items as the hook last read them, for the cards in the chat.
-  const subagentItems = useMemo(
-    () => new Map(state.subagents.flatMap(({ subagent, items }) => (items ? [[subagent.id, items] as const] : []))),
-    [state.subagents],
-  )
   const showInChat = useCallback(
     (record: TrajectoryRecord) => {
       setView('chat')
@@ -267,7 +272,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     } catch (error) {
       if (isSignedOut(error)) return goToLogin()
       if (error instanceof ApiError && error.status === 404) return setMissing(true)
-      setFailure({ message: messageOf(error), retry: () => void loadSession(), unavailable: isUnavailable(error) })
+      setFailure({ message: messageOf(error), retry: () => void loadSession(), unavailable: isUnavailable(error), limit: isUsageLimit(error) })
     }
   }, [sessionId])
   useEffect(() => {
@@ -277,15 +282,18 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   // The model menu offers the same models as a new chat; without them it still names the session's.
   useEffect(() => {
     let live = true
-    api.models().then(
+    const load = () => api.models().then(
       (list) => live && setModels(list),
       (error: unknown) => {
         if (isSignedOut(error)) return goToLogin()
         if (live) setModels([])
       },
     )
+    void load()
+    const unsubscribe = onModelsChanged(() => void load())
     return () => {
       live = false
+      unsubscribe()
     }
   }, [])
   const modelOptions = useMemo(() => {
@@ -300,7 +308,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
       await call()
       setFailure(null)
     } catch (error) {
-      if (!isSignedOut(error)) setFailure({ message: messageOf(error), retry: () => void run(call), unavailable: isUnavailable(error) })
+      if (!isSignedOut(error)) setFailure({ message: messageOf(error), retry: () => void run(call), unavailable: isUnavailable(error), limit: isUsageLimit(error) })
       throw error
     }
   }, [])
@@ -339,7 +347,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
           void refreshCommands(sessionId, Date.now() + REFRESH_MS)
           throw new AppCommandError('That command is no longer available')
         }
-        if (!isSignedOut(error)) setFailure({ message: messageOf(error), retry: () => void onRunCommand(name, input).catch(() => {}), unavailable: isUnavailable(error) })
+        if (!isSignedOut(error)) setFailure({ message: messageOf(error), retry: () => void onRunCommand(name, input).catch(() => {}), unavailable: isUnavailable(error), limit: isUsageLimit(error) })
         throw error
       }
     },
@@ -372,23 +380,13 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     }
   }, [router, settings.model, settings.effort, setModel, setEffort, modelOptions, sessionId, session?.metadata])
   const onStop = useCallback(() => void run(stop).catch(() => {}), [run, stop])
-  const onAnswer = useCallback((id: string, a: ActionAnswer) => answer(id, a), [answer])
-  // A subagent's approvals render in its card, not at the end of the chat.
-  const split = useMemo(() => splitSubagentActions(state.items), [state.items])
+  const { panel: panelData, split, subagentItems, onAnswer } = usePanelData(session?.agent.name ?? undefined, state, answer)
 
-  const panelData = useMemo<PanelConversation>(
-    () => ({
-      tasks: deriveTasks(state.items, state.subagents, split.bySubagent),
-      jobs: state.jobs,
-      subagentViews: state.items.flatMap((v) => (v.kind === 'subagent' ? [v] : [])),
-      todos: deriveTodos(state.items),
-      browser: browserState(state.items),
-      items: subagentItems,
-      actions: split.bySubagent,
-      answer: onAnswer,
-    }),
-    [state.items, state.subagents, state.jobs, split.bySubagent, subagentItems, onAnswer],
-  )
+  const running =
+    state.status === 'in_progress' || (state.status === 'requires_action' && !waitingOnSubagentsOnly(state))
+  // Every hook runs before the early return below (a hook after it crashed the page when a chat was not found).
+  // Delivered files sit after the turn whose `present` call delivered them; any whose turn is not shown go last.
+  const deliverables = useSessionDeliverables(sessionId ?? null, ready, !running)
 
   if (missing) {
     return (
@@ -399,8 +397,6 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     )
   }
 
-  const running =
-    state.status === 'in_progress' || (state.status === 'requires_action' && !waitingOnSubagentsOnly(state))
   const streaming = state.items.some((v) => v.kind === 'assistant' && v.streaming)
   const loading = !loaded || !ready
   // A new chat's session is `idle` until the turn starts, so only a finished turn record ends its wait.
@@ -420,18 +416,24 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     turnEnded,
   })
   const retries = retryTexts(state.items)
+  const replaced = useMemo(() => replacedApps(state.items), [state.items])
   // A running turn folds into one live line too, unless "Always show steps" is on.
-  const entries = groupTurns(split.items, state.turnOf, state.turns, { live: !showSteps })
+  const entries = groupTurns(split.items, state.turnOf, state.turns, { live: !showSteps, waitingSubagents: new Set(split.bySubagent.keys()) })
   const changesAt = changesPlacement(entries, state.turnOf, state.turns)
-  // Delivered files sit after the turn whose `present` call delivered them; any whose turn is not shown go last.
-  const deliverables = useSessionDeliverables(sessionId ?? null, ready, !running)
   const placedTurns = new Set([...changesAt.values()].map((c) => c.turnId))
   const unplacedFiles = [...deliverables.byTurn].filter(([turnId]) => !placedTurns.has(turnId)).flatMap(([, files]) => files)
   // A chat with nothing in it yet has no trajectory to switch to (unknown while its history loads).
   const blank = loaded && state.items.length === 0 && state.turns.length === 0
+  // A sign-in card's Take control: the desktop's own page, on its Screen tab with control, in a new tab so this chat stays put.
+  const desktopId = sandboxEnvironmentProp(session?.environment).environmentId
+  const signInHandoff = useMemo(
+    () => desktopId === undefined ? null : () => { window.open(`/sandboxes/${encodeURIComponent(desktopId)}?screen=control`, '_blank') },
+    [desktopId],
+  )
   const shown: View = blank ? 'chat' : view
 
   return (
+    <SignInHandoffContext.Provider value={signInHandoff}>
     <PreviewPanelProvider sessionId={session?.id ?? null}>
     <PanelConversationContext.Provider value={panelData}>
     <BrowserAutoOpen loaded={loaded && ready} />
@@ -441,6 +443,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
         title={session && !blank ? <ChatTitleMenu sessionId={session.id} metadata={session.metadata} /> : undefined}
         end={
           <HStack gap={2} vAlign="center">
+            {session && !blank && <ChatEnvironmentChip environment={session.environment} />}
             {session && !blank && <PreviewControls />}
             <ConnectionPill connection={connection} />
           </HStack>
@@ -448,6 +451,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
         tabs={blank ? undefined : <ViewTabs views={VIEWS} value={view} onChange={setView} />}
       />
       {closedReason && <Banner status="warning" container="section" {...CLOSED_NOTICE[closedReason]} />}
+      {failure?.limit && <UsageLimitBanner message={failure.message} />}
       {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={() => failure.retry?.()} />}
       <HStack gap={0} xstyle={styles.chat}>
       <VStack xstyle={styles.views}>
@@ -455,8 +459,10 @@ export function Conversation({ sessionId }: { sessionId: string }) {
           <ChatLayout
             xstyle={styles.chat}
             density="spacious"
+            scrollButton={<StreamScrollButton />}
             composer={
               <Composer
+                extraActions={<>{session && !blank && <ApprovalLevelChip sessionId={session.id} mode={session.approval_mode} />}<HelpersButton /></>}
                 onSend={onSend}
                 onStop={onStop}
                 isRunning={running}
@@ -472,10 +478,11 @@ export function Conversation({ sessionId }: { sessionId: string }) {
                   effort: settings.effort,
                   onEffortChange: settings.setEffort,
                 }}
-                status={failure && !failure.unavailable ? { type: 'error', message: failure.message } : undefined}
+                status={failure && !failure.unavailable && !failure.limit ? { type: 'error', message: failure.message } : undefined}
               />
             }
           >
+            <ReplacedApps.Provider value={replaced}>
             <SubagentItems.Provider value={subagentItems}>
               <SubagentActions.Provider value={split.bySubagent}>
               <ChatMessageList isStreaming={streaming}>
@@ -513,17 +520,19 @@ export function Conversation({ sessionId }: { sessionId: string }) {
                         })
                       }
                     >
-                      {entry.views.map(row)}
+                      {renderRows(entry.views, row)}
                     </TurnGroup>
                   )
                   return card ? [group, ...card] : group
                 })}
+                <LearningNotices notices={state.learning} dismissed={dismissedLearning} onDismiss={(id) => setDismissedLearning((cur) => new Set(cur).add(id))} onReview={(agentId) => router.push(`/agents?agent=${encodeURIComponent(agentId)}#learning`)} />
                 {waiting && <Thinking label={waitingLabel(loading, state.status, firstSend, ready, sent)} />}
                 {/* Delivered files whose turn is not in the list (an older backend without turn ids). */}
                 <DeliveredFiles files={unplacedFiles} />
               </ChatMessageList>
               </SubagentActions.Provider>
             </SubagentItems.Provider>
+            </ReplacedApps.Provider>
           </ChatLayout>
         </VStack>
         {!blank && (
@@ -539,5 +548,6 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     </SessionFilesContext.Provider>
     </PanelConversationContext.Provider>
     </PreviewPanelProvider>
+    </SignInHandoffContext.Provider>
   )
 }

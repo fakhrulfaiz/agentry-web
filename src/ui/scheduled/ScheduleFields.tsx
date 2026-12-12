@@ -11,6 +11,7 @@ import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { HStack } from '@astryxdesign/core/HStack'
 import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { Text } from '@astryxdesign/core/Text'
+import { Switch } from '@astryxdesign/core/Switch'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { TimeInput } from '@astryxdesign/core/TimeInput'
@@ -83,6 +84,14 @@ export function ScheduleFields({
             />
           </VStack>
       {afterPrompt}
+          <Card padding={0}>
+            <HStack gap={3} vAlign="center" justify="between" padding={3}>
+              <VStack gap={0.5}>
+                <Text weight="medium">Tell me when it&apos;s done</Text>
+              </VStack>
+              <Switch label="Tell me when it's done" isLabelHidden value={values.notifyOnFinish} onChange={(notifyOnFinish) => onChange({ notifyOnFinish })} />
+            </HStack>
+          </Card>
           <Card padding={0}>
             <VStack gap={0}>
               <HStack gap={3} vAlign="center" justify="between" padding={3}>

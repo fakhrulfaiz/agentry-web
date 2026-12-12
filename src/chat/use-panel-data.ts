@@ -1,0 +1,41 @@
+/** What the workspace panel needs from a chat's stream: tasks, jobs, browser, subagents and approvals. */
+import { useCallback, useMemo, useRef } from 'react'
+import { browserState } from './browser-tools'
+import type { PanelConversation } from './panel-data'
+import { splitSubagentActions } from './subagent-actions'
+import { deriveTasks } from './tasks'
+import { deriveTodos } from './todos'
+import type { useConversation } from './use-conversation'
+
+type Conversation = ReturnType<typeof useConversation>
+
+const NONE: never[] = []
+
+export function usePanelData(agentName: string | undefined, state: Conversation['state'], answer: Conversation['answer']) {
+  const answerRef = useRef(answer)
+  answerRef.current = answer
+  const onAnswer = useCallback<PanelConversation['answer']>((id, a) => answerRef.current(id, a), [])
+  const subagents = state.subagents ?? NONE
+  const jobs = state.jobs ?? NONE
+  // A subagent's approvals render in its card, not at the end of the chat.
+  const split = useMemo(() => splitSubagentActions(state.items), [state.items])
+  const subagentItems = useMemo(
+    () => new Map(subagents.flatMap(({ subagent, items }) => (items ? [[subagent.id, items] as const] : []))),
+    [subagents],
+  )
+  const panel = useMemo<PanelConversation>(
+    () => ({
+      agentName,
+      tasks: deriveTasks(state.items, subagents, split.bySubagent),
+      jobs,
+      subagentViews: state.items.flatMap((v) => (v.kind === 'subagent' ? [v] : [])),
+      todos: deriveTodos(state.items),
+      browser: browserState(state.items),
+      items: subagentItems,
+      actions: split.bySubagent,
+      answer: onAnswer,
+    }),
+    [agentName, state.items, subagents, jobs, split.bySubagent, subagentItems, onAnswer],
+  )
+  return { panel, split, subagentItems, onAnswer }
+}

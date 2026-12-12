@@ -47,12 +47,12 @@ describe('Browser tab', () => {
     render(<Panel browser={EMPTY_BROWSER} />)
     act(() => controls!.showStart())
     await userEvent.click(await screen.findByRole('button', { name: /Browser/ }))
-    expect(await screen.findByText('No browsing yet')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No browsing yet' })).toBeInTheDocument()
   })
 
   it('opens by itself on a new browser call and shows the page, screenshot and history', async () => {
     const { rerender } = render(<Panel browser={EMPTY_BROWSER} />)
-    expect(screen.queryByText('No browsing yet')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No browsing yet' })).not.toBeInTheDocument()
     rerender(<Panel browser={browsing} />)
     const tab = await screen.findByTestId('browser-tab')
     expect(tab).toBeInTheDocument()
@@ -82,7 +82,9 @@ class FakeSource {
   close() { this.readyState = 2 }
   emit(name: string, data: unknown) { act(() => { this.listeners.get(name)?.({ data: JSON.stringify(data) } as MessageEvent<string>) }) }
 }
-const lastSource = () => FakeSource.all.at(-1)!
+// The panel also opens the artifacts watch stream; count only the browser live stream here.
+const liveSources = () => FakeSource.all.filter(source => source.url === '/api/agentry/agents/sessions/s1/browser/live')
+const lastSource = () => liveSources().at(-1)!
 
 function openBrowserTab(browser: BrowserState) {
   render(<Panel browser={browser} />)
@@ -118,27 +120,27 @@ describe('Browser tab live view', () => {
 
   it('shows live frames even before any browser call is in the history', () => {
     openBrowserTab(EMPTY_BROWSER)
-    expect(screen.getByText('No browsing yet')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'No browsing yet' })).toBeInTheDocument()
     lastSource().emit('frame', { data: 'AAA', url: 'about:blank', title: '' })
     expect(screen.getByRole('img', { name: /live view/i })).toBeInTheDocument()
   })
 
   it.each([
     ['not_sandbox', 'Only chats on a sandbox can use a browser', /Start a chat on a sandbox/],
-    ['no_browser', 'This sandbox has no browser', /Start a new chat on an environment made from the Web and browser template\./],
+    ['no_browser', 'This sandbox has no browser', /Start a new chat on a sandbox made from the Web and browser template\./],
     ['browser_off', 'The web browser is off for this agent', /Turn on Web browser in the agent's Tools\./],
   ])('says why the chat cannot browse: %s', (reason, title, description) => {
     openBrowserTab(EMPTY_BROWSER)
     lastSource().emit('idle', { reason })
     expect(screen.getByText(title)).toBeInTheDocument()
     expect(screen.getByText(description)).toBeInTheDocument()
-    expect(screen.queryByText('No browsing yet')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No browsing yet' })).not.toBeInTheDocument()
   })
 
   it('keeps saying "No browsing yet" while the browser has not started', () => {
     openBrowserTab(EMPTY_BROWSER)
     lastSource().emit('idle', { reason: 'not_started' })
-    expect(screen.getByText('No browsing yet')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'No browsing yet' })).toBeInTheDocument()
   })
 
   it('stops the stream while the page is hidden and reopens it when shown', () => {
@@ -151,7 +153,7 @@ describe('Browser tab live view', () => {
     setHidden(true)
     expect(first.readyState).toBe(2)
     setHidden(false)
-    expect(FakeSource.all).toHaveLength(2)
+    expect(liveSources()).toHaveLength(2)
     expect(lastSource().readyState).toBe(1)
   })
 

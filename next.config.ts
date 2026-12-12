@@ -20,7 +20,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://logos.composio.dev",
-  `connect-src 'self'${isDev ? ' ws: wss:' : ''}`,
+  `connect-src 'self' https://raw.githubusercontent.com${isDev ? ' ws: wss:' : ''}`,
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
@@ -31,10 +31,37 @@ const csp = [
  * (the preview dialog's PDF), and run no script even when served as HTML.
  */
 const artifactCsp = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'"
+
+/**
+ * The mini-app frame page (`public/app-frame.html`) runs agent-written HTML inside a sandboxed iframe (an opaque
+ * origin, no `allow-same-origin`). It gets its own CSP instead of the app's: scripts and styles run inline and load
+ * only from three public CDNs and Google Fonts, and nothing can make a network request (`connect-src 'none'`), submit
+ * a form or be framed by another site.
+ */
+const appFrameCsp = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com",
+  "style-src 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com",
+  "font-src https://fonts.gstatic.com data:",
+  'img-src data: blob:',
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'self'",
+].join('; ')
+const APP_FRAME = '/app-frame.html'
+
 const ARTIFACT_CONTENT = '/api/agentry/agents/artifacts/:id/content'
 
 const nextConfig: NextConfig = {
+  // The dev-only "N" badge sat on the sidebar's collapse button; build and runtime errors still show as the overlay.
+  devIndicators: false,
+  // Next 16 blocks dev assets/HMR from hostnames other than the one it was
+  // started with. We open the local app as 127.0.0.1 as well as localhost.
+  allowedDevOrigins: ['localhost', '127.0.0.1'],
   reactStrictMode: true,
+  // `/preview/<token>/` must keep its trailing slash: relative URLs in the previewed app resolve against it.
+  skipTrailingSlashRedirect: true,
   // The e2e run builds into its own directory, so it can run beside a `next dev` on `.next`.
   distDir: process.env.AGENTRY_WEB_DIST_DIR || '.next',
   // The Docker image (Dockerfile) runs Next's self-contained server; `next start` does not need it.
@@ -58,7 +85,16 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/:path((?!api/agentry/agents/artifacts/[^/]+/content$).*)',
+        source: APP_FRAME,
+        headers: [
+          { key: 'Content-Security-Policy', value: appFrameCsp },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        ],
+      },
+      {
+        source: '/:path((?!api/agentry/agents/artifacts/[^/]+/content$|app-frame[.]html$|preview/).*)',
         headers: [
           { key: 'Content-Security-Policy', value: csp },
           { key: 'X-Content-Type-Options', value: 'nosniff' },

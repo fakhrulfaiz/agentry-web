@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mini app</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;background:transparent}</style>
+</head>
+<body>
+<script>
+// Loader for a mini app. This page runs in a sandboxed iframe with no allow-same-origin (an opaque origin) and its
+// own strict CSP (see next.config.ts). It waits for ONE render message from its parent, writes the app's HTML
+// into itself, then reports its height. Nothing here talks to the network.
+(function () {
+  var rendered = false
+  var VALUE = /^[#a-zA-Z0-9(),.%\s'"_-]{1,200}$/
+  var NAMES = ['--app-bg', '--app-fg', '--app-muted', '--app-border', '--app-accent', '--app-font']
+
+  function fromParent(event) { return event.source === window.parent }
+
+  function applyTheme(theme) {
+    if (!theme || typeof theme !== 'object') return
+    var root = document.documentElement
+    NAMES.forEach(function (name) {
+      var value = theme[name]
+      if (typeof value === 'string' && VALUE.test(value)) root.style.setProperty(name, value)
+    })
+    if (theme.scheme === 'dark' || theme.scheme === 'light') root.style.colorScheme = theme.scheme
+  }
+
+  function themeStyle(theme) {
+    var decl = ''
+    NAMES.forEach(function (name) {
+      var value = theme && theme[name]
+      if (typeof value === 'string' && VALUE.test(value)) decl += name + ':' + value + ';'
+    })
+    var scheme = theme && (theme.scheme === 'dark' || theme.scheme === 'light') ? 'color-scheme:' + theme.scheme + ';' : ''
+    return '<style>:root{' + decl + scheme + '}body{margin:0;background:var(--app-bg);color:var(--app-fg);font-family:var(--app-font,system-ui,sans-serif)}</style>'
+  }
+
+  // The theme goes in before the app's own markup (after <head> when it is a whole document, so the doctype stays first).
+  function withTheme(html, theme) {
+    var style = themeStyle(theme)
+    var m = /<head[^>]*>/i.exec(html) || /<html[^>]*>/i.exec(html)
+    if (m) return html.slice(0, m.index + m[0].length) + style + html.slice(m.index + m[0].length)
+    return style + html
+  }
+
+  function reportHeight() {
+    var root = document.documentElement
+    if (!root) return
+    var height = Math.ceil(Math.max(root.scrollHeight, document.body ? document.body.scrollHeight : 0))
+    window.parent.postMessage({ type: 'height', height: height }, '*')
+  }
+
+  window.addEventListener('message', function (event) {
+    if (!fromParent(event) || !event.data || typeof event.data !== 'object') return
+    if (event.data.type !== 'render' || rendered || typeof event.data.html !== 'string') return
+    rendered = true
+    var html = withTheme(event.data.html, event.data.theme)
+    document.open()
+    document.write(html)
+    document.close()
+    // document.open() dropped this listener along with the page: listen again, for theme changes only.
+    window.addEventListener('message', function (e) {
+      if (fromParent(e) && e.data && e.data.type === 'theme') { applyTheme(e.data.theme); reportHeight() }
+    })
+    window.addEventListener('load', reportHeight)
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reportHeight).observe(document.documentElement)
+    reportHeight()
+  })
+  window.parent.postMessage({ type: 'ready' }, '*')
+})()
+</script>
+</body>
+</html>

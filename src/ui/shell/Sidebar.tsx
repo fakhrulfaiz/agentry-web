@@ -10,38 +10,49 @@
  * into a drawer.
  */
 import { Button } from '@astryxdesign/core/Button'
+import { Divider } from '@astryxdesign/core/Divider'
 import { DropdownMenu, DropdownMenuDivider, DropdownMenuGroup, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, GlobeAltIcon, BookOpenIcon, BuildingOffice2Icon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
 import type { OAIAgentSession, OAIProject } from '@/api/types'
-import { AgentryMark } from '@/ui/brand/Wordmark'
+import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
+import { BotIcon } from '@/ui/icons/BotIcon'
+import { BotSidebarRoster } from '@/ui/bots/BotSidebarRoster'
 import { sessionTitle } from './group'
+import { askAgentryStore } from './ask-agentry-store'
 import { ArchivedProjectsDialog, DeleteProjectDialog, MoveProjectDialog, ProjectDialog, useSessionMove } from './project-actions'
 import { announceProjects, useProjectChanges } from './project-events'
 import { groupSessionsForSidebar, type SidebarSection } from './project-groups'
 import { DeleteDialog, isStarred, RenameDialog, SESSIONS_CHANGED, useSessionChanges, useStarToggle } from './session-actions'
 import { UserMenu, type ShellIdentity } from './UserMenu'
+import { SectionHeader } from './SectionHeader'
+import { SidebarDock, type DockItem } from './SidebarDock'
 import { DEFAULT_VIEW, groupByEnvironment, orderProjects, orderSessions, readView, writeView, type GroupBy, type OrderBy, type ShowChats, type SidebarView } from './sidebar-view'
 
 const styles = stylex.create({
   // A row's menu takes no space until the row is under the pointer or focused, so titles use the full width.
   rowActions: { display: 'flex', width: 0, overflow: 'hidden', opacity: 0 },
   rowActionsShown: { width: 'auto', overflow: 'visible', opacity: 1 },
+  // A project's caret and folder, side by side in the row's icon slot.
+  projectIcon: { display: 'inline-flex', alignItems: 'center', gap: 2 },
+  // A project's chats sit under it, indented like a tree.
+  projectChats: { paddingInlineStart: 12 },
 })
 
 /** How long a row's menu stays after the pointer or focus leaves, so crossing the gap to it does not hide it. */
@@ -49,8 +60,17 @@ const ROW_LEAVE_MS = 100
 
 type RowMenuItems = React.ComponentProps<typeof MoreMenu>['items']
 
-/** A chat row whose menu appears on hover or focus (and while it is open). */
-function ChatRow({ label, href, isSelected, items }: { label: string; href: string; isSelected: boolean; items: RowMenuItems }) {
+/** A sidebar row (a chat or a project) whose actions appear on hover or focus (and while its menu is open). */
+function HoverRow({ label, href, onClick, icon, isSelected = false, items, extra }: {
+  label: string
+  href?: string
+  onClick?: () => void
+  icon?: React.ReactNode
+  isSelected?: boolean
+  items: RowMenuItems
+  /** Quiet actions before the ⋯ menu, shown with it (e.g. a project's "New chat here"). */
+  extra?: React.ReactNode
+}) {
   const [hot, setHot] = useState(false)
   const [open, setOpen] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -67,11 +87,15 @@ function ChatRow({ label, href, isSelected, items }: { label: string; href: stri
   return (
     <SideNavItem
       label={label}
-      href={href}
+      {...(href ? { href } : {})}
+      {...(onClick ? { onClick } : {})}
+      {...(icon ? { icon } : {})}
       isSelected={isSelected}
+      size="sm"
       {...hover}
       actions={
         <span {...hover} {...stylex.props(styles.rowActions, (hot || open) && styles.rowActionsShown)}>
+          {extra}
           <MoreMenu label={`Options for ${label}`} size="sm" items={items} onOpenChange={setOpen} />
         </span>
       }
@@ -82,6 +106,7 @@ function ChatRow({ label, href, isSelected, items }: { label: string; href: stri
 export const SIDEBAR_COLLAPSED_KEY = 'agentry.sidebar.collapsed'
 export const PAGE_SIZE = 30
 const RECENTS_HIDDEN_KEY = 'agentry_recents_hidden'
+const PROJECTS_HIDDEN_KEY = 'agentry_projects_hidden'
 
 /** Most starred chats the Starred section loads. */
 const STARRED_LIMIT = 100
@@ -121,6 +146,8 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   const pathname = usePathname()
   const router = useRouter()
   const currentId = sessionIdFrom(pathname)
+  // Bots is a mode of the same shell, carried entirely by the URL prefix.
+  const isBots = (pathname ?? '').startsWith('/bots')
 
   const [sessions, setSessions] = useState<Session[]>([])
   // Starred chats come from their own filtered query, so ones beyond the loaded pages still show.
@@ -176,6 +203,19 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   }, [view.group])
   // Folding Recents away is remembered per browser; storage can be unavailable, so it is best-effort.
   const [recentsHidden, setRecentsHidden] = useState(false)
+  const [projectsHidden, setProjectsHidden] = useState(false)
+  useEffect(() => {
+    try {
+      setProjectsHidden(window.localStorage.getItem(PROJECTS_HIDDEN_KEY) === '1')
+    } catch {}
+  }, [])
+  const toggleProjects = () =>
+    setProjectsHidden((hidden) => {
+      try {
+        window.localStorage.setItem(PROJECTS_HIDDEN_KEY, hidden ? '0' : '1')
+      } catch {}
+      return !hidden
+    })
   useEffect(() => {
     try {
       setRecentsHidden(window.localStorage.getItem(RECENTS_HIDDEN_KEY) === '1')
@@ -373,7 +413,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
 
   const rows = (list: Session[]) =>
     list.map((s) => (
-      <ChatRow
+      <HoverRow
         key={s.id}
         label={sessionTitle(s)}
         href={`/c/${encodeURIComponent(s.id)}`}
@@ -407,43 +447,52 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     const chats = (loaded ?? []).filter(matches)
     const error = projectLoadErrors[project.id]
     return (
-      <SideNavItem
-        key={project.id}
-        label={project.name}
-        icon={FolderIcon}
-        collapsible={{ isCollapsed: !isExpanded, onCollapsedChange: () => toggleProject(project.id) }}
-        actions={
-          <MoreMenu
-            label={`Options for ${project.name}`}
-            size="sm"
-            items={[
-              { label: 'New chat here', onClick: () => router.push(`/?project=${encodeURIComponent(project.id)}`) },
-              { label: 'Rename', onClick: () => setProjectDialog({ isOpen: true, project }) },
-              { label: project.pinned ? 'Unpin' : 'Pin', onClick: () => changeProject('pin', () => api.updateProject(project.id, { pinned: !project.pinned })) },
-              { label: 'Archive', onClick: () => changeProject('archive', () => api.archiveProject(project.id)) },
-              { label: 'Delete', variant: 'destructive', onClick: () => setDeletingProject(project) },
-            ]}
-          />
-        }
-      >
-        <SideNavItem label="New chat here" href={`/?project=${encodeURIComponent(project.id)}`} icon={PencilSquareIcon} size="sm" />
-        {rows(chats)}
-        {error && (
-          <VStack padding={2} gap={1} hAlign="start">
-            <Text type="supporting">{error}</Text>
-            <Button label="Retry" size="sm" variant="ghost" onClick={() => void loadProjectSessions(project.id)} />
+      <Fragment key={project.id}>
+        <HoverRow
+          label={project.name}
+          onClick={() => toggleProject(project.id)}
+          icon={
+            <span {...stylex.props(styles.projectIcon)}>
+              <Icon icon={isExpanded ? ChevronDownIcon : ChevronRightIcon} size="xsm" color="secondary" />
+              <Icon icon={FolderIcon} size="sm" />
+            </span>
+          }
+          extra={<IconButton label={`New chat in ${project.name}`} tooltip="New chat here" size="sm" variant="ghost" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => router.push(`/?project=${encodeURIComponent(project.id)}`)} />}
+          items={[
+            { label: 'New chat here', onClick: () => router.push(`/?project=${encodeURIComponent(project.id)}`) },
+            { label: 'Rename', onClick: () => setProjectDialog({ isOpen: true, project }) },
+            { label: project.pinned ? 'Unpin' : 'Pin', onClick: () => changeProject('pin', () => api.updateProject(project.id, { pinned: !project.pinned })) },
+            { label: 'Archive', onClick: () => changeProject('archive', () => api.archiveProject(project.id)) },
+            { label: 'Delete', variant: 'destructive', onClick: () => setDeletingProject(project) },
+          ]}
+        />
+        {isExpanded && (
+          <VStack role="group" aria-label={project.name} xstyle={styles.projectChats}>
+            {rows(chats)}
+            {loaded && chats.length === 0 && !error && (
+              <VStack paddingInline={2} paddingBlock={1}>
+                <Text type="supporting" color="secondary">No chats yet.</Text>
+              </VStack>
+            )}
+            {error && (
+              <VStack padding={2} gap={1} hAlign="start">
+                <Text type="supporting">{error}</Text>
+                <Button label="Retry" size="sm" variant="ghost" onClick={() => void loadProjectSessions(project.id)} />
+              </VStack>
+            )}
+            {projectHasMore[project.id] && (
+              <Button label="More" size="sm" variant="ghost" onClick={() => void loadProjectSessions(project.id, projectCursors[project.id] ?? undefined)} />
+            )}
           </VStack>
         )}
-        {projectHasMore[project.id] && (
-          <Button label="More" size="sm" variant="ghost" onClick={() => void loadProjectSessions(project.id, projectCursors[project.id] ?? undefined)} />
-        )}
-      </SideNavItem>
+      </Fragment>
     )
   }
 
   const projectsSection = (
-    <SideNavSection title="Projects">
-      {orderProjects(projectSections.map((section) => section.project), view.order).map(projectItem)}
+    <SideNavSection title="Projects" isHeaderHidden>
+      <SectionHeader label="Projects" isOpen={!projectsHidden} onToggle={toggleProjects} />
+      {!projectsHidden && orderProjects(projectSections.map((section) => section.project), view.order).map(projectItem)}
     </SideNavSection>
   )
 
@@ -455,7 +504,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
       <DropdownMenuGroup title="Group by">
         <DropdownMenuRadioGroup label="Group by" value={view.group} onChange={(group) => changeView({ group: group as GroupBy })}>
           <DropdownMenuRadioItem value="project" label="Projects" icon={FolderIcon} />
-          <DropdownMenuRadioItem value="environment" label="Environment" icon={ServerStackIcon} />
+          <DropdownMenuRadioItem value="environment" label="Sandbox" icon={ServerStackIcon} />
           <DropdownMenuRadioItem value="list" label="In one list" icon={QueueListIcon} />
         </DropdownMenuRadioGroup>
       </DropdownMenuGroup>
@@ -480,11 +529,15 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
 
   // The Workspace header: parent of Projects and Recents, with search and the view options.
   const workspaceHeader = (
-    <VStack gap={2} paddingInline={2} paddingBlockStart={2}>
+    // Right padding matches the rows' ⋯ menu, so the header icons and the line end where the rows' icons do.
+    <VStack gap={2} paddingInlineStart={2} paddingInlineEnd={1} paddingBlockStart={1}>
+      <Divider />
       <HStack gap={1} vAlign="center">
         <StackItem size="fill">
           <Text weight="semibold">Workspace</Text>
         </StackItem>
+        {/* Ask Agentry: opens the global helper drawer, without leaving this page. */}
+        <IconButton label="Ask Agentry" tooltip="Ask Agentry (Ctrl/⌘+Shift+A)" icon={<Icon icon={SparklesIcon} size="sm" />} size="sm" variant="ghost" onClick={() => askAgentryStore.open()} />
         <IconButton
           label={searching ? 'Close search' : 'Search chats'}
           icon={<Icon icon={searching ? XMarkIcon : MagnifyingGlassIcon} size="sm" />}
@@ -513,102 +566,152 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     </VStack>
   )
 
+  const overviewLink = (
+    <SideNavItem label="Overview" size="sm" icon={Squares2X2Icon} href="/overview" isSelected={pathname.startsWith('/overview')} />
+  )
+
+  // Pages you open now and then, as icons above the profile. The same five in the same order in both modes,
+  // under Bot mode's own names; the pages you work in stay as named rows at the top.
+  const dockItems: DockItem[] = [
+    { label: isBots ? 'Files' : 'Artifacts', href: isBots ? '/bots/files' : '/artifacts', icon: RectangleStackIcon },
+    { label: isBots ? 'Apps' : 'Plugins', href: isBots ? '/bots/apps' : '/plugins', icon: PuzzlePieceIcon },
+    { label: isBots ? 'Computers' : 'Sandboxes', href: isBots ? '/bots/computers' : '/sandboxes', icon: ServerStackIcon },
+    { label: 'Published', href: isBots ? '/bots/published' : '/published', icon: GlobeAltIcon },
+    { label: 'Memory', href: isBots ? '/bots/memory' : '/memory', icon: BookOpenIcon },
+  ]
+
+  const botTools = (
+    <VStack gap={0.5}>
+      <SideNavItem label="Office" size="sm" icon={BuildingOffice2Icon} href="/bots/office" isSelected={pathname.startsWith('/bots/office')} />
+      <SideNavItem label="Routines" size="sm" icon={ClockIcon} href="/bots/scheduled" isSelected={pathname.startsWith('/bots/scheduled')} />
+      <SideNavItem label="Kanban" size="sm" icon={ViewColumnsIcon} href="/bots/kanban" isSelected={pathname.startsWith('/bots/kanban')} />
+    </VStack>
+  )
+
   return (
     <>
       <SideNav
-        collapsible={{ isCollapsed: collapsed, onCollapsedChange, buttonLabel: collapsed ? 'Expand sidebar' : 'Collapse sidebar' }}
-        header={<SideNavHeading heading="Agentry" headingHref="/" icon={<Icon icon={AgentryMark} color="accent" />} />}
+        // The collapse/expand control is always the first header control; the Chat/Bot
+        // switch sits at the far right of the open header and is hidden when collapsed.
+        collapsible={{ isCollapsed: collapsed, onCollapsedChange, hasButton: false }}
+        header={
+          collapsed ? (
+            <HStack gap={1}>
+              <IconButton label="Expand sidebar" tooltip="Expand sidebar" icon={<Icon icon={SidebarLeftIcon} />} variant="ghost" onClick={() => onCollapsedChange(false)} />
+            </HStack>
+          ) : (
+            <HStack gap={1} width="100%" vAlign="center">
+              <IconButton label="Collapse sidebar" tooltip="Collapse sidebar" icon={<Icon icon={SidebarLeftIcon} size="sm" />} variant="ghost" size="sm" onClick={() => onCollapsedChange(true)} />
+              <SideNavHeading
+                heading="Agentry"
+                headingHref="/"
+                icon={<Icon icon={AgentryMark} color="accent" />}
+              />
+              <StackItem size="fill" />
+              <SegmentedControl
+                value={isBots ? 'bot' : 'chat'}
+                onChange={(value) => router.push(value === 'bot' ? '/bots' : '/')}
+                label="Chat or Bot mode"
+                size="sm"
+              >
+                <SegmentedControlItem value="chat" label="Chat" isLabelHidden icon={<Icon icon={ChatBubbleLeftIcon} size="sm" />} />
+                <SegmentedControlItem value="bot" label="Bot" isLabelHidden icon={<Icon icon={BotIcon} size="sm" />} />
+              </SegmentedControl>
+            </HStack>
+          )
+        }
         topContent={
-          <VStack gap={2}>
-            <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} />
-            <SideNavItem
-              label="Scheduled"
-              icon={ClockIcon}
-              href="/scheduled"
-              isSelected={pathname.startsWith('/scheduled')}
-            />
-            <SideNavItem
-              label="Agents"
-              icon={UserGroupIcon}
-              href="/agents"
-              isSelected={pathname.startsWith('/agents')}
-            />
-            <SideNavItem
-              label="Artifacts"
-              icon={RectangleStackIcon}
-              href="/artifacts"
-              isSelected={pathname.startsWith('/artifacts')}
-            />
-            <SideNavItem
-              label="Plugins"
-              icon={PuzzlePieceIcon}
-              href="/plugins"
-              isSelected={pathname.startsWith('/plugins')}
-            />
-            <SideNavItem
-              label="Sandboxes"
-              icon={ServerStackIcon}
-              href="/sandboxes"
-              isSelected={pathname.startsWith('/sandboxes')}
-            />
-          </VStack>
+          isBots ? <VStack gap={0.5}>{overviewLink}{botTools}</VStack> : (
+            <VStack gap={2}>
+              <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
+              {overviewLink}
+              <SideNavItem
+                label="Scheduled"
+                size="sm"
+                icon={ClockIcon}
+                href="/scheduled"
+                isSelected={pathname.startsWith('/scheduled')}
+              />
+              <SideNavItem
+                label="Kanban"
+                size="sm"
+                icon={ViewColumnsIcon}
+                href="/kanban"
+                isSelected={pathname.startsWith('/kanban')}
+              />
+              <SideNavItem
+                label="Agents"
+                size="sm"
+                icon={UserGroupIcon}
+                href="/agents"
+                isSelected={pathname.startsWith('/agents')}
+              />
+            </VStack>
+          )
         }
         footer={
-          <UserMenu identity={identity} />
+          <VStack gap={2}>
+            <SidebarDock items={dockItems} pathname={pathname} isCollapsed={collapsed} />
+            <UserMenu identity={identity} />
+          </VStack>
         }
       >
-        {workspaceHeader}
-        {query.trim() ? (
-          <SideNavSection title="Search results">{rows(orderSessions(searchRows, view.order))}</SideNavSection>
-        ) : view.show === 'starred' ? (
-          <SideNavSection title="Starred">{rows(orderSessions(starred, view.order))}</SideNavSection>
-        ) : view.group === 'list' ? (
-          <SideNavSection title="All chats" isHeaderHidden>{rows(orderSessions(visible, view.order))}</SideNavSection>
-        ) : view.group === 'environment' ? (
-          groupByEnvironment(visible, environmentNames, view.order).map((group) => (
-            <SideNavSection key={group.key} title={group.title}>{rows(group.sessions)}</SideNavSection>
-          ))
+        {isBots ? (
+          // Bot mode has no chat workspace: the messenger roster is the whole body.
+          <BotSidebarRoster pathname={pathname} isCollapsed={collapsed} />
+        ) : collapsed ? (
+          // Collapsed: the chat lists do not fit an icon rail; keep the two Workspace actions as icons.
+          <VStack gap={2} paddingBlockStart={2}>
+            <Divider />
+            <SideNavItem label="Ask Agentry" icon={SparklesIcon} size="sm" onClick={() => askAgentryStore.open()} />
+            <SideNavItem label="New project" icon={FolderPlusIcon} size="sm" onClick={() => setProjectDialog({ isOpen: true, project: null })} />
+          </VStack>
         ) : (
           <>
-            {projectSections.length > 0 && projectsSection}
-            {starred.length > 0 && <SideNavSection title="Starred">{rows(orderSessions(starred, view.order))}</SideNavSection>}
-            {recents.length > 0 && (
-              <SideNavSection
-                title="Recents"
-                endContent={
-                  <IconButton
-                    label={recentsHidden ? 'Show recents' : 'Hide recents'}
-                    icon={<Icon icon={recentsHidden ? ChevronRightIcon : ChevronDownIcon} size="sm" />}
-                    size="sm"
-                    variant="ghost"
-                    onClick={toggleRecents}
-                  />
-                }
-              >
-                {!recentsHidden && rows(recents)}
-              </SideNavSection>
+          {workspaceHeader}
+          {query.trim() ? (
+            <SideNavSection title="Search results">{rows(orderSessions(searchRows, view.order))}</SideNavSection>
+          ) : view.show === 'starred' ? (
+            <SideNavSection title="Starred">{rows(orderSessions(starred, view.order))}</SideNavSection>
+          ) : view.group === 'list' ? (
+            <SideNavSection title="All chats" isHeaderHidden>{rows(orderSessions(visible, view.order))}</SideNavSection>
+          ) : view.group === 'environment' ? (
+            groupByEnvironment(visible, environmentNames, view.order).map((group) => (
+              <SideNavSection key={group.key} title={group.title}>{rows(group.sessions)}</SideNavSection>
+            ))
+          ) : (
+            <>
+              {projectSections.length > 0 && projectsSection}
+              {starred.length > 0 && <SideNavSection title="Starred">{rows(orderSessions(starred, view.order))}</SideNavSection>}
+              {recents.length > 0 && (
+                <SideNavSection title="Recents" isHeaderHidden>
+                  <SectionHeader label="Recents" isOpen={!recentsHidden} onToggle={toggleRecents} />
+                  {!recentsHidden && rows(recents)}
+                </SideNavSection>
+              )}
+            </>
+          )}
+          {!loading &&
+            !loadError &&
+            (query.trim()
+              ? searchRows.length === 0
+              : visible.length === 0 && starred.length === 0 && projects.length === 0 && loadedProjectRows.length === 0) && (
+              <VStack padding={3} gap={1}>
+                <Icon icon={ChatBubbleLeftIcon} color="secondary" />
+                <Text type="supporting">{query.trim() ? 'No chats match.' : 'No chats yet.'}</Text>
+              </VStack>
             )}
-          </>
-        )}
-        {!loading &&
-          !loadError &&
-          (query.trim()
-            ? searchRows.length === 0
-            : visible.length === 0 && starred.length === 0 && projects.length === 0 && loadedProjectRows.length === 0) && (
-            <VStack padding={3} gap={1}>
-              <Icon icon={ChatBubbleLeftIcon} color="secondary" />
-              <Text type="supporting">{query.trim() ? 'No chats match.' : 'No chats yet.'}</Text>
+          {loadError && (
+            <VStack padding={3} gap={2} hAlign="start">
+              <Text type="supporting">{loadError}</Text>
+              <Button label="Retry" size="sm" onClick={() => void load(null)} />
             </VStack>
           )}
-        {loadError && (
-          <VStack padding={3} gap={2} hAlign="start">
-            <Text type="supporting">{loadError}</Text>
-            <Button label="Retry" size="sm" onClick={() => void load(null)} />
+          <VStack ref={sentinel} hAlign="center" padding={hasMore || loading ? 2 : 0} data-testid="sidebar-sentinel">
+            {loading && <Spinner size="sm" />}
           </VStack>
+          </>
         )}
-        <VStack ref={sentinel} hAlign="center" padding={hasMore || loading ? 2 : 0} data-testid="sidebar-sentinel">
-          {loading && <Spinner size="sm" />}
-        </VStack>
       </SideNav>
       <RenameDialog session={renaming} onClose={() => setRenaming(null)} />
       <DeleteDialog session={deleting} onClose={() => setDeleting(null)} onDeleted={removed} />
