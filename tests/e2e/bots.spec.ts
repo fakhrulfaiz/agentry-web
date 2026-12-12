@@ -34,7 +34,7 @@ test('bots flow: evolve an agent and chat with the new bot', async ({ page, requ
 
   await page.goto(`/bots/${evolved?.id ?? ''}`)
   await expect(page.getByRole('heading', { level: 1, name: /Ada/ })).toBeVisible()
-  const composer = page.getByRole('textbox', { name: 'Message input' })
+  const composer = page.getByRole('combobox', { name: 'Message input' })
   await composer.fill('summarize this')
   await composer.press('Enter')
 
@@ -76,7 +76,7 @@ test('bots layout: the composer docks at the bottom and the title stays compact'
   for (const size of [{ width: 1392, height: 800 }, { width: 390, height: 780 }]) {
     await page.setViewportSize(size)
     await page.goto('/bots/bot_ada')
-    const composer = page.getByRole('textbox', { name: 'Message input' })
+    const composer = page.getByRole('combobox', { name: 'Message input' })
     await expect(composer).toBeVisible()
     await expect.poll(async () => (await composer.boundingBox())?.y ?? 0).toBeGreaterThan(size.height - 160)
     const title = page.getByRole('heading', { level: 1 })
