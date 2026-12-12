@@ -269,19 +269,24 @@ function inLogOrder(s: ConversationState, items: StoredSessionItem[]): Conversat
   })
   let anchor = -1
   // A run the user sent straight to a tool has no log item: it sits after the last item of the turns made before it.
-  const directAt = new Map(s.subagents.filter((r) => r.subagent.direct === true).map((r) => [r.subagent.id, r.subagent.created_at]))
+  // Several in one place keep their own order, each message with its card.
+  const spawnOf = (id: string) => s.items.find((v) => v.kind === 'tool' && typeof v.output === 'string' && v.output.includes(id))
+  const directs = s.subagents
+    .map((r) => r.subagent)
+    .filter((a) => a.direct === true || (a.run_status !== undefined && spawnOf(a.id) === undefined))
+    .sort((a, b) => a.created_at - b.created_at)
   const turnMade = new Map(s.turns.map((t) => [t.id, t.created_at]))
   const afterLog = (created: number): number => items.reduce((last, item, i) => (item.turn_id && (turnMade.get(item.turn_id) ?? Infinity) <= created ? i : last), -1)
+  const directKey = new Map(directs.map((a, rank) => [a.id, afterLog(a.created_at) + (rank + 1) * 1e-5]))
   const keyed = s.items.map((view, index) => {
     let key = order.get(view.id)
     if (key === undefined && view.kind === 'user' && view.id.startsWith('direct:')) {
-      const created = directAt.get(view.id.slice('direct:'.length))
-      if (created !== undefined) key = afterLog(created) + 1e-6
+      key = directKey.get(view.id.slice('direct:'.length))
     }
-    if (key === undefined && view.kind === 'subagent' && directAt.has(view.subagentId)) key = afterLog(directAt.get(view.subagentId) ?? 0) + 2e-6
+    if (key === undefined && view.kind === 'subagent' && directKey.has(view.subagentId)) key = directKey.get(view.subagentId)! + 1e-6
     if (key === undefined && view.kind === 'subagent') {
       // Right after the call that started it.
-      const spawn = s.items.find((v) => v.kind === 'tool' && typeof v.output === 'string' && v.output.includes(view.subagentId))
+      const spawn = spawnOf(view.subagentId)
       const at = spawn ? order.get(spawn.id) : undefined
       if (at !== undefined) key = at + 1e-6
     }

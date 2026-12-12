@@ -68,8 +68,8 @@ const styles = stylex.create({
   fixed: { flexShrink: 0 },
   name: { minInlineSize: 0, overflow: 'hidden' },
   model: { flexShrink: 1, minInlineSize: 0, overflow: 'hidden' },
-  // Stop keeps a 44px tap area on phones.
-  stop: { minBlockSize: 44 },
+  // Stop keeps a 44px tap area on touch screens.
+  stop: { minBlockSize: { default: null, '@media (pointer: coarse)': 44 } },
 })
 
 /** `17s`, `2m 5s`. */

@@ -39,6 +39,7 @@ import { ChatComposer, ChatComposerDrawer, ChatComposerInput, ChatSendButton, ty
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
+import { StackItem } from '@astryxdesign/core/Layout'
 import * as stylex from '@stylexjs/stylex'
 import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
@@ -163,12 +164,18 @@ function environmentOptions(environments: NonNullable<ComposerSettings['environm
 }
 
 /** Right of the footer, beside the send button: the model and its reasoning effort. */
+const menuStyles = stylex.create({
+  // A long model name is cut on phones, so Send stays on screen.
+  model: { flexShrink: 1, minInlineSize: 0, maxInlineSize: { default: null, '@media (max-width: 640px)': '28vw' }, overflow: 'hidden' },
+})
+
 function ModelMenus({ settings }: { settings: ComposerSettings }) {
   const { models, model, onModelChange, effort, onEffortChange, efforts, hint } = settings
   // A disabled menu still names its current value.
   const modelOptions = models && models.length > 0 ? models : model ? [model] : []
   return (
     <>
+      <StackItem xstyle={menuStyles.model}>
       <Selector
         label="Model"
         isLabelHidden
@@ -182,6 +189,7 @@ function ModelMenus({ settings }: { settings: ComposerSettings }) {
         disabledMessage={onModelChange ? undefined : hint}
         placeholder="Model"
       />
+      </StackItem>
       <Selector
         label="Reasoning effort"
         isLabelHidden

@@ -10,6 +10,8 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Divider } from '@astryxdesign/core/Divider'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Icon } from '@astryxdesign/core/Icon'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -18,6 +20,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
+import { EllipsisHorizontalIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, isSignedOut } from '@/api/client'
 import { codingLogo, codingProblem, codingTools, planLine, type CodingTool, type CodingToolList, type SignInStart } from '@/coding/tools'
@@ -153,13 +156,14 @@ function ModelField({ tool, onSaved, onError }: { tool: CodingTool; onSaved(next
     }
   }
   return (
-    <HStack gap={2} vAlign="end" wrap="wrap">
+    <HStack gap={2} vAlign="center">
       <TextInput
-        label="Default model"
+        label={`${tool.name} default model`}
+        isLabelHidden
         size="sm"
-        width={240}
+        width={180}
         htmlName={`${tool.id}-model`}
-        placeholder="Tool default"
+        placeholder="Default model"
         value={value}
         onChange={setValue}
         onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void save() } }}
@@ -272,19 +276,14 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
   const state = tool.signed_in ? signedInOn(tool.updated_at) : terminal ? 'Sign in from a sandbox’s Terminal' : 'Not signed in'
   const plan = tool.signed_in ? planLine(tool.plan, tool.plan_seen_at) : null
   const control = tool.signed_in
-    ? <DropdownMenu button={{ label: `${tool.name} options`, variant: 'ghost', size: 'sm' }} items={[{ label: 'Sign out', onClick: () => void signOut() }]} alignment="end" />
+    ? <DropdownMenu hasChevron={false} renderTrigger={(props) => <IconButton {...props} label={`More for ${tool.name}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />} items={[{ label: 'Sign out', onClick: () => void signOut() }]} alignment="end" />
     : flow === null && !terminal
       ? <Button variant="primary" size="sm" label="Sign in" aria-label={`Sign in to ${tool.name}`} onClick={() => void begin()} isLoading={pending} isDisabled={!secretsEnabled} />
       : undefined
 
   return (
-    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} control={control}>
-      <VStack gap={2}>
-        <Text type="supporting" color="secondary" role="status">{state}</Text>
-        {plan !== null && <Text type="supporting" color="secondary" hasTabularNumbers>{plan}</Text>}
-        {!tool.signed_in && !secretsEnabled && !terminal && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
-      </VStack>
-      {tool.signed_in && <ModelField tool={tool} onSaved={onChange} onError={setError} />}
+    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in ? <HStack gap={2} vAlign="center"><ModelField tool={tool} onSaved={onChange} onError={setError} />{control}</HStack> : control}>
+      {!tool.signed_in && !secretsEnabled && !terminal && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
       {flow !== null && <SignInSteps tool={tool} flow={flow} pending={pending} onFinish={(code) => void finish(code)} onCancel={cancel} onRestart={restart} />}
       {error !== null && <Text type="supporting" role="alert">{error}</Text>}
     </SettingRow>

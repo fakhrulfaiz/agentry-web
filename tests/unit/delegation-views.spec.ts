@@ -80,6 +80,16 @@ describe('a run sent straight to a coding tool', () => {
     expect(order(again.items)).toEqual(expected)
   })
 
+  it('keeps several runs sent one after the other in order, each message with its card', () => {
+    const run = (id: string, created_at: number, over: Partial<OAISubagent> = {}) => ({ subagent: { ...direct, id, created_at, task: id, ...over }, turns: [] })
+    // The oldest was stored before the API said `direct`: a card with no message, still first.
+    const children = [run('r1', 10, { direct: false }), run('r2', 20), run('r3', 30)]
+    const expected = ['card:r1', '@Claude Code r2', 'card:r2', '@Claude Code r3', 'card:r3']
+    expect(order(applySubagents(initialState('s1'), children).items)).toEqual(expected)
+    // The newest arrives live, after the others.
+    expect(order(applySubagents(applySubagents(initialState('s1'), children.slice(0, 2)), children).items)).toEqual(expected)
+  })
+
   it('shows no message for a run the model started', () => {
     const state = applySubagents(applyItems(initialState('s1'), log), [{ subagent: { ...direct, direct: false }, turns: [] }])
     expect(order(state.items).filter((x) => x.startsWith('@'))).toEqual([])
