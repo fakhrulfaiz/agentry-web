@@ -410,6 +410,12 @@ export function BotRoom({ roomId }: { roomId: string }) {
     const timer = anyRunning ? window.setInterval(() => void read(), 3_000) : undefined
     return () => { live = false; if (timer !== undefined) window.clearInterval(timer) }
   }, [sessionId, roomBusy, linesCount, anyRunning])
+  // The bot answers while a run goes on, and its result arrives as a new line: look for it sooner than the idle check.
+  useEffect(() => {
+    if (!anyRunning || state.room?.busy !== false) return
+    const timer = window.setInterval(() => void load(), 3_000)
+    return () => window.clearInterval(timer)
+  }, [anyRunning, state.room?.busy, load])
   const codingMentions = useCodingMentions({
     sandbox: environmentId !== undefined,
     runs: runs.map((r) => ({ provider: r.provider ?? '', running: r.run_status === 'running' })),
@@ -512,7 +518,6 @@ export function BotRoom({ roomId }: { roomId: string }) {
                   )
                   return entries
                 })}
-                {sessionId !== null && runsAtEnd.map((run) => <CodingRunEntry key={`run:${run.id}`} sessionId={sessionId} run={run} />)}
                 {greeting !== undefined && (
                   <ChatMessage sender="assistant">
                     <ChatMessageBubble><Markdown text={greeting} /></ChatMessageBubble>
@@ -527,6 +532,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
                 {awaitingResponse && (
                   <Thinking label="Bot is thinking…" />
                 )}
+                {/* A running coding run stays last, just above the composer; newer lines are added above it. */}
+                {sessionId !== null && runsAtEnd.map((run) => <CodingRunEntry key={`run:${run.id}`} sessionId={sessionId} run={run} />)}
               </ChatMessageList>
               </ReplacedApps.Provider>
             </ChatLayout>
