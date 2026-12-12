@@ -18,9 +18,12 @@ import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tok
 import { ArchiveBoxIcon, ArrowUturnLeftIcon, CheckIcon, NoSymbolIcon, PlayIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useState } from 'react'
-import type { KanbanCard, KanbanStatus, OAIAgent } from '@/api/types'
+import type { KanbanCard, KanbanStatus, OAIAgent, SandboxEnvironment } from '@/api/types'
+import { codingLogo, type CodingTool } from '@/coding/tools'
+import { codingFace, sandboxName, toolName } from '@/kanban/coding'
 import { COLUMNS, bucketCards, dragAction, nextActions, type Column, type DragAction } from '@/kanban/columns'
 import { ago } from '@/ui/sandboxes/overview'
+import { AppLogo } from '@/ui/shared/AppLogo'
 
 const styles = stylex.create({
   // Lanes share the width and fill the height; the board scrolls sideways when they do not fit.
@@ -86,9 +89,14 @@ const MOVE: Partial<Record<KanbanStatus, { label: string; icon: typeof PlayIcon 
 
 const DOT = { neutral: 'neutral', info: 'accent', success: 'success', warning: 'warning', danger: 'error' } as const
 
-function CardView({ card, agents, byId, onOpen, onMove }: {
+const NO_TOOLS: readonly CodingTool[] = []
+const NO_SANDBOXES: readonly SandboxEnvironment[] = []
+
+function CardView({ card, agents, tools, sandboxes, byId, onOpen, onMove }: {
   card: KanbanCard
   agents: readonly OAIAgent[]
+  tools: readonly CodingTool[]
+  sandboxes: readonly SandboxEnvironment[]
   byId: ReadonlyMap<string, KanbanCard>
   onOpen(card: KanbanCard): void
   onMove(card: KanbanCard, action: DragAction): void
@@ -96,6 +104,8 @@ function CardView({ card, agents, byId, onOpen, onMove }: {
   const [hover, setHover] = useState(false)
   const agent = card.assignee === null ? null : (agents.find(a => a.id === card.assignee)?.name ?? card.assignee)
   const progress = parentProgress(card, byId)
+  const coding = card.coding ?? null
+  const face = coding === null ? null : codingFace(card)
   return (
     <div
       draggable
@@ -107,6 +117,7 @@ function CardView({ card, agents, byId, onOpen, onMove }: {
       <ClickableCard label={card.title} onClick={() => onOpen(card)} padding={3} width="100%">
         <VStack gap={2}>
           <Text weight="medium" maxLines={3}>{card.title}</Text>
+          {card.waiting_for != null && <Text type="supporting" color="secondary" maxLines={2}>Waiting for {card.waiting_for}</Text>}
           {card.status === 'blocked' && card.blocked_reason !== null && <Text type="supporting" color="secondary" maxLines={2}>{card.blocked_reason}</Text>}
           {(progress !== null || card.priority > 0) && (
             <HStack gap={2} wrap="wrap" align="center">
@@ -114,13 +125,23 @@ function CardView({ card, agents, byId, onOpen, onMove }: {
               {progress !== null && <Text type="supporting" color="secondary">{progress}</Text>}
             </HStack>
           )}
-          <HStack gap={2} align="center" justify="between">
-            <HStack gap={2} align="center">
-              <Avatar name={agent ?? '?'} size="xsm" tooltip={false} />
-              <Text type="supporting" color="secondary" maxLines={1}>{agent ?? 'Unassigned'}</Text>
+          {coding !== null ? (
+            <VStack gap={1}>
+              <HStack gap={2} align="center">
+                <AppLogo slug={codingLogo(coding.tool)} name={toolName(tools, coding.tool)} size={16} />
+                <Text type="supporting" color="secondary" maxLines={1}>{toolName(tools, coding.tool)} · {sandboxName(sandboxes, coding.environment_id)}</Text>
+              </HStack>
+              {face !== null && <Text type="supporting" color="secondary" hasTabularNumbers>{card.status === 'running' ? `Running ${face}` : face}</Text>}
+            </VStack>
+          ) : (
+            <HStack gap={2} align="center" justify="between">
+              <HStack gap={2} align="center">
+                <Avatar name={agent ?? '?'} size="xsm" tooltip={false} />
+                <Text type="supporting" color="secondary" maxLines={1}>{agent ?? 'Unassigned'}</Text>
+              </HStack>
+              <Text type="supporting" color="secondary">{ago(card.created_at)}</Text>
             </HStack>
-            <Text type="supporting" color="secondary">{ago(card.created_at)}</Text>
-          </HStack>
+          )}
         </VStack>
       </ClickableCard>
       <HStack gap={0.5} xstyle={[styles.actions, hover && styles.shown]}>
@@ -134,11 +155,14 @@ function CardView({ card, agents, byId, onOpen, onMove }: {
   )
 }
 
-export function KanbanBoard({ cards, allCards = cards, agents, showArchived = false, onOpen, onMove }: {
+export function KanbanBoard({ cards, allCards = cards, agents, tools = NO_TOOLS, sandboxes = NO_SANDBOXES, showArchived = false, onOpen, onMove }: {
   cards: readonly KanbanCard[]
   /** Every card, when `cards` is filtered: parent progress counts parents the filter hides. */
   allCards?: readonly KanbanCard[]
   agents: readonly OAIAgent[]
+  /** For the names on coding cards; an id shows where the list lacks it. */
+  tools?: readonly CodingTool[]
+  sandboxes?: readonly SandboxEnvironment[]
   /** Adds an Archived lane at the end. */
   showArchived?: boolean
   onOpen(card: KanbanCard): void
@@ -174,7 +198,7 @@ export function KanbanBoard({ cards, allCards = cards, agents, showArchived = fa
           </HStack>
           <VStack gap={2} xstyle={styles.body}>
             {lane.cards.length === 0 && <Text type="supporting" color="secondary" xstyle={styles.empty}>—</Text>}
-            {lane.cards.map(card => <CardView key={card.id} card={card} agents={agents} byId={byId} onOpen={onOpen} onMove={onMove} />)}
+            {lane.cards.map(card => <CardView key={card.id} card={card} agents={agents} tools={tools} sandboxes={sandboxes} byId={byId} onOpen={onOpen} onMove={onMove} />)}
           </VStack>
         </section>
       ))}

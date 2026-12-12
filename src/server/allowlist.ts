@@ -232,6 +232,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'kanban', 'cards', KANBAN_CARD] },
   { methods: ['POST'], segments: ['agents', 'kanban', 'cards', KANBAN_CARD, 'move'] },
   { methods: ['POST'], segments: ['agents', 'kanban', 'cards', KANBAN_CARD, 'comments'] },
+  { methods: ['POST'], segments: ['agents', 'kanban', 'cards', KANBAN_CARD, 'send-back'] },
   { methods: ['POST'], segments: ['agents', 'kanban', 'dispatch'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'schedules'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'schedules', SCHEDULE] },

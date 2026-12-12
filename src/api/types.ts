@@ -1927,6 +1927,18 @@ export interface KanbanRun {
   ended_at: number | null
   outcome: 'running' | 'completed' | 'blocked' | 'review' | 'failed' | 'reclaimed'
   summary: string | null
+  /** Coding runs: the coding tool's own run, its sandbox, the files it changed, why it failed, and whether the next run was a send back. */
+  external_run_id?: string
+  coding?: KanbanCoding
+  changes?: ChangedFile[]
+  failure?: 'limit' | 'signed_out' | 'lost_session' | 'timeout' | 'other'
+  sent_back?: true
+}
+
+/** A card given straight to a coding tool, run in a sandbox. Exclusive with `assignee`. */
+export interface KanbanCoding {
+  tool: string
+  environment_id: string
 }
 
 /** A kanban card (`/v1/agents/kanban/cards`). Times are Unix seconds. */
@@ -1938,6 +1950,10 @@ export interface KanbanCard {
   status: KanbanStatus
   /** Saved agent id that runs the card. */
   assignee: string | null
+  /** A coding tool and sandbox instead of an agent; absent on an older API. */
+  coding?: KanbanCoding | null
+  /** The sandbox's name while a Ready coding card waits for it to be free; absent on an older API. */
+  waiting_for?: string | null
   parents: string[]
   comments: KanbanComment[]
   runs: KanbanRun[]
@@ -1955,6 +1971,7 @@ export interface CreateKanbanCardParams {
   body?: string
   priority?: number
   assignee?: string | null
+  coding?: KanbanCoding | null
   parents?: string[]
   status?: 'triage' | 'todo' | 'ready'
 }
@@ -1965,8 +1982,15 @@ export interface UpdateKanbanCardParams {
   body?: string
   priority?: number
   assignee?: string | null
+  coding?: KanbanCoding | null
   parents?: string[]
   revision: number
+}
+
+/** Answer of `POST /v1/agents/kanban/cards/{id}/send-back`. */
+export interface SendBackKanbanResult {
+  card: KanbanCard
+  changed: KanbanCard[]
 }
 
 /** Body for `POST /v1/agents/kanban/cards/{id}/move`. */

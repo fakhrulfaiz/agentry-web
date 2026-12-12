@@ -37,6 +37,7 @@ import type {
   CreateKanbanCardParams,
   KanbanCard,
   MoveKanbanCardParams,
+  SendBackKanbanResult,
   UpdateKanbanCardParams,
   OAIJob,
   InstalledSkill,
@@ -943,6 +944,11 @@ export const api = {
   /** Moves a card; `changed` holds it and any children it promoted or demoted. */
   moveKanbanCard(id: string, input: MoveKanbanCardParams): Promise<{ card: KanbanCard; changed: KanbanCard[] }> {
     return request('POST', `${AGENTRY}/agents/kanban/cards/${seg(id)}/move`, input)
+  },
+
+  /** Sends a card in Review or Blocked back with a comment; the next run continues. 409 `stale_revision` and `not_waiting`. */
+  sendBackKanbanCard(id: string, input: { text: string; revision: number }): Promise<SendBackKanbanResult> {
+    return request('POST', `${AGENTRY}/agents/kanban/cards/${seg(id)}/send-back`, input)
   },
 
   commentKanbanCard(id: string, text: string): Promise<KanbanCard> {

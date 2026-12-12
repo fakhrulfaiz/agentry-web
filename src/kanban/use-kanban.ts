@@ -7,14 +7,23 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { KanbanCard, MoveKanbanCardParams, OAIAgent, UpdateKanbanCardParams, CreateKanbanCardParams } from '@/api/types'
+import type { KanbanCard, MoveKanbanCardParams, OAIAgent, SandboxEnvironment, UpdateKanbanCardParams, CreateKanbanCardParams } from '@/api/types'
+import { canChatIn } from '@/ui/sandboxes/format'
 import { goToLogin } from '@/chat/use-conversation'
+import { codingTools, type CodingTool } from '@/coding/tools'
 
 export const KANBAN_POLL_MS = 6000
+
+/** Said when a save, move or send back meets a card that changed meanwhile; what was typed stays. */
+export const CHANGED = 'This card changed. The latest version is shown; your text is still here.'
 
 export interface KanbanState {
   cards: KanbanCard[] | null
   agents: OAIAgent[]
+  /** The owner's coding tools; empty on an older API or when the list fails. */
+  tools: CodingTool[]
+  /** The sandboxes a coding card can run in (running or stopped). */
+  sandboxes: SandboxEnvironment[]
   error: string | null
   actionError: string | null
   showArchived: boolean
@@ -25,6 +34,8 @@ export interface KanbanState {
   update(card: KanbanCard, patch: Omit<UpdateKanbanCardParams, 'revision'>): Promise<KanbanCard | undefined>
   move(card: KanbanCard, extra: Omit<MoveKanbanCardParams, 'revision'>): Promise<boolean>
   comment(card: KanbanCard, text: string): Promise<KanbanCard | undefined>
+  /** Sends a card in Review or Blocked back with what should change; resolves true when it went. */
+  sendBack(card: KanbanCard, text: string): Promise<boolean>
   remove(card: KanbanCard): Promise<boolean>
   dispatch(): Promise<number | undefined>
 }
@@ -32,6 +43,8 @@ export interface KanbanState {
 export function useKanban(): KanbanState {
   const [cards, setCards] = useState<KanbanCard[] | null>(null)
   const [agents, setAgents] = useState<OAIAgent[]>([])
+  const [tools, setTools] = useState<CodingTool[]>([])
+  const [sandboxes, setSandboxes] = useState<SandboxEnvironment[]>([])
   const [error, setError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [showArchived, setShowArchived] = useState(false)
@@ -69,6 +82,9 @@ export function useKanban(): KanbanState {
 
   useEffect(() => {
     void api.listAgents().then(page => setAgents(page.data.filter(a => !a.built_in)), () => undefined)
+    // Coding cards need these; an older API or a failed read leaves them empty and the board still works.
+    void Promise.resolve().then(() => codingTools.list()).then(list => setTools(list.data), () => undefined)
+    void Promise.resolve().then(() => api.listSandboxEnvironments()).then(page => setSandboxes(page.data.filter(e => e.provider === 'sandbox' && canChatIn(e))), () => undefined)
   }, [])
 
   /** Runs an action; a failure shows its message and refetches. */
@@ -80,20 +96,21 @@ export function useKanban(): KanbanState {
       return result
     } catch (err) {
       if (isSignedOut(err)) { goToLogin(); return undefined }
-      setActionError(err instanceof ApiError ? err.message : fallback)
+      setActionError(err instanceof ApiError ? (err.code === 'stale_revision' ? CHANGED : err.message) : fallback)
       await reload()
       return undefined
     }
   }, [reload])
 
   return {
-    cards, agents, error, actionError, showArchived, setShowArchived,
+    cards, agents, tools, sandboxes, error, actionError, showArchived, setShowArchived,
     clearActionError: () => setActionError(null),
     reload,
     create: async input => (await act(() => api.createKanbanCard(input), 'Could not create the card.')) !== undefined,
     update: (card, patch) => act(() => api.updateKanbanCard(card.id, { ...patch, revision: card.revision }), 'Could not save the card.'),
     move: async (card, extra) => (await act(() => api.moveKanbanCard(card.id, { ...extra, revision: card.revision }), 'Could not move the card.')) !== undefined,
     comment: (card, text) => act(() => api.commentKanbanCard(card.id, text), 'Could not add the comment.'),
+    sendBack: async (card, text) => (await act(() => api.sendBackKanbanCard(card.id, { text, revision: card.revision }), 'Could not send the card back.')) !== undefined,
     remove: async card => (await act(() => api.deleteKanbanCard(card.id), 'Could not delete the card.')) !== undefined,
     dispatch: async () => (await act(() => api.dispatchKanban(), 'Could not run the dispatcher.'))?.started.length,
   }
