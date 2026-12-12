@@ -32,16 +32,18 @@ export function KanbanPage() {
   const [filter, setFilter] = useState(ALL)
   const [openId, setOpenId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
-  const [pendingMove, setPendingMove] = useState<{ card: KanbanCard; action: DragAction } | null>(null)
+  const [pendingMove, setPendingMove] = useState<{ cardId: string; action: DragAction } | null>(null)
   const [nudged, setNudged] = useState(false)
 
   const cards = board.cards ?? []
   const shown = filter === ALL ? cards : cards.filter(c => c.assignee === filter)
   const open = cards.find(c => c.id === openId) ?? null
+  // The card in the dialog is the latest one, so a refresh while typing never sends an old revision.
+  const moving = pendingMove === null ? null : (cards.find(c => c.id === pendingMove.cardId) ?? null)
 
   const move = (card: KanbanCard, action: DragAction) => {
     if (action.needs === undefined) void board.move(card, { status: action.status })
-    else setPendingMove({ card, action })
+    else setPendingMove({ cardId: card.id, action })
   }
 
   return (
@@ -85,13 +87,14 @@ export function KanbanPage() {
         onCreate={input => board.create({ title: input.title, body: input.body, assignee: input.assignee, status: input.status })}
       />
       <MoveDialog
-        card={pendingMove?.card ?? null}
+        card={moving}
         move={pendingMove?.action ?? null}
         onClose={() => setPendingMove(null)}
         onSubmit={async extra => {
-          if (pendingMove === null) return
-          const ok = await board.move(pendingMove.card, { status: pendingMove.action.status, ...extra })
+          if (pendingMove === null || moving === null) return false
+          const ok = await board.move(moving, { status: pendingMove.action.status, ...extra })
           if (ok) setPendingMove(null)
+          return ok
         }}
       />
       <CardDrawer

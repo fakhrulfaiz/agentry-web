@@ -69,7 +69,8 @@ export function MoveDialog({ card, move, onClose, onSubmit }: {
   card: KanbanCard | null
   move: DragAction | null
   onClose(): void
-  onSubmit(extra: { summary?: string; reason?: string; at?: number }): Promise<void>
+  /** Resolves true when the move was made; a refused move keeps the dialog and what was typed. */
+  onSubmit(extra: { summary?: string; reason?: string; at?: number }): Promise<boolean>
 }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -80,9 +81,9 @@ export function MoveDialog({ card, move, onClose, onSubmit }: {
   const invalid = needs === 'time' ? !Number.isFinite(at) || at <= 0 : needs === 'reason' && text.trim() === ''
   const submit = async () => {
     setBusy(true)
-    await onSubmit(needs === 'summary' ? { summary: text.trim() } : needs === 'reason' ? { reason: text.trim() } : { at })
+    const ok = await onSubmit(needs === 'summary' ? { summary: text.trim() } : needs === 'reason' ? { reason: text.trim() } : { at })
     setBusy(false)
-    setText('')
+    if (ok) setText('')
   }
   return (
     <FormDialog

@@ -61,3 +61,37 @@ describe('CardDrawer', () => {
     expect(props.onComment).toHaveBeenCalledWith(expect.objectContaining({ id: 'API' }), 'looks good')
   })
 })
+
+describe('CardDrawer edits survive a refresh', () => {
+  it('keeps unsaved edits when the same card comes back with a newer revision', async () => {
+    const target = card('API', { title: 'API' })
+    const props = { cards: [target], agents, onClose: vi.fn(), onSave: vi.fn(), onMove: vi.fn(), onComment: vi.fn(async () => undefined), onDelete: vi.fn() }
+    const { rerender } = render(<CardDrawer card={target} {...props} />)
+    const title = screen.getByRole('textbox', { name: 'Title' })
+    await userEvent.clear(title)
+    await userEvent.type(title, 'API v2')
+    rerender(<CardDrawer card={{ ...target, revision: 2, comments: [{ id: 'k', author: 'agent', text: 'hi', created_at: 1 }] }} {...props} />)
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('API v2')
+    expect(screen.getByText('hi')).toBeInTheDocument()
+  })
+
+  it('shows the server value again once nothing is edited', () => {
+    const target = card('API', { title: 'API' })
+    const props = { cards: [target], agents, onClose: vi.fn(), onSave: vi.fn(), onMove: vi.fn(), onComment: vi.fn(async () => undefined), onDelete: vi.fn() }
+    const { rerender } = render(<CardDrawer card={target} {...props} />)
+    rerender(<CardDrawer card={{ ...target, revision: 2, title: 'Renamed elsewhere' }} {...props} />)
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Renamed elsewhere')
+  })
+})
+
+describe('MoveDialog', () => {
+  it('keeps what was typed when the move is refused', async () => {
+    const { MoveDialog } = await import('@/ui/kanban/CardDialogs')
+    const onSubmit = vi.fn(async () => false)
+    render(<MoveDialog card={card('API', { status: 'ready' })} move={{ status: 'blocked', needs: 'reason' }} onClose={vi.fn()} onSubmit={onSubmit} />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Reason' }), 'need a key')
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }))
+    expect(onSubmit).toHaveBeenCalledWith({ reason: 'need a key' })
+    expect(screen.getByRole('textbox', { name: 'Reason' })).toHaveValue('need a key')
+  })
+})

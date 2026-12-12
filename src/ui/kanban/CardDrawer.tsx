@@ -17,7 +17,7 @@ import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Timestamp } from '@astryxdesign/core/Timestamp'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KanbanCard, KanbanStatus, OAIAgent } from '@/api/types'
 import { COLUMNS, STATUS_LABEL, dragAction, nextActions, type DragAction } from '@/kanban/columns'
 import { agentOptions } from './CardDialogs'
@@ -42,10 +42,16 @@ export function CardDrawer({ card, cards, agents, onClose, onSave, onMove, onCom
   const [parents, setParents] = useState<string[]>([])
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
-  // Re-seed the form when another card opens or the same card changes on the server.
+  // Re-seed the form when another card opens, or when the card changed on the server and nothing here is edited;
+  // a refresh (an agent comment, the dispatcher) never wipes what is being typed.
+  const seeded = useRef<KanbanCard | null>(null)
   const seed = card === null ? '' : `${card.id}:${String(card.revision)}`
   useEffect(() => {
-    if (card === null) return
+    if (card === null) { seeded.current = null; return }
+    const prev = seeded.current
+    const edited = prev !== null && prev.id === card.id && (title !== prev.title || body !== prev.body || priority !== String(prev.priority) || assignee !== (prev.assignee ?? NONE) || parents.join() !== prev.parents.join())
+    seeded.current = card
+    if (edited) return
     setTitle(card.title)
     setBody(card.body)
     setPriority(String(card.priority))
