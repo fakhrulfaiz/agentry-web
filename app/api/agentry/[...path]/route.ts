@@ -51,9 +51,7 @@ async function handle(req: Request): Promise<Response> {
     await upstream.body?.cancel()
     return signedOut(auth.session)
   }
-  // Files keep their bytes; lists and records are gzipped for the browser (chat lists carry whole agents).
-  const isFile = path.endsWith('/content')
-  return relay(upstream, isFile ? { 'x-content-type-options': 'nosniff' } : {}, isFile ? null : req.headers.get('accept-encoding'))
+  return relay(upstream, path.endsWith('/content') ? { 'x-content-type-options': 'nosniff' } : {})
 }
 
 export const GET = handle

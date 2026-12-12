@@ -4,7 +4,6 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
-- 2026-12-12: The web proxy gzips JSON for the browser (the chat list goes from about 94 KB to under 10 KB).
 - 2026-12-12: Kanban redesigned after Hermes' board (full-height lanes, agent chips with counts, moves on the card) and added to Bot mode; Memory redesigned (summary cards, tabs, one card per item) and added to Bot mode; the sidebar's More became an icon row above the profile.
 - 2026-12-12: Kanban fixes: parent progress is right under the agent filter and with archived parents, a slow refresh no longer overwrites newer data, the schedule time is a date and time field, and the move dialog starts empty for each card.
 - 2026-12-12: Kanban page (sidebar, under Scheduled): a board of cards you give to saved agents; a dispatcher starts a chat for each ready card, chained cards run in order, and a card ends Done, Blocked with a reason, or in Review. Guide in `docs/kanban.md`. Needs the API with `/v1/agents/kanban`.
