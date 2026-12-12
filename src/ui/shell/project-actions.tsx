@@ -21,6 +21,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { FolderIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
+import { FormDialog } from '@/ui/shared/FormDialog'
 import type { OAIAgent, OAIEnvironmentConfig, OAIProject, SandboxEnvironment } from '@/api/types'
 import { FolderPicker } from '@/ui/shared/FolderPicker'
 import { normalizeWorkspaceFolder } from '@/ui/sandboxes/workspace-folder'
@@ -120,92 +121,89 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
   }
 
   return (
-    <Dialog isOpen={isOpen} onOpenChange={(open) => !open && onClose()} purpose="form">
-      <DialogHeader title={project ? 'Edit project' : 'New project'} />
-      <form onSubmit={save}>
-        <VStack gap={4}>
-          <TextInput
-            label="Name"
-            value={name}
-            onChange={(value) => {
-              setName(value)
-              setError(null)
-            }}
-            hasAutoFocus
-            status={error ? { type: 'error', message: error } : undefined}
-            statusVariant="detached"
-          />
-          <Selector
-            label="Default agent"
-            value={agentId}
-            onChange={(value) => setAgentId(value ?? '')}
-            options={[
-              { value: '', label: 'Default agent' },
-              ...agents.map((agent) => ({ value: agent.id, label: agent.name || 'Unnamed agent' })),
-            ]}
-          />
-          <Selector
-            label="Environment"
-            value={environmentId}
-            onChange={(value) => {
-              // A folder belongs to one environment's workspace.
-              if ((value ?? '') !== environmentId) setFolder('')
-              setFolderError(null)
-              setEnvironmentId(value ?? '')
-            }}
-            options={[
-              { value: '', label: 'Default workspace' },
-              ...environments.map((environment) => ({ value: environment.id, label: environment.name || 'Untitled sandbox' })),
-            ]}
-          />
-          {environmentId && (
-            <VStack gap={1}>
-              <Text type="label">Folder</Text>
-              <HStack gap={2}>
-                <Button
-                  label={folder ? `/workspace/${folder}` : 'Whole workspace'}
-                  icon={<Icon icon={FolderIcon} />}
-                  onClick={() => setPickerOpen(true)}
-                />
-                {folder && (
-                  <IconButton
-                    label="Clear folder"
-                    icon={<Icon icon={XMarkIcon} />}
-                    variant="ghost"
-                    onClick={() => {
-                      setFolder('')
-                      setFolderError(null)
-                    }}
-                  />
-                )}
-              </HStack>
-              <Text type="supporting" color="secondary">Inside /workspace. Chats in this project start here; it is created if missing. Leave it on the whole workspace for no folder.</Text>
-              {folderError && <Text type="supporting" role="alert">{folderError}</Text>}
-              <FolderPicker
-                rootLabel="/workspace"
-                emptyChoiceLabel="Use whole workspace"
-                allowNewFolder
-                validate={(path) => ('error' in normalizeWorkspaceFolder(path) ? (normalizeWorkspaceFolder(path) as { error: string }).error : null)}
-                listFolders={async (path) => (await api.listEnvironmentFolders(environmentId, path)).data}
-                value={folder}
-                isOpen={pickerOpen}
-                onClose={() => setPickerOpen(false)}
-                onChoose={(chosen) => {
-                  setFolder(chosen)
+    <FormDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={project ? 'Edit project' : 'New project'}
+      onSubmit={save}
+      action={{ label: 'Save', isLoading: saving }}
+    >
+      <TextInput
+        label="Name"
+        value={name}
+        onChange={(value) => {
+          setName(value)
+          setError(null)
+        }}
+        hasAutoFocus
+        status={error ? { type: 'error', message: error } : undefined}
+        statusVariant="detached"
+      />
+      <Selector
+        label="Default agent"
+        value={agentId}
+        onChange={(value) => setAgentId(value ?? '')}
+        options={[
+          { value: '', label: 'Default agent' },
+          ...agents.map((agent) => ({ value: agent.id, label: agent.name || 'Unnamed agent' })),
+        ]}
+      />
+      <Selector
+        label="Runs in"
+        value={environmentId}
+        onChange={(value) => {
+          // A folder belongs to one environment's workspace.
+          if ((value ?? '') !== environmentId) setFolder('')
+          setFolderError(null)
+          setEnvironmentId(value ?? '')
+        }}
+        options={[
+          { value: '', label: 'This server' },
+          ...environments.map((environment) => ({ value: environment.id, label: environment.name || 'Untitled sandbox' })),
+        ]}
+      />
+      {environmentId && (
+        <VStack gap={1}>
+          <Text type="label">Folder</Text>
+          <HStack gap={2}>
+            <Button
+              label={folder ? `/workspace/${folder}` : 'Whole workspace'}
+              icon={<Icon icon={FolderIcon} />}
+              onClick={() => setPickerOpen(true)}
+            />
+            {folder && (
+              <IconButton
+                label="Clear folder"
+                icon={<Icon icon={XMarkIcon} />}
+                variant="ghost"
+                onClick={() => {
+                  setFolder('')
                   setFolderError(null)
-                  setPickerOpen(false)
                 }}
               />
-            </VStack>
-          )}
-          <Switch label="Pinned" value={pinned} onChange={setPinned} />
-          <HStack gap={2} hAlign="end">
-            <Button label="Cancel" variant="ghost" onClick={onClose} />
-            <Button label="Save" variant="primary" type="submit" isLoading={saving} />
+            )}
           </HStack>
+          <Text type="supporting" color="secondary">Inside /workspace. Created if missing.</Text>
+          {folderError && <Text type="supporting" role="alert">{folderError}</Text>}
+          <FolderPicker
+            rootLabel="/workspace"
+            emptyChoiceLabel="Use whole workspace"
+            allowNewFolder
+            validate={(path) => ('error' in normalizeWorkspaceFolder(path) ? (normalizeWorkspaceFolder(path) as { error: string }).error : null)}
+            listFolders={async (path) => (await api.listEnvironmentFolders(environmentId, path)).data}
+            value={folder}
+            isOpen={pickerOpen}
+            onClose={() => setPickerOpen(false)}
+            onChoose={(chosen) => {
+              setFolder(chosen)
+              setFolderError(null)
+              setPickerOpen(false)
+            }}
+          />
         </VStack>
-      </form>
-    </Dialog>
+      )}
+      <Switch label="Pinned" value={pinned} onChange={setPinned} />
+    </FormDialog>
   )
 }
 
@@ -237,26 +235,17 @@ export function MoveProjectDialog({
   }
 
   return (
-    <Dialog isOpen={session !== null} onOpenChange={(open) => !open && onClose()} purpose="form">
-      <DialogHeader title="Move to project" />
-      <form onSubmit={save}>
-        <VStack gap={4}>
-          <Selector
-            label="Project"
-            value={target}
-            onChange={(value) => setTarget(value ?? '')}
-            options={[
-              { value: '', label: 'Unfiled' },
-              ...projects.filter((project) => project.status === 'active').map((project) => ({ value: project.id, label: project.name })),
-            ]}
-          />
-          <HStack gap={2} hAlign="end">
-            <Button label="Cancel" variant="ghost" onClick={onClose} />
-            <Button label="Save" variant="primary" type="submit" />
-          </HStack>
-        </VStack>
-      </form>
-    </Dialog>
+    <FormDialog isOpen={session !== null} onClose={onClose} width={440} title="Move to project" onSubmit={save} action={{ label: 'Save' }}>
+      <Selector
+        label="Project"
+        value={target}
+        onChange={(value) => setTarget(value ?? '')}
+        options={[
+          { value: '', label: 'Unfiled' },
+          ...projects.filter((project) => project.status === 'active').map((project) => ({ value: project.id, label: project.name })),
+        ]}
+      />
+    </FormDialog>
   )
 }
 
@@ -342,7 +331,7 @@ export function ArchivedProjectsDialog({ isOpen, onClose }: { isOpen: boolean; o
 
   return (
     <Dialog isOpen={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogHeader title="Archived projects" />
+      <DialogHeader title="Archived projects" onOpenChange={(open) => !open && onClose()} />
       <VStack gap={2}>
         {error && <Text type="supporting">{error}</Text>}
         {items.length === 0 && !error && <Text type="supporting">No archived projects.</Text>}

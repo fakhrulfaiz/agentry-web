@@ -10,6 +10,8 @@ import type { Todo } from './todos'
 import type { ActionAnswer } from './use-conversation'
 
 export interface PanelConversation {
+  /** This chat's agent name, for the Flow view's root card. */
+  agentName?: string
   tasks: TaskRow[]
   /** Background jobs (commands the agent runs in the background), oldest first. */
   jobs: OAIJob[]
@@ -22,7 +24,7 @@ export interface PanelConversation {
   answer(actionId: string, a: ActionAnswer): Promise<void>
 }
 
-export const PanelConversationContext = createContext<PanelConversation>({
+export const EMPTY_PANEL: PanelConversation = {
   tasks: [],
   jobs: [],
   subagentViews: [],
@@ -31,6 +33,8 @@ export const PanelConversationContext = createContext<PanelConversation>({
   items: new Map(),
   actions: new Map(),
   answer: async () => {},
-})
+}
+
+export const PanelConversationContext = createContext<PanelConversation>(EMPTY_PANEL)
 
 export const usePanelConversation = () => useContext(PanelConversationContext)

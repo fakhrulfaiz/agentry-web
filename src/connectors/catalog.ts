@@ -35,6 +35,14 @@ export function parseEntry(raw: unknown): CatalogEntry | null {
   };
 }
 
+const APP_NAMES: Record<string, string> = {
+  gmail: 'Gmail', github: 'GitHub', gitlab: 'GitLab', googledrive: 'Google Drive', googlecalendar: 'Google Calendar',
+  googledocs: 'Google Docs', googlesheets: 'Google Sheets', slack: 'Slack', notion: 'Notion', linear: 'Linear',
+}
+
+/** An app's name for people, from its slug (the slug itself with a capital when unknown). */
+export const appName = (slug: string): string => APP_NAMES[slug] ?? slug.charAt(0).toUpperCase() + slug.slice(1)
+
 /** Logo URL for a validated slug. */
 export const logoUrl = (slug: string): string =>
   `https://logos.composio.dev/api/${encodeURIComponent(slug)}`;

@@ -1,7 +1,10 @@
-import type { CreateTemplateParams, SandboxProgress, SandboxEnvironment, SandboxPlace, SandboxProvider, SandboxTemplate } from '@/api/types'
+import type { CreateTemplateParams, DesktopBrowserId, SandboxProgress, SandboxEnvironment, SandboxPlace, SandboxProvider, SandboxTemplate } from '@/api/types'
 
 /** The separate browser-enabled sandbox image, used by the built-in Web browser template and the editor preset. */
 export const BROWSER_SANDBOX_IMAGE = 'ghcr.io/fakhrulfaiz/agentry-sandbox-browser:1'
+
+/** The sandbox image with a screen and a browser (the built-in Desktop template's image). */
+export const DESKTOP_IMAGE = 'ghcr.io/fakhrulfaiz/agentry-sandbox-desktop:1'
 
 /** Status dot variant and the word shown beside it. */
 export function statusLook(status: SandboxEnvironment['status']): { variant: 'success' | 'warning' | 'error' | 'neutral'; text: string } {
@@ -30,8 +33,8 @@ export function environmentLook(env: SandboxEnvironment): Look {
   }
 }
 
-/** The name people see: the given name, else "Unnamed environment". */
-export const environmentName = (env: Pick<SandboxEnvironment, 'id' | 'name'>): string => env.name || 'Unnamed environment'
+/** The name people see: the given name, else "Unnamed sandbox". */
+export const environmentName = (env: Pick<SandboxEnvironment, 'id' | 'name'>): string => env.name || 'Unnamed sandbox'
 
 /** A short form of an id for secondary text: `env_6784…3a`. */
 export const shortId = (id: string): string => (id.length > 14 ? `${id.slice(0, 8)}…${id.slice(-3)}` : id)
@@ -60,6 +63,31 @@ export function placeKindTitle(kind: string): string {
   return kind === 'ssh-machine' ? 'Machine over SSH (no isolation)' : kind
 }
 
+/** A machine's kind in the words the Machines tab uses. */
+export function machineKindTitle(kind: string): string {
+  if (kind === 'docker') return 'This server, in Docker'
+  if (kind === 'docker-ssh') return 'Your server, in Docker over SSH'
+  if (kind === 'ssh-machine') return 'Your machine over SSH, no containers'
+  return kind === 'e2b' ? 'E2B, hosted' : kind
+}
+
+/**
+ * Why a machine cannot be reached, in plain words. The sandbox service reports SSH and Docker errors as they come;
+ * the common ones are turned into what to check, anything else is kept as it is.
+ */
+export function machineReason(reason: string): string {
+  const text = reason.trim()
+  const timeout = /no answer within (\d+)\s*ms/i.exec(text)
+  if (timeout) return `It did not answer within ${Math.round(Number(timeout[1]) / 1000)} seconds. Check the address and that the machine is on.`
+  if (/parse privateKey|malformed .*private key|unsupported key/i.test(text)) return 'That private key could not be read. Paste the whole key, including its BEGIN and END lines.'
+  if (/all configured authentication methods failed|permission denied|authentication/i.test(text)) return 'The machine refused the key. Check the user name and that the public key is in that user\'s authorized_keys.'
+  if (/ECONNREFUSED|connection refused/i.test(text)) return 'Nothing is listening for SSH at that address and port.'
+  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(text)) return 'That address could not be found. Check the machine name.'
+  if (/EHOSTUNREACH|ENETUNREACH|ETIMEDOUT|timed out/i.test(text)) return 'The machine could not be reached from the sandbox service. Check the address and the network.'
+  if (/docker.*(permission denied|not found|command not found)|cannot connect to the docker daemon/i.test(text)) return 'Docker is not ready for that user. Install Docker and add the user to the docker group.'
+  return text.replace(/^Docker is not reachable:\s*/i, '')
+}
+
 /** "2 GPUs", "1 GPU", or null for a place without any. */
 export function gpuLabel(count: number | undefined): string | null {
   return count ? `${count} ${count === 1 ? 'GPU' : 'GPUs'}` : null
@@ -80,7 +108,7 @@ export function providerBlurb(name: string): string {
 
 const FIELD_WORDS: Record<string, string> = {
   image: 'image', packages: 'packages', setup_commands: 'setup commands', env: 'environment variables',
-  network: 'internet access', files: 'starter files', resources: 'CPU and memory', plugins: 'plugins', skills: 'skills',
+  network: 'internet access', isolation: 'strong isolation', files: 'starter files', resources: 'CPU and memory', plugins: 'plugins', skills: 'skills',
   capability_directories: 'capability folders',
 }
 /** Template fields in plain words, as one sentence fragment: "image, packages and starter files". */
@@ -134,6 +162,7 @@ export function templateSummary(template: SandboxTemplate): string {
   if (template.files.length > 0) parts.push(`${template.files.length} ${template.files.length === 1 ? 'file' : 'files'}`)
   if (names.length > 0) parts.push(names.length <= 4 ? names.join(', ') : `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`)
   if (template.network.access !== 'enabled') parts.push(`network ${template.network.access}`)
+  if (template.isolation === 'strong') parts.push('strong isolation')
   return parts.length > 0 ? parts.join('; ') : 'Empty workspace'
 }
 
@@ -150,6 +179,19 @@ export async function toBase64(file: File): Promise<string> {
   return btoa(binary)
 }
 
+export type NetworkMode = 'open' | 'sites' | 'off'
+export type Isolation = 'standard' | 'strong'
+
+/** The internet choice of a template as the API reports it (older APIs only send `network.access`). */
+export function templateNetworkMode(t: Pick<SandboxTemplate, 'network' | 'network_mode'>): NetworkMode {
+  return t.network_mode ?? (t.network.access === 'disabled' ? 'off' : t.network.access === 'restricted' ? 'sites' : 'open')
+}
+
+/** Site lines from the editor: trimmed, blanks and comments dropped, duplicates removed. */
+export function parseSites(text: string): string[] {
+  return [...new Set(text.split(/[\n,]/u).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')))]
+}
+
 /** The template editor's fields as typed. */
 export interface TemplateForm {
   name: string
@@ -160,7 +202,12 @@ export interface TemplateForm {
   npm: string
   setup: string
   env: string
-  network: boolean
+  /** Internet: open, only the `sites` list, or off. */
+  networkMode: NetworkMode
+  /** The sites for `sites` mode, one per line. */
+  sites: string
+  /** Standard, or strong (gVisor). */
+  isolation: Isolation
   /** CPU cores; empty uses the service default. */
   cpus: string
   /** Memory in GB; empty uses the service default. */
@@ -169,6 +216,9 @@ export interface TemplateForm {
   place?: string
   /** GPU count as typed, or `all`; empty for none. */
   gpus?: string
+  /** A desktop template's browser (default Chromium) and Firefox extra; only sent when the image is the desktop image. */
+  browser?: DesktopBrowserId
+  firefox?: boolean
 }
 
 /** `KEY=value` lines to an object; returns the first bad line instead when one has no valid name. */
@@ -210,7 +260,18 @@ export function templateBody(form: TemplateForm, fields: string[]): { body: Omit
     if ('bad' in env) return { error: `Environment variables are NAME=value lines; fix "${env.bad}".` }
     if (Object.keys(env).length > 0) body.env = env as Record<string, string>
   }
-  if (has('network') && !form.network) body.network = { access: 'disabled' }
+  if (has('network') && form.networkMode !== 'open') {
+    if (form.networkMode === 'sites') {
+      const sites = parseSites(form.sites)
+      if (sites.length === 0) return { error: 'Add at least one site, or choose Open or Off.' }
+      if (sites.length > 200) return { error: 'A template can allow at most 200 sites.' }
+      const bad = sites.find((s) => /\s|\/\//u.test(s) || s.includes('/'))
+      if (bad) return { error: `"${bad}" is not a site. Write just the name, such as github.com or *.github.com.` }
+      body.network = 'sites'
+      body.allowed_sites = sites
+    } else body.network = 'off'
+  }
+  if (has('isolation') && form.isolation === 'strong') body.isolation = 'strong'
   if (has('resources')) {
     const cpus = form.cpus.trim() === '' ? undefined : Number(form.cpus)
     const gb = form.memoryGb.trim() === '' ? undefined : Number(form.memoryGb)
@@ -219,6 +280,10 @@ export function templateBody(form: TemplateForm, fields: string[]): { body: Omit
     if (cpus !== undefined || gb !== undefined) body.resources = { ...(cpus !== undefined ? { cpus } : {}), ...(gb !== undefined ? { memory_mb: Math.round(gb * 1024) } : {}) }
   }
   if (form.place) body.place = form.place
+  if (has('env') && body.image === DESKTOP_IMAGE) {
+    body.desktop_browser = form.browser ?? 'chromium'
+    body.desktop_firefox = form.firefox === true
+  }
   if (has('gpus') && form.place) {
     const raw = (form.gpus ?? '').trim().toLowerCase()
     if (raw === 'all') body.gpus = 'all'
@@ -242,11 +307,15 @@ export function formFromTemplate(t: SandboxTemplate): TemplateForm {
     npm: t.packages.npm.join(', '),
     setup: (t.setup_commands ?? []).map((c) => c.command).join('\n'),
     env: Object.entries(t.env ?? {}).map(([k, v]) => `${k}=${v}`).join('\n'),
-    network: t.network.access !== 'disabled',
+    networkMode: templateNetworkMode(t),
+    sites: (t.allowed_sites ?? t.network.allowed_domains).join('\n'),
+    isolation: t.isolation ?? 'standard',
     cpus: t.resources?.cpus !== undefined ? String(t.resources.cpus) : '',
     memoryGb: gb,
     place: t.place ?? '',
     gpus: t.gpus === undefined ? '' : String(t.gpus),
+    browser: t.desktop_browser ?? 'chromium',
+    firefox: t.desktop_firefox === true,
   }
 }
 
@@ -261,7 +330,9 @@ export function templateUpdateBody(form: TemplateForm, fields: string[], body: O
   const out = { ...body }
   if (has('image') && out.image === undefined) out.image = ''
   if (has('packages') && out.packages === undefined) out.packages = { system: [], python: [], npm: [] }
-  if (has('network') && form.network && original.network.access === 'disabled') out.network = { access: 'enabled' }
+  // An update replaces only what it carries: going back to Open or Standard must be sent explicitly.
+  if (has('network') && form.networkMode === 'open' && templateNetworkMode(original) !== 'open') out.network = 'open'
+  if (has('isolation') && form.isolation === 'standard' && original.isolation === 'strong') out.isolation = 'standard'
   return out
 }
 

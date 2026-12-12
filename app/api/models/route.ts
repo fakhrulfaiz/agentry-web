@@ -10,7 +10,8 @@ const AGENTS_PAGE = 100
 
 /**
  * Models the composer offers (ruling R4): `AGENTRY_WEB_MODELS` first (its first
- * entry is the default), then the distinct `model` of the user's saved agents
+ * entry is the default), then the models of the server's providers
+ * (Settings → Models), then the distinct `model` of the user's saved agents
  * (`GET /v1/agents`), de-duplicated. When Agentry cannot be reached the
  * configured list is still returned; with no configured list that is a 502.
  */
@@ -42,6 +43,22 @@ export async function GET(req: Request): Promise<Response> {
     if (configured.length === 0) return jsonError(502, 'upstream_unavailable')
   }
 
-  const models = [...new Set([...configured, ...saved])]
+  // The models chosen in Settings → Models. A server without that route simply adds none.
+  let provided: string[] = []
+  try {
+    const upstream = await fetch(agentryUrl('/agents/model-providers', ''), {
+      headers: agentryHeaders(auth.authorization, { accept: 'application/json' }),
+      signal: req.signal,
+      cache: 'no-store',
+    })
+    if (upstream.ok) {
+      const body = (await upstream.json()) as { data?: Array<{ models?: string[] }> }
+      provided = (body.data ?? []).flatMap((provider) => provider.models ?? [])
+    } else await upstream.body?.cancel()
+  } catch (error) {
+    if (req.signal.aborted) throw error
+  }
+
+  const models = [...new Set([...configured, ...provided, ...saved])]
   return Response.json({ models }, { headers: { 'cache-control': 'no-store' } })
 }

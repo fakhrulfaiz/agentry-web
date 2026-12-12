@@ -2,8 +2,10 @@
 
 import { Avatar } from '@astryxdesign/core/Avatar'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { api } from '@/api/client'
+import { settingsHref } from '@/ui/settings/settings-index'
 
 /** The browser-safe identity the guarded layout passes down (`publicIdentity`). */
 export interface ShellIdentity {
@@ -25,6 +27,7 @@ export async function signOut(): Promise<void> {
 
 /** Shows who is signed in (owner and roles from the BFF), plus Settings and Sign out. */
 export function UserMenu({ identity }: { identity: ShellIdentity }) {
+  const router = useRouter()
   const [signingOut, setSigningOut] = useState(false)
   const roles = identity.roles.length > 0 ? identity.roles.join(', ') : 'No roles'
   return (
@@ -48,7 +51,7 @@ export function UserMenu({ identity }: { identity: ShellIdentity }) {
           ],
         },
         { type: 'divider' },
-        { label: 'Settings', href: '/settings' },
+        { label: 'Settings', onClick: () => router.push(settingsHref(window.location.pathname, window.location.search, 'general'), { scroll: false }) },
         {
           label: 'Sign out',
           onClick: () => {

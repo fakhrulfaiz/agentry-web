@@ -196,7 +196,7 @@ export function FolderPicker({ isOpen, title = 'Choose a folder', rootLabel = '/
 
   return (
     <Dialog isOpen={isOpen} onOpenChange={(open) => !open && onClose()} width="min(760px, 96vw)" purpose="form" aria-label={title}>
-      <DialogHeader title={title} />
+      <DialogHeader title={title} onOpenChange={(open) => !open && onClose()} />
       <VStack gap={3} xstyle={ui.body}>
         <Breadcrumbs label="Selected folder" separator="›">
           <BreadcrumbItem onClick={() => goTo('')} isCurrent={crumbs.length === 0}>{rootLabel}</BreadcrumbItem>

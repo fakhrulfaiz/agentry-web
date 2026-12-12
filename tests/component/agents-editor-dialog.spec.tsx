@@ -9,7 +9,7 @@ import { AgentsPage } from '@/ui/agents/AgentsPage'
 
 const { apiMock, nav } = vi.hoisted(() => ({
   apiMock: {
-    listAgents: vi.fn(async () => ({ data: [{ id: 'agent_1', name: 'Mailer', model: 'm1', instructions: 'Sort mail' }] })),
+    listAgents: vi.fn(async () => ({ data: [{ id: 'agent_1', name: 'Mailer', model: 'm1', instructions: 'Sort mail', description: 'Keeps your inbox tidy' }] })),
     models: vi.fn(async () => ['m1']),
     listHostTools: vi.fn(async () => []),
     getAgent: vi.fn(async () => ({ id: 'agent_1', name: 'Mailer', model: 'm1', instructions: 'Sort mail' })),
@@ -27,15 +27,28 @@ afterEach(() => {
 })
 
 describe('editorTargetOf', () => {
-  it('reads new, starter and agent from the URL', () => {
+  it('reads new and agent from the URL', () => {
     expect(editorTargetOf(new URLSearchParams(''))).toBeNull()
     expect(editorTargetOf(new URLSearchParams('new=1'))).toEqual({ kind: 'new' })
-    expect(editorTargetOf(new URLSearchParams('starter=planner'))).toEqual({ kind: 'new', starterId: 'planner' })
     expect(editorTargetOf(new URLSearchParams('agent=agent_1'))).toEqual({ kind: 'edit', agentId: 'agent_1' })
   })
 })
 
 describe('AgentsPage editor', () => {
+  it('shows the saved description on an agent card', async () => {
+    render(<AgentsPage />)
+    expect(await screen.findByText('Keeps your inbox tidy')).toBeInTheDocument()
+  })
+
+  it('shows the Learns mark and the to-review token, which opens the editor at Learning', async () => {
+    apiMock.listAgents.mockResolvedValueOnce({ data: [{ id: 'agent_1', name: 'Mailer', model: 'm1', instructions: 'Sort mail', description: 'Keeps your inbox tidy', learning: { enabled: true, memory: false, auto_approve: false }, learning_pending: 2 }] } as never)
+    const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => {})
+    render(<AgentsPage />)
+    expect(await screen.findByText('Learns')).toBeInTheDocument()
+    await userEvent.click(screen.getByText('2 to review'))
+    expect(push).toHaveBeenCalledWith(null, '', '/agents?agent=agent_1#learning')
+  })
+
   it('opens the editor dialog over the list for ?agent=', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: [] })))
     nav.params = new URLSearchParams('agent=agent_1')

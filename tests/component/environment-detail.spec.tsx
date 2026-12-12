@@ -21,7 +21,12 @@ const apiMock = vi.hoisted(() => ({
   deleteSandboxEnvironment: vi.fn(),
   uploadEnvironmentFile: vi.fn(),
   listSandboxTemplates: vi.fn(),
+  getEnvironmentNetworkLog: vi.fn(),
+  updateSandboxTemplate: vi.fn(),
   listSessions: vi.fn(),
+  listEnvironmentSnapshots: vi.fn(),
+  listAllEnvironmentSnapshots: vi.fn(),
+  snapshotDownloadUrl: vi.fn((id: string) => `/dl/${id}`),
 }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/client')>()), api: apiMock }))
 vi.mock('@/chat/use-conversation', () => ({ goToLogin: vi.fn() }))
@@ -38,6 +43,10 @@ beforeEach(() => {
   apiMock.listEnvironmentFiles.mockResolvedValue({ object: 'list', data: [], has_more: false })
   apiMock.listSandboxProviders.mockRejectedValue(new Error('no places'))
   apiMock.listSandboxTemplates.mockResolvedValue({ object: 'list', data: [], has_more: false })
+  apiMock.getEnvironmentNetworkLog.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.updateSandboxTemplate.mockResolvedValue({})
+  apiMock.listEnvironmentSnapshots.mockResolvedValue({ object: 'list', data: [], has_more: false })
+  apiMock.listAllEnvironmentSnapshots.mockResolvedValue({ object: 'list', data: [], has_more: false })
   apiMock.listSessions.mockResolvedValue({ object: 'list', data: [], has_more: false, first_id: null, last_id: null })
 })
 afterEach(() => {
@@ -56,7 +65,7 @@ describe('EnvironmentDetail', () => {
     for (const name of ['Start', 'Stop', 'New chat here']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     expect(apiMock.listEnvironmentFiles).not.toHaveBeenCalled()
     await userEvent.setup().click(screen.getByRole('button', { name: 'More actions' }))
-    expect(await screen.findByRole('menuitem', { name: 'Delete environment' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Delete sandbox' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Reset' })).not.toBeInTheDocument()
     apiMock.getSandboxEnvironment.mockResolvedValue(running)
     expect(await screen.findByRole('button', { name: 'Stop' }, { timeout: 6000 })).toBeInTheDocument()
@@ -84,6 +93,18 @@ describe('EnvironmentDetail', () => {
     expect(screen.getByText('Stopped')).toBeInTheDocument()
   })
 
+  it('a running sandbox on an unavailable place says why and hides lifecycle actions', async () => {
+    const user = userEvent.setup()
+    apiMock.getSandboxEnvironment.mockResolvedValue({ ...base, sandbox: { state: 'running', image: 'python:3.13', place: 'gpu1', gpus: 1 } })
+    apiMock.listSandboxProviders.mockResolvedValue({ object: 'list', data: [{ name: 'sandbox', places: [{ id: 'gpu1', name: 'GPU box', kind: 'docker-ssh', default: true, available: false, reason: 'no answer within 5000 ms', capabilities: { reset: true, isolated: true, gpu: true } }] }] })
+    render(<EnvironmentDetail environmentId="env_sbx" />)
+    expect(await screen.findByText('Place unavailable: GPU box (no answer within 5000 ms)')).toBeInTheDocument()
+    expect(screen.getByText('GPU box is unavailable')).toBeInTheDocument()
+    for (const name of ['Stop', 'Start', 'New chat here']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(screen.queryByRole('menuitem', { name: 'Reset' })).not.toBeInTheDocument()
+  })
+
   it('resets after confirmation, wiping files only when asked', async () => {
     apiMock.resetSandboxEnvironment.mockResolvedValue(running)
     const user = userEvent.setup()
@@ -104,7 +125,7 @@ describe('EnvironmentDetail', () => {
     await screen.findByText(/on E2B/)
     await user.click(await screen.findByRole('button', { name: 'More actions' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Reset' }))
-    expect(await screen.findByText('Reset deletes all files in this environment.')).toBeInTheDocument()
+    expect(await screen.findByText('Reset deletes all files in this sandbox.')).toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: 'Keep workspace files' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Reset and delete files' }))
     await waitFor(() => expect(apiMock.resetSandboxEnvironment).toHaveBeenCalledWith('env_sbx', false))
@@ -129,7 +150,7 @@ describe('EnvironmentDetail', () => {
     apiMock.getSandboxEnvironment.mockResolvedValue({ ...base, sandbox: { state: 'gone' } })
     render(<EnvironmentDetail environmentId="env_sbx" />)
     expect(await screen.findByText('This sandbox is gone')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Delete environment' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Delete sandbox' })).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Back to sandboxes' })).toBeInTheDocument()
     expect(apiMock.listEnvironmentFiles).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
@@ -158,7 +179,7 @@ describe('EnvironmentDetail', () => {
     apiMock.getSandboxEnvironment.mockResolvedValue(stopped)
     apiMock.listEnvironmentFiles.mockRejectedValue(new ApiError(500, 'internal', '[unimplemented]'))
     render(<EnvironmentDetail environmentId="env_sbx" />)
-    expect(await screen.findByText('Start the environment to see its files.')).toBeInTheDocument()
+    expect(await screen.findByText('Start the sandbox to see its files.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
   })
 
@@ -177,7 +198,7 @@ describe('EnvironmentDetail', () => {
     expect(within(about).getByText('ripgrep')).toBeInTheDocument()
     expect(within(about).getByText('pandas')).toBeInTheDocument()
     expect(within(about).getByText('Last used')).toBeInTheDocument()
-    expect(within(about).getByRole('button', { name: 'Copy environment ID' })).toBeInTheDocument()
+    expect(within(about).getByRole('button', { name: 'Copy sandbox ID' })).toBeInTheDocument()
     expect(within(about).queryByText('GPUs')).not.toBeInTheDocument()
   })
 
@@ -199,7 +220,7 @@ describe('EnvironmentDetail', () => {
 
   it('says what an empty workspace is for', async () => {
     render(<EnvironmentDetail environmentId="env_sbx" />)
-    expect(await screen.findByText('No files yet. Files the agent writes in /workspace show here.')).toBeInTheDocument()
+    expect(await screen.findByText('No files yet.')).toBeInTheDocument()
   })
 
   it('switches between Files, Terminal and Chats, and lists the chats on this environment newest first', async () => {
@@ -216,5 +237,56 @@ describe('EnvironmentDetail', () => {
     expect(links.map((l) => l.textContent)).toEqual(['Plot the sales', 'Fix the parser'])
     expect(links[0]).toHaveAttribute('href', '/c/s1')
     expect(screen.queryByText('Elsewhere')).not.toBeInTheDocument()
+  })
+
+  it('has a Snapshots tab that lists snapshots, and delete offers to remove them too', async () => {
+    const snaps = [{ id: `snap_${'a'.repeat(32)}`, object: 'snapshot', environment_id: 'env_sbx', place: 'service', level: 'workspace', name: 'Before the refactor', state: 'ready', size_bytes: 10, error: null, created_at: 1_700_000_000, expires_at: null }]
+    apiMock.listEnvironmentSnapshots.mockResolvedValue({ object: 'list', data: snaps, has_more: false })
+    apiMock.deleteSandboxEnvironment.mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<EnvironmentDetail environmentId="env_sbx" />)
+    await user.click(await screen.findByRole('tab', { name: /Snapshots/ }))
+    expect(await screen.findByText('Before the refactor')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More actions' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete sandbox' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Also delete its 1 snapshot' }))
+    await user.click(screen.getByRole('button', { name: 'Delete sandbox' }))
+    await waitFor(() => expect(apiMock.deleteSandboxEnvironment).toHaveBeenCalledWith('env_sbx', { deleteSnapshots: true }))
+  })
+
+  it('shows network mode in About and blocked count from the network log', async () => {
+    apiMock.getSandboxEnvironment.mockResolvedValue({ ...base, template_id: 'tpl_sites', sandbox: { state: 'running', image: 'python:3.13' } })
+    apiMock.listSandboxTemplates.mockResolvedValue({
+      object: 'list',
+      data: [{
+        id: 'tpl_sites', object: 'agent.environment.template', name: 'Locked down',
+        resources: { cpus: 1, memory_mb: 1024 },
+        packages: { system: [], python: [], npm: [] },
+        network: { access: 'restricted', allowed_domains: ['github.com'] }, allowed_sites: ['github.com'],
+        files: [],
+        provider: 'sandbox',
+        image: 'img:1',
+        built_in: false,
+        place: 'place_1',
+        unsupported_fields: [],
+        created_at: 1, updated_at: 1,
+      }],
+      has_more: false,
+    })
+    apiMock.getEnvironmentNetworkLog.mockResolvedValue({
+      object: 'list',
+      data: [
+        { host: 'github.com', count: 2, allowed: true, last_at: 1_760_000_000 },
+        { host: 'evil.com', count: 1, allowed: false, last_at: 1_760_000_100 },
+      ],
+    })
+    const user = userEvent.setup()
+    render(<EnvironmentDetail environmentId="env_sbx" />)
+    expect(await screen.findByText('Some sites')).toBeInTheDocument()
+    expect(screen.getByText('github.com')).toBeInTheDocument()
+    await user.click(await screen.findByRole('tab', { name: /Network/ }))
+    expect(await screen.findByText('evil.com')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Network \(1 blocked\)/ })).toBeInTheDocument())
+    expect(screen.getAllByText('1 blocked').length).toBeGreaterThan(0)
   })
 })

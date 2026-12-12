@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T12:06:11.019286+00:00",
+  "title": "Design System: Agentry",
+  "extensions": {
+    "colorMeta": {
+      "signal-blue": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "tonalRamp": [
+          "oklch(15% 0.09 259)",
+          "oklch(25% 0.124 259)",
+          "oklch(35% 0.159 259)",
+          "oklch(48% 0.19 259)",
+          "oklch(60% 0.19 259)",
+          "oklch(72% 0.169 259)",
+          "oklch(85% 0.124 259)",
+          "oklch(95% 0.09 259)"
+        ]
+      },
+      "signal-blue-ink": {
+        "role": "primary",
+        "displayName": "Signal Blue Ink"
+      },
+      "signal-blue-wash": {
+        "role": "primary",
+        "displayName": "Signal Blue Wash"
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper"
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card"
+      },
+      "desk-surface": {
+        "role": "neutral",
+        "displayName": "Desk Surface"
+      },
+      "muted-fill": {
+        "role": "neutral",
+        "displayName": "Muted Fill"
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline"
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "oklch(15% 0.0 0)",
+          "oklch(25% 0.0 0)",
+          "oklch(35% 0.0 0)",
+          "oklch(48% 0.0 0)",
+          "oklch(60% 0.0 0)",
+          "oklch(72% 0.0 0)",
+          "oklch(85% 0.0 0)",
+          "oklch(95% 0.0 0)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Ink Soft"
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Success"
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Warning"
+      },
+      "error": {
+        "role": "status",
+        "displayName": "Error"
+      },
+      "tile-blue": {
+        "role": "identity",
+        "displayName": "Tile Blue"
+      },
+      "tile-violet": {
+        "role": "identity",
+        "displayName": "Tile Violet"
+      },
+      "tile-green": {
+        "role": "identity",
+        "displayName": "Tile Green"
+      },
+      "tile-orange": {
+        "role": "identity",
+        "displayName": "Tile Orange"
+      },
+      "tile-pink": {
+        "role": "identity",
+        "displayName": "Tile Pink"
+      },
+      "tile-teal": {
+        "role": "identity",
+        "displayName": "Tile Teal"
+      },
+      "tile-amber": {
+        "role": "identity",
+        "displayName": "Tile Amber"
+      },
+      "tile-red": {
+        "role": "identity",
+        "displayName": "Tile Red"
+      },
+      "tile-slate": {
+        "role": "identity",
+        "displayName": "Tile Slate"
+      },
+      "signal-blue-dark": {
+        "role": "primary",
+        "displayName": "Signal Blue (dark)"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Top-level page titles, rarely."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section and dialog titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles and panel headers."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Chat, descriptions, forms; 16px on touch screens."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Metadata, card facts, captions."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Code, tool arguments/output, ids, paths."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-low",
+        "value": "0 2px 4px oklch(0 0 0 / 5%), 0 4px 8px oklch(0 0 0 / 10%)",
+        "purpose": "Hover lift on actionable cards."
+      },
+      {
+        "name": "shadow-med",
+        "value": "0 2px 4px oklch(0 0 0 / 5%), 0 4px 12px oklch(0 0 0 / 10%)",
+        "purpose": "Popovers and menus."
+      },
+      {
+        "name": "shadow-high",
+        "value": "0 4px 6px oklch(0 0 0 / 10%), 0 12px 24px oklch(0 0 0 / 15%)",
+        "purpose": "Dialogs and drawers."
+      },
+      {
+        "name": "shadow-inset-selected",
+        "value": "inset 0 0 0 2px #0074e280",
+        "purpose": "Selected ring."
+      },
+      {
+        "name": "shadow-inset-error",
+        "value": "inset 0 0 0 2px #de47454D",
+        "purpose": "Validation error ring."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.24, 1, 0.4, 1)",
+        "purpose": "Default easing; also entrance and move."
+      },
+      {
+        "name": "ease-exit",
+        "value": "cubic-bezier(0.3, 0, 0.6, 0.6)",
+        "purpose": "Leaving elements."
+      },
+      {
+        "name": "duration-fast",
+        "value": "125ms",
+        "purpose": "Hover, lift, small state changes."
+      },
+      {
+        "name": "duration-medium",
+        "value": "300ms",
+        "purpose": "Panels, Entrance slide-ins."
+      },
+      {
+        "name": "duration-slow",
+        "value": "700ms",
+        "purpose": "Rare, large transitions."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "touch-compact",
+        "value": "width < 1024px and pointer: coarse",
+        "purpose": "Type scale steps up (body 16px)."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action in a view or dialog footer.",
+      "html": "<button class=\"ds-btn-primary\">Start chat</button>",
+      "css": ".ds-btn-primary{background:#2563eb;color:#fff;border:0;border-radius:6px;padding:7px 14px;font:500 14px/1.4 Inter, -apple-system, 'Segoe UI', Roboto, sans-serif;cursor:pointer;transition:background 125ms cubic-bezier(.24,1,.4,1)}.ds-btn-primary:hover{background:#1d4ed8}.ds-btn-primary:focus-visible{outline:2px solid #2563eb;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Other choices beside the primary, e.g. Cancel.",
+      "html": "<button class=\"ds-btn-secondary\">Cancel</button>",
+      "css": ".ds-btn-secondary{background:#f3f4f6;color:#262626;border:1px solid #e5e7eb;border-radius:6px;padding:7px 14px;font:500 14px/1.4 Inter, -apple-system, 'Segoe UI', Roboto, sans-serif;cursor:pointer;transition:background 125ms}.ds-btn-secondary:hover{background:#e5e7eb}.ds-btn-secondary:focus-visible{outline:2px solid #2563eb;outline-offset:2px}"
+    },
+    {
+      "name": "Ghost Icon Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Toolbar and row actions; icons stay icons, with a label.",
+      "html": "<button class=\"ds-btn-ghost\" aria-label=\"More\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><circle cx=\"5\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><circle cx=\"19\" cy=\"12\" r=\"2\"/></svg></button>",
+      "css": ".ds-btn-ghost{background:transparent;color:#4b5563;border:0;border-radius:6px;padding:6px;display:inline-grid;place-items:center;cursor:pointer;transition:background 125ms}.ds-btn-ghost:hover{background:#f3f4f6;color:#262626}.ds-btn-ghost:focus-visible{outline:2px solid #2563eb;outline-offset:2px}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "text-input",
+      "description": "Fields and selects, one radius step quieter than buttons.",
+      "html": "<input class=\"ds-input\" placeholder=\"Name your agent\">",
+      "css": ".ds-input{background:#fff;color:#262626;border:1px solid #e5e7eb;border-radius:4px;padding:7px 10px;font:400 14px/1.4 Inter, -apple-system, 'Segoe UI', Roboto, sans-serif;width:260px;transition:border-color 125ms}.ds-input:hover{border-color:#d4d4d4}.ds-input:focus-visible{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px #3b82f633}"
+    },
+    {
+      "name": "Entity Card",
+      "kind": "card",
+      "refersTo": "entity-card",
+      "description": "An agent, bot, sandbox or skill you can open; lifts on hover.",
+      "html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-tile\">R</span><span class=\"ds-card-body\"><strong>Researcher</strong><small>Finds and summarises sources</small></span></a>",
+      "css": ".ds-card{display:flex;gap:12px;align-items:center;width:300px;padding:16px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;color:#262626;text-decoration:none;font:400 14px/1.5 Inter, -apple-system, 'Segoe UI', Roboto, sans-serif;transition:transform 125ms cubic-bezier(.24,1,.4,1),box-shadow 125ms,border-color 125ms}.ds-card:hover{border-color:#2563eb;transform:translateY(-1px);box-shadow:0 2px 4px rgba(0,0,0,.05),0 4px 8px rgba(0,0,0,.1)}.ds-card:focus-visible{outline:2px solid #2563eb;outline-offset:2px}.ds-card-body{display:flex;flex-direction:column}.ds-card-body small{color:#4b5563;font-size:12px}.ds-tile{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;background:color-mix(in srgb,#8b5cf6 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#8b5cf6 22%,transparent);color:#8b5cf6;font-weight:600}@media (prefers-reduced-motion:reduce){.ds-card:hover{transform:none}}"
+    },
+    {
+      "name": "Icon Tile",
+      "kind": "custom",
+      "refersTo": "icon-tile-md",
+      "description": "Identity tile: one hue at 16% fill, 22% ring, full-hue glyph.",
+      "html": "<span class=\"ds-tiles\"><span class=\"ds-t\" style=\"--h:#3b82f6\">A</span><span class=\"ds-t\" style=\"--h:#22a06b\">S</span><span class=\"ds-t\" style=\"--h:#f97316\">B</span><span class=\"ds-t\" style=\"--h:#0e9f9a\">E</span></span>",
+      "css": ".ds-tiles{display:flex;gap:8px}.ds-t{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:600 15px Inter, -apple-system, 'Segoe UI', Roboto, sans-serif;color:var(--h);background:color-mix(in srgb,var(--h) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h) 22%,transparent)}"
+    },
+    {
+      "name": "Sidebar Nav",
+      "kind": "nav",
+      "description": "Shell sidebar: page links then chats; selected row highlighted.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" class=\"ds-nav-i\">New chat</a><a href=\"#\" class=\"ds-nav-i is-on\" aria-current=\"page\">Agents</a><a href=\"#\" class=\"ds-nav-i\">Scheduled</a><a href=\"#\" class=\"ds-nav-i\">Sandboxes</a></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:2px;width:220px;padding:8px;background:#f9fafb;border-right:1px solid #e5e7eb;font:400 14px/1.4 Inter, -apple-system, 'Segoe UI', Roboto, sans-serif}.ds-nav-i{padding:6px 10px;border-radius:6px;color:#262626;text-decoration:none;transition:background 125ms}.ds-nav-i:hover{background:#f3f4f6}.ds-nav-i.is-on{background:#e0f2fe;color:#2563eb;font-weight:500}.ds-nav-i:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Familiar Desk",
+    "overview": "**Creative North Star: \"The Familiar Desk\"**\n\nAgentry should feel like a desk you already know how to use. The chat, the sidebar, the composer and the menus sit where claude.ai trained people to look for them. They are plain, readable and quiet, so nothing about the tool needs explaining. Familiarity comes first: novelty goes only to what Agentry adds (tool cards, subagents, sandboxes, bots), and even there the presentation stays calm.\n\nThe desk is mostly paper and hairlines: white or near-black surfaces, flat neutral greys, thin borders and one blue signal colour. Warmth comes from small, specific touches, never from decoration: a composer rounder than the fields around it, tinted icon tiles that give each agent, bot, skill and sandbox a recognisable face, and a gentle lift on cards you can act on. Density is moderate (14px body text on desktop, 16px on touch screens). Rows are used for long lists and cards for things you pick between.\n\nThe agent's work is the content, and the chrome recedes around it. Agentry rejects two looks outright: the gradient \"AI glow\" (purple-blue gradients, glowing orbs, sparkle decoration) and dashboard clutter (KPI walls, card-in-card admin templates).",
+    "keyCharacteristics": [
+      "Neutral paper and hairline surfaces in light and dark, with a single blue accent.",
+      "Inter throughout and JetBrains Mono for code, with no display face.",
+      "Small radii on controls and rounder radii only where conversation happens.",
+      "Flat at rest, with a lift only in response to state.",
+      "Colour hues kept for identity (icon tiles) and status, never for decoration."
+    ],
+    "rules": [
+      {
+        "name": "The Thumb-Sized Rule",
+        "body": "On touch screens every control has a tap area at least 44px tall. The control keeps its drawn size, and an invisible hit area grows past it (`app/globals.css`, `pointer: coarse`). Side-by-side items grow only vertically so they never cover their neighbours.",
+        "section": "layout"
+      },
+      {
+        "name": "The Whole Label Rule",
+        "body": "Buttons never shrink (`flex-shrink: 0` in the theme). In a crowded row the text beside them wraps, and on a phone the row wraps.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Signal Rule",
+        "body": "Signal Blue is the only accent in the chrome. Any other hue appears only inside an icon tile or as a status colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Theme-Only Colour Rule",
+        "body": "Every colour comes from a theme token (`brand.ts`, then rebuilt with `astryx theme build`) or from the tile palette. No raw hex in components and no `:root` overrides.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Inter is the only text face. Do not add a display or serif face for flavour.",
+        "section": "typography"
+      },
+      {
+        "name": "The Scale Is the Theme's Rule",
+        "body": "Sizes come from the astryx font-size tokens (`--font-size-*`), which already scale for touch screens and dynamic type. Never set a pixel font size.",
+        "section": "typography"
+      },
+      {
+        "name": "The Density Lives in the Theme Rule",
+        "body": "A roomier or tighter app is a theme change, never a gap or padding tweak on one page.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat-at-Rest Rule",
+        "body": "Nothing casts a shadow while idle except a surface that floats above the page.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Status and Mascot Colour Rule",
+        "body": "The One Signal Rule governs chrome. Theme status colours (accent for working, warning for needs you, success, error) may mark live state on bot rows, cards and dots, as dots and as the state word. A bot's own mascot colour may tint a panel where that bot is the subject (Overview cards, the roster), at the same 14 to 16% tint as an icon tile; never in chrome, buttons or links. (2026-12-05)",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "**Do** build every surface from astryx components and theme tokens, using StyleX only for layout glue.",
+      "**Do** keep Signal Blue as the only accent in the chrome. Identity hues live inside icon tiles, and a bot's colour may tint panels about that bot.",
+      "**Do** use bordered rows for long lists and cards for choices.",
+      "**Do** keep surfaces flat at rest, using `liftStyles.card` only on cards the user can act on.",
+      "**Do** honour reduced motion: entrances and lifts drop their movement, and durations come from the `--duration-*` and `--ease-*` tokens.",
+      "**Do** meet claude.ai's conventions for chat, sidebar and composer placement."
+    ],
+    "donts": [
+      "**Don't** use gradient \"AI glow\" decoration: no purple-blue gradients, glowing orbs or sparkles.",
+      "**Don't** build dashboard clutter: no KPI walls and no cards nested inside cards.",
+      "**Don't** use Anthropic's name, marks, licensed fonts or exact colours in Agentry's own brand.",
+      "**Don't** write raw hex, pixel font sizes, `className` or inline `style` in components (the icon tile's computed tint is the documented exception).",
+      "**Don't** add a second text family or a decorative display face.",
+      "**Don't** remove information or turn icon buttons into text during a redesign."
+    ]
+  }
+}

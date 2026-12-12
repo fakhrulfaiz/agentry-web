@@ -161,6 +161,7 @@ describe('ScheduleDetail', () => {
         title: 'Standup too',
         prompt: 'Summarise the standup and email it to me.',
         timing: { kind: 'every', every_seconds: 900 },
+        notify_on_finish: false,
         revision: 'r1',
       }),
     )
@@ -231,6 +232,7 @@ describe('ScheduleDetail', () => {
           kind: 'weekly',
           weekly: { time: '08:00:00.000', time_zone: 'UTC', weekdays: [1, 2, 3, 4, 5] },
         },
+        notify_on_finish: false,
         revision: 'r1',
       }),
     )

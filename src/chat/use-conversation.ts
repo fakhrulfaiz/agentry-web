@@ -63,7 +63,7 @@ import { cached, remember } from '@/ui/page-cache'
 export type Connection = 'live' | 'reconnecting' | 'closed'
 /** Why the stream was closed for good (403 or 404 from the stream route). */
 export type ClosedReason = 'forbidden' | 'not_found'
-export type ActionAnswer = { decision: 'approve' | 'deny' | 'answer'; payload?: unknown }
+export type ActionAnswer = { decision: 'approve' | 'deny' | 'answer'; payload?: unknown; /** Always allow: stop asking for this. */ remember?: boolean }
 
 export const BACKOFF_START_MS = 1_000
 export const BACKOFF_CAP_MS = 30_000

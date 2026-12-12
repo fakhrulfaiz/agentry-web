@@ -5,9 +5,7 @@
  * warning) before installing it, and write or edit a one-file skill.
  */
 import { Banner } from '@astryxdesign/core/Banner'
-import { Button } from '@astryxdesign/core/Button'
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
-import { HStack } from '@astryxdesign/core/HStack'
+import { FormDialog } from '@/ui/shared/FormDialog'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
@@ -36,34 +34,38 @@ export function SkillReviewDialog({ manifest, onInstall, onDiscard, onClose, bus
 }) {
   const skill = manifest?.skill
   return (
-    <Dialog isOpen={manifest !== null} onOpenChange={(open) => !open && onClose()} width={720} purpose="form">
+    <FormDialog
+      isOpen={manifest !== null}
+      onClose={onClose}
+      width={720}
+      title={skill ? `Review ${skill.name}` : 'Review skill'}
+      subtitle={skill?.description}
+      cancel={{ label: 'Discard', onClick: onDiscard }}
+      isBusy={busy}
+      action={{ label: 'Install', onClick: onInstall, isLoading: busy }}
+    >
       {manifest && skill && (
-        <VStack gap={4}>
-          <DialogHeader title={`Review ${skill.name}`} subtitle={skill.description} onOpenChange={(open) => !open && onClose()} />
-          {skill.has_scripts && (
-            <Banner status="warning" title="This skill includes scripts that run in your agent's sandbox." description="Install it only if you trust where it came from." />
-          )}
-          {skill.origin && (
-            <Text type="supporting" color="secondary">
-              From {skill.origin.repo}/{skill.origin.path} at {skill.origin.commit.slice(0, 7)}
-            </Text>
-          )}
-          <List density="compact" hasDividers header={<Text weight="medium">Files</Text>}>
-            {manifest.files.map((f) => (
-              <ListItem key={f.path} label={f.path} endContent={<Text type="supporting" color="secondary">{formatSize(f.bytes)}</Text>} />
-            ))}
-          </List>
-          <VStack gap={2}>
-            <Text weight="medium">SKILL.md</Text>
-            <Markdown text={bodyOf(manifest.skill_md)} />
-          </VStack>
-          <HStack gap={2} justify="end">
-            <Button label="Discard" variant="ghost" onClick={onDiscard} isDisabled={busy} />
-            <Button label="Install" variant="primary" onClick={onInstall} isLoading={busy} />
-          </HStack>
-        </VStack>
+        <>
+      {skill.has_scripts && (
+        <Banner status="warning" title="This skill includes scripts that run in your agent's sandbox." description="Install it only if you trust where it came from." />
       )}
-    </Dialog>
+      {skill.origin && (
+        <Text type="supporting" color="secondary">
+          From {skill.origin.repo}/{skill.origin.path} at {skill.origin.commit.slice(0, 7)}
+        </Text>
+      )}
+      <List density="compact" hasDividers header={<Text weight="medium">Files</Text>}>
+        {manifest.files.map((f) => (
+          <ListItem key={f.path} label={f.path} endContent={<Text type="supporting" color="secondary">{formatSize(f.bytes)}</Text>} />
+        ))}
+      </List>
+      <VStack gap={2}>
+        <Text weight="medium">SKILL.md</Text>
+        <Markdown text={bodyOf(manifest.skill_md)} />
+      </VStack>
+        </>
+      )}
+    </FormDialog>
   )
 }
 
@@ -73,7 +75,7 @@ export interface SkillDraft {
   body: string
 }
 
-export function SkillEditorDialog({ isOpen, initial, onSave, onClose, error, busy }: {
+export function SkillEditorDialog({ isOpen, initial, onSave, onClose, error, busy, actionLabel = 'Save skill' }: {
   isOpen: boolean
   /** Editing keeps the name fixed. */
   initial?: SkillDraft
@@ -81,22 +83,23 @@ export function SkillEditorDialog({ isOpen, initial, onSave, onClose, error, bus
   onClose(): void
   error?: string | null
   busy?: boolean
+  /** The footer button's text; defaults to "Save skill". */
+  actionLabel?: string
 }) {
   const [draft, setDraft] = useState<SkillDraft>(initial ?? { name: '', description: '', body: '' })
   const set = (patch: Partial<SkillDraft>) => setDraft((d) => ({ ...d, ...patch }))
   return (
-    <Dialog isOpen={isOpen} onOpenChange={(open) => !open && onClose()} width={640} purpose="form">
-      <VStack gap={4}>
-        <DialogHeader title={initial ? `Edit ${initial.name}` : 'Write a skill'} subtitle="A skill is a set of instructions your agents load when a task needs it." onOpenChange={(open) => !open && onClose()} />
-        {error && <Banner status="error" title={error} />}
-        <TextInput label="Name" description="Lowercase words joined by hyphens, such as weekly-report." value={draft.name} onChange={(name) => set({ name })} isDisabled={initial !== undefined} isRequired />
-        <TextInput label="Description" description="When an agent should use it." value={draft.description} onChange={(description) => set({ description })} isRequired />
-        <TextArea label="Instructions" description="Markdown." rows={12} value={draft.body} onChange={(body) => set({ body })} isRequired />
-        <HStack gap={2} justify="end">
-          <Button label="Cancel" variant="ghost" onClick={onClose} />
-          <Button label="Save skill" variant="primary" onClick={() => onSave(draft)} isLoading={busy} isDisabled={!draft.name || !draft.description || !draft.body} />
-        </HStack>
-      </VStack>
-    </Dialog>
+    <FormDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      width={640}
+      title={initial ? `Edit ${initial.name}` : 'Write a skill'}
+      action={{ label: actionLabel, onClick: () => onSave(draft), isLoading: busy, isDisabled: !draft.name || !draft.description || !draft.body }}
+    >
+      {error && <Banner status="error" title={error} />}
+      <TextInput label="Name" description="Lowercase words joined by hyphens, such as weekly-report." value={draft.name} onChange={(name) => set({ name })} isDisabled={initial !== undefined} isRequired />
+      <TextInput label="Description" value={draft.description} onChange={(description) => set({ description })} isRequired />
+      <TextArea label="Instructions" description="Markdown." rows={12} value={draft.body} onChange={(body) => set({ body })} isRequired />
+    </FormDialog>
   )
 }

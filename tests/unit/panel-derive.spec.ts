@@ -43,7 +43,7 @@ describe('deriveTasks', () => {
       ['a', 'running', undefined, 0],
       ['b', 'done', 12, 1],
       ['c', 'failed', undefined, 0],
-      ['d', 'closed', undefined, 0],
+      ['d', 'done', undefined, 0],
     ])
   })
 })

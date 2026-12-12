@@ -79,7 +79,6 @@ describe('ArtifactsPage', () => {
   it('shows the empty state', async () => {
     render(<ArtifactsPage />)
     expect(await screen.findByText('No artifacts yet.')).toBeInTheDocument()
-    expect(screen.getByText('Files the agent creates in your chats appear here.')).toBeInTheDocument()
   })
 
   it('opens a seeded new chat from each tile', async () => {

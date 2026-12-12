@@ -1,11 +1,16 @@
 /**
- * Which Markdown image sources are files of the chat's own workspace. The agent
+ * Which Markdown image sources and links are files of the chat's own workspace. The agent
  * writes `![chart](chart.png)` or an absolute path such as
  * `/home/u/agentry-workspaces/dev/sess_<id>/chart.png`; both name a workspace
  * file the BFF can serve. Anything with a scheme (`https:`, `data:`, `//host`)
  * is never a workspace file and stays a link, so a prompt-injected URL cannot
  * make the browser fetch it.
  */
+
+/** True for a link to a file rather than to a page: no scheme, and not rooted at this app (`/…`, `#…`, `?…`). */
+export function isRelativeFileLink(href: string): boolean {
+  return href !== '' && !/^([a-z][a-z0-9+.-]*:|[/#?])/i.test(href)
+}
 
 /** The workspace-relative path `src` names for `sessionId`, or `null` when it is not a workspace file. */
 export function workspaceImagePath(src: string, sessionId: string): string | null {

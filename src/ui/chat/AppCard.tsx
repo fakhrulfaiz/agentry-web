@@ -1,0 +1,78 @@
+'use client'
+
+/**
+ * A mini app the agent showed (`show_app`): runs in a locked frame (`AppFrame`) right in the chat, with Full screen and
+ * Download. While the call's arguments still stream it says "Building <title>…". A newer call with the same app id
+ * collapses this card to one line (`ReplacedApps` lists the replaced views). Generic: agent chats and bot chats use it.
+ */
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { Text } from '@astryxdesign/core/Text'
+import { VStack } from '@astryxdesign/core/VStack'
+import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
+import * as stylex from '@stylexjs/stylex'
+import { createContext, useContext } from 'react'
+import { appFileName, type MiniApp } from '@/chat/mini-app'
+import { AppFrame } from '@/ui/shared/AppFrame'
+import { FullscreenFrame } from '@/ui/shared/FullscreenFrame'
+
+/** View ids of mini apps that a later call replaced. */
+export const ReplacedApps = createContext<ReadonlySet<string>>(new Set())
+
+const styles = stylex.create({
+  well: { overflow: 'hidden', borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-card'] },
+})
+
+function download(app: Pick<MiniApp, 'title' | 'html'>) {
+  const url = URL.createObjectURL(new Blob([app.html], { type: 'text/html' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = appFileName(app.title)
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function AppCard({ viewId, app }: { viewId: string; app: MiniApp }) {
+  const replaced = useContext(ReplacedApps).has(viewId)
+  if (replaced) {
+    return (
+      <Text type="supporting" color="secondary" data-testid="app-replaced">
+        {app.title}: Replaced by a newer version below
+      </Text>
+    )
+  }
+  return (
+    <Card padding={3} width="100%" data-testid="app-card">
+      <VStack gap={2}>
+        <FullscreenFrame
+          stretch
+          note={
+            <HStack gap={2} vAlign="center">
+              <Text type="label">{app.title}</Text>
+              <Text type="supporting" color="secondary">Mini app</Text>
+            </HStack>
+          }
+          bar={<Button label="Download" size="sm" variant="secondary" onClick={() => download(app)} />}
+        >
+          {(full) => (
+            <div {...stylex.props(styles.well)}>
+              <AppFrame title={app.title} html={app.html} fill={full} />
+            </div>
+          )}
+        </FullscreenFrame>
+      </VStack>
+    </Card>
+  )
+}
+
+/** Shown while the call's arguments are still arriving. */
+export function AppBuilding({ title }: { title: string }) {
+  return (
+    <HStack gap={2} vAlign="center" data-testid="app-building">
+      <Spinner size="sm" />
+      <Text type="supporting" color="secondary">Building {title}…</Text>
+    </HStack>
+  )
+}

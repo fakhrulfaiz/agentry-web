@@ -16,6 +16,11 @@ describe('avatarOf', () => {
     expect(AGENT_COLORS).toContain(a.color)
     expect(avatarOf(agent({ icon: 'nope', color: 'mauve' }, 'agent_xyz'))).toEqual(a)
   })
+  it('uses a bot’s own icon and colour ahead of metadata, with a stable fallback', () => {
+    const bot = { id: 'bot_ada', icon: 'mail', color: 'teal' }
+    expect(avatarOf(bot)).toEqual({ icon: 'mail', color: 'teal' })
+    expect(avatarOf({ id: 'bot_ada' })).toEqual(avatarOf({ id: 'bot_ada', metadata: {} }))
+  })
 })
 
 describe('agent form avatar', () => {

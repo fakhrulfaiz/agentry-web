@@ -1,12 +1,12 @@
 {
   "name": "agentry-web",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
+    "dev": "node server.mjs --dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node server.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
@@ -16,9 +16,13 @@
     "@astryxdesign/core": "0.7.17",
     "@astryxdesign/theme-neutral": "0.7.17",
     "@heroicons/react": "2.2.0",
+    "@novnc/novnc": "1.7.0",
+    "@react-three/drei": "10.7.7",
+    "@react-three/fiber": "9.5.0",
     "@stylexjs/stylex": "0.19.1",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "5.5.0",
+    "exceljs": "4.4.0",
     "highlight.js": "11.11.1",
     "iron-session": "^9.0.1",
     "katex": "0.16.22",
@@ -27,7 +31,8 @@
     "next-auth": "5.0.0-beta.32",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "server-only": "0.0.1"
+    "server-only": "0.0.1",
+    "three": "0.183.2"
   },
   "devDependencies": {
     "@astryxdesign/cli": "0.7.17",
@@ -40,6 +45,7 @@
     "@types/node": "^24.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "0.183.1",
     "jsdom": "^31.0.0",
     "typescript": "^5",
     "vitest": "^5.1.0"

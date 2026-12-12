@@ -21,7 +21,7 @@ describe('sandbox environment format', () => {
 
   it('names and last use', () => {
     expect(environmentName(env({ name: 'Data box' }))).toBe('Data box')
-    expect(environmentName(env())).toBe('Unnamed environment')
+    expect(environmentName(env())).toBe('Unnamed sandbox')
     const now = 10_000_000_000
     expect(lastUsed(null, now)).toBeNull()
     expect(lastUsed(now / 1000 - 300, now)).toBe('Used 5 min ago')
@@ -30,7 +30,7 @@ describe('sandbox environment format', () => {
 })
 
 describe('template editor body', () => {
-  const form = { name: ' Data ', provider: 'sandbox', image: 'python:3.13', system: 'jq, curl', python: 'pandas\nrich', npm: '', setup: 'echo a\n\necho b', env: 'A=1\n# note\nB = two', network: false, cpus: '2', memoryGb: '4' }
+  const form = { name: ' Data ', provider: 'sandbox', image: 'python:3.13', system: 'jq, curl', python: 'pandas\nrich', npm: '', setup: 'echo a\n\necho b', env: 'A=1\n# note\nB = two', networkMode: 'off' as const, sites: '', isolation: 'standard' as const, cpus: '2', memoryGb: '4' }
   const all = ['image', 'packages', 'setup_commands', 'env', 'network', 'files', 'resources']
 
   it('builds every field the provider applies', () => {
@@ -38,7 +38,7 @@ describe('template editor body', () => {
       name: 'Data', provider: 'sandbox', image: 'python:3.13',
       packages: { system: ['jq', 'curl'], python: ['pandas', 'rich'], npm: [] },
       setup_commands: [{ command: 'echo a' }, { command: 'echo b' }],
-      env: { A: '1', B: 'two' }, network: { access: 'disabled' }, resources: { cpus: 2, memory_mb: 4096 },
+      env: { A: '1', B: 'two' }, network: 'off', resources: { cpus: 2, memory_mb: 4096 },
     } })
   })
 
@@ -87,7 +87,7 @@ describe('template summaries', () => {
 
 describe('places in the template body', () => {
   it('carries place and gpus only when the provider applies them', () => {
-    const form = { name: 'T', provider: 'sandbox', image: '', system: '', python: '', npm: '', setup: '', env: '', network: true, cpus: '', memoryGb: '', place: 'gpu-box', gpus: 'all' }
+    const form = { name: 'T', provider: 'sandbox', image: '', system: '', python: '', npm: '', setup: '', env: '', networkMode: 'open' as const, sites: '', isolation: 'standard' as const, cpus: '', memoryGb: '', place: 'gpu-box', gpus: 'all' }
     expect(templateBody(form, ['gpus'])).toEqual({ body: { name: 'T', provider: 'sandbox', place: 'gpu-box', gpus: 'all' } })
     expect(templateBody({ ...form, gpus: '0' }, ['gpus'])).toEqual({ body: { name: 'T', provider: 'sandbox', place: 'gpu-box' } })
     expect(templateBody(form, [])).toEqual({ body: { name: 'T', provider: 'sandbox', place: 'gpu-box' } })
@@ -103,5 +103,25 @@ describe('place kinds in plain words', () => {
 
   it('names E2B places', () => {
     expect(placeKindTitle('e2b')).toBe('E2B (hosted)')
+  })
+})
+
+describe('filterEnvironments', () => {
+  it('matches name, image, place and template, and the section filter', async () => {
+    const { filterEnvironments } = await import('@/ui/sandboxes/overview')
+    const mk = (id: string, extra: Record<string, unknown>) => ({ id, provider: 'sandbox', status: 'connected', ...extra }) as never
+    const envs = [
+      mk('a', { name: 'Alpha', template_id: 't1', sandbox: { state: 'running', place: 'p1', image: 'ghcr.io/x/py:1' } }),
+      mk('b', { name: 'Beta', sandbox: { state: 'stopped', place: 'p2' } }),
+      mk('c', { provider: 'local', name: 'Folder' }),
+    ]
+    const places = [{ id: 'p1', name: 'Docker box', available: true }, { id: 'p2', name: 'Cloud', available: true }] as never
+    const templates = [{ id: 't1', name: 'Data' }]
+    const ids = (o: { query: string; filter: 'all' | 'running' | 'stopped' | 'server' | 'unavailable'; place: string }) => filterEnvironments(envs, o, places, templates).map((e) => e.id)
+    expect(ids({ query: 'py:1', filter: 'all', place: '' })).toEqual(['a'])
+    expect(ids({ query: 'cloud', filter: 'all', place: '' })).toEqual(['b'])
+    expect(ids({ query: 'DATA', filter: 'all', place: '' })).toEqual(['a'])
+    expect(ids({ query: '', filter: 'server', place: '' })).toEqual(['c'])
+    expect(ids({ query: '', filter: 'all', place: 'p2' })).toEqual(['b'])
   })
 })

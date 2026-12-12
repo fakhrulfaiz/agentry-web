@@ -67,7 +67,7 @@ hc run --bg --no-parent --outlive-parent --name agentry-web --cwd ~/code/agentry
 
 Check it:
 - `hc read agentry-sandbox` shows the service listening on 3090, plus the admin page line when an admin key is set.
-- In the web app, **Sandboxes → Providers** shows "Isolated sandbox" as **Available**, with its Docker version and the standard image's software.
+- In the web app, **Sandboxes → Machines** shows "Isolated sandbox" as **Available**, with its Docker version and the standard image's software.
 
 After pulling new API code, restart the API; it rebuilds when it starts. After changing the sandbox images, run `pnpm images:build` again.
 
@@ -139,6 +139,10 @@ States you may see:
 | Gone | The sandbox was removed outside Agentry; delete the environment and make a new one |
 
 Environments on **This server** have no Start, Stop or Reset. They are just a folder.
+
+## Moving files-only snapshots between machines
+
+On an environment's **Snapshots** tab, a "Files only" snapshot has a download icon: it saves the workspace as a `.tar.gz`. The upload icon next to the camera takes such a file (or a plain `.tar`) and keeps it as a new snapshot, which you can restore into an environment or start a new environment from. Uploaded snapshots (and those of deleted environments) are listed in a second group on the tab. The service checks every file in the archive and refuses absolute paths, `..`, links that point out of the workspace and device files; the size limit is `AGENTRY_SANDBOX_SNAPSHOT_IMPORT_MAX_MB` (default 2048), and an upload counts toward the per-owner snapshot limit. Whole-sandbox and running-state snapshots cannot be downloaded, and neither can files-only snapshots a place keeps itself (taken while `AGENTRY_SANDBOX_SNAPSHOT_DIR` was not set on the service; `scripts/dev.sh` now defaults it to `~/.local/share/agentry-sandbox/snapshots`).
 
 ## Limits (so an agent can't run away with resources)
 
@@ -219,7 +223,7 @@ The full contract is in `~/code/dsh-agents-api/openapi/agentry.yaml`. The sandbo
 | No "Isolated sandbox" choice | The API has no `AGENTRY_SANDBOX_URL`/`AGENTRY_SANDBOX_KEY`. Set both and restart the API |
 | "Isolated sandbox" disabled, "not reachable" | Start the sandbox service (`hc read agentry-sandbox` for its log), then reload |
 | "refused the configured key" | The API's `AGENTRY_SANDBOX_KEY` doesn't match the service's `AGENTRY_SANDBOX_API_KEYS` hash. Recompute it from the same key file |
-| "Docker is not reachable" | Start Docker Desktop, then reload the Providers tab |
+| "Docker is not reachable" | Start Docker Desktop, then reload the Machines tab |
 | Create fails with "limit … reached" | Delete or stop sandboxes you don't need, or raise the limit (see Limits) |
 | Failed: `setup command "…" failed (exit N)` | Fix the template's command (it runs as `agent` in the workspace; use `sudo` for system changes), then create a new environment or **Reset** |
 | Card says **Unreachable** | The service is down or slow; the environment is fine. Restart the service |

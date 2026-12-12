@@ -78,6 +78,19 @@ describe('Terminal', () => {
     expect(xterm.disposed).toBe(true)
   })
 
+  it('sends an initial command once on the first stream open', async () => {
+    const user = userEvent.setup()
+    const command = 'claude --resume 11111111-2222-3333-4444-555555555555'
+    render(<Terminal environmentId="env_1" initialCommand={command} />)
+    await user.click(screen.getByRole('button', { name: 'Open terminal' }))
+    await waitFor(() => expect(FakeSource.last).toBeDefined())
+    FakeSource.last.emit('open', {})
+    await waitFor(() => expect(apiMock.terminalInput).toHaveBeenCalledWith('env_1', 'term_1', `${command}\r`))
+    expect(apiMock.terminalInput).toHaveBeenCalledTimes(1)
+    FakeSource.last.emit('open', {})
+    expect(apiMock.terminalInput).toHaveBeenCalledTimes(1)
+  })
+
   it('clears the screen when the stream reconnects, since the API replays the retained output', async () => {
     const user = userEvent.setup()
     render(<Terminal environmentId="env_1" />)

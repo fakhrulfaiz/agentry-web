@@ -64,7 +64,7 @@
  * drops an approval that the session snapshot reported. Action views are kept
  * at the end of `items`.
  */
-import type { ConnectRequest, OAIOutputImagePart } from '@/api/types'
+import type { AutoAllowed, ConnectRequest, OAIOutputImagePart } from '@/api/types'
 import type { UserFile } from './attachments'
 import type {
   OAIRequiredAction,
@@ -83,7 +83,7 @@ export type MessageView =
   | { kind: 'user'; id: string; text: string; files?: UserFile[] }
   | { kind: 'assistant'; id: string; text: string; streaming: boolean }
   | { kind: 'reasoning'; id: string; text: string; streaming: boolean }
-  | { kind: 'tool'; id: string; callId: string; name: string; args: unknown; status: 'running' | 'done' | 'failed'; output?: unknown; connect?: ConnectRequest; images?: OAIOutputImagePart[] }
+  | { kind: 'tool'; id: string; callId: string; name: string; args: unknown; status: 'running' | 'done' | 'failed'; output?: unknown; connect?: ConnectRequest; images?: OAIOutputImagePart[]; /** Allowed without asking (live only). */ autoAllowed?: AutoAllowed }
   | {
     kind: 'subagent'
     id: string
@@ -95,6 +95,10 @@ export type MessageView =
     prompt?: string
     /** The model it ran: the subagent resource's `model`, else the call's `model` argument. */
     model?: string
+    /** External helper provider (`claude-code`), when this card is not a Host child session. */
+    provider?: string
+    /** CLI session id a completed helper can resume with `claude --resume`. */
+    transcriptId?: string
     status: string
     /** Unix seconds. */
     startedAt?: number
@@ -103,6 +107,16 @@ export type MessageView =
   | { kind: 'action'; id: string; action: OAIRequiredAction }
   | { kind: 'command'; id: string; name: string; args?: string; ok: boolean; text?: string }
   | { kind: 'notice'; id: string; level: 'failed' | 'interrupted' | 'cancelled'; message: string }
+
+/** A skill or note the agent proposed (or saved) after a turn: live only, shown once under the reply. */
+export interface LearningNotice {
+  id: string
+  agentId: string
+  kind: 'skill' | 'note'
+  name?: string
+  preview: string
+  status: 'pending_review' | 'active'
+}
 
 export interface ConversationState {
   sessionId: string
@@ -122,6 +136,10 @@ export interface ConversationState {
   subagents: SubagentActivity[]
   /** Background jobs (`GET .../jobs`, then `agent.session.job.*` events), oldest first. */
   jobs: OAIJob[]
+  /** Learning proposals announced on the stream (not replayed), oldest first. */
+  learning: LearningNotice[]
+  /** Call id → who allowed it without asking (live `approval.auto` events; kept for cards that show later). */
+  autoAllowed: ReadonlyMap<string, AutoAllowed>
 }
 
 type ToolView = Extract<MessageView, { kind: 'tool' }>
@@ -140,7 +158,7 @@ export interface SubagentActivity {
 export const LOCAL_PREFIX = 'local:'
 
 export function initialState(sessionId: string): ConversationState {
-  return { sessionId, status: 'idle', items: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], subagents: [], jobs: [] }
+  return { sessionId, status: 'idle', items: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], subagents: [], jobs: [], learning: [], autoAllowed: new Map() }
 }
 
 /**
@@ -203,6 +221,10 @@ export function applySubagents(s: ConversationState, children: SubagentActivity[
       startedAt: turns[0]?.started_at ?? turns[0]?.created_at ?? subagent.created_at,
       endedAt: endedAt ?? undefined,
       model: subagent.model ?? undefined,
+      // An external helper (Claude Code) has no child session; its resource carries the name to show.
+      name: subagent.name,
+      provider: subagent.provider,
+      transcriptId: subagent.transcript_id,
     })
   }
   return actionsLast(next)
@@ -399,6 +421,11 @@ function reduce(s: ConversationState, event: OAISessionEvent, ephemeral: boolean
       return upsertJob(s, event.job)
     case 'agent.session.job.removed':
       return s.jobs.some((j) => j.id === event.job_id) ? { ...s, jobs: s.jobs.filter((j) => j.id !== event.job_id) } : s
+    case 'agent.session.learning.proposed':
+      if (s.learning.some((n) => n.id === event.event_id)) return s
+      return { ...s, learning: [...s.learning, { id: event.event_id, agentId: event.agent_id, kind: event.kind, name: event.name, preview: event.preview, status: event.status }] }
+    case 'agent.session.approval.auto':
+      return applyAutoAllowed(s, event.call_id, event.decided_by)
     case 'agent.session.turn.output_text.delta': {
       const current = find(s.items, event.item_id)
       if (current?.kind === 'assistant' && !current.streaming) return s // replay of a finished message
@@ -487,18 +514,27 @@ const SUBAGENT_NAME = 'Subagent'
 function placeSubagentView(
   s: ConversationState,
   subagentId: string,
-  update: Pick<SubagentView, 'status' | 'startedAt' | 'endedAt' | 'model'>,
+  update: Pick<SubagentView, 'status' | 'startedAt' | 'endedAt' | 'model'> & {
+    name?: string | undefined
+    provider?: string | undefined
+    transcriptId?: string | undefined
+  },
 ): ConversationState {
   const id = `subagent:${subagentId}`
   const current = find(s.items, id)
   const previous = current?.kind === 'subagent' ? current : undefined
   const spawn = s.items.find((v): v is ToolView => v.kind === 'tool' && typeof v.output === 'string' && v.output.includes(subagentId))
-  // The `subagent` tool's arguments: `description` (display name), `prompt`, and optional `provider`/`model`/`reasoning_effort`.
+  // The `subagent` tool's arguments: `description` (display name), `prompt`, and optional `provider`/`model`/`reasoning_effort`;
+  // `delegate_to_agent`'s are `agent` and `task`.
   const args = spawn && spawn.args && typeof spawn.args === 'object' ? (spawn.args as Record<string, unknown>) : undefined
   const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
-  const name = text(args?.description) ?? previous?.name ?? SUBAGENT_NAME
-  const prompt = text(args?.prompt) ?? previous?.prompt
+  // `delegate_to_agent` (a saved agent) names it by `agent` ("Echo helper (Yours)") and asks with `task`.
+  const delegated = text(args?.agent)?.replace(/\s*\((?:Yours|Built in)[^)]*\)\s*$/u, '')
+  const name = update.name ?? text(args?.description) ?? delegated ?? previous?.name ?? SUBAGENT_NAME
+  const prompt = text(args?.prompt) ?? text(args?.task) ?? previous?.prompt
   const model = update.model ?? previous?.model ?? text(args?.model)
+  const provider = update.provider ?? previous?.provider ?? text(args?.provider)
+  const transcriptId = update.transcriptId ?? previous?.transcriptId
   const view: SubagentView = {
     kind: 'subagent',
     id,
@@ -507,6 +543,8 @@ function placeSubagentView(
     name,
     ...(prompt === undefined ? {} : { prompt }),
     ...(model === undefined ? {} : { model }),
+    ...(provider === undefined ? {} : { provider }),
+    ...(transcriptId === undefined ? {} : { transcriptId }),
     status: update.status,
     startedAt: update.startedAt ?? (current?.kind === 'subagent' ? current.startedAt : undefined),
     endedAt: update.endedAt,
@@ -635,8 +673,23 @@ function parseArgs(args: Record<string, unknown> | string): unknown {
  * A re-sent call item never regresses a finished tool or drops its output. A
  * call first seen after its turn ended is settled at once.
  */
-function placeTool(s: ConversationState, view: ToolView, turn: string | undefined): ConversationState {
-  const current = find(s.items, view.id)
+/**
+ * Marks the call a live `approval.auto` event names; with no call id (or none shown yet that matches) it marks the
+ * newest running call, since a call is allowed just before it runs.
+ */
+function applyAutoAllowed(s: ConversationState, callId: string | undefined, by: AutoAllowed): ConversationState {
+  const view =
+    (callId === undefined ? undefined : s.items.find((v): v is ToolView => v.kind === 'tool' && v.callId === callId)) ??
+    s.items.findLast((v): v is ToolView => v.kind === 'tool' && v.status === 'running' && v.autoAllowed === undefined)
+  const autoAllowed = callId === undefined ? s.autoAllowed : new Map(s.autoAllowed).set(callId, by)
+  if (view === undefined) return { ...s, autoAllowed }
+  return { ...s, autoAllowed, items: s.items.map((v) => (v === view ? { ...view, autoAllowed: by } : v)) }
+}
+
+function placeTool(s: ConversationState, next: ToolView, turn: string | undefined): ConversationState {
+  const current = find(s.items, next.id)
+  const by = (current?.kind === 'tool' ? current.autoAllowed : undefined) ?? s.autoAllowed.get(next.callId)
+  const view = by === undefined ? next : { ...next, autoAllowed: by }
   if (current?.kind === 'tool' && current.status !== 'running') {
     return place(s, { ...view, status: current.status, ...withOutput(current.output ?? view.output) }, turn)
   }

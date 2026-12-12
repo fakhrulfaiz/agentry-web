@@ -20,6 +20,7 @@ import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, isSignedOut, mergeMetadata, STARRED_KEY } from '@/api/client'
+import { FormDialog } from '@/ui/shared/FormDialog'
 import { sessionTitle } from './group'
 
 /** Event dispatched on `window` when a chat was created, renamed, starred or deleted. */
@@ -125,28 +126,19 @@ export function RenameDialog({ session, onClose }: { session: SessionRef | null;
   }
 
   return (
-    <Dialog isOpen={session !== null} onOpenChange={(open) => !open && onClose()} purpose="form">
-      <DialogHeader title="Rename chat" />
-      <form onSubmit={save}>
-        <VStack gap={4}>
-          <TextInput
-            label="Title"
-            value={title}
-            onChange={(v) => {
-              setTitle(v)
-              setError(null)
-            }}
-            hasAutoFocus
-            status={error ? { type: 'error', message: error } : undefined}
-            statusVariant="detached"
-          />
-          <HStack gap={2} hAlign="end">
-            <Button label="Cancel" variant="ghost" onClick={onClose} />
-            <Button label="Save" variant="primary" type="submit" isLoading={saving} />
-          </HStack>
-        </VStack>
-      </form>
-    </Dialog>
+    <FormDialog isOpen={session !== null} onClose={onClose} width={440} title="Rename chat" onSubmit={save} action={{ label: 'Save', isLoading: saving }}>
+      <TextInput
+        label="Title"
+        value={title}
+        onChange={(v) => {
+          setTitle(v)
+          setError(null)
+        }}
+        hasAutoFocus
+        status={error ? { type: 'error', message: error } : undefined}
+        statusVariant="detached"
+      />
+    </FormDialog>
   )
 }
 

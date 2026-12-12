@@ -4,12 +4,9 @@
  * One environment: its status, where it came from, and a file browser (list,
  * download, upload). Deleting it removes its workspace.
  */
-import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { FileInput } from '@astryxdesign/core/FileInput'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -17,6 +14,8 @@ import { StackItem } from '@astryxdesign/core/Layout'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Link } from '@astryxdesign/core/Link'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { DesktopScreen } from '@/ui/shared/DesktopScreen'
+import { screenControlRequest } from '@/ui/shared/screen-control-request'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Token } from '@astryxdesign/core/Token'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
@@ -29,7 +28,10 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { ArrowDownTrayIcon, ArrowUpTrayIcon, ChatBubbleLeftEllipsisIcon, EyeIcon, EyeSlashIcon, PencilIcon, PlayIcon, StopIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useChatHref } from '@/ui/shared/page-scope'
+import { useSectionHref } from '@/ui/shell/section-href'
 import { api, ApiError, isSignedOut } from '@/api/client'
+import { FormDialog } from '@/ui/shared/FormDialog'
 import type { EnvironmentFile, SandboxEnvironment, SandboxPlace, SandboxTemplate } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { Terminal } from '@/ui/terminal/Terminal'
@@ -38,10 +40,17 @@ import { FileTree } from '@/ui/preview/FileTree'
 import { CopyButton } from '@/ui/shared/CopyButton'
 import { DefinitionRow } from '@/ui/shared/DefinitionRow'
 import { buildTree } from '@/preview/tree'
+import { browserName, isDesktopEnv, NotAllowedNote, useAllowedBrowsers } from './BrowserChoice'
+import { chosenBrowser, DesktopBrowserDialog } from './DesktopBrowserDialog'
+import { DeleteEnvironmentDialog } from './DeleteEnvironmentDialog'
 import { RenameEnvironmentDialog } from './RenameEnvironmentDialog'
-import { ago, cardName, statusLine, templateFacts } from './overview'
+import { NetworkPanel } from './NetworkPanel'
+import { SnapshotsPanel } from './SnapshotsPanel'
+import { ago, cardName, statusLine, templateFacts, unavailablePlace } from './overview'
 import { useEnvironmentChats } from './use-environment-chats'
-import { canChatIn, formatBytes, gpuLabel, providerTitle, setupProgressText, shortDate, shortId, toBase64 } from './format'
+import { canChatIn, formatBytes, gpuLabel, providerTitle, setupProgressText, shortDate, shortId, templateNetworkMode, toBase64 } from './format'
+import { Entrance } from '@/ui/shared/Entrance'
+import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 const COLUMN_WIDTH = 1100
 const WORKSPACE = '/workspace/'
@@ -81,6 +90,8 @@ const isSettingUp = (env: SandboxEnvironment): boolean => env.status === 'pendin
 
 export function EnvironmentDetail({ environmentId }: { environmentId: string }) {
   const router = useRouter()
+  const href = useSectionHref()
+  const chatHref = useChatHref()
   const [env, setEnv] = useState<SandboxEnvironment | null>(null)
   const [files, setFiles] = useState<EnvironmentFile[] | null>(null)
   const [next, setNext] = useState<string | undefined>()
@@ -96,9 +107,13 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const [places, setPlaces] = useState<SandboxPlace[]>([])
   const [acting, setActing] = useState<'start' | 'stop' | 'reset' | null>(null)
   const [renaming, setRenaming] = useState(false)
-  const [tab, setTab] = useState<'files' | 'terminal' | 'chats'>('files')
+  const [choosingBrowser, setChoosingBrowser] = useState(false)
+  const allowedBrowsers = useAllowedBrowsers(env !== null && isDesktopEnv(env))
+  const [pickedTab, setTab] = useState<'screen' | 'files' | 'terminal' | 'snapshots' | 'network' | 'chats' | null>(null)
+  const [snapshotCount, setSnapshotCount] = useState<number | null>(null)
   const [templates, setTemplates] = useState<SandboxTemplate[]>([])
   const [showAllSoftware, setShowAllSoftware] = useState(false)
+  const [networkSummary, setNetworkSummary] = useState<{ total: number; blocked: number } | null>(null)
   const fileInput = useRef<HTMLInputElement | null>(null)
   const chatsByEnv = useEnvironmentChats()
   const chats = chatsByEnv?.get(environmentId) ?? []
@@ -127,7 +142,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
       if (err instanceof ApiError && err.status === 404) return setMissing(true)
-      setError(err instanceof ApiError ? err.message : 'Could not load this environment.')
+      setError(err instanceof ApiError ? err.message : 'Could not load this sandbox.')
       void loadFiles()
     }
   }, [environmentId, loadFiles])
@@ -167,6 +182,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
     })()
   }, [])
   const place = places.find((pl) => pl.id === env?.sandbox?.place)
+  const placeDown = env ? unavailablePlace(env, places) : undefined
   const placeName = place?.name ?? env?.sandbox?.place ?? ''
   const gpuText = gpuLabel(typeof env?.sandbox?.gpus === 'number' ? env.sandbox.gpus : undefined) ?? (env?.sandbox?.gpus === 'all' ? 'All GPUs' : null)
   const canReset = place?.capabilities.reset !== false
@@ -223,26 +239,26 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
       setConfirmReset(false)
-      setError(err instanceof ApiError ? err.message : `Could not ${action} the environment.`)
+      setError(err instanceof ApiError ? err.message : `Could not ${action} the sandbox.`)
     } finally {
       setActing(null)
     }
   }
 
-  async function remove() {
+  async function remove(deleteSnapshots: boolean) {
     try {
-      await api.deleteSandboxEnvironment(environmentId)
-      router.push('/sandboxes')
+      await api.deleteSandboxEnvironment(environmentId, { deleteSnapshots })
+      router.push(href('/sandboxes'))
     } catch (err) {
       setConfirmDelete(false)
-      setError(err instanceof ApiError ? err.message : 'Could not delete the environment.')
+      setError(err instanceof ApiError ? err.message : 'Could not delete the sandbox.')
     }
   }
 
   if (missing) {
     return (
-      <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: '24px 16px' }}>
-        <EmptyState title="This environment no longer exists." description="It may have been deleted." actions={<Button label="Back to sandboxes" onClick={() => router.push('/sandboxes')} />} />
+      <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
+        <EmptyState title="This sandbox no longer exists." description="It may have been deleted." actions={<Button label="Back to sandboxes" onClick={() => router.push(href('/sandboxes'))} />} />
       </div>
     )
   }
@@ -260,17 +276,39 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const image = env?.sandbox?.image ?? template?.image
   const software = template ? [...template.packages.system, ...template.packages.python, ...template.packages.npm] : []
   const visibleSoftware = showAllSoftware ? software : software.slice(0, 8)
-  const canChat = env ? canChatIn(env) : false
+  const canChat = env ? canChatIn(env) && !placeDown : false
+  const isDesktop = env ? isDesktopEnv(env) : false
+  const chosen = env ? chosenBrowser(env) : { browser: 'chromium' as const, firefox: false }
+  // Chosen but not (or no longer) allowed: the desktop starts Chromium, and says so.
+  const blocked = isDesktop && chosen.browser !== 'chromium' && allowedBrowsers !== null && !allowedBrowsers.includes(chosen.browser)
+  // Desktops open on their screen; everything else on Files.
+  const tab = pickedTab ?? (isDesktop ? 'screen' : 'files')
+  const screenPanel = (
+    <DesktopScreen
+      environmentId={state === 'running' ? environmentId : null}
+      name={env?.name || 'This desktop'}
+      waitingText="The desktop is not running. Start it to see its screen."
+      watchingText="You are watching. Take control to click and type yourself."
+      controllingText="You are in control. An agent using this desktop waits until you stop."
+    />
+  )
+  // Opened from a sign-in card (?screen=control): take control once the screen shows.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('screen') === 'control') screenControlRequest.ask()
+  }, [])
+  const blockedCount = networkSummary?.blocked ?? 0
   const tabs = [
+    ...(isDesktop ? [{ value: 'screen', label: 'Screen' }] : []),
     { value: 'files', label: 'Files' },
-    ...(env?.provider === 'sandbox' ? [{ value: 'terminal', label: 'Terminal' }] : []),
+    ...(env?.provider === 'sandbox' ? [{ value: 'terminal', label: 'Terminal' }, { value: 'snapshots', label: 'Snapshots' }] : []),
+    ...(env?.provider === 'sandbox' ? [{ value: 'network', label: blockedCount > 0 ? `Network (${blockedCount} blocked)` : 'Network' }] : []),
     { value: 'chats', label: 'Chats' },
   ]
   const startChat = () => router.push(`/?environment=${encodeURIComponent(environmentId)}`)
   const menu = [
-    ...(state !== undefined && state !== 'gone' && !settingUp && canReset ? [{ label: 'Reset', onClick: () => setConfirmReset(true) }] : []),
+    ...(state !== undefined && state !== 'gone' && !settingUp && canReset && !placeDown ? [{ label: 'Reset', onClick: () => setConfirmReset(true) }] : []),
     { label: 'Rename', onClick: () => setRenaming(true) },
-    ...(state !== 'gone' ? [{ type: 'divider' as const }, { label: 'Delete environment', variant: 'destructive' as const, onClick: () => setConfirmDelete(true) }] : []),
+    ...(state !== 'gone' ? [{ type: 'divider' as const }, { label: 'Delete sandbox', variant: 'destructive' as const, onClick: () => setConfirmDelete(true) }] : []),
   ]
 
   const about = env && (
@@ -279,6 +317,15 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
         <Heading level={2}>About</Heading>
         <DefinitionRow label="Runs on">{env.provider === 'local' ? 'This server' : placeName || providerTitle(env.provider)}</DefinitionRow>
         {env.template_id && <DefinitionRow label="Template">{template?.name || 'Deleted template'}</DefinitionRow>}
+        {isDesktop && (
+          <DefinitionRow label="Browser">
+            <HStack gap={2} vAlign="center" hAlign="end">
+              <Text type="supporting" color="primary">{browserName(chosen.browser)}{chosen.firefox ? ' and Firefox' : ''}</Text>
+              <Button label="Change" size="sm" variant="ghost" onClick={() => setChoosingBrowser(true)} />
+            </HStack>
+          </DefinitionRow>
+        )}
+        {isDesktop && blocked && <NotAllowedNote browser={chosen.browser} />}
         {image && <DefinitionRow label="Image" stacked><Text type="code" color="primary">{image}</Text></DefinitionRow>}
         {facts.cpu && <DefinitionRow label="CPU">{facts.cpu}</DefinitionRow>}
         {facts.memory && <DefinitionRow label="Memory">{facts.memory}</DefinitionRow>}
@@ -289,6 +336,12 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
             {template?.network.access === 'restricted' && template.network.allowed_domains.length > 0 && <Text type="supporting" color="secondary">{template.network.allowed_domains.join(', ')}</Text>}
           </DefinitionRow>
         )}
+        {template && templateNetworkMode(template) === 'sites' && blockedCount > 0 && (
+          <DefinitionRow label="Blocked">
+            <Token label={`${blockedCount} blocked`} color="red" />
+          </DefinitionRow>
+        )}
+        {template?.isolation === 'strong' && <DefinitionRow label="Isolation">Strong (gVisor)</DefinitionRow>}
         {software.length > 0 && (
           <DefinitionRow label="Software" stacked>
             <HStack gap={1} wrap="wrap">
@@ -299,10 +352,10 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
         )}
         <DefinitionRow label="Created">{shortDate(env.created_at)}</DefinitionRow>
         {env.sandbox?.last_used_at ? <DefinitionRow label="Last used">{ago(env.sandbox.last_used_at)}</DefinitionRow> : null}
-        <DefinitionRow label="Environment ID">
+        <DefinitionRow label="Sandbox ID">
           <HStack gap={1} vAlign="center" hAlign="end">
             <Text type="code" color="primary">{shortId(env.id)}</Text>
-            <CopyButton text={env.id} label="Copy environment ID" />
+            <CopyButton text={env.id} label="Copy sandbox ID" />
           </HStack>
         </DefinitionRow>
       </VStack>
@@ -330,16 +383,16 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
         <IconButton label="Upload file" tooltip="Upload file" size="sm" variant="ghost" icon={<Icon icon={ArrowUpTrayIcon} />} isLoading={uploading} isDisabled={!uploading && state !== undefined && state !== 'running'} onClick={() => fileInput.current?.click()} />
       </HStack>
       {picked && uploading && <Text type="supporting" color="secondary">{`Uploading ${picked.name}`}</Text>}
-      {state !== undefined && state !== 'running' && <Text type="supporting" color="secondary">Uploads need a running environment.</Text>}
+      {state !== undefined && state !== 'running' && <Text type="supporting" color="secondary">Uploads need a running sandbox.</Text>}
       {filesProblem === 'not-running' && (
-        <Banner status="info" title="Start the environment to see its files." endContent={notRunning ? <Button label="Start" size="sm" isLoading={acting === 'start'} isDisabled={acting !== null} onClick={() => void act('start')} /> : undefined} />
+        <Banner status="info" title="Start the sandbox to see its files." endContent={notRunning ? <Button label="Start" size="sm" isLoading={acting === 'start'} isDisabled={acting !== null} onClick={() => void act('start')} /> : undefined} />
       )}
       {filesProblem === 'unreachable' && <Banner status="warning" title="Couldn't reach the sandbox to list files." endContent={<Button label="Retry" size="sm" onClick={() => void loadFiles()} />} />}
       {filesProblem === 'other' && <Banner status="warning" title="Couldn't list the files." />}
       {shown === null ? (
         <Skeleton height={120} />
       ) : tree === null ? (
-        <Text type="supporting" color="secondary" role="status">{hiddenCount > 0 ? 'Only hidden files so far.' : 'No files yet. Files the agent writes in /workspace show here.'}</Text>
+        <Text type="supporting" color="secondary" role="status">{hiddenCount > 0 ? 'Only hidden files so far.' : 'No files yet.'}</Text>
       ) : (
         <FileTree
           tree={tree}
@@ -363,14 +416,38 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
     </VStack>
   )
 
+  // Without the place's levels (providers did not load) offer files only, which every place takes.
+  const snapshotLevels = place ? (place.snapshot_levels ?? []) : (['workspace'] as const)
+  const networkPanel = (
+    <NetworkPanel
+      environmentId={environmentId}
+      template={template ?? null}
+      network={env?.sandbox?.network}
+      allowedSites={env?.sandbox?.allowed_sites}
+      onTemplateChanged={() => void api.listSandboxTemplates().then((page) => setTemplates(page.data)).catch(() => undefined)}
+      onSummary={setNetworkSummary}
+      onModeChanged={() => void load()}
+    />
+  )
+  const snapshotsPanel = (
+    <SnapshotsPanel
+      environmentId={environmentId}
+      levels={snapshotLevels}
+      canSave={state === 'running' || state === 'stopped'}
+      onCount={setSnapshotCount}
+      onRestored={(updated) => { setEnv(updated); void loadFiles() }}
+      onNewEnvironment={() => router.push(href('/sandboxes'))}
+    />
+  )
+
   const chatsPanel = chats.length === 0 ? (
-    <EmptyState title="No chats here yet." description={chatsByEnv ? 'Chats you start in this environment are listed here.' : 'Chats on this environment will show here once they load.'} actions={canChat ? <Button label="New chat here" onClick={startChat} /> : undefined} />
+    <EmptyState title="No chats here yet." actions={canChat ? <Button label="New chat here" onClick={startChat} /> : undefined} />
   ) : (
     <ul aria-label="Chats" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
       {chats.slice(0, 50).map((chat) => (
         <li key={chat.id}>
           <HStack gap={3} vAlign="center" padding={2}>
-            <StackItem size="fill"><Link href={`/c/${encodeURIComponent(chat.id)}`}><Text maxLines={1}>{sessionTitle(chat)}</Text></Link></StackItem>
+            <StackItem size="fill"><Link href={chatHref(chat.id)}><Text maxLines={1}>{sessionTitle(chat)}</Text></Link></StackItem>
             <Text type="supporting" color="secondary">{ago(chat.last_active_at)}</Text>
           </HStack>
         </li>
@@ -381,37 +458,38 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const brokenSetup = env?.status === 'failed' && env.provider === 'sandbox' && state === 'failed'
 
   return (
-    <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: '24px 16px' }}>
+    <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
       <VStack gap={5}>
-        <Link href="/sandboxes">Sandboxes</Link>
+        <Link href={href('/sandboxes')}>Sandboxes</Link>
         <HStack gap={3} vAlign="start" wrap="wrap">
           <StackItem size="fill">
             <VStack gap={1}>
               {env ? (
                 <HStack gap={1} vAlign="center">
-                  <Heading level={1} type="display-2" maxLines={1}>{cardName(env)}</Heading>
+                  <PageTitle maxLines={1}>{cardName(env)}</PageTitle>
                   <IconButton label="Rename" size="sm" variant="ghost" icon={<Icon icon={PencilIcon} />} isDisabled={acting !== null} onClick={() => setRenaming(true)} />
                 </HStack>
               ) : <Skeleton width={280} height={36} />}
               {line && (
                 <HStack gap={2} vAlign="center">
-                  <StatusDot variant={line.variant} label={line.text} />
+                  <StatusDot variant={line.variant} isPulsing={line.variant === 'success'} label={line.text} />
                   <Text weight="medium" color={line.variant === 'neutral' ? 'secondary' : 'primary'}>{line.text}</Text>
                 </HStack>
               )}
             </VStack>
           </StackItem>
           {env && (
-            <HStack gap={2} vAlign="center" role="group" aria-label="Environment actions">
+            <HStack gap={2} vAlign="center" role="group" aria-label="Sandbox actions">
               {canChat && <IconButton label="New chat here" tooltip="New chat here" variant="primary" icon={<Icon icon={ChatBubbleLeftEllipsisIcon} />} onClick={startChat} />}
-              {state === 'stopped' && <IconButton label="Start" tooltip="Start" variant="ghost" icon={<Icon icon={PlayIcon} />} isLoading={acting === 'start'} isDisabled={acting !== null && acting !== 'start'} onClick={() => void act('start')} />}
-              {state === 'running' && <IconButton label="Stop" tooltip="Stop" variant="ghost" icon={<Icon icon={StopIcon} />} isLoading={acting === 'stop'} isDisabled={acting !== null && acting !== 'stop'} onClick={() => void act('stop')} />}
+              {state === 'stopped' && !placeDown && <IconButton label="Start" tooltip="Start" variant="ghost" icon={<Icon icon={PlayIcon} />} isLoading={acting === 'start'} isDisabled={acting !== null && acting !== 'start'} onClick={() => void act('start')} />}
+              {state === 'running' && !placeDown && <IconButton label="Stop" tooltip="Stop" variant="ghost" icon={<Icon icon={StopIcon} />} isLoading={acting === 'stop'} isDisabled={acting !== null && acting !== 'stop'} onClick={() => void act('stop')} />}
               <MoreMenu label="More actions" alignment="end" isDisabled={acting !== null} items={menu} />
             </HStack>
           )}
         </HStack>
         {env?.error && state !== 'failed' && <Banner status="error" title={env.error} />}
-        {state === 'unknown' && <Banner status="warning" title="Agentry Sandbox is not answering, so this environment's state is unknown." />}
+        {state === 'unknown' && <Banner status="warning" title="Agentry Sandbox is not answering, so this sandbox's state is unknown." />}
+        {placeDown && <Banner status="warning" title={`${placeDown.name} is unavailable`} description={`${placeDown.reason ? `${placeDown.reason}. ` : ''}Its stored state may be out of date, so Start, Stop and Reset are hidden until it answers again.`} />}
         {error !== null && <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />}
 
         <div {...stylex.props(layout.columns)}>
@@ -420,11 +498,11 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
             {state === 'gone' ? (
               <EmptyState
                 title="This sandbox is gone"
-                description="Its files can't be recovered. Delete this environment, then create a new one from Sandboxes."
+                description="Its files can't be recovered. Delete this sandbox, then create a new one from Sandboxes."
                 actions={
                   <HStack gap={2}>
-                    <Button label="Delete environment" variant="destructive" onClick={() => setConfirmDelete(true)} />
-                    <Button label="Back to sandboxes" onClick={() => router.push('/sandboxes')} />
+                    <Button label="Delete sandbox" variant="destructive" onClick={() => setConfirmDelete(true)} />
+                    <Button label="Back to sandboxes" onClick={() => router.push(href('/sandboxes'))} />
                   </HStack>
                 }
               />
@@ -432,44 +510,45 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
               <Banner status="info" title="Setting up this sandbox. Its terminal and files appear when it is ready." description={env?.sandbox?.progress ? setupProgressText(env.sandbox.progress) : undefined} />
             ) : brokenSetup ? null : (
               <VStack gap={3}>
-                <TabList value={tab} onChange={(v) => setTab(v as typeof tab)} role="tablist" hasDivider aria-label="Environment">
+                <TabList value={tab} onChange={(v) => setTab(v as typeof tab)} role="tablist" hasDivider aria-label="Sandbox">
                   {tabs.map((t) => (
-                    <Tab key={t.value} value={t.value} label={t.label} panelId="environment-panel" endContent={t.value === 'chats' && chats.length > 0 ? <Text type="supporting" color="secondary">{chats.length}</Text> : undefined} />
+                    <Tab key={t.value} value={t.value} label={t.label} panelId="environment-panel" endContent={t.value === 'chats' && chats.length > 0 ? <Text type="supporting" color="secondary">{chats.length}</Text> : t.value === 'snapshots' && snapshotCount ? <Text type="supporting" color="secondary">{snapshotCount}</Text> : undefined} />
                   ))}
                 </TabList>
                 <div role="tabpanel" id="environment-panel" aria-label={tabs.find((t) => t.value === tab)?.label}>
-                  {tab === 'terminal' && env?.provider === 'sandbox' ? terminalPanel : tab === 'chats' ? chatsPanel : filesPanel}
+                  <Entrance key={tab}>
+                    {tab === 'terminal' && env?.provider === 'sandbox' ? terminalPanel : tab === 'snapshots' && env?.provider === 'sandbox' ? snapshotsPanel : tab === 'network' && env?.provider === 'sandbox' ? networkPanel : tab === 'chats' ? chatsPanel : tab === 'screen' && isDesktop ? screenPanel : filesPanel}
+                  </Entrance>
                 </div>
               </VStack>
             )}
           </div>
         </div>
       </VStack>
-      <Dialog isOpen={confirmReset} onOpenChange={(open: boolean) => { setConfirmReset(open); if (!open) setKeepWorkspace(true) }} purpose="form" width={440}>
-        <DialogHeader title="Reset this environment?" onOpenChange={(open: boolean) => { setConfirmReset(open); if (!open) setKeepWorkspace(true) }} />
-        <VStack gap={3} padding={4}>
-          <Text>
-            {!canKeep
-              ? 'Reset deletes all files in this environment.'
-              : keepWorkspace
-              ? 'The sandbox is rebuilt from its template: installed software and anything outside the workspace are lost. Workspace files are kept.'
-              : 'The sandbox is rebuilt from its template and every workspace file is deleted.'}
-          </Text>
-          {canKeep && <Switch label="Keep workspace files" value={keepWorkspace} onChange={setKeepWorkspace} />}
-          <HStack gap={2} hAlign="end">
-            <Button label="Cancel" onClick={() => setConfirmReset(false)} />
-            <Button label={keeping ? 'Reset, keep files' : 'Reset and delete files'} variant="destructive" isLoading={acting === 'reset'} onClick={() => void act('reset')} />
-          </HStack>
-        </VStack>
-      </Dialog>
+      <FormDialog
+        isOpen={confirmReset}
+        onClose={() => { setConfirmReset(false); setKeepWorkspace(true) }}
+        width={440}
+        title="Reset this sandbox?"
+        action={{ label: keeping ? 'Reset, keep files' : 'Reset and delete files', variant: 'destructive', isLoading: acting === 'reset', onClick: () => void act('reset') }}
+      >
+        <Text>
+          {!canKeep
+            ? 'Reset deletes all files in this sandbox.'
+            : keepWorkspace
+            ? 'The sandbox is rebuilt from its template: installed software and anything outside the workspace are lost. Workspace files are kept.'
+            : 'The sandbox is rebuilt from its template and every workspace file is deleted.'}
+        </Text>
+        {canKeep && <Switch label="Keep workspace files" value={keepWorkspace} onChange={setKeepWorkspace} />}
+      </FormDialog>
+      <DesktopBrowserDialog environment={choosingBrowser ? env : null} allowed={allowedBrowsers} onClose={() => setChoosingBrowser(false)} onChanged={setEnv} />
       <RenameEnvironmentDialog environment={renaming ? env : null} onClose={() => setRenaming(false)} onRenamed={setEnv} />
-      <AlertDialog
+      <DeleteEnvironmentDialog
+        environmentId={environmentId}
+        name={env ? cardName(env) : 'this sandbox'}
         isOpen={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title="Delete this environment?"
-        description="Its workspace and every file in it are removed. Chats that used it keep their history."
-        actionLabel="Delete environment"
-        onAction={() => void remove()}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={(deleteSnapshots) => void remove(deleteSnapshots)}
       />
     </div>
   )

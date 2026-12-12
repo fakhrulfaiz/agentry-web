@@ -61,7 +61,7 @@ export function FileTree({ tree, current, onOpen, renderEnd, emptyText, expandTo
   if (tree.length === 0)
     return (
       <Text type="supporting" color="secondary" role="status">
-        {emptyText ?? 'No files yet. Files the agent creates will show up here.'}
+        {emptyText ?? 'No files yet.'}
       </Text>
     )
   const toggle = (path: string, to?: boolean) =>

@@ -33,6 +33,8 @@ export interface ScheduleFormValues {
   cron: string
   timeZone: string
   model: string
+  /** Message the owner in a paired channel when a run finishes. */
+  notifyOnFinish: boolean
 }
 
 export const EMPTY_FORM: ScheduleFormValues = {
@@ -46,6 +48,7 @@ export const EMPTY_FORM: ScheduleFormValues = {
   cron: '',
   timeZone: '',
   model: '',
+  notifyOnFinish: false,
 }
 
 /** A field-level refusal the form shows inline; `code` matches the backend's error codes where it has one. */

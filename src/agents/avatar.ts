@@ -56,11 +56,18 @@ export function defaultAvatar(seed: string): AgentAvatar {
   return { icon: names[h % names.length]!, color: AGENT_COLORS[(h >>> 8) % AGENT_COLORS.length]! }
 }
 
-/** An agent's avatar from its metadata, each part falling back to the stable default. */
-export function avatarOf(agent: Pick<OAIAgent, 'id' | 'metadata'>): AgentAvatar {
+/** An agent or bot with an avatar; bots expose the same names on the profile itself. */
+export type AvatarSource = Pick<OAIAgent, 'id'> & {
+  metadata?: Record<string, string> | null
+  icon?: string
+  color?: string
+}
+
+/** An agent's or bot's avatar, each part falling back to the stable default. */
+export function avatarOf(agent: AvatarSource): AgentAvatar {
   const fallback = defaultAvatar(agent.id)
-  const icon = agent.metadata?.icon
-  const color = agent.metadata?.color as HueName | undefined
+  const icon = agent.icon ?? agent.metadata?.icon
+  const color = (agent.color ?? agent.metadata?.color) as HueName | undefined
   return {
     icon: icon && icon in AGENT_ICONS ? icon : fallback.icon,
     color: color && AGENT_COLORS.includes(color) ? color : fallback.color,

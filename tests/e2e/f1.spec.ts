@@ -291,8 +291,8 @@ test('a delegated subagent shows live status, then expands to its own activity',
 
 test('the chat title menu stars a chat; it stays under Starred after a reload', async ({ page }) => {
   await signIn(page)
-  // A blank new chat has no title in its header.
-  await expect(page.locator('header').first()).toHaveText('')
+  // A blank new chat has no title in its top bar.
+  await expect(page.getByTestId('top-bar').first()).toHaveText('')
   await startChat(page, 'Keep this chat')
   await expect(assistantMessages(page).last()).toContainText('You said: Keep this chat')
 
@@ -456,10 +456,13 @@ test('settings: theme and default model are remembered', async ({ page, context 
   await page.goto('/settings')
   await page.getByRole('radio', { name: 'Dark' }).click()
   await expect.poll(async () => (await context.cookies()).find((c) => c.name === 'agentry_theme')?.value).toBe('dark')
-  await page.getByRole('combobox', { name: 'Default model for new chats' }).click()
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Models', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Default model' }).click()
   await page.getByRole('option', { name: 'mock-large' }).click()
-  await expect(page.getByText('New chats will use mock-large.')).toBeVisible()
+  await expect.poll(async () => (await context.cookies()).find((c) => c.name === 'agentry_model')?.value).toBe('mock-large')
   await page.reload()
+  await expect(page.getByRole('combobox', { name: 'Default model' })).toContainText('mock-large')
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'General', exact: true }).click()
   await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
   await page.goto('/')
   await expect(page.getByRole('combobox', { name: 'Model' })).toContainText('mock-large')

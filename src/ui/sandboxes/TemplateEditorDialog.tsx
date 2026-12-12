@@ -14,34 +14,38 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { StackItem } from '@astryxdesign/core/Layout'
+import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
 import { Selector } from '@astryxdesign/core/Selector'
-import { Switch } from '@astryxdesign/core/Switch'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CheckCircleIcon, ExclamationCircleIcon, MinusCircleIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { SandboxProvider, SandboxTemplate } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
-import { BROWSER_SANDBOX_IMAGE, fieldWords, formatBytes, formFromTemplate, providerTitle, splitList, templateBody, templateUpdateBody, toBase64, type TemplateForm } from './format'
+import { BROWSER_SANDBOX_IMAGE, DESKTOP_IMAGE, fieldWords, formatBytes, formFromTemplate, parseSites, providerTitle, splitList, templateBody, templateUpdateBody, toBase64, type NetworkMode, type TemplateForm } from './format'
+import { BrowserChoice, useAllowedBrowsers } from './BrowserChoice'
 import { defaultPlace, richestProvider, RunsOnPicker } from './RunsOnPicker'
+import { Entrance } from '@/ui/shared/Entrance'
+import { SECTION_NAV_QUERY, SectionNav } from '@/ui/shared/SectionNav'
 
 const MAX_STARTER_FILE = 1024 * 1024
 const MAX_STARTER_FILES = 20
 
-type Section = 'software' | 'startup' | 'variables' | 'limits'
+type Section = 'basics' | 'software' | 'startup' | 'variables' | 'limits'
 const SECTIONS: { value: Section; label: string; fields: string[]; intro: string }[] = [
   { value: 'software', label: 'Software', fields: ['image', 'packages'], intro: 'What is installed before the agent starts. Leave it empty to use the standard image as it is.' },
-  { value: 'startup', label: 'Startup', fields: ['files', 'setup_commands'], intro: 'Files the workspace starts with, and commands that run once when the environment is first set up.' },
+  { value: 'startup', label: 'Startup', fields: ['files', 'setup_commands'], intro: 'Files the workspace starts with, and commands that run once when the sandbox is first set up.' },
   { value: 'variables', label: 'Variables', fields: ['env'], intro: 'Environment variables every command sees. Do not put secrets you would not show the agent here.' },
-  { value: 'limits', label: 'Internet and limits', fields: ['network', 'resources'], intro: 'Private networks are always blocked. Empty limits use the service defaults.' },
+  { value: 'limits', label: 'Internet and limits', fields: ['network', 'isolation', 'resources'], intro: 'Private networks are always blocked. Empty limits use the service defaults.' },
 ]
 
-const EMPTY: TemplateForm = { name: '', provider: '', image: '', system: '', python: '', npm: '', setup: '', env: '', network: true, cpus: '', memoryGb: '', place: '', gpus: '' }
+const EMPTY: TemplateForm = { name: '', provider: '', image: '', system: '', python: '', npm: '', setup: '', env: '', networkMode: 'open', sites: '', isolation: 'standard', cpus: '', memoryGb: '', place: '', gpus: '', browser: 'chromium', firefox: false }
 
 const WIDE = '@media (min-width: 900px)'
 const ui = stylex.create({
@@ -78,6 +82,11 @@ const ui = stylex.create({
     borderBlockEndWidth: { default: 1, [WIDE]: 0 },
   },
   settings: { display: 'flex', flexDirection: 'column', minBlockSize: 0, backgroundColor: 'var(--color-background-muted)' },
+  // Wide screens: the section menu, the chosen section, then what the template sets up.
+  split: { flexGrow: 1, minBlockSize: 0, display: 'grid', gridTemplateColumns: '210px minmax(0, 1fr) 270px', gridTemplateRows: 'minmax(0, 1fr)' },
+  menu: { overflowY: 'auto', borderStyle: 'solid', borderColor: 'var(--color-border)', borderWidth: 0, borderInlineEndWidth: 1 },
+  basics: { display: 'flex', flexDirection: 'column', gap: 20, padding: 24, overflowY: 'auto', minBlockSize: 0 },
+  summary: { padding: 24, overflowY: 'auto', backgroundColor: 'var(--color-background-surface)', borderStyle: 'solid', borderColor: 'var(--color-border)', borderWidth: 0, borderInlineStartWidth: 1 },
   tabs: { paddingInline: 24, paddingBlockStart: 8, flexShrink: 0 },
   panel: { padding: 24, flexGrow: 1, minBlockSize: 0, overflowY: { default: 'visible', [WIDE]: 'auto' } },
   footer: {
@@ -102,7 +111,7 @@ function tabNote(section: Section, f: TemplateForm, files: number): string {
   if (section === 'software') return n((f.image.trim() ? 1 : 0) + splitList(f.system).length + splitList(f.python).length + splitList(f.npm).length)
   if (section === 'startup') return n(files + lines(f.setup).length)
   if (section === 'variables') return n(lines(f.env).length)
-  return f.network ? '' : 'Offline'
+  return f.networkMode === 'off' ? 'Offline' : f.networkMode === 'sites' ? 'Some sites' : ''
 }
 
 /** What the template will set up, one line each, for the summary on the left. */
@@ -118,7 +127,8 @@ function summary(f: TemplateForm, files: number, fields: string[], image?: strin
   if (has('files')) out.push({ text: files ? plural(files, 'starter file') : 'Empty workspace', set: files > 0 })
   if (has('setup_commands')) out.push({ text: commands ? plural(commands, 'setup command') : 'No setup commands', set: commands > 0 })
   if (has('env')) out.push({ text: vars ? plural(vars, 'variable') : 'No variables', set: vars > 0 })
-  if (has('network')) out.push({ text: f.network ? 'Internet on' : 'Internet off', set: !f.network })
+  if (has('network')) out.push(f.networkMode === 'sites' ? { text: `Internet: ${plural(parseSites(f.sites).length, 'site')} only`, set: true } : { text: f.networkMode === 'off' ? 'Internet off' : 'Internet on', set: f.networkMode === 'off' })
+  if (has('isolation') && f.isolation === 'strong') out.push({ text: 'Strong isolation (gVisor)', set: true })
   if (has('resources')) {
     const limits = [f.cpus.trim() && `${f.cpus.trim()} CPU`, f.memoryGb.trim() && `${f.memoryGb.trim()} GB memory`].filter(Boolean).join(', ')
     out.push({ text: limits || 'Default CPU and memory', set: Boolean(limits) })
@@ -139,7 +149,8 @@ export function TemplateEditorDialog({
 }: { isOpen: boolean; onClose(): void; providers: SandboxProvider[]; onSaved(): void; mode?: TemplateEditorMode; template?: SandboxTemplate | null }) {
   const [form, setForm] = useState<TemplateForm>(EMPTY)
   const [starters, setStarters] = useState<File[]>([])
-  const [section, setSection] = useState<Section>('software')
+  const isWide = useMediaQuery(SECTION_NAV_QUERY)
+  const [section, setSection] = useState<Section>('basics')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof TemplateForm>(key: K) => (value: TemplateForm[K]) => setForm((f) => ({ ...f, [key]: value }))
@@ -157,10 +168,11 @@ export function TemplateEditorDialog({
       setForm({ ...EMPTY, provider, place: defaultPlace(providers.find((p) => p.name === provider)) })
     }
     setStarters([])
-    setSection('software')
+    setSection('basics')
     setError(null)
   }, [isOpen, providers, template, mode])
 
+  const allowedBrowsers = useAllowedBrowsers(isOpen && form.image.trim() === DESKTOP_IMAGE)
   const words = WORDS[mode]
   // The API does not send setup commands, variables or starter file contents back.
   const keepsHidden = mode !== 'create' && template !== null && template !== undefined && template.setup_commands === undefined
@@ -171,9 +183,19 @@ export function TemplateEditorDialog({
   const current = sections.find((s) => s.value === section) ?? sections[0]
   const unsupported = SECTIONS.flatMap((s) => s.fields).filter((f) => !has(f))
   const defaultImage = target?.default_image
-  const imageChoice = form.image === '' ? 'standard' : form.image === BROWSER_SANDBOX_IMAGE ? 'browser' : 'custom'
+  const imageChoice = form.image === '' ? 'standard' : form.image === BROWSER_SANDBOX_IMAGE ? 'browser' : form.image === DESKTOP_IMAGE ? 'desktop' : 'custom'
   const chosenPlace = target?.places?.find((pl) => pl.id === form.place)
   const gpuCount = chosenPlace?.gpus?.count ?? 0
+  // Places this template could run on: the chosen one, else any that is up.
+  const candidates = chosenPlace ? [chosenPlace] : (target?.places ?? []).filter((pl) => pl.available)
+  const sitesOffered = candidates.some((pl) => pl.network_modes?.includes('sites'))
+  const strongOffered = candidates.some((pl) => pl.isolation?.includes('strong'))
+  const hasGpus = (form.gpus ?? '').trim() !== '' && form.gpus !== '0'
+  const strongWhy = hasGpus
+    ? 'GPU sandboxes use standard isolation; gVisor supports GPUs only in part.'
+    : !strongOffered
+      ? 'Strong isolation needs gVisor (runsc) on the machine. No place here has it; ask your admin to install it.'
+      : ''
 
   function pick(value: File | File[] | null) {
     const files = value === null ? [] : Array.isArray(value) ? value : [value]
@@ -181,7 +203,9 @@ export function TemplateEditorDialog({
   }
 
   async function save() {
-    const built = templateBody(form, fields)
+    // A choice the place cannot take is not sent.
+    const built = templateBody(strongWhy ? { ...form, isolation: 'standard' } : form, fields)
+    if (isWide && !form.name.trim()) setSection('basics')
     if ('error' in built) return setError(built.error)
     const tooBig = starters.find((f) => f.size > MAX_STARTER_FILE)
     if (tooBig) return setError(`${tooBig.name} is larger than ${formatBytes(MAX_STARTER_FILE)}.`)
@@ -206,42 +230,205 @@ export function TemplateEditorDialog({
     }
   }
 
+  const basicFields = (
+    <>
+      <TextInput label="Name" value={form.name} onChange={set('name')} placeholder="Python data work" isRequired />
+      <RunsOnPicker
+        providers={providers}
+        value={form.provider}
+        place={form.place}
+        onChange={(provider) => { setForm((f) => ({ ...f, provider, place: defaultPlace(providers.find((p) => p.name === provider)), gpus: '' })); setSection(isWide ? 'basics' : 'software') }}
+        onPlaceChange={(provider, place) => { setForm((f) => ({ ...f, provider, place, gpus: '' })); setSection(isWide ? 'basics' : 'software') }}
+      />
+    </>
+  )
+  const setsUp = (
+    <VStack gap={2}>
+      <Text weight="medium">What it sets up</Text>
+      <VStack gap={1.5} role="list" aria-label="What it sets up">
+        {summary(form, starters.length || (mode === 'edit' ? template?.files.length ?? 0 : 0), fields, defaultImage?.name).map((line) => (
+          <HStack key={line.text} gap={2} vAlign="center" role="listitem">
+            <Icon icon={line.set ? CheckCircleIcon : MinusCircleIcon} size="sm" color={line.set ? 'success' : 'secondary'} />
+            <Text type="supporting" color={line.set ? 'primary' : 'secondary'}>{line.text}</Text>
+          </HStack>
+        ))}
+      </VStack>
+    </VStack>
+  )
+  const settingsBody = (
+    <Entrance key={current?.value}>
+    <VStack gap={5}>
+      <Text type="supporting" color="secondary">{current?.intro}</Text>
+
+      {current?.value === 'software' && (
+        <>
+          {has('image') && (
+            <Selector
+              label="Image preset"
+              options={[
+                { value: 'standard', label: 'Standard', description: 'No browser; the smaller default image' },
+                { value: 'browser', label: 'Web and browser', description: 'Chromium and Playwright MCP' },
+                { value: 'desktop', label: 'Desktop', description: 'A screen and a browser the agent drives' },
+                { value: 'custom', label: 'Custom image', description: 'Type a reference below' },
+              ]}
+              value={imageChoice}
+              onChange={(value) => set('image')(value === 'browser' ? BROWSER_SANDBOX_IMAGE : value === 'desktop' ? DESKTOP_IMAGE : '')}
+            />
+          )}
+          {has('image') && (
+            <TextInput
+              label="Image"
+              isOptional
+              placeholder={defaultImage?.name ?? 'debian:bookworm'}
+              description={defaultImage?.runtimes
+                ? `Empty uses the standard image: ${Object.entries(defaultImage.runtimes).map(([k, v]) => `${k} ${v}`).join(', ')}${defaultImage.python_packages?.length ? `, with ${defaultImage.python_packages.slice(0, 4).join(', ')} and more` : ''}.`
+                : 'Any Linux image with a shell. Empty uses the standard image.'}
+              value={form.image}
+              onChange={set('image')}
+            />
+          )}
+          {has('env') && form.image.trim() === DESKTOP_IMAGE && (
+            <BrowserChoice
+              browser={form.browser ?? 'chromium'}
+              firefox={form.firefox === true}
+              allowed={allowedBrowsers}
+              onBrowser={(browser) => setForm((f) => ({ ...f, browser }))}
+              onFirefox={(on) => setForm((f) => ({ ...f, firefox: on }))}
+            />
+          )}
+          {has('packages') && (
+            <>
+              <TextInput label="System packages" isOptional description="Comma separated." placeholder="ffmpeg, poppler-utils" value={form.system} onChange={set('system')} />
+              <TextInput label="Python packages" isOptional description="pip, comma separated." placeholder="polars, matplotlib" value={form.python} onChange={set('python')} />
+              <TextInput label="npm packages" isOptional description="Installed globally." placeholder="typescript, tsx" value={form.npm} onChange={set('npm')} />
+            </>
+          )}
+        </>
+      )}
+
+      {current?.value === 'startup' && (
+        <>
+          {has('files') && (
+            <FileInput
+              label="Starter files"
+              isOptional
+              isMultiple
+              description={`Copied into the workspace. Up to ${MAX_STARTER_FILES} files of ${formatBytes(MAX_STARTER_FILE)} each.${template && template.files.length > 0 ? (mode === 'edit' ? ` It keeps ${template.files.length} saved ${template.files.length === 1 ? 'file' : 'files'}; choosing files here replaces them.` : ' The saved starter files are not copied; choose them again.') : ''}`}
+              value={starters}
+              onChange={pick}
+            />
+          )}
+          {has('setup_commands') && (
+            <TextArea label="Setup commands" isOptional description={keepsHidden ? (mode === 'edit' ? 'One per line. Empty keeps the saved commands.' : 'One per line. Saved commands are not copied.') : 'One per line.'} rows={6} placeholder={'git clone https://github.com/you/project .\npnpm install'} value={form.setup} onChange={set('setup')} />
+          )}
+        </>
+      )}
+
+      {current?.value === 'variables' && has('env') && (
+        <TextArea label="Environment variables" isOptional description={keepsHidden ? (mode === 'edit' ? 'NAME=value per line. Empty keeps the saved variables.' : 'NAME=value per line. Saved variables are not copied.') : 'NAME=value per line.'} rows={8} placeholder={'TZ=Asia/Kuala_Lumpur\nPIP_INDEX_URL=https://pypi.org/simple'} value={form.env} onChange={set('env')} />
+      )}
+
+      {current?.value === 'limits' && (
+        <>
+          {has('network') && (
+            <VStack gap={2}>
+              <RadioList label="Internet" value={form.networkMode} onChange={(v) => set('networkMode')(v as NetworkMode)}>
+                <RadioListItem value="open" label="Open" />
+                <RadioListItem value="sites" label="Only these sites" isDisabled={!sitesOffered && form.networkMode !== 'sites'} description={sitesOffered ? undefined : 'Needs a Docker place.'} />
+                <RadioListItem value="off" label="Off" />
+              </RadioList>
+              {form.networkMode === 'sites' && (
+                <TextArea
+                  label="Allowed sites"
+                  description="One per line, such as github.com or *.github.com."
+                  rows={6}
+                  placeholder={'github.com\n*.github.com\npypi.org\napi.example.com:8443'}
+                  value={form.sites}
+                  onChange={set('sites')}
+                />
+              )}
+            </VStack>
+          )}
+          {has('isolation') && (
+            <VStack gap={2}>
+              <RadioList label="Isolation" value={strongWhy ? 'standard' : form.isolation} onChange={(v) => set('isolation')(v === 'strong' ? 'strong' : 'standard')}>
+                <RadioListItem value="standard" label="Standard" description="A normal container." />
+                <RadioListItem value="strong" label="Strong (gVisor)" isDisabled={Boolean(strongWhy)} description="gVisor. A little slower." />
+              </RadioList>
+              {strongWhy && <Text type="supporting" color="secondary">{strongWhy}</Text>}
+            </VStack>
+          )}
+          {has('resources') && (
+            <HStack gap={3} vAlign="start">
+              <StackItem size="fill">
+                <TextInput label="CPU cores" isOptional placeholder="Default" description="From 0.1 to 64." value={form.cpus} onChange={set('cpus')} />
+              </StackItem>
+              <StackItem size="fill">
+                <TextInput label="Memory in GB" isOptional placeholder="Default" description="From 0.125 to 256." value={form.memoryGb} onChange={set('memoryGb')} />
+              </StackItem>
+            </HStack>
+          )}
+        </>
+      )}
+
+      {current?.value === 'limits' && has('gpus') && gpuCount > 0 && (
+        <Selector
+          label="GPUs"
+          isOptional
+          options={[...Array.from({ length: gpuCount + 1 }, (_, n) => ({ value: String(n), label: String(n) })), { value: 'all', label: 'All' }]}
+          value={form.gpus || '0'}
+          onChange={set('gpus')}
+        />
+      )}
+
+      {unsupported.length > 0 && target && (
+        <Text type="supporting" color="secondary">
+          {`${providerTitle(target.name)} does not apply ${fieldWords(unsupported)}. Run it on another provider to set those.`}
+        </Text>
+      )}
+    </VStack>
+    </Entrance>
+  )
+
   return (
-    <Dialog isOpen={isOpen} onOpenChange={(open: boolean) => !open && onClose()} width="min(1040px, 96vw)" maxHeight="94dvh" padding={0} purpose="form" aria-label={words.title}>
+    <Dialog isOpen={isOpen} onOpenChange={(open: boolean) => !open && onClose()} width="min(1120px, 96vw)" maxHeight="94dvh" padding={0} purpose="form" aria-label={words.title}>
       <div {...stylex.props(ui.shell)}>
-        <header {...stylex.props(ui.header)}>
+        <div {...stylex.props(ui.header)}>
           <div {...stylex.props(ui.titles)}>
             <Heading level={2} maxLines={1}>{mode === 'create' ? form.name.trim() || words.title : words.title}</Heading>
-            <Text type="supporting" color="secondary" maxLines={2}>
-              {mode === 'edit'
-                ? 'Changes apply to new environments only. Environments already made from this template keep the setup they were created with.'
-                : 'A setup new environments start from. Editing it later leaves existing environments as they are.'}
-            </Text>
           </div>
           <IconButton label="Close" icon={<Icon icon={XMarkIcon} />} variant="ghost" size="sm" onClick={onClose} />
-        </header>
+        </div>
 
+        {isWide ? (
+        <div {...stylex.props(ui.split)}>
+          <div {...stylex.props(ui.menu)}>
+            <SectionNav<Section>
+              label="Template sections"
+              value={section === 'basics' ? 'basics' : current?.value ?? 'basics'}
+              onChange={setSection}
+              sections={[
+                { value: 'basics', label: 'Basics' },
+                ...sections.map((s) => ({ value: s.value, label: s.label, note: tabNote(s.value, form, starters.length) })),
+              ]}
+            />
+          </div>
+          {section === 'basics' ? (
+            <section aria-label="Template" {...stylex.props(ui.basics)}>
+              {basicFields}
+            </section>
+          ) : (
+            <section aria-label={current?.label} {...stylex.props(ui.settings)}>
+              <div {...stylex.props(ui.panel)}>{settingsBody}</div>
+            </section>
+          )}
+          <aside {...stylex.props(ui.summary)}>{setsUp}</aside>
+        </div>
+        ) : (
         <div {...stylex.props(ui.body)}>
           <section aria-label="Template" {...stylex.props(ui.side)}>
-            <TextInput label="Name" value={form.name} onChange={set('name')} placeholder="Python data work" isRequired />
-            <RunsOnPicker
-              providers={providers}
-              value={form.provider}
-              place={form.place}
-              onChange={(provider) => { setForm((f) => ({ ...f, provider, place: defaultPlace(providers.find((p) => p.name === provider)), gpus: '' })); setSection('software') }}
-              onPlaceChange={(provider, place) => { setForm((f) => ({ ...f, provider, place, gpus: '' })); setSection('software') }}
-            />
-            <VStack gap={2}>
-              <Text weight="medium">What it sets up</Text>
-              <VStack gap={1.5} role="list" aria-label="What it sets up">
-                {summary(form, starters.length || (mode === 'edit' ? template?.files.length ?? 0 : 0), fields, defaultImage?.name).map((line) => (
-                  <HStack key={line.text} gap={2} vAlign="center" role="listitem">
-                    <Icon icon={line.set ? CheckCircleIcon : MinusCircleIcon} size="sm" color={line.set ? 'success' : 'secondary'} />
-                    <Text type="supporting" color={line.set ? 'primary' : 'secondary'}>{line.text}</Text>
-                  </HStack>
-                ))}
-              </VStack>
-            </VStack>
+            {basicFields}
+            {setsUp}
           </section>
 
           <section aria-label="Settings" {...stylex.props(ui.settings)}>
@@ -253,106 +440,11 @@ export function TemplateEditorDialog({
               </TabList>
             </div>
             <div {...stylex.props(ui.panel)} role="tabpanel" id="template-settings-panel" aria-label={current?.label}>
-              <VStack gap={5}>
-                <Text type="supporting" color="secondary">{current?.intro}</Text>
-
-                {current?.value === 'software' && (
-                  <>
-                    {has('image') && (
-                      <Selector
-                        label="Image preset"
-                        description="Web and browser adds Chromium and Playwright MCP for agents with the browser turned on."
-                        options={[
-                          { value: 'standard', label: 'Standard', description: 'No browser; the smaller default image' },
-                          { value: 'browser', label: 'Web and browser', description: 'Chromium and Playwright MCP' },
-                          { value: 'custom', label: 'Custom image', description: 'Type a reference below' },
-                        ]}
-                        value={imageChoice}
-                        onChange={(value) => set('image')(value === 'browser' ? BROWSER_SANDBOX_IMAGE : '')}
-                      />
-                    )}
-                    {has('image') && (
-                      <TextInput
-                        label="Image"
-                        isOptional
-                        placeholder={defaultImage?.name ?? 'debian:bookworm'}
-                        description={defaultImage?.runtimes
-                          ? `Empty uses the standard image: ${Object.entries(defaultImage.runtimes).map(([k, v]) => `${k} ${v}`).join(', ')}${defaultImage.python_packages?.length ? `, with ${defaultImage.python_packages.slice(0, 4).join(', ')} and more` : ''}.`
-                          : 'Any Linux image with a shell. Empty uses the standard image.'}
-                        value={form.image}
-                        onChange={set('image')}
-                      />
-                    )}
-                    {has('packages') && (
-                      <>
-                        <TextInput label="System packages" isOptional description="Installed with apt or apk, comma separated." placeholder="ffmpeg, poppler-utils" value={form.system} onChange={set('system')} />
-                        <TextInput label="Python packages" isOptional description="Installed with pip for the agent user." placeholder="polars, matplotlib" value={form.python} onChange={set('python')} />
-                        <TextInput label="npm packages" isOptional description="Installed globally." placeholder="typescript, tsx" value={form.npm} onChange={set('npm')} />
-                      </>
-                    )}
-                  </>
-                )}
-
-                {current?.value === 'startup' && (
-                  <>
-                    {has('files') && (
-                      <FileInput
-                        label="Starter files"
-                        isOptional
-                        isMultiple
-                        description={`Copied into the workspace. Up to ${MAX_STARTER_FILES} files of ${formatBytes(MAX_STARTER_FILE)} each.${template && template.files.length > 0 ? (mode === 'edit' ? ` It keeps ${template.files.length} saved ${template.files.length === 1 ? 'file' : 'files'}; choosing files here replaces them.` : ' The saved starter files are not copied; choose them again.') : ''}`}
-                        value={starters}
-                        onChange={pick}
-                      />
-                    )}
-                    {has('setup_commands') && (
-                      <TextArea label="Setup commands" isOptional description={`One per line, run in order in the workspace as the agent user. Setup stops at the first command that fails.${keepsHidden ? (mode === 'edit' ? ' The saved commands are not shown; leave this empty to keep them, or type to replace them all.' : ' The saved commands cannot be read back, so they are not copied.') : ''}`} rows={6} placeholder={'git clone https://github.com/you/project .\npnpm install'} value={form.setup} onChange={set('setup')} />
-                    )}
-                  </>
-                )}
-
-                {current?.value === 'variables' && has('env') && (
-                  <TextArea label="Environment variables" isOptional description={`One NAME=value per line. Lines starting with # are ignored.${keepsHidden ? (mode === 'edit' ? ' The saved variables are not shown; leave this empty to keep them, or type to replace them all.' : ' The saved variables cannot be read back, so they are not copied.') : ''}`} rows={8} placeholder={'TZ=Asia/Kuala_Lumpur\nPIP_INDEX_URL=https://pypi.org/simple'} value={form.env} onChange={set('env')} />
-                )}
-
-                {current?.value === 'limits' && (
-                  <>
-                    {has('network') && (
-                      <Switch label="Internet access" description="Off blocks every outbound connection, including package installs after setup." value={form.network} onChange={set('network')} />
-                    )}
-                    {has('resources') && (
-                      <HStack gap={3} vAlign="start">
-                        <StackItem size="fill">
-                          <TextInput label="CPU cores" isOptional placeholder="Default" description="From 0.1 to 64." value={form.cpus} onChange={set('cpus')} />
-                        </StackItem>
-                        <StackItem size="fill">
-                          <TextInput label="Memory in GB" isOptional placeholder="Default" description="From 0.125 to 256." value={form.memoryGb} onChange={set('memoryGb')} />
-                        </StackItem>
-                      </HStack>
-                    )}
-                  </>
-                )}
-
-                {current?.value === 'limits' && has('gpus') && gpuCount > 0 && (
-                  <Selector
-                    label="GPUs"
-                    isOptional
-                    description={`${chosenPlace?.name ?? 'This place'} has ${gpuCount}. They are reserved for the environment while it runs.`}
-                    options={[...Array.from({ length: gpuCount + 1 }, (_, n) => ({ value: String(n), label: String(n) })), { value: 'all', label: 'All' }]}
-                    value={form.gpus || '0'}
-                    onChange={set('gpus')}
-                  />
-                )}
-
-                {unsupported.length > 0 && target && (
-                  <Text type="supporting" color="secondary">
-                    {`${providerTitle(target.name)} does not apply ${fieldWords(unsupported)}. Run it on another provider to set those.`}
-                  </Text>
-                )}
-              </VStack>
+              {settingsBody}
             </div>
           </section>
         </div>
+        )}
 
         <div {...stylex.props(ui.footer)}>
           <div {...stylex.props(ui.grow)}>

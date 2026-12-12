@@ -9,6 +9,7 @@
  * session; Discard and Save changes in the footer). Save posts title, prompt,
  * timing and the record's revision; Discard throws the draft away and closes.
  */
+import * as stylex from '@stylexjs/stylex'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -46,6 +47,8 @@ import { EllipsisVerticalIcon } from '@heroicons/react/24/outline'
 import { ChevronRightIcon } from '@heroicons/react/24/solid'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSectionHref } from '@/ui/shell/section-href'
+import { useChatHref } from '@/ui/shared/page-scope'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { ISODateString, ISOTimeString } from '@astryxdesign/core/utils'
 import type { AgentSchedule, AgentScheduleRun } from '@/api/types'
@@ -63,19 +66,29 @@ import {
 } from '@/schedule/form'
 import { DeleteScheduleDialog } from '@/ui/scheduled/ScheduleDialogs'
 import { ScheduleFields } from '@/ui/scheduled/ScheduleFields'
+import { PageTitle } from '@/ui/shared/PageTitle'
 
 const PAGE_LIMIT = 20
 
 /** The draft's fields that matter for dirtiness; weekdays compared as a sorted list. */
-const dirtyKeys: (keyof ScheduleFormValues)[] = ['title', 'prompt', 'frequency', 'date', 'time', 'interval', 'cron', 'timeZone']
+const dirtyKeys: (keyof ScheduleFormValues)[] = ['title', 'prompt', 'frequency', 'date', 'time', 'interval', 'cron', 'timeZone', 'notifyOnFinish']
 
 function isDraftChanged(a: ScheduleFormValues, b: ScheduleFormValues): boolean {
   for (const key of dirtyKeys) if (a[key] !== b[key]) return true
   return [...a.weekdays].sort().join(',') !== [...b.weekdays].sort().join(',')
 }
 
+const styles = stylex.create({
+  // History beside the task's details; stacked on a phone.
+  cols: { display: 'flex', gap: 24, alignItems: 'flex-start', flexDirection: { default: 'row', '@media (max-width: 767px)': 'column' } },
+  main: { flex: 1, minWidth: 0, width: { default: 'auto', '@media (max-width: 767px)': '100%' } },
+  side: { width: { default: 300, '@media (max-width: 767px)': '100%' }, flexShrink: 0 },
+})
+
 export function ScheduleDetail({ id, initialEdit = false }: { id: string; initialEdit?: boolean }) {
   const router = useRouter()
+  const href = useSectionHref()
+  const chatHref = useChatHref()
   const [schedule, setSchedule] = useState<AgentSchedule | null>(null)
   const [runs, setRuns] = useState<AgentScheduleRun[] | null>(null)
   const [nextBefore, setNextBefore] = useState<string | null>(null)
@@ -212,11 +225,13 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
       ...timingToForm(loaded.timing, { ...EMPTY_FORM, timeZone: browserTimeZone() }),
       title: loaded.title,
       prompt: loaded.prompt,
+      notifyOnFinish: loaded.notify_on_finish ?? false,
     })
     setSaved({
       ...timingToForm(loaded.timing, { ...EMPTY_FORM, timeZone: browserTimeZone() }),
       title: loaded.title,
       prompt: loaded.prompt,
+      notifyOnFinish: loaded.notify_on_finish ?? false,
     })
     setSaveError(null)
     setDrawerOpen(true)
@@ -249,6 +264,7 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
         title: draft.title,
         prompt: draft.prompt,
         timing: formToTiming(draft),
+        notify_on_finish: draft.notifyOnFinish,
         revision: loaded.revision,
       })
       setSchedule(updated)
@@ -271,13 +287,13 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
 
   if (notFound) {
     return (
-      <Center axis="horizontal" paddingBlock={6}>
+      <Center axis="horizontal" paddingBlock={10}>
         <VStack gap={3}>
-          <Heading level={1} type="display-2">
+          <PageTitle>
             Task not found
-          </Heading>
+          </PageTitle>
           <Text color="secondary">This scheduled task no longer exists.</Text>
-          <Link href="/scheduled">Back to scheduled tasks</Link>
+          <Link href={href('/scheduled')}>Back to scheduled tasks</Link>
         </VStack>
       </Center>
     )
@@ -338,7 +354,7 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
                   label="Open chat"
                   size="sm"
                   endContent={<Icon icon={ChevronRightIcon} size="sm" />}
-                  onClick={() => router.push(`/c/${encodeURIComponent(task.session_id)}`)}
+                  onClick={() => router.push(chatHref(task.session_id))}
                 />
               </HStack>
             </VStack>
@@ -369,8 +385,8 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
       {actionError !== null && (
         <Banner status="error" title={actionError} isDismissable onDismiss={() => setActionError(null)} />
       )}
-      <HStack gap={6} vAlign="start">
-        <StackItem size="fill">
+      <div {...stylex.props(styles.cols)}>
+        <div {...stylex.props(styles.main)}>
           <VStack gap={2}>
             <Heading level={2}>History</Heading>
             {runs !== null && runs.length === 0 ? (
@@ -403,7 +419,7 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
                           </Text>
                         </TableCell>
                         <TableCell>
-                          <Link href={`/c/${encodeURIComponent(entry.session_id)}`}>Open chat</Link>
+                          <Link href={chatHref(entry.session_id)}>Open chat</Link>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -422,9 +438,10 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
               </VStack>
             ) : null}
           </VStack>
-        </StackItem>
+        </div>
         {task !== null && (
-          <VStack width={300} gap={4}>
+          <div {...stylex.props(styles.side)}>
+          <VStack gap={4}>
             <VStack gap={1}>
               <Text weight="medium">Instructions</Text>
               <Text color="secondary">{task.prompt}</Text>
@@ -439,16 +456,17 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
             <Divider />
             <VStack gap={1}>
               <Text weight="medium">Linked session</Text>
-              <Link href={`/c/${encodeURIComponent(task.session_id)}`}>Open chat</Link>
+              <Link href={chatHref(task.session_id)}>Open chat</Link>
             </VStack>
           </VStack>
+          </div>
         )}
-      </HStack>
+      </div>
     </VStack>
   )
 
   return (
-    <Center axis="horizontal" paddingBlock={6}>
+    <Center axis="horizontal" paddingBlock={10}>
       <VStack maxWidth={880} width="100%" gap={4} paddingInline={4}>
         {error !== null ? (
           <VStack>
@@ -467,14 +485,14 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
         ) : (
           <>
             <HStack gap={1} vAlign="center">
-              <Link href="/scheduled">Scheduled tasks</Link>
+              <Link href={href('/scheduled')}>Scheduled tasks</Link>
               <Text color="secondary">/</Text>
             </HStack>
             <VStack gap={3}>
               <VStack gap={1}>
-                <Heading level={1} type="display-2">
+                <PageTitle>
                   {task?.title ?? ''}
-                </Heading>
+                </PageTitle>
                 <HStack gap={1} vAlign="center">
                   <Text color="secondary">Next run:</Text>
                   {task?.next_run_at ? (
@@ -485,7 +503,7 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
                 </HStack>
               </VStack>
               {task !== null && (
-                <HStack gap={3} vAlign="center">
+                <HStack gap={3} vAlign="center" wrap="wrap">
                   {task.status !== 'ended' && (
                     <Switch
                       label={`${task.status === 'active' ? 'Pause' : 'Resume'} ${task.title}`}
@@ -532,7 +550,7 @@ export function ScheduleDetail({ id, initialEdit = false }: { id: string; initia
           <DeleteScheduleDialog
             schedule={deleting ? task : null}
             onClose={() => setDeleting(false)}
-            onDeleted={() => router.push('/scheduled')}
+            onDeleted={() => router.push(href('/scheduled'))}
           />
         )}
       </VStack>

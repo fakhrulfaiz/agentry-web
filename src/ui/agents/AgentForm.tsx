@@ -9,8 +9,8 @@
  */
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
+import { Link } from '@astryxdesign/core/Link'
 import { Button } from '@astryxdesign/core/Button'
-import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -25,36 +25,49 @@ import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CheckCircleIcon, ExclamationCircleIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { HostToolInfo } from '@/api/types'
+import type { HostToolInfo, OAIAgent } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo, modelsMemo } from '@/agents/form-data'
-import { agentToForm, emptyForm, formToParams, MAX_SUBAGENTS, toolMask, type AgentForm as FormState, type EffortChoice } from '@/agents/form'
-import { STARTERS, type Starter } from '@/agents/starters'
+import { agentToForm, delegationError, descriptionError, emptyForm, formToParams, MAX_SUBAGENTS, type AgentForm as FormState, type EffortChoice } from '@/agents/form'
+import { applyDraft, pendingDraft, type PendingDraft } from '@/agents/draft'
+import { useCapabilityData } from '@/agents/use-capability-data'
 import { goToLogin } from '@/chat/use-conversation'
 import { HUES, tint } from '@/ui/brand/palette'
 import { AgentAvatar } from './AgentAvatar'
 import { AppsSection } from './AppsSection'
 import { AvatarPicker } from './AvatarPicker'
+import { DelegationSection } from './DelegationSection'
+import { LearningSection, NO_LEARNING } from './LearningSection'
 import { SkillsSection } from './SkillsSection'
+import { McpServersSection } from './McpServersSection'
 import { ToolsPicker } from './ToolsPicker'
+import { CapabilitiesPanel } from './CapabilitiesPanel'
+import { PresetCards } from '@/ui/shared/PresetCards'
+import { Entrance } from '@/ui/shared/Entrance'
+import { ApprovalsSetting } from '@/ui/shared/ApprovalsSetting'
+import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { APPROVAL_LEVELS } from '@/approvals/levels'
+import { SECTION_NAV_QUERY, SectionNav } from '@/ui/shared/SectionNav'
 
 const EFFORTS: { value: EffortChoice; label: string }[] = [
   { value: 'auto', label: 'Auto' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' },
 ]
 
-type Section = 'tools' | 'skills' | 'apps' | 'subagents'
+type Section = 'tools' | 'skills' | 'apps' | 'approvals' | 'subagents' | 'learning'
 
 const SECTIONS: { value: Section; label: string }[] = [
   { value: 'tools', label: 'Tools' },
   { value: 'skills', label: 'Skills' },
   { value: 'apps', label: 'Apps' },
+  { value: 'approvals', label: 'Approvals' },
   { value: 'subagents', label: 'Subagents' },
+  { value: 'learning', label: 'Learning' },
 ]
 
 const WIDE = '@media (min-width: 900px)'
@@ -77,7 +90,6 @@ const ui = stylex.create({
     transitionDuration: { default: '240ms', '@media (prefers-reduced-motion: reduce)': '0s' },
   },
   titles: { flexGrow: 1, flexBasis: 0, minInlineSize: 0 },
-  starter: { order: { default: 4, [WIDE]: 0 }, flexBasis: { default: '100%', [WIDE]: 'auto' } },
   body: {
     flexGrow: 1,
     minBlockSize: 0,
@@ -103,6 +115,10 @@ const ui = stylex.create({
     minBlockSize: 0,
     backgroundColor: 'var(--color-background-muted)',
   },
+  // Wide screens: the section menu, then the chosen section.
+  split: { flexGrow: 1, minBlockSize: 0, display: 'grid', gridTemplateColumns: '220px minmax(0, 1fr)', gridTemplateRows: 'minmax(0, 1fr)' },
+  menu: { overflowY: 'auto', borderStyle: 'solid', borderColor: 'var(--color-border)', borderWidth: 0, borderInlineEndWidth: 1 },
+  basics: { display: 'flex', flexDirection: 'column', gap: 20, padding: 24, inlineSize: '100%', maxInlineSize: 820, boxSizing: 'border-box', overflowY: 'auto', minBlockSize: 0 },
   tabs: { paddingInline: 24, paddingBlockStart: 8, flexShrink: 0 },
   panel: { padding: 24, flexGrow: 1, minBlockSize: 0, overflowY: { default: 'visible', [WIDE]: 'auto' } },
   footer: {
@@ -129,13 +145,16 @@ const INTROS: Record<Section, string> = {
   tools: 'Actions the agent can take on its own, such as reading files, searching the web or running code.',
   skills: 'Know-how the agent loads when a task calls for it, such as writing a Word document or using an app.',
   apps: 'Your connected accounts, such as Gmail or GitHub, that the agent may use for you.',
+  approvals: 'When the agent asks before it acts, and what you told it never to ask about again.',
   subagents: 'Helpers the agent can start to work on parts of a task at the same time.',
+  learning: 'What this agent picks up from your chats with it. Nothing it learns is used until you approve it, and only this agent uses it.',
 }
 
 /** What blocks saving (`required`) and what is worth doing first. */
 export function readiness(form: FormState): { label: string; ok: boolean; required: boolean }[] {
   return [
     { label: 'Name', ok: form.name.trim() !== '', required: true },
+    { label: 'Description', ok: descriptionError(form.description) === null, required: true },
     { label: 'Model', ok: form.model !== '', required: true },
     { label: 'Tools', ok: form.allTools || form.tools.length > 0, required: true },
     { label: 'Instructions', ok: form.instructions.trim().length >= 20, required: false },
@@ -143,7 +162,7 @@ export function readiness(form: FormState): { label: string; ok: boolean; requir
 }
 
 /** The short note on a capability tab. */
-export function tabNote(section: Section, form: FormState): string {
+export function tabNote(section: Section, form: FormState, pending = 0): string {
   switch (section) {
     case 'tools':
       return form.allTools ? 'All' : String(form.tools.length)
@@ -151,19 +170,19 @@ export function tabNote(section: Section, form: FormState): string {
       return form.skills === null ? 'Built-in' : String(form.skills.builtin.length + form.skills.library.length)
     case 'apps':
       return form.apps === null ? 'Any' : String(Object.keys(form.apps).length)
+    case 'approvals':
+      return APPROVAL_LEVELS.find((l) => l.value === form.approvalMode)?.short ?? 'Ask'
     case 'subagents':
       return form.subagents ? `Up to ${String(form.maxSubagents)}` : 'Off'
+    case 'learning':
+      return pending > 0 ? `${String(pending)} to review` : form.learning?.enabled ? 'On' : 'Off'
   }
 }
 
-function applyStarter(base: FormState, starter: Starter, toolNames: string[]): FormState {
-  const names = toolMask(starter.tools, toolNames)
-  return { ...base, name: starter.name, icon: starter.icon, color: starter.color, instructions: starter.instructions, subagents: starter.subagents ?? false, allTools: names === null, tools: names ?? [] }
-}
-
-export function AgentForm({ agentId, starterId, onClose, onSaved }: {
+export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   agentId?: string
-  starterId?: string | null
+  /** Start from the held draft (an import or a chat's subagent); nothing is saved until Save. */
+  fromDraft?: boolean
   /** Close without saving. Defaults to going back to the Agents page. */
   onClose?: () => void
   /** After a create, save or delete. Without it, create and delete go back to the Agents page. */
@@ -172,16 +191,57 @@ export function AgentForm({ agentId, starterId, onClose, onSaved }: {
   const router = useRouter()
   const close = onClose ?? (() => router.push('/agents'))
   const [form, setForm] = useState<FormState | null>(null)
+  const [presetOpen, setPresetOpen] = useState(false)
   const [tools, setTools] = useState<HostToolInfo[]>([])
   const [apps, setApps] = useState<string[] | null>(null)
   const [models, setModels] = useState<string[]>([])
-  const [section, setSection] = useState<Section>('tools')
+  const isWide = useMediaQuery(SECTION_NAV_QUERY)
+  // Wide screens add a Basics section; narrow ones always show those fields above the tabs.
+  const [section, setSection] = useState<Section | 'basics'>('basics')
+  const capability: Section = section === 'basics' ? 'tools' : section
   const [error, setError] = useState<string | null>(null)
   const [missing, setMissing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [avatarOpen, setAvatarOpen] = useState(false)
+  const [draftInfo, setDraftInfo] = useState<PendingDraft | null>(null)
+  // Learning shows only when the server has it on; `pending` is how many proposals wait for review.
+  const [learningOn, setLearningOn] = useState(false)
+  const [isBot, setIsBot] = useState(false)
+  const [builtIn, setBuiltIn] = useState(false)
+  // The agent's saved `tools` (MCP servers); they change through their own endpoints, not Save.
+  const [agentTools, setAgentTools] = useState<OAIAgent['tools']>([])
+  const [pending, setPending] = useState(0)
+  const capData = useCapabilityData()
+  const showLearning = learningOn && !isBot
+  const sections = showLearning ? SECTIONS : SECTIONS.filter((s) => s.value !== 'learning')
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      try {
+        const available = await api.learningAvailable()
+        if (alive) setLearningOn(available)
+      } catch {
+        // Older API or no access: the section stays hidden.
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [])
+  // The Agents page and chat notices open the editor at Learning with `#learning`.
+  useEffect(() => {
+    if (showLearning && typeof window !== 'undefined' && window.location.hash === '#learning') setSection('learning')
+    if (isBot && section === 'learning') setSection('tools')
+  }, [showLearning, isBot, section])
+  // Narrow screens put the tabs below the profile fields: bring the Learning tab into view once it renders.
+  const formReady = form !== null
+  useEffect(() => {
+    if (isWide || !showLearning || !formReady || typeof window === 'undefined' || window.location.hash !== '#learning') return
+    const frame = window.requestAnimationFrame(() => document.getElementById('agent-capability-panel')?.scrollIntoView({ block: 'start' }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [isWide, showLearning, formReady])
 
   useEffect(() => {
     let alive = true
@@ -196,8 +256,12 @@ export function AgentForm({ agentId, starterId, onClose, onSaved }: {
         if (!alive) return
         const defaultModel = modelList[0] ?? ''
         let base = agent ? agentToForm(agent, defaultModel) : emptyForm(defaultModel)
-        const starter = !agentId ? STARTERS.find((s) => s.id === starterId) : undefined
-        if (starter) base = applyStarter(base, starter, toolList.map((t) => t.name))
+        setIsBot(agent?.metadata?.kind === 'bot')
+        setBuiltIn(agent?.built_in === true)
+        setAgentTools(agent?.tools ?? [])
+        const held = !agentId && fromDraft ? pendingDraft() : null
+        if (held) base = applyDraft(base, held.draft, toolList.map((t) => t.name), modelList)
+        setDraftInfo(held)
         setModels(modelList)
         setTools(toolList)
         setApps(connected)
@@ -211,7 +275,14 @@ export function AgentForm({ agentId, starterId, onClose, onSaved }: {
     return () => {
       alive = false
     }
-  }, [agentId, starterId])
+  }, [agentId, fromDraft])
+
+  // A new agent starts on Standard (or the first shipped preset) unless a draft or the person chose otherwise.
+  const startPreset = capData.presets.find((p) => p.id === 'standard')?.id ?? capData.presets.find((p) => p.shipped)?.id ?? null
+  const needsPreset = !agentId && !fromDraft && form !== null && form.preset === null && startPreset !== null
+  useEffect(() => {
+    if (needsPreset) setForm((cur) => (cur && cur.preset === null ? { ...cur, preset: startPreset } : cur))
+  }, [needsPreset, startPreset])
 
   const set = (patch: Partial<FormState>) => {
     setSaved(false)
@@ -221,13 +292,24 @@ export function AgentForm({ agentId, starterId, onClose, onSaved }: {
 
   async function save() {
     if (!form) return
-    if (!form.name.trim()) return setError('Give the agent a name.')
-    if (!form.model) return setError('Choose a model.')
-    if (!form.allTools && form.tools.length === 0) return setError('Choose at least one tool, or allow every tool.')
+    const fail = (where: Section | 'basics', message: string) => {
+      setSection(where)
+      setError(message)
+    }
+    if (!form.name.trim()) return fail('basics', 'Give the agent a name.')
+    const descriptionProblem = descriptionError(form.description)
+    if (descriptionProblem) return fail('basics', descriptionProblem)
+    if (!form.model) return fail('basics', 'Choose a model.')
+    if (!form.allTools && form.tools.length === 0) return fail('tools', 'Choose at least one tool, or allow every tool.')
+    const delegationProblem = delegationError(form.delegation)
+    if (delegationProblem) return fail('subagents', delegationProblem)
     setSaving(true)
     setError(null)
     try {
       const params = formToParams(form, tools.map((t) => t.name))
+      // Bot learning is always enabled by the API; don't let the generic agent editor
+      // overwrite its stored preference with the form's default (off) value.
+      if (isBot) delete params.learning
       if (agentId) {
         await api.updateAgent(agentId, params)
         modelsMemo.clear()
@@ -250,7 +332,8 @@ export function AgentForm({ agentId, starterId, onClose, onSaved }: {
   async function remove() {
     if (!agentId) return
     try {
-      await api.deleteAgent(agentId)
+      if (isBot) await api.deleteBot(agentId)
+      else await api.deleteAgent(agentId)
       if (onSaved) onSaved('deleted')
       else router.push('/agents')
     } catch (err) {
@@ -271,9 +354,138 @@ export function AgentForm({ agentId, starterId, onClose, onSaved }: {
   const hue = form ? HUES[form.color] : undefined
   const checks = form ? readiness(form) : []
 
+  const missingBasics = readiness(form ?? emptyForm('')).filter((c) => !c.ok && ['Name', 'Description', 'Model'].includes(c.label)).length
+  const basicsNote = missingBasics > 0 ? `${String(missingBasics)} needed` : ''
+  const profileFields = form && (
+    <>
+      {draftInfo && (draftInfo.notes.length > 0 || draftInfo.sourceUrl) && (
+        <Banner
+          status="info"
+          title="Review this draft before you save it."
+          isDismissable
+          dismissLabel="Hide"
+          description={
+            <VStack gap={1}>
+              {draftInfo.notes.map((note) => <Text key={note} type="supporting">{note}</Text>)}
+              {draftInfo.sourceUrl && (
+                <>
+                  <Link href={draftInfo.sourceUrl} target="_blank" rel="noopener noreferrer">{draftInfo.sourceUrl}</Link>
+                  <Text type="supporting">Check the source&apos;s license before you share this agent.</Text>
+                </>
+              )}
+            </VStack>
+          }
+        />
+      )}
+      <TextInput label="Name" value={form.name} onChange={(name) => set({ name })} placeholder="Inbox assistant" isRequired />
+      <TextInput
+        label="Description"
+        value={form.description}
+        onChange={(description) => set({ description })}
+        placeholder="Sorts my inbox"
+        isRequired
+      />
+      <HStack gap={3}>
+        <StackItem size="fill">
+          <Selector label="Model" options={models.length > 0 ? models : [form.model]} value={form.model} onChange={(model) => set({ model })} />
+        </StackItem>
+        <StackItem size="fill">
+          <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} />
+        </StackItem>
+      </HStack>
+      {!agentId && capData.presets.length > 0 && (
+        <VStack gap={2}>
+          <HStack gap={1} vAlign="center">
+            <Text type="supporting" color="secondary">{`Start from: ${capData.presets.find((p) => p.id === form.preset)?.name ?? 'Standard'}`}</Text>
+            <Button label={presetOpen ? 'Done' : 'Change'} size="sm" variant="ghost" onClick={() => setPresetOpen((o) => !o)} />
+          </HStack>
+          {presetOpen && <PresetCards presets={[...capData.presets].sort((a, b) => Number(b.id === 'standard') - Number(a.id === 'standard'))} value={form.preset} onChange={(preset) => set({ preset, toolGroups: {} })} />}
+        </VStack>
+      )}
+      <TextArea
+        label="Instructions"
+        rows={16}
+        containerXstyle={ui.instructions}
+        controlXstyle={ui.instructionsControl}
+        value={form.instructions}
+        onChange={(instructions) => set({ instructions })}
+        placeholder={'You keep my inbox under control.\nEach morning, sort new mail into Reply, Read later and Ignore, then draft replies for the first group.'}
+      />
+    </>
+  )
+  const capabilityBody = form && (
+    <Entrance key={capability}>
+    <VStack gap={5}>
+    <Text type="supporting" color="secondary">{INTROS[capability]}</Text>
+    {capability === 'tools' && (
+      <VStack gap={4}>
+        <CapabilitiesPanel
+          groups={capData.groups}
+          presets={capData.presets}
+          kind={isBot ? 'bot' : 'agent'}
+          preset={form.preset}
+          toolGroups={form.toolGroups}
+          onChange={(next) => set(next)}
+          onPresetSaved={capData.reloadPresets}
+        />
+        <SettingList>
+          <SettingRow title="Web browser">
+            <SegmentedControl label="Web browser" value={form.browser} onChange={(browser) => set({ browser: browser as 'auto' | 'on' | 'off' })}>
+              <SegmentedControlItem value="auto" label="Auto (when the sandbox has a browser)" />
+              <SegmentedControlItem value="on" label="On" />
+              <SegmentedControlItem value="off" label="Off" />
+            </SegmentedControl>
+          </SettingRow>
+        </SettingList>
+        {!isBot && !builtIn && <McpServersSection agentId={agentId} tools={agentTools} onChange={(agent) => setAgentTools(agent.tools)} />}
+        <ToolsPicker tools={tools} allTools={form.allTools} value={form.tools} onChange={(next) => set(next)} />
+      </VStack>
+    )}
+    {capability === 'skills' && <SkillsSection agentId={agentId} value={form.skills} onChange={(skills) => set({ skills })} />}
+    {capability === 'apps' && (
+      <AppsSection connected={apps} value={form.apps} onChange={(grants) => set({ apps: grants })} sendPolicy={form.sendPolicy} onSendPolicy={(sendPolicy) => set({ sendPolicy })} />
+    )}
+    {capability === 'approvals' && (
+      <ApprovalsSetting mode={form.approvalMode} alwaysAllow={form.alwaysAllow} onMode={(approvalMode) => set({ approvalMode })} onAlwaysAllow={(alwaysAllow) => set({ alwaysAllow })} />
+    )}
+    {capability === 'subagents' && (
+      <VStack gap={4}>
+        <SettingList>
+          <SettingRow>
+            <Switch
+              label="Let this agent delegate to subagents"
+              value={form.subagents}
+              onChange={(subagents) => set({ subagents })}
+            />
+          </SettingRow>
+        </SettingList>
+        {form.subagents && (
+          <>
+            <SettingList>
+              <SettingRow
+                title="Most at once"
+                control={
+                  <SegmentedControl label="Most subagents at once" size="sm" value={String(form.maxSubagents)} onChange={(n) => set({ maxSubagents: Number(n) })}>
+                    {Array.from({ length: MAX_SUBAGENTS }, (_, i) => String(i + 1)).map((n) => <SegmentedControlItem key={n} value={n} label={n} />)}
+                  </SegmentedControl>
+                }
+              />
+            </SettingList>
+            <DelegationSection value={form.delegation} onChange={(delegation) => set({ delegation })} selfId={agentId} />
+          </>
+        )}
+      </VStack>
+    )}
+    {capability === 'learning' && showLearning && (
+      <LearningSection agentId={agentId} value={form.learning ?? NO_LEARNING} onChange={(learning) => set({ learning })} onPending={setPending} />
+    )}
+    </VStack>
+    </Entrance>
+  )
+
   return (
     <div {...stylex.props(ui.shell)}>
-      <header {...stylex.props(ui.header)} style={hue ? { backgroundColor: tint(hue, 8) } : undefined}>
+      <div {...stylex.props(ui.header)} style={hue ? { backgroundColor: tint(hue, 8) } : undefined}>
         {form ? (
           <Popover
             isOpen={avatarOpen}
@@ -291,30 +503,12 @@ export function AgentForm({ agentId, starterId, onClose, onSaved }: {
         )}
         <div {...stylex.props(ui.titles)}>
           <Heading level={2} maxLines={1}>{title}</Heading>
-          <Text type="supporting" color="secondary" maxLines={1}>
-            {agentId ? 'Changes apply to new chats with this agent.' : 'Not saved yet. Click the avatar to change it.'}
-          </Text>
         </div>
-        {!agentId && form && (
-          <div {...stylex.props(ui.starter)}>
-          <DropdownMenu
-            button={{ label: 'Start from', size: 'sm', variant: 'secondary' }}
-            menuWidth={320}
-            alignment="end"
-            items={STARTERS.map((s) => ({
-              id: s.id,
-              label: s.name,
-              description: s.summary,
-              onClick: () => setForm((cur) => (cur ? applyStarter(cur, s, tools.map((t) => t.name)) : cur)),
-            }))}
-          />
-          </div>
-        )}
         <IconButton label="Close" icon={<Icon icon={XMarkIcon} />} variant="ghost" size="sm" onClick={close} />
-      </header>
+      </div>
 
       {!form ? (
-        <div {...stylex.props(ui.body)} aria-busy="true" aria-label="Loading agent">
+        <div {...stylex.props(ui.body)} role="status" aria-busy="true" aria-label="Loading agent">
           <VStack gap={4} padding={6}>
             <Skeleton height={40} />
             <Skeleton height={40} index={1} />
@@ -325,86 +519,51 @@ export function AgentForm({ agentId, starterId, onClose, onSaved }: {
             <Skeleton height={300} index={1} />
           </VStack>
         </div>
+      ) : isWide ? (
+        <div {...stylex.props(ui.split)}>
+          <div {...stylex.props(ui.menu)}>
+            <SectionNav<Section | 'basics'>
+              label="Agent sections"
+              value={section}
+              onChange={setSection}
+              sections={[
+                { value: 'basics', label: 'Basics', note: basicsNote },
+                ...sections.map((s) => ({ ...s, note: tabNote(s.value, form, pending), tone: s.value === 'learning' && pending > 0 ? ('attention' as const) : undefined })),
+              ]}
+            />
+          </div>
+          {section === 'basics' ? (
+            <section aria-label="Profile" {...stylex.props(ui.basics)}>
+              {profileFields}
+            </section>
+          ) : (
+            <section aria-label={sections.find((s) => s.value === section)?.label} {...stylex.props(ui.capabilities)}>
+              <div {...stylex.props(ui.panel)}><VStack maxWidth={760}>{capabilityBody}</VStack></div>
+            </section>
+          )}
+        </div>
       ) : (
         <div {...stylex.props(ui.body)}>
           <section aria-label="Profile" {...stylex.props(ui.profile)}>
-            <TextInput label="Name" value={form.name} onChange={(name) => set({ name })} placeholder="Inbox assistant" isRequired />
-            <HStack gap={3}>
-              <StackItem size="fill">
-                <Selector label="Model" options={models.length > 0 ? models : [form.model]} value={form.model} onChange={(model) => set({ model })} />
-              </StackItem>
-              <StackItem size="fill">
-                <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} />
-              </StackItem>
-            </HStack>
-            <TextArea
-              label="Instructions"
-              description="What this agent is for and how it should work. It reads this at the start of every chat."
-              rows={16}
-              containerXstyle={ui.instructions}
-              controlXstyle={ui.instructionsControl}
-              value={form.instructions}
-              onChange={(instructions) => set({ instructions })}
-              placeholder={'You keep my inbox under control.\nEach morning, sort new mail into Reply, Read later and Ignore, then draft replies for the first group.'}
-            />
+            {profileFields}
           </section>
 
           <section aria-label="Capabilities" {...stylex.props(ui.capabilities)}>
             <div {...stylex.props(ui.tabs)}>
-              <TabList value={section} onChange={(v) => setSection(v as Section)} role="tablist" hasDivider aria-label="Capabilities">
-                {SECTIONS.map((s) => (
+              <TabList value={capability} onChange={(v) => setSection(v as Section)} role="tablist" hasDivider aria-label="Capabilities">
+                {sections.map((s) => (
                   <Tab
                     key={s.value}
                     value={s.value}
                     label={s.label}
                     panelId="agent-capability-panel"
-                    endContent={<Text type="supporting" color="secondary">{tabNote(s.value, form)}</Text>}
+                    endContent={<Text type="supporting" color="secondary">{tabNote(s.value, form, pending)}</Text>}
                   />
                 ))}
               </TabList>
             </div>
-            <div {...stylex.props(ui.panel)} role="tabpanel" id="agent-capability-panel" aria-label={SECTIONS.find((s) => s.value === section)?.label}>
-              <VStack gap={5}>
-              <Text type="supporting" color="secondary">{INTROS[section]}</Text>
-              {section === 'tools' && (
-                <VStack gap={4}>
-                  <VStack gap={2}>
-                    <Text type="label">Web browser</Text>
-                    <Text type="supporting" color="secondary">Open web pages in a headless Chromium, read them, click, type and take screenshots. Runs in sandbox chats only, inside the sandbox; chats on the server get no browser. Auto turns it on when the chat's sandbox has one (the Web and browser template does).</Text>
-                    <SegmentedControl label="Web browser" value={form.browser} onChange={(browser) => set({ browser: browser as 'auto' | 'on' | 'off' })}>
-                      <SegmentedControlItem value="auto" label="Auto (when the sandbox has a browser)" />
-                      <SegmentedControlItem value="on" label="On" />
-                      <SegmentedControlItem value="off" label="Off" />
-                    </SegmentedControl>
-                  </VStack>
-                  <ToolsPicker tools={tools} allTools={form.allTools} value={form.tools} onChange={(next) => set(next)} />
-                </VStack>
-              )}
-              {section === 'skills' && <SkillsSection agentId={agentId} value={form.skills} onChange={(skills) => set({ skills })} />}
-              {section === 'apps' && (
-                <AppsSection connected={apps} value={form.apps} onChange={(grants) => set({ apps: grants })} sendPolicy={form.sendPolicy} onSendPolicy={(sendPolicy) => set({ sendPolicy })} />
-              )}
-              {section === 'subagents' && (
-                <VStack gap={4}>
-                  <Switch
-                    label="Let this agent delegate to subagents"
-                    description="It can hand parts of a task to helpers that work in parallel and report back."
-                    value={form.subagents}
-                    onChange={(subagents) => set({ subagents })}
-                  />
-                  {form.subagents && (
-                    <VStack gap={2}>
-                      <Text weight="medium">Most at once</Text>
-                      <HStack gap={1} wrap="wrap" role="group" aria-label="Most subagents at once">
-                        {Array.from({ length: MAX_SUBAGENTS }, (_, i) => i + 1).map((n) => (
-                          <ToggleButton key={n} label={String(n)} size="sm" isPressed={form.maxSubagents === n} onPressedChange={() => set({ maxSubagents: n })} />
-                        ))}
-                      </HStack>
-                    </VStack>
-                  )}
-                </VStack>
-              )}
-              </VStack>
+            <div {...stylex.props(ui.panel)} role="tabpanel" id="agent-capability-panel" aria-label={sections.find((s) => s.value === capability)?.label}>
+              {capabilityBody}
             </div>
           </section>
         </div>

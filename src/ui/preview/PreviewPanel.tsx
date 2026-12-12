@@ -33,6 +33,7 @@ import {
   DocumentMagnifyingGlassIcon,
   ChevronRightIcon,
   FilmIcon,
+  ComputerDesktopIcon,
 } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
@@ -42,12 +43,14 @@ import { type RendererId, renderersFor } from '@/preview/renderers'
 import { MAX_WIDTH, MIN_WIDTH, usePreviewPanel } from '@/preview/store'
 import { buildTree, type TreeNode } from '@/preview/tree'
 import { fileUrl } from '@/preview/use-file-bytes'
+import { useFileWatch } from '@/preview/use-file-watch'
 import { Terminal } from '@/ui/terminal/Terminal'
 import { usePanelConversation } from '@/chat/panel-data'
 import { todoCount } from '@/chat/todos'
 import { PlanTab, SubagentTab, TasksTab } from './PanelTabs'
 import { BROWSER_TITLE, BROWSER_VIEW, BrowserTab } from './BrowserView'
 import { JobTab } from './JobView'
+import { PortPreview, PREVIEW_TITLE, PREVIEW_VIEW } from './PortPreview'
 import { isLiveJob, parseJobViewKey } from '@/chat/jobs'
 import { ChangesTab, DiffView, officeKind } from './ChangesPanel'
 import { parseDiffKey } from '@/preview/diff'
@@ -190,7 +193,7 @@ const extOf = (path: string) => path.slice(path.lastIndexOf('.') + 1).toUpperCas
 
 /** Preview-side renderers vs code-side ones, for the two-way header switch. */
 const SIDE: Record<RendererId, 'preview' | 'code'> = {
-  markdown: 'preview', html: 'preview', table: 'preview', json: 'preview', image: 'preview', video: 'preview', pdf: 'preview', officePdf: 'preview', download: 'preview',
+  markdown: 'preview', html: 'preview', table: 'preview', json: 'preview', image: 'preview', video: 'preview', pdf: 'preview', officePdf: 'preview', sheet: 'preview', download: 'preview',
   code: 'code', source: 'code', text: 'code', docx: 'code',
 }
 const TEXT_LIKE = new Set<RendererId>(['markdown', 'html', 'table', 'json', 'code', 'source', 'text'])
@@ -200,6 +203,7 @@ function kindOf(path: string, id: RendererId): { label: string; icon: IconType }
   if (id === 'video') return { label: 'Video', icon: FilmIcon }
   if (id === 'pdf') return { label: 'PDF', icon: DocumentIcon }
   if (id === 'officePdf') return officeKind(path)
+  if (id === 'sheet') return { label: 'Spreadsheet', icon: TableCellsIcon }
   if (id === 'table') return { label: 'Table', icon: TableCellsIcon }
   if (id === 'markdown' || id === 'docx') return { label: 'Document', icon: DocumentTextIcon }
   if (id === 'download') return { label: 'File', icon: DocumentIcon }
@@ -284,13 +288,13 @@ function FileView({
 
 function StartRow({
   icon, title, description, status, onOpen, disabled,
-}: { icon: IconType; title: string; description: string; status?: string; onOpen(): void; disabled?: boolean }) {
+}: { icon: IconType; title: string; description?: string; status?: string; onOpen(): void; disabled?: boolean }) {
   return (
     <button type="button" aria-disabled={disabled} onClick={disabled ? undefined : onOpen} {...stylex.props(styles.startRow, disabled && styles.startRowOff)}>
       <span {...stylex.props(styles.startIcon)}><Icon icon={icon} size="md" /></span>
       <span {...stylex.props(styles.startText)}>
         <Text weight="medium">{title}</Text>
-        <Text type="supporting" color="secondary" maxLines={1}>{description}</Text>
+        {description && <Text type="supporting" color="secondary" maxLines={1}>{description}</Text>}
       </span>
       {status && (
         <span {...stylex.props(styles.startStatus)}>
@@ -324,28 +328,34 @@ function StartPage({ canTerminal, fileCount }: { canTerminal: boolean; fileCount
     <div {...stylex.props(styles.startPage)} data-testid="preview-start">
       <div {...stylex.props(styles.startSection)}>
         <span {...stylex.props(styles.startHeading)}><Text type="supporting" weight="medium" color="secondary">Workspace</Text></span>
-        <StartRow icon={FolderIcon} title="Files" description="Everything in this chat’s workspace" status={fileCount > 0 ? plural(fileCount, 'file') : undefined} onOpen={actions.showFiles} />
+        <StartRow icon={FolderIcon} title="Files" status={fileCount > 0 ? plural(fileCount, 'file') : undefined} onOpen={actions.showFiles} />
         <StartRow
           icon={CommandLineIcon}
           title="Terminal"
-          description={canTerminal ? 'A shell in this chat’s sandbox' : 'Only chats that run in a sandbox have a terminal'}
+          description={canTerminal ? undefined : 'Needs a sandbox chat'}
           status={canTerminal && state.terminals.length > 0 ? `${String(state.terminals.length)} open` : undefined}
-          onOpen={actions.openTerminal}
+          onOpen={() => actions.openTerminal()}
+          disabled={!canTerminal}
+        />
+        <StartRow
+          icon={ComputerDesktopIcon}
+          title="Preview"
+          description={canTerminal ? undefined : 'Needs a sandbox chat'}
+          onOpen={() => actions.openView(PREVIEW_VIEW, PREVIEW_TITLE)}
           disabled={!canTerminal}
         />
         <StartRow
           icon={GlobeAltIcon}
           title="Browser"
-          description="Pages the agent’s web browser visited"
           status={browser.running ? 'Browsing…' : browser.current ? hostOf(browser.current.url) : undefined}
           onOpen={() => actions.openView(BROWSER_VIEW, BROWSER_TITLE)}
         />
       </div>
       <div {...stylex.props(styles.startSection)}>
         <span {...stylex.props(styles.startHeading)}><Text type="supporting" weight="medium" color="secondary">This chat</Text></span>
-        <StartRow icon={UserGroupIcon} title="Tasks" description="Subagents and background commands" status={taskStatus} onOpen={() => actions.openView('tasks', 'Tasks')} />
-        <StartRow icon={ListBulletIcon} title="Plan" description="The agent’s to-do list" status={count ? `${count} done` : undefined} onOpen={() => actions.openView('plan', 'Plan')} />
-        <StartRow icon={PencilSquareIcon} title="Changes" description="Files each turn changed, with diffs" onOpen={() => actions.openView('changes', 'Changes')} />
+        <StartRow icon={UserGroupIcon} title="Tasks" status={taskStatus} onOpen={() => actions.openView('tasks', 'Tasks')} />
+        <StartRow icon={ListBulletIcon} title="Plan" status={count ? `${count} done` : undefined} onOpen={() => actions.openView('plan', 'Plan')} />
+        <StartRow icon={PencilSquareIcon} title="Changes" onOpen={() => actions.openView('changes', 'Changes')} />
       </div>
     </div>
   )
@@ -359,6 +369,7 @@ function viewIcon(key: string): IconType {
   if (key === 'changes') return PencilSquareIcon
   if (key.startsWith('diff:')) return DocumentMagnifyingGlassIcon
   if (key === BROWSER_VIEW) return GlobeAltIcon
+  if (key === PREVIEW_VIEW) return ComputerDesktopIcon
   return DocumentIcon
 }
 
@@ -392,6 +403,17 @@ export function PreviewPanel({ sessionId, idle, environmentId }: { sessionId: st
     }
     wasIdle.current = idle
   }, [state.open, idle, load])
+  const activeRef = useRef(state.active)
+  activeRef.current = state.active
+  const watchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => { clearTimeout(watchTimer.current) }, [])
+  useFileWatch(sessionId, state.open, (paths) => {
+    clearTimeout(watchTimer.current)
+    watchTimer.current = setTimeout(() => {
+      load()
+      if (paths === 'reset' || paths.includes(activeRef.current)) setReloadKey((k) => k + 1)
+    }, 1000)
+  })
   const tree = useMemo(() => buildTree(entries), [entries])
 
   const reducedMotion = usePrefersReducedMotion()
@@ -465,19 +487,19 @@ export function PreviewPanel({ sessionId, idle, environmentId }: { sessionId: st
             ))}
           </div>
           <div {...stylex.props(styles.stripEnd)}>
-            {onTerminal && <IconButton label="New terminal" tooltip="New terminal" variant="ghost" size="sm" icon={<Icon icon={PlusIcon} size="sm" />} onClick={actions.openTerminal} />}
+            {onTerminal && <IconButton label="New terminal" tooltip="New terminal" variant="ghost" size="sm" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => actions.openTerminal()} />}
             <IconButton label="Close panel" tooltip="Close panel" variant="ghost" size="sm" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={actions.close} />
           </div>
         </div>
         {state.active === 'start' ? (
           <StartPage canTerminal={environmentId !== undefined} fileCount={entries.length} />
         ) : activeView ? (
-          <div {...stylex.props(styles.filesPage, activeView.key === BROWSER_VIEW && styles.fillPage)}>
-            {activeView.key === 'changes' ? <ChangesTab sessionId={sessionId} /> : parseDiffKey(activeView.key) ? <DiffView sessionId={sessionId} {...parseDiffKey(activeView.key)!} /> : activeView.key === 'tasks' ? <TasksTab /> : activeView.key === 'plan' ? <PlanTab /> : activeView.key === BROWSER_VIEW ? <BrowserTab sessionId={sessionId} /> : parseJobViewKey(activeView.key) !== null ? <JobTab key={activeView.key} sessionId={sessionId} jobId={parseJobViewKey(activeView.key)!} /> : <SubagentTab subagentId={activeView.key.slice(4)} />}
+          <div {...stylex.props(styles.filesPage, (activeView.key === BROWSER_VIEW || activeView.key === PREVIEW_VIEW) && styles.fillPage)}>
+            {activeView.key === 'changes' ? <ChangesTab sessionId={sessionId} /> : parseDiffKey(activeView.key) ? <DiffView sessionId={sessionId} {...parseDiffKey(activeView.key)!} /> : activeView.key === 'tasks' ? <TasksTab /> : activeView.key === 'plan' ? <PlanTab /> : activeView.key === BROWSER_VIEW ? <BrowserTab sessionId={sessionId} /> : activeView.key === PREVIEW_VIEW && environmentId !== undefined ? <PortPreview environmentId={environmentId} /> : parseJobViewKey(activeView.key) !== null ? <JobTab key={activeView.key} sessionId={sessionId} jobId={parseJobViewKey(activeView.key)!} /> : <SubagentTab subagentId={activeView.key.slice(4)} />}
           </div>
         ) : onTerminal ? null : showingFiles ? (
           <div {...stylex.props(styles.filesPage)}>
-            {tree.length === 0 ? <EmptyState title="No files yet" description="Files the agent writes in this chat’s workspace appear here." headingLevel={2} /> : <FileTree tree={tree} onOpen={actions.openFile} />}
+            {tree.length === 0 ? <EmptyState title="No files yet" headingLevel={2} /> : <FileTree tree={tree} onOpen={actions.openFile} />}
           </div>
         ) : (
           <FileView sessionId={sessionId} path={state.active} size={entries.find((e) => e.path === state.active)?.size} tree={tree} reloadKey={reloadKey} onMissing={load} />
@@ -485,7 +507,7 @@ export function PreviewPanel({ sessionId, idle, environmentId }: { sessionId: st
         {environmentId !== undefined && state.terminals.map((t) => (
           // Every terminal stays mounted so its shell survives switching tabs; closing the tab closes the shell.
           <div key={t.key} role="tabpanel" aria-label={t.title} {...stylex.props(styles.termPane)} style={{ display: state.active === `term:${t.key}` ? 'flex' : 'none' }}>
-            <Terminal environmentId={environmentId} variant="pane" />
+            <Terminal environmentId={environmentId} variant="pane" initialCommand={t.initialCommand} />
           </div>
         ))}
       </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closeFiles, closeTab, initialState, openFile, pinTab, setWidth, showFiles } from '@/preview/store'
+import { closeFiles, closeTab, initialState, openFile, openTerminal, pinTab, setWidth, showFiles } from '@/preview/store'
 
 describe('preview store', () => {
   it('opens a file, replacing the unpinned tab', () => {
@@ -24,6 +24,14 @@ describe('preview store', () => {
     expect(closeFiles(s)).toMatchObject({ filesOpen: false, active: 'start' })
     const onFile = openFile(s, 'a.md')
     expect(closeFiles(onFile)).toMatchObject({ filesOpen: false, active: 'a.md' })
+  })
+  it('opens a terminal with an optional one-shot command', () => {
+    const command = 'claude --resume 11111111-2222-3333-4444-555555555555'
+    const s = openTerminal(initialState(), command)
+    expect(s.open).toBe(true)
+    expect(s.active).toBe('term:t1')
+    expect(s.terminals).toEqual([{ key: 't1', title: 'Terminal 1', initialCommand: command }])
+    expect(openTerminal(initialState()).terminals[0]?.initialCommand).toBeUndefined()
   })
   it('clamps width', () => {
     expect(setWidth(initialState(), 5000).width).toBe(900)

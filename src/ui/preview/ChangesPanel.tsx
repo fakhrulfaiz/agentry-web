@@ -91,7 +91,7 @@ export function ChangesTab({ sessionId }: { sessionId: string }) {
   }, [sessionId])
   if (failed) return <Banner status="error" title="Could not load the changes." />
   if (!turns) return <Skeleton height={120} />
-  if (turns.length === 0) return <EmptyState title="No changes yet" description={`Files the agent changes in a turn are listed here. ${MEMORY_NOTE}`} headingLevel={2} />
+  if (turns.length === 0) return <EmptyState title="No changes yet" description={MEMORY_NOTE} headingLevel={2} />
   return (
     <VStack gap={3} data-testid="changes-list">
       <Text type="supporting" color="secondary">{MEMORY_NOTE}</Text>

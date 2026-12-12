@@ -41,6 +41,16 @@ beforeEach(async () => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+describe('app tools proxy paths', () => {
+  it('allows list and delete only', () => {
+    expect(isAllowed('GET', '/agents/app-tools')).toBe(true)
+    expect(isAllowed('DELETE', '/agents/app-tools/at_1')).toBe(true)
+    for (const [method, path] of [['POST', '/agents/app-tools'], ['GET', '/agents/app-tools/at_1'], ['DELETE', '/agents/app-tools'], ['GET', '/agents/app-tools/a%2Fb']]) {
+      expect(isAllowed(method, path), `${method} ${path}`).toBe(false)
+    }
+  })
+})
+
 describe('projects proxy paths', () => {
   it('allows project read and state-changing proxy paths', () => {
     for (const [method, path] of [

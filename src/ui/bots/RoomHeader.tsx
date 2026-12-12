@@ -1,0 +1,112 @@
+'use client'
+
+/**
+ * The compact header of one bot room: who you are talking to, its live status,
+ * and the few actions that belong to the room rather than to a message.
+ */
+import { Button } from '@astryxdesign/core/Button'
+import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'
+import { Heading } from '@astryxdesign/core/Heading'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { StackItem } from '@astryxdesign/core/Layout'
+import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { Text } from '@astryxdesign/core/Text'
+import { ComputerDesktopIcon, InboxIcon } from '@heroicons/react/24/outline'
+import { useEffect, useState } from 'react'
+import type { Bot, Room } from '@/api/types'
+import { BotAvatar, botMascotOf } from './BotAvatar'
+import { usePreviewPanel } from '@/preview/store'
+import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
+import { ChatSwitcher } from './ChatSwitcher'
+import { computerOf } from './computer'
+import { RoomComputerDialog } from './RoomComputerDialog'
+import { botPanel, useBotPanelView } from './panel-store'
+import type { RoomStatus } from './room-status'
+
+export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop, isEmpty, onError, onChanged }: {
+  room: Room | null
+  bots: Bot[]
+  status: RoomStatus
+  queuedCount: number
+  /** The workspace panel needs a session; there is none before the first message. */
+  hasSession: boolean
+  onStop(): void
+  isEmpty: boolean
+  onError(message: string): void
+  /** The chat itself changed (its computer); read it again. */
+  onChanged(): void
+}) {
+  const [computerOpen, setComputerOpen] = useState(false)
+  const preview = usePreviewPanel()
+  const panelView = useBotPanelView()
+  const closeWorkspace = preview.actions.close
+  // One docked column at a time: opening details or the inbox puts the workspace away.
+  useEffect(() => { if (panelView !== null) closeWorkspace() }, [panelView, closeWorkspace])
+  const bot = bots.find((candidate) => candidate.id === room?.member_bot_ids[0])
+  const title = bot?.name ?? 'Chat'
+  const statusText = status === 'available' ? null : [
+    status,
+    queuedCount > 0 && status !== 'queued' ? ' · queued' : '',
+  ].join('')
+
+  const items: DropdownMenuOption[] = [
+    ...(bot !== undefined ? [{ label: 'Bot settings', onClick: () => botPanel.open('details') }] : []),
+    ...(room !== null && bot !== undefined ? [{ label: 'Computer for this chat', onClick: () => setComputerOpen(true) }] : []),
+    { label: 'All bots', href: '/bots' },
+  ]
+  // Watch is for a desktop; a chat that picked its own computer is not on the bot's desktop.
+  const watchable = bot !== undefined && computerOf(bot).kind === 'desktop' && (room?.computer ?? null) === null
+
+  return (
+    <HStack gap={2} vAlign="center">
+      {bot === undefined ? <Heading level={1}>{title}</Heading> : (
+        <Heading level={1}>
+          <Button
+            label={`${bot.name} details`}
+            tooltip="Bot details"
+            variant="ghost"
+            icon={<BotAvatar {...botMascotOf(bot)} size="sm" label={bot.name} />}
+            onClick={() => botPanel.toggle('details')}
+          >
+            {title}
+          </Button>
+        </Heading>
+      )}
+      {bot !== undefined && room !== null && <ChatSwitcher botId={bot.id} botName={bot.name} room={room} isEmpty={isEmpty} onError={onError} />}
+      {statusText !== null && <Text type="supporting" color="secondary">{statusText}</Text>}
+      <StackItem size="fill" />
+      <IconButton
+        label="Inbox"
+        tooltip="Inbox"
+        size="sm"
+        variant="ghost"
+        icon={<Icon icon={InboxIcon} />}
+        onClick={() => botPanel.toggle('inbox')}
+      />
+      {watchable && (
+        <IconButton
+          label={panelView === 'watch' ? 'Close watch panel' : 'Watch'}
+          tooltip="Watch its screen"
+          size="sm"
+          variant="ghost"
+          icon={<Icon icon={ComputerDesktopIcon} />}
+          onClick={() => botPanel.toggle('watch')}
+        />
+      )}
+      <IconButton
+        label={preview.state.open ? 'Close workspace panel' : 'Open workspace panel'}
+        tooltip={hasSession ? 'Files and browser' : 'Send a message first'}
+        size="sm"
+        variant="ghost"
+        isDisabled={!hasSession}
+        icon={<Icon icon={PanelRightIcon} size="sm" />}
+        onClick={() => { botPanel.close(); preview.actions.toggle() }}
+      />
+      {room?.busy === true && <Button label="Stop" size="sm" variant="secondary" onClick={onStop} />}
+      <MoreMenu label="Room options" size="sm" alignment="end" items={items} />
+      {room !== null && <RoomComputerDialog room={room} isOpen={computerOpen} onClose={() => setComputerOpen(false)} onSaved={onChanged} onError={onError} />}
+    </HStack>
+  )
+}

@@ -70,7 +70,8 @@ describe('ChatTitleMenu', () => {
     render(<ChatTitleMenu sessionId="s1" metadata={{ title: 'Plan the launch', starred: 'true' }} />)
     const menu = await openMenu(user, 'Plan the launch')
     await user.click(within(menu).getByRole('menuitem', { name: 'Unstar' }))
-    expect(await screen.findByText('Could not unstar the chat. Try again.')).toBeInTheDocument()
+    // The toast's words are also announced in a live region, which may or may not be there yet.
+    expect((await screen.findAllByText('Could not unstar the chat. Try again.')).length).toBeGreaterThan(0)
     const again = await openMenu(user, 'Plan the launch')
     expect(within(again).getByRole('menuitem', { name: 'Unstar' })).toBeInTheDocument()
   })

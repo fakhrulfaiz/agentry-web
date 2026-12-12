@@ -11,5 +11,7 @@ vi.mock('@stylexjs/stylex', async (importOriginal) => {
   // A dynamic style (a function) returns the same empty style for any argument.
   const create = (styles: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(styles).map(([key, value]) => [key, typeof value === 'function' ? () => ({ $$css: true }) : { $$css: true }]))
-  return { ...actual, create }
+  // `keyframes` returns the animation name the compiler would; any string does here.
+  const keyframes = () => 'stub-keyframes'
+  return { ...actual, create, keyframes }
 })

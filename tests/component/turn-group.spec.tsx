@@ -21,6 +21,18 @@ const turnOf = new Map([['r', 't1'], ['t', 't1'], ['a', 't1']])
 const turn = (status: OAITurn['status']): OAITurn => ({ id: 't1', object: 'agent.session.turn', session_id: 's', agent_id: 'a', status, created_at: 0, started_at: 10, completed_at: 135 })
 
 describe('groupTurns', () => {
+  it('keeps a subagent that needs the user outside the folded group', () => {
+    const views: MessageView[] = [
+      { kind: 'user', id: 'u', text: 'go' },
+      { kind: 'reasoning', id: 'r', text: 'hmm', streaming: false },
+      { kind: 'tool', id: 't', callId: 'c', name: 'ls', args: {}, status: 'done' },
+      { kind: 'subagent', id: 's', subagentId: 'sa1', name: 'Echo', status: 'completed', startedAt: 1, endedAt: 2 } as MessageView,
+      { kind: 'assistant', id: 'a', text: 'ok', streaming: false },
+    ]
+    const of = new Map(views.slice(1).map((v) => [v.id, 't1']))
+    const out = groupTurns(views, of, [turn('completed')], { waitingSubagents: new Set(['sa1']) })
+    expect(out.map((e) => (e.type === 'group' ? 'group' : e.view.id))).toEqual(['u', 'group', 's', 'a'])
+  })
   it('keeps a running turn expanded', () => {
     expect(groupTurns(items, turnOf, [turn('in_progress')]).every((e) => e.type === 'view')).toBe(true)
   })
@@ -47,6 +59,13 @@ describe('groupTurns', () => {
     const failed: MessageView[] = [...items.slice(0, 3), { kind: 'tool', id: 'f', callId: 'f', name: 'command', args: {}, status: 'failed' }, items[3]!]
     const entries = groupTurns(failed, new Map([...turnOf, ['f', 't1']]), [turn('completed')])
     expect(entries.map((e) => (e.type === 'group' ? 'group' : e.view.id))).toEqual(['u', 'group', 'f', 'a'])
+  })
+
+  it('keeps a call with a Connect button visible outside the folded steps', () => {
+    const connect = { toolkit: 'googlecalendar', url: 'https://connect.composio.dev/link/x', status: 'initiated' as const }
+    const withConnect: MessageView[] = [...items.slice(0, 3), { kind: 'tool', id: 'c', callId: 'c', name: 'apps_connect', args: {}, status: 'done', connect }, items[3]!]
+    const entries = groupTurns(withConnect, new Map([...turnOf, ['c', 't1']]), [turn('completed')])
+    expect(entries.map((e) => (e.type === 'group' ? 'group' : e.view.id))).toEqual(['u', 'group', 'c', 'a'])
   })
   it('folds a finished turn above its final answer', () => {
     const entries = groupTurns(items, turnOf, [turn('completed')])

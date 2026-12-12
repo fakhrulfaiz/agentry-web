@@ -54,13 +54,16 @@
  * Test hooks (no auth):
  *   - `POST /__mock/drop`  destroys every open SSE connection (the client must reconnect
  *                          with `Last-Event-ID`). Answers `{ dropped: n }`.
- *   - `POST /__mock/reset` forgets every session and Project and drops streams.
+ *   - `POST /__mock/reset` forgets every session and Project, drops streams and clears room busy flags.
+ *   - `POST /__mock/room-busy` with `{ id, busy }` holds or releases a room so queued lines can be tested.
  *   - `GET /health`.
  */
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type {
+  BotDepartment,
+  BotProfile,
   OAIAgent,
   OAIAgentSession,
   OAIApprovalAction,
@@ -72,6 +75,8 @@ import type {
   OAISessionItem,
   OAISubagent,
   OAITurn,
+  Room,
+  RoomMessage,
   SessionStatus,
   StoredSessionItem,
 } from '../src/api/types'
@@ -138,7 +143,63 @@ function agentConfig(id: string, model: string, name: string | null = null): OAI
 const SAVED_AGENTS: OAIAgent[] = [
   agentConfig('agent_writer', 'mock-large', 'Writer'),
   agentConfig('agent_helper', 'mock-small', 'Helper'),
+  agentConfig('agent_ada', 'mock-large', 'Ada'),
 ]
+
+// ---------- bots and rooms ----------
+// Two fixtures evolved from the saved agents and one group room, so the Bots UI can
+// render real wire shapes. `/__mock/reset` deliberately keeps these roster fixtures.
+const bots = new Map<string, BotProfile>()
+const rooms = new Map<string, Room>()
+const roomMessages = new Map<string, RoomMessage[]>()
+let botCounter = 0
+let roomCounter = 0
+let messageCounter = 0
+
+const isoNow = () => new Date().toISOString()
+function fixtureBot(id: string, source: string | null, name: string, handle: string, greeting: string | null): BotProfile {
+  const at = now() - 3600
+  return {
+    id, bot_id: id, object: 'bot', source_agent_id: source, name, description: null,
+    handle, greeting, social_prompt: null, icon: 'sparkles', color: 'blue', presence: 'available', contact_scope: null, created_at: at, updated_at: at,
+  }
+}
+bots.set('bot_ada', fixtureBot('bot_ada', 'agent_writer', 'Ada', 'ada', 'Hi, I’m Ada.'))
+bots.set('bot_bob', fixtureBot('bot_bob', 'agent_helper', 'Bob', 'bob', null))
+const fixtureRoom: Room = {
+  id: 'room_ada', object: 'room', kind: 'dm', name: null,
+  member_bot_ids: ['bot_ada'], busy: false, created_at: isoNow(), updated_at: isoNow(),
+}
+// The crowned Agentry bot and the department folders (departments never limit who a bot can ask).
+const departments = new Map<string, BotDepartment>()
+let departmentCounter = 0
+bots.set('agentry_bot', { ...fixtureBot('agentry_bot', null, 'Agentry', 'agentry', 'Hi, I’m Agentry.'), crowned: true, department_id: null })
+rooms.set(fixtureRoom.id, fixtureRoom)
+roomMessages.set(fixtureRoom.id, [{
+  id: 'msg_mock0', object: 'room.message', room_id: fixtureRoom.id, author: { kind: 'you' }, role: 'user',
+  text: 'Hi — what are we working on?', session_id: null, created_at: isoNow(),
+}])
+
+/** Self-learning (Phase 2): per saved agent, notes and learned skills; the first saved agent starts with one of each pending. */
+interface MockLearning { notes: Array<Record<string, unknown>>; skills: Array<Record<string, unknown>>; archived: Array<Record<string, unknown>>; versions: Map<string, Array<Record<string, unknown>>> }
+const learnings = new Map<string, MockLearning>()
+let learningCounter = 0
+const hex32 = (n: number) => n.toString(16).padStart(32, '0')
+function learningOf(agentId: string): MockLearning {
+  let l = learnings.get(agentId)
+  if (!l) {
+    const at = now()
+    const first = SAVED_AGENTS[0]?.id === agentId
+    l = {
+      notes: first ? [{ id: `note_${hex32(++learningCounter)}`, kind: 'user', content: 'You read newsletters on Friday afternoons.', status: 'pending_review', source_session_id: null, created_at: at, updated_at: at }] : [],
+      skills: first ? [{ id: `skill_${hex32(++learningCounter)}`, name: 'inbox-triage', description: 'Sort new mail into Reply, Read later and Ignore.', body: '# Inbox triage\n\n1. Search unread mail.\n2. Sort it.', status: 'pending_review', source_session_id: null, used_count: 0, locked: false, pinned: false, lifecycle: 'active', last_used_at: null, created_at: at, updated_at: at }, { id: `skill_${hex32(++learningCounter)}`, name: 'weekly-report', description: 'Write the Friday status report.', body: '# Weekly report\n\n1. Collect the week\'s commits.\n2. Summarise them.\n3. Post it.', status: 'active', source_session_id: null, used_count: 3, pending_patch: { body: '# Weekly report\n\n1. Collect the week\'s commits and merged PRs.\n2. Summarise them.\n3. Post it in the team channel.', reason: 'You asked for merged PRs and the channel.', created_at: at }, locked: false, pinned: false, lifecycle: 'stale', last_used_at: at - 20 * 86400, created_at: at - 30 * 86400, updated_at: at - 3 * 86400 }] : [],
+      archived: first ? [{ id: `skill_${hex32(++learningCounter)}`, name: 'old-standup', description: 'Standup notes from last quarter.', body: '# Standup', status: 'active', source_session_id: null, used_count: 1, locked: false, pinned: false, lifecycle: 'archived', last_used_at: at - 60 * 86400, created_at: at - 90 * 86400, updated_at: at - 40 * 86400 }] : [],
+      versions: new Map(),
+    }
+    learnings.set(agentId, l)
+  }
+  return l
+}
 
 // ---------- session state and frames ----------
 
@@ -559,6 +620,10 @@ function list<T extends { id: string }>(rows: T[], url: URL): { object: 'list'; 
   // Sessions filter before paging, as Agentry does: an empty `project_id` means Unfiled.
   const projectId = url.searchParams.get('project_id')
   const metadata = [...url.searchParams.entries()].filter(([key]) => key.startsWith('metadata[') && key.endsWith(']'))
+  // As Agentry does: room sessions are listed only when asked for by room or bot.
+  if (url.pathname.endsWith('/agents/sessions') && !url.searchParams.has('metadata[room_id]') && !url.searchParams.has('metadata[bot_id]')) {
+    rows = rows.filter((row) => (row as T & { metadata?: Record<string, string> }).metadata?.room_id === undefined)
+  }
   if (projectId !== null || metadata.length > 0) {
     rows = rows.filter((row) => {
       const r = row as T & { project_id?: string | null; metadata?: Record<string, string> }
@@ -683,7 +748,11 @@ function createSession(body: Record<string, unknown>): MockSession {
   if (project?.status === 'archived') throw new HttpError(409, 'project_archived', 'The project is archived')
   const agentBody = (body.agent ?? {}) as { model?: unknown }
   const agentId = typeof body.agent_id === 'string' ? body.agent_id : project?.agent_id
-  const saved = typeof agentId === 'string' ? SAVED_AGENTS.find((a) => a.id === agentId) : undefined
+  // The maker is an internal agent: sessions can start on it, but it is not in the saved-agent roster.
+  const maker = agentId === 'maker'
+  const saved = maker
+    ? agentConfig('maker', typeof agentBody.model === 'string' && agentBody.model ? agentBody.model : 'mock-model', 'Maker')
+    : typeof agentId === 'string' ? SAVED_AGENTS.find((a) => a.id === agentId) : undefined
   if (typeof agentId === 'string' && !saved) throw new HttpError(404, 'resource_not_found', `No agent found with id '${agentId}'`)
   const model = typeof agentBody.model === 'string' && agentBody.model ? agentBody.model : saved?.model
   if (!model) throw new HttpError(400, 'invalid_request_error', 'agent.model is required when agent_id is omitted')
@@ -710,6 +779,21 @@ function createSession(body: Record<string, unknown>): MockSession {
   sessions.set(id, s)
   emit(s, { type: 'agent.session.created', session: resource(s, false) })
   const text = inputText(body.input)
+  // The maker's evolution prompt carries the ticked steps; mirror the start-a-chat step in the mock.
+  if (maker && text.includes('open its chat')) {
+    const evolved = [...bots.values()].at(-1)
+    if (evolved !== undefined) {
+      const roomId = `room_mock${++roomCounter}`
+      const room: Room = {
+        id: roomId, object: 'room', kind: 'dm',
+        name: null,
+        member_bot_ids: [evolved.id],
+        busy: false, created_at: isoNow(), updated_at: isoNow(),
+      }
+      rooms.set(roomId, room)
+      roomMessages.set(roomId, [])
+    }
+  }
   const attached = attachedParts(body.input)
   if (text || attached.length > 0) startTurn(s, text, attached)
   return s
@@ -822,6 +906,170 @@ async function routeSkills(req: IncomingMessage, res: ServerResponse, method: st
   return false
 }
 
+/** A readable handle derived from a bot's name, like the gateway's profile service. */
+function handleFrom(name: string, fallback: string): string {
+  const base = name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+  return base === '' ? fallback : base
+}
+
+/** Mock bot departments: create, rename, delete (its bots move to none). */
+async function routeDepartments(req: IncomingMessage, res: ServerResponse, method: string, parts: string[]): Promise<boolean> {
+  if (parts.length === 1 && method === 'GET') {
+    return send(res, 200, { object: 'list', data: [...departments.values()].sort((a, b) => a.position - b.position) }), true
+  }
+  if (parts.length === 1 && method === 'POST') {
+    const body = await readJson(req)
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    if (!name) throw new HttpError(400, 'invalid_request_error', 'name must not be empty')
+    if ([...departments.values()].some((row) => row.name.toLowerCase() === name.toLowerCase())) throw new HttpError(400, 'invalid_request_error', `a department named "${name}" already exists`)
+    const id = `dept_${String(++departmentCounter).padStart(32, '0')}`
+    const row: BotDepartment = { id, object: 'bot_department', name, position: departmentCounter, created_at: now(), updated_at: now() }
+    departments.set(id, row)
+    return send(res, 200, row), true
+  }
+  const row = parts[1] ? departments.get(parts[1]) : undefined
+  if (row === undefined) throw new HttpError(404, 'resource_not_found', `No department with id '${String(parts[1])}'`)
+  if (parts.length === 2 && method === 'POST') {
+    const body = await readJson(req)
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    if (!name) throw new HttpError(400, 'invalid_request_error', 'name must not be empty')
+    const next = { ...row, name, updated_at: now() }
+    departments.set(row.id, next)
+    return send(res, 200, next), true
+  }
+  if (parts.length === 2 && method === 'DELETE') {
+    let moved = 0
+    for (const [botId, bot] of bots) if (bot.department_id === row.id) { bots.set(botId, { ...bot, department_id: null }); moved++ }
+    departments.delete(row.id)
+    return send(res, 200, { id: row.id, object: 'bot_department.deleted', deleted: true, moved }), true
+  }
+  return false
+}
+
+/** Mock bot CRUD: `POST /bots/{id}/update` is a POST, as on the gateway. */
+async function routeBots(req: IncomingMessage, res: ServerResponse, method: string, parts: string[]): Promise<boolean> {
+  if (parts.length === 1 && method === 'GET') {
+    return send(res, 200, { object: 'list', data: [...bots.values()].sort((a, b) => Number(b.crowned === true) - Number(a.crowned === true)) }), true
+  }
+  if (parts.length === 1 && method === 'POST') {
+    const body = await readJson(req)
+    const source = typeof body.source_agent_id === 'string' ? body.source_agent_id : ''
+    if (!source) throw new HttpError(400, 'invalid_request_error', 'source_agent_id is required')
+    const sourceAgent = SAVED_AGENTS.find((agent) => agent.id === source)
+    if (!sourceAgent) throw new HttpError(404, 'resource_not_found', `No agent with id '${source}'`)
+    const id = `bot_mock${++botCounter}`
+    const at = now()
+    const bot: BotProfile = {
+      id, bot_id: id, object: 'bot', source_agent_id: source,
+      name: typeof body.name === 'string' && body.name ? body.name : (sourceAgent.name ?? source),
+      description: null,
+      handle: typeof body.handle === 'string' && body.handle
+        ? body.handle
+        : handleFrom(typeof body.name === 'string' ? body.name : '', id),
+      greeting: typeof body.greeting === 'string' ? body.greeting : null,
+      social_prompt: typeof body.social_prompt === 'string' ? body.social_prompt : null,
+      icon: 'sparkles', color: 'blue', presence: 'available', contact_scope: null, created_at: at, updated_at: at,
+    }
+    bots.set(id, bot)
+    send(res, 200, bot)
+    return true
+  }
+  const id = parts[1]
+  const bot = id ? bots.get(id) : undefined
+  if (bot === undefined) throw new HttpError(404, 'resource_not_found', `No bot with id '${String(id)}'`)
+  if (parts.length === 2 && method === 'GET') {
+    send(res, 200, bot)
+    return true
+  }
+  if (parts.length === 2 && method === 'DELETE') {
+    if (bot.crowned === true) throw new HttpError(400, 'invalid_request_error', 'Agentry cannot be deleted')
+    bots.delete(id)
+    send(res, 200, { id, object: 'bot.deleted', deleted: true })
+    return true
+  }
+  if (parts.length === 3 && parts[2] === 'update' && method === 'POST') {
+    const body = await readJson(req)
+    const next = { ...bot } as unknown as Record<string, unknown>
+    if (bot.crowned === true && Object.keys(body).some((key) => key !== 'presence')) throw new HttpError(400, 'invalid_request_error', 'Agentry is managed by Agentry: only its presence can be changed')
+    for (const key of ['name', 'handle', 'greeting', 'social_prompt', 'icon', 'color', 'presence', 'contact_scope', 'environment_id', 'department_id', 'mascot_body', 'mascot_face']) {
+      if (key in body) next[key] = body[key]
+    }
+    next['updated_at'] = now()
+    const saved = next as unknown as BotProfile
+    bots.set(id, saved)
+    send(res, 200, saved)
+    return true
+  }
+  return false
+}
+
+/** Mock rooms: transcript, mentions, handoff and one short synchronous answer per routed turn. */
+async function routeRooms(req: IncomingMessage, res: ServerResponse, method: string, parts: string[]): Promise<boolean> {
+  if (parts.length === 1 && method === 'GET') {
+    return send(res, 200, { object: 'list', data: [...rooms.values()] }), true
+  }
+  if (parts.length === 1 && method === 'POST') {
+    const body = await readJson(req)
+    const members = Array.isArray(body.member_bot_ids) ? body.member_bot_ids.filter((id): id is string => typeof id === 'string') : []
+    if (members.length === 0) throw new HttpError(400, 'invalid_request_error', 'member_bot_ids must include at least one bot')
+    for (const member of members) {
+      if (!bots.has(member)) throw new HttpError(400, 'invalid_request_error', `No bot with id '${member}'`)
+    }
+    const id = `room_mock${++roomCounter}`
+    const at = isoNow()
+    const room: Room = {
+      id, object: 'room', kind: 'dm',
+      name: typeof body.name === 'string' ? body.name : null,
+      member_bot_ids: members, busy: false, created_at: at, updated_at: at,
+    }
+    rooms.set(id, room)
+    roomMessages.set(id, [])
+    send(res, 200, room)
+    return true
+  }
+  const id = parts[1]
+  const room = id ? rooms.get(id) : undefined
+  if (room === undefined) throw new HttpError(404, 'resource_not_found', `No room with id '${String(id)}'`)
+  if (parts.length === 2 && method === 'GET') {
+    send(res, 200, room)
+    return true
+  }
+  if (parts.length === 3 && parts[2] === 'messages' && method === 'GET') {
+    send(res, 200, { object: 'list', data: roomMessages.get(id) ?? [] })
+    return true
+  }
+  if (parts.length === 3 && parts[2] === 'messages' && method === 'POST') {
+    const body = await readJson(req)
+    if (typeof body.text !== 'string') throw new HttpError(400, 'invalid_request_error', 'text is required')
+    const message: RoomMessage = {
+      id: `msg_mock${++messageCounter}`, object: 'room.message', room_id: id, author: { kind: 'you' },
+      role: 'user', text: body.text, session_id: null, created_at: isoNow(),
+    }
+    roomMessages.get(id)?.push(message)
+    const text = body.text.toLowerCase()
+    const responders = room.member_bot_ids.slice(0, 1)
+    rooms.set(id, { ...room, updated_at: isoNow() })
+    if (!room.busy && responders.length > 0) {
+      const name = bots.get(responders[0] ?? '')?.name ?? 'Bot'
+      roomMessages.get(id)?.push({
+        id: `msg_mock${++messageCounter}`, object: 'room.message', room_id: id,
+        author: { kind: 'bot', bot_id: responders[0] ?? '' }, role: 'assistant',
+        text: text.includes('summarize') ? `${name} summarized this.` : `${name} took it from here.`,
+        session_id: null, created_at: isoNow(),
+      })
+    }
+    send(res, 200, { responders: room.busy ? [] : responders, queued: room.busy, ambiguous: false, message })
+    return true
+  }
+  if (parts.length === 3 && parts[2] === 'stop' && method === 'POST') {
+    const next = { ...room, busy: false, updated_at: isoNow() }
+    rooms.set(id, next)
+    send(res, 200, { id, object: 'room.stopped', stopped: true, queued: 0, room: next })
+    return true
+  }
+  return false
+}
+
 async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://mock')
   const method = req.method ?? 'GET'
@@ -836,6 +1084,14 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     }
     return send(res, 200, { dropped })
   }
+  if (method === 'POST' && path === '/__mock/room-busy') {
+    const body = await readJson(req)
+    const room = typeof body.id === 'string' ? rooms.get(body.id) : undefined
+    if (room === undefined) throw new HttpError(404, 'resource_not_found', `No room with id '${String(body.id)}'`)
+    const next = { ...room, busy: body.busy === true, updated_at: isoNow() }
+    rooms.set(room.id, next)
+    return send(res, 200, next)
+  }
   if (method === 'POST' && path === '/__mock/reset') {
     for (const s of sessions.values()) {
       s.turn?.abort.abort()
@@ -845,6 +1101,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     projects.clear()
     files.clear()
     installedSkills.clear()
+    for (const [id, room] of rooms) if (room.busy) rooms.set(id, { ...room, busy: false })
     return send(res, 200, { ok: true })
   }
 
@@ -856,6 +1113,18 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
   const parts = path.split('/').slice(2) // after "/v1"
   const [a, b, c, d, e, f] = parts
+  if (a === 'bot-departments') {
+    if (!await routeDepartments(req, res, method, parts)) throw new HttpError(404, 'not_found', `No route ${method} ${path}`)
+    return
+  }
+  if (a === 'bots') {
+    if (!await routeBots(req, res, method, parts)) throw new HttpError(404, 'not_found', `No route ${method} ${path}`)
+    return
+  }
+  if (a === 'rooms') {
+    if (!await routeRooms(req, res, method, parts)) throw new HttpError(404, 'not_found', `No route ${method} ${path}`)
+    return
+  }
   if (a !== 'agents') throw new HttpError(404, 'not_found', `No route ${method} ${path}`)
 
   if (parts.length === 1 && method === 'GET') return send(res, 200, list(SAVED_AGENTS, url))
@@ -995,6 +1264,117 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       return send(res, 200, list(rows, url))
     }
     if (method === 'POST') return send(res, 200, resource(createSession(await readJson(req)), true))
+  }
+  if (b === 'learning' && parts.length === 2 && method === 'GET') return send(res, 200, { available: true })
+  if (b === 'learning' && c === 'usage' && parts.length === 3 && method === 'GET') return send(res, 200, { object: 'agent.learning.usage', month: '2026-11', reviews_today: 4, reviews: 37, tokens: 182000, limits: { reviews_per_day: 20, review_tokens_per_month: 1000000 }, agents: [] })
+  if (c === 'learning' && b && SAVED_AGENTS.some((x) => x.id === b)) {
+    const l = learningOf(b)
+    const settings = { enabled: true, memory: true, auto_approve: false }
+    if (parts.length === 3 && method === 'GET') return send(res, 200, { object: 'agent.learning', agent_id: b, settings, notes: l.notes, skills: l.skills, archived: l.archived, curator: { last_run_at: now() - 86400, proposals: l.skills.length > 1 ? 1 : 0 } })
+    if (d === 'activity' && parts.length === 4 && method === 'GET') {
+      return send(res, 200, { object: 'agent.learning.activity', agent_id: b, data: [
+        { at: new Date(Date.now() - 3600_000).toISOString(), session_id: 'sess_mock_1', trigger: 'user', outcome: 'decision', decision: { kind: 'skill' }, proposals: 1, tools: ['learning_list', 'propose_skill'], input_tokens: 4200, output_tokens: 310, duration_ms: 5400 },
+        { at: new Date(Date.now() - 86400_000).toISOString(), session_id: 'sess_mock_0', trigger: 'user', outcome: 'decision', decision: { kind: 'none', reason: 'already in the skill' }, proposals: 0, tools: ['learning_list'], input_tokens: 3800, output_tokens: 90, duration_ms: 2100 },
+      ] })
+    }
+    if (d === 'learn' && parts.length === 4 && method === 'POST') {
+      const body = await readJson(req)
+      if (typeof body.source !== 'string') throw new HttpError(400, 'invalid_request', 'source must be a string')
+      return send(res, 202, { object: 'agent.learning.learn', agent_id: b, session_id: createSession({ agent_id: b }).id })
+    }
+    if (parts.length === 3 && method === 'DELETE') {
+      const deleted = { notes: l.notes.length, skills: l.skills.length }
+      l.notes = []
+      l.skills = []
+      l.archived = []
+      return send(res, 200, { deleted })
+    }
+    if (d === 'notes') {
+      if (parts.length === 4 && method === 'POST') {
+        const body = await readJson(req)
+        const at = now()
+        const note = { id: `note_${hex32(++learningCounter)}`, kind: body.kind === 'work' ? 'work' : 'user', content: String(body.content ?? ''), status: 'active', source_session_id: null, created_at: at, updated_at: at }
+        l.notes.unshift(note)
+        return send(res, 201, note)
+      }
+      const note = l.notes.find((n) => n.id === e)
+      if (!note) throw new HttpError(404, 'not_found', 'No note found')
+      if (parts.length === 5 && method === 'PATCH') {
+        const body = await readJson(req)
+        if (typeof body.content === 'string') note.content = body.content
+        if (body.status === 'active') note.status = 'active'
+        return send(res, 200, note)
+      }
+      if (parts.length === 5 && method === 'DELETE') {
+        l.notes = l.notes.filter((n) => n !== note)
+        return send(res, 200, { id: note.id, deleted: true })
+      }
+    }
+    if (d === 'skills') {
+      const archivedSkill = l.archived.find((k) => k.id === e)
+      if (archivedSkill && parts.length === 6 && f === 'restore' && method === 'POST') {
+        l.archived = l.archived.filter((k) => k !== archivedSkill)
+        archivedSkill.lifecycle = 'active'
+        l.skills.push(archivedSkill)
+        return send(res, 200, archivedSkill)
+      }
+      const skill = l.skills.find((k) => k.id === e)
+      if (!skill) throw new HttpError(404, 'not_found', 'No skill found')
+      if (parts.length === 6 && f === 'approve' && method === 'POST') {
+        const body = await readJson(req)
+        if (typeof body.body === 'string') skill.body = body.body
+        if (typeof body.description === 'string') skill.description = body.description
+        skill.status = 'active'
+        return send(res, 200, skill)
+      }
+      const versionsOf = () => {
+        let v = l.versions.get(String(skill.id))
+        if (!v) { v = [{ id: `ver_${hex32(1)}`, version: 1, body: skill.body, description: skill.description, source: 'learned', created_at: Number(skill.created_at) }]; l.versions.set(String(skill.id), v) }
+        return v
+      }
+      const locked = () => { if (skill.locked) throw new HttpError(409, 'skill_locked', 'This skill is locked') }
+      if (parts.length === 5 && method === 'PATCH') {
+        const body = await readJson(req)
+        if (typeof body.locked === 'boolean') skill.locked = body.locked
+        if (typeof body.pinned === 'boolean') skill.pinned = body.pinned
+        return send(res, 200, skill)
+      }
+      if (parts.length === 7 && f === 'patch' && parts[6] === 'approve' && method === 'POST') {
+        locked()
+        const patch = skill.pending_patch as { body: string } | undefined
+        if (!patch) throw new HttpError(409, 'no_patch_pending', 'No patch is waiting')
+        const body = await readJson(req)
+        const v = versionsOf()
+        skill.body = typeof body.body === 'string' ? body.body : patch.body
+        v.push({ id: `ver_${hex32(v.length + 1)}`, version: v.length + 1, body: skill.body, description: skill.description, source: 'edited', created_at: now() })
+        delete skill.pending_patch
+        return send(res, 200, skill)
+      }
+      if (parts.length === 6 && f === 'patch' && method === 'DELETE') {
+        if (!skill.pending_patch) throw new HttpError(409, 'no_patch_pending', 'No patch is waiting')
+        delete skill.pending_patch
+        return send(res, 200, { id: skill.id, patch_rejected: true })
+      }
+      if (parts.length === 6 && f === 'versions' && method === 'GET') return send(res, 200, { object: 'list', data: versionsOf() })
+      if (parts.length === 6 && f === 'rollback' && method === 'POST') {
+        locked()
+        const body = await readJson(req)
+        const v = versionsOf()
+        const target = v.find((x) => x.version === body.version)
+        if (!target) throw new HttpError(400, 'invalid_request', 'Unknown version')
+        skill.body = target.body
+        v.push({ id: `ver_${hex32(v.length + 1)}`, version: v.length + 1, body: target.body, description: skill.description, source: 'rollback', created_at: now() })
+        return send(res, 200, skill)
+      }
+      if (parts.length === 6 && f === 'move-to-library' && method === 'POST') {
+        l.skills = l.skills.filter((k) => k !== skill)
+        return send(res, 200, { ...skill, scope: 'library', agent_id: null })
+      }
+      if (parts.length === 5 && method === 'DELETE') {
+        l.skills = l.skills.filter((k) => k !== skill)
+        return send(res, 200, { id: skill.id, deleted: true })
+      }
+    }
   }
   if (parts.length === 2 && method === 'GET') {
     const agent = SAVED_AGENTS.find((x) => x.id === b)

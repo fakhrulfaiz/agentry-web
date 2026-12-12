@@ -6,15 +6,24 @@
  * approval / question, or notice.
  */
 import { ChatMessage, ChatMessageBubble } from '@astryxdesign/core/Chat'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
+import { CheckCircleIcon } from '@heroicons/react/16/solid'
 import { VStack } from '@astryxdesign/core/VStack'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
 import type { MessageView } from '@/chat/reducer'
 import type { ActionAnswer } from '@/chat/use-conversation'
+import { isMiniApp, buildingTitle, miniAppOf } from '@/chat/mini-app'
+import { isPublishSite, publishResultOf } from '@/chat/publish-site'
+import { AppBuilding, AppCard } from './AppCard'
+import { PublishCard } from './PublishCard'
 import { ApprovalCard } from './ApprovalCard'
 import { CommandResult } from './CommandResult'
+import { appLabel } from './ConnectCard'
+import { AppLogo } from '@/ui/shared/AppLogo'
 import { Markdown } from './Markdown'
 import { Notice } from './Notice'
 import { QuestionCard } from './QuestionCard'
@@ -28,6 +37,37 @@ const styles = stylex.create({
   // A row revealed from the trajectory, briefly.
   highlight: { backgroundColor: colorVars['--color-accent-muted'], borderRadius: radiusVars['--radius-container'] },
 })
+
+/**
+ * Consecutive tool calls as one tight list in a single row, instead of one chat row each (each row brings the
+ * message list's full gap, which made a run of quick lookups take a screen). Other views go through `row`.
+ */
+export function renderRows(views: readonly MessageView[], row: (view: MessageView) => ReactNode): ReactNode[] {
+  const out: ReactNode[] = []
+  let run: Extract<MessageView, { kind: 'tool' }>[] = []
+  const flush = () => {
+    if (run.length === 1) out.push(row(run[0]!))
+    else if (run.length > 1) {
+      const first = run[0]!
+      out.push(
+        <AssistantRow key={`tools-${first.id}`}>
+          <VStack gap={0}>{run.map((view) => <ToolCard key={view.id} view={view} anchor={view.id} />)}</VStack>
+        </AssistantRow>,
+      )
+    }
+    run = []
+  }
+  for (const view of views) {
+    // A mini app is a card of its own, never one line of a run of tool calls.
+    if (view.kind === 'tool' && !isMiniApp(view)) run.push(view)
+    else {
+      flush()
+      out.push(row(view))
+    }
+  }
+  flush()
+  return out
+}
 
 /** The attribute the trace finds a row by (`data-item-id`, the view id); top-level rows only. */
 export const ITEM_ANCHOR = 'data-item-id'
@@ -72,8 +112,25 @@ export function Message({
   // Subagent items reuse the parent's item ids, so only top-level rows are anchors.
   const anchor = depth === 1 ? view.id : undefined
   switch (view.kind) {
-    case 'user':
+    case 'user': {
+      // The API's connect watcher posts "App connected: <app> (<account>). …" as the next input: a note, not the user's words.
+      const connected = /^App connected: ([a-z0-9_-]+)(?: \((.+?)\))?\./u.exec(view.text)
+      if (connected) {
+        const [, app = '', account] = connected
+        return (
+          <AssistantRow anchor={anchor}>
+            <HStack gap={2} vAlign="center" data-testid="app-connected-note">
+              <AppLogo slug={app} name={appLabel(app)} size={16} />
+              <Text type="supporting" color="secondary">
+                {appLabel(app)} connected{account ? ` (${account})` : ''}, continuing
+              </Text>
+              <Icon icon={CheckCircleIcon} size="sm" color="success" />
+            </HStack>
+          </AssistantRow>
+        )
+      }
       return <UserMessage view={view} anchor={anchor} highlight={highlighted ? styles.highlight : undefined} onSend={onSend} />
+    }
     case 'assistant':
       // A step that was only reasoning (or only tool calls) leaves an empty message: show nothing.
       if (!view.text) return null
@@ -88,12 +145,26 @@ export function Message({
           <ReasoningBlock text={view.text} streaming={view.streaming} />
         </AssistantRow>
       )
-    case 'tool':
+    case 'tool': {
+      if (isMiniApp(view)) {
+        const app = miniAppOf(view)
+        // Complete arguments: the app. Failed or unusable HTML falls through to the tool card.
+        if (app !== null) return <AssistantRow anchor={anchor} highlighted={highlighted}><AppCard viewId={view.id} app={app} /></AssistantRow>
+        // Arguments still streaming (cut-off JSON).
+        if (view.status === 'running' && typeof view.args === 'string') {
+          return <AssistantRow anchor={anchor} highlighted={highlighted}><AppBuilding title={buildingTitle(view)} /></AssistantRow>
+        }
+      }
+      if (isPublishSite(view)) {
+        const site = publishResultOf(view)
+        if (site !== null) return <AssistantRow anchor={anchor} highlighted={highlighted}><PublishCard site={site} /></AssistantRow>
+      }
       return (
         <AssistantRow anchor={anchor} highlighted={highlighted}>
           <ToolCard view={view} />
         </AssistantRow>
       )
+    }
     case 'subagent':
       return (
         <AssistantRow anchor={anchor} highlighted={highlighted}>
@@ -115,7 +186,7 @@ export function Message({
     case 'action': {
       const action = view.action
       if (action.type !== 'approval') {
-        const what = action.type === 'function_call' ? `Waiting for ${action.name} to run` : 'Waiting for the environment to connect'
+        const what = action.type === 'function_call' ? `Waiting for ${action.name} to run` : 'Waiting for the sandbox to connect'
         return (
           <AssistantRow anchor={anchor} highlighted={highlighted}>
             <Text type="supporting">{what}</Text>
