@@ -11,7 +11,6 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Switch } from '@astryxdesign/core/Switch'
 import { VStack } from '@astryxdesign/core/VStack'
-import * as stylex from '@stylexjs/stylex'
 import { useState } from 'react'
 import type { KanbanCard } from '@/api/types'
 import type { DragAction } from '@/kanban/columns'
@@ -22,10 +21,6 @@ import { MoveDialog, NewCardDialog } from './CardDialogs'
 import { KanbanBoard } from './KanbanBoard'
 
 const ALL = ''
-
-const styles = stylex.create({
-  page: { width: '100%', padding: PAGE_PADDING },
-})
 
 export function KanbanPage() {
   const board = useKanban()
@@ -47,7 +42,7 @@ export function KanbanPage() {
   }
 
   return (
-    <div {...stylex.props(styles.page)}>
+    <div style={{ width: '100%', padding: PAGE_PADDING }}>
     <VStack gap={4}>
       <HStack gap={3} align="center" justify="between" wrap="wrap">
         <PageTitle>Kanban</PageTitle>
