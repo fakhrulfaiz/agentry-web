@@ -41,6 +41,10 @@
 4. A task containing quotes, newlines, `$()` or a leading `-` must reach the CLI unchanged and never run as shell (Task 2).
 5. `@codex` in the middle of a sentence, or a bot whose handle is `codex`, must not be taken as a direct run by accident (Task 6).
 
+## Order
+
+1, 2, 3, 4, 6, 10, 11, 5, 7, 12, 8, 9.
+
 ## File Structure (API)
 
 | File | Responsibility |
@@ -413,8 +417,8 @@ it('new agents start with subagents on; a saved Off stays off', …)
 ```
 
 - [ ] **Step 2:** Run `pnpm vitest run tests/unit/delegation-views.spec.ts tests/component/coding-tools.spec.tsx tests/component/subagent.spec.tsx`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-  - `CodingTools` uses `SettingList` rows: logo, name, sign-in state, default model, Sign in or Sign out; and "Use for coding" as a Selector. Read props first with `pnpm exec astryx component <Name>`.
+- [ ] **Step 3: Implement the "UI" section of the spec**, which is approved and binding for layout, states and words. The file notes below say where.
+  - `CodingTools` uses `SettingList` rows and a Selector for "Use for coding". Read props first with `pnpm exec astryx component <Name>`.
   - `SubagentCard`: tool logo through `AppLogo`, Stop while running, changed files, Resume in terminal only for Claude Code and Codex.
   - Composer: pass a `@` trigger built by `coding-mention.ts` through `extraTriggers`; each tool has a second entry "New session". The bot composer merges it with the bot trigger, bots first.
   - Switch label: "Hand over all coding". Disabled with "Sign in to a coding tool first" when none is signed in.
@@ -433,7 +437,52 @@ it('new agents start with subagents on; a saved Off stays off', …)
 - [ ] **Step 4:** Run the file and `pnpm typecheck`; live check with one of the two. Expected: PASS.
 - [ ] **Step 5:** Commit `feat: OpenCode and Gemini CLI as coding tools`.
 
-### Task 9: Release
+### Task 10: Usage and plan windows (API; before Task 7)
+
+**Files:** Modify `src/coding/adapter.ts`, `claude-code.ts`, `claude-steps.ts`, `run.ts`, `runs.ts`, `routes.ts`, `openapi/agentry.yaml`; test `tests/coding-usage.spec.ts`.
+
+**Interfaces (produces):**
+
+```ts
+export interface RunUsage { input_tokens: number; output_tokens: number; cached_tokens: number; cost_estimate_usd: number | null }
+export interface PlanWindow { window: 'five_hour' | 'weekly' | 'other'; label: string; used: number | null; resets_at: number | null; status: 'ok' | 'warning' | 'reached' }
+// RunIo: usage(u: RunUsage): void; plan(w: PlanWindow): void
+// ExternalRun: usage?, plan?; CodingTool: plan: PlanWindow[], plan_seen_at: number | null
+```
+
+`used` is 0 to 1. Source for Claude Code: `rate_limit_event.rate_limit_info` (`status`, `resetsAt`, `rateLimitType`, `utilization`) and the `result` line's `modelUsage` and `total_cost_usd`. Check the unit of `utilization` and `resetsAt` against `sdk.d.ts` in `~/code/dsh-pinned/node_modules/.pnpm/@anthropic-ai+claude-agent-sdk*`, and accept both 0-1 and 0-100 if it does not say.
+
+- [ ] **Step 1: Write the failing tests:** a recorded stream gives usage and windows; a run adds no row to the usage ledger; a newer window replaces an older one of the same kind and leaves the others; a window past `resets_at` is returned with `used: null`; at 0.8 the parent's text says "5-hour limit 80% used"; a `rejected` status gives `failure: 'limit'` with the reset time in the reason; a stream without either line gives `plan: []`.
+- [ ] **Step 2:** Run the file. Expected: FAIL.
+- [ ] **Step 3: Implement.** Windows are stored per owner and tool beside the tool's settings from Task 4.
+- [ ] **Step 4:** Run the file, the OpenAPI tests and `pnpm typecheck`. Expected: PASS.
+- [ ] **Step 5:** Commit `feat: usage and plan windows of coding tools`.
+
+### Task 11: Agentry skills for coding tools (API; before Task 5)
+
+**Files:** Create `src/coding/skills.ts`; modify `src/coding/run.ts`, `adapter.ts`, `claude-code.ts`, `host.ts`; test `tests/coding-skills.spec.ts`.
+
+**Interfaces (produces):** `CodingHost.skills(owner: string, rootSessionId: string): Promise<SkillFolder[]>`, the skills the session's agent has enabled, from the same source the chat uses; `CodingAdapter.skills?: { dir: string; argv(dir: string): string[] }`, where `dir` is under `$HOME/.agentry/coding/<tool>/`.
+
+- [ ] **Step 1: Write the failing tests:** enabled skills are in the folder with their files before the CLI starts; a skill turned off is gone on the next run; nothing is written to the workspace or `~/.claude`; a path that leaves the skill folder (`../x`, a symlink) is refused; a skill that cannot be copied is skipped with a logged warning and the run goes on.
+- [ ] **Step 2:** Run the file. Expected: FAIL.
+- [ ] **Step 3: Implement.** Claude Code: a plugin folder passed with `--plugin-dir` (check the layout with the installed CLI: `claude plugin --help`). Codex gets its folder in Task 5.
+- [ ] **Step 4:** Run the file and `pnpm typecheck`. Expected: PASS.
+- [ ] **Step 5:** Commit `feat: give coding tools the agent's skills`.
+
+### Task 12: Screen control on Desktop computers (API; after Task 7)
+
+**Files:** Create `src/coding/screen.ts`; modify `src/coding/run.ts`, the adapters, `src/gateway/session-setup.ts`; test `tests/coding-screen.spec.ts`.
+
+**Interfaces (produces):** `CodingAdapter.screen?: (server: { command: string; args: string[]; env: Record<string, string> }, hiddenTools: readonly string[]) => string[]`; `activeRun(sandboxId: string): { tool: CodingToolId; name: string } | undefined`.
+
+- [ ] **Step 1: Write the failing tests:** a Desktop run gets `node /usr/local/lib/agentry/desktop-mcp.mjs` with `DISPLAY`, no `DSH_SECRETS_DIR`, and `type_secret` hidden; a plain sandbox run gets none; while a run is active the bot's `click`, `type`, `key`, `drag` and `type_secret` are refused naming the tool, and `screenshot` is allowed; after the run ends or is stopped they work again.
+- [ ] **Step 2:** Run the file. Expected: FAIL.
+- [ ] **Step 3: Implement.** Claude Code: `--mcp-config <json>` and `--disallowedTools mcp__desktop__type_secret`. Codex: `-c mcp_servers.desktop.*` overrides. Do not pass `--strict-mcp-config`: the repo's own servers keep working.
+- [ ] **Step 4:** Run the file and `pnpm typecheck`. Expected: PASS. Live: on a Desktop bot, ask Claude Code to open a page it built and describe it; press Take control during the run and see it wait.
+- [ ] **Step 5:** Commit `feat: coding tools can use a Desktop computer's screen`.
+
+### Task 9: Release (last)
 
 - [ ] **Step 1:** One review of both branches (`/code-review high`), fix what is real, no second review.
 - [ ] **Step 2:** Live checks from the spec, in new chats, including an old chat that used the old tools.

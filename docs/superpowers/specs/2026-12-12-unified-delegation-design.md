@@ -1,6 +1,6 @@
 # One way to delegate, with any coding subscription
 
-Status: draft for approval, 2026-12-12. Work is in both repos: `dsh-agents-api` (most of it) and `agentry-web`.
+Status: approved 2026-12-12; usage, Agentry skills, screen control and the UI layout were added and approved the same day. Work is in both repos: `dsh-agents-api` (most of it) and `agentry-web`.
 "My call" marks a choice made by the writer, not by the user.
 
 ## Why
@@ -174,6 +174,65 @@ You          @Codex the login test fails on Safari, fix it
 │ Run   pnpm test login                             │
 └───────────────────────────────────────────────────┘
 ```
+
+## Usage (added 2026-12-12)
+
+- Each run keeps its tokens and the tool's own cost estimate. They are shown on the card's details and never count
+  toward OpenRouter spending or limits, because the subscription covers them.
+- The plan windows a tool reports (5-hour, weekly: share used, reset time) are kept per owner and tool with the time
+  they were seen. They change only when a run happens, so the UI says "as of the last run" with the time.
+- From 80% used, the card shows a warning and the parent's result says so, so the bot can suggest another tool. A window
+  whose reset time has passed is not shown as used.
+- A tool that reports nothing shows nothing. No guessed numbers.
+
+## Agentry skills (added 2026-12-12)
+
+Before a run, the skills enabled for the calling agent or bot are placed where that tool finds them, outside the repo
+and outside the user's own `~/.claude`. They are refreshed on every run, so a removed skill is gone. Skills already in
+the repo or the sandbox keep working.
+
+## Screen control (added 2026-12-12)
+
+On a Desktop computer, a coding run gets the same screen tools as the bot (`desktop-mcp`), except `type_secret`: no Vault
+value reaches a coding tool. The task note says to use the screen only to see or test something. While a run is active,
+the bot's own screen actions are refused with the tool's name; looking (`screenshot`) stays allowed. Take control pauses
+the coding tool as it does the bot. Not on other sandboxes, not on the user's PC.
+
+## UI (approved 2026-12-12)
+
+Mode: Operate. The existing Agentry look, astryx components, Signal Blue only, no explanatory copy. Every state has words,
+not only colour. On phones, counts and buttons wrap under the title and Stop keeps a 44px tap area.
+
+**Card, closed.** Line 1: tool logo (the generic icon for helpers), name, task title (first line of the task, one line,
+cut with an ellipsis), elapsed time, Stop while running. Line 2 by state:
+
+| State | Line 2 | Action |
+|---|---|---|
+| Running | current step in plain words ("Editing src/login.ts") | Stop |
+| Done | "3 files +42 −8", opens the changes in the panel; nothing when no file changed | Resume in terminal, Open in panel |
+| Plan limit | "Plan limit reached. Resets 15:40" | Try with <another signed-in tool> |
+| Signed out | "Not signed in" | Sign in |
+| Failed, interrupted, timed out | the reason | Continue |
+| Stopped | "Stopped" | Continue |
+
+A running card shows a spinner and the time, not also a "Working" label. Near the plan limit, line 2 adds
+"5-hour 86% used". A direct `@` run shows its answer under the card without opening it; other answers stay folded.
+
+**Bot chats.** The same card while running. Afterwards one line above the bot's reply, "Claude Code · 3 files · 4m", which
+opens the steps in the panel. It survives a reload. Generic card code has no bot imports.
+
+**`@` menu.** Bots first, then "Coding tools". Each tool offers "Continue last session" (only when there is one) and "New
+session". A tool that cannot be used is listed but disabled with its reason: "Sign in first", "Needs a sandbox" or
+"Busy". While a coding tool leads the message, the model button shows that tool's model.
+
+**Plugins, Connect agents.** One bordered list. Row: logo, name, sign-in state, plan usage ("5-hour 62% · resets 15:40 ·
+as of 14:05"), default model, Sign in or a menu with Sign out. "Use for coding" is above it, only with two or more
+signed-in tools. Sign-in opens inside the row as numbered steps. Codex shows its code in mono with Copy and "Waiting",
+and finishes by itself; an expired code offers "Get a new code".
+
+**Agent editor and bot settings.** "Hand over all coding" sits under "Can delegate to". Disabled with "Sign in to a coding
+tool first", or "Turn on delegation first". While on, the tools it removes show as off in the tools list, marked
+"Handed over".
 
 ## Web changes
 
