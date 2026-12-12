@@ -225,7 +225,7 @@ describe('coding run cards', () => {
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     const sent = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/delegations'))
-    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ to: 'claude-code', task: 'Continue where you left off.' })
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ to: 'claude-code', task: 'Continue where you left off.', continue: CHILD.subagent.id })
     failed.unmount()
     render(<Message view={cardOf(run({ run_status: 'completed', changes: [{ path: 'a.ts', added: 42, removed: 8 }] }))} answer={noAnswer} />)
     expect(screen.queryByText('Done')).toBeNull()
@@ -243,6 +243,20 @@ describe('coding run cards', () => {
     expect(screen.getAllByText(/stopped/i).map((el) => el.textContent)).toEqual(['Stopped'])
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/delegations'))).toBe(true)
+  })
+
+  it('Continue on a run the API no longer has says so and offers a new session', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async (input) => String(input).endsWith('/delegations')
+      ? Response.json({ error: { code: 'run_not_found', message: 'No such run.' } }, { status: 404 })
+      : Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    render(<Message view={cardOf(run({ status: 'closed', run_status: 'cancelled', direct: true }))} answer={noAnswer} />)
+    await user.click(await screen.findByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('That run can no longer be continued.')).toBeInTheDocument()
+    fetchMock.mockImplementation(async () => Response.json(run({})))
+    await user.click(screen.getByRole('button', { name: 'New session' }))
+    const sent = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/delegations')).at(-1)
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ to: 'claude-code', task: 'Continue where you left off.', new_session: true })
   })
 
   it('a plan limit offers another signed-in tool with the same task as a new session', async () => {

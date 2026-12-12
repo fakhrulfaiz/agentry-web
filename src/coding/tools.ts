@@ -63,9 +63,9 @@ export const codingTools = {
   },
   cancelSignIn: (tool: string, flowId: string) => request<unknown>('DELETE', `${BASE}/${enc(tool)}/sign-in/${enc(flowId)}`),
   signOut: (tool: string) => request<CodingTool>('DELETE', `${BASE}/${enc(tool)}`),
-  /** Starts a run in the chat's sandbox without a model turn. Refusals: 409 `sandbox_busy`, `needs_sandbox`, `not_signed_in`. */
-  run: (sessionId: string, input: { to: string; task: string; newSession?: boolean }) =>
-    request<OAISubagent>('POST', `${SESSIONS}/${enc(sessionId)}/delegations`, { to: input.to, task: input.task, ...(input.newSession ? { new_session: true } : {}) }),
+  /** Starts a run in the chat's sandbox without a model turn. Refusals: 409 `sandbox_busy`, `needs_sandbox`, `not_signed_in`, 404 `run_not_found` (the run to continue is gone). */
+  run: (sessionId: string, input: { to: string; task: string; newSession?: boolean; continueRun?: string }) =>
+    request<OAISubagent>('POST', `${SESSIONS}/${enc(sessionId)}/delegations`, { to: input.to, task: input.task, ...(input.newSession ? { new_session: true } : {}), ...(input.continueRun !== undefined ? { continue: input.continueRun } : {}) }),
   stop: (sessionId: string, subagentId: string) => request<OAISubagent>('POST', `${SESSIONS}/${enc(sessionId)}/subagents/${enc(subagentId)}/stop`),
 }
 
@@ -87,6 +87,7 @@ export function directRunProblem(error: unknown): string {
     if (error.code === 'sandbox_busy') return 'A coding run is still going in this sandbox.'
     if (error.code === 'needs_sandbox') return 'Coding tools need a sandbox. Start a chat in one.'
     if (error.code === 'not_signed_in') return 'Sign in to that tool first.'
+    if (error.code === 'run_not_found') return 'That run can no longer be continued.'
     return error.message
   }
   return 'Could not start the run. Try again.'

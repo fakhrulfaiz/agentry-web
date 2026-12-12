@@ -235,6 +235,7 @@ function RunState({ view, answer }: { view: SubagentView; answer: boolean }) {
   const [others, setOthers] = useState<{ id: string; name: string }[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [lost, setLost] = useState(false)
   const failed = view.status === 'failed'
   const stopped = view.status === 'cancelled'
   const limit = failed && view.failure === 'limit'
@@ -264,13 +265,15 @@ function RunState({ view, answer }: { view: SubagentView; answer: boolean }) {
     return () => { live = false }
   }, [limit, provider])
 
-  async function start(to: string, task: string, newSession: boolean) {
+  async function start(to: string, task: string, newSession: boolean, continueRun?: string) {
     setBusy(true)
     setProblem(null)
+    setLost(false)
     try {
-      await codingTools.run(view.sessionId, { to, task, newSession })
+      await codingTools.run(view.sessionId, { to, task, newSession, continueRun })
     } catch (error) {
       setProblem(directRunProblem(error))
+      setLost(error instanceof ApiError && error.code === 'run_not_found')
     }
     setBusy(false)
   }
@@ -286,9 +289,10 @@ function RunState({ view, answer }: { view: SubagentView; answer: boolean }) {
   const changed = view.status === 'completed' ? changesLine(view.changes) : null
 
   const actions: ReactNode[] = []
-  if (!running && failed && !limit && !signedOut && provider !== '') actions.push(<Button key="continue" variant="secondary" size="sm" label="Continue" isLoading={busy} onClick={() => void start(provider, 'Continue where you left off.', false)} />)
-  if (stopped && provider !== '') actions.push(<Button key="continue" variant="secondary" size="sm" label="Continue" isLoading={busy} onClick={() => void start(provider, 'Continue where you left off.', false)} />)
+  if (!running && failed && !limit && !signedOut && provider !== '') actions.push(<Button key="continue" variant="secondary" size="sm" label="Continue" isLoading={busy} onClick={() => void start(provider, 'Continue where you left off.', false, view.subagentId)} />)
+  if (stopped && provider !== '') actions.push(<Button key="continue" variant="secondary" size="sm" label="Continue" isLoading={busy} onClick={() => void start(provider, 'Continue where you left off.', false, view.subagentId)} />)
   if (limit && view.prompt !== undefined) for (const other of others) actions.push(<Button key={other.id} variant="secondary" size="sm" label={`Try with ${other.name}`} isLoading={busy} onClick={() => void start(other.id, view.prompt ?? '', true)} />)
+  if (lost && provider !== '') actions.push(<Button key="new-session" variant="secondary" size="sm" label="New session" isLoading={busy} onClick={() => void start(provider, 'Continue where you left off.', true)} />)
   if (signedOut) actions.push(<Button key="sign-in" variant="secondary" size="sm" label="Sign in" href="/plugins?tab=connect-agents" />)
 
   if (changed !== null) actions.unshift(<Button key="changes" variant="ghost" size="sm" label={changed} aria-label={`${changed}, open in panel`} onClick={() => panel.openView(`sub:${view.subagentId}`, view.name)} />)
