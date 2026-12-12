@@ -24,6 +24,7 @@ import type { KanbanCard, KanbanCoding, KanbanStatus, OAIAgent, SandboxEnvironme
 import { changesLine, type CodingTool } from '@/coding/tools'
 import { assigneeValue, lastRun, toolName } from '@/kanban/coding'
 import { COLUMNS, STATUS_LABEL, dragAction, nextActions, type DragAction } from '@/kanban/columns'
+import { Markdown } from '@/ui/chat/Markdown'
 import { AssigneeFields, assigneeComplete, assigneeOf } from './CardDialogs'
 
 const NONE = ''
@@ -134,7 +135,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
       <VStack gap={4}>
         <HStack gap={2} align="center" justify="between" ref={top}>
           <Badge label={STATUS_LABEL[card.status]} variant={toneVariant(card.status)} />
-          <Button label="Close" size="sm" variant="secondary" onClick={onClose} />
+          <HStack gap={1} align="center"><Button label="Close" size="sm" variant="secondary" onClick={onClose} /></HStack>
         </HStack>
         {problem !== null && <Banner status="error" title={problem} endContent={onDismissProblem === undefined ? undefined : <Button label="Dismiss" size="sm" onClick={onDismissProblem} />} />}
         {card.blocked_reason !== null && <Text color="secondary">Blocked: {card.blocked_reason}</Text>}
@@ -143,7 +144,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
         {hasResult && (
           <VStack gap={3} data-testid="card-result">
             <Heading level={3}>Result</Heading>
-            {last.summary !== null && last.summary !== '' && <Text>{last.summary}</Text>}
+            {last.summary !== null && last.summary !== '' && <Markdown text={last.summary} />}
             {files.length > 0 && (
               <VStack gap={1}>
                 <Text type="supporting" color="secondary">{changesLine(files)}</Text>

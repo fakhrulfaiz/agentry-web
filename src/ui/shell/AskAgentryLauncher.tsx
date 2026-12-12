@@ -52,8 +52,9 @@ type AskHost = { element: HTMLElement; beside: boolean }
 
 /** A dialog's close button, when it has one: the icon then sits right before it, in the same row. */
 function besideClose(dialog: HTMLElement): AskHost | null {
-  const close = Array.from(dialog.querySelectorAll<HTMLElement>('button[aria-label]'))
-    .find((button) => /^close/i.test(button.getAttribute('aria-label') ?? ''))
+  // A close button is named by its aria-label (icon buttons) or by its own text ("Close" in a drawer's header).
+  const close = Array.from(dialog.querySelectorAll<HTMLElement>('button'))
+    .find((button) => /^close/i.test(button.getAttribute('aria-label') ?? button.textContent?.trim() ?? ''))
   const row = close?.parentElement
   if (!close || !row) return null
   let anchor = row.querySelector<HTMLElement>(':scope > [data-agentry-ask-anchor]')

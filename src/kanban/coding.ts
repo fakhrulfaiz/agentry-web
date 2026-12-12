@@ -74,7 +74,17 @@ export function codingFace(card: KanbanCard, now = Date.now() / 1000): string | 
 
 /** The first paragraph of a text; "Done" suggests it as the summary. */
 export function firstParagraph(text: string): string {
-  return text.trim().split(/\n\s*\n/u)[0]?.trim() ?? ''
+  return plainText(text.trim().split(/\n\s*\n/u)[0] ?? '')
+}
+
+/** Markdown marks removed: code ticks, emphasis, heading and list marks, links down to their words. */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/gu, '$1')
+    .replace(/^\s{0,3}(#{1,6}|[-*+]|>|\d+[.)])\s+/gmu, '')
+    .replace(/(\*\*|__|\*|_|`|~~)/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
 }
 
 /** What "Done" starts with for a coding card: the last answer's first paragraph; empty for other cards. */

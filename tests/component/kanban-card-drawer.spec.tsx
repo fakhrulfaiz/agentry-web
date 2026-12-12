@@ -176,6 +176,18 @@ describe('coding cards in the drawer', () => {
     expect(screen.getByRole('textbox', { name: 'Summary of what was delivered' })).toHaveValue('The login page is at /login.')
   })
 
+  it('renders the result as Markdown but suggests plain text for Done', async () => {
+    const { MoveDialog } = await import('@/ui/kanban/CardDialogs')
+    const md = coded({ runs: [{ id: 'r1', session_id: 's', started_at: 1, ended_at: 2, outcome: 'review', summary: 'Added `prime.py` with [docs](https://x.dev) and **tests**.\n\nMore.' }] })
+    render(<CardDrawer {...base(md)} />)
+    expect(screen.getByText('prime.py')).toBeInTheDocument()
+    expect(screen.queryByText(/`prime\.py`/)).toBeNull()
+    expect(screen.queryByText(/\]\(https/)).toBeNull()
+    cleanup()
+    render(<MoveDialog card={md} move={{ status: 'done', needs: 'summary' }} onClose={vi.fn()} onSubmit={vi.fn(async () => true)} />)
+    expect(screen.getByRole('textbox', { name: 'Summary of what was delivered' })).toHaveValue('Added prime.py with docs and tests.')
+  })
+
   it('a ready card says which sandbox it waits for', async () => {
     const { KanbanBoard } = await import('@/ui/kanban/KanbanBoard')
     render(<KanbanBoard cards={[coded({ status: 'ready', waiting_for: 'Test sandbox', runs: [] })]} agents={agents} tools={tools} sandboxes={sandboxes} onOpen={vi.fn()} onMove={vi.fn()} />)
