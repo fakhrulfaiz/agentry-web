@@ -372,6 +372,7 @@ export function Composer({
       }
       if (!(await runSlash(text))) await (files.length > 0 ? onSend(text, files) : onSend(text))
       attachments.clear()
+      picked.current = null
       setValue('')
     } catch (error) {
       if (error instanceof AppCommandError) toast({ type: 'error', body: error.message })
@@ -433,7 +434,11 @@ export function Composer({
     <ChatComposer
       ref={root}
       value={value}
-      onChange={setValue}
+      onChange={(next) => {
+        // "New session" belongs to the `@tool` the menu inserted: gone once the text no longer starts with it.
+        if (picked.current !== null && coding !== undefined && leadingTool(next, coding.tools, coding.botHandles)?.id !== picked.current.tool) picked.current = null
+        setValue(next)
+      }}
       onSubmit={(text) => void submit(text)}
       onStop={onStop}
       isStopShown={stopShown}
