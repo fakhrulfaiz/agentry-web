@@ -50,6 +50,12 @@ Create one card per item (translate a page into three languages, summarise ten c
 
 The agent calls `kanban_block` with a reason and the card moves to Blocked, showing the reason. Open it, answer in a comment (the next run reads your comments), then press Ready. The dispatcher starts the agent again with your answer in its first message.
 
+## Coding cards
+
+Choose a coding tool (Claude Code, Codex) as the Assignee instead of an agent, and pick the Sandbox it runs in; Ready needs the sandbox. The tool runs directly with the card's title, details, finished parents and your comments; no model is called. It runs when the sandbox is free, until then the card says "Waiting for <sandbox>". An answer puts the card in Review (never Done by itself); a plan limit, sign-out or Stop blocks it with the reason. Coding cards are on the Chat board only.
+
+In Review or Blocked the drawer shows the Result and changed files; write what should change and press **Send back**: the next run continues the same session with only the new comments. **Done** starts with the answer's first paragraph as the summary. Send back works for agents' cards too (a new chat with the comments).
+
 ## Review
 
 If the agent's chat ends without finishing or blocking the card, it lands in Review. Open the chat from the run list to see what happened. Press Done (with a summary) if it is good, or Ready, with a comment saying what to change, to send it back.
