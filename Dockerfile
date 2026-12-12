@@ -19,7 +19,7 @@ COPY --from=build --chown=node:node /app/.next/static ./.next/static
 # Static files served as-is (saved third-party logos); the standalone output does not include them.
 COPY --from=build --chown=node:node /app/public ./public
 # Our server (Next plus the screen WebSocket route); it applies the standalone config itself, like server.js does.
-COPY --from=build --chown=node:node /app/server.mjs ./server.mjs
+COPY --from=build --chown=node:node /app/server.mjs /app/server-gzip.mjs ./
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data

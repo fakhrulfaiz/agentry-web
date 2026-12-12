@@ -14,6 +14,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import next from 'next'
+import { gzipJson } from './server-gzip.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -155,7 +156,10 @@ if (dev) {
   upgrade = app.getUpgradeHandler()
 }
 
-const server = http.createServer((req, res) => { handle(req, res) })
+const server = http.createServer((req, res) => {
+  gzipJson(req, res)
+  handle(req, res)
+})
 server.on('upgrade', (req, socket, head) => {
   const pathname = new URL(req.url ?? '/', 'http://localhost').pathname
   if (pathname === WS_PATH) { handleScreen(req, socket, head).catch(() => refuse(socket, 500, 'Error')); return }
