@@ -29,7 +29,9 @@ export function CodingRunEntry({ sessionId, run }: { sessionId: string; run: OAI
   const { actions } = usePreviewPanel()
   const running = run.run_status === 'running' || (run.run_status === undefined && run.status === 'active')
   const view = useMemo(() => applySubagents(initialState(sessionId), [{ subagent: run, turns: [] }]).items.find((v): v is Extract<MessageView, { kind: 'subagent' }> => v.kind === 'subagent'), [sessionId, run])
-  if (running && view !== undefined) return <SubagentCard view={view} />
+  // The one line is for a run that completed; any other end keeps the card, with its reason and Continue.
+  const ended = run.run_status === 'failed' || run.run_status === 'cancelled' || run.run_status === 'interrupted'
+  if ((running || ended) && view !== undefined) return <SubagentCard view={view} />
   return (
     <Button
       variant="ghost"

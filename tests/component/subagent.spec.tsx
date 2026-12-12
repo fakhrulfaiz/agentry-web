@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OAIApprovalAction, OAISubagent, OAITurn, StoredSessionItem } from '@/api/types'
 import { applyItems, applySubagents, initialState, type MessageView } from '@/chat/reducer'
+import { CodingRunEntry } from '@/ui/chat/CodingRunLine'
 import { Message } from '@/ui/chat/Message'
 import { formatDuration, MAX_SUBAGENT_DEPTH, SubagentActions, SubagentItems } from '@/ui/chat/SubagentCard'
 import delegation from '../fixtures/live/subagent.json'
@@ -257,6 +258,19 @@ describe('coding run cards', () => {
     await user.click(screen.getByRole('button', { name: 'New session' }))
     const sent = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/delegations')).at(-1)
     expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ to: 'claude-code', task: 'Continue where you left off.', new_session: true })
+  })
+
+  it('in a chat without cards only a completed run is one line; a failed, stopped or interrupted run keeps its card with Continue', async () => {
+    fetchMock.mockImplementation(async () => Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    const done = render(<CodingRunEntry sessionId={SID} run={run({ run_status: 'completed' })} />)
+    expect(screen.getByTestId('coding-run-line')).toBeInTheDocument()
+    done.unmount()
+    for (const over of [{ run_status: 'failed', failure: 'timeout' }, { status: 'closed', run_status: 'cancelled' }, { run_status: 'interrupted' }] as Partial<OAISubagent>[]) {
+      const view = render(<CodingRunEntry sessionId={SID} run={run(over)} />)
+      expect(screen.queryByTestId('coding-run-line')).toBeNull()
+      expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+      view.unmount()
+    }
   })
 
   it('a plan limit offers another signed-in tool with the same task as a new session', async () => {
