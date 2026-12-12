@@ -760,6 +760,8 @@ describe('Sidebar with the mock API', () => {
     expect(within(group('Recents')).getByRole('link', { name: 'One-off chat' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Website chat' })).not.toBeInTheDocument()
 
+    // Projects load on their own, after the chats can already be listed.
+    await waitFor(() => expect(projectRow('Website work')).toBeInTheDocument())
     await user.click(projectRow('Website work'))
     expect(await within(group('Website work')).findByRole('link', { name: 'Website chat' })).toBeInTheDocument()
     expect(within(group('Website work')).queryByRole('link', { name: 'One-off chat' })).not.toBeInTheDocument()
