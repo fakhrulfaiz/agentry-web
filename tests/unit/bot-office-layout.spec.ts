@@ -36,8 +36,19 @@ describe('bot office layout (Hermes canvas space)', () => {
   })
 
   it('has rest-room beanbags and furniture east of the partition', () => {
-    expect(REST_SEATS).toHaveLength(6)
+    expect(REST_SEATS.length).toBeGreaterThanOrEqual(6)
     expect(REST_FURNITURE.filter((f) => f.type === 'beanbag')).toHaveLength(6)
     expect(REST_SEATS.every((s) => s.x > 1180)).toBe(true)
+  })
+})
+
+describe('a big team', () => {
+  it('gives only DESK_CAPACITY bots a desk, and every resting bot its own spot', async () => {
+    const { buildWorkstations, DESK_CAPACITY, REST_SEATS } = await import('@/ui/bots/office/layout')
+    const ids = Array.from({ length: 30 }, (_, i) => `bot-${i}`)
+    expect(buildWorkstations(ids, 'bot-0')).toHaveLength(DESK_CAPACITY + 1)
+    const spots = new Set(REST_SEATS.map((seat) => `${seat.x},${seat.y}`))
+    expect(spots.size).toBe(REST_SEATS.length)
+    expect(REST_SEATS.length).toBeGreaterThanOrEqual(30)
   })
 })

@@ -9,6 +9,7 @@ import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useRef, type RefObject } from 'react'
 import type { Group } from 'three'
+import { statusWords } from '../BotStatusMark'
 import type { RoomStatus } from '../room-status'
 import type { ComputerScreen } from './DeskScreen'
 import { MascotRig, type AnimRequest, type MascotLook } from './MascotRig'
@@ -33,7 +34,7 @@ export interface OfficeBot {
   onWatch?(): void
 }
 
-const STATUS_COLOR: Record<RoomStatus, string> = {
+export const STATUS_COLOR: Record<RoomStatus, string> = {
   available: '#8a93a3',
   working: '#4f8cff',
   queued: '#ff9f0a',
@@ -104,6 +105,7 @@ export function BotAvatar({
           <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: 3, marginRight: 5, verticalAlign: 'middle', background: STATUS_COLOR[bot.status] }} />
           {bot.name}
           {bot.isCeo ? ' · CEO' : ''}
+          {bot.status !== 'available' && <span style={{ color: STATUS_COLOR[bot.status] }}> · {statusWords(bot.status)}</span>}
           {bot.computerNote && <span style={{ color: '#6b7280' }}> · {bot.computerNote}</span>}
         </div>
       </Html>

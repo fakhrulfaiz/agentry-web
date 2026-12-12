@@ -22,11 +22,13 @@ const CAMERA_CODES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
 /** The part of OrbitControls the keys drive. */
 type Controls = Pick<ComponentRef<typeof OrbitControls>, 'target' | 'enabled' | 'update'>
 
-export function CameraKeys({ controlsRef, walkMode, visit, botsRef }: {
+export function CameraKeys({ controlsRef, walkMode, visit, focus, botsRef }: {
   controlsRef: RefObject<Controls | null>
   walkMode: boolean
   /** When not walking, the view moves to this bot. */
   visit: { botId: string; seq: number } | null
+  /** When not walking, the view moves to this spot (canvas space). */
+  focus: { x: number; y: number; seq: number } | null
   botsRef: RefObject<Map<string, BotSimState> | null>
 }) {
   const camera = useThree((s) => s.camera)
@@ -64,6 +66,16 @@ export function CameraKeys({ controlsRef, walkMode, visit, botsRef }: {
     camera.position.copy(controls.target).add(offset)
     controls.update()
   }, [visit, botsRef, controlsRef, camera])
+
+  useEffect(() => {
+    const controls = controlsRef.current
+    if (!controls || !focus || walkRef.current) return
+    const [x, , z] = toWorld(focus.x, focus.y)
+    const offset = camera.position.clone().sub(controls.target)
+    controls.target.set(x, 0, z)
+    camera.position.copy(controls.target).add(offset)
+    controls.update()
+  }, [focus, controlsRef, camera])
 
   useFrame((_, delta) => {
     const controls = controlsRef.current

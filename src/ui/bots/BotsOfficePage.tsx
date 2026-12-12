@@ -9,7 +9,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { environmentName } from '@/ui/sandboxes/format'
 import { screenUrl } from '@/ui/shared/DesktopScreen'
 import { useProblems } from '@/problems/use-problems'
@@ -23,6 +23,16 @@ import { useOfficeSpend } from './office/use-office-spend'
 import { useOfficeSites } from './office/use-office-sites'
 import { useOfficeSandboxes } from './office/use-office-sandboxes'
 import { OfficeChat } from './office/OfficeChat'
+import { OfficeFinder } from './office/OfficeFinder'
+import { OfficeMap } from './office/OfficeMap'
+import { EMPTY_MAP, type MapSnapshot } from './office/office-map'
+import { OfficeTour } from './office/OfficeTour'
+import { currentSeason } from './office/Seasonal'
+import { useOfficeSound } from './office/use-office-sound'
+import { DESK_CAPACITY } from './office/layout'
+import { SHOWN_RACKS } from './office/racks'
+import { SHOWN_STANDS } from './office/decor-layout'
+import { statusWords } from './BotStatusMark'
 import { officeActivity } from './office/office-activity'
 import { botPanel } from './panel-store'
 import { botChats, chatHref } from './room-navigation'
@@ -84,7 +94,11 @@ export function BotsOfficePage() {
   }, [refresh])
 
   /** The one panel open over the office. */
-  const [panel, setPanel] = useState<{ kind: 'chat' | 'sandbox' | 'site'; id: string } | { kind: 'station'; id: StationKind } | null>(null)
+  const [panel, setPanel] = useState<{ kind: 'chat' | 'sandbox' | 'site'; id: string } | { kind: 'station'; id: StationKind } | { kind: 'find' } | null>(null)
+  const mapRef = useRef<MapSnapshot>(EMPTY_MAP)
+  const [spot, setSpot] = useState<{ x: number; y: number; seq: number } | null>(null)
+  const [isSoundOn, setIsSoundOn] = useState(false)
+  const season = useMemo(() => currentSeason(), [])
   const close = () => setPanel(null)
   const sites = useOfficeSites()
   const spend = useOfficeSpend()
@@ -139,6 +153,8 @@ export function BotsOfficePage() {
     }
   })
 
+  useOfficeSound(isSoundOn, bots.filter((bot) => bot.status === 'working' || bot.status === 'queued').length)
+
   // N goes to the next bot that is waiting for you.
   const waiting = officeRows.filter((row) => row.status === 'needs you').map((row) => row.bot.id).join('|')
   useEffect(() => {
@@ -170,6 +186,12 @@ export function BotsOfficePage() {
     isNew: Date.now() / 1000 - site.updated_at < NEW_SECONDS,
     onSelect: () => setPanel({ kind: 'site', id: site.id }),
   }))
+  const employees = rows.filter((row) => !row.bot.crowned).length
+  const overflow = [
+    employees > DESK_CAPACITY ? `${employees - DESK_CAPACITY} bots work from the lounge (${DESK_CAPACITY} desks)` : '',
+    racks.length > SHOWN_RACKS ? `${racks.length - SHOWN_RACKS} servers are not shown` : '',
+    stands.length > SHOWN_STANDS ? `${stands.length - SHOWN_STANDS} sites are not shown` : '',
+  ].filter(Boolean)
   const waitingCount = roster.needs.length + problems.length
   const stations = STATIONS.map((station) => ({
     id: station.kind,
@@ -205,17 +227,30 @@ export function BotsOfficePage() {
               variant={walkMode ? 'secondary' : 'primary'}
               onClick={() => setWalkMode((w) => !w)}
             />
+            <Button label="Find" variant="secondary" onClick={() => setPanel({ kind: 'find' })} />
+            <Button label={isSoundOn ? 'Sound on' : 'Sound off'} variant="secondary" onClick={() => setIsSoundOn((on) => !on)} />
             <Button label="All bots" variant="secondary" onClick={() => router.push('/bots')} />
           </HStack>
           <Text type="supporting" color="secondary">
             Arrows turn the camera · + − zoom · WASD {walkMode ? 'walk or click the floor · Shift runs · E use · V computer' : 'move the view'} · N who needs you
             {quiet && !waiting && ' · Nobody needs you'}
           </Text>
+          {overflow.length > 0 && <Text type="supporting" color="secondary">{overflow.join(' · ')}. Find lists all of them.</Text>}
           {roster.error && <Banner status="error" title={roster.error} />}
           {!roster.loaded ? <Spinner size="sm" label="Loading your bots…" /> : (
             <>
               <div style={{ position: 'relative', width: '100%', height: 'min(74vh, 760px)', minHeight: 440, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--color-border-secondary, #dfe3ea)' }}>
-                <BotsOfficeScene bots={bots} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} />
+                <BotsOfficeScene bots={bots} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
+                <OfficeMap snapshotRef={mapRef} onPick={(x, y) => setSpot((last) => ({ x: Math.min(1760, Math.max(40, x)), y: Math.min(1700, Math.max(140, y)), seq: (last?.seq ?? 0) + 1 }))} />
+                <OfficeTour />
+                {panel?.kind === 'find' && (
+                  <OfficeFinder
+                    bots={officeRows.map((row) => ({ id: row.bot.id, name: row.bot.name, state: statusWords(row.status), onPick: () => { setVisit((last) => ({ botId: row.bot.id, seq: (last?.seq ?? 0) + 1 })); close() } }))}
+                    servers={racks.map((rack) => ({ id: rack.id, name: rack.name, state: '', onPick: rack.onSelect }))}
+                    sites={stands.map((stand) => ({ id: stand.id, name: stand.name, state: stand.host, onPick: stand.onSelect }))}
+                    onClose={close}
+                  />
+                )}
                 {openSandbox && (
                   <SandboxPanel
                     key={openSandbox.id}

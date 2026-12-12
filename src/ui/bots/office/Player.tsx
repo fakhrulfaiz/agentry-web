@@ -57,6 +57,7 @@ export function Player({
   places,
   visit,
   goto,
+  youRef,
   label = 'You',
 }: {
   /** Fixed things you can use with E, in canvas space (the server racks). */
@@ -65,6 +66,8 @@ export function Player({
   visit: { botId: string; seq: number } | null
   /** Walk to this spot (canvas space); a new `seq` starts a new walk. */
   goto: { x: number; y: number; seq: number } | null
+  /** Filled with where you stand (world units), for the minimap. */
+  youRef?: RefObject<{ x: number; z: number } | null>
   /** Who can be talked to: standing next to one offers E (chat) and, with a desktop, V (watch). */
   people: ReadonlyArray<{ id: string; name: string; onSelect(): void; screen?: unknown; onWatch?(): void }>
   controlsRef: RefObject<FollowControls | null>
@@ -84,6 +87,13 @@ export function Player({
     z: PLAYER_SPAWN[1],
     facing: Math.PI, // face north into the office
   })
+
+  useEffect(() => {
+    if (youRef) youRef.current = stateRef.current
+    return () => {
+      if (youRef) youRef.current = null
+    }
+  }, [youRef])
 
   // Snapped on the first frame with live controls (see chase block below):
   // on mount the controls ref/target may not be ready yet, and translating

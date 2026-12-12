@@ -221,12 +221,15 @@ function buildCeoWorkstation(agentId: string): Workstation {
  * One desk per agent. Employees fill a grid; the CEO (if any) gets a separate
  * executive desk and is removed from the grid so it doesn't leave a gap.
  */
+/** Desks the work area holds besides the CEO's: four rows of five. A bot past this has no desk and works from the lounge. */
+export const DESK_CAPACITY = 20
+
 export function buildWorkstations(
   agentIds: string[],
   ceoId?: string | null,
 ): Workstation[] {
   const hasCeo = ceoId != null && agentIds.includes(ceoId)
-  const employees = hasCeo ? agentIds.filter((id) => id !== ceoId) : agentIds
+  const employees = (hasCeo ? agentIds.filter((id) => id !== ceoId) : agentIds).slice(0, DESK_CAPACITY)
 
   const stations = employees.map((agentId, index) =>
     buildEmployeeWorkstation(agentId, index),
@@ -328,8 +331,19 @@ function facingToCenter(x: number, y: number): number {
   return Math.atan2(REST_CENTER_X - x, REST_CENTER_Y - y)
 }
 
-/** Seats agents sit on while resting (one per beanbag). */
-export const REST_SEATS: Seat[] = BEANBAG_CENTERS.map(([x, y]) => ({
+/**
+ * Where agents rest: a beanbag each, then spots on the lounge floor so a big
+ * team spreads out instead of stacking on six beanbags.
+ */
+const FLOOR_SPOTS: Array<[number, number]> = []
+for (let y = 240; y <= 1380; y += 100) {
+  for (let x = 1250; x <= 1650; x += 100) {
+    const clear = [...BEANBAG_CENTERS, [REST_CENTER_X, REST_CENTER_Y] as [number, number]].every(([bx, by]) => Math.hypot(bx - x, by - y) > 130)
+    if (clear) FLOOR_SPOTS.push([x, y])
+  }
+}
+
+export const REST_SEATS: Seat[] = [...BEANBAG_CENTERS, ...FLOOR_SPOTS].map(([x, y]) => ({
   x,
   y,
   facing: facingToCenter(x, y),

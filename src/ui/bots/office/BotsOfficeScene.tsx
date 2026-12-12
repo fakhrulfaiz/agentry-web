@@ -15,7 +15,9 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ComponentRef, type
 import * as THREE from 'three'
 import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
 import { buildOfficeColliders } from './colliders'
-import { BotAvatar, type OfficeBot } from './BotAvatar'
+import { BotAvatar, STATUS_COLOR, type OfficeBot } from './BotAvatar'
+import type { MapSnapshot } from './office-map'
+import { Seasonal, type Season } from './Seasonal'
 import { CameraKeys } from './CameraKeys'
 import { Decor } from './Decor'
 import { hasMeetingTable, SHOWN_STANDS, standPosition } from './decor-layout'
@@ -58,8 +60,12 @@ function SimDriver({
   simRef,
   seatsRef,
   strolling,
+  mapRef,
+  youRef,
 }: {
   strolling: boolean
+  mapRef: RefObject<MapSnapshot>
+  youRef: RefObject<{ x: number; z: number } | null>
   botsRef: RefObject<OfficeBot[]>
   simRef: RefObject<Map<string, BotSimState> | null>
   seatsRef: RefObject<Map<string, SeatAssignment>>
@@ -68,6 +74,13 @@ function SimDriver({
     const sims = simRef.current
     const seats = seatsRef.current
     if (!sims || !seats) return
+    mapRef.current = {
+      dots: botsRef.current.flatMap((bot) => {
+        const sim = sims.get(bot.id)
+        return sim && sim.wait <= 0 ? [{ id: bot.id, x: sim.x, y: sim.y, color: STATUS_COLOR[bot.status] }] : []
+      }),
+      you: youRef.current ? { x: (youRef.current.x + WORLD_W / 2) / SCALE, y: (youRef.current.z + WORLD_H / 2) / SCALE } : null,
+    }
     let strollers = 0
     for (const sim of sims.values()) if (sim.stroll) strollers++
     for (const bot of botsRef.current) {
@@ -87,7 +100,7 @@ function SimDriver({
   return null
 }
 
-export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, errand, stations }: {
+export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, errand, stations, mapRef, spot, season }: {
   bots: OfficeBot[]
   walkMode: boolean
   racks: OfficeRack[]
@@ -95,6 +108,11 @@ export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, e
   visit: { botId: string; seq: number } | null
   sites: OfficeSite[]
   stations: OfficeStation[]
+  /** The scene writes where everyone stands here, for the minimap. */
+  mapRef: RefObject<MapSnapshot>
+  /** Go to this spot (canvas space): walk there, or point the camera at it. */
+  spot: { x: number; y: number; seq: number } | null
+  season: Season
   /** A bot that just published: it walks to that site's stand. */
   errand: { botId: string; siteId: string; seq: number } | null
 }) {
@@ -138,7 +156,8 @@ export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, e
         })
       } else {
         const seat = REST_SEATS[restNext++ % REST_SEATS.length] ?? REST_SEATS[0]!
-        map.set(bot.id, { seat: { x: seat.x, y: seat.y, facing: seat.facing }, goal })
+        // A working bot with no desk (the office is full) works from the lounge.
+        map.set(bot.id, { seat: { x: seat.x, y: seat.y, facing: seat.facing }, goal: 'rest' })
       }
     }
     return map
@@ -197,6 +216,12 @@ export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, e
   const light = useMemo(() => daylightAt(hour), [hour])
   // Click the floor in walk mode to walk there.
   const [goto, setGoto] = useState<{ x: number; y: number; seq: number } | null>(null)
+  const youRef = useRef<{ x: number; z: number } | null>(null)
+  const walkingRef = useRef(walkMode)
+  walkingRef.current = walkMode
+  useEffect(() => {
+    if (spot && walkingRef.current) setGoto(spot)
+  }, [spot])
 
   return (
     <Canvas
@@ -227,7 +252,8 @@ export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, e
           <CeoOfficeExtras />
         </>
       )}
-      <CameraKeys controlsRef={controlsRef} walkMode={walkMode} visit={visit} botsRef={simRef} />
+      <CameraKeys controlsRef={controlsRef} walkMode={walkMode} visit={visit} focus={spot} botsRef={simRef} />
+      <Seasonal season={season} />
       {walkMode && (
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
@@ -244,7 +270,7 @@ export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, e
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
-      <SimDriver botsRef={botsRef} simRef={simRef} seatsRef={seatsRef} strolling={!reducedMotion} />
+      <SimDriver botsRef={botsRef} simRef={simRef} seatsRef={seatsRef} strolling={!reducedMotion} mapRef={mapRef} youRef={youRef} />
       <Suspense fallback={null}>
         <Workstations
           workstations={workstations}
@@ -277,6 +303,7 @@ export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, e
             places={places}
             visit={visit}
             goto={goto}
+            youRef={youRef}
           />
         )}
       </Suspense>
