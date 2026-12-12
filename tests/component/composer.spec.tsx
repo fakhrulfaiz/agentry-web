@@ -275,7 +275,7 @@ describe('Composer slash commands', () => {
 })
 
 describe('Composer @ coding tools', () => {
-  const tools = [{ id: 'codex', name: 'Codex', hasSession: true }]
+  const tools = [{ id: 'codex', name: 'Codex', hasSession: true, model: null }]
   it('"New session" picked from the menu does not stick to a later hand-typed mention', async () => {
     const user = userEvent.setup()
     const run = vi.fn(async () => {})
