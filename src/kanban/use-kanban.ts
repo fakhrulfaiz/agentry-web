@@ -37,12 +37,20 @@ export function useKanban(): KanbanState {
   const [showArchived, setShowArchived] = useState(false)
   const archived = useRef(showArchived)
   archived.current = showArchived
+  // A slow refresh that answers after a newer one is dropped.
+  const issued = useRef(0)
+  const applied = useRef(0)
 
   const reload = useCallback(async () => {
+    const ticket = ++issued.current
     try {
-      setCards((await api.listKanbanCards(archived.current)).data)
+      const { data } = await api.listKanbanCards(archived.current)
+      if (ticket < applied.current) return
+      applied.current = ticket
+      setCards(data)
       setError(null)
     } catch (err) {
+      if (ticket < applied.current) return
       if (isSignedOut(err)) return goToLogin()
       setError(err instanceof ApiError ? err.message : 'Could not load the board.')
     }

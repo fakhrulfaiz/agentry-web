@@ -10,7 +10,7 @@ It is modelled on Hermes' Kanban ("JIRA for AI agents"). It is different from as
 |---|---|
 | Triage | A rough idea. Move it to To do when it is a real task. |
 | To do | A real task that is not running yet, or is waiting on parent cards. |
-| Scheduled | Held until a time you chose, then you move it to Ready. |
+| Scheduled | Held until a time you chose, then it moves to Ready by itself (To do if a parent is still open). |
 | Ready | Assigned and waiting. The dispatcher starts it. |
 | In progress | An agent is working on it now (its chat is linked in the drawer). |
 | Blocked | The agent needs you, or the card failed three times. The reason is on the card. |

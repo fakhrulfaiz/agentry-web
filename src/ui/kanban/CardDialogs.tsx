@@ -1,6 +1,7 @@
 'use client'
 
 /** The board's two small forms: a new card, and the input a move needs (summary, reason or time). */
+import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -64,18 +65,25 @@ const NEEDS: Record<NonNullable<DragAction['needs']>, { title: string; label: st
   time: { title: 'Schedule card', label: 'Run at', action: 'Schedule' },
 }
 
-/** Asks for the summary, reason or time a move needs, then calls `onSubmit` with the move's extra fields. */
-export function MoveDialog({ card, move, onClose, onSubmit }: {
-  card: KanbanCard | null
-  move: DragAction | null
+interface MoveFormProps {
+  card: KanbanCard
+  needs: NonNullable<DragAction['needs']>
   onClose(): void
   /** Resolves true when the move was made; a refused move keeps the dialog and what was typed. */
   onSubmit(extra: { summary?: string; reason?: string; at?: number }): Promise<boolean>
-}) {
+}
+
+/** Asks for the summary, reason or time a move needs, then calls `onSubmit` with the move's extra fields. */
+export function MoveDialog({ card, move, ...rest }: Pick<MoveFormProps, 'onClose' | 'onSubmit'> & { card: KanbanCard | null; move: DragAction | null }) {
+  const needs = move?.needs
+  if (card === null || needs === undefined) return null
+  // Keyed: what was typed for one card or move never shows up in another.
+  return <MoveForm key={`${card.id}:${needs}`} card={card} needs={needs} {...rest} />
+}
+
+function MoveForm({ card, needs, onClose, onSubmit }: MoveFormProps) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
-  const needs = move?.needs
-  if (card === null || move === null || needs === undefined) return null
   const copy = NEEDS[needs]
   const at = needs === 'time' ? Math.floor(new Date(text).getTime() / 1000) : 0
   const invalid = needs === 'time' ? !Number.isFinite(at) || at <= 0 : needs === 'reason' && text.trim() === ''
@@ -96,7 +104,7 @@ export function MoveDialog({ card, move, onClose, onSubmit }: {
       onSubmit={event => { event.preventDefault(); void submit() }}
     >
       {needs === 'time'
-        ? <TextInput label={copy.label} placeholder="2026-12-20 09:00" value={text} onChange={setText} />
+        ? <DateTimeInput label={copy.label} value={text === '' ? undefined : text as ISODateTimeString} onChange={value => setText(value ?? '')} />
         : <TextArea label={copy.label} value={text} onChange={setText} rows={3} />}
     </FormDialog>
   )

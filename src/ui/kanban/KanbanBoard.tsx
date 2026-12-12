@@ -23,10 +23,10 @@ const styles = stylex.create({
   draggable: { cursor: 'grab' },
 })
 
-/** `done/total` of a card's parents that are finished, or `null` without parents. */
+/** `done/total` of a card's parents that are finished, or `null` without parents. A parent not in `byId` is a hidden archived one. */
 export function parentProgress(card: KanbanCard, byId: ReadonlyMap<string, KanbanCard>): string | null {
   if (card.parents.length === 0) return null
-  const done = card.parents.filter(id => { const s = byId.get(id)?.status; return s === 'done' || s === 'archived' }).length
+  const done = card.parents.filter(id => { const s = byId.get(id)?.status; return s === undefined || s === 'done' || s === 'archived' }).length
   return `${String(done)}/${String(card.parents.length)} parents`
 }
 
@@ -54,8 +54,10 @@ function CardView({ card, agents, byId, onOpen }: { card: KanbanCard; agents: re
   )
 }
 
-export function KanbanBoard({ cards, agents, onOpen, onMove }: {
+export function KanbanBoard({ cards, allCards = cards, agents, onOpen, onMove }: {
   cards: readonly KanbanCard[]
+  /** Every card, when `cards` is filtered: parent progress counts parents the filter hides. */
+  allCards?: readonly KanbanCard[]
   agents: readonly OAIAgent[]
   onOpen(card: KanbanCard): void
   /** A drop the board allows; the page runs it. */
@@ -63,7 +65,7 @@ export function KanbanBoard({ cards, agents, onOpen, onMove }: {
 }) {
   const [over, setOver] = useState<KanbanStatus | null>(null)
   const buckets = bucketCards(cards)
-  const byId = new Map(cards.map(c => [c.id, c]))
+  const byId = new Map(allCards.map(c => [c.id, c]))
   const drop = (column: Column, id: string) => {
     setOver(null)
     const card = byId.get(id)

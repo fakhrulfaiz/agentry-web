@@ -78,7 +78,7 @@ export function KanbanPage() {
 
       {board.cards === null && board.error === null
         ? <HStack gap={3}><Skeleton height={160} width={248} index={0} /><Skeleton height={160} width={248} index={1} /><Skeleton height={160} width={248} index={2} /></HStack>
-        : <KanbanBoard cards={shown} agents={board.agents} onOpen={card => setOpenId(card.id)} onMove={move} />}
+        : <KanbanBoard cards={shown} allCards={cards} agents={board.agents} onOpen={card => setOpenId(card.id)} onMove={move} />}
 
       <NewCardDialog
         isOpen={creating}
