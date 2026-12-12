@@ -133,3 +133,46 @@ describe('a leading @tool in the composer', () => {
     expect(run).not.toHaveBeenCalled()
   })
 })
+
+describe('Git name and email', () => {
+  const two = [tool({ id: 'codex', signed_in: true, updated_at: 1 }), tool({ id: 'claude-code', name: 'Claude Code', sign_in: 'code', signed_in: true, updated_at: 1 })]
+
+  it('shows Not set with a warning (a missing field counts as null), and saves a name and email', async () => {
+    const user = userEvent.setup()
+    const posts: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') { posts.push(JSON.parse(String(init.body))); return Response.json({ ...list(two), git: { name: 'Ada', email: 'ada@example.com' } }) }
+      return Response.json(list(two))
+    }))
+    render(<CodingTools />)
+    expect(await screen.findByText('Not set')).toBeInTheDocument()
+    expect(screen.getByText(/Commits may carry a tool/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Set' }))
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Ada')
+    await user.type(screen.getByRole('textbox', { name: 'Email' }), 'ada@example.com')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Ada <ada@example.com>')).toBeInTheDocument()
+    expect(posts).toEqual([{ git: { name: 'Ada', email: 'ada@example.com' } }])
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+  })
+
+  it('keeps the dialog and shows the reason when the identity is refused', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? Response.json({ error: { code: 'bad_git_identity', message: 'That email is not valid.' } }, { status: 400 }) : Response.json(list(two))))
+    render(<CodingTools />)
+    await user.click(await screen.findByRole('button', { name: 'Set' }))
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Ada')
+    await user.type(screen.getByRole('textbox', { name: 'Email' }), 'nope')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('That email is not valid.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('nope')
+  })
+
+  it('is not shown with fewer than two signed-in tools', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(list([two[0]]))))
+    render(<CodingTools />)
+    await screen.findByText('Codex')
+    expect(screen.queryByText('Git name and email')).toBeNull()
+  })
+})

@@ -31,6 +31,13 @@ export interface CodingToolList {
   /** The tool coding work goes to ("Use for coding"); null when none is signed in. */
   preferred: string | null
   secrets_enabled: boolean
+  /** The name and email runs commit as; null when not set. A missing field (older API) counts as null. */
+  git?: GitIdentity | null
+}
+
+export interface GitIdentity {
+  name: string
+  email: string
 }
 
 export interface SignInStart {
@@ -47,6 +54,7 @@ const enc = encodeURIComponent
 export const codingTools = {
   list: () => request<CodingToolList>('GET', BASE),
   setPreferred: (preferred: string | null) => request<CodingToolList>('POST', BASE, { preferred }),
+  setGit: (git: GitIdentity | null) => request<CodingToolList>('POST', BASE, { git }),
   setModel: (tool: string, model: string | null) => request<CodingTool>('POST', `${BASE}/${enc(tool)}`, { model }),
   startSignIn: (tool: string) => request<SignInStart>('POST', `${BASE}/${enc(tool)}/sign-in`),
   async completeSignIn(tool: string, flow: { id: string; code?: string }): Promise<SignInResult> {

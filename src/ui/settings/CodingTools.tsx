@@ -23,7 +23,8 @@ import * as stylex from '@stylexjs/stylex'
 import { EllipsisHorizontalIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, isSignedOut } from '@/api/client'
-import { codingLogo, codingProblem, codingTools, planLine, type CodingTool, type CodingToolList, type SignInStart } from '@/coding/tools'
+import { FormDialog } from '@/ui/shared/FormDialog'
+import { codingLogo, codingProblem, codingTools, planLine, type CodingTool, type CodingToolList, type GitIdentity, type SignInStart } from '@/coding/tools'
 import { goToLogin } from '@/chat/use-conversation'
 import { AppLogo } from '@/ui/shared/AppLogo'
 import { CopyButton } from '@/ui/shared/CopyButton'
@@ -290,6 +291,54 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
   )
 }
 
+/** The git name and email coding runs commit as: shown with Edit, or "Not set" with Set. */
+function GitIdentityRow({ git, onSaved }: { git: GitIdentity | null; onSaved(list: CodingToolList): void }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const show = () => { setName(git?.name ?? ''); setEmail(git?.email ?? ''); setProblem(null); setOpen(true) }
+  const save = async () => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      onSaved(await codingTools.setGit({ name: name.trim(), email: email.trim() }))
+      setOpen(false)
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setProblem(codingProblem(e, 'Could not save the git name and email.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <SettingRow
+        title="Git name and email"
+        description={git === null ? 'Not set' : `${git.name} <${git.email}>`}
+        control={<Button variant="secondary" size="sm" label={git === null ? 'Set' : 'Edit'} onClick={show} />}
+      >
+        {git === null && <Text type="supporting" role="status">Commits may carry a tool’s name.</Text>}
+      </SettingRow>
+      <FormDialog
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        title="Git name and email"
+        isBusy={busy}
+        action={{ label: 'Save', variant: 'primary', isLoading: busy, isDisabled: name.trim() === '' || email.trim() === '' }}
+        onSubmit={(event) => { event.preventDefault(); void save() }}
+      >
+        <VStack gap={3}>
+          <TextInput label="Name" value={name} onChange={setName} hasAutoFocus />
+          <TextInput label="Email" value={email} onChange={setEmail} />
+          {problem !== null && <Text type="supporting" role="alert">{problem}</Text>}
+        </VStack>
+      </FormDialog>
+    </>
+  )
+}
+
 export function CodingTools() {
   const [list, setList] = useState<CodingToolList | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
@@ -348,6 +397,7 @@ export function CodingTools() {
                 />
               }
             />
+            <GitIdentityRow git={list.git ?? null} onSaved={setList} />
           </SettingList>
           {preferredError !== null && <Text type="supporting" role="alert">{preferredError}</Text>}
         </VStack>
