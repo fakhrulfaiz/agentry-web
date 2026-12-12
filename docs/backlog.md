@@ -9,6 +9,9 @@ All three repos. Size: S under half a day, M about a day, L several days, XL a w
 **P0 (risk or debt)**
 - SKIPPED 2026-11-28 (user's decision): live check of schedule tools with two owners (needs `apiKeys` mode with a second key; unit tests cover the owner filter).
 
+- [ ] **Coding tools can read a chat's Vault secrets** (found 2026-12-13): they run as the same sandbox user. Proposed: refuse coding runs in chats with granted secrets now, a separate user for coding runs later. Waiting for the user's decision. S, then M.
+- [ ] **Before anyone but the owner uses a deployment:** switch off the stored Claude sign-in (Anthropic does not allow developers to store or pass on other people's Claude credentials); each person signs in to Claude Code in their own sandbox's Terminal, or an API key is used. S.
+
 **P1 (largest user-facing wins)**
 - [ ] **Object storage, what is left** (handed-over files are copied to a folder or S3 since 2026-12-12; API `docs/artifact-storage.md`): a live check with a real model and a sandbox that is then deleted; uploads and published sites still on local disk; files made but never handed over are not copied; the Docker image lacks `@aws-sdk/client-s3`. M.
 - [ ] **Sandbox ops visibility A2 + Docker sbx provider B (A2 done; B foundation, network policy, and sbx CLI corrected, 2026-12-08).** Spec: `docs/superpowers/specs/2026-12-06-sandbox-ops-and-docker-sbx-design.md`, plans: `docs/superpowers/plans/2026-12-06-sandbox-ops-a2-plan.md`, `docs/superpowers/plans/2026-12-06-sandbox-docker-sbx-plan.md`. A2 landed (web + admin network-log). The network policy is now changeable at runtime: web Network tab mode selector and per-sandbox allowed-site editor; API `PUT /agents/environments/{id}/network`; sandbox service `PUT /v1/sandboxes/{id}/network` re-applies through the driver; environment reads report the sandbox's own `network` / `allowed_sites`. Web also fixed bot-mode page scrolling and the view-only VNC cursor. B foundation landed in `~/code/agentry-sandbox`: `docker-sbx` place kind registered (local), probe/login (PAT `--password-stdin`), lifecycle command mapping, admin/API config. **Still open for B:** install/start envd inside the sbx microVM and wire `envdEndpoint` (local tunnel over `sbx exec`), confirm mountless create flags/name stability, `sites` network-mode parity (or keep open/off only), cloud mode, CPU/mem stats. M/L. Latest local commits (not pushed): web `29666e3`, sandbox `f0dca0c`, API `761d457`.
@@ -22,7 +25,9 @@ All three repos. Size: S under half a day, M about a day, L several days, XL a w
 - [ ] Agent Library: a chat run with each built-in agent (plan `docs/superpowers/plans/2026-11-28-agent-library.md`).
 
 
-- [ ] Claude Code helper steps (card steps, Resume in terminal): no live-chat check recorded. M.
+
+- [ ] **Coding work, next release** (agreed 2026-12-13): a branch and a copy of the repo per card, so several runs go on at once; a bot plans the board (cards created after the owner approves); another tool reviews the result before the owner does. L.
+- [ ] After a plain helper reports, the parent sometimes adds an empty extra message ("nothing further is needed"): DSH wakes it twice. S.
 
 **P2 (valuable, bigger)**
 - [ ] Agentry and connected apps (plan `docs/superpowers/plans/2026-11-29-agentry-apps.md`): not yet live: the auto-continue after a real Connect.
@@ -51,10 +56,8 @@ All three repos. Size: S under half a day, M about a day, L several days, XL a w
 **P3 (later, or waiting on the user's answers)**
 - [ ] F2 Admin (`2026-11-26-agentry-admin-design.md`, 18 tasks, 8 open questions). XL.
 - [ ] F4 Trace inspector (`2026-11-26-f4-trace-inspector.md`, 5 open questions). L.
-- [ ] External coding-agent subagents (backlog 8; spike first). XL.
 - [ ] Sandbox next (`agentry-sandbox` spec `2026-11-26-sandbox-next-design.md`, 9 open questions): Daytona/Modal places L, metrics and audit log M, MCP-made sandboxes in the web app M.
 - [ ] Browser (P3 leftovers): copying out of the page, a per-chat browser switch in the composer, and the providers response saying whether the image has the browser. S–M.
-- [x] DONE 2026-12-12 (live check pending): Kanban board for agents (idea 2026-11-29, from Hermes' Kanban): cards, dependencies, dispatcher starting a chat per ready card, Review/Blocked, run history; design `docs/superpowers/specs/2026-12-12-kanban-design.md`, guide `docs/kanban.md`. Later: AI triage (specify/decompose into child cards), agent tools to create and link cards, several boards, attachments, live event stream, bulk actions. M.
 
 ## Backlog (agreed 2026-11-09; each needs its own spec)
 
@@ -67,7 +70,7 @@ Cowork capabilities beyond F1. Backend pieces live in `~/code/dsh-agents-api`.
 6. **Backend gaps the web app works around (F1.1).** Open:
    - Not yet checked against a live backend: the full item-log stream (`~/code/dsh-agents-api/docs/changes/2026-11-26-stream-items.md`); whether choosing Auto effort (`reasoning.effort: null`) truly falls back to the agent's default.
    - Subagent `ask_user_question` (DSH refuses non-root askers) and replay of `subagent.*` events (live-only; the hook re-reads `/subagents`).
-8. **External coding-agent subagents (Codex, Claude Code, ACP).** Claude Code shipped 2026-11-29; Codex/ACP and other providers remain in "Coming later" (`src/ui/settings/LaterAgents.tsx`). Plan: `docs/superpowers/plans/2026-11-26-external-coding-agent-subagents.md` (DSH ships the providers; they run through the `subprocess` service, so in a sandbox chat they run inside it; open work: mounting them, per-agent choice, per-owner sealed API keys, a "Coding agents" tab on the Agents page, a spike first; study 2026-11-27 appended to the plan).
+8. **More coding tools and own agents** (Claude Code and Codex shipped in 0.6.0; Agentry API `docs/changes/2026-12-12-unified-delegation.md`):
    - [ ] **OpenCode as a coding tool** (moved out of the unified-delegation release, user's decision 2026-12-13): one adapter over `opencode run --format json --session <id> --auto` (not ACP). Check first: task not in argv, which npm package carries v2, and whether `opencode auth export` works for a sealed sign-in. S.
    - [ ] **Gemini CLI** and **your own LangGraph / CrewAI agents** over ACP, after OpenCode. M.
 9. **Fewer Composio search steps.** Gmail and Calendar read and write tools exist (`dsh-agents-api/src/mount-composio-app-tools.ts`). Open: tools for other apps; the slugs `GMAIL_REPLY_TO_THREAD`, `GOOGLECALENDAR_UPDATE_EVENT` and those tools' argument names are unverified against a live schema; the write tools and the guidance wording (search once per task, small reads) are not checked in a live chat; check whether the Composio session config can limit the search to the granted apps. Related ideas: learned shortcuts and per-owner remembered tool shapes (P2 Composio item), saving finished runs as repeatable workflows (OpenMausBot `shared/skill-burger/draft.ts`).
