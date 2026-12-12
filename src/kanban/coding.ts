@@ -4,6 +4,7 @@
  * imports nothing from the bots.
  */
 import type { KanbanCard, KanbanCoding, KanbanRun, OAIAgent } from '@/api/types'
+import { plainText as chatPlainText } from '@/chat/plain-text'
 import { changesLine, type CodingTool } from '@/coding/tools'
 import type { SandboxEnvironment } from '@/api/types'
 import { environmentName } from '@/ui/sandboxes/format'
@@ -77,14 +78,9 @@ export function firstParagraph(text: string): string {
   return plainText(text.trim().split(/\n\s*\n/u)[0] ?? '')
 }
 
-/** Markdown marks removed: code ticks, emphasis, heading and list marks, links down to their words. */
+/** Markdown marks removed: only paired marks at word edges, so `get_user_by_id` and `2 * 3` stay as written. */
 export function plainText(markdown: string): string {
-  return markdown
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/gu, '$1')
-    .replace(/^\s{0,3}(#{1,6}|[-*+]|>|\d+[.)])\s+/gmu, '')
-    .replace(/(\*\*|__|\*|_|`|~~)/gu, '')
-    .replace(/\s+/gu, ' ')
-    .trim()
+  return chatPlainText(markdown)
 }
 
 /** What "Done" starts with for a coding card: the last answer's first paragraph; empty for other cards. */
