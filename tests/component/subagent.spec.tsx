@@ -83,6 +83,15 @@ describe('SubagentCard', () => {
     expect(openTerminalMock).toHaveBeenCalledWith(`claude --resume ${id}`)
   })
 
+  it('resumes a Codex run in its own home, with no credential in the command', async () => {
+    const user = userEvent.setup()
+    const id = '00000000-0000-7000-8000-000000000001'
+    openTerminalMock.mockClear()
+    render(<Message view={card(CHILD.turns, { ...CHILD.subagent, provider: 'codex', transcript_id: id })} answer={noAnswer} />)
+    await user.click(screen.getByRole('button', { name: 'Resume in terminal' }))
+    expect(openTerminalMock).toHaveBeenCalledWith(`CODEX_HOME=~/.agentry/codex codex resume ${id}`)
+  })
+
   it('hides resume while the helper runs, and without a Claude Code transcript id', () => {
     const id = '11111111-2222-3333-4444-555555555555'
     const views = [

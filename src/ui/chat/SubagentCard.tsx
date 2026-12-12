@@ -324,9 +324,9 @@ export function SubagentCard({
   const [stopProblem, setStopProblem] = useState<string | null>(null)
   const { actions: panel } = usePreviewPanel()
   const running = isRunning(view)
-  // A finished Claude Code or Codex run can resume its CLI session; no token, path or config override is ever put in the command.
+  // A finished Claude Code or Codex run can resume its CLI session; no token or config override is ever put in the command (Codex's sessions live in its own home, `CODEX_HOME=~/.agentry/codex`).
   const resumeId = !running && (view.provider === 'claude-code' || view.provider === 'codex') && view.transcriptId !== undefined && CLAUDE_TRANSCRIPT_ID.test(view.transcriptId) ? view.transcriptId : undefined
-  const resumeCommand = view.provider === 'codex' ? `codex resume ${resumeId ?? ''}` : `claude --resume ${resumeId ?? ''}`
+  const resumeCommand = view.provider === 'codex' ? `CODEX_HOME=~/.agentry/codex codex resume ${resumeId ?? ''}` : `claude --resume ${resumeId ?? ''}`
   const actions = useContext(SubagentActions).get(view.subagentId) ?? []
   const waiting = actions.length > 0 && <Waiting actions={actions} answer={answer} />
   const stateLine = view.runStatus !== undefined ? <RunState view={view} answer={view.direct === true} /> : null
