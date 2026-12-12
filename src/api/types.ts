@@ -1881,3 +1881,73 @@ export interface ModelProviderInput {
   base_url?: string
   api?: string
 }
+
+/** Kanban statuses, in the order the board shows them (`archived` last, behind a toggle). */
+export type KanbanStatus = 'triage' | 'todo' | 'scheduled' | 'ready' | 'running' | 'blocked' | 'review' | 'done' | 'archived'
+
+export interface KanbanComment {
+  id: string
+  author: 'user' | 'agent'
+  text: string
+  created_at: number
+}
+
+/** One attempt by an agent; `session_id` is the chat it worked in. */
+export interface KanbanRun {
+  id: string
+  session_id: string
+  started_at: number
+  ended_at: number | null
+  outcome: 'running' | 'completed' | 'blocked' | 'review' | 'failed' | 'reclaimed'
+  summary: string | null
+}
+
+/** A kanban card (`/v1/agents/kanban/cards`). Times are Unix seconds. */
+export interface KanbanCard {
+  id: string
+  title: string
+  body: string
+  priority: number
+  status: KanbanStatus
+  /** Saved agent id that runs the card. */
+  assignee: string | null
+  parents: string[]
+  comments: KanbanComment[]
+  runs: KanbanRun[]
+  blocked_reason: string | null
+  scheduled_at: number | null
+  failures: number
+  revision: number
+  created_at: number
+  updated_at: number
+}
+
+/** Body for `POST /v1/agents/kanban/cards`. */
+export interface CreateKanbanCardParams {
+  title: string
+  body?: string
+  priority?: number
+  assignee?: string | null
+  parents?: string[]
+  status?: 'triage' | 'todo' | 'ready'
+}
+
+/** Body for `POST /v1/agents/kanban/cards/{id}`; `revision` is the card's current one. */
+export interface UpdateKanbanCardParams {
+  title?: string
+  body?: string
+  priority?: number
+  assignee?: string | null
+  parents?: string[]
+  revision: number
+}
+
+/** Body for `POST /v1/agents/kanban/cards/{id}/move`. */
+export interface MoveKanbanCardParams {
+  status: KanbanStatus
+  revision: number
+  summary?: string
+  reason?: string
+  /** Scheduled time, Unix seconds. */
+  at?: number
+}

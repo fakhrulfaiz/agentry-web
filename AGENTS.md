@@ -8,7 +8,7 @@ Read this first in every session. `CLAUDE.md` is a symlink to this file; edit `A
 
 ## Status
 
-Built (details in CHANGELOG.md): F1 shell, sign-in and chat; F1.1 chat fidelity (live reasoning and tool cards, subagent cards, Trajectory, full composer); Agents page (CRUD, Library, import/export, delegation to saved agents, self-learning); Sandboxes (named environments, templates, snapshots, terminals); bots, Vault and settings; scheduled tasks; artifacts and the workspace panel. Specs: `docs/superpowers/specs/`; plans: `docs/superpowers/plans/`. The Agentry API is in `~/code/dsh-agents-api` (see its `AGENTS.md`), the sandbox service in `~/code/agentry-sandbox`; sandbox user guide: `docs/sandboxes.md`. Open work, live checks and ideas: `docs/backlog.md`.
+Built (details in CHANGELOG.md): F1 shell, sign-in and chat; F1.1 chat fidelity (live reasoning and tool cards, subagent cards, Trajectory, full composer); Agents page (CRUD, Library, import/export, delegation to saved agents, self-learning); Sandboxes (named environments, templates, snapshots, terminals); bots, Vault and settings; scheduled tasks; artifacts and the workspace panel; Kanban board (cards for saved agents, dispatcher in the API; `docs/kanban.md`). Specs: `docs/superpowers/specs/`; plans: `docs/superpowers/plans/`. The Agentry API is in `~/code/dsh-agents-api` (see its `AGENTS.md`), the sandbox service in `~/code/agentry-sandbox`; sandbox user guide: `docs/sandboxes.md`. Open work, live checks and ideas: `docs/backlog.md`.
 
 ## Rules
 

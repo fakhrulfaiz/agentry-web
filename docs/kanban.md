@@ -1,0 +1,63 @@
+# Kanban: a board your agents work from
+
+The Kanban page (sidebar, under Scheduled) is a standing board of cards. You write a card, give it to one of your saved agents, and a dispatcher starts a chat for that agent when the card is ready. The agent works the card, then finishes it, asks you for help, or hands it to you to check. Every attempt is kept on the card, with a link to the chat it ran in.
+
+It is modelled on Hermes' Kanban ("JIRA for AI agents"). It is different from asking an agent to delegate to a helper inside one chat: cards last, can wait on each other, can be blocked and picked up again, and leave a record.
+
+## The columns
+
+| Column | Meaning |
+|---|---|
+| Triage | A rough idea. Move it to To do when it is a real task. |
+| To do | A real task that is not running yet, or is waiting on parent cards. |
+| Scheduled | Held until a time you chose, then you move it to Ready. |
+| Ready | Assigned and waiting. The dispatcher starts it. |
+| In progress | An agent is working on it now (its chat is linked in the drawer). |
+| Blocked | The agent needs you, or the card failed three times. The reason is on the card. |
+| Review | The agent's chat ended without it finishing the card. Check it. |
+| Done | Finished. Its summary goes to the cards that depend on it. |
+
+Show archived adds an Archived list. Archive instead of deleting; only Triage or Archived cards can be deleted.
+
+## Basics
+
+1. **New card.** Give it a title and details, pick the agent, and choose where it starts: To do, Ready, or Triage. A card starting in Ready with an agent runs at the next dispatcher pass.
+2. **Nudge dispatcher.** The dispatcher runs about once a minute. Nudge runs it now.
+3. **Open a card.** Click it to see its details, runs, and comments. Change the title, details, priority (higher runs first), agent, or parents, then Save.
+4. **Move a card.** Drag it to another column, or use the buttons in its drawer. Done asks for a summary, Block asks for a reason, Scheduled asks for a time. You cannot drop onto In progress: only the dispatcher starts a card.
+5. **One card per agent.** An agent works one card at a time; its other ready cards wait their turn.
+
+## Story 1: build a feature in order
+
+You want a schema, then an API on top of it, then tests.
+
+1. New card "Design auth schema", agent Builder, start in Ready.
+2. New card "Implement auth API", agent Builder, start in To do. Open it and add the schema card as a parent.
+3. New card "Write auth tests", agent Tester, start in To do, parent: the API card.
+
+Only the schema card runs. When the Builder finishes it (it calls `kanban_complete` with a summary), the API card moves to Ready by itself, and the agent's first message includes what the schema card delivered. The tests card follows the same way.
+
+If a card has a parent that is not Done, Ready is refused and the board says which parent. Reopening a finished parent (moving it out of Done) sends its Ready children back to To do.
+
+## Story 2: a pile of independent work
+
+Create one card per item (translate a page into three languages, summarise ten calls), assign them to the agents that fit, and start them in Ready. Each agent drains its own cards one at a time while the agents run side by side. Filter by agent at the top to watch one agent's lane.
+
+## When an agent needs you
+
+The agent calls `kanban_block` with a reason and the card moves to Blocked, showing the reason. Open it, answer in a comment (the next run reads your comments), then press Ready. The dispatcher starts the agent again with your answer in its first message.
+
+## Review
+
+If the agent's chat ends without finishing or blocking the card, it lands in Review. Open the chat from the run list to see what happened. Press Done (with a summary) if it is good, or Ready, with a comment saying what to change, to send it back.
+
+## When a card stops
+
+- **Blocked with "failed 3 times":** starting or running the chat failed three times in a row; the last error is in the reason. Fix the cause (for example the agent's sandbox) and press Ready.
+- **Blocked with "agent_missing":** the assigned agent was deleted. Pick another agent and press Ready.
+- **A card stuck In progress after the API restarted:** the API puts it back to Ready on startup.
+
+## Notes
+
+- Cards belong to you; other people never see them.
+- Not built yet: AI triage that splits a card into several (move triage cards to To do by hand), several boards, attachments, a live stream instead of the 6 s refresh, and agents creating or linking cards themselves.

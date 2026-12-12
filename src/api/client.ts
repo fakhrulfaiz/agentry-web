@@ -34,6 +34,10 @@ import type {
   AgentNote,
   LearnedSkill,
   AgentSchedule,
+  CreateKanbanCardParams,
+  KanbanCard,
+  MoveKanbanCardParams,
+  UpdateKanbanCardParams,
   ClaudeCodeStatus,
   OAIJob,
   InstalledSkill,
@@ -924,6 +928,39 @@ export const api = {
   /** Files the agent created in one chat, newest first (`GET /v1/agents/sessions/{id}/artifacts`). */
   listSessionArtifacts(id: string): Promise<SessionArtifactList> {
     return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/artifacts`)
+  },
+
+  /** The board's cards, oldest first; archived ones only with `includeArchived`. */
+  listKanbanCards(includeArchived = false): Promise<OAIListResponse<KanbanCard>> {
+    return request('GET', `${AGENTRY}/agents/kanban/cards${includeArchived ? '?include_archived=true' : ''}`)
+  },
+
+  createKanbanCard(input: CreateKanbanCardParams): Promise<KanbanCard> {
+    return request('POST', `${AGENTRY}/agents/kanban/cards`, input)
+  },
+
+  /** Edits a card; a stale `revision` answers 409 `stale_revision`. */
+  updateKanbanCard(id: string, patch: UpdateKanbanCardParams): Promise<KanbanCard> {
+    return request('POST', `${AGENTRY}/agents/kanban/cards/${seg(id)}`, patch)
+  },
+
+  /** Moves a card; `changed` holds it and any children it promoted or demoted. */
+  moveKanbanCard(id: string, input: MoveKanbanCardParams): Promise<{ card: KanbanCard; changed: KanbanCard[] }> {
+    return request('POST', `${AGENTRY}/agents/kanban/cards/${seg(id)}/move`, input)
+  },
+
+  commentKanbanCard(id: string, text: string): Promise<KanbanCard> {
+    return request('POST', `${AGENTRY}/agents/kanban/cards/${seg(id)}/comments`, { text })
+  },
+
+  /** Only a triage or archived card can be deleted. */
+  deleteKanbanCard(id: string): Promise<{ id: string; deleted: true }> {
+    return request('DELETE', `${AGENTRY}/agents/kanban/cards/${seg(id)}`)
+  },
+
+  /** Runs the dispatcher once; the ids of the cards it started. */
+  dispatchKanban(): Promise<{ started: string[] }> {
+    return request('POST', `${AGENTRY}/agents/kanban/dispatch`, {})
   },
 
   /** The user's scheduled tasks, in the backend's order (active by next run, then paused/ended newest first). */

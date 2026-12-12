@@ -54,7 +54,7 @@ All three repos. Size: S under half a day, M about a day, L several days, XL a w
 - [ ] External coding-agent subagents (backlog 8; spike first). XL.
 - [ ] Sandbox next (`agentry-sandbox` spec `2026-11-26-sandbox-next-design.md`, 9 open questions): Daytona/Modal places L, metrics and audit log M, MCP-made sandboxes in the web app M.
 - [ ] Browser (P3 leftovers): copying out of the page, a per-chat browser switch in the composer, and the providers response saying whether the image has the browser. S–M.
-- [ ] Kanban board for agents (idea 2026-11-29, from Hermes' Kanban): cards are tasks; a dispatcher routes each card to a saved agent by its Description, the agent runs it (in a sandbox), and the card moves through queued → running → review → done, with "changes requested" sending it back and a notification on each move. Builds on delegation to saved agents, scheduled runs and jobs. Only worth it once delegation is live-checked and people run several agents on bigger work. L–XL.
+- [x] DONE 2026-12-12 (live check pending): Kanban board for agents (idea 2026-11-29, from Hermes' Kanban): cards, dependencies, dispatcher starting a chat per ready card, Review/Blocked, run history; design `docs/superpowers/specs/2026-12-12-kanban-design.md`, guide `docs/kanban.md`. Later: AI triage (specify/decompose into child cards), agent tools to create and link cards, several boards, attachments, live event stream, bulk actions, scheduled cards starting by themselves. M.
 
 ## Backlog (agreed 2026-11-09; each needs its own spec)
 
