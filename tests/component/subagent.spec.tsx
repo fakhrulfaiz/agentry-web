@@ -232,6 +232,19 @@ describe('coding run cards', () => {
     expect(screen.getByRole('button', { name: /1 file \+42 −8/ })).toBeInTheDocument()
   })
 
+  it('a stopped run says Stopped once, with Continue, and does not repeat the tool\'s own last words', async () => {
+    const user = userEvent.setup()
+    const own = { id: 'item_stop', type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Claude Code was stopped.' }], status: 'completed', turn_id: 't1', subagent_id: CHILD.subagent.id } as unknown as StoredSessionItem
+    fetchMock.mockImplementation(async (input) => String(input).includes('/items')
+      ? Response.json({ object: 'list', data: [own], first_id: null, last_id: null, has_more: false })
+      : Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    render(<Message view={cardOf(run({ status: 'closed', run_status: 'cancelled', direct: true }))} answer={noAnswer} />)
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+    expect(screen.getAllByText(/stopped/i).map((el) => el.textContent)).toEqual(['Stopped'])
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/delegations'))).toBe(true)
+  })
+
   it('a plan limit offers another signed-in tool with the same task as a new session', async () => {
     const user = userEvent.setup()
     fetchMock.mockImplementation(async (input) => String(input).endsWith('/coding-tools')

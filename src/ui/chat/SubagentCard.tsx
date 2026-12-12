@@ -134,7 +134,8 @@ function Header({ view }: { view: SubagentView }) {
         </StackItem>
       )}
       {running && <Spinner size="sm" aria-label="Working" />}
-      {(view.titled !== true || view.status === 'failed' || view.status === 'cancelled') && (
+      {/* A stopped coding run says "Stopped" once, on its state line with Continue. */}
+      {(view.titled !== true || view.status === 'failed' || (view.status === 'cancelled' && view.runStatus === undefined)) && (
         <StackItem xstyle={styles.fixed}>
           <Token size="sm" label={view.titled === true && view.status === 'cancelled' ? 'Stopped' : (LABEL[view.status] ?? view.status)} color={COLOR[view.status as keyof typeof COLOR] ?? 'default'} />
         </StackItem>
@@ -240,7 +241,7 @@ function RunState({ view, answer }: { view: SubagentView; answer: boolean }) {
   const signedOut = failed && view.failure === 'signed_out'
   const { views } = useChildViews(view, running || answer)
   const lastTool = [...(views ?? [])].reverse().find((v): v is Extract<MessageView, { kind: 'tool' }> => v.kind === 'tool')
-  const finalAnswer = answer && !running ? [...(views ?? [])].reverse().find((v) => v.kind === 'assistant') : undefined
+  const finalAnswer = answer && !running && !stopped ? [...(views ?? [])].reverse().find((v) => v.kind === 'assistant') : undefined
   const provider = view.provider ?? ''
   const { actions: panel } = usePreviewPanel()
 
