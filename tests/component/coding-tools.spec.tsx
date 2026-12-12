@@ -169,10 +169,16 @@ describe('Git name and email', () => {
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('nope')
   })
 
-  it('is not shown with fewer than two signed-in tools', async () => {
+  it('is shown with one signed-in tool, and before any sign-in, but "Use for coding" waits for two', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json(list([two[0]]))))
+    const one = render(<CodingTools />)
+    await screen.findByText('Codex')
+    expect(screen.getByRole('button', { name: 'Set' })).toBeInTheDocument()
+    expect(screen.queryByText('Use for coding')).toBeNull()
+    one.unmount()
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(list([tool()]))))
     render(<CodingTools />)
     await screen.findByText('Codex')
-    expect(screen.queryByText('Git name and email')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Set' })).toBeInTheDocument()
   })
 })

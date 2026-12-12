@@ -380,23 +380,25 @@ export function CodingTools() {
 
   return (
     <VStack gap={3}>
-      {signedIn.length >= 2 && (
+      {list.data.length > 0 && (
         <VStack gap={2}>
           <SettingList>
-            <SettingRow
-              title="Use for coding"
-              control={
-                <Selector
-                  label="Use for coding"
-                  isLabelHidden
-                  size="sm"
-                  variant="secondary"
-                  options={signedIn.map((t) => ({ value: t.id, label: t.name }))}
-                  value={list.preferred ?? signedIn[0]?.id ?? ''}
-                  onChange={(value) => void setPreferred(value)}
-                />
-              }
-            />
+            {signedIn.length >= 2 && (
+              <SettingRow
+                title="Use for coding"
+                control={
+                  <Selector
+                    label="Use for coding"
+                    isLabelHidden
+                    size="sm"
+                    variant="secondary"
+                    options={signedIn.map((t) => ({ value: t.id, label: t.name }))}
+                    value={list.preferred ?? signedIn[0]?.id ?? ''}
+                    onChange={(value) => void setPreferred(value)}
+                  />
+                }
+              />
+            )}
             <GitIdentityRow git={list.git ?? null} onSaved={setList} />
           </SettingList>
           {preferredError !== null && <Text type="supporting" role="alert">{preferredError}</Text>}
