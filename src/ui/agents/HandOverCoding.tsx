@@ -21,7 +21,7 @@ export function HandOverCoding({ value, onChange, delegationOn }: { value: boole
   useEffect(() => {
     let alive = true
     codingTools.list().then(
-      (list) => { if (alive) setSignedIn(list.data.some((t) => t.signed_in)) },
+      (list) => { if (alive) setSignedIn(Array.isArray(list?.data) ? list.data.some((t) => t.signed_in) : null) },
       () => { if (alive) setSignedIn(null) },
     )
     return () => { alive = false }
