@@ -12,6 +12,7 @@ const apiMock = vi.hoisted(() => ({
   listBots: vi.fn(),
   getSession: vi.fn(),
   answerAction: vi.fn(),
+  listKanbanCards: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
@@ -64,10 +65,25 @@ beforeEach(() => {
     }],
   }))
   apiMock.answerAction.mockResolvedValue(undefined)
+  apiMock.listKanbanCards.mockResolvedValue({ object: 'list', data: [] })
 })
 afterEach(() => cleanup())
 
 describe('Needs-you panel', () => {
+  it('lists a question a Kanban card is waiting on, with a way to the card’s chat', async () => {
+    apiMock.listRooms.mockResolvedValue({ object: 'list', data: [] })
+    apiMock.listKanbanCards.mockResolvedValue({ object: 'list', data: [{
+      id: 'kb_1', title: 'Research topics', status: 'running', assignee: 'bot_ada', needs_you: true,
+      runs: [{ id: 'kr_1', session_id: 'sess_card', outcome: 'running' }],
+    }] })
+    apiMock.getSession.mockResolvedValue({ id: 'sess_card', status: 'requires_action', required_actions: [{ type: 'approval', id: 'q1', kind: 'user_question', prompt: 'Which three topics?', options: [] }] })
+    render(<NeedsYouPanel />)
+    await screen.findByText(/Ada: Which three topics\?/)
+    expect(screen.getByRole('link', { name: 'Research topics' })).toHaveAttribute('href', '/c/sess_card')
+    expect(screen.getByRole('link', { name: 'Answer' })).toHaveAttribute('href', '/c/sess_card')
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+  })
+
   it('links an unanswered approval to its room and answers it on the owning bot session', async () => {
     const user = userEvent.setup()
     render(<NeedsYouPanel />)

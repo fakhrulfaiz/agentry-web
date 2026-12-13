@@ -56,7 +56,7 @@ export function KanbanPanel({ cards, botName, error, focus, onOpen, onNew, onClo
                   <ListItem
                     key={card.id}
                     label={card.title}
-                    description={[card.assignee === null ? '' : botName(card.assignee), card.status === 'blocked' ? (card.blocked_reason ?? '') : ''].filter(Boolean).join(' · ')}
+                    description={[card.needs_you === true ? 'Needs you' : '', card.assignee === null ? '' : botName(card.assignee), card.status === 'blocked' ? (card.blocked_reason ?? '') : ''].filter(Boolean).join(' · ')}
                     onClick={() => onOpen(card.id)}
                   />
                 ))}

@@ -99,7 +99,7 @@ export function BotsOfficePage() {
       query: '',
     })
     return [...all].sort((a, b) => Number(Boolean(b.bot.crowned)) - Number(Boolean(a.bot.crowned)))
-  }, [roster.bots, roster.rooms, roster.statusByRoomId, roster.lastAtByRoomId, roster.routineByBotId])
+  }, [roster.bots, roster.rooms, roster.statusByRoomId, roster.lastAtByRoomId, roster.routineByBotId, roster.needs])
 
   // The Kanban wall: only the current bots' cards. A failed list leaves the wall empty and the panel shows why.
   const board = useKanban()

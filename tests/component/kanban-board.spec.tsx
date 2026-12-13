@@ -38,6 +38,13 @@ describe('Kanban board', () => {
     expect(screen.getByText('2/3 parents')).toBeInTheDocument()
   })
 
+  it('says a waiting card needs you and links to the question', () => {
+    const run = { id: 'kr_1', session_id: 'sess_card', started_at: 1, ended_at: null, outcome: 'running' as const, summary: null }
+    render(<KanbanBoard cards={[card('Ask', { status: 'running', needs_you: true, runs: [run] }), card('Busy', { status: 'running', runs: [run] })]} agents={[]} onOpen={vi.fn()} onMove={vi.fn()} />)
+    expect(screen.getAllByText('Needs you')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Answer' })).toHaveAttribute('href', '/c/sess_card')
+  })
+
   it('starts the move dialog empty for another card', async () => {
     const props = { move: { status: 'blocked', needs: 'reason' } as const, onClose: vi.fn(), onSubmit: vi.fn(async () => false) }
     const view = render(<MoveDialog card={card('a')} {...props} />)

@@ -27,6 +27,8 @@ export interface WallCard {
   id: string
   title: string
   hue: HueName | null
+  /** Its chat waits for you. */
+  isWaiting: boolean
 }
 
 export interface WallColumn {
@@ -79,7 +81,7 @@ export function wallColumns(cards: readonly KanbanCard[], hueOf: (botId: string)
     id: group.id,
     label: group.label,
     count: group.cards.length,
-    cards: group.cards.slice(0, SHOWN_PER_COLUMN).map((c) => ({ id: c.id, title: c.title, hue: c.assignee === null ? null : hueOf(c.assignee) })),
+    cards: group.cards.slice(0, SHOWN_PER_COLUMN).map((c) => ({ id: c.id, title: c.title, hue: c.assignee === null ? null : hueOf(c.assignee), isWaiting: c.needs_you === true })),
   }))
 }
 
@@ -140,12 +142,22 @@ export function drawWall(ctx: CanvasRenderingContext2D, columns: readonly WallCo
       ctx.strokeStyle = cardLine
       ctx.lineWidth = 2
       ctx.strokeRect(r.x, r.y, r.w, r.h)
+      if (card.isWaiting) {
+        ctx.strokeStyle = HUES.amber
+        ctx.lineWidth = 10
+        ctx.strokeRect(r.x + 5, r.y + 5, r.w - 10, r.h - 10)
+      }
       ctx.fillStyle = card.hue === null ? quiet : HUES[card.hue]
       ctx.fillRect(r.x, r.y, 14, r.h)
       ctx.fillStyle = ink
       ctx.font = `600 30px ${FONT}`
       ctx.textAlign = 'left'
-      ctx.fillText(fit(ctx, card.title, r.w - 14 - 36), r.x + 14 + 18, r.y + r.h / 2, r.w - 14 - 36)
+      ctx.fillText(fit(ctx, card.title, r.w - 14 - 36), r.x + 14 + 18, r.y + (card.isWaiting ? 30 : r.h / 2), r.w - 14 - 36)
+      if (card.isWaiting) {
+        ctx.fillStyle = HUES.amber
+        ctx.font = `700 26px ${FONT}`
+        ctx.fillText('Needs you', r.x + 14 + 18, r.y + 66)
+      }
     }
   }
 }

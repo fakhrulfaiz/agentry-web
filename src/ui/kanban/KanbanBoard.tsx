@@ -7,12 +7,14 @@
  */
 import { Avatar } from '@astryxdesign/core/Avatar'
 import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
 import { ClickableCard } from '@astryxdesign/core/ClickableCard'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
 import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { ArchiveBoxIcon, ArrowUturnLeftIcon, CheckIcon, NoSymbolIcon, PlayIcon } from '@heroicons/react/24/outline'
@@ -117,6 +119,12 @@ function CardView({ card, agents, tools, sandboxes, byId, onOpen, onMove }: {
       <ClickableCard label={card.title} onClick={() => onOpen(card)} padding={3} width="100%">
         <VStack gap={2}>
           <Text weight="medium" maxLines={3}>{card.title}</Text>
+          {card.needs_you === true && (
+            <HStack gap={2} align="center" justify="between">
+              <Token label="Needs you" color="orange" size="sm" />
+              <Button label="Answer" size="sm" variant="primary" href={`/c/${card.runs.at(-1)?.session_id ?? ''}`} />
+            </HStack>
+          )}
           {card.waiting_for != null && <Text type="supporting" color="secondary" maxLines={2}>Waiting for {card.waiting_for}</Text>}
           {card.status === 'blocked' && card.blocked_reason !== null && <Text type="supporting" color="secondary" maxLines={2}>{card.blocked_reason}</Text>}
           {(progress !== null || card.priority > 0) && (

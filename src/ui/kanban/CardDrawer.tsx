@@ -137,6 +137,9 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
           <Badge label={STATUS_LABEL[card.status]} variant={toneVariant(card.status)} />
           <HStack gap={1} align="center"><Button label="Close" size="sm" variant="secondary" onClick={onClose} /></HStack>
         </HStack>
+        {card.needs_you === true && last !== undefined && (
+          <Banner status="warning" title="Needs you" endContent={<Button label="Answer" size="sm" variant="primary" href={`/c/${last.session_id}`} />} />
+        )}
         {problem !== null && <Banner status="error" title={problem} endContent={onDismissProblem === undefined ? undefined : <Button label="Dismiss" size="sm" onClick={onDismissProblem} />} />}
         {card.blocked_reason !== null && <Text color="secondary">Blocked: {card.blocked_reason}</Text>}
         {card.waiting_for != null && <Text color="secondary" role="status">Waiting for {card.waiting_for}</Text>}

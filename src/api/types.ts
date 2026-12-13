@@ -1954,6 +1954,8 @@ export interface KanbanCard {
   coding?: KanbanCoding | null
   /** The sandbox's name while a Ready coding card waits for it to be free; absent on an older API. */
   waiting_for?: string | null
+  /** A running card whose chat waits for an approval or an answer; absent on an older API. */
+  needs_you?: boolean
   parents: string[]
   comments: KanbanComment[]
   runs: KanbanRun[]

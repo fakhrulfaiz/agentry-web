@@ -40,6 +40,11 @@ describe('wallColumns', () => {
     expect(columns.map((c) => [c.id, c.count])).toEqual([['todo', 3], ['ready', 1], ['running', 1], ['blocked', 0], ['review', 0], ['done', 0]])
   })
 
+  it('flags the card that waits for you', () => {
+    const columns = wallColumns([card('running', { needs_you: true }), card('running')], hue)
+    expect(columns.find((c) => c.id === 'running')!.cards.map((c) => c.isWaiting)).toEqual([true, false])
+  })
+
   it('shows at most five cards per column and keeps the full count', () => {
     const cards = Array.from({ length: 8 }, () => card('todo'))
     const [todo] = wallColumns(cards, hue)
