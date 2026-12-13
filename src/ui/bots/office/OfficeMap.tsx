@@ -4,20 +4,18 @@
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, type RefObject } from 'react'
-import { CEO_OFFICE, CANVAS_H, CANVAS_W, DIVIDER_X, DOOR_Y_MAX, DOOR_Y_MIN } from './layout'
+import { CEO_OFFICE, CANVAS_W, DIVIDER_X, DOOR_Y_MAX, DOOR_Y_MIN } from './layout'
 import type { MapSnapshot } from './office-map'
-import { rackPosition, SHOWN_RACKS } from './racks'
+import { rackPosition } from './racks'
 import { STATIONS } from './station-spots'
 
-const SIZE_W = 188
-const SIZE_H = Math.round((SIZE_W * CANVAS_H) / CANVAS_W)
+const MAX_W = 188
+const MAX_H = 240
 const styles = stylex.create({
   map: {
     position: 'absolute',
     insetInlineStart: 12,
     insetBlockEnd: 12,
-    inlineSize: 188,
-    blockSize: 122,
     cursor: 'crosshair',
     borderRadius: radiusVars['--radius-container'],
     borderWidth: 1,
@@ -29,11 +27,17 @@ const styles = stylex.create({
     // Above the 3D name tags.
     zIndex: 100000000,
   },
+  size: (inlineSize: number, blockSize: number) => ({ inlineSize, blockSize }),
 })
 
-const k = SIZE_W / CANVAS_W
+/** The room's plan at `depth`: a deeper room gets a taller map, kept within its box. */
+export function mapSize(depth: number): { w: number; h: number; k: number } {
+  const k = Math.min(MAX_W / CANVAS_W, MAX_H / depth)
+  return { w: Math.round(CANVAS_W * k), h: Math.round(depth * k), k }
+}
 
-export function OfficeMap({ snapshotRef, onPick }: { snapshotRef: RefObject<MapSnapshot>; onPick(x: number, y: number): void }) {
+export function OfficeMap({ depth, racks = 0, snapshotRef, onPick }: { depth: number; racks?: number; snapshotRef: RefObject<MapSnapshot>; onPick(x: number, y: number): void }) {
+  const { w: SIZE_W, h: SIZE_H, k } = mapSize(depth)
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = ref.current
@@ -62,7 +66,7 @@ export function OfficeMap({ snapshotRef, onPick }: { snapshotRef: RefObject<MapS
       ctx.strokeRect(CEO_OFFICE.minX * k, CEO_OFFICE.minY * k, (CEO_OFFICE.maxX - CEO_OFFICE.minX) * k, (CEO_OFFICE.maxY - CEO_OFFICE.minY) * k)
       ctx.stroke()
       ctx.fillStyle = quiet
-      for (let i = 0; i < SHOWN_RACKS; i++) ctx.fillRect(rackPosition(i).x * k - 2, rackPosition(i).y * k - 3, 4, 6)
+      for (let i = 0; i < racks; i++) ctx.fillRect(rackPosition(i).x * k - 2, rackPosition(i).y * k - 3, 4, 6)
       for (const station of STATIONS) ctx.fillRect(station.x * k - 2, station.y * k - 2, 4, 4)
       const snap = snapshotRef.current
       for (const dot of snap.dots) {
@@ -82,7 +86,7 @@ export function OfficeMap({ snapshotRef, onPick }: { snapshotRef: RefObject<MapS
     draw()
     const timer = setInterval(draw, 120)
     return () => clearInterval(timer)
-  }, [snapshotRef])
+  }, [snapshotRef, SIZE_W, SIZE_H, k, racks])
 
   return (
     <canvas
@@ -90,10 +94,10 @@ export function OfficeMap({ snapshotRef, onPick }: { snapshotRef: RefObject<MapS
       aria-label="Office map: click to go there"
       width={SIZE_W}
       height={SIZE_H}
-      {...stylex.props(styles.map)}
+      {...stylex.props(styles.map, styles.size(SIZE_W, SIZE_H))}
       onClick={(e) => {
         const box = e.currentTarget.getBoundingClientRect()
-        onPick(((e.clientX - box.left) / box.width) * CANVAS_W, ((e.clientY - box.top) / box.height) * CANVAS_H)
+        onPick(((e.clientX - box.left) / box.width) * CANVAS_W, ((e.clientY - box.top) / box.height) * depth)
       }}
     />
   )

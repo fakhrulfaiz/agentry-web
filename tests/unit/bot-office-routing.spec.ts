@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildOfficeColliders, resolveStaticColliders } from '@/ui/bots/office/colliders'
-import { BOARD_SPOT, SHOWN_STANDS, standPosition, TRAY_SPOT } from '@/ui/bots/office/decor-layout'
-import { DIVIDER_X, DOOR_Y, GLASS_WALLS, INTERIOR_WALLS, REST_SEATS, buildWorkstations, toWorld, type WallSegment } from '@/ui/bots/office/layout'
+import { BOARD_SPOT, standSpot, TRAY_SPOT } from '@/ui/bots/office/decor-layout'
+import { DIVIDER_X, DOOR_Y, GLASS_WALLS, INTERIOR_WALLS, REST_SEATS, buildWorkstations, interiorWalls, restSeats, roomDepth, toWorld, type WallSegment } from '@/ui/bots/office/layout'
 import { officeRoute, visitRoute } from '@/ui/bots/office/routing'
 import { createBotSim, goalKeyFor, sendOnErrand, stepBotSim } from '@/ui/bots/office/sim'
 
@@ -26,7 +26,7 @@ describe('office routing', () => {
     { x: 200, y: 140 },
     BOARD_SPOT,
     TRAY_SPOT,
-    ...Array.from({ length: SHOWN_STANDS }, (_, i) => ({ x: standPosition(i).x, y: standPosition(i).y + 70 })),
+    ...Array.from({ length: 4 }, (_, i) => standSpot(i, 1220)),
   ]
 
   it('crosses the partition only at its door and the Agentry glass only at its door, between any two places', () => {
@@ -42,6 +42,34 @@ describe('office routing', () => {
         }
       }
     }
+  })
+
+  it('still uses only the door gaps in a deeper room, with the new rows, stands and seats', () => {
+    const groups = Array.from({ length: 6 }, (_, g) => ({ id: `d${g}`, name: `d${g}`, botIds: Array.from({ length: 7 }, (_, i) => `b${g}-${i}`) }))
+    const deskRows = buildWorkstations(groups, null)
+    const depth = roomDepth({ deskRows: 6, racks: 12, stands: 12 })
+    const places = [
+      ...[560, 1040, 1280, 1520, 1760].map((y) => deskRows.find((s) => s.deskY === y)).filter((s) => s !== undefined).map((s) => ({ x: s!.seatX, y: s!.seatY })),
+      ...Array.from({ length: 12 }, (_, i) => standSpot(i, depth)),
+      ...restSeats(depth).filter((_, i) => i % 9 === 0),
+      { x: 200, y: 140 },
+      BOARD_SPOT,
+    ]
+    for (const from of places) {
+      for (const to of places) {
+        let at = from
+        for (const next of officeRoute(from, to)) {
+          for (const wall of interiorWalls(depth)) expect(hits(at, next, wall)).toBe(false)
+          for (const wall of GLASS_WALLS) expect(hits(at, next, wall)).toBe(false)
+          at = next
+        }
+      }
+    }
+  })
+
+  it('has a bot walk in at the front of a deeper room', () => {
+    const sim = createBotSim('a', REST_SEATS[0]!, 'rest', 0, false, 2000)
+    expect(sim.y).toBe(1940)
   })
 
   it('goes direct when both ends are in the same region', () => {

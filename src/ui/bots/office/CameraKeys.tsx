@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { isTypingTarget } from './keys'
-import { toWorld, WORLD_H, WORLD_W } from './layout'
+import { frontZ, toWorld, WORLD_H, WORLD_W } from './layout'
 import type { BotSimState } from './sim'
 
 const TURN = 1.8
@@ -22,7 +22,9 @@ const CAMERA_CODES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
 /** The part of OrbitControls the keys drive. */
 type Controls = Pick<ComponentRef<typeof OrbitControls>, 'target' | 'enabled' | 'update'>
 
-export function CameraKeys({ controlsRef, walkMode, visit, focus, botsRef }: {
+export function CameraKeys({ depth, controlsRef, walkMode, visit, focus, botsRef }: {
+  /** The room's depth, canvas units. */
+  depth: number
   controlsRef: RefObject<Controls | null>
   walkMode: boolean
   /** When not walking, the view moves to this bot. */
@@ -100,7 +102,7 @@ export function CameraKeys({ controlsRef, walkMode, visit, focus, botsRef }: {
       move.multiplyScalar(PAN * dt)
       // Keep the point looked at inside the room.
       move.x = THREE.MathUtils.clamp(target.x + move.x, -WORLD_W / 2, WORLD_W / 2) - target.x
-      move.z = THREE.MathUtils.clamp(target.z + move.z, -WORLD_H / 2, WORLD_H / 2) - target.z
+      move.z = THREE.MathUtils.clamp(target.z + move.z, -WORLD_H / 2, frontZ(depth)) - target.z
       target.add(move)
       camera.position.add(move)
     }

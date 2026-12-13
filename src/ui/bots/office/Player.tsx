@@ -13,7 +13,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Group } from 'three'
 import { PERSON_RADIUS, resolveStaticColliders, type StaticCollider } from './colliders'
-import { SCALE, WORLD_H, WORLD_W, toWorld } from './layout'
+import { SCALE, WORLD_H, WORLD_W, frontZ, toWorld } from './layout'
 import { isTypingTarget } from './keys'
 import { officeRoute, visitRoute } from './routing'
 import { MASCOT_SCALE } from './BotAvatar'
@@ -41,7 +41,7 @@ const WALK_SPEED = 2.1
 const RUN_SPEED = 4.6
 const TURN_RATE = 14
 const ROOM_HALF_W = WORLD_W / 2 - 0.45
-const ROOM_HALF_D = WORLD_H / 2 - 0.45
+const ROOM_NORTH = -WORLD_H / 2 + 0.45
 
 
 /** The subset of OrbitControls the follow-camera needs. */
@@ -59,8 +59,11 @@ export function Player({
   visit,
   goto,
   youRef,
+  depth,
   label = 'You',
 }: {
+  /** The room's depth, canvas units. */
+  depth: number
   /** Fixed things you can use with E, in canvas space (the server racks). */
   places: ReadonlyArray<{ id: string; name: string; x: number; y: number; onSelect(): void }>
   /** Walk to this bot; a new `seq` starts a new walk. */
@@ -79,6 +82,8 @@ export function Player({
   const camera = useThree((s) => s.camera)
   const groupRef = useRef<Group>(null)
   const animRef = useRef<AnimRequest>({ clip: 'idle' })
+  const depthRef = useRef(depth)
+  depthRef.current = depth
   const collidersRef = useRef(colliders)
   collidersRef.current = colliders
   const botsRefLocal = botsRef
@@ -238,7 +243,7 @@ export function Player({
     }
     // Interior-only world: stay inside the room shell.
     p.x = Math.min(ROOM_HALF_W, Math.max(-ROOM_HALF_W, p.x))
-    p.z = Math.min(ROOM_HALF_D, Math.max(-ROOM_HALF_D, p.z))
+    p.z = Math.min(frontZ(depthRef.current) - 0.45, Math.max(ROOM_NORTH, p.z))
     s.x = p.x
     s.z = p.z
 

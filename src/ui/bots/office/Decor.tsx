@@ -6,7 +6,7 @@
  */
 import { memo, useEffect, useMemo, useState } from 'react'
 import { canvasTexture, drawClock, drawPortrait } from './decor-canvas'
-import { DECOR_PLANTS } from './decor-layout'
+import { decorPlants } from './decor-layout'
 import { useIsDark } from '@/ui/shared/use-is-dark'
 import { FurniturePieces } from './furniture'
 import { WORLD_H, WORLD_W, toWorld } from './layout'
@@ -148,8 +148,8 @@ function FloorLamp({ x, y }: { x: number; y: number }) {
   )
 }
 
-function EntranceMat() {
-  const [x, , z] = toWorld(1645, 1190)
+function EntranceMat({ depth }: { depth: number }) {
+  const [x, , z] = toWorld(1645, depth - 30)
   const texture = useMemo(
     () =>
       canvasTexture(512, 192, (ctx) => {
@@ -172,11 +172,14 @@ function EntranceMat() {
   )
 }
 
-export const Decor = memo(function Decor({ team }: {
+export const Decor = memo(function Decor({ team, depth }: {
+  /** The room's depth, canvas units: the front plants and the door mat stand at its front. */
+  depth: number
   team: ReadonlyArray<{ id: string; name: string; look: MascotLook }>
 }) {
   const dark = useIsDark()
   const [restX, , restZ] = toWorld(1645, 600)
+  const plants = useMemo(() => decorPlants(depth), [depth])
   // Portraits hang on the lounge's east wall, at most six.
   const walls: Array<{ position: [number, number, number]; rotation?: number }> = Array.from({ length: 6 }, (_, i) => ({
     position: [EAST, 2.4, -7.5 + i * 2.4] as [number, number, number],
@@ -194,8 +197,8 @@ export const Decor = memo(function Decor({ team }: {
       </group>
       <CoffeeCorner />
       <FloorLamp x={1840} y={470} />
-      <FurniturePieces pieces={DECOR_PLANTS} />
-      <EntranceMat />
+      <FurniturePieces pieces={plants} />
+      <EntranceMat depth={depth} />
     </>
   )
 })

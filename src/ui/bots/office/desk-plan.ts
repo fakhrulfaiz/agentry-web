@@ -15,13 +15,22 @@ export interface DeskArea {
   h: number
 }
 
-/** Desks the room holds besides Agentry's. A bot past this has no desk and works from the lounge. */
-export const DESK_CAPACITY = 21
 export const DESK_COLUMNS = 7
 export const DESK_CELL = 165
 export const DESK_GRID_X = 225
 // Rows are far enough apart that a tag over one row's bots stays clear of the plate of the row behind.
 const ROW_Y: Record<number, readonly number[]> = { 1: [820], 2: [660, 940], 3: [560, 800, 1040] }
+const ROW_STEP = 240
+
+/** Where row `r` of `rows` stands: one to three rows keep their places; each further row is 240 lower. */
+export function deskRowY(rows: number, r: number): number {
+  return rows <= 3 ? ROW_Y[Math.max(1, rows)]![r]! : 560 + r * ROW_STEP
+}
+
+/** The room depth `rows` desk rows need: the last row's desks and rug, and the space behind them. */
+export function deskDepth(rows: number): number {
+  return rows <= 3 ? 0 : deskRowY(rows, rows - 1) + 180
+}
 const AREA_INSET = 8
 /** A desk is 125 wide in a 165 cell, centred. */
 export const DESK_INSET = 20
@@ -49,58 +58,46 @@ export function withoutBot(groups: readonly DeskGroup[], botId: string | null | 
 
 type Segment = { group: DeskGroup; ids: string[] }
 
-/** Whole groups first-fit onto rows of seven; when one does not fit, everyone flows in reading order. */
+/**
+ * Whole groups first-fit onto rows of seven, adding a row before splitting a group of seven or fewer. A bigger
+ * group fills rows of its own and continues on the next row.
+ */
 function rowsFor(groups: readonly DeskGroup[]): Segment[][] {
   const used: number[] = []
   const rows: Segment[][] = []
-  let fits = true
   for (const group of groups) {
     const size = group.botIds.length
-    let at = used.findIndex((u) => u + size <= DESK_COLUMNS)
-    if (at < 0) {
-      if (size > DESK_COLUMNS || rows.length >= 3) {
-        fits = false
-        break
+    if (size <= DESK_COLUMNS) {
+      let at = used.findIndex((u) => u + size <= DESK_COLUMNS)
+      if (at < 0) {
+        at = rows.length
+        rows.push([])
+        used.push(0)
       }
-      at = rows.length
-      rows.push([])
-      used.push(0)
+      rows[at]!.push({ group, ids: group.botIds })
+      used[at]! += size
+      continue
     }
-    rows[at]!.push({ group, ids: group.botIds })
-    used[at]! += size
-  }
-  if (fits) return rows
-  const flow: { group: DeskGroup; id: string }[] = groups.flatMap((group) => group.botIds.map((id) => ({ group, id })))
-  const flowed: Segment[][] = []
-  for (let i = 0; i < flow.length; i += DESK_COLUMNS) {
-    const row: Segment[] = []
-    for (const item of flow.slice(i, i + DESK_COLUMNS)) {
-      const last = row[row.length - 1]
-      if (last && last.group === item.group) last.ids.push(item.id)
-      else row.push({ group: item.group, ids: [item.id] })
+    for (let i = 0; i < size; i += DESK_COLUMNS) {
+      const ids = group.botIds.slice(i, i + DESK_COLUMNS)
+      rows.push([{ group, ids }])
+      used.push(ids.length)
     }
-    flowed.push(row)
   }
-  return flowed
+  return rows
 }
 
+/** One desk for every bot, on as many rows as it takes. */
 export function planDesks(groups: readonly DeskGroup[]): {
   desks: { agentId: string; deskX: number; deskY: number }[]
   areas: DeskArea[]
+  rows: number
 } {
-  let left = DESK_CAPACITY
-  const capped: DeskGroup[] = []
-  for (const group of groups) {
-    if (left <= 0) break
-    const botIds = group.botIds.slice(0, left)
-    left -= botIds.length
-    if (botIds.length > 0) capped.push({ ...group, botIds })
-  }
-  const rows = rowsFor(capped)
+  const rows = rowsFor(groups.filter((g) => g.botIds.length > 0))
   const desks: { agentId: string; deskX: number; deskY: number }[] = []
   const areas: DeskArea[] = []
   rows.forEach((row, r) => {
-    const deskY = ROW_Y[rows.length]![r]!
+    const deskY = deskRowY(rows.length, r)
     const total = row.reduce((sum, seg) => sum + seg.ids.length, 0)
     // Rows start on a whole column, so every row shares the same aisles. Free columns become the gaps between
     // groups so the row spans the work area; a lone group is centred.
@@ -126,5 +123,5 @@ export function planDesks(groups: readonly DeskGroup[]): {
       index++
     }
   })
-  return { desks, areas }
+  return { desks, areas, rows: rows.length }
 }

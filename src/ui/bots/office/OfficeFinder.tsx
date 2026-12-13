@@ -20,12 +20,10 @@ export interface FinderRow {
   onPick(): void
 }
 
-export function OfficeFinder({ bots, servers, sites, note, onClose }: {
+export function OfficeFinder({ bots, servers, sites, onClose }: {
   bots: readonly FinderRow[]
   servers: readonly FinderRow[]
   sites: readonly FinderRow[]
-  /** What the room cannot show (bots without a desk, servers past the racks). */
-  note?: string
   onClose(): void
 }) {
   const [query, setQuery] = useState('')
@@ -51,7 +49,6 @@ export function OfficeFinder({ bots, servers, sites, note, onClose }: {
           </VStack>
         ))}
       </VStack>
-      {note && <Text type="supporting" color="secondary">{note}</Text>}
     </OfficePanel>
   )
 }

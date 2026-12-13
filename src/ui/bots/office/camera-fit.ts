@@ -1,17 +1,19 @@
 /** The opening camera: tilted 45 degrees, as close as keeps the whole room (floor and walls) in view. */
-import { WORLD_H, WORLD_W } from './layout'
+import { CANVAS_H, frontZ, middleZ, WORLD_H, WORLD_W } from './layout'
 
 export const CAMERA_FOV = 35
 export const WALL_HEIGHT = 3.8
 const MARGIN = 0.96
 const TILT = Math.PI / 4
 
-export function fitCamera(aspect: number): { position: [number, number, number]; target: [number, number, number] } {
+/** The view that fits a room `depth` deep (canvas units): looking at its middle, from the front. */
+export function fitCamera(aspect: number, depth = CANVAS_H): { position: [number, number, number]; target: [number, number, number] } {
   const tan = Math.tan((CAMERA_FOV * Math.PI) / 360)
   const sin = Math.sin(TILT)
   const cos = Math.cos(TILT)
+  const mid = middleZ(depth)
   const corners: [number, number, number][] = []
-  for (const x of [-WORLD_W / 2, WORLD_W / 2]) for (const y of [0, WALL_HEIGHT]) for (const z of [-WORLD_H / 2, WORLD_H / 2]) corners.push([x, y, z])
+  for (const x of [-WORLD_W / 2, WORLD_W / 2]) for (const y of [0, WALL_HEIGHT]) for (const z of [-WORLD_H / 2 - mid, frontZ(depth) - mid]) corners.push([x, y, z])
   const fits = (distance: number) =>
     corners.every(([x, y, z]) => {
       // Camera at (0, d sin, d cos) looking at the origin: depth along the view, then across and up.
@@ -28,5 +30,5 @@ export function fitCamera(aspect: number): { position: [number, number, number];
     if (fits(middle)) far = middle
     else near = middle
   }
-  return { position: [0, far * sin, far * cos], target: [0, 0, 0] }
+  return { position: [0, far * sin, mid + far * cos], target: [0, 0, mid] }
 }

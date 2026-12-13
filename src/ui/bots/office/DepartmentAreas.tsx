@@ -36,7 +36,7 @@ export const DepartmentAreas = memo(function DepartmentAreas({ areas, palette }:
       {areas.map((area, i) => {
         const hue = colorOf(area.groupId)
         const [cx, , cz] = toWorld(area.x + area.w / 2, area.y + area.h / 2)
-        const color = new THREE.Color(palette.floor).lerp(new THREE.Color(hue ?? palette.frame), hue ? (palette.glow > 1 ? 0.12 : 0.34) : 0.1).getStyle()
+        const color = new THREE.Color(palette.floor).lerp(new THREE.Color(hue ?? palette.frame), hue ? (palette.glow > 1 ? 0.12 : 0.34) : palette.glow > 1 ? 0.1 : 0.2).getStyle()
         const first = !seen.has(area.groupId)
         seen.add(area.groupId)
         // Centred on the first desk's cell, so it sits clear of the aisles.

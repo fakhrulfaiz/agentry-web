@@ -6,9 +6,9 @@
  * desks. East of a low partition: the lounge. `facing` values are in radians.
  */
 import { HUES } from '@/ui/brand/palette'
-import { DESK_CAPACITY, planDesks, withoutBot, type DeskGroup } from './desk-plan'
-
-export { DESK_CAPACITY }
+import { standDepth } from './decor-layout'
+import { deskDepth, deskGroups, planDesks, withoutBot, type DeskGroup } from './desk-plan'
+import { rackDepth } from './racks'
 
 export type FurnitureType =
   | 'desk'
@@ -68,11 +68,36 @@ export const SCALE = 0.018
 export const WORLD_W = CANVAS_W * SCALE
 export const WORLD_H = CANVAS_H * SCALE
 
+/** The origin stays where the base room puts it; a deeper room only moves its front edge. */
 export const toWorld = (cx: number, cy: number): [number, number, number] => [
   cx * SCALE - CANVAS_W * SCALE * 0.5,
   0,
   cy * SCALE - CANVAS_H * SCALE * 0.5,
 ]
+
+/**
+ * How deep the room is, in canvas units, for what it must hold: never less than `CANVAS_H`. Adding desk
+ * rows, racks or stands moves the front edge out; the back wall and every coordinate stay put.
+ */
+export function roomDepth(need: { deskRows: number; racks: number; stands: number }): number {
+  return Math.max(CANVAS_H, deskDepth(need.deskRows), rackDepth(need.racks), standDepth(need.stands, need.deskRows))
+}
+
+/** The depth of the room for a team, its departments, and how many servers and sites it holds. */
+export function teamRoomDepth(
+  bots: readonly { id: string; departmentId?: string | null; isCeo?: boolean }[],
+  departments: readonly { id: string; name: string; position: number }[],
+  racks: number,
+  stands: number,
+): number {
+  const ceoId = bots.find((b) => b.isCeo)?.id ?? null
+  const { rows } = planDesks(withoutBot(deskGroups(bots.map((b) => ({ id: b.id, departmentId: b.departmentId ?? null })), departments), ceoId))
+  return roomDepth({ deskRows: rows, racks, stands })
+}
+
+/** World z of the front edge of a room `depth` deep, and of its middle. */
+export const frontZ = (depth: number) => depth * SCALE - WORLD_H / 2
+export const middleZ = (depth: number) => (frontZ(depth) - WORLD_H / 2) / 2
 
 // Partition between the work area (west) and the lounge (east).
 export const DIVIDER_X = 1420
@@ -81,13 +106,14 @@ export const DOOR_Y_MAX = 510
 export const DOOR_Y = (DOOR_Y_MIN + DOOR_Y_MAX) / 2
 
 const WALL_TOP = 30
-const WALL_BOTTOM = CANVAS_H
 const PARTITION_THICKNESS = 16
 
-export const INTERIOR_WALLS: WallSegment[] = [
+/** The partition between the work area and the lounge, down to the front wall of a room `depth` deep. */
+export const interiorWalls = (depth: number): WallSegment[] => [
   { id: 'partition-top', x: DIVIDER_X - PARTITION_THICKNESS / 2, y: WALL_TOP, w: PARTITION_THICKNESS, h: DOOR_Y_MIN - WALL_TOP },
-  { id: 'partition-bottom', x: DIVIDER_X - PARTITION_THICKNESS / 2, y: DOOR_Y_MAX, w: PARTITION_THICKNESS, h: WALL_BOTTOM - DOOR_Y_MAX },
+  { id: 'partition-bottom', x: DIVIDER_X - PARTITION_THICKNESS / 2, y: DOOR_Y_MAX, w: PARTITION_THICKNESS, h: depth - DOOR_Y_MAX },
 ]
+export const INTERIOR_WALLS = interiorWalls(CANVAS_H)
 
 export const DESK_W = 125
 const CHAIR_FOOTPRINT = 24
@@ -153,7 +179,7 @@ function buildCeoWorkstation(agentId: string): Workstation {
   }
 }
 
-/** One desk per bot in its department's area, up to `DESK_CAPACITY`; the CEO (if any) gets the executive desk. */
+/** One desk per bot in its department's area; the CEO (if any) gets the executive desk. */
 export function buildWorkstations(groups: readonly DeskGroup[], ceoId?: string | null): Workstation[] {
   const hasCeo = ceoId != null && groups.some((g) => g.botIds.includes(ceoId))
   const stations = planDesks(withoutBot(groups, ceoId)).desks.map((d, i) => buildEmployeeWorkstation(d.agentId, i, d.deskX, d.deskY))
@@ -188,16 +214,23 @@ function facingToCenter(x: number, y: number): number {
   return Math.atan2(REST_CENTER_X - x, REST_CENTER_Y - y)
 }
 
-/** Where agents rest: a beanbag each, then spots on the lounge floor so a big team spreads out. */
-const FLOOR_SPOTS: Array<[number, number]> = []
-for (let y = 250; y <= 1010; y += 85) {
-  for (let x = 1475; x <= 1795; x += 80) {
-    const clear = [...BEANBAG_CENTERS, [REST_CENTER_X, REST_CENTER_Y] as [number, number]].every(([bx, by]) => Math.hypot(bx - x, by - y) >= 80)
-    if (clear && Math.hypot(x - 1485, y - 450) >= 60) FLOOR_SPOTS.push([x, y])
+/** The couch's footprint, with room around it: no seat on the floor stands in it. */
+const COUCH_BOX = { minX: 1440, maxX: 1600, minY: 1050, maxY: 1210 }
+
+/** Where agents rest in a room `depth` deep: a beanbag each, then spots on the lounge floor, one more row per 85 of depth. */
+export function restSeats(depth: number): Seat[] {
+  const floor: Array<[number, number]> = []
+  for (let y = 250; y <= depth - 210; y += 85) {
+    for (let x = 1475; x <= 1795; x += 80) {
+      const clear = [...BEANBAG_CENTERS, [REST_CENTER_X, REST_CENTER_Y] as [number, number]].every(([bx, by]) => Math.hypot(bx - x, by - y) >= 80)
+      const onCouch = x >= COUCH_BOX.minX && x <= COUCH_BOX.maxX && y >= COUCH_BOX.minY && y <= COUCH_BOX.maxY
+      if (clear && !onCouch && Math.hypot(x - 1485, y - 450) >= 60) floor.push([x, y])
+    }
   }
+  return [...BEANBAG_CENTERS, ...floor].map(([x, y]) => ({ x, y, facing: facingToCenter(x, y) }))
 }
 
-export const REST_SEATS: Seat[] = [...BEANBAG_CENTERS, ...FLOOR_SPOTS].map(([x, y]) => ({ x, y, facing: facingToCenter(x, y) }))
+export const REST_SEATS: Seat[] = restSeats(CANVAS_H)
 
 /** All lounge furniture: a beanbag per seat plus a couch. */
 export const REST_FURNITURE: FurniturePlacement[] = [

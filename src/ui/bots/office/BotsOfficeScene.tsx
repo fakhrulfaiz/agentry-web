@@ -21,7 +21,7 @@ import type { MapSnapshot } from './office-map'
 import { Seasonal, type Season } from './Seasonal'
 import { CameraKeys } from './CameraKeys'
 import { Decor } from './Decor'
-import { BOARD, BOARD_SPOT, SHOWN_STANDS, standPosition, TRAY, TRAY_SPOT } from './decor-layout'
+import { BOARD, BOARD_SPOT, standPosition, standSpot, TRAY, TRAY_SPOT } from './decor-layout'
 import { deskGroups, planDesks, withoutBot } from './desk-plan'
 import { DepartmentAreas } from './DepartmentAreas'
 import { CAMERA_FOV, fitCamera } from './camera-fit'
@@ -36,26 +36,30 @@ import { FurniturePieces, Workstations } from './furniture'
 import {
   EXECUTIVE_DECOR,
   REST_FURNITURE,
-  REST_SEATS,
-  CANVAS_H,
+  restSeats,
   CANVAS_W,
   SCALE,
   WORLD_H,
   WORLD_W,
   buildWorkstations,
+  frontZ,
+  middleZ,
   toWorld,
 } from './layout'
 import { CeoOfficeExtras, GlassWalls, InteriorWalls, Room } from './OfficeShell'
 import { Player, type FollowControls } from './Player'
 import { SceneEnvironment } from './SceneEnvironment'
-import { rackPosition, SHOWN_RACKS } from './racks'
+import { rackPosition } from './racks'
 import { ServerRoom, type OfficeRack } from './ServerRoom'
 import { createBotSim, goalKeyFor, MAX_STROLLERS, sendOnErrand, stepBotSim, type BotGoal, type BotSeat, type BotSimState } from './sim'
 
 const OPENING = fitCamera(1.7)
 
+/** The key light's shadow reaches this far from the room's middle: its half-diagonal, in steps of 5. */
+const shadowReach = (depthWorld: number) => Math.max(30, Math.ceil((Math.hypot(WORLD_W, depthWorld) / 2 + 2) / 5) * 5)
+
 /** Fits the camera to the room on mount and on resize, until the person moves it. */
-function CameraFit({ controlsRef, walkMode }: { controlsRef: RefObject<ComponentRef<typeof OrbitControls> | null>; walkMode: boolean }) {
+function CameraFit({ controlsRef, walkMode, depth }: { controlsRef: RefObject<ComponentRef<typeof OrbitControls> | null>; walkMode: boolean; depth: number }) {
   const camera = useThree((s) => s.camera)
   const size = useThree((s) => s.size)
   const fitted = useRef<THREE.Vector3 | null>(null)
@@ -70,12 +74,12 @@ function CameraFit({ controlsRef, walkMode }: { controlsRef: RefObject<Component
     if (!controls || walkMode) return
     const moved = fitted.current !== null && camera.position.distanceTo(fitted.current) > 0.01
     if (moved) return
-    const { position, target } = fitCamera(size.width / Math.max(size.height, 1))
+    const { position, target } = fitCamera(size.width / Math.max(size.height, 1), depth)
     camera.position.set(...position)
     controls.target.set(...target)
     controls.update()
     fitted.current = camera.position.clone()
-  }, [size.width, size.height, camera, controlsRef, walkMode])
+  }, [size.width, size.height, camera, controlsRef, walkMode, depth])
   return null
 }
 
@@ -100,6 +104,7 @@ function SimDriver({
   simRef: RefObject<Map<string, BotSimState> | null>
   seatsRef: RefObject<Map<string, SeatAssignment>>
 }) {
+  const othersRef = useRef<BotSimState[]>([])
   useFrame((_, delta) => {
     const sims = simRef.current
     const seats = seatsRef.current
@@ -112,15 +117,17 @@ function SimDriver({
       you: youRef.current ? { x: (youRef.current.x + WORLD_W / 2) / SCALE, y: (youRef.current.z + WORLD_H / 2) / SCALE } : null,
     }
     let strollers = 0
-    for (const sim of sims.values()) if (sim.stroll) strollers++
+    // Everyone who is in the room, listed once a frame and shared by every bot's step.
+    const others = othersRef.current
+    others.length = 0
+    for (const sim of sims.values()) {
+      if (sim.stroll) strollers++
+      if (sim.wait <= 0) others.push(sim)
+    }
     for (const bot of botsRef.current) {
       const sim = sims.get(bot.id)
       const assignment = seats.get(bot.id)
       if (!sim || !assignment) continue
-      const others: { x: number; y: number }[] = []
-      for (const other of sims.values()) {
-        if (other.id !== sim.id && other.wait <= 0) others.push({ x: other.x, y: other.y })
-      }
       const canStroll = strolling && bot.status === 'available' && !bot.isCeo && strollers < MAX_STROLLERS
       const wasStrolling = sim.stroll !== null
       stepBotSim(sim, assignment.seat, assignment.goal, delta, others, canStroll)
@@ -130,7 +137,9 @@ function SimDriver({
   return null
 }
 
-export default function BotsOfficeScene({ bots, departments, walkMode, racks, visit, sites, errand, stations, mapRef, spot, season, cards, wall, reviewCount, onOpenCard, onOpenKanban, onOpenReview }: {
+export default function BotsOfficeScene({ depth, bots, departments, walkMode, racks, visit, sites, errand, stations, mapRef, spot, season, cards, wall, reviewCount, onOpenCard, onOpenKanban, onOpenReview }: {
+  /** How deep the room is (canvas units): it grows with the desks, servers and sites it holds. */
+  depth: number
   bots: OfficeBot[]
   departments: readonly { id: string; name: string; position: number }[]
   walkMode: boolean
@@ -164,16 +173,17 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
   const areas = useMemo(() => planDesks(withoutBot(groups, ceoId)).areas, [groups, ceoId])
   const [hoveredDeskBot, setHoveredDeskBot] = useState<string | null>(null)
   const colliders = useMemo(
-    () => buildOfficeColliders(workstations, ceoId != null, racks.length, sites.length),
-    [workstations, ceoId, racks.length, sites.length],
+    () => buildOfficeColliders(workstations, ceoId != null, racks.length, sites.length, depth),
+    [workstations, ceoId, racks.length, sites.length, depth],
   )
   const places = [
-    ...racks.slice(0, SHOWN_RACKS).map((rack, i) => ({ ...rack, ...rackPosition(i) })),
-    ...sites.slice(0, SHOWN_STANDS).map((site, i) => ({ ...site, ...standPosition(i) })),
+    ...racks.map((rack, i) => ({ ...rack, ...rackPosition(i) })),
+    ...sites.map((site, i) => ({ ...site, ...standPosition(i, depth) })),
     ...stations,
     { id: 'kanban-wall', name: 'Kanban', x: BOARD.x, y: 110, onSelect: onOpenKanban },
     { id: 'review-tray', name: 'Review tray', x: TRAY.x, y: TRAY.y, onSelect: onOpenReview },
   ]
+  const seats = useMemo(() => restSeats(depth), [depth])
   const byId = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots])
 
   // Desired seat per bot: desk seat while working (CEO always), else the next
@@ -191,13 +201,13 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
           goal,
         })
       } else {
-        const seat = REST_SEATS[restNext++ % REST_SEATS.length] ?? REST_SEATS[0]!
+        const seat = seats[restNext++ % seats.length] ?? seats[0]!
         // A working bot with no desk (the office is full) works from the lounge.
         map.set(bot.id, { seat: { x: seat.x, y: seat.y, facing: seat.facing }, goal: 'rest' })
       }
     }
     return map
-  }, [bots, workstations])
+  }, [bots, workstations, seats])
 
   const botsRef = useRef(bots)
   botsRef.current = bots
@@ -220,7 +230,7 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
       const enterAfter = reducedMotion || bot.isCeo ? undefined : entering * 0.7
       const known = simRef.current?.get(bot.id)
       if (!known && enterAfter !== undefined) entering++
-      next.set(bot.id, known ?? createBotSim(bot.id, assignment.seat, assignment.goal, enterAfter, runningRef.current.has(bot.id)))
+      next.set(bot.id, known ?? createBotSim(bot.id, assignment.seat, assignment.goal, enterAfter, runningRef.current.has(bot.id), depth))
     }
     simRef.current = next
     simKeyRef.current = idsKey
@@ -248,22 +258,23 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
     }
   }, [cards, reducedMotion])
 
+  const depthRef = useRef(depth)
+  depthRef.current = depth
   const sitesRef = useRef(sites)
   sitesRef.current = sites
   useEffect(() => {
     const sim = errand && simRef.current?.get(errand.botId)
     const index = errand ? sitesRef.current.findIndex((site) => site.id === errand.siteId) : -1
-    if (!sim || index < 0 || index >= SHOWN_STANDS) return
-    const { x, y } = standPosition(index)
+    if (!sim || index < 0) return
     // In front of the stand, facing it.
-    sendOnErrand(sim, { x, y: y + 70, facing: Math.PI })
+    sendOnErrand(sim, standSpot(index, depthRef.current))
   }, [errand])
 
   const clampTarget = (controls: { target: THREE.Vector3 }) => {
     const t = controls.target
     const x = THREE.MathUtils.clamp(t.x, -WORLD_W / 2, WORLD_W / 2)
     const y = THREE.MathUtils.clamp(t.y, 0, 6)
-    const z = THREE.MathUtils.clamp(t.z, -WORLD_H / 2, WORLD_H / 2)
+    const z = THREE.MathUtils.clamp(t.z, -WORLD_H / 2, frontZ(depthRef.current))
     if (x !== t.x || y !== t.y || z !== t.z) t.set(x, y, z)
   }
 
@@ -297,40 +308,40 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
       style={{ width: '100%', height: '100%' }}
     >
       {/* Keyed by the light level: the reflections are baked once, so a new level rebuilds them. */}
-      <SceneEnvironment key={`${light.level}-${isDark}`} palette={light.palette} sun={light.sun} fog={light.fog} shadowHalfExtent={30} />
-      <Room palette={light.palette} />
+      <SceneEnvironment key={`${light.level}-${isDark}`} palette={light.palette} sun={light.sun} fog={light.fog} shadowHalfExtent={shadowReach(depth * SCALE)} centerZ={middleZ(depth)} />
+      <Room palette={light.palette} depth={depth} />
       <DepartmentAreas areas={areas} palette={light.palette} />
       <ServerRoom racks={racks} />
       <KanbanWall columns={wall} onOpenCard={onOpenCard} onOpenPanel={onOpenKanban} />
       <ReviewTray count={reviewCount} onSelect={onOpenReview} />
-      <Showroom sites={sites} />
+      <Showroom sites={sites} depth={depth} />
       <Stations stations={stations} />
       <Suspense fallback={null}>
-        <Decor team={bots} />
+        <Decor team={bots} depth={depth} />
       </Suspense>
-      <InteriorWalls palette={light.palette} />
+      <InteriorWalls palette={light.palette} depth={depth} />
       {ceoId && (
         <>
           <GlassWalls palette={light.palette} />
           <CeoOfficeExtras palette={light.palette} />
         </>
       )}
-      <CameraFit controlsRef={controlsRef} walkMode={walkMode} />
-      <CameraKeys controlsRef={controlsRef} walkMode={walkMode} visit={visit} focus={spot} botsRef={simRef} />
+      <CameraFit controlsRef={controlsRef} walkMode={walkMode} depth={depth} />
+      <CameraKeys depth={depth} controlsRef={controlsRef} walkMode={walkMode} visit={visit} focus={spot} botsRef={simRef} />
       <Seasonal season={season} />
       {walkMode && (
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, 0.02, 0]}
+          position={[0, 0.02, middleZ(depth)]}
           onClick={(e) => {
             // Only when the floor itself is what was clicked.
             if (e.intersections[0]?.object !== e.object) return
             const x = (e.point.x + WORLD_W / 2) / SCALE
             const y = (e.point.z + WORLD_H / 2) / SCALE
-            setGoto((last) => ({ x: Math.min(CANVAS_W - 40, Math.max(40, x)), y: Math.min(CANVAS_H - 60, Math.max(60, y)), seq: (last?.seq ?? 0) + 1 }))
+            setGoto((last) => ({ x: Math.min(CANVAS_W - 40, Math.max(40, x)), y: Math.min(depth - 60, Math.max(60, y)), seq: (last?.seq ?? 0) + 1 }))
           }}
         >
-          <planeGeometry args={[WORLD_W, WORLD_H]} />
+          <planeGeometry args={[WORLD_W, depth * SCALE]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
@@ -363,6 +374,7 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
           <Player
             controlsRef={controlsRef as unknown as RefObject<FollowControls | null>}
             colliders={colliders}
+            depth={depth}
             botsRef={simRef}
             people={bots}
             places={places}

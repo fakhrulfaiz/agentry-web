@@ -9,7 +9,9 @@ import { memo } from 'react'
 import {
   CEO_OFFICE,
   GLASS_WALLS,
-  INTERIOR_WALLS,
+  interiorWalls,
+  frontZ,
+  middleZ,
   OFFICE_DOOR_W,
   OFFICE_DOOR_X,
   SCALE,
@@ -27,17 +29,20 @@ const PARTITION_H = 0.9
 const GLASS_H = 1.6
 
 /** Floor and the perimeter. */
-export const Room = memo(function Room({ palette }: { palette: WorldPalette }) {
+export const Room = memo(function Room({ palette, depth }: { palette: WorldPalette; depth: number }) {
   const halfW = WORLD_W / 2
   const halfH = WORLD_H / 2
+  const front = frontZ(depth)
+  const mid = middleZ(depth)
+  const length = depth * SCALE
   const doorMin = OFFICE_DOOR_X - OFFICE_DOOR_W / 2
   const doorMax = OFFICE_DOOR_X + OFFICE_DOOR_W / 2
   const westW = doorMin + halfW
   const eastW = halfW - doorMax
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[WORLD_W, WORLD_H]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, mid]} receiveShadow>
+        <planeGeometry args={[WORLD_W, length]} />
         <meshStandardMaterial color={palette.floor} roughness={0.8} metalness={0} envMapIntensity={0.5} />
       </mesh>
       {/* North, then west and east, each with its skirting band on the inside. */}
@@ -51,22 +56,22 @@ export const Room = memo(function Room({ palette }: { palette: WorldPalette }) {
       </mesh>
       {[-1, 1].map((side) => (
         <group key={side}>
-          <mesh position={[side * halfW, WALL_H / 2, 0]} castShadow receiveShadow>
-            <boxGeometry args={[WALL_T, WALL_H, WORLD_H]} />
+          <mesh position={[side * halfW, WALL_H / 2, mid]} castShadow receiveShadow>
+            <boxGeometry args={[WALL_T, WALL_H, length]} />
             <meshStandardMaterial color={palette.wallEW} emissive={palette.wallEW} emissiveIntensity={palette.wallLift} />
           </mesh>
-          <mesh position={[side * (halfW - WALL_T / 2 - 0.01), SKIRT_H / 2, 0]}>
-            <boxGeometry args={[0.04, SKIRT_H, WORLD_H]} />
+          <mesh position={[side * (halfW - WALL_T / 2 - 0.01), SKIRT_H / 2, mid]}>
+            <boxGeometry args={[0.04, SKIRT_H, length]} />
             <meshStandardMaterial color={palette.skirt} />
           </mesh>
         </group>
       ))}
       {/* South: a low wall with the entrance gap. */}
-      <mesh position={[-halfW + westW / 2, SOUTH_H / 2, halfH]} receiveShadow>
+      <mesh position={[-halfW + westW / 2, SOUTH_H / 2, front]} receiveShadow>
         <boxGeometry args={[westW, SOUTH_H, WALL_T]} />
         <meshStandardMaterial color={palette.wallNS} emissive={palette.wallNS} emissiveIntensity={palette.wallLift} />
       </mesh>
-      <mesh position={[doorMax + eastW / 2, SOUTH_H / 2, halfH]} receiveShadow>
+      <mesh position={[doorMax + eastW / 2, SOUTH_H / 2, front]} receiveShadow>
         <boxGeometry args={[eastW, SOUTH_H, WALL_T]} />
         <meshStandardMaterial color={palette.wallNS} emissive={palette.wallNS} emissiveIntensity={palette.wallLift} />
       </mesh>
@@ -75,10 +80,10 @@ export const Room = memo(function Room({ palette }: { palette: WorldPalette }) {
 })
 
 /** The low partition between the work area and the lounge, with a planter's green top. */
-export const InteriorWalls = memo(function InteriorWalls({ palette }: { palette: WorldPalette }) {
+export const InteriorWalls = memo(function InteriorWalls({ palette, depth }: { palette: WorldPalette; depth: number }) {
   return (
     <group>
-      {INTERIOR_WALLS.map((wall) => {
+      {interiorWalls(depth).map((wall) => {
         const [cx, , cz] = toWorld(wall.x + wall.w / 2, wall.y + wall.h / 2)
         const w = wall.w * SCALE
         const d = wall.h * SCALE

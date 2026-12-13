@@ -14,20 +14,23 @@ export const SceneEnvironment = memo(function SceneEnvironment({
   sun = [14, 36, 16],
   fog,
   shadowHalfExtent = 24,
+  centerZ = 0,
 }: {
   palette: WorldPalette
   sun?: [number, number, number]
   /** The page colour. */
   fog: string
   shadowHalfExtent?: number
+  /** World z of the room's middle: the light looks at it. */
+  centerZ?: number
 }) {
   const lightRef = useRef<THREE.DirectionalLight>(null)
   useEffect(() => {
     const light = lightRef.current
     if (!light) return
-    light.target.position.set(0, 0, 0)
+    light.target.position.set(0, 0, centerZ)
     light.target.updateMatrixWorld()
-  }, [shadowHalfExtent])
+  }, [shadowHalfExtent, centerZ])
   return (
     <>
       <color attach="background" args={[fog]} />
@@ -50,7 +53,7 @@ export const SceneEnvironment = memo(function SceneEnvironment({
       <directionalLight
         key={`key-light-office-${shadowHalfExtent}`}
         ref={lightRef}
-        position={sun}
+        position={[sun[0], sun[1], sun[2] + centerZ]}
         intensity={palette.directional}
         color={palette.keyColor}
         castShadow

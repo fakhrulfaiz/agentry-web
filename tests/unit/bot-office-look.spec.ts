@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { CAMERA_FOV, fitCamera, WALL_HEIGHT } from '@/ui/bots/office/camera-fit'
 import { daylightAt } from '@/ui/bots/office/daylight'
-import { WORLD_H, WORLD_W } from '@/ui/bots/office/layout'
+import { frontZ, WORLD_H, WORLD_W } from '@/ui/bots/office/layout'
 
 describe('fitCamera', () => {
-  it.each([0.6, 1.3, 1.8, 2.4])('keeps the whole room in view at aspect %s', (aspect) => {
-    const { position, target } = fitCamera(aspect)
+  const cases = [1220, 2600].flatMap((depth) => [0.6, 1.3, 1.8, 2.4].map((aspect) => [aspect, depth] as const))
+  it.each(cases)('keeps the whole room in view at aspect %s and depth %s', (aspect, depth) => {
+    const { position, target } = fitCamera(aspect, depth)
     const camera = new THREE.PerspectiveCamera(CAMERA_FOV, aspect, 1, 1000)
     camera.position.set(...position)
     camera.lookAt(...target)
@@ -14,7 +15,7 @@ describe('fitCamera', () => {
     camera.updateProjectionMatrix()
     for (const x of [-WORLD_W / 2, WORLD_W / 2]) {
       for (const y of [0, WALL_HEIGHT]) {
-        for (const z of [-WORLD_H / 2, WORLD_H / 2]) {
+        for (const z of [-WORLD_H / 2, frontZ(depth)]) {
           const p = new THREE.Vector3(x, y, z).project(camera)
           expect(Math.abs(p.x)).toBeLessThanOrEqual(0.961)
           expect(Math.abs(p.y)).toBeLessThanOrEqual(0.961)

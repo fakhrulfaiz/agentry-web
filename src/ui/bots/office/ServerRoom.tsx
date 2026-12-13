@@ -4,7 +4,7 @@
 import { Html } from '@react-three/drei'
 import { useState } from 'react'
 import { toWorld } from './layout'
-import { RACK_DEPTH, RACK_WIDTH, rackPosition, SHOWN_RACKS } from './racks'
+import { RACK_DEPTH, RACK_WIDTH, rackPosition } from './racks'
 
 export interface OfficeRack {
   id: string
@@ -60,7 +60,7 @@ function Rack({ rack, x, y }: { rack: OfficeRack; x: number; y: number }) {
 export function ServerRoom({ racks }: { racks: readonly OfficeRack[] }) {
   return (
     <>
-      {racks.slice(0, SHOWN_RACKS).map((rack, i) => {
+      {racks.map((rack, i) => {
         const { x, y } = rackPosition(i)
         return <Rack key={rack.id} rack={rack} x={x} y={y} />
       })}

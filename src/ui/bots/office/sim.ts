@@ -6,7 +6,7 @@
  * stroll to a spot in the office and come back. Pure/stepped from the scene's useFrame so it is unit-testable.
  */
 import type { RoomStatus } from '../room-status'
-import { OFFICE_DOOR_X, SCALE, WORLD_W } from './layout'
+import { CANVAS_H, OFFICE_DOOR_X, SCALE, WORLD_W } from './layout'
 import { officeRoute, type CanvasPoint } from './routing'
 
 export type RigAnim = 'idle' | 'walk' | 'run' | 'sit'
@@ -67,10 +67,9 @@ export const STROLL_SPOTS: readonly BotSeat[] = [
 /** At most this many bots are up and about at once. */
 export const MAX_STROLLERS = 2
 
-/** Just inside the south entrance. */
-export const ENTRANCE: CanvasPoint = { x: (OFFICE_DOOR_X + WORLD_W / 2) / SCALE, y: 1160 }
-
-const LOBBY_Y = 1060
+/** Just inside the south entrance of a room `depth` deep. */
+export const entranceAt = (depth: number): CanvasPoint => ({ x: (OFFICE_DOOR_X + WORLD_W / 2) / SCALE, y: depth - 60 })
+export const ENTRANCE: CanvasPoint = entranceAt(CANVAS_H)
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)
 
@@ -81,15 +80,16 @@ export function goalKeyFor(status: RoomStatus, isCeo: boolean): BotGoal {
 }
 
 /** A bot at its seat, or with `enterAfter` seconds, waiting to walk in. */
-export function createBotSim(id: string, seat: BotSeat, goal: BotGoal, enterAfter?: number, isCarrying = false): BotSimState {
+export function createBotSim(id: string, seat: BotSeat, goal: BotGoal, enterAfter?: number, isCarrying = false, depth = CANVAS_H): BotSimState {
   const base = { id, goal, seat, stroll: null, nextStroll: between(3, 15), isCarrying, errands: [] }
   if (enterAfter === undefined) {
     return { ...base, x: seat.x, y: seat.y, facing: seat.facing, anim: 'sit', path: [], wait: 0 }
   }
   // Walk up past the couch before cutting across the rest room.
-  const lobby = { x: ENTRANCE.x, y: LOBBY_Y }
-  const path = goal === 'desk' ? officeRoute(ENTRANCE, seat) : [lobby, ...officeRoute(lobby, seat)]
-  return { ...base, ...ENTRANCE, facing: Math.PI, anim: 'walk', path, wait: enterAfter }
+  const entrance = entranceAt(depth)
+  const lobby = { x: entrance.x, y: depth - 160 }
+  const path = goal === 'desk' ? officeRoute(entrance, seat) : [lobby, ...officeRoute(lobby, seat)]
+  return { ...base, ...entrance, facing: Math.PI, anim: 'walk', path, wait: enterAfter }
 }
 
 const TURN_RATE = 10
@@ -126,7 +126,7 @@ export function sendOnErrand(state: BotSimState, spot: BotSeat, linger = 6, then
 
 /**
  * Point the bot at `seat` (re-routing when the seat changes) and advance it
- * one step. `others` are the other bots' canvas positions for soft
+ * one step. `others` are the bots' canvas positions (this one's own is skipped) for soft
  * separation so walkers sidestep instead of overlapping. With `canStroll` a
  * resting bot may get up for a while.
  */
@@ -171,7 +171,7 @@ export function stepBotSim(
     } else if (canStroll && state.goal === 'rest') {
       state.nextStroll -= step
       if (state.nextStroll <= 0) {
-        const free = STROLL_SPOTS.filter((s) => others.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > SEPARATION_DIST * 2))
+        const free = STROLL_SPOTS.filter((s) => others.every((o) => o === state || Math.hypot(o.x - s.x, o.y - s.y) > SEPARATION_DIST * 2))
         const target = free[Math.floor(Math.random() * free.length)]
         if (target) {
           state.stroll = { spot: target, linger: between(3, 8) }
@@ -206,6 +206,7 @@ export function stepBotSim(
   const last = state.path.length === 1 ? state.path[0] : undefined
   const arriving = last !== undefined && Math.hypot(last.x - state.x, last.y - state.y) < SEPARATION_DIST
   for (const other of moving && !arriving ? others : []) {
+    if (other === state) continue
     const dx = state.x - other.x
     const dy = state.y - other.y
     const d2 = dx * dx + dy * dy

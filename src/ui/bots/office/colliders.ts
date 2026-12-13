@@ -9,7 +9,9 @@ import {
   EXECUTIVE_DECOR,
   GLASS_WALLS,
   DESK_W,
-  INTERIOR_WALLS,
+  interiorWalls,
+  CANVAS_H,
+  frontZ,
   OFFICE_DOOR_W,
   OFFICE_DOOR_X,
   REST_FURNITURE,
@@ -18,9 +20,9 @@ import {
   toWorld,
   type Workstation,
 } from './layout'
-import { SHOWN_STANDS, standPosition, TRAY } from './decor-layout'
+import { standPosition, TRAY } from './decor-layout'
 import { STATIONS } from './station-spots'
-import { RACK_DEPTH, RACK_WIDTH, rackPosition, SHOWN_RACKS } from './racks'
+import { RACK_DEPTH, RACK_WIDTH, rackPosition } from './racks'
 
 const CEO_DESK = { x: 200, y: 170 }
 
@@ -112,18 +114,24 @@ const OFFICE_HALF_W = WORLD_W / 2
 const OFFICE_HALF_H = WORLD_H / 2
 const WALL_PAD = 0.15
 
-const OFFICE_WALLS: StaticCollider[] = [
-  // North / east / west perimeter.
-  box(-OFFICE_HALF_W, OFFICE_HALF_W, -OFFICE_HALF_H - WALL_PAD, -OFFICE_HALF_H + WALL_PAD),
-  box(OFFICE_HALF_W - WALL_PAD, OFFICE_HALF_W + WALL_PAD, -OFFICE_HALF_H, OFFICE_HALF_H),
-  box(-OFFICE_HALF_W - WALL_PAD, -OFFICE_HALF_W + WALL_PAD, -OFFICE_HALF_H, OFFICE_HALF_H),
-  // South perimeter, split around the entrance doorway.
-  box(-OFFICE_HALF_W, OFFICE_DOOR_X - OFFICE_DOOR_W / 2, OFFICE_HALF_H - WALL_PAD, OFFICE_HALF_H + WALL_PAD),
-  box(OFFICE_DOOR_X + OFFICE_DOOR_W / 2, OFFICE_HALF_W, OFFICE_HALF_H - WALL_PAD, OFFICE_HALF_H + WALL_PAD),
-  // Interior partition + CEO glass walls (door gaps are between segments).
-  ...INTERIOR_WALLS.map((w) => canvasBox(w.x, w.y, w.w, w.h)),
-  ...GLASS_WALLS.map((w) => canvasBox(w.x, w.y, w.w, w.h)),
-]
+/** The perimeter, partition and glass of a room `depth` deep. */
+function officeWalls(depth: number): StaticCollider[] {
+  const front = frontZ(depth)
+  const mid = (front - OFFICE_HALF_H) / 2
+  const half = (front + OFFICE_HALF_H) / 2
+  return [
+    // North / east / west perimeter.
+    box(-OFFICE_HALF_W, OFFICE_HALF_W, -OFFICE_HALF_H - WALL_PAD, -OFFICE_HALF_H + WALL_PAD),
+    box(OFFICE_HALF_W - WALL_PAD, OFFICE_HALF_W + WALL_PAD, mid - half, mid + half),
+    box(-OFFICE_HALF_W - WALL_PAD, -OFFICE_HALF_W + WALL_PAD, mid - half, mid + half),
+    // South perimeter, split around the entrance doorway.
+    box(-OFFICE_HALF_W, OFFICE_DOOR_X - OFFICE_DOOR_W / 2, front - WALL_PAD, front + WALL_PAD),
+    box(OFFICE_DOOR_X + OFFICE_DOOR_W / 2, OFFICE_HALF_W, front - WALL_PAD, front + WALL_PAD),
+    // Interior partition + CEO glass walls (door gaps are between segments).
+    ...interiorWalls(depth).map((w) => canvasBox(w.x, w.y, w.w, w.h)),
+    ...GLASS_WALLS.map((w) => canvasBox(w.x, w.y, w.w, w.h)),
+  ]
+}
 
 // Blocking furniture. Seats (chairs, beanbags) are deliberately absent.
 const OFFICE_FURNITURE: StaticCollider[] = [
@@ -151,17 +159,17 @@ const CEO_FURNITURE: StaticCollider[] = [
  * the seat side so a person's own chair (just north of the desk) stays
  * reachable. The CEO's executive desk is skipped for the same reason.
  */
-export function buildOfficeColliders(workstations: Workstation[], hasCeo: boolean, racks = 0, stands = 0): StaticCollider[] {
-  const list = [...OFFICE_WALLS, ...OFFICE_FURNITURE]
+export function buildOfficeColliders(workstations: Workstation[], hasCeo: boolean, racks = 0, stands = 0, depth = CANVAS_H): StaticCollider[] {
+  const list = [...officeWalls(depth), ...OFFICE_FURNITURE]
   if (hasCeo) list.push(...CEO_FURNITURE)
-  for (let i = 0; i < Math.min(stands, SHOWN_STANDS); i++) {
-    const { x, y } = standPosition(i)
+  for (let i = 0; i < stands; i++) {
+    const { x, y } = standPosition(i, depth)
     list.push(canvasCircle(x, y, 0.45))
   }
   // The bookshelf station is part of the wall.
   for (const station of STATIONS) if (station.kind !== 'skills') list.push(canvasCircle(station.x, station.y, 0.4))
   list.push(canvasCircle(TRAY.x, TRAY.y, 0.6))
-  for (let i = 0; i < Math.min(racks, SHOWN_RACKS); i++) {
+  for (let i = 0; i < racks; i++) {
     const { x, y } = rackPosition(i)
     const [wx, , wz] = toWorld(x, y)
     list.push(box(wx - RACK_WIDTH / 2, wx + RACK_WIDTH / 2, wz - RACK_DEPTH / 2, wz + RACK_DEPTH / 2))

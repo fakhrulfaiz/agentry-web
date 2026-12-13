@@ -37,9 +37,7 @@ import { OfficeToolbar } from './office/OfficeToolbar'
 import { useNewBot } from './use-new-bot'
 import { currentSeason } from './office/Seasonal'
 import { useOfficeSound } from './office/use-office-sound'
-import { CANVAS_H, CANVAS_W, DESK_CAPACITY } from './office/layout'
-import { SHOWN_RACKS } from './office/racks'
-import { SHOWN_STANDS } from './office/decor-layout'
+import { CANVAS_W, teamRoomDepth } from './office/layout'
 import { statusWords } from './BotStatusMark'
 import { officeActivity } from './office/office-activity'
 import { botPanel } from './panel-store'
@@ -226,12 +224,7 @@ export function BotsOfficePage() {
     isNew: Date.now() / 1000 - site.updated_at < NEW_SECONDS,
     onSelect: () => setPanel({ kind: 'site', id: site.id }),
   }))
-  const employees = rows.filter((row) => !row.bot.crowned).length
-  const overflow = [
-    employees > DESK_CAPACITY ? `${employees - DESK_CAPACITY} bots work from the lounge (${DESK_CAPACITY} desks)` : '',
-    racks.length > SHOWN_RACKS ? `${racks.length - SHOWN_RACKS} servers are not shown` : '',
-    stands.length > SHOWN_STANDS ? `${stands.length - SHOWN_STANDS} sites are not shown` : '',
-  ].filter(Boolean)
+  const depth = teamRoomDepth(bots, roster.departments, racks.length, stands.length)
   const waitingCount = roster.needs.length + problems.length
   const stations = STATIONS.map((station) => ({
     id: station.kind,
@@ -259,8 +252,8 @@ export function BotsOfficePage() {
           <div {...stylex.props(styles.loading)}><Spinner size="sm" label="Loading your bots…" /></div>
         ) : (
           <>
-            <BotsOfficeScene cards={cards} wall={wall} reviewCount={reviewCount} onOpenCard={cardLayer.open} onOpenKanban={() => setPanel({ kind: 'kanban' })} onOpenReview={() => setPanel({ kind: 'kanban', focus: 'review' })} bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
-            {walkMode && <OfficeMap snapshotRef={mapRef} onPick={(x, y) => setSpot((last) => ({ x: Math.min(CANVAS_W - 40, Math.max(40, x)), y: Math.min(CANVAS_H - 60, Math.max(60, y)), seq: (last?.seq ?? 0) + 1 }))} />}
+            <BotsOfficeScene depth={depth} cards={cards} wall={wall} reviewCount={reviewCount} onOpenCard={cardLayer.open} onOpenKanban={() => setPanel({ kind: 'kanban' })} onOpenReview={() => setPanel({ kind: 'kanban', focus: 'review' })} bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
+            {walkMode && <OfficeMap depth={depth} racks={racks.length} snapshotRef={mapRef} onPick={(x, y) => setSpot((last) => ({ x: Math.min(CANVAS_W - 40, Math.max(40, x)), y: Math.min(depth - 60, Math.max(60, y)), seq: (last?.seq ?? 0) + 1 }))} />}
             <OfficeToolbar
               isWalking={walkMode}
               onWalkChange={setWalkMode}
@@ -305,7 +298,6 @@ export function BotsOfficePage() {
                 bots={officeRows.map((row) => ({ id: row.bot.id, name: row.bot.name, state: statusWords(row.status), onPick: () => { setVisit((last) => ({ botId: row.bot.id, seq: (last?.seq ?? 0) + 1 })); close() } }))}
                 servers={racks.map((rack) => ({ id: rack.id, name: rack.name, state: '', onPick: rack.onSelect }))}
                 sites={stands.map((stand) => ({ id: stand.id, name: stand.name, state: stand.host, onPick: stand.onSelect }))}
-                note={overflow.length > 0 ? `${overflow.join(' · ')}.` : undefined}
                 onClose={close}
               />
             )}
