@@ -30,3 +30,11 @@ Anything only reachable by mouse in 3D: the board, its cards and the controls al
 - The wall's columns: To do (triage, to do, scheduled, ready), In progress, Blocked, Review, Done. Only bots' cards, as on Bot mode's board.
 - A card that was already running when the Office opens is simply in the bot's hands; only changes seen live cause a walk.
 - Card dialogs are shared with the Kanban page (one hook), with no bot imports.
+
+## The room grows (owner, 2026-12-13)
+Adding bots, departments, servers or sites expands the Office instead of hitting a limit.
+- The room gets deeper toward the front; its width and everything along the back wall stay where they are, so nothing already placed jumps.
+- Up to 21 bots, 10 servers and 4 sites it is today's size. Past that: a new desk row per 7 desks, a new rack row per 2 servers, and extra site stands in a line along the front. The lounge gets more seats with the depth.
+- The depth is the largest any of them needs. It shrinks back when they go. The camera moves back to fit, unless the person has moved it.
+- A department stays together on a row when it fits; a new row is added before a department is split, unless it has more than 7 bots.
+- No bot, server or site is left out of the room, so Find no longer has a "not shown" line.

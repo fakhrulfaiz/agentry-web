@@ -145,3 +145,14 @@ export function sendOnErrand(state: BotSimState, spot: BotSeat, linger?: number,
 - [ ] Mock Kanban routes, if needed, stay in the scratchpad script (route interception), not in the repo.
 - [ ] Screenshots: light, dark, walk mode, 4 departments, 25 bots, a bot that needs you, narrow window. Fix what looks wrong.
 - [ ] One review of the whole branch, fixes, `pnpm build`.
+
+### Task 7: The room grows (before Task 6)
+
+**Files:** `src/ui/bots/office/{desk-plan,layout,decor-layout,racks,routing,sim,colliders,camera-fit}.ts` and the components that read the room's depth; tests `tests/unit/bot-office-{desks,layout,routing,look}.spec.ts`.
+
+**Produces:** `roomDepth(need: { deskRows: number; racks: number; stands: number }): number` in canvas units, at least `CANVAS_H` (1220).
+
+- `toWorld` keeps its fixed origin, so every existing coordinate stays. Only the front edge depends on the depth: floor, side walls, south wall and door, entrance, partition, lounge seats, map, colliders, walk and camera bounds, `fitCamera(aspect, depth)`.
+- Up to three desk rows keep today's positions; each further row adds 240. `DESK_CAPACITY`, `SHOWN_RACKS` and `SHOWN_STANDS` go as limits.
+- [ ] Tests: 0, 21, 22 and 60 bots all get a desk with none overlapping and all inside the room; 11 and 30 racks and 12 stands are inside the room and clear of desks, lanes and each other; a resting seat for each of 60 bots; routes still use only the door gaps at the larger depth; `fitCamera` keeps every corner in view at depths 1220 and 2600; depth returns to 1220 when the extras go; a department of 7 or fewer is never split.
+- [ ] Implement; screenshots with 25 and 60 bots; typecheck, tests, `CHANGELOG.md`, commit.
