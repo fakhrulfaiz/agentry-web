@@ -4,6 +4,7 @@ import {
   CANVAS_W,
   CEO_OFFICE,
   DESK_CAPACITY,
+  DESK_W,
   DIVIDER_X,
   REST_FURNITURE,
   REST_SEATS,
@@ -50,7 +51,7 @@ describe('bot office layout', () => {
       ...Array.from({ length: SHOWN_STANDS }, (_, i) => standPosition(i)),
       ...buildWorkstations(open(Array.from({ length: 22 }, (_, i) => `b${i}`)), null).flatMap((w) => [
         { x: w.deskX, y: w.deskY },
-        { x: w.deskX + 100, y: w.deskY },
+        { x: w.deskX + DESK_W, y: w.deskY },
         { x: w.seatX, y: w.seatY },
       ]),
     ]

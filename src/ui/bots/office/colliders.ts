@@ -8,6 +8,7 @@
 import {
   EXECUTIVE_DECOR,
   GLASS_WALLS,
+  DESK_W,
   INTERIOR_WALLS,
   OFFICE_DOOR_W,
   OFFICE_DOOR_X,
@@ -128,7 +129,6 @@ const OFFICE_WALLS: StaticCollider[] = [
 const OFFICE_FURNITURE: StaticCollider[] = [
   ...REST_FURNITURE.flatMap((f): StaticCollider[] => {
     if (f.type === 'couch') return [canvasBox(f.x, f.y, 100, 40)]
-    if (f.type === 'pantry') return [canvasCircle(f.x + 60, f.y + 40, 1.35)]
     if (f.type === 'whitePot') return [canvasCircle(f.x + 15, f.y + 15, 0.4)]
     return []
   }),
@@ -168,7 +168,7 @@ export function buildOfficeColliders(workstations: Workstation[], hasCeo: boolea
   }
   for (const w of workstations) {
     if (w.isExecutive) continue
-    list.push(canvasBox(w.deskX, w.deskY - 14, 100, 15))
+    list.push(canvasBox(w.deskX, w.deskY - 18, DESK_W, 19))
   }
   return list
 }

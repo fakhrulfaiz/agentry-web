@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-13: Office look fixes: neutral tone mapping so the light room is bright and cool (and dark's floor and walls are clearly lighter than the page), softer rugs and dark-surface signs, plates and clock in dark; desks and monitors 1.25 times bigger with Agentry-blue chairs, free desk columns become gaps between department groups, rows far enough apart that a name tag never covers the plate of the row behind; the Filing cabinet and Schedule signs apart, station and department signs 20 percent bigger; the pantry is gone; walk mode follows from behind and a little above, looking towards the horizon.
 - 2026-12-13: The Office is a wider room that fills the page: Agentry's glass office, the lounge behind a low partition, desks at the front with a rug and a sign per department (bots without one share an open area, 21 desks), the page's own colours in light and dark, and no lawn, street or sky. Bots and the player are larger; a tag is a status dot and the name, with the bubble and state words on hover or when the bot needs you. The camera fits the room on open and on resize. The controls are a floating bar (Walk, Find, Sound, Shortcuts, and "N need you" when bots wait); the first-visit tour, the meeting table, the team board and the instruction text are gone, and the minimap shows in walk mode only.
 
 ## 0.6.0 - 2026-12-13

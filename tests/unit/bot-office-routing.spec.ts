@@ -19,7 +19,7 @@ const hits = (a: { x: number; y: number }, b: { x: number; y: number }, w: WallS
 
 describe('office routing', () => {
   const stations = buildWorkstations(open(Array.from({ length: 21 }, (_, i) => `b${i}`)), null)
-  const rows = [820, 690, 920, 590, 800, 1010]
+  const rows = [820, 660, 940, 560, 800, 1040]
   const seats = [
     ...rows.map((y) => stations.find((s) => s.deskY === y)).filter((s) => s !== undefined).map((s) => ({ x: s!.seatX, y: s!.seatY })),
     { x: REST_SEATS[7]!.x, y: REST_SEATS[7]!.y },

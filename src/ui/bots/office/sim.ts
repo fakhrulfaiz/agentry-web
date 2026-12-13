@@ -39,10 +39,10 @@ const spot = (x: number, y: number, lookX: number, lookY: number): BotSeat => ({
   facing: Math.atan2(lookX - x, lookY - y),
 })
 
-/** Places worth getting up for: the pantry, couch, the lounge, the corridor and the board. */
+/** Places worth getting up for: the couch, the lounge, the corridor and the board. */
 export const STROLL_SPOTS: readonly BotSeat[] = [
-  spot(1740, 1090, 1740, 1180),
   spot(1510, 1050, 1510, 1130),
+  spot(1750, 1100, 1880, 1020),
   spot(1645, 290, 1645, 200),
   spot(1790, 720, 1880, 720),
   spot(1645, 760, 1645, 600),

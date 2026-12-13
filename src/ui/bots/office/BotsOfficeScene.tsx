@@ -253,8 +253,8 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
       camera={{ position: OPENING.position, fov: CAMERA_FOV, near: 1, far: 1000 }}
       gl={{
         antialias: true,
-        toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.05,
+        toneMapping: THREE.NeutralToneMapping,
+        toneMappingExposure: 1,
       }}
       style={{ width: '100%', height: '100%' }}
     >
@@ -344,7 +344,7 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
         screenSpacePanning={false}
         zoomToCursor={!walkMode}
         minDistance={walkMode ? 2.2 : 4}
-        maxDistance={walkMode ? 14 : 80}
+        maxDistance={walkMode ? 16 : 80}
         maxPolarAngle={Math.PI / 2.15}
         target={OPENING.target}
         onChange={(e) => {

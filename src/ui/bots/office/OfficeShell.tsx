@@ -43,7 +43,7 @@ export const Room = memo(function Room({ palette }: { palette: WorldPalette }) {
       {/* North, then west and east, each with its skirting band on the inside. */}
       <mesh position={[0, WALL_H / 2, -halfH]} castShadow receiveShadow>
         <boxGeometry args={[WORLD_W + WALL_T, WALL_H, WALL_T]} />
-        <meshStandardMaterial color={palette.wallNS} />
+        <meshStandardMaterial color={palette.wallNS} emissive={palette.wallNS} emissiveIntensity={palette.wallLift} />
       </mesh>
       <mesh position={[0, SKIRT_H / 2, -halfH + WALL_T / 2 + 0.01]}>
         <boxGeometry args={[WORLD_W, SKIRT_H, 0.04]} />
@@ -53,7 +53,7 @@ export const Room = memo(function Room({ palette }: { palette: WorldPalette }) {
         <group key={side}>
           <mesh position={[side * halfW, WALL_H / 2, 0]} castShadow receiveShadow>
             <boxGeometry args={[WALL_T, WALL_H, WORLD_H]} />
-            <meshStandardMaterial color={palette.wallEW} />
+            <meshStandardMaterial color={palette.wallEW} emissive={palette.wallEW} emissiveIntensity={palette.wallLift} />
           </mesh>
           <mesh position={[side * (halfW - WALL_T / 2 - 0.01), SKIRT_H / 2, 0]}>
             <boxGeometry args={[0.04, SKIRT_H, WORLD_H]} />
@@ -64,11 +64,11 @@ export const Room = memo(function Room({ palette }: { palette: WorldPalette }) {
       {/* South: a low wall with the entrance gap. */}
       <mesh position={[-halfW + westW / 2, SOUTH_H / 2, halfH]} receiveShadow>
         <boxGeometry args={[westW, SOUTH_H, WALL_T]} />
-        <meshStandardMaterial color={palette.wallNS} />
+        <meshStandardMaterial color={palette.wallNS} emissive={palette.wallNS} emissiveIntensity={palette.wallLift} />
       </mesh>
       <mesh position={[doorMax + eastW / 2, SOUTH_H / 2, halfH]} receiveShadow>
         <boxGeometry args={[eastW, SOUTH_H, WALL_T]} />
-        <meshStandardMaterial color={palette.wallNS} />
+        <meshStandardMaterial color={palette.wallNS} emissive={palette.wallNS} emissiveIntensity={palette.wallLift} />
       </mesh>
     </group>
   )
@@ -86,7 +86,7 @@ export const InteriorWalls = memo(function InteriorWalls({ palette }: { palette:
           <group key={wall.id}>
             <mesh position={[cx, PARTITION_H / 2, cz]} castShadow receiveShadow>
               <boxGeometry args={[w, PARTITION_H, d]} />
-              <meshStandardMaterial color={palette.wallEW} />
+              <meshStandardMaterial color={palette.wallEW} emissive={palette.wallEW} emissiveIntensity={palette.wallLift} />
             </mesh>
             <mesh position={[cx, PARTITION_H + 0.03, cz]}>
               <boxGeometry args={[w + 0.12, 0.08, d]} />

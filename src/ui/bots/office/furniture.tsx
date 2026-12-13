@@ -30,9 +30,9 @@ interface FurnitureDef {
 const FURNITURE_DEFS: Record<FurnitureType, FurnitureDef> = {
   desk: {
     url: '/office/desk.glb',
-    scale: [1.5, 1.5, 1.5],
+    scale: [1.875, 1.875, 1.875],
     tint: '#8b5e32',
-    footprint: [100, 55],
+    footprint: [125, 69],
     castShadow: true,
   },
   // The CEO's executive desk (ceo_desk.glb). Keeps its own material (tint null).
@@ -93,32 +93,24 @@ const FURNITURE_DEFS: Record<FurnitureType, FurnitureDef> = {
   // Desk monitor (computerScreen.glb), lifted onto the desk surface.
   computer: {
     url: '/office/computerScreen.glb',
-    scale: [1.1, 1.1, 1.1],
+    scale: [1.375, 1.375, 1.375],
     tint: '#363c58',
-    footprint: [30, 20],
+    footprint: [38, 25],
     castShadow: true,
     yOffset: 0.61,
-  },
-  pantry: {
-    url: '/office/pantry.glb',
-    scale: [0.00013, 0.00013, 0.00013],
-    tint: null,
-    footprint: [120, 80],
-    castShadow: true,
-    yOffset: 0.007,
-    placementAnchor: [-122984.47, -41638.51],
   },
 }
 
 /**
  * Clone a loaded GLB scene and rebuild every material as a lit PBR material
  * (many source GLBs ship KHR_materials_unlit, which ignores scene lighting).
- * `tint` lerps the base colour 80% toward it; `null` keeps original colours.
+ * `tint` lerps the base colour `strength` (80%) toward it; `null` keeps original colours.
  */
 function tintedClone(
   scene: THREE.Object3D,
   tint: string | null,
   castShadow: boolean,
+  strength = 0.8,
 ): THREE.Object3D {
   const tintColor = tint ? new THREE.Color(tint) : null
   const template = scene.clone(true)
@@ -146,7 +138,7 @@ function tintedClone(
         metalness: 0.0,
         envMapIntensity: 0.85,
       })
-      if (tintColor) lit.color.lerp(tintColor, 0.8)
+      if (tintColor) lit.color.lerp(tintColor, strength)
       return lit
     })
     mesh.material = Array.isArray(mesh.material) ? nextMats : nextMats[0]
@@ -184,8 +176,8 @@ function GlbItem({
   const dark = useIsDark()
   const resolvedTint = tint === undefined ? (type === 'desk' ? (dark ? '#8fa0cc' : '#f4f6fb') : def.tint) : tint
   const object = useMemo(
-    () => tintedClone(scene, resolvedTint, def.castShadow),
-    [scene, resolvedTint, def.castShadow],
+    () => tintedClone(scene, resolvedTint, def.castShadow, type === 'chair' ? 1 : 0.8),
+    [scene, resolvedTint, def.castShadow, type],
   )
   const scale = useMemo(
     () =>
@@ -287,8 +279,8 @@ export const Workstations = memo(function Workstations({
     <>
       {workstations.map((w) => {
         const [ix, , iz] = toWorld(
-          w.isExecutive ? w.deskX : w.deskX + 50,
-          w.isExecutive ? w.deskY : w.deskY - 15,
+          w.isExecutive ? w.deskX : w.deskX + 62,
+          w.isExecutive ? w.deskY : w.deskY - 19,
         )
         const hovered = hoveredId === w.id
         return (
@@ -317,7 +309,7 @@ export const Workstations = memo(function Workstations({
             ) : (
               <group>
                 <GlbItem type="desk" x={w.deskX} y={w.deskY} facingDeg={w.deskFacingDeg} />
-                <GlbItem type="computer" x={w.deskX + 20} y={w.deskY - 40} facingDeg={180} yOffset={0.58} />
+                <GlbItem type="computer" x={w.deskX + 25} y={w.deskY - 50} facingDeg={180} yOffset={0.72} />
                 <GlbItem type="chair" x={w.chairX} y={w.chairY} facingDeg={w.chairFacingDeg} />
               </group>
             )}

@@ -11,8 +11,8 @@ export interface StationSpot {
 export const STATIONS: readonly StationSpot[] = [
   // The bookshelf in the south-west corner.
   { kind: 'skills', name: 'Skills', x: 45, y: 1080 },
-  { kind: 'files', name: 'Filing cabinet', x: 470, y: 110 },
-  { kind: 'schedule', name: 'Schedule', x: 470, y: 280 },
+  { kind: 'files', name: 'Filing cabinet', x: 470, y: 90 },
+  { kind: 'schedule', name: 'Schedule', x: 480, y: 340 },
   // Along the lounge's north wall.
   { kind: 'inbox', name: 'Mailbox', x: 1490, y: 110 },
   { kind: 'spend', name: 'Spend', x: 1595, y: 110 },

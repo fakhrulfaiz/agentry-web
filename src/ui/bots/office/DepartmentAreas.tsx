@@ -7,16 +7,18 @@ import { HUES, type HueName } from '@/ui/brand/palette'
 import { canvasTexture, drawAreaSign } from './decor-canvas'
 import { DESK_CELL } from './desk-plan'
 import type { DeskArea } from './desk-plan'
+import { useIsDark } from '@/ui/shared/use-is-dark'
 import { SCALE, toWorld, type WorldPalette } from './layout'
 
 const ORDER: HueName[] = ['blue', 'teal', 'violet', 'orange', 'green', 'pink', 'amber', 'red']
 
 function Sign({ name, hue, position }: { name: string; hue: string; position: [number, number, number] }) {
-  const texture = useMemo(() => canvasTexture(512, 160, (ctx) => drawAreaSign(ctx, name, hue)), [name, hue])
+  const dark = useIsDark()
+  const texture = useMemo(() => canvasTexture(512, 160, (ctx) => drawAreaSign(ctx, name, hue, dark)), [name, hue, dark])
   useEffect(() => () => texture.dispose(), [texture])
   return (
     <mesh position={position} rotation={[-1.2, 0, 0]}>
-      <planeGeometry args={[2.9, 0.9]} />
+      <planeGeometry args={[3.5, 1.08]} />
       <meshBasicMaterial map={texture} toneMapped={false} />
     </mesh>
   )
@@ -34,7 +36,7 @@ export const DepartmentAreas = memo(function DepartmentAreas({ areas, palette }:
       {areas.map((area, i) => {
         const hue = colorOf(area.groupId)
         const [cx, , cz] = toWorld(area.x + area.w / 2, area.y + area.h / 2)
-        const color = new THREE.Color(palette.floor).lerp(new THREE.Color(hue ?? palette.frame), hue ? (palette.glow > 1 ? 0.25 : 0.38) : 0.1).getStyle()
+        const color = new THREE.Color(palette.floor).lerp(new THREE.Color(hue ?? palette.frame), hue ? (palette.glow > 1 ? 0.12 : 0.34) : 0.1).getStyle()
         const first = !seen.has(area.groupId)
         seen.add(area.groupId)
         // Centred on the first desk's cell, so it sits clear of the aisles.

@@ -20,8 +20,11 @@ export const DESK_CAPACITY = 21
 export const DESK_COLUMNS = 7
 export const DESK_CELL = 165
 export const DESK_GRID_X = 225
-const ROW_Y: Record<number, readonly number[]> = { 1: [820], 2: [690, 920], 3: [590, 800, 1010] }
+// Rows are far enough apart that a tag over one row's bots stays clear of the plate of the row behind.
+const ROW_Y: Record<number, readonly number[]> = { 1: [820], 2: [660, 940], 3: [560, 800, 1040] }
 const AREA_INSET = 8
+/** A desk is 125 wide in a 165 cell, centred. */
+export const DESK_INSET = 20
 
 /** Departments in their own order, then the open area (id '') for bots with none or with a deleted one. */
 export function deskGroups(
@@ -99,8 +102,12 @@ export function planDesks(groups: readonly DeskGroup[]): {
   rows.forEach((row, r) => {
     const deskY = ROW_Y[rows.length]![r]!
     const total = row.reduce((sum, seg) => sum + seg.ids.length, 0)
-    // Rows start on a whole column, so every row shares the same aisles.
-    let col = Math.floor((DESK_COLUMNS - total) / 2)
+    // Rows start on a whole column, so every row shares the same aisles. Free columns become the gaps between
+    // groups so the row spans the work area; a lone group is centred.
+    const free = DESK_COLUMNS - total
+    const slots = row.length - 1
+    let col = slots === 0 ? Math.floor(free / 2) : 0
+    let index = 0
     for (const seg of row) {
       const cellLeft = DESK_GRID_X + col * DESK_CELL
       areas.push({
@@ -112,9 +119,11 @@ export function planDesks(groups: readonly DeskGroup[]): {
         h: 170,
       })
       for (const agentId of seg.ids) {
-        desks.push({ agentId, deskX: DESK_GRID_X + col * DESK_CELL + 32, deskY })
+        desks.push({ agentId, deskX: DESK_GRID_X + col * DESK_CELL + DESK_INSET, deskY })
         col++
       }
+      if (slots > 0 && index < slots) col += Math.floor(free / slots) + (index < free % slots ? 1 : 0)
+      index++
     }
   })
   return { desks, areas }

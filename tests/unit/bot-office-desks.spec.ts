@@ -1,5 +1,6 @@
+import { DESK_W } from '@/ui/bots/office/layout'
 import { describe, expect, it } from 'vitest'
-import { DESK_CAPACITY, deskGroups, planDesks, type DeskGroup } from '@/ui/bots/office/desk-plan'
+import { DESK_CAPACITY, DESK_CELL, DESK_COLUMNS, DESK_GRID_X, DESK_INSET, deskGroups, planDesks, type DeskGroup } from '@/ui/bots/office/desk-plan'
 
 const group = (id: string, n: number): DeskGroup => ({ id, name: id, botIds: Array.from({ length: n }, (_, i) => `${id}${i}`) })
 const overlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
@@ -39,6 +40,20 @@ describe('planDesks', () => {
     expect(overlap(areas[0]!, areas[1]!)).toBe(false)
   })
 
+  it('puts the free columns between groups so a row with several groups spans the work area', () => {
+    const { desks } = planDesks([group('a', 2), group('b', 2), group('c', 1)])
+    const cols = desks.map((d) => Math.round((d.deskX - DESK_INSET - DESK_GRID_X) / DESK_CELL)).sort((x, y) => x - y)
+    expect(cols[0]).toBe(0)
+    expect(cols.at(-1)).toBe(DESK_COLUMNS - 1)
+    expect(new Set(cols).size).toBe(5)
+  })
+
+  it('centres a row with one group', () => {
+    const { desks } = planDesks([group('a', 3)])
+    const cols = desks.map((d) => Math.round((d.deskX - DESK_INSET - DESK_GRID_X) / DESK_CELL))
+    expect(cols).toEqual([2, 3, 4])
+  })
+
   it('puts two groups of 5 on two rows', () => {
     const { desks } = planDesks([group('a', 5), group('b', 5)])
     expect(new Set(desks.map((d) => d.deskY)).size).toBe(2)
@@ -58,7 +73,7 @@ describe('planDesks', () => {
     expect(desks).toHaveLength(DESK_CAPACITY)
     for (const [i, a] of desks.entries()) {
       for (const b of desks.slice(i + 1)) {
-        expect(overlap({ x: a.deskX, y: a.deskY - 31, w: 100, h: 32 }, { x: b.deskX, y: b.deskY - 31, w: 100, h: 32 })).toBe(false)
+        expect(overlap({ x: a.deskX, y: a.deskY - 39, w: DESK_W, h: 40 }, { x: b.deskX, y: b.deskY - 39, w: DESK_W, h: 40 })).toBe(false)
       }
     }
   })

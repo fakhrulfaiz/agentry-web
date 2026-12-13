@@ -50,7 +50,8 @@ function Clock() {
     const timer = setInterval(() => setNow(new Date()), 20_000)
     return () => clearInterval(timer)
   }, [])
-  const texture = useMemo(() => canvasTexture(256, 256, (ctx) => drawClock(ctx, now)), [now])
+  const dark = useIsDark()
+  const texture = useMemo(() => canvasTexture(256, 256, (ctx) => drawClock(ctx, now, dark)), [now, dark])
   useEffect(() => () => texture.dispose(), [texture])
   return (
     <mesh position={[6.5, 2.5, NORTH]}>

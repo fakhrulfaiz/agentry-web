@@ -20,7 +20,6 @@ export type FurnitureType =
   | 'plant'
   | 'whitePot'
   | 'computer'
-  | 'pantry'
 
 export interface FurniturePlacement {
   id: string
@@ -90,7 +89,7 @@ export const INTERIOR_WALLS: WallSegment[] = [
   { id: 'partition-bottom', x: DIVIDER_X - PARTITION_THICKNESS / 2, y: DOOR_Y_MAX, w: PARTITION_THICKNESS, h: WALL_BOTTOM - DOOR_Y_MAX },
 ]
 
-const DESK_W = 100
+export const DESK_W = 125
 const CHAIR_FOOTPRINT = 24
 
 // The Agentry bot's glass office, top left. Its desk is placed by its centre.
@@ -117,8 +116,8 @@ export const GLASS_WALLS: WallSegment[] = [
 
 function buildEmployeeWorkstation(agentId: string, index: number, deskX: number, deskY: number): Workstation {
   const seatX = deskX + DESK_W / 2 - 10
-  // The desk extends from deskY-31 to deskY+1; the bot sits north of it, facing south.
-  const seatY = deskY - 36
+  // The desk extends from deskY-39 to deskY+1; the bot sits north of it, facing south.
+  const seatY = deskY - 44
   return {
     id: `desk-${index}`,
     agentId,
@@ -200,7 +199,7 @@ for (let y = 250; y <= 1010; y += 85) {
 
 export const REST_SEATS: Seat[] = [...BEANBAG_CENTERS, ...FLOOR_SPOTS].map(([x, y]) => ({ x, y, facing: facingToCenter(x, y) }))
 
-/** All lounge furniture: a beanbag per seat plus couch and pantry. */
+/** All lounge furniture: a beanbag per seat plus a couch. */
 export const REST_FURNITURE: FurniturePlacement[] = [
   ...BEANBAG_CENTERS.map(([x, y], i) => ({
     id: `beanbag-${i}`,
@@ -211,7 +210,6 @@ export const REST_FURNITURE: FurniturePlacement[] = [
     tint: BEANBAG_TINTS[i % BEANBAG_TINTS.length],
   })),
   { id: 'rest-couch', type: 'couch', x: 1460, y: 1100, facingDeg: 0 },
-  { id: 'rest-pantry', type: 'pantry', x: 1800, y: 1180, facingDeg: 30 },
 ]
 
 // ── Entrance in the south wall, in the lounge ──────────────────────────────
@@ -237,12 +235,14 @@ export interface WorldPalette {
   directional: number
   envIntensity: number
   keyColor: string
+  /** How much of a wall's own colour shows regardless of the light, so walls stay as bright as the palette says. */
+  wallLift: number
   /** Lamps and screens glow brighter at night. */
   glow: number
 }
 
 export const LIGHT_PALETTE: WorldPalette = {
-  floor: '#e6ebf5',
+  floor: '#edf1fa',
   wallNS: '#f6f8fd',
   wallEW: '#eceff8',
   skirt: '#19398d',
@@ -250,29 +250,31 @@ export const LIGHT_PALETTE: WorldPalette = {
   desk: '#f4f6fb',
   bg: '#f3f5fb',
   hemiSky: '#ffffff',
-  hemiGround: '#c9d1e6',
-  hemiIntensity: 0.6,
-  ambient: 0.3,
-  directional: 1.8,
-  envIntensity: 0.75,
-  keyColor: '#fff6e8',
+  hemiGround: '#dfe5f5',
+  hemiIntensity: 0.5,
+  ambient: 1.0,
+  directional: 1.5,
+  envIntensity: 0.45,
+  keyColor: '#f0f4ff',
+  wallLift: 0.6,
   glow: 1,
 }
 
 export const DARK_PALETTE: WorldPalette = {
-  floor: '#202840',
-  wallNS: '#2c3654',
-  wallEW: '#313c5e',
+  floor: '#2b3350',
+  wallNS: '#363f66',
+  wallEW: '#3a4368',
   skirt: '#19398d',
   frame: '#aab6d8',
   desk: '#8fa0cc',
   bg: '#12172a',
-  hemiSky: '#9fb4ff',
-  hemiGround: '#2a3150',
-  hemiIntensity: 0.6,
-  ambient: 0.5,
-  directional: 1.0,
-  envIntensity: 0.45,
-  keyColor: '#c9d6ff',
+  hemiSky: '#ffffff',
+  hemiGround: '#aaaaaa',
+  hemiIntensity: 1.0,
+  ambient: 1.8,
+  directional: 1.6,
+  envIntensity: 0.6,
+  keyColor: '#ffffff',
+  wallLift: 0.55,
   glow: 1.8,
 }

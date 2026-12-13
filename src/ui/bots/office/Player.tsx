@@ -31,11 +31,11 @@ const PLAYER_LOOK: MascotLook = { body: 'tile', face: 'friendly', color: 'amber'
 const TALK_REACH = 1.9
 
 export const PLAYER_SPAWN: [number, number] = [toWorld(830, 480)[0], toWorld(830, 480)[2]]
-/** The chase camera looks at the avatar's chest, not its feet. */
-export const PLAYER_LOOK_Y = 1.5
-/** Initial chase-camera offset behind the avatar when walk mode engages. */
-const CAMERA_BEHIND = 9
-const CAMERA_HEIGHT = 6.5
+/** The chase camera looks a little above the avatar's head, so the avatar sits low in the view and the room shows ahead. */
+export const PLAYER_LOOK_Y = 2.6
+/** Initial chase-camera offset behind the avatar when walk mode engages: far and low, looking towards the horizon. */
+const CAMERA_BEHIND = 12.5
+const CAMERA_HEIGHT = 4
 
 const WALK_SPEED = 2.1
 const RUN_SPEED = 4.6

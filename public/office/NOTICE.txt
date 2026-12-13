@@ -1,4 +1,3 @@
-Bots Office furniture models (desk, executive desk, chair, couch, seating, plants,
-pantry) are adapted from hermes-desktop (github.com/fathah), MIT-licensed;
+Bots Office furniture models (desk, executive desk, chair, couch, seating, plants) are adapted from hermes-desktop (github.com/fathah), MIT-licensed;
 see HERMES-LICENSE.txt in this folder. Layout, collision and routing
 code ported with attribution in src/ui/bots/office/.
