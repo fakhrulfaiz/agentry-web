@@ -29,7 +29,7 @@ import { EMPTY_MAP, type MapSnapshot } from './office/office-map'
 import { OfficeTour } from './office/OfficeTour'
 import { currentSeason } from './office/Seasonal'
 import { useOfficeSound } from './office/use-office-sound'
-import { DESK_CAPACITY } from './office/layout'
+import { CANVAS_H, CANVAS_W, DESK_CAPACITY } from './office/layout'
 import { SHOWN_RACKS } from './office/racks'
 import { SHOWN_STANDS } from './office/decor-layout'
 import { statusWords } from './BotStatusMark'
@@ -132,6 +132,7 @@ export function BotsOfficePage() {
     name: row.bot.name,
     status: row.status,
     isCeo: Boolean(row.bot.crowned),
+    departmentId: row.bot.department_id ?? null,
     look: botMascotOf(row.bot),
       onSelect: () => setPanel({ kind: 'chat', id: row.bot.id }),
       bubble: summoned[row.bot.id] && !now.isCalling ? summoned[row.bot.id]!.text.slice(0, 60) : now.bubble,
@@ -240,8 +241,8 @@ export function BotsOfficePage() {
           {!roster.loaded ? <Spinner size="sm" label="Loading your bots…" /> : (
             <>
               <div style={{ position: 'relative', width: '100%', height: 'min(74vh, 760px)', minHeight: 440, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--color-border-secondary, #dfe3ea)' }}>
-                <BotsOfficeScene bots={bots} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
-                <OfficeMap snapshotRef={mapRef} onPick={(x, y) => setSpot((last) => ({ x: Math.min(1760, Math.max(40, x)), y: Math.min(1700, Math.max(140, y)), seq: (last?.seq ?? 0) + 1 }))} />
+                <BotsOfficeScene bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
+                <OfficeMap snapshotRef={mapRef} onPick={(x, y) => setSpot((last) => ({ x: Math.min(CANVAS_W - 40, Math.max(40, x)), y: Math.min(CANVAS_H - 60, Math.max(60, y)), seq: (last?.seq ?? 0) + 1 }))} />
                 <OfficeTour />
                 {panel?.kind === 'find' && (
                   <OfficeFinder

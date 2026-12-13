@@ -29,7 +29,7 @@ const PLAYER_LOOK: MascotLook = { body: 'tile', face: 'friendly', color: 'amber'
 /** How close (world units) you must stand to talk to a bot; wide enough to reach across a desk. */
 const TALK_REACH = 1.9
 
-export const PLAYER_SPAWN: [number, number] = [0, WORLD_H / 2 - 4.5]
+export const PLAYER_SPAWN: [number, number] = [toWorld(830, 480)[0], toWorld(830, 480)[2]]
 /** The chase camera looks at the avatar's chest, not its feet. */
 export const PLAYER_LOOK_Y = 1.15
 /** Initial chase-camera offset behind the avatar when walk mode engages. */

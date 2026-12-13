@@ -1,54 +1,66 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CANVAS_H,
+  CANVAS_W,
   CEO_OFFICE,
+  DESK_CAPACITY,
+  DIVIDER_X,
   REST_FURNITURE,
   REST_SEATS,
   buildWorkstations,
   toWorld,
 } from '@/ui/bots/office/layout'
+import { SHOWN_STANDS, standPosition } from '@/ui/bots/office/decor-layout'
+import { rackPosition, SHOWN_RACKS } from '@/ui/bots/office/racks'
+import { STATIONS } from '@/ui/bots/office/station-spots'
 
-describe('bot office layout (Hermes canvas space)', () => {
-  it('places employees on the 5-column grid and the CEO at the executive desk', () => {
-    const stations = buildWorkstations(['bot_1', 'bot_2', 'ceo'], 'ceo')
+const open = (ids: string[]) => [{ id: '', name: 'Bots', botIds: ids }]
+const inside = (x: number, y: number) => x > 30 && x < CANVAS_W - 30 && y > 30 && y < CANVAS_H - 30
+
+describe('bot office layout', () => {
+  it('seats the CEO at the executive desk and the others at their departments desks', () => {
+    const stations = buildWorkstations(open(['bot_1', 'bot_2', 'ceo']), 'ceo')
     expect(stations).toHaveLength(3)
     const ceo = stations.find((s) => s.agentId === 'ceo')!
     expect(ceo.isExecutive).toBe(true)
-    expect(ceo.deskX).toBe(300)
-    expect(ceo.deskY).toBe(1390)
+    expect(ceo).toMatchObject({ deskX: 200, deskY: 170 })
     const employees = stations.filter((s) => !s.isExecutive)
-    expect(employees[0]).toMatchObject({ deskX: 145, deskY: 300 })
-    expect(employees[1]).toMatchObject({ deskX: 355, deskY: 300 })
-    // CEO is removed from the grid, so no gap: first employee takes desk-0.
     expect(employees[0]!.id).toBe('desk-0')
+    expect(employees[0]!.deskY).toBe(820)
   })
 
-  it('keeps overflow desks in rows beyond the visible grid', () => {
-    const stations = buildWorkstations(Array.from({ length: 20 }, (_, i) => `b${i}`), null)
-    expect(stations).toHaveLength(20)
-    expect(stations[19]).toMatchObject({ deskX: 985, deskY: 1020 })
-  })
-
-  it('maps canvas coordinates to centered world units at SCALE 0.018', () => {
-    expect(toWorld(900, 900)).toEqual([0, 0, 0])
+  it('maps canvas coordinates to centred world units', () => {
+    expect(toWorld(CANVAS_W / 2, CANVAS_H / 2)).toEqual([0, 0, 0])
     const [x, , z] = toWorld(CEO_OFFICE.minX, CEO_OFFICE.minY)
-    expect(x).toBeCloseTo(-15.48)
-    expect(z).toBeCloseTo(4.5)
+    expect(x).toBeCloseTo(-16.38)
+    expect(z).toBeCloseTo(-10.44)
   })
 
-  it('has rest-room beanbags and furniture east of the partition', () => {
-    expect(REST_SEATS.length).toBeGreaterThanOrEqual(6)
+  it('keeps the lounge east of the partition with at least 30 distinct rest seats', () => {
     expect(REST_FURNITURE.filter((f) => f.type === 'beanbag')).toHaveLength(6)
-    expect(REST_SEATS.every((s) => s.x > 1180)).toBe(true)
+    expect(REST_SEATS.length).toBeGreaterThanOrEqual(30)
+    expect(REST_SEATS.every((s) => s.x > DIVIDER_X)).toBe(true)
+    expect(new Set(REST_SEATS.map((seat) => `${seat.x},${seat.y}`)).size).toBe(REST_SEATS.length)
+  })
+
+  it('puts every station, rack, stand and desk inside the room', () => {
+    const places = [
+      ...STATIONS,
+      ...Array.from({ length: SHOWN_RACKS }, (_, i) => rackPosition(i)),
+      ...Array.from({ length: SHOWN_STANDS }, (_, i) => standPosition(i)),
+      ...buildWorkstations(open(Array.from({ length: 22 }, (_, i) => `b${i}`)), null).flatMap((w) => [
+        { x: w.deskX, y: w.deskY },
+        { x: w.deskX + 100, y: w.deskY },
+        { x: w.seatX, y: w.seatY },
+      ]),
+    ]
+    for (const p of places) expect(inside(p.x, p.y)).toBe(true)
   })
 })
 
 describe('a big team', () => {
-  it('gives only DESK_CAPACITY bots a desk, and every resting bot its own spot', async () => {
-    const { buildWorkstations, DESK_CAPACITY, REST_SEATS } = await import('@/ui/bots/office/layout')
+  it('gives only DESK_CAPACITY bots a desk', () => {
     const ids = Array.from({ length: 30 }, (_, i) => `bot-${i}`)
-    expect(buildWorkstations(ids, 'bot-0')).toHaveLength(DESK_CAPACITY + 1)
-    const spots = new Set(REST_SEATS.map((seat) => `${seat.x},${seat.y}`))
-    expect(spots.size).toBe(REST_SEATS.length)
-    expect(REST_SEATS.length).toBeGreaterThanOrEqual(30)
+    expect(buildWorkstations(open(ids), 'bot-0')).toHaveLength(DESK_CAPACITY + 1)
   })
 })

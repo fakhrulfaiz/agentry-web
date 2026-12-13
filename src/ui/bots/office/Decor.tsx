@@ -6,7 +6,7 @@
  */
 import { memo, useEffect, useMemo, useState } from 'react'
 import { canvasTexture, drawBoard, drawClock, drawPortrait, type TeamCounts } from './decor-canvas'
-import { DECOR_PLANTS, MEETING_TABLE } from './decor-layout'
+import { DECOR_PLANTS } from './decor-layout'
 import { FurniturePieces } from './furniture'
 import { WORLD_H, WORLD_W, toWorld } from './layout'
 import type { MascotLook } from './MascotRig'
@@ -85,32 +85,6 @@ function Bookshelf({ y }: { y: number }) {
   )
 }
 
-function MeetingTable() {
-  const [x, , z] = toWorld(MEETING_TABLE.x, MEETING_TABLE.y)
-  return (
-    <group position={[x, 0, z]}>
-      <Rug radius={3} color="#c3cfe8" height={0.02} />
-      <mesh position={[0, 0.7, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[MEETING_TABLE.radius, MEETING_TABLE.radius, 0.1, 40]} />
-        <meshStandardMaterial color="#9a6b3c" roughness={0.55} />
-      </mesh>
-      <mesh position={[0, 0.34, 0]} castShadow>
-        <cylinderGeometry args={[0.14, 0.45, 0.68, 20]} />
-        <meshStandardMaterial color="#3a4150" />
-      </mesh>
-      {Array.from({ length: 6 }, (_, i) => {
-        const angle = (i / 6) * Math.PI * 2
-        return (
-          <mesh key={i} position={[Math.sin(angle) * 1.85, 0.24, Math.cos(angle) * 1.85]} castShadow>
-            <cylinderGeometry args={[0.3, 0.24, 0.46, 20]} />
-            <meshStandardMaterial color={i % 2 === 0 ? '#19398d' : '#6a8dd8'} roughness={0.8} />
-          </mesh>
-        )
-      })}
-    </group>
-  )
-}
-
 function Rug({ radius, color, height }: { radius: number; color: string; height: number }) {
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, height, 0]} receiveShadow>
@@ -177,7 +151,7 @@ function FloorLamp({ x, y }: { x: number; y: number }) {
 }
 
 function EntranceMat() {
-  const [x, , z] = toWorld(1233, 1700)
+  const [x, , z] = toWorld(1645, 1190)
   const texture = useMemo(
     () =>
       canvasTexture(512, 192, (ctx) => {
@@ -200,12 +174,11 @@ function EntranceMat() {
   )
 }
 
-export const Decor = memo(function Decor({ team, counts, meetingTable }: {
+export const Decor = memo(function Decor({ team, counts }: {
   team: ReadonlyArray<{ id: string; name: string; look: MascotLook }>
   counts: TeamCounts
-  meetingTable: boolean
 }) {
-  const [restX, , restZ] = toWorld(1435, 820)
+  const [restX, , restZ] = toWorld(1645, 600)
   // Portrait spots: the two outer north pillars first, then the side walls.
   const walls: Array<{ position: [number, number, number]; rotation?: number }> = [
     { position: [-15, 2.1, NORTH] },
@@ -222,14 +195,12 @@ export const Decor = memo(function Decor({ team, counts, meetingTable }: {
       ))}
       <Board counts={counts} />
       <Clock />
-      {[300, 560, 820].map((y) => <Bookshelf key={y} y={y} />)}
-      {meetingTable && <MeetingTable />}
+      <Bookshelf y={1080} />
       <group position={[restX, 0, restZ]}>
         <Rug radius={5} color="#e9d7c3" height={0.015} />
       </group>
       <CoffeeCorner />
-      <FloorLamp x={1730} y={260} />
-      <FloorLamp x={1730} y={1180} />
+      <FloorLamp x={1840} y={470} />
       <FurniturePieces pieces={DECOR_PLANTS} />
       <EntranceMat />
     </>

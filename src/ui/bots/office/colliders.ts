@@ -17,9 +17,11 @@ import {
   toWorld,
   type Workstation,
 } from './layout'
-import { MEETING_TABLE, SHOWN_STANDS, standPosition } from './decor-layout'
+import { SHOWN_STANDS, standPosition, TRAY } from './decor-layout'
 import { STATIONS } from './station-spots'
 import { RACK_DEPTH, RACK_WIDTH, rackPosition, SHOWN_RACKS } from './racks'
+
+const CEO_DESK = { x: 200, y: 170 }
 
 export type StaticCollider =
   | { kind: 'box'; minX: number; maxX: number; minZ: number; maxZ: number }
@@ -140,8 +142,8 @@ const CEO_FURNITURE: StaticCollider[] = [
     if (f.type === 'whitePot') return [canvasCircle(f.x + 15, f.y + 15, 0.4)]
     return []
   }),
-  // Coffee table between the CEO desk and the couch.
-  canvasCircle(300, 1475, 0.85),
+  // The executive desk without its chair side (the seat stays reachable).
+  canvasBox(CEO_DESK.x - 60, CEO_DESK.y - 20, 120, 52),
 ]
 
 /**
@@ -149,7 +151,7 @@ const CEO_FURNITURE: StaticCollider[] = [
  * the seat side so a person's own chair (just north of the desk) stays
  * reachable. The CEO's executive desk is skipped for the same reason.
  */
-export function buildOfficeColliders(workstations: Workstation[], hasCeo: boolean, racks = 0, meetingTable = false, stands = 0): StaticCollider[] {
+export function buildOfficeColliders(workstations: Workstation[], hasCeo: boolean, racks = 0, stands = 0): StaticCollider[] {
   const list = [...OFFICE_WALLS, ...OFFICE_FURNITURE]
   if (hasCeo) list.push(...CEO_FURNITURE)
   for (let i = 0; i < Math.min(stands, SHOWN_STANDS); i++) {
@@ -158,7 +160,7 @@ export function buildOfficeColliders(workstations: Workstation[], hasCeo: boolea
   }
   // The bookshelf station is part of the wall.
   for (const station of STATIONS) if (station.kind !== 'skills') list.push(canvasCircle(station.x, station.y, 0.4))
-  if (meetingTable) list.push(canvasCircle(MEETING_TABLE.x, MEETING_TABLE.y, MEETING_TABLE.radius))
+  list.push(canvasCircle(TRAY.x, TRAY.y, 0.6))
   for (let i = 0; i < Math.min(racks, SHOWN_RACKS); i++) {
     const { x, y } = rackPosition(i)
     const [wx, , wz] = toWorld(x, y)

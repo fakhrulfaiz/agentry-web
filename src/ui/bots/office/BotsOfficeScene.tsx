@@ -20,7 +20,8 @@ import type { MapSnapshot } from './office-map'
 import { Seasonal, type Season } from './Seasonal'
 import { CameraKeys } from './CameraKeys'
 import { Decor } from './Decor'
-import { hasMeetingTable, SHOWN_STANDS, standPosition } from './decor-layout'
+import { SHOWN_STANDS, standPosition } from './decor-layout'
+import { deskGroups } from './desk-plan'
 import { Outdoors } from './Outdoors'
 import { currentHour, daylightAt } from './daylight'
 import { Showroom, type OfficeSite } from './Showroom'
@@ -31,6 +32,8 @@ import {
   EXECUTIVE_DECOR,
   REST_FURNITURE,
   REST_SEATS,
+  CANVAS_H,
+  CANVAS_W,
   SCALE,
   WORLD_H,
   WORLD_W,
@@ -100,8 +103,9 @@ function SimDriver({
   return null
 }
 
-export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, errand, stations, mapRef, spot, season }: {
+export default function BotsOfficeScene({ bots, departments, walkMode, racks, visit, sites, errand, stations, mapRef, spot, season }: {
   bots: OfficeBot[]
+  departments: readonly { id: string; name: string; position: number }[]
   walkMode: boolean
   racks: OfficeRack[]
   /** Go to this bot (walk there, or point the camera at it); a new `seq` goes again. */
@@ -119,19 +123,16 @@ export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, e
   const reducedMotion = usePrefersReducedMotion()
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null)
   const ceoId = useMemo(() => bots.find((b) => b.isCeo)?.id ?? null, [bots])
-  const workstations = useMemo(
-    () => buildWorkstations(bots.map((b) => b.id), ceoId),
-    [bots, ceoId],
-  )
-  const meetingTable = hasMeetingTable(bots.length - (ceoId ? 1 : 0))
+  const groups = useMemo(() => deskGroups(bots.map((b) => ({ id: b.id, departmentId: b.departmentId ?? null })), departments), [bots, departments])
+  const workstations = useMemo(() => buildWorkstations(groups, ceoId), [groups, ceoId])
   const counts = {
     working: bots.filter((b) => b.status === 'working' || b.status === 'queued').length,
     waiting: bots.filter((b) => b.status === 'needs you').length,
     resting: bots.filter((b) => b.status === 'available' || b.status === 'paused').length,
   }
   const colliders = useMemo(
-    () => buildOfficeColliders(workstations, ceoId != null, racks.length, meetingTable, sites.length),
-    [workstations, ceoId, racks.length, meetingTable, sites.length],
+    () => buildOfficeColliders(workstations, ceoId != null, racks.length, sites.length),
+    [workstations, ceoId, racks.length, sites.length],
   )
   const places = [
     ...racks.slice(0, SHOWN_RACKS).map((rack, i) => ({ ...rack, ...rackPosition(i) })),
@@ -243,7 +244,7 @@ export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, e
       <Stations stations={stations} />
       <Suspense fallback={null}>
         <Outdoors />
-        <Decor team={bots} counts={counts} meetingTable={meetingTable} />
+        <Decor team={bots} counts={counts} />
       </Suspense>
       <InteriorWalls palette={light.palette} />
       {ceoId && (
@@ -263,7 +264,7 @@ export default function BotsOfficeScene({ bots, walkMode, racks, visit, sites, e
             if (e.intersections[0]?.object !== e.object) return
             const x = (e.point.x + WORLD_W / 2) / SCALE
             const y = (e.point.z + WORLD_H / 2) / SCALE
-            setGoto((last) => ({ x: Math.min(1760, Math.max(40, x)), y: Math.min(1700, Math.max(140, y)), seq: (last?.seq ?? 0) + 1 }))
+            setGoto((last) => ({ x: Math.min(CANVAS_W - 40, Math.max(40, x)), y: Math.min(CANVAS_H - 60, Math.max(60, y)), seq: (last?.seq ?? 0) + 1 }))
           }}
         >
           <planeGeometry args={[WORLD_W, WORLD_H]} />

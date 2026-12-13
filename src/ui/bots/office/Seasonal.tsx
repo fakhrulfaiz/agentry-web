@@ -51,11 +51,11 @@ function Pumpkin({ x, y }: { x: number; y: number }) {
 }
 
 export function Seasonal({ season }: { season: Season }) {
-  if (season === 'winter') return <Tree x={1720} y={230} />
+  if (season === 'winter') return <Tree x={1850} y={790} />
   if (season === 'autumn') {
     return (
       <>
-        <Pumpkin x={1100} y={1690} /><Pumpkin x={1160} y={1710} /><Pumpkin x={1350} y={1690} /><Pumpkin x={60} y={200} />
+        <Pumpkin x={1445} y={1180} /><Pumpkin x={1500} y={1195} /><Pumpkin x={1395} y={1170} /><Pumpkin x={1390} y={60} />
       </>
     )
   }

@@ -9,13 +9,13 @@ export interface StationSpot {
 }
 
 export const STATIONS: readonly StationSpot[] = [
-  // The middle bookshelf on the west wall.
-  { kind: 'skills', name: 'Skills', x: 45, y: 560 },
-  { kind: 'files', name: 'Filing cabinet', x: 330, y: 960 },
-  { kind: 'schedule', name: 'Schedule', x: 900, y: 960 },
-  // The south side of the rest room, by the entrance.
-  { kind: 'inbox', name: 'Mailbox', x: 1360, y: 1600 },
-  { kind: 'spend', name: 'Spend', x: 1490, y: 1600 },
-  { kind: 'replays', name: 'Replay TV', x: 1620, y: 1600 },
-  { kind: 'apps', name: 'Apps', x: 1710, y: 1480 },
+  // The bookshelf in the south-west corner.
+  { kind: 'skills', name: 'Skills', x: 45, y: 1080 },
+  { kind: 'files', name: 'Filing cabinet', x: 470, y: 110 },
+  { kind: 'schedule', name: 'Schedule', x: 470, y: 280 },
+  // Along the lounge's north wall.
+  { kind: 'inbox', name: 'Mailbox', x: 1490, y: 110 },
+  { kind: 'spend', name: 'Spend', x: 1595, y: 110 },
+  { kind: 'replays', name: 'Replay TV', x: 1700, y: 110 },
+  { kind: 'apps', name: 'Apps', x: 1805, y: 110 },
 ]

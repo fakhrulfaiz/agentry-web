@@ -1,12 +1,13 @@
 /**
- * Office layout in "canvas" space (0..1800 on both axes), ported from Hermes
- * desktop (MIT, github.com/fathah/hermes-desktop,
- * src/renderer/src/screens/Office/office3d/layout.ts). Coordinates are kept
- * verbatim in canvas space and converted to world units with `toWorld`
- * (SCALE below). A vertical partition splits the floor into a west **work
- * area** (one desk per bot) and an east **rest room** (lounge seating where
- * idle bots sit). `facing` values are in radians.
+ * Office layout in "canvas" space (1880 x 1220), after Hermes desktop (MIT,
+ * github.com/fathah/hermes-desktop, src/renderer/src/screens/Office/office3d/layout.ts).
+ * Canvas coordinates convert to world units with `toWorld` (SCALE below).
+ * North: Agentry's glass office, the Kanban wall, published sites. Front: department
+ * desks. East of a low partition: the lounge. `facing` values are in radians.
  */
+import { DESK_CAPACITY, planDesks, withoutBot, type DeskGroup } from './desk-plan'
+
+export { DESK_CAPACITY }
 
 export type FurnitureType =
   | 'desk'
@@ -57,13 +58,12 @@ export interface Workstation {
   seatX: number
   seatY: number
   seatFacing: number
-  /** The CEO's desk: rendered larger, tinted, and flanked with plants. */
+  /** The Agentry bot's desk: rendered larger, tinted, and flanked with plants. */
   isExecutive?: boolean
 }
 
-// ── Canvas → world mapping (Hermes: SCALE 0.018, 1800×1800 canvas) ─────────
-export const CANVAS_W = 1800
-export const CANVAS_H = 1800
+export const CANVAS_W = 1880
+export const CANVAS_H = 1220
 export const SCALE = 0.018
 export const WORLD_W = CANVAS_W * SCALE
 export const WORLD_H = CANVAS_H * SCALE
@@ -74,133 +74,69 @@ export const toWorld = (cx: number, cy: number): [number, number, number] => [
   cy * SCALE - CANVAS_H * SCALE * 0.5,
 ]
 
-// ── Partition between work area (west) and rest room (east) ────────────────
-export const DIVIDER_X = 1180
-// Doorway gap in the partition (bots pass through here between rooms).
-export const DOOR_Y_MIN = 820
-export const DOOR_Y_MAX = 1000
+// Partition between the work area (west) and the lounge (east).
+export const DIVIDER_X = 1420
+export const DOOR_Y_MIN = 390
+export const DOOR_Y_MAX = 510
 export const DOOR_Y = (DOOR_Y_MIN + DOOR_Y_MAX) / 2
 
-const WALL_TOP = 120
-const WALL_BOTTOM = 1680
+const WALL_TOP = 30
+const WALL_BOTTOM = CANVAS_H
 const PARTITION_THICKNESS = 16
 
 export const INTERIOR_WALLS: WallSegment[] = [
-  {
-    id: 'partition-top',
-    x: DIVIDER_X - PARTITION_THICKNESS / 2,
-    y: WALL_TOP,
-    w: PARTITION_THICKNESS,
-    h: DOOR_Y_MIN - WALL_TOP,
-  },
-  {
-    id: 'partition-bottom',
-    x: DIVIDER_X - PARTITION_THICKNESS / 2,
-    y: DOOR_Y_MAX,
-    w: PARTITION_THICKNESS,
-    h: WALL_BOTTOM - DOOR_Y_MAX,
-  },
+  { id: 'partition-top', x: DIVIDER_X - PARTITION_THICKNESS / 2, y: WALL_TOP, w: PARTITION_THICKNESS, h: DOOR_Y_MIN - WALL_TOP },
+  { id: 'partition-bottom', x: DIVIDER_X - PARTITION_THICKNESS / 2, y: DOOR_Y_MAX, w: PARTITION_THICKNESS, h: WALL_BOTTOM - DOOR_Y_MAX },
 ]
 
-// ── Desks (work area, west of the partition) ───────────────────────────────
-const COLS = 5
-const ORIGIN_X = 145
-const ORIGIN_Y = 300
-const SPACING_X = 210
-const SPACING_Y = 240
 const DESK_W = 100
 const CHAIR_FOOTPRINT = 24
 
-// ── CEO executive desk ─────────────────────────────────────────────────────
-// The CEO gets a private glass-walled corner office in the south-west of the
-// work area (see CEO_OFFICE / GLASS_WALLS below), set apart from the employee
-// grid which fills the rows to the north, with surrounding decor
-// (EXECUTIVE_DECOR).
-//
-// NOTE: ceo_desk.glb is modelled with its origin at the footprint CENTRE
-// (unlike employee desk.glb, whose origin is a back corner), so CEO_DESK_X/Y is
-// the desk's centre point — not its top-left. The seat sits due north of that
-// centre, just clear of the desk's back edge.
-const CEO_DESK_X = 300
-const CEO_DESK_Y = 1390
+// The Agentry bot's glass office, top left. Its desk is placed by its centre.
+const CEO_DESK_X = 200
+const CEO_DESK_Y = 170
 const CEO_SEAT_BACK = 30
 
-// ── CEO glass corner office (south-west of the work area) ──────────────────
-// The west and south sides are the building's perimeter walls; the north and
-// east sides are clear glass partitions. The doorway gap sits in the east
-// glass wall, on the straight walk-in line from the spawn point.
 export const CEO_OFFICE = {
-  minX: 40,
-  maxX: 560,
-  minY: 1150,
-  maxY: 1790,
-  doorYMin: 1440,
-  doorYMax: 1620,
+  minX: 30,
+  maxX: 400,
+  minY: 30,
+  maxY: 400,
+  /** The door gap in the south glass. */
+  doorXMin: 280,
+  doorXMax: 370,
 }
-export const CEO_DOOR_Y = (CEO_OFFICE.doorYMin + CEO_OFFICE.doorYMax) / 2
+export const CEO_DOOR_X = (CEO_OFFICE.doorXMin + CEO_OFFICE.doorXMax) / 2
 
 export const GLASS_WALLS: WallSegment[] = [
-  {
-    id: 'ceo-glass-north',
-    x: CEO_OFFICE.minX,
-    y: CEO_OFFICE.minY - PARTITION_THICKNESS / 2,
-    w: CEO_OFFICE.maxX - CEO_OFFICE.minX,
-    h: PARTITION_THICKNESS,
-  },
-  {
-    id: 'ceo-glass-east-top',
-    x: CEO_OFFICE.maxX - PARTITION_THICKNESS / 2,
-    y: CEO_OFFICE.minY,
-    w: PARTITION_THICKNESS,
-    h: CEO_OFFICE.doorYMin - CEO_OFFICE.minY,
-  },
-  {
-    id: 'ceo-glass-east-bottom',
-    x: CEO_OFFICE.maxX - PARTITION_THICKNESS / 2,
-    y: CEO_OFFICE.doorYMax,
-    w: PARTITION_THICKNESS,
-    h: CEO_OFFICE.maxY - CEO_OFFICE.doorYMax,
-  },
+  { id: 'ceo-glass-south-west', x: CEO_OFFICE.minX, y: CEO_OFFICE.maxY - PARTITION_THICKNESS / 2, w: CEO_OFFICE.doorXMin - CEO_OFFICE.minX, h: PARTITION_THICKNESS },
+  { id: 'ceo-glass-south-east', x: CEO_OFFICE.doorXMax, y: CEO_OFFICE.maxY - PARTITION_THICKNESS / 2, w: CEO_OFFICE.maxX - CEO_OFFICE.doorXMax, h: PARTITION_THICKNESS },
+  { id: 'ceo-glass-east', x: CEO_OFFICE.maxX - PARTITION_THICKNESS / 2, y: CEO_OFFICE.minY, w: PARTITION_THICKNESS, h: CEO_OFFICE.maxY - CEO_OFFICE.minY },
 ]
 
-function buildEmployeeWorkstation(agentId: string, index: number): Workstation {
-  const col = index % COLS
-  const row = Math.floor(index / COLS)
-  const deskX = ORIGIN_X + col * SPACING_X
-  const deskY = ORIGIN_Y + row * SPACING_Y
-
+function buildEmployeeWorkstation(agentId: string, index: number, deskX: number, deskY: number): Workstation {
   const seatX = deskX + DESK_W / 2 - 10
-  // Desk at facingDeg=0 has drawers on the North side, and extends from deskY-31 to deskY+1.
-  // We place the agent North of the desk, facing South towards the drawers.
-  const SEAT_BACK = 16
-  const seatY = deskY - 20 - SEAT_BACK
-  const seatFacing = 0 // Faces South towards the desk
-
+  // The desk extends from deskY-31 to deskY+1; the bot sits north of it, facing south.
+  const seatY = deskY - 36
   return {
     id: `desk-${index}`,
     agentId,
     deskX,
     deskY,
-    deskFacingDeg: 0, // Desk extends North, drawers are on the North side
-    // Chair footprint is centered under the agent
+    deskFacingDeg: 0,
     chairX: seatX - CHAIR_FOOTPRINT / 2,
     chairY: seatY - CHAIR_FOOTPRINT / 2,
-    chairFacingDeg: 0, // Faces South
+    chairFacingDeg: 0,
     seatX,
     seatY,
-    seatFacing,
+    seatFacing: 0,
   }
 }
 
 function buildCeoWorkstation(agentId: string): Workstation {
-  // CEO_DESK_X/Y is the desk's CENTRE (see note above). Seat the agent on the
-  // same vertical axis, north of the desk's back edge, facing south into it.
   const seatX = CEO_DESK_X
   const seatY = CEO_DESK_Y - CEO_SEAT_BACK
-  const deskCenterX = CEO_DESK_X
-  const deskCenterY = CEO_DESK_Y
-  const seatFacing = Math.atan2(deskCenterX - seatX, deskCenterY - seatY)
-
+  const seatFacing = Math.atan2(CEO_DESK_X - seatX, CEO_DESK_Y - seatY)
   return {
     id: 'desk-ceo',
     agentId,
@@ -217,139 +153,51 @@ function buildCeoWorkstation(agentId: string): Workstation {
   }
 }
 
-/**
- * One desk per agent. Employees fill a grid; the CEO (if any) gets a separate
- * executive desk and is removed from the grid so it doesn't leave a gap.
- */
-/** Desks the work area holds besides the CEO's: four rows of five. A bot past this has no desk and works from the lounge. */
-export const DESK_CAPACITY = 20
-
-export function buildWorkstations(
-  agentIds: string[],
-  ceoId?: string | null,
-): Workstation[] {
-  const hasCeo = ceoId != null && agentIds.includes(ceoId)
-  const employees = (hasCeo ? agentIds.filter((id) => id !== ceoId) : agentIds).slice(0, DESK_CAPACITY)
-
-  const stations = employees.map((agentId, index) =>
-    buildEmployeeWorkstation(agentId, index),
-  )
+/** One desk per bot in its department's area, up to `DESK_CAPACITY`; the CEO (if any) gets the executive desk. */
+export function buildWorkstations(groups: readonly DeskGroup[], ceoId?: string | null): Workstation[] {
+  const hasCeo = ceoId != null && groups.some((g) => g.botIds.includes(ceoId))
+  const stations = planDesks(withoutBot(groups, ceoId)).desks.map((d, i) => buildEmployeeWorkstation(d.agentId, i, d.deskX, d.deskY))
   if (hasCeo) stations.push(buildCeoWorkstation(ceoId))
   return stations
 }
 
-/**
- * Decorative furniture inside the CEO's glass corner office, rendered only
- * when a CEO exists: a visitor lounge (couch + two leather guest armchairs
- * around the coffee table) and greenery along the west wall plus planters
- * flanking the doorway. The desk also gets two flanking plants from the
- * executive workstation.
- */
+/** The Agentry office's furniture, rendered only when it has a bot: two armchairs facing the desk and plants. */
 export const EXECUTIVE_DECOR: FurniturePlacement[] = [
-  // Visitor couch facing the desk across the coffee table.
-  {
-    id: 'ceo-couch',
-    type: 'couch',
-    x: CEO_DESK_X - 30,
-    y: CEO_DESK_Y + 140,
-    facingDeg: 180,
-    tint: '#2f3a4a',
-  },
-  // Leather guest armchairs angled in toward the coffee table.
-  {
-    id: 'ceo-guest-chair-west',
-    type: 'sofaChair',
-    x: CEO_DESK_X - 185,
-    y: CEO_DESK_Y + 80,
-    facingDeg: 115,
-    tint: '#6b4f3a',
-  },
-  {
-    id: 'ceo-guest-chair-east',
-    type: 'sofaChair',
-    x: CEO_DESK_X + 185,
-    y: CEO_DESK_Y + 80,
-    facingDeg: 245,
-    tint: '#6b4f3a',
-  },
-  // Greenery along the west (window) wall.
-  {
-    id: 'ceo-plant-nw',
-    type: 'plant',
-    x: CEO_OFFICE.minX + 35,
-    y: CEO_OFFICE.minY + 70,
-    facingDeg: 0,
-  },
-  {
-    id: 'ceo-plant-sw',
-    type: 'plant',
-    x: CEO_OFFICE.minX + 35,
-    y: CEO_OFFICE.maxY - 110,
-    facingDeg: 0,
-  },
-  // White planters just inside the glass door.
-  {
-    id: 'ceo-whitepot-door-north',
-    type: 'whitePot',
-    x: CEO_OFFICE.maxX - 60,
-    y: CEO_OFFICE.doorYMin - 60,
-    facingDeg: 0,
-  },
-  {
-    id: 'ceo-whitepot-door-south',
-    type: 'whitePot',
-    x: CEO_OFFICE.maxX - 60,
-    y: CEO_OFFICE.doorYMax + 20,
-    facingDeg: 0,
-  },
+  { id: 'ceo-chair-west', type: 'sofaChair', x: 110, y: 310, facingDeg: 180, tint: '#19398d' },
+  { id: 'ceo-chair-east', type: 'sofaChair', x: 230, y: 310, facingDeg: 180, tint: '#19398d' },
+  { id: 'ceo-plant-nw', type: 'plant', x: 55, y: 55, facingDeg: 0 },
+  { id: 'ceo-plant-ne', type: 'plant', x: 355, y: 55, facingDeg: 0 },
 ]
 
-// ── Rest room (east of the partition) ──────────────────────────────────────
-const REST_CENTER_X = 1435
-const REST_CENTER_Y = 760
+// ── Lounge (east of the partition) ─────────────────────────────────────────
+export const REST_CENTER_X = 1645
+export const REST_CENTER_Y = 600
 
-// Beanbag seat centers — idle agents sit here.
-const BEANBAG_CENTERS: Array<[number, number]> = [
-  [1300, 400],
-  [1560, 400],
-  [1300, 820],
-  [1560, 820],
-  [1300, 1240],
-  [1560, 1240],
-]
-
-const BEANBAG_TINTS = [
-  '#5a4870',
-  '#3d5575',
-  '#6b4f3a',
-  '#4a5568',
-  '#7b341e',
-  '#2d6048',
+export const BEANBAG_CENTERS: Array<[number, number]> = [
+  [1530, 330],
+  [1760, 330],
+  [1530, 600],
+  [1760, 600],
+  [1530, 870],
+  [1760, 870],
 ]
 
 function facingToCenter(x: number, y: number): number {
   return Math.atan2(REST_CENTER_X - x, REST_CENTER_Y - y)
 }
 
-/**
- * Where agents rest: a beanbag each, then spots on the lounge floor so a big
- * team spreads out instead of stacking on six beanbags.
- */
+/** Where agents rest: a beanbag each, then spots on the lounge floor so a big team spreads out. */
 const FLOOR_SPOTS: Array<[number, number]> = []
-for (let y = 240; y <= 1380; y += 100) {
-  for (let x = 1250; x <= 1650; x += 100) {
-    const clear = [...BEANBAG_CENTERS, [REST_CENTER_X, REST_CENTER_Y] as [number, number]].every(([bx, by]) => Math.hypot(bx - x, by - y) > 130)
-    if (clear) FLOOR_SPOTS.push([x, y])
+for (let y = 250; y <= 1010; y += 85) {
+  for (let x = 1475; x <= 1795; x += 80) {
+    const clear = [...BEANBAG_CENTERS, [REST_CENTER_X, REST_CENTER_Y] as [number, number]].every(([bx, by]) => Math.hypot(bx - x, by - y) >= 80)
+    if (clear && Math.hypot(x - 1485, y - 450) >= 60) FLOOR_SPOTS.push([x, y])
   }
 }
 
-export const REST_SEATS: Seat[] = [...BEANBAG_CENTERS, ...FLOOR_SPOTS].map(([x, y]) => ({
-  x,
-  y,
-  facing: facingToCenter(x, y),
-}))
+export const REST_SEATS: Seat[] = [...BEANBAG_CENTERS, ...FLOOR_SPOTS].map(([x, y]) => ({ x, y, facing: facingToCenter(x, y) }))
 
-/** All rest-room furniture: a beanbag per seat plus decorative couch + plant. */
+/** All lounge furniture: a beanbag per seat plus couch and pantry. */
 export const REST_FURNITURE: FurniturePlacement[] = [
   ...BEANBAG_CENTERS.map(([x, y], i) => ({
     id: `beanbag-${i}`,
@@ -357,16 +205,14 @@ export const REST_FURNITURE: FurniturePlacement[] = [
     x,
     y,
     facingDeg: (facingToCenter(x, y) * 180) / Math.PI,
-    tint: BEANBAG_TINTS[i % BEANBAG_TINTS.length],
+    tint: null as string | null,
   })),
-  { id: 'rest-couch', type: 'couch', x: 1320, y: 1520, facingDeg: 0 },
-  { id: 'rest-pantry', type: 'pantry', x: 1660, y: 1760, facingDeg: 30 },
-  { id: 'rest-plant-1', type: 'whitePot', x: 1520, y: 180, facingDeg: 0 },
-  { id: 'rest-plant-2', type: 'whitePot', x: 1230, y: 180, facingDeg: 0 },
+  { id: 'rest-couch', type: 'couch', x: 1460, y: 1100, facingDeg: 0 },
+  { id: 'rest-pantry', type: 'pantry', x: 1740, y: 1180, facingDeg: 30 },
 ]
 
-// ── Entrance in the south perimeter wall (Hermes cityPlan) ─────────────────
-export const OFFICE_DOOR_X = 6.0
+// ── Entrance in the south wall, in the lounge ──────────────────────────────
+export const OFFICE_DOOR_X = 1645 * SCALE - WORLD_W / 2
 export const OFFICE_DOOR_W = 2.4
 
 /** Day palette (Hermes core/palette.ts, MIT). */

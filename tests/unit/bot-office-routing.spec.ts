@@ -1,37 +1,70 @@
 import { describe, expect, it } from 'vitest'
 import { buildOfficeColliders, resolveStaticColliders } from '@/ui/bots/office/colliders'
-import { DIVIDER_X, DOOR_Y, REST_SEATS, buildWorkstations, toWorld } from '@/ui/bots/office/layout'
+import { BOARD_SPOT, SHOWN_STANDS, standPosition, TRAY_SPOT } from '@/ui/bots/office/decor-layout'
+import { DIVIDER_X, DOOR_Y, GLASS_WALLS, INTERIOR_WALLS, REST_SEATS, buildWorkstations, toWorld, type WallSegment } from '@/ui/bots/office/layout'
 import { officeRoute, visitRoute } from '@/ui/bots/office/routing'
 import { createBotSim, goalKeyFor, sendOnErrand, stepBotSim } from '@/ui/bots/office/sim'
 
+const open = (ids: string[]) => [{ id: '', name: 'Bots', botIds: ids }]
+
+const hits = (a: { x: number; y: number }, b: { x: number; y: number }, w: WallSegment) => {
+  // Segment against a rectangle, sampled finely.
+  for (let t = 0; t <= 1; t += 0.002) {
+    const x = a.x + (b.x - a.x) * t
+    const y = a.y + (b.y - a.y) * t
+    if (x > w.x && x < w.x + w.w && y > w.y && y < w.y + w.h) return true
+  }
+  return false
+}
+
 describe('office routing', () => {
-  it('routes desk → rest room through the partition doorway', () => {
-    const route = officeRoute({ x: 145, y: 300 }, { x: 1300, y: 400 })
-    expect(route[route.length - 1]).toEqual({ x: 1300, y: 400 })
-    // Some waypoint crosses the divider at the door height.
-    expect(route.some((p) => p.y === DOOR_Y && Math.abs(p.x - DIVIDER_X) < 120)).toBe(true)
-    // Crosses via the east aisle, not straight through desks/wall.
-    expect(route.some((p) => p.x === 1135)).toBe(true)
+  const stations = buildWorkstations(open(Array.from({ length: 21 }, (_, i) => `b${i}`)), null)
+  const rows = [820, 690, 920, 590, 800, 1010]
+  const seats = [
+    ...rows.map((y) => stations.find((s) => s.deskY === y)).filter((s) => s !== undefined).map((s) => ({ x: s!.seatX, y: s!.seatY })),
+    { x: REST_SEATS[7]!.x, y: REST_SEATS[7]!.y },
+    { x: 200, y: 140 },
+    BOARD_SPOT,
+    TRAY_SPOT,
+    ...Array.from({ length: SHOWN_STANDS }, (_, i) => ({ x: standPosition(i).x, y: standPosition(i).y + 70 })),
+  ]
+
+  it('crosses the partition only at its door and the Agentry glass only at its door, between any two places', () => {
+    for (const from of seats) {
+      for (const to of seats) {
+        const route = officeRoute(from, to)
+        expect(route.at(-1)).toEqual(to)
+        let at = from
+        for (const next of route) {
+          for (const wall of INTERIOR_WALLS) expect(hits(at, next, wall)).toBe(false)
+          for (const wall of GLASS_WALLS) expect(hits(at, next, wall)).toBe(false)
+          at = next
+        }
+      }
+    }
   })
 
-  it('routes rest → desk back through the doorway', () => {
-    const route = officeRoute({ x: 1560, y: 820 }, { x: 355, y: 300 })
-    expect(route[route.length - 1]).toEqual({ x: 355, y: 300 })
-    expect(route.some((p) => p.y === DOOR_Y)).toBe(true)
+  it('goes direct when both ends are in the same region', () => {
+    expect(officeRoute({ x: 1560, y: 600 }, { x: 1700, y: 900 })).toEqual([{ x: 1700, y: 900 }])
   })
 
-  it('goes direct when both ends are on the same side', () => {
-    expect(officeRoute({ x: 1300, y: 400 }, { x: 1560, y: 1240 })).toEqual([{ x: 1560, y: 1240 }])
+  it('goes desk to lounge through the door in the corridor', () => {
+    const route = officeRoute({ x: 700, y: 700 }, { x: 1700, y: 900 })
+    expect(route.some((p) => p.y === DOOR_Y && p.x > DIVIDER_X)).toBe(true)
+    expect(route.some((p) => p.y === DOOR_Y && p.x < DIVIDER_X)).toBe(true)
   })
 })
 
 describe('walking to a bot', () => {
-  it('uses the doors and ends beside it', () => {
-    const route = visitRoute({ x: 900, y: 1400 }, { x: 300, y: 1360 })
-    // In through the CEO's glass door, not through the glass.
-    expect(route.some((p) => p.x === 480 && p.y === 1530)).toBe(true)
-    expect(route.at(-1)).toEqual({ x: 390, y: 1360 })
-    expect(visitRoute({ x: 900, y: 1400 }, { x: 1300, y: 400 }).some((p) => p.y === DOOR_Y)).toBe(true)
+  it('ends beside the bot, toward the aisle at a desk and toward the middle in the lounge', () => {
+    expect(visitRoute({ x: 830, y: 480 }, { x: 600, y: 700 }).at(-1)).toEqual({ x: 528, y: 700 })
+    expect(visitRoute({ x: 830, y: 480 }, { x: 1530, y: 330 }).at(-1)).toEqual({ x: 1600, y: 330 })
+    expect(visitRoute({ x: 830, y: 480 }, { x: 1760, y: 330 }).at(-1)).toEqual({ x: 1690, y: 330 })
+  })
+
+  it('goes into the Agentry office by its door', () => {
+    const route = visitRoute({ x: 900, y: 700 }, { x: 200, y: 140 })
+    expect(route.some((p) => p.x === 325 && p.y === 350)).toBe(true)
   })
 })
 
@@ -45,7 +78,7 @@ describe('bot sim', () => {
   })
 
   it('walks from a beanbag to a desk seat and settles sitting', () => {
-    const stations = buildWorkstations(['bot_1'], null)
+    const stations = buildWorkstations(open(['bot_1']), null)
     const station = stations[0]!
     const rest = REST_SEATS[0]!
     const state = createBotSim('bot_1', { x: rest.x, y: rest.y, facing: rest.facing }, 'rest')
@@ -66,7 +99,7 @@ describe('office life', () => {
 
   it('walks in from the entrance and sits down', () => {
     const state = createBotSim('bot_1', seat, 'rest', 1)
-    expect(state.y).toBeGreaterThan(1600)
+    expect(state.y).toBeGreaterThan(1100)
     run(state, 20)
     expect(state.anim).toBe('sit')
     expect(Math.hypot(state.x - seat.x, state.y - seat.y)).toBeLessThan(12)
@@ -89,7 +122,7 @@ describe('errand', () => {
   it('finishes even when the bot’s seat changes on the way, then goes to the new seat', () => {
     const [first, second] = [REST_SEATS[0]!, REST_SEATS[1]!]
     const state = createBotSim('bot_1', first, 'rest')
-    sendOnErrand(state, { x: 700, y: 1320, facing: Math.PI }, 1)
+    sendOnErrand(state, { x: 700, y: 150, facing: Math.PI }, 1)
     stepBotSim(state, second, 'rest', 1 / 60, [])
     expect(state.stroll?.isErrand).toBe(true)
     for (let i = 0; i < 60 * 90 && !(state.stroll === null && state.anim === 'sit'); i++) stepBotSim(state, second, 'rest', 1 / 60, [])
@@ -98,19 +131,19 @@ describe('errand', () => {
 })
 
 describe('office colliders', () => {
-  const colliders = buildOfficeColliders(buildWorkstations(['bot_1'], null), false)
+  const colliders = buildOfficeColliders(buildWorkstations(open(['bot_1']), null), false)
 
   it('blocks the south wall but not its doorway gap', () => {
-    const blocked = { x: 0, z: 16.2 }
+    const blocked = { x: 0, z: 10.9 }
     resolveStaticColliders(colliders, blocked)
-    expect(blocked.z).toBeLessThan(16.2)
-    const doorway = { x: 6, z: 16.2 }
+    expect(blocked.z).toBeLessThan(10.9)
+    const doorway = { x: 12.69, z: 10.98 }
     resolveStaticColliders(colliders, doorway)
-    expect(doorway).toEqual({ x: 6, z: 16.2 })
+    expect(doorway).toEqual({ x: 12.69, z: 10.98 })
   })
 
   it('blocks the partition away from the door, passes at the door', () => {
-    const [dx, , dzTop] = toWorld(DIVIDER_X, 400)
+    const [dx, , dzTop] = toWorld(DIVIDER_X, 200)
     const blocked = { x: dx, z: dzTop }
     resolveStaticColliders(colliders, blocked)
     expect(Math.abs(blocked.x - dx)).toBeGreaterThan(0.3)

@@ -39,27 +39,27 @@ const spot = (x: number, y: number, lookX: number, lookY: number): BotSeat => ({
   facing: Math.atan2(lookX - x, lookY - y),
 })
 
-/** Places worth getting up for: pantry, couch, plants, windows, the work area. */
+/** Places worth getting up for: the pantry, couch, the lounge, the corridor and the board. */
 export const STROLL_SPOTS: readonly BotSeat[] = [
-  spot(1610, 1650, 1720, 1800),
-  spot(1370, 1450, 1370, 1540),
-  spot(1375, 215, 1375, 120),
-  spot(1700, 620, 1800, 620),
-  spot(1435, 780, 1435, 1000),
-  spot(1430, 1050, 1300, 900),
-  spot(1135, 480, 900, 480),
-  spot(620, 185, 620, 400),
-  spot(1690, 700, 1800, 620),
-  spot(620, 800, 620, 960),
+  spot(1740, 1090, 1740, 1180),
+  spot(1510, 1050, 1510, 1130),
+  spot(1645, 290, 1645, 200),
+  spot(1790, 720, 1880, 720),
+  spot(1645, 760, 1645, 600),
+  spot(700, 450, 700, 550),
+  spot(1000, 450, 1000, 550),
+  spot(1300, 450, 1300, 550),
+  spot(660, 150, 660, 30),
+  spot(960, 150, 960, 30),
 ]
 
 /** At most this many bots are up and about at once. */
 export const MAX_STROLLERS = 2
 
 /** Just inside the south entrance. */
-export const ENTRANCE: CanvasPoint = { x: (OFFICE_DOOR_X + WORLD_W / 2) / SCALE, y: 1730 }
+export const ENTRANCE: CanvasPoint = { x: (OFFICE_DOOR_X + WORLD_W / 2) / SCALE, y: 1160 }
 
-const LOBBY_Y = 1420
+const LOBBY_Y = 1060
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)
 
@@ -77,7 +77,7 @@ export function createBotSim(id: string, seat: BotSeat, goal: BotGoal, enterAfte
   }
   // Walk up past the couch before cutting across the rest room.
   const lobby = { x: ENTRANCE.x, y: LOBBY_Y }
-  const path = goal === 'desk' ? officeRoute(ENTRANCE, seat, true) : [lobby, ...officeRoute(lobby, seat)]
+  const path = goal === 'desk' ? officeRoute(ENTRANCE, seat) : [lobby, ...officeRoute(lobby, seat)]
   return { ...base, ...ENTRANCE, facing: Math.PI, anim: 'walk', path, wait: enterAfter }
 }
 
@@ -129,7 +129,7 @@ export function stepBotSim(
     // An errand finishes first; the walk home then ends at the new seat.
     if (!state.stroll?.isErrand) {
       state.stroll = null
-      state.path = officeRoute({ x: state.x, y: state.y }, seat, goal === 'desk')
+      state.path = officeRoute({ x: state.x, y: state.y }, seat)
     }
   }
 

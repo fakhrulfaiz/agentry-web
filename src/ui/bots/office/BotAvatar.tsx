@@ -22,6 +22,8 @@ export interface OfficeBot {
   status: RoomStatus
   /** The crowned Agentry bot: sits at the CEO desk. */
   isCeo?: boolean
+  /** Its department, if it has one. */
+  departmentId?: string | null
   /** The bot's mascot body, face and colour, as everywhere else in the app. */
   look: MascotLook
   onSelect(): void

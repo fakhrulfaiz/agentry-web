@@ -7,14 +7,15 @@ import { CEO_OFFICE, CANVAS_H, CANVAS_W, DIVIDER_X, DOOR_Y_MAX, DOOR_Y_MIN } fro
 import type { MapSnapshot } from './office-map'
 import { STATIONS } from './station-spots'
 
-const SIZE = 168
+const SIZE_W = 188
+const SIZE_H = Math.round((SIZE_W * CANVAS_H) / CANVAS_W)
 const styles = stylex.create({
   map: {
     position: 'absolute',
     insetInlineStart: 12,
     insetBlockEnd: 12,
-    inlineSize: 168,
-    blockSize: 168,
+    inlineSize: 188,
+    blockSize: 122,
     cursor: 'crosshair',
     borderRadius: 8,
     // Above the 3D name tags.
@@ -22,7 +23,7 @@ const styles = stylex.create({
   },
 })
 
-const k = SIZE / CANVAS_W
+const k = SIZE_W / CANVAS_W
 
 export function OfficeMap({ snapshotRef, onPick }: { snapshotRef: RefObject<MapSnapshot>; onPick(x: number, y: number): void }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -31,20 +32,20 @@ export function OfficeMap({ snapshotRef, onPick }: { snapshotRef: RefObject<MapS
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
     const dpr = window.devicePixelRatio || 1
-    canvas.width = SIZE * dpr
-    canvas.height = (SIZE * CANVAS_H / CANVAS_W) * dpr
+    canvas.width = SIZE_W * dpr
+    canvas.height = SIZE_H * dpr
     const draw = () => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.fillStyle = 'rgba(247,245,240,0.92)'
-      ctx.fillRect(0, 0, SIZE, SIZE)
+      ctx.fillRect(0, 0, SIZE_W, SIZE_H)
       ctx.strokeStyle = '#8a8f98'
       ctx.lineWidth = 1.5
-      ctx.strokeRect(0.75, 0.75, SIZE - 1.5, SIZE - 1.5)
+      ctx.strokeRect(0.75, 0.75, SIZE_W - 1.5, SIZE_H - 1.5)
       ctx.beginPath()
       ctx.moveTo(DIVIDER_X * k, 0)
       ctx.lineTo(DIVIDER_X * k, DOOR_Y_MIN * k)
       ctx.moveTo(DIVIDER_X * k, DOOR_Y_MAX * k)
-      ctx.lineTo(DIVIDER_X * k, SIZE)
+      ctx.lineTo(DIVIDER_X * k, SIZE_H)
       ctx.strokeRect(CEO_OFFICE.minX * k, CEO_OFFICE.minY * k, (CEO_OFFICE.maxX - CEO_OFFICE.minX) * k, (CEO_OFFICE.maxY - CEO_OFFICE.minY) * k)
       ctx.stroke()
       ctx.fillStyle = '#b9bec7'
@@ -73,8 +74,8 @@ export function OfficeMap({ snapshotRef, onPick }: { snapshotRef: RefObject<MapS
     <canvas
       ref={ref}
       aria-label="Office map: click to go there"
-      width={SIZE}
-      height={SIZE}
+      width={SIZE_W}
+      height={SIZE_H}
       {...stylex.props(styles.map)}
       onClick={(e) => {
         const box = e.currentTarget.getBoundingClientRect()
