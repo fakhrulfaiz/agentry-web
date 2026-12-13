@@ -4,6 +4,7 @@
 import { Billboard } from '@react-three/drei'
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
+import { isDragEnd } from './keys'
 import { canvasTexture, drawComputer } from './decor-canvas'
 
 export type ComputerScreen =
@@ -69,6 +70,7 @@ export function DeskScreen({ screen, position, onOpen }: {
     <Billboard position={position}>
       <group
         onClick={(e) => {
+          if (isDragEnd(e)) return
           e.stopPropagation()
           onOpen()
         }}

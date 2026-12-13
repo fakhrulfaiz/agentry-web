@@ -34,7 +34,7 @@ export const SceneEnvironment = memo(function SceneEnvironment({
   return (
     <>
       <color attach="background" args={[fog]} />
-      <fog attach="fog" args={[fog, 90, 320]} />
+      <fog attach="fog" args={[fog, 200, 600]} />
       {/* One large ground in the page's colour that only shows the room's shadow. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
         <planeGeometry args={[400, 400]} />

@@ -8,6 +8,7 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { Squares2X2Icon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
+import { VStack } from '@astryxdesign/core/VStack'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -29,7 +30,7 @@ import { useOfficeSandboxes } from './office/use-office-sandboxes'
 import { OfficeChat } from './office/OfficeChat'
 import { OfficeFinder } from './office/OfficeFinder'
 import { KanbanPanel } from './office/KanbanPanel'
-import { wallColumns } from './office/kanban-wall'
+import { runningCards, wallColumns } from './office/kanban-wall'
 import { OfficeMap } from './office/OfficeMap'
 import { EMPTY_MAP, type MapSnapshot } from './office/office-map'
 import { OfficeShortcuts } from './office/OfficeShortcuts'
@@ -52,6 +53,8 @@ const styles = stylex.create({
   // The scene fills the whole slot; the controls float over it.
   stage: { position: 'relative', flexGrow: 1, minBlockSize: 0, inlineSize: '100%', overflow: 'hidden', backgroundColor: colorVars['--color-background-body'] },
   loading: { position: 'absolute', insetBlockStart: spacingVars['--spacing-6'], insetInlineStart: spacingVars['--spacing-4'] },
+  // Under the bar, above the 3D name tags.
+  alerts: { position: 'absolute', insetBlockStart: 64, insetInlineStart: spacingVars['--spacing-3'], maxInlineSize: 'min(480px, calc(100% - 24px))', zIndex: 100000000 },
   empty: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   emptyCard: { pointerEvents: 'auto', backgroundColor: colorVars['--color-background-surface'], padding: spacingVars['--spacing-6'], borderRadius: 16 },
 })
@@ -104,6 +107,7 @@ export function BotsOfficePage() {
   const cards = useMemo(() => (board.cards === null ? null : board.cards.filter((c) => c.assignee !== null && botIds.has(c.assignee))), [board.cards, botIds])
   const botAgents = useMemo(() => roster.bots.map((bot) => ({ id: bot.id, name: bot.name }) as OAIAgent), [roster.bots])
   const cardLayer = useCardLayer({ board, cards: cards ?? [], agents: botAgents, isAssigneeRequired: true })
+  const cardByBotId = useMemo(() => runningCards(cards ?? []), [cards])
   const hueOf = useMemo(() => new Map(roster.bots.map((bot) => [bot.id, botMascotOf(bot).color] as const)), [roster.bots])
   const wall = useMemo(() => wallColumns(cards ?? [], (id) => hueOf.get(id) ?? null), [cards, hueOf])
   const reviewCount = wall.find((column) => column.id === 'review')?.count ?? 0
@@ -137,8 +141,8 @@ export function BotsOfficePage() {
     const timer = setTimeout(() => setSummoned({}), newest + SUMMON_MS - Date.now())
     return () => clearTimeout(timer)
   }, [summoned])
-  // A bot you just messaged heads to its computer at once, before the roster says so.
-  const officeRows = rows.map((row) => (summoned[row.bot.id] && row.status === 'available' ? { ...row, status: 'working' as const } : row))
+  // A bot you just messaged, or one on a Kanban card (its own chat may be quiet), is at its desk too.
+  const officeRows = rows.map((row) => ((summoned[row.bot.id] || cardByBotId.has(row.bot.id)) && row.status === 'available' ? { ...row, status: 'working' as const } : row))
 
   const activity = officeActivity({
     rows: officeRows,
@@ -147,6 +151,7 @@ export function BotsOfficePage() {
     lastTextByRoomId: roster.lastTextByRoomId,
     needs: roster.needs,
     computers: roster.computers,
+    cardByBotId,
   })
 
   const bots: OfficeBot[] = officeRows.map((row) => {
@@ -266,10 +271,15 @@ export function BotsOfficePage() {
               onNeeds={nextWaiting}
               notice={notice}
             />
-            {roster.error && (
-              <div {...stylex.props(styles.loading)}><Banner status="error" title={roster.error} /></div>
+            {(roster.error || board.actionError !== null) && (
+              <div {...stylex.props(styles.alerts)}>
+                <VStack gap={2}>
+                  {roster.error && <Banner status="error" title={roster.error} />}
+                  {board.actionError !== null && <Banner status="error" title={board.actionError} endContent={<Button label="Dismiss" size="sm" onClick={board.clearActionError} />} />}
+                </VStack>
+              </div>
             )}
-            {bots.length === 0 && (
+            {bots.length === 0 && !roster.error && (
               <div {...stylex.props(styles.empty)}>
                 <div {...stylex.props(styles.emptyCard)}>
                   <EmptyState

@@ -6,7 +6,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KanbanCard, KanbanCoding, OAIAgent, SandboxEnvironment } from '@/api/types'
 import type { CodingTool } from '@/coding/tools'
 import { assigneeOptions, suggestedSummary, toolOfValue } from '@/kanban/coding'
@@ -75,7 +75,14 @@ export function NewCardDialog({ isOpen, assignee: initialAssignee = NONE, agents
   const [body, setBody] = useState('')
   const [assignee, setAssignee] = useState(initialAssignee)
   // Opened for a given assignee (a bot's "Give a card"), the choice starts there whatever was picked before.
-  useEffect(() => { if (isOpen && initialAssignee !== NONE) setAssignee(initialAssignee) }, [isOpen, initialAssignee])
+  // A later plain New card does not keep that bot.
+  const wasGiven = useRef(initialAssignee !== NONE)
+  useEffect(() => {
+    if (!isOpen) return
+    if (initialAssignee !== NONE) setAssignee(initialAssignee)
+    else if (wasGiven.current) setAssignee(NONE)
+    wasGiven.current = initialAssignee !== NONE
+  }, [isOpen, initialAssignee])
   const [sandbox, setSandbox] = useState(NONE)
   const [status, setStatus] = useState<'triage' | 'todo' | 'ready'>('todo')
   const complete = assigneeComplete(assignee, sandbox)
@@ -86,7 +93,7 @@ export function NewCardDialog({ isOpen, assignee: initialAssignee = NONE, agents
     setBusy(true)
     const ok = await onCreate({ title: title.trim(), body, ...assigneeOf(assignee, sandbox), status })
     setBusy(false)
-    if (ok) { setTitle(''); setBody(''); setAssignee(initialAssignee); setSandbox(NONE); setStatus('todo'); onClose() }
+    if (ok) { setTitle(''); setBody(''); setAssignee(NONE); setSandbox(NONE); setStatus('todo'); onClose() }
   }
   return (
     <FormDialog

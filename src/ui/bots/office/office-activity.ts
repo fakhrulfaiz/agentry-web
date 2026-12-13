@@ -37,6 +37,8 @@ export function officeActivity(input: {
   lastTextByRoomId: Record<string, string>
   needs: readonly Need[]
   computers: readonly BotComputer[]
+  /** The card each bot is working on, when its chat says nothing. */
+  cardByBotId?: ReadonlyMap<string, string>
 }): Map<string, BotActivity> {
   const live = liveThumbs(input.rows, input.computers)
   return new Map(
@@ -46,7 +48,7 @@ export function officeActivity(input: {
       if (need) bubble = short(`Needs you: ${need.prompt}`)
       else if (status === 'working' || status === 'queued') {
         const chat = botChats(bot.id, input.rooms).find((room) => input.statusByRoomId[room.id] !== 'available')
-        bubble = short((chat && input.lastTextByRoomId[chat.id]) || 'Working…')
+        bubble = short((chat && input.lastTextByRoomId[chat.id]) || input.cardByBotId?.get(bot.id) || 'Working…')
       }
       const computer = botComputerRow(input.computers, bot.id)
       const environmentId = readyScreenEnvironment(input.computers, bot.id)

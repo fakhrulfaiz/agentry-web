@@ -11,6 +11,7 @@ import { useGLTF } from '@react-three/drei'
 import { memo, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { useIsDark } from '@/ui/shared/use-is-dark'
+import { isDragEnd } from './keys'
 import { SCALE, toWorld, type FurniturePlacement, type FurnitureType, type Workstation } from './layout'
 
 interface FurnitureDef {
@@ -287,7 +288,7 @@ export const Workstations = memo(function Workstations({
           <group
             key={w.id}
             onClick={(e) => {
-              if (!onDeskActivate) return
+              if (!onDeskActivate || isDragEnd(e)) return
               e.stopPropagation()
               onDeskActivate(w.agentId)
             }}

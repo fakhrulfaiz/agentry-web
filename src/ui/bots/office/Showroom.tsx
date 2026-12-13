@@ -2,6 +2,7 @@
 
 /** One display stand per published site, newest first; click (or E nearby) to open, copy or unpublish. */
 import { useEffect, useMemo } from 'react'
+import { isDragEnd } from './keys'
 import { canvasTexture, drawSite } from './decor-canvas'
 import { standPosition } from './decor-layout'
 import { toWorld } from './layout'
@@ -26,6 +27,7 @@ function Stand({ site, position }: { site: OfficeSite; position: [number, number
     <group
       position={position}
       onClick={(e) => {
+        if (isDragEnd(e)) return
         e.stopPropagation()
         site.onSelect()
       }}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { CAMERA_FOV, fitCamera, WALL_HEIGHT } from '@/ui/bots/office/camera-fit'
+import { CAMERA_FOV, fitCamera, maxCameraDistance, WALL_HEIGHT } from '@/ui/bots/office/camera-fit'
 import { daylightAt } from '@/ui/bots/office/daylight'
 import { frontZ, WORLD_H, WORLD_W } from '@/ui/bots/office/layout'
 
@@ -34,4 +34,12 @@ describe('daylightAt', () => {
   it('is never dim in the light theme', () => {
     for (let hour = 0; hour < 24; hour += 0.5) expect(daylightAt(hour, false).level).toBeGreaterThanOrEqual(0.7)
   })
+})
+
+it('lets the view go out as far as the room needs in a narrow window', () => {
+  for (const aspect of [0.45, 0.8, 1.7]) {
+    const { position, target } = fitCamera(aspect, 2600)
+    expect(maxCameraDistance(aspect, 2600)).toBeGreaterThan(Math.hypot(position[1] - target[1], position[2] - target[2]))
+  }
+  expect(maxCameraDistance(1.7)).toBe(80)
 })

@@ -113,7 +113,6 @@ export const interiorWalls = (depth: number): WallSegment[] => [
   { id: 'partition-top', x: DIVIDER_X - PARTITION_THICKNESS / 2, y: WALL_TOP, w: PARTITION_THICKNESS, h: DOOR_Y_MIN - WALL_TOP },
   { id: 'partition-bottom', x: DIVIDER_X - PARTITION_THICKNESS / 2, y: DOOR_Y_MAX, w: PARTITION_THICKNESS, h: depth - DOOR_Y_MAX },
 ]
-export const INTERIOR_WALLS = interiorWalls(CANVAS_H)
 
 export const DESK_W = 125
 const CHAIR_FOOTPRINT = 24
@@ -217,20 +216,27 @@ function facingToCenter(x: number, y: number): number {
 /** The couch's footprint, with room around it: no seat on the floor stands in it. */
 const COUCH_BOX = { minX: 1440, maxX: 1600, minY: 1050, maxY: 1210 }
 
-/** Where agents rest in a room `depth` deep: a beanbag each, then spots on the lounge floor, one more row per 85 of depth. */
+/**
+ * Where agents rest in a room `depth` deep: a beanbag each, then floor spots far enough apart that name tags stay
+ * readable, down the whole lounge, and only then the gaps between them.
+ */
 export function restSeats(depth: number): Seat[] {
-  const floor: Array<[number, number]> = []
-  for (let y = 250; y <= depth - 210; y += 85) {
-    for (let x = 1475; x <= 1795; x += 80) {
-      const clear = [...BEANBAG_CENTERS, [REST_CENTER_X, REST_CENTER_Y] as [number, number]].every(([bx, by]) => Math.hypot(bx - x, by - y) >= 80)
-      const onCouch = x >= COUCH_BOX.minX && x <= COUCH_BOX.maxX && y >= COUCH_BOX.minY && y <= COUCH_BOX.maxY
-      if (clear && !onCouch && Math.hypot(x - 1485, y - 450) >= 60) floor.push([x, y])
+  const seats: Array<[number, number]> = [...BEANBAG_CENTERS]
+  const free = (x: number, y: number) =>
+    Math.hypot(x - 1485, y - DOOR_Y) >= 60 && !(x >= COUCH_BOX.minX && x <= COUCH_BOX.maxX && y >= COUCH_BOX.minY && y <= COUCH_BOX.maxY)
+  const front = depth - 210
+  for (let y = 250; y <= front; y += 15) {
+    for (const x of [1475, 1645, 1800]) {
+      if (free(x, y) && seats.every(([sx, sy]) => Math.hypot(sx - x, sy - y) >= 85 && (Math.abs(sx - x) >= 130 || Math.abs(sy - y) >= 60))) seats.push([x, y])
     }
   }
-  return [...BEANBAG_CENTERS, ...floor].map(([x, y]) => ({ x, y, facing: facingToCenter(x, y) }))
+  for (let y = 250; y <= front; y += 15) {
+    for (let x = 1475; x <= 1800; x += 25) {
+      if (free(x, y) && seats.every(([sx, sy]) => Math.hypot(sx - x, sy - y) >= 70)) seats.push([x, y])
+    }
+  }
+  return seats.map(([x, y]) => ({ x, y, facing: facingToCenter(x, y) }))
 }
-
-export const REST_SEATS: Seat[] = restSeats(CANVAS_H)
 
 /** All lounge furniture: a beanbag per seat plus a couch. */
 export const REST_FURNITURE: FurniturePlacement[] = [

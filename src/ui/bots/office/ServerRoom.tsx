@@ -3,6 +3,7 @@
 /** One rack per sandbox, its lights showing the sandbox's state; click (or E nearby) to manage it. Its name shows on hover. */
 import { Html } from '@react-three/drei'
 import { useState } from 'react'
+import { isDragEnd } from './keys'
 import { toWorld } from './layout'
 import { RACK_DEPTH, RACK_WIDTH, rackPosition } from './racks'
 
@@ -23,6 +24,7 @@ function Rack({ rack, x, y }: { rack: OfficeRack; x: number; y: number }) {
     <group
       position={[wx, 0, wz]}
       onClick={(e) => {
+        if (isDragEnd(e)) return
         e.stopPropagation()
         rack.onSelect()
       }}

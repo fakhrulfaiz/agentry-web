@@ -20,7 +20,7 @@ const MAX_POLAR = Math.PI / 2.15
 const CAMERA_CODES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'KeyW', 'KeyA', 'KeyS', 'KeyD'])
 
 /** The part of OrbitControls the keys drive. */
-type Controls = Pick<ComponentRef<typeof OrbitControls>, 'target' | 'enabled' | 'update'>
+type Controls = Pick<ComponentRef<typeof OrbitControls>, 'target' | 'enabled' | 'update' | 'maxDistance'>
 
 export function CameraKeys({ depth, controlsRef, walkMode, visit, focus, botsRef }: {
   /** The room's depth, canvas units. */
@@ -92,7 +92,7 @@ export function CameraKeys({ depth, controlsRef, walkMode, visit, focus, botsRef
     orbit.theta += axis('ArrowLeft', 'ArrowRight') * TURN * dt
     orbit.phi = THREE.MathUtils.clamp(orbit.phi + axis('ArrowDown', 'ArrowUp') * TILT * dt, 0.15, MAX_POLAR)
     const closer = axis('Equal', 'Minus') + axis('NumpadAdd', 'NumpadSubtract')
-    orbit.radius = THREE.MathUtils.clamp(orbit.radius * Math.exp(-closer * ZOOM * dt), walkMode ? 2.2 : 4, walkMode ? 16 : 80)
+    orbit.radius = THREE.MathUtils.clamp(orbit.radius * Math.exp(-closer * ZOOM * dt), walkMode ? 2.2 : 4, controls.maxDistance)
     camera.position.setFromSpherical(orbit).add(target)
 
     if (!walkMode) {

@@ -20,11 +20,6 @@ import { MASCOT_SCALE } from './BotAvatar'
 import { MascotRig, type AnimRequest, type MascotLook } from './MascotRig'
 import type { BotSimState } from './sim'
 
-/**
- * Where walk mode drops the avatar: just inside the HQ's south doorway,
- * deep enough that the chase camera behind it (z + CAMERA_BEHIND) stays
- * inside the south wall instead of clipping through it.
- */
 const PLAYER_LOOK: MascotLook = { body: 'tile', face: 'friendly', color: 'amber' }
 
 /** How close (world units) you must stand to talk to a bot; wide enough to reach across a desk. */
@@ -132,6 +127,10 @@ export function Player({
       return [x, z]
     })
   }, [goto])
+  // The room shrank: a walk to beyond the new front wall would never arrive.
+  useEffect(() => {
+    if (pathRef.current.some(([, z]) => z > frontZ(depth) - 0.45)) pathRef.current = []
+  }, [depth])
   const nearbyRef = useRef(nearby)
   nearbyRef.current = nearby
 
@@ -296,7 +295,7 @@ export function Player({
       <group scale={MASCOT_SCALE}>
         <MascotRig look={PLAYER_LOOK} animRef={animRef} />
       </group>
-      {/* No distanceFactor: the chase camera sits ~3m away, where a
+      {/* No distanceFactor: the chase camera is close, where a
           distance-scaled label would balloon to fill the screen. */}
       <Html center position={[0, 2, 0]} style={{ pointerEvents: 'none' }}>
         <div style={{ fontSize: 11, fontFamily: 'Inter, sans-serif', color: '#ffd666', background: 'rgba(8,12,20,0.85)', padding: '2px 7px', borderRadius: 6, whiteSpace: 'nowrap' }}>

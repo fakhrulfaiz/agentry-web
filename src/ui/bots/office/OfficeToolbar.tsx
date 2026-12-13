@@ -30,7 +30,7 @@ const styles = stylex.create({
   },
 })
 
-export function OfficeToolbar({ isWalking, onWalkChange, onFind, isSoundOn, onSoundChange, onShortcuts, onKanban, needsCount, onNeeds, notice, children }: {
+export function OfficeToolbar({ isWalking, onWalkChange, onFind, isSoundOn, onSoundChange, onShortcuts, onKanban, needsCount, onNeeds, notice }: {
   isWalking: boolean
   onWalkChange(isWalking: boolean): void
   onFind(): void
@@ -44,8 +44,6 @@ export function OfficeToolbar({ isWalking, onWalkChange, onFind, isSoundOn, onSo
   onNeeds(): void
   /** A short line in the bar, such as "Nobody needs you". */
   notice: string | null
-  /** More buttons at the end of the bar. */
-  children?: React.ReactNode
 }) {
   return (
     <HStack gap={3} vAlign="center" wrap="wrap" xstyle={styles.bar}>
@@ -63,7 +61,6 @@ export function OfficeToolbar({ isWalking, onWalkChange, onFind, isSoundOn, onSo
         />
         {onKanban && <IconButton label="Kanban" size="sm" variant="ghost" icon={<Icon icon={ViewColumnsIcon} />} onClick={onKanban} />}
         <IconButton label="Shortcuts" size="sm" variant="ghost" icon={<Icon icon={QuestionMarkCircleIcon} />} onClick={onShortcuts} />
-        {children}
       </HStack>
       {needsCount > 0 && <Button size="sm" variant="primary" label={needsCount === 1 ? '1 needs you' : `${needsCount} need you`} onClick={onNeeds} />}
       {notice && <HStack role="status"><Text type="supporting" color="secondary">{notice}</Text></HStack>}

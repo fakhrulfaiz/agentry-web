@@ -6,6 +6,12 @@ export const WALL_HEIGHT = 3.8
 const MARGIN = 0.96
 const TILT = Math.PI / 4
 
+/** How far out the view may go: 80, or further when a narrow window or a deep room needs it. */
+export function maxCameraDistance(aspect: number, depth = CANVAS_H): number {
+  const { position, target } = fitCamera(aspect, depth)
+  return Math.max(80, Math.hypot(position[1] - target[1], position[2] - target[2]) + 1)
+}
+
 /** The view that fits a room `depth` deep (canvas units): looking at its middle, from the front. */
 export function fitCamera(aspect: number, depth = CANVAS_H): { position: [number, number, number]; target: [number, number, number] } {
   const tan = Math.tan((CAMERA_FOV * Math.PI) / 360)

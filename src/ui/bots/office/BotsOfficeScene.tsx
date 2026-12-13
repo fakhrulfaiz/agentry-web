@@ -19,12 +19,13 @@ import { buildOfficeColliders } from './colliders'
 import { BotAvatar, STATUS_COLOR, type OfficeBot } from './BotAvatar'
 import type { MapSnapshot } from './office-map'
 import { Seasonal, type Season } from './Seasonal'
+import { isDragEnd } from './keys'
 import { CameraKeys } from './CameraKeys'
 import { Decor } from './Decor'
 import { BOARD, BOARD_SPOT, standPosition, standSpot, TRAY, TRAY_SPOT } from './decor-layout'
 import { deskGroups, planDesks, withoutBot } from './desk-plan'
 import { DepartmentAreas } from './DepartmentAreas'
-import { CAMERA_FOV, fitCamera } from './camera-fit'
+import { CAMERA_FOV, fitCamera, maxCameraDistance } from './camera-fit'
 import { useIsDark } from '@/ui/shared/use-is-dark'
 import { currentHour, daylightAt } from './daylight'
 import { KanbanWall, ReviewTray } from './KanbanWall'
@@ -51,7 +52,7 @@ import { Player, type FollowControls } from './Player'
 import { SceneEnvironment } from './SceneEnvironment'
 import { rackPosition } from './racks'
 import { ServerRoom, type OfficeRack } from './ServerRoom'
-import { createBotSim, goalKeyFor, MAX_STROLLERS, sendOnErrand, stepBotSim, type BotGoal, type BotSeat, type BotSimState } from './sim'
+import { createBotSim, goalKeyFor, MAX_STROLLERS, sendOnErrand, settleBotSim, stepBotSim, type BotGoal, type BotSeat, type BotSimState } from './sim'
 
 const OPENING = fitCamera(1.7)
 
@@ -71,10 +72,13 @@ function CameraFit({ controlsRef, walkMode, depth }: { controlsRef: RefObject<Co
   }, [walkMode])
   useEffect(() => {
     const controls = controlsRef.current
-    if (!controls || walkMode) return
+    if (!controls) return
+    const aspect = size.width / Math.max(size.height, 1)
+    controls.maxDistance = walkMode ? 16 : maxCameraDistance(aspect, depth)
+    if (walkMode) return
     const moved = fitted.current !== null && camera.position.distanceTo(fitted.current) > 0.01
     if (moved) return
-    const { position, target } = fitCamera(size.width / Math.max(size.height, 1), depth)
+    const { position, target } = fitCamera(aspect, depth)
     camera.position.set(...position)
     controls.target.set(...target)
     controls.update()
@@ -93,11 +97,12 @@ function SimDriver({
   botsRef,
   simRef,
   seatsRef,
-  strolling,
+  isMoving,
   mapRef,
   youRef,
 }: {
-  strolling: boolean
+  /** Off with reduced motion: everyone is simply at their seat. */
+  isMoving: boolean
   mapRef: RefObject<MapSnapshot>
   youRef: RefObject<{ x: number; z: number } | null>
   botsRef: RefObject<OfficeBot[]>
@@ -128,7 +133,11 @@ function SimDriver({
       const sim = sims.get(bot.id)
       const assignment = seats.get(bot.id)
       if (!sim || !assignment) continue
-      const canStroll = strolling && bot.status === 'available' && !bot.isCeo && strollers < MAX_STROLLERS
+      if (!isMoving) {
+        settleBotSim(sim, assignment.seat, assignment.goal)
+        continue
+      }
+      const canStroll = bot.status === 'available' && !bot.isCeo && strollers < MAX_STROLLERS
       const wasStrolling = sim.stroll !== null
       stepBotSim(sim, assignment.seat, assignment.goal, delta, others, canStroll)
       if (!wasStrolling && sim.stroll) strollers++
@@ -202,7 +211,6 @@ export default function BotsOfficeScene({ depth, bots, departments, walkMode, ra
         })
       } else {
         const seat = seats[restNext++ % seats.length] ?? seats[0]!
-        // A working bot with no desk (the office is full) works from the lounge.
         map.set(bot.id, { seat: { x: seat.x, y: seat.y, facing: seat.facing }, goal: 'rest' })
       }
     }
@@ -334,6 +342,7 @@ export default function BotsOfficeScene({ depth, bots, departments, walkMode, ra
           rotation={[-Math.PI / 2, 0, 0]}
           position={[0, 0.02, middleZ(depth)]}
           onClick={(e) => {
+            if (isDragEnd(e)) return
             // Only when the floor itself is what was clicked.
             if (e.intersections[0]?.object !== e.object) return
             const x = (e.point.x + WORLD_W / 2) / SCALE
@@ -345,7 +354,7 @@ export default function BotsOfficeScene({ depth, bots, departments, walkMode, ra
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
-      <SimDriver botsRef={botsRef} simRef={simRef} seatsRef={seatsRef} strolling={!reducedMotion} mapRef={mapRef} youRef={youRef} />
+      <SimDriver botsRef={botsRef} simRef={simRef} seatsRef={seatsRef} isMoving={!reducedMotion} mapRef={mapRef} youRef={youRef} />
       <Suspense fallback={null}>
         <Workstations
           workstations={workstations}
@@ -396,7 +405,6 @@ export default function BotsOfficeScene({ depth, bots, departments, walkMode, ra
         screenSpacePanning={false}
         zoomToCursor={!walkMode}
         minDistance={walkMode ? 2.2 : 4}
-        maxDistance={walkMode ? 16 : 80}
         maxPolarAngle={Math.PI / 2.15}
         target={OPENING.target}
         onChange={(e) => {

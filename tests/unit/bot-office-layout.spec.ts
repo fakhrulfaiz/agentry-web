@@ -6,7 +6,6 @@ import {
   DESK_W,
   DIVIDER_X,
   REST_FURNITURE,
-  REST_SEATS,
   buildWorkstations,
   frontZ,
   restSeats,
@@ -23,6 +22,8 @@ import { STATIONS } from '@/ui/bots/office/station-spots'
 
 const open = (ids: string[]) => [{ id: '', name: 'Bots', botIds: ids }]
 const inside = (x: number, y: number, depth = CANVAS_H) => x > 30 && x < CANVAS_W - 30 && y > 30 && y < depth - 30
+
+const REST_SEATS = restSeats(CANVAS_H)
 
 describe('bot office layout', () => {
   it('seats the CEO at the executive desk and the others at their departments desks', () => {
@@ -166,5 +167,14 @@ describe('a big team', () => {
     const colliders = buildOfficeColliders([], false, 0, 0, deeper)
     expect(colliders.some((c) => c.kind === 'box' && c.maxZ > frontZ(deeper))).toBe(true)
     expect(colliders.every((c) => c.kind !== 'box' || c.maxZ <= frontZ(deeper) + 0.2)).toBe(true)
+  })
+})
+
+describe('a resting team', () => {
+  it('sits far enough apart that name tags stay readable', () => {
+    const seats = restSeats(CANVAS_H).slice(0, 16)
+    for (const [i, a] of seats.entries()) {
+      for (const b of seats.slice(i + 1)) expect(Math.abs(a.x - b.x) >= 130 || Math.abs(a.y - b.y) >= 60).toBe(true)
+    }
   })
 })

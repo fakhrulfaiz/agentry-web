@@ -69,7 +69,6 @@ export const MAX_STROLLERS = 2
 
 /** Just inside the south entrance of a room `depth` deep. */
 export const entranceAt = (depth: number): CanvasPoint => ({ x: (OFFICE_DOOR_X + WORLD_W / 2) / SCALE, y: depth - 60 })
-export const ENTRANCE: CanvasPoint = entranceAt(CANVAS_H)
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)
 
@@ -105,6 +104,11 @@ function dampAngle(current: number, target: number, dt: number): number {
   while (diff > Math.PI) diff -= Math.PI * 2
   while (diff < -Math.PI) diff += Math.PI * 2
   return current + diff * Math.min(1, TURN_RATE * dt)
+}
+
+/** Reduced motion: the bot is simply at its seat, with no walk. */
+export function settleBotSim(state: BotSimState, seat: BotSeat, goal: BotGoal): void {
+  Object.assign(state, { x: seat.x, y: seat.y, facing: seat.facing, seat, goal, anim: 'sit', path: [], wait: 0, stroll: null, errands: [] })
 }
 
 /** Starts an errand now: walk to its spot from wherever the bot is. */

@@ -2,6 +2,7 @@
 
 /** The usable things around the office: a simple object each, with a sign carrying its name and one live line. */
 import { useEffect, useMemo } from 'react'
+import { isDragEnd } from './keys'
 import { canvasTexture, drawSign } from './decor-canvas'
 import { useIsDark } from '@/ui/shared/use-is-dark'
 import { toWorld } from './layout'
@@ -100,6 +101,7 @@ function Station({ station }: { station: OfficeStation }) {
     <group
       position={toWorld(station.x, station.y)}
       onClick={(e) => {
+        if (isDragEnd(e)) return
         e.stopPropagation()
         station.onSelect()
       }}

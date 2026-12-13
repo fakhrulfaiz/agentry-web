@@ -149,6 +149,11 @@ export function drawWall(ctx: CanvasRenderingContext2D, columns: readonly WallCo
   }
 }
 
+/** The title of the card each bot is working on now. */
+export function runningCards(cards: readonly KanbanCard[]): Map<string, string> {
+  return new Map(cards.flatMap((c) => (c.status === 'running' && c.assignee !== null ? [[c.assignee, c.title] as const] : [])))
+}
+
 export interface CardWalk {
   botId: string
   kind: 'take' | 'review' | 'return'

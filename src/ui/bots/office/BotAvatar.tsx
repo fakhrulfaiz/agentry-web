@@ -11,6 +11,7 @@ import { useRef, useState, type RefObject } from 'react'
 import type { Group } from 'three'
 import { statusWords } from '../BotStatusMark'
 import type { RoomStatus } from '../room-status'
+import { isDragEnd } from './keys'
 import type { ComputerScreen } from './DeskScreen'
 import { MascotRig, type AnimRequest, type MascotLook } from './MascotRig'
 import { toWorld } from './layout'
@@ -86,6 +87,7 @@ export function BotAvatar({
     <group
       ref={groupRef}
       onClick={(e) => {
+        if (isDragEnd(e)) return
         e.stopPropagation()
         bot.onSelect()
       }}

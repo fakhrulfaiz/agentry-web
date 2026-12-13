@@ -137,17 +137,14 @@ function officeWalls(depth: number): StaticCollider[] {
 const OFFICE_FURNITURE: StaticCollider[] = [
   ...REST_FURNITURE.flatMap((f): StaticCollider[] => {
     if (f.type === 'couch') return [canvasBox(f.x, f.y, 100, 40)]
-    if (f.type === 'whitePot') return [canvasCircle(f.x + 15, f.y + 15, 0.4)]
     return []
   }),
 ]
 
 const CEO_FURNITURE: StaticCollider[] = [
   ...EXECUTIVE_DECOR.flatMap((f): StaticCollider[] => {
-    if (f.type === 'couch') return [canvasBox(f.x, f.y, 100, 40)]
     if (f.type === 'sofaChair') return [canvasCircle(f.x, f.y, 0.55)]
     if (f.type === 'plant') return [canvasCircle(f.x + 12, f.y + 12, 0.4)]
-    if (f.type === 'whitePot') return [canvasCircle(f.x + 15, f.y + 15, 0.4)]
     return []
   }),
   // The executive desk without its chair side (the seat stays reachable).

@@ -6,6 +6,7 @@ import { useIsDark } from '@/ui/shared/use-is-dark'
 import { canvasTexture, drawSign } from './decor-canvas'
 import { BOARD, TRAY } from './decor-layout'
 import { drawWall, wallCardAt, WALL_H, WALL_W, type WallColumn } from './kanban-wall'
+import { isDragEnd } from './keys'
 import { toWorld, WORLD_H } from './layout'
 
 const WALL_FACE = -WORLD_H / 2 + 0.14
@@ -44,6 +45,7 @@ export const KanbanWall = memo(function KanbanWall({ columns, onOpenCard, onOpen
       <mesh
         position={[0, 0, 0.02]}
         onClick={(e) => {
+          if (isDragEnd(e)) return
           e.stopPropagation()
           const uv = e.uv
           const id = uv ? wallCardAt(columns, uv.x, 1 - uv.y) : null
@@ -73,6 +75,7 @@ export const ReviewTray = memo(function ReviewTray({ count, onSelect }: { count:
     <group
       position={position}
       onClick={(e) => {
+        if (isDragEnd(e)) return
         e.stopPropagation()
         onSelect()
       }}

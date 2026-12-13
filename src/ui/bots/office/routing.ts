@@ -4,6 +4,7 @@
  * changes region goes out through its door onto the corridor (y 450) and in through the
  * other's, so nobody crosses glass, the partition or a desk row.
  */
+import { DESK_CELL, DESK_GRID_X } from './desk-plan'
 import { CEO_DOOR_X, CEO_OFFICE, DIVIDER_X, DOOR_Y } from './layout'
 
 export interface CanvasPoint {
@@ -43,10 +44,20 @@ function dedupe(points: CanvasPoint[]): CanvasPoint[] {
   return points.filter((p, i) => i === 0 || p.x !== points[i - 1]!.x || p.y !== points[i - 1]!.y)
 }
 
+/** The lane left of the desk cell at `x`. */
+const laneAt = (x: number) => DESK_GRID_X + Math.max(0, Math.floor((x - DESK_GRID_X) / DESK_CELL)) * DESK_CELL
+/** Two points closer than this, front to back, are in the same desk row. */
+const SAME_ROW = 60
+
 /** Waypoints from `from` to `to` (excluding `from`, including `to`). */
 export function officeRoute(from: CanvasPoint, to: CanvasPoint): CanvasPoint[] {
   const a = regionOf(from)
   const b = regionOf(to)
+  if (a === 'desks' && b === 'desks' && Math.abs(from.y - to.y) > SAME_ROW) {
+    // Up or down the lane, not through the desks between the rows.
+    const lane = laneAt(from.x)
+    return dedupe([{ x: lane, y: from.y }, { x: lane, y: to.y }, to])
+  }
   if (a === b) return [to]
   return dedupe([...exit(a, from), ...exit(b, to).reverse(), to])
 }

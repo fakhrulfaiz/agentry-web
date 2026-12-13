@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { buildOfficeColliders, resolveStaticColliders } from '@/ui/bots/office/colliders'
 import { BOARD_SPOT, standSpot, TRAY_SPOT } from '@/ui/bots/office/decor-layout'
-import { DIVIDER_X, DOOR_Y, GLASS_WALLS, INTERIOR_WALLS, REST_SEATS, buildWorkstations, interiorWalls, restSeats, roomDepth, toWorld, type WallSegment } from '@/ui/bots/office/layout'
+import { CANVAS_H, DIVIDER_X, DOOR_Y, GLASS_WALLS, buildWorkstations, interiorWalls, restSeats, roomDepth, toWorld, type WallSegment } from '@/ui/bots/office/layout'
 import { officeRoute, visitRoute } from '@/ui/bots/office/routing'
-import { createBotSim, goalKeyFor, sendOnErrand, stepBotSim } from '@/ui/bots/office/sim'
+import { createBotSim, goalKeyFor, sendOnErrand, settleBotSim, stepBotSim } from '@/ui/bots/office/sim'
 
 const open = (ids: string[]) => [{ id: '', name: 'Bots', botIds: ids }]
 
@@ -16,6 +16,8 @@ const hits = (a: { x: number; y: number }, b: { x: number; y: number }, w: WallS
   }
   return false
 }
+
+const REST_SEATS = restSeats(CANVAS_H)
 
 describe('office routing', () => {
   const stations = buildWorkstations(open(Array.from({ length: 21 }, (_, i) => `b${i}`)), null)
@@ -36,7 +38,7 @@ describe('office routing', () => {
         expect(route.at(-1)).toEqual(to)
         let at = from
         for (const next of route) {
-          for (const wall of INTERIOR_WALLS) expect(hits(at, next, wall)).toBe(false)
+          for (const wall of interiorWalls(CANVAS_H)) expect(hits(at, next, wall)).toBe(false)
           for (const wall of GLASS_WALLS) expect(hits(at, next, wall)).toBe(false)
           at = next
         }
@@ -179,5 +181,31 @@ describe('office colliders', () => {
     const open = { x: dx, z: dzDoor }
     resolveStaticColliders(colliders, open)
     expect(open).toEqual({ x: dx, z: dzDoor })
+  })
+})
+
+describe('walks between desk rows', () => {
+  it('go up the lane, through no desk', () => {
+    const stations = buildWorkstations(open(Array.from({ length: 35 }, (_, i) => `b${i}`)), null)
+    const boxes = stations.map((s) => ({ id: s.id, x: s.deskX, y: s.deskY - 18, w: 125, h: 18 }))
+    for (const a of stations) {
+      for (const b of stations) {
+        if (a.deskY === b.deskY) continue
+        let at = { x: a.seatX, y: a.seatY }
+        for (const next of officeRoute(at, { x: b.seatX, y: b.seatY })) {
+          expect(boxes.some((box) => hits(at, next, box))).toBe(false)
+          at = next
+        }
+      }
+    }
+  })
+})
+
+describe('reduced motion', () => {
+  it('puts a bot at its seat at once, whatever it was doing', () => {
+    const state = createBotSim('a', REST_SEATS[0]!, 'rest', 3, true)
+    sendOnErrand(state, BOARD_SPOT, 1, 'drop')
+    settleBotSim(state, REST_SEATS[1]!, 'rest')
+    expect(state).toMatchObject({ x: REST_SEATS[1]!.x, y: REST_SEATS[1]!.y, anim: 'sit', wait: 0, stroll: null, isCarrying: true })
   })
 })
