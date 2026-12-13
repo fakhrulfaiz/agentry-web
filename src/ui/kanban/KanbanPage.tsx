@@ -18,14 +18,13 @@ import { ArchiveBoxIcon, ArrowPathIcon, BoltIcon, PlusIcon } from '@heroicons/re
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, useState } from 'react'
 import type { KanbanCard, OAIAgent } from '@/api/types'
-import { STATUS_LABEL, type DragAction } from '@/kanban/columns'
+import { STATUS_LABEL } from '@/kanban/columns'
 import { useKanban } from '@/kanban/use-kanban'
 import { FilterChips } from '@/ui/shared/FilterChips'
 import { PageTitle } from '@/ui/shared/PageTitle'
 import { usePageScope } from '@/ui/shared/page-scope'
-import { CardDrawer } from './CardDrawer'
-import { MoveDialog, NewCardDialog } from './CardDialogs'
 import { KanbanBoard } from './KanbanBoard'
+import { useCardLayer } from './use-card-layer'
 
 const ALL = 'all'
 const NONE_HIDDEN: ReadonlySet<string> = new Set()
@@ -54,9 +53,6 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
   const board = useKanban()
   const scope = usePageScope()
   const [filter, setFilter] = useState<string>(ALL)
-  const [openId, setOpenId] = useState<string | null>(null)
-  const [creating, setCreating] = useState(false)
-  const [pendingMove, setPendingMove] = useState<{ cardId: string; action: DragAction } | null>(null)
   const [nudged, setNudged] = useState(false)
 
   const agents: OAIAgent[] = scope === null ? board.agents : scope.sources.map(s => ({ id: s.id, name: s.label }) as OAIAgent)
@@ -67,9 +63,6 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
   const tools = scope === null ? board.tools : []
   const matches = (c: KanbanCard) => filter.startsWith(CODING) ? c.coding?.tool === filter.slice(CODING.length) : c.assignee === filter
   const shown = filter === ALL ? cards : cards.filter(matches)
-  const open = cards.find(c => c.id === openId) ?? null
-  // The card in the dialog is the latest one, so a refresh while typing never sends an old revision.
-  const moving = pendingMove === null ? null : (cards.find(c => c.id === pendingMove.cardId) ?? null)
   const count = (id: string) => cards.filter(c => c.assignee === id && c.status !== 'archived').length
   const toolCount = (id: string) => cards.filter(c => c.coding?.tool === id && c.status !== 'archived').length
   // A signed-in tool, or one a card still names.
@@ -93,10 +86,7 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
     if (said.length > 0) setAnnouncement(said.join('. '))
   }, [board.cards])
 
-  const move = (card: KanbanCard, action: DragAction) => {
-    if (action.needs === undefined) void board.move(card, { status: action.status })
-    else setPendingMove({ cardId: card.id, action })
-  }
+  const cardLayer = useCardLayer({ board, cards, agents, tools, isAssigneeRequired: scope !== null })
 
   return (
     <div {...stylex.props(styles.page)}>
@@ -120,7 +110,7 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
             isLoading={nudged}
             onClick={() => { setNudged(true); void board.dispatch().finally(() => setNudged(false)) }}
           />
-          <Button label="New card" variant="primary" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setCreating(true)} />
+          <Button label="New card" variant="primary" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => cardLayer.create()} />
         </HStack>
       </HStack>
 
@@ -133,46 +123,9 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
 
       {board.cards === null && board.error === null
         ? <HStack gap={3}><Skeleton height={320} width={248} index={0} /><Skeleton height={320} width={248} index={1} /><Skeleton height={320} width={248} index={2} /></HStack>
-        : <KanbanBoard cards={shown} allCards={every} agents={agents} tools={tools} sandboxes={board.sandboxes} showArchived={board.showArchived} onOpen={card => setOpenId(card.id)} onMove={move} />}
+        : <KanbanBoard cards={shown} allCards={every} agents={agents} tools={tools} sandboxes={board.sandboxes} showArchived={board.showArchived} onOpen={card => cardLayer.open(card.id)} onMove={cardLayer.move} />}
 
-      <NewCardDialog
-        isOpen={creating}
-        agents={agents}
-        tools={tools}
-        sandboxes={board.sandboxes}
-        isAssigneeRequired={scope !== null}
-        onClose={() => setCreating(false)}
-        onCreate={input => board.create({ title: input.title, body: input.body, assignee: input.assignee, ...(input.coding === null ? {} : { coding: input.coding }), status: input.status })}
-      />
-      <MoveDialog
-        card={moving}
-        move={pendingMove?.action ?? null}
-        onClose={() => setPendingMove(null)}
-        onSubmit={async extra => {
-          if (pendingMove === null || moving === null) return false
-          const ok = await board.move(moving, { status: pendingMove.action.status, ...extra })
-          if (ok) setPendingMove(null)
-          return ok
-        }}
-      />
-      <CardDrawer
-        card={open}
-        cards={cards}
-        agents={agents}
-        tools={tools}
-        sandboxes={board.sandboxes}
-        problem={board.actionError}
-        onDismissProblem={board.clearActionError}
-        onClose={() => setOpenId(null)}
-        onSave={async (card, { coding, ...patch }) => {
-          // An older API never sees the field unless a card is given to a tool or taken back from one.
-          await board.update(card, { ...patch, ...(coding !== null || card.coding != null ? { coding } : {}) })
-        }}
-        onMove={move}
-        onComment={async (card, text) => { await board.comment(card, text) }}
-        onSendBack={(card, text) => board.sendBack(card, text)}
-        onDelete={async card => { if (await board.remove(card)) setOpenId(null) }}
-      />
+      {cardLayer.layer}
     </div>
   )
 }

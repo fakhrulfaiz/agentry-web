@@ -6,7 +6,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { KanbanCard, KanbanCoding, OAIAgent, SandboxEnvironment } from '@/api/types'
 import type { CodingTool } from '@/coding/tools'
 import { assigneeOptions, suggestedSummary, toolOfValue } from '@/kanban/coding'
@@ -58,8 +58,10 @@ export function AssigneeFields({ agents, tools, sandboxes, value, sandbox, onCha
   )
 }
 
-export function NewCardDialog({ isOpen, agents, tools = [], sandboxes = [], isAssigneeRequired = false, onClose, onCreate }: {
+export function NewCardDialog({ isOpen, assignee: initialAssignee = NONE, agents, tools = [], sandboxes = [], isAssigneeRequired = false, onClose, onCreate }: {
   isOpen: boolean
+  /** The Assignee choice the form opens with (an agent id); nobody when left out. */
+  assignee?: string
   agents: readonly OAIAgent[]
   /** Coding tools to give the card to; leave out where they are not offered. */
   tools?: readonly CodingTool[]
@@ -71,7 +73,9 @@ export function NewCardDialog({ isOpen, agents, tools = [], sandboxes = [], isAs
 }) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
-  const [assignee, setAssignee] = useState(NONE)
+  const [assignee, setAssignee] = useState(initialAssignee)
+  // Opened for a given assignee (a bot's "Give a card"), the choice starts there whatever was picked before.
+  useEffect(() => { if (isOpen && initialAssignee !== NONE) setAssignee(initialAssignee) }, [isOpen, initialAssignee])
   const [sandbox, setSandbox] = useState(NONE)
   const [status, setStatus] = useState<'triage' | 'todo' | 'ready'>('todo')
   const complete = assigneeComplete(assignee, sandbox)
@@ -82,7 +86,7 @@ export function NewCardDialog({ isOpen, agents, tools = [], sandboxes = [], isAs
     setBusy(true)
     const ok = await onCreate({ title: title.trim(), body, ...assigneeOf(assignee, sandbox), status })
     setBusy(false)
-    if (ok) { setTitle(''); setBody(''); setAssignee(NONE); setSandbox(NONE); setStatus('todo'); onClose() }
+    if (ok) { setTitle(''); setBody(''); setAssignee(initialAssignee); setSandbox(NONE); setStatus('todo'); onClose() }
   }
   return (
     <FormDialog

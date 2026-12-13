@@ -27,10 +27,21 @@ export interface BotSimState {
   path: CanvasPoint[]
   /** Seconds before the bot comes through the entrance (hidden until then). */
   wait: number
-  /** Where a resting bot is strolling to, and how long it still lingers there. */
-  stroll: { spot: BotSeat; linger: number; isErrand?: boolean } | null
+  /** Where a resting bot is strolling to (or an errand goes), and how long it still lingers there. */
+  stroll: { spot: BotSeat; linger: number; isErrand?: boolean; then?: Errand['then']; isDone?: boolean } | null
+  /** Whether the bot holds a Kanban card. */
+  isCarrying: boolean
+  /** Errands waiting for the one under way to finish. */
+  errands: Errand[]
   /** Seconds of sitting left before the next stroll. */
   nextStroll: number
+}
+
+/** A place to go for a while; `then` is done on arrival: pick a card up or put it down. */
+export interface Errand {
+  spot: BotSeat
+  linger: number
+  then?: 'take' | 'drop'
 }
 
 const spot = (x: number, y: number, lookX: number, lookY: number): BotSeat => ({
@@ -70,8 +81,8 @@ export function goalKeyFor(status: RoomStatus, isCeo: boolean): BotGoal {
 }
 
 /** A bot at its seat, or with `enterAfter` seconds, waiting to walk in. */
-export function createBotSim(id: string, seat: BotSeat, goal: BotGoal, enterAfter?: number): BotSimState {
-  const base = { id, goal, seat, stroll: null, nextStroll: between(3, 15) }
+export function createBotSim(id: string, seat: BotSeat, goal: BotGoal, enterAfter?: number, isCarrying = false): BotSimState {
+  const base = { id, goal, seat, stroll: null, nextStroll: between(3, 15), isCarrying, errands: [] }
   if (enterAfter === undefined) {
     return { ...base, x: seat.x, y: seat.y, facing: seat.facing, anim: 'sit', path: [], wait: 0 }
   }
@@ -96,11 +107,21 @@ function dampAngle(current: number, target: number, dt: number): number {
   return current + diff * Math.min(1, TURN_RATE * dt)
 }
 
-/** Send a bot somewhere for a while, whatever it is doing; it goes back to its seat afterwards. */
-export function sendOnErrand(state: BotSimState, spot: BotSeat, linger = 6): void {
+/** Starts an errand now: walk to its spot from wherever the bot is. */
+function beginErrand(state: BotSimState, errand: Errand): void {
   state.wait = 0
-  state.stroll = { spot, linger, isErrand: true }
-  state.path = officeRoute({ x: state.x, y: state.y }, spot)
+  state.stroll = { spot: errand.spot, linger: errand.linger, isErrand: true, then: errand.then }
+  state.path = officeRoute({ x: state.x, y: state.y }, errand.spot)
+}
+
+/**
+ * Send a bot somewhere for a while, whatever it is doing; it goes back to its seat afterwards. An errand
+ * already under way finishes first, and this one follows it. `then` is done on arrival.
+ */
+export function sendOnErrand(state: BotSimState, spot: BotSeat, linger = 6, then?: Errand['then']): void {
+  const errand: Errand = { spot, linger, then }
+  if (state.stroll?.isErrand) state.errands.push(errand)
+  else beginErrand(state, errand)
 }
 
 /**
@@ -135,11 +156,17 @@ export function stepBotSim(
 
   if (state.path.length === 0) {
     if (state.stroll) {
+      if (state.stroll.then && !state.stroll.isDone) {
+        state.stroll.isDone = true
+        state.isCarrying = state.stroll.then === 'take'
+      }
       state.stroll.linger -= step
       if (state.stroll.linger <= 0) {
         state.stroll = null
         state.nextStroll = between(12, 35)
-        state.path = officeRoute({ x: state.x, y: state.y }, state.seat)
+        const next = state.errands.shift()
+        if (next) beginErrand(state, next)
+        else state.path = officeRoute({ x: state.x, y: state.y }, state.seat)
       }
     } else if (canStroll && state.goal === 'rest') {
       state.nextStroll -= step
