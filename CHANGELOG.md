@@ -2,6 +2,10 @@
 
 All notable changes to Agentry Web are recorded here.
 
+## Unreleased
+
+- 2026-12-13: The Office is a wider room that fills the page: Agentry's glass office, the lounge behind a low partition, desks at the front with a rug and a sign per department (bots without one share an open area, 21 desks), the page's own colours in light and dark, and no lawn, street or sky. Bots and the player are larger; a tag is a status dot and the name, with the bubble and state words on hover or when the bot needs you. The camera fits the room on open and on resize. The controls are a floating bar (Walk, Find, Sound, Shortcuts, and "N need you" when bots wait); the first-visit tour, the meeting table, the team board and the instruction text are gone, and the minimap shows in walk mode only.
+
 ## 0.6.0 - 2026-12-13
 
 - 2026-12-13: Fixes from the final release review: Continue on a coding card continues that card's run (not the tool's latest one) and, if the API no longer has the run, says so and offers New session; "Git name and email" shows whenever coding tools are listed, also before any sign-in ("Use for coding" still needs two signed-in tools); "New session" picked from the `@` menu no longer sticks to a later hand-typed `@tool`; the suggested Done summary keeps underscores and asterisks inside names (`get_user_by_id`); in a bot chat a coding run that failed, was stopped or was interrupted keeps its card with the reason and Continue (only a completed run is one line). No web text or route refers to the old `/agents/connectors/claude-code` or says the sign-in is under Settings.

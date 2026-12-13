@@ -1,10 +1,12 @@
 'use client'
 
 /** A small floor plan in the corner: every bot as a dot, you as a ring; click it to go there. */
+import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, type RefObject } from 'react'
 import { CEO_OFFICE, CANVAS_H, CANVAS_W, DIVIDER_X, DOOR_Y_MAX, DOOR_Y_MIN } from './layout'
 import type { MapSnapshot } from './office-map'
+import { rackPosition, SHOWN_RACKS } from './racks'
 import { STATIONS } from './station-spots'
 
 const SIZE_W = 188
@@ -17,7 +19,13 @@ const styles = stylex.create({
     inlineSize: 188,
     blockSize: 122,
     cursor: 'crosshair',
-    borderRadius: 8,
+    borderRadius: radiusVars['--radius-container'],
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colorVars['--color-border'],
+    backgroundColor: colorVars['--color-background-surface'],
+    color: colorVars['--color-text-secondary'],
+    textDecorationColor: colorVars['--color-text-primary'],
     // Above the 3D name tags.
     zIndex: 100000000,
   },
@@ -36,11 +44,16 @@ export function OfficeMap({ snapshotRef, onPick }: { snapshotRef: RefObject<MapS
     canvas.height = SIZE_H * dpr
     const draw = () => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.fillStyle = 'rgba(247,245,240,0.92)'
+      const css = getComputedStyle(canvas)
+      // The theme's colours, as the browser resolves them on this canvas.
+      const surface = css.backgroundColor
+      const line = css.borderTopColor
+      const quiet = css.color
+      const strong = css.textDecorationColor
+      ctx.fillStyle = surface
       ctx.fillRect(0, 0, SIZE_W, SIZE_H)
-      ctx.strokeStyle = '#8a8f98'
+      ctx.strokeStyle = line
       ctx.lineWidth = 1.5
-      ctx.strokeRect(0.75, 0.75, SIZE_W - 1.5, SIZE_H - 1.5)
       ctx.beginPath()
       ctx.moveTo(DIVIDER_X * k, 0)
       ctx.lineTo(DIVIDER_X * k, DOOR_Y_MIN * k)
@@ -48,7 +61,8 @@ export function OfficeMap({ snapshotRef, onPick }: { snapshotRef: RefObject<MapS
       ctx.lineTo(DIVIDER_X * k, SIZE_H)
       ctx.strokeRect(CEO_OFFICE.minX * k, CEO_OFFICE.minY * k, (CEO_OFFICE.maxX - CEO_OFFICE.minX) * k, (CEO_OFFICE.maxY - CEO_OFFICE.minY) * k)
       ctx.stroke()
-      ctx.fillStyle = '#b9bec7'
+      ctx.fillStyle = quiet
+      for (let i = 0; i < SHOWN_RACKS; i++) ctx.fillRect(rackPosition(i).x * k - 2, rackPosition(i).y * k - 3, 4, 6)
       for (const station of STATIONS) ctx.fillRect(station.x * k - 2, station.y * k - 2, 4, 4)
       const snap = snapshotRef.current
       for (const dot of snap.dots) {
@@ -58,7 +72,7 @@ export function OfficeMap({ snapshotRef, onPick }: { snapshotRef: RefObject<MapS
         ctx.fill()
       }
       if (snap.you) {
-        ctx.strokeStyle = '#19398d'
+        ctx.strokeStyle = strong
         ctx.lineWidth = 2
         ctx.beginPath()
         ctx.arc(snap.you.x * k, snap.you.y * k, 5, 0, Math.PI * 2)
