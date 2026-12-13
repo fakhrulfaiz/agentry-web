@@ -25,6 +25,7 @@ import { codingLogo, type CodingTool } from '@/coding/tools'
 import { codingFace, sandboxName, toolName } from '@/kanban/coding'
 import { COLUMNS, bucketCards, dragAction, nextActions, type Column, type DragAction } from '@/kanban/columns'
 import { ago } from '@/ui/sandboxes/overview'
+import { useSectionHref } from '@/ui/shell/section-href'
 import { AppLogo } from '@/ui/shared/AppLogo'
 
 const styles = stylex.create({
@@ -104,6 +105,7 @@ function CardView({ card, agents, tools, sandboxes, byId, onOpen, onMove }: {
   onMove(card: KanbanCard, action: DragAction): void
 }) {
   const [hover, setHover] = useState(false)
+  const section = useSectionHref()
   const agent = card.assignee === null ? null : (agents.find(a => a.id === card.assignee)?.name ?? card.assignee)
   const progress = parentProgress(card, byId)
   const coding = card.coding ?? null
@@ -122,7 +124,7 @@ function CardView({ card, agents, tools, sandboxes, byId, onOpen, onMove }: {
           {card.needs_you === true && (
             <HStack gap={2} align="center" justify="between">
               <Token label="Needs you" color="orange" size="sm" />
-              <Button label="Answer" size="sm" variant="primary" href={`/c/${card.runs.at(-1)?.session_id ?? ''}`} />
+              <Button label="Answer" size="sm" variant="primary" href={section(`/c/${card.runs.at(-1)?.session_id ?? ''}`)} />
             </HStack>
           )}
           {card.waiting_for != null && <Text type="supporting" color="secondary" maxLines={2}>Waiting for {card.waiting_for}</Text>}

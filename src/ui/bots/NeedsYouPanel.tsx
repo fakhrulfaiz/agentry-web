@@ -50,7 +50,7 @@ async function cardNeeds(bots: readonly Bot[]): Promise<Need[]> {
           .map((action) => ({
             sessionId, actionId: action.id, prompt: action.prompt,
             roomId: `card:${card.id}`, roomName: card.title, botName: bot.name, botId: bot.id,
-            href: `/c/${encodeURIComponent(sessionId)}`,
+            href: `/bots/chat/${encodeURIComponent(sessionId)}`,
             isCard: true,
             ...(action.kind === 'user_question' ? { isQuestion: true } : {}),
           }))

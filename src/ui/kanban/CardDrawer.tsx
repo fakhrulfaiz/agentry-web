@@ -24,6 +24,7 @@ import type { KanbanCard, KanbanCoding, KanbanStatus, OAIAgent, SandboxEnvironme
 import { changesLine, type CodingTool } from '@/coding/tools'
 import { assigneeValue, lastRun, toolName } from '@/kanban/coding'
 import { COLUMNS, STATUS_LABEL, dragAction, nextActions, type DragAction } from '@/kanban/columns'
+import { useSectionHref } from '@/ui/shell/section-href'
 import { Markdown } from '@/ui/chat/Markdown'
 import { AssigneeFields, assigneeComplete, assigneeOf } from './CardDialogs'
 
@@ -69,6 +70,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
   const [note, setNote] = useState('')
   const [change, setChange] = useState('')
   const [busy, setBusy] = useState(false)
+  const section = useSectionHref()
   const top = useRef<HTMLElement>(null)
   // Re-seed the form when another card opens, or when the card changed on the server and nothing here is edited;
   // a refresh (an agent comment, the dispatcher) never wipes what is being typed.
@@ -138,7 +140,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
           <HStack gap={1} align="center"><Button label="Close" size="sm" variant="secondary" onClick={onClose} /></HStack>
         </HStack>
         {card.needs_you === true && last !== undefined && (
-          <Banner status="warning" title="Needs you" endContent={<Button label="Answer" size="sm" variant="primary" href={`/c/${last.session_id}`} />} />
+          <Banner status="warning" title="Needs you" endContent={<Button label="Answer" size="sm" variant="primary" href={section(`/c/${last.session_id}`)} />} />
         )}
         {problem !== null && <Banner status="error" title={problem} endContent={onDismissProblem === undefined ? undefined : <Button label="Dismiss" size="sm" onClick={onDismissProblem} />} />}
         {card.blocked_reason !== null && <Text color="secondary">Blocked: {card.blocked_reason}</Text>}
@@ -159,7 +161,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
                 ))}
               </VStack>
             )}
-            {last.session_id !== '' && <HStack><Link href={`/c/${last.session_id}`}>Open chat</Link></HStack>}
+            {last.session_id !== '' && <HStack><Link href={section(`/c/${last.session_id}`)}>Open chat</Link></HStack>}
             {onSendBack !== undefined && (
               <>
                 <TextArea label="What should change?" value={change} onChange={setChange} rows={3} />
@@ -219,7 +221,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
             <VStack key={run.id} gap={1}>
               <HStack gap={2} align="center" justify="between">
                 <Text>{run.coding === undefined ? ownerName : toolName(tools, run.coding.tool)} · {run.outcome}</Text>
-                {run.session_id !== '' && !(hasResult && run === last) && <Link href={`/c/${run.session_id}`}>Open chat</Link>}
+                {run.session_id !== '' && !(hasResult && run === last) && <Link href={section(`/c/${run.session_id}`)}>Open chat</Link>}
               </HStack>
               <Timestamp value={run.started_at * 1000} format="date_time" type="supporting" />
               {run.summary !== null && !(hasResult && run === last) && <Text type="supporting" color="secondary">{run.summary}</Text>}

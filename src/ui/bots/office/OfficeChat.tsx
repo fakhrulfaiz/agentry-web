@@ -175,7 +175,7 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, card, onSent, 
               <Text type="supporting" color="secondary">Kanban card: {card.title} · {STATUS_LABEL[card.status]}</Text>
               {card.summary !== null && <Markdown text={card.summary} />}
               {card.status === 'running' && <LiveAsks key={card.sessionId} sessionId={card.sessionId} botName={bot.name} />}
-              <Link href={`/c/${card.sessionId}`}>Open card chat</Link>
+              <Link href={`/bots/chat/${card.sessionId}`}>Open card chat</Link>
             </VStack>
           )}
           <div ref={end} />

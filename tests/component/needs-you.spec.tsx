@@ -79,8 +79,8 @@ describe('Needs-you panel', () => {
     apiMock.getSession.mockResolvedValue({ id: 'sess_card', status: 'requires_action', required_actions: [{ type: 'approval', id: 'q1', kind: 'user_question', prompt: 'Which three topics?', options: [] }] })
     render(<NeedsYouPanel />)
     await screen.findByText(/Ada: Which three topics\?/)
-    expect(screen.getByRole('link', { name: 'Research topics' })).toHaveAttribute('href', '/c/sess_card')
-    expect(screen.getByRole('link', { name: 'Answer' })).toHaveAttribute('href', '/c/sess_card')
+    expect(screen.getByRole('link', { name: 'Research topics' })).toHaveAttribute('href', '/bots/chat/sess_card')
+    expect(screen.getByRole('link', { name: 'Answer' })).toHaveAttribute('href', '/bots/chat/sess_card')
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
   })
 

@@ -45,7 +45,7 @@ describe('office chat', () => {
     const created = vi.spyOn(api, 'createRoom').mockResolvedValue({ id: 'r2' } as never)
     render(<OfficeChat bot={{ id: 'b1', name: 'Ada' } as never} rooms={[]} roomId="r1" card={{ title: 'Research', sessionId: 'sess_card', status: 'running', summary: null }} onSent={() => {}} onClose={() => {}} />)
     expect(screen.getByText('Kanban card: Research · In progress')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Open card chat' }).getAttribute('href')).toBe('/c/sess_card')
+    expect(screen.getByRole('link', { name: 'Open card chat' }).getAttribute('href')).toBe('/bots/chat/sess_card')
     await waitFor(() => expect(session).toHaveBeenCalledWith('sess_card'))
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
     await waitFor(() => expect(lines).toHaveBeenCalledWith('r2'))
