@@ -2,7 +2,7 @@
 
 /**
  * Talk to a bot without leaving the office: the latest lines of its chat, its
- * approval and question cards, and a box to type in. Esc closes it.
+ * approval and question cards (also those of a Kanban card it is on), New chat, and a box to type in. Esc closes it.
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -51,11 +51,13 @@ function LiveAsks({ sessionId, botName }: { sessionId: string; botName: string }
   )
 }
 
-export function OfficeChat({ bot, rooms, roomId: preferredRoomId, onSent, onGiveCard, onClose }: {
+export function OfficeChat({ bot, rooms, roomId: preferredRoomId, card, onSent, onGiveCard, onClose }: {
   bot: Bot
   rooms: readonly Room[]
   /** The chat that needs you or is being worked on; else the bot's latest. */
   roomId: string | null
+  /** The Kanban card waiting for you: its question is answered here too. */
+  card?: { title: string; sessionId: string }
   onSent(text: string): void
   /** Open a new Kanban card for this bot. */
   onGiveCard?(botId: string): void
@@ -112,6 +114,19 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, onSent, onGive
     end.current?.scrollIntoView?.({ block: 'nearest' })
   }, [lastId])
 
+  const startChat = async () => {
+    setError(null)
+    try {
+      const room = await api.createRoom({ member_bot_ids: [bot.id] })
+      setLines(null)
+      setSessionId(null)
+      setRoomId(room.id)
+      announceBotRosterChanged()
+    } catch (err) {
+      fail(err, 'Could not start a chat.')
+    }
+  }
+
   const send = async () => {
     const line = text.trim()
     if (line === '' || roomId === null || sending) return
@@ -137,6 +152,7 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, onSent, onGive
       title={bot.name}
       extra={
         <HStack gap={2} vAlign="center">
+          <Button label="New chat" size="sm" variant="secondary" onClick={() => void startChat()} />
           {onGiveCard && <Button label="Give a card" size="sm" variant="secondary" onClick={() => onGiveCard(bot.id)} />}
           <Link href={chatHref(bot.id, undefined, roomId ?? undefined)}>Full chat</Link>
         </HStack>
@@ -153,6 +169,12 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, onSent, onGive
             </VStack>
           ))}
           {sessionId !== null && <LiveAsks key={sessionId} sessionId={sessionId} botName={bot.name} />}
+          {card !== undefined && (
+            <VStack gap={2}>
+              <Text type="supporting" color="secondary">Kanban card: {card.title}</Text>
+              <LiveAsks key={card.sessionId} sessionId={card.sessionId} botName={bot.name} />
+            </VStack>
+          )}
           <div ref={end} />
         </VStack>
       </div>

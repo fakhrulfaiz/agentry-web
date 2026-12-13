@@ -125,7 +125,7 @@ export function BotAvatar({
         <div style={{ position: 'relative', fontSize: 11, fontWeight: 500, fontFamily: 'Inter, sans-serif', color: 'var(--color-text-primary)', background: 'var(--color-background-surface)', padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap', border: '1px solid var(--color-border)' }}>
           {/* Grows upwards from the name tag, so it never covers it. */}
           {showMore && bot.bubble && (
-            <div style={{ position: 'absolute', bottom: 'calc(100% + 5px)', left: '50%', transform: 'translateX(-50%)', color: 'var(--color-text-primary)', background: isCalling ? 'var(--color-background-warning, #ffe9bd)' : 'var(--color-background-surface)', padding: '4px 8px', borderRadius: 8, width: 'max-content', maxWidth: 190, whiteSpace: 'normal', lineHeight: 1.35, border: '1px solid var(--color-border)' }}>
+            <div style={{ position: 'absolute', bottom: 'calc(100% + 5px)', left: '50%', transform: 'translateX(-50%)', color: isCalling ? '#3a2500' : 'var(--color-text-primary)', background: isCalling ? '#ffd27a' : 'var(--color-background-surface)', padding: '4px 8px', borderRadius: 8, width: 'max-content', maxWidth: 190, whiteSpace: 'normal', lineHeight: 1.35, border: '1px solid var(--color-border)' }}>
               {bot.bubble}
             </div>
           )}

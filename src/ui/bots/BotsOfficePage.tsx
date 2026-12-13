@@ -19,6 +19,7 @@ import { environmentName } from '@/ui/sandboxes/format'
 import { screenUrl } from '@/ui/shared/DesktopScreen'
 import { useProblems } from '@/problems/use-problems'
 import { money } from '@/usage/format'
+import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
 import { isTypingTarget } from './office/keys'
 import { SandboxPanel } from './office/SandboxPanel'
 import { SitePanel } from './office/SitePanel'
@@ -31,6 +32,7 @@ import { OfficeChat } from './office/OfficeChat'
 import { OfficeFinder } from './office/OfficeFinder'
 import { KanbanPanel } from './office/KanbanPanel'
 import { runningCards, wallColumns } from './office/kanban-wall'
+import { usePacedCards } from './office/use-paced-cards'
 import { OfficeMap } from './office/OfficeMap'
 import { EMPTY_MAP, type MapSnapshot } from './office/office-map'
 import { OfficeShortcuts } from './office/OfficeShortcuts'
@@ -96,6 +98,7 @@ export function BotsOfficePage() {
       statusByRoomId: roster.statusByRoomId,
       lastAtByRoomId: roster.lastAtByRoomId,
       routineByBotId: roster.routineByBotId,
+      needs: roster.needs,
       query: '',
     })
     return [...all].sort((a, b) => Number(Boolean(b.bot.crowned)) - Number(Boolean(a.bot.crowned)))
@@ -107,9 +110,12 @@ export function BotsOfficePage() {
   const cards = useMemo(() => (board.cards === null ? null : board.cards.filter((c) => c.assignee !== null && botIds.has(c.assignee))), [board.cards, botIds])
   const botAgents = useMemo(() => roster.bots.map((bot) => ({ id: bot.id, name: bot.name }) as OAIAgent), [roster.bots])
   const cardLayer = useCardLayer({ board, cards: cards ?? [], agents: botAgents, isAssigneeRequired: true })
-  const cardByBotId = useMemo(() => runningCards(cards ?? []), [cards])
+  // The scene (wall, walks, desks, tray) plays the board at a walking pace; the panel and drawer show it as it is.
+  const reducedMotion = usePrefersReducedMotion()
+  const paced = usePacedCards(cards, !reducedMotion)
+  const cardByBotId = useMemo(() => runningCards(paced ?? []), [paced])
   const hueOf = useMemo(() => new Map(roster.bots.map((bot) => [bot.id, botMascotOf(bot).color] as const)), [roster.bots])
-  const wall = useMemo(() => wallColumns(cards ?? [], (id) => hueOf.get(id) ?? null), [cards, hueOf])
+  const wall = useMemo(() => wallColumns(paced ?? [], (id) => hueOf.get(id) ?? null), [paced, hueOf])
   const reviewCount = wall.find((column) => column.id === 'review')?.count ?? 0
 
   const { refresh } = roster
@@ -245,10 +251,11 @@ export function BotsOfficePage() {
 
   const chatRow = panel?.kind === 'chat' ? officeRows.find((row) => row.bot.id === panel.id) : undefined
   const chatRoomId = chatRow
-    ? (roster.needs.find((need) => need.botId === chatRow.bot.id)?.roomId
+    ? (roster.needs.find((need) => need.botId === chatRow.bot.id && !need.isCard)?.roomId
       ?? botChats(chatRow.bot.id, roster.rooms).find((room) => roster.statusByRoomId[room.id] !== 'available')?.id
       ?? null)
     : null
+  const cardNeed = chatRow && roster.needs.find((need) => need.botId === chatRow.bot.id && need.isCard)
 
   return (
     <BotDock>
@@ -257,7 +264,7 @@ export function BotsOfficePage() {
           <div {...stylex.props(styles.loading)}><Spinner size="sm" label="Loading your bots…" /></div>
         ) : (
           <>
-            <BotsOfficeScene depth={depth} cards={cards} wall={wall} reviewCount={reviewCount} onOpenCard={cardLayer.open} onOpenKanban={() => setPanel({ kind: 'kanban' })} onOpenReview={() => setPanel({ kind: 'kanban', focus: 'review' })} bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
+            <BotsOfficeScene depth={depth} cards={paced} wall={wall} reviewCount={reviewCount} onOpenCard={cardLayer.open} onOpenKanban={() => setPanel({ kind: 'kanban' })} onOpenReview={() => setPanel({ kind: 'kanban', focus: 'review' })} bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
             {walkMode && <OfficeMap depth={depth} racks={racks.length} snapshotRef={mapRef} onPick={(x, y) => setSpot((last) => ({ x: Math.min(CANVAS_W - 40, Math.max(40, x)), y: Math.min(depth - 60, Math.max(60, y)), seq: (last?.seq ?? 0) + 1 }))} />}
             <OfficeToolbar
               isWalking={walkMode}
@@ -343,6 +350,7 @@ export function BotsOfficePage() {
                 bot={chatRow.bot}
                 rooms={roster.rooms}
                 roomId={chatRoomId}
+                {...(cardNeed ? { card: { title: cardNeed.roomName, sessionId: cardNeed.sessionId } } : {})}
                 onGiveCard={cardLayer.create}
                 onSent={(text) => setSummoned((old) => ({ ...old, [chatRow.bot.id]: { text, at: Date.now() } }))}
                 onClose={close}

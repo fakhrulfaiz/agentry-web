@@ -20,7 +20,7 @@ function dm(id: string, botId: string): Room {
 
 function derive(overrides: Partial<Parameters<typeof botRows>[0]> = {}) {
   return botRows({
-    bots: [], rooms: [], statusByRoomId: {}, lastAtByRoomId: {}, routineByBotId: {}, query: '',
+    bots: [], rooms: [], statusByRoomId: {}, lastAtByRoomId: {}, routineByBotId: {}, query: '', needs: [],
     ...overrides,
   })
 }

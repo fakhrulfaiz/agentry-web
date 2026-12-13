@@ -102,7 +102,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
     return () => window.removeEventListener('focus', reload)
   }, [refresh])
 
-  const rows = botRows({ bots, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, query })
+  const rows = botRows({ bots, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, query })
   const rowByBot = new Map(rows.map((row) => [row.bot.id, row]))
   const grouped = groupBots(rows.map((row) => row.bot), departments)
 

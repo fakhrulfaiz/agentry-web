@@ -21,7 +21,7 @@ import { announceBotRosterChanged } from './bot-roster-events'
 import { chatHref } from './room-navigation'
 import { approvalsIn, roomTitle, type RoomApproval } from './room-status'
 
-export type Need = RoomApproval & { roomId: string; roomName: string; botName: string; botId?: string; href: string; /** A question to answer in the chat, not an approval to approve or deny. */ isQuestion?: boolean }
+export type Need = RoomApproval & { roomId: string; roomName: string; botName: string; botId?: string; href: string; /** A question to answer in the chat, not an approval to approve or deny. */ isQuestion?: boolean; /** From a Kanban card's chat, which is no room. */ isCard?: boolean }
 
 export interface NeedsSnapshot {
   rooms: Room[]
@@ -51,6 +51,7 @@ async function cardNeeds(bots: readonly Bot[]): Promise<Need[]> {
             sessionId, actionId: action.id, prompt: action.prompt,
             roomId: `card:${card.id}`, roomName: card.title, botName: bot.name, botId: bot.id,
             href: `/c/${encodeURIComponent(sessionId)}`,
+            isCard: true,
             ...(action.kind === 'user_question' ? { isQuestion: true } : {}),
           }))
       }),
