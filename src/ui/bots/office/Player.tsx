@@ -16,6 +16,7 @@ import { PERSON_RADIUS, resolveStaticColliders, type StaticCollider } from './co
 import { SCALE, WORLD_H, WORLD_W, toWorld } from './layout'
 import { isTypingTarget } from './keys'
 import { officeRoute, visitRoute } from './routing'
+import { MASCOT_SCALE } from './BotAvatar'
 import { MascotRig, type AnimRequest, type MascotLook } from './MascotRig'
 import type { BotSimState } from './sim'
 
@@ -31,10 +32,10 @@ const TALK_REACH = 1.9
 
 export const PLAYER_SPAWN: [number, number] = [toWorld(830, 480)[0], toWorld(830, 480)[2]]
 /** The chase camera looks at the avatar's chest, not its feet. */
-export const PLAYER_LOOK_Y = 1.15
+export const PLAYER_LOOK_Y = 1.5
 /** Initial chase-camera offset behind the avatar when walk mode engages. */
-const CAMERA_BEHIND = 3.2
-const CAMERA_HEIGHT = 2.6
+const CAMERA_BEHIND = 9
+const CAMERA_HEIGHT = 6.5
 
 const WALK_SPEED = 2.1
 const RUN_SPEED = 4.6
@@ -287,17 +288,19 @@ export function Player({
 
   return (
     <group ref={groupRef} position={[PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1]]} rotation={[0, Math.PI, 0]}>
-      <MascotRig look={PLAYER_LOOK} animRef={animRef} />
+      <group scale={MASCOT_SCALE}>
+        <MascotRig look={PLAYER_LOOK} animRef={animRef} />
+      </group>
       {/* No distanceFactor: the chase camera sits ~3m away, where a
           distance-scaled label would balloon to fill the screen. */}
-      <Html center position={[0, 1.5, 0]} style={{ pointerEvents: 'none' }}>
+      <Html center position={[0, 2, 0]} style={{ pointerEvents: 'none' }}>
         <div style={{ fontSize: 11, fontFamily: 'Inter, sans-serif', color: '#ffd666', background: 'rgba(8,12,20,0.85)', padding: '2px 7px', borderRadius: 6, whiteSpace: 'nowrap' }}>
           {label}
         </div>
       </Html>
       {nearby && (
-        <Html center position={[0, 1.95, 0]} style={{ pointerEvents: 'none' }}>
-          <div role="status" style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', color: '#223', background: '#fff', padding: '4px 10px', borderRadius: 8, whiteSpace: 'nowrap', border: '1px solid rgba(0,0,0,0.12)' }}>
+        <Html center position={[0, 2.5, 0]} style={{ pointerEvents: 'none' }}>
+          <div role="status" style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', color: 'var(--color-text-primary)', background: 'var(--color-background-surface)', padding: '4px 10px', borderRadius: 8, whiteSpace: 'nowrap', border: '1px solid var(--color-border)' }}>
             <b>E</b> · {nearbyPlace ? 'Open' : 'Chat with'} {nearby.name}
             {Boolean(nearby.screen) && <> &nbsp; <b>V</b> · Computer</>}
           </div>

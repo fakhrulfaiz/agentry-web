@@ -1,4 +1,4 @@
-/** Pictures the office hangs on its walls, drawn on canvases: bot portraits, the team board and a clock. */
+/** Pictures the office hangs on its walls, drawn on canvases: bot portraits and a clock. */
 import * as THREE from 'three'
 import { HUES } from '@/ui/brand/palette'
 import { BODIES, FACES } from '../mascot-shapes'
@@ -60,39 +60,17 @@ export function drawPortrait(ctx: CanvasRenderingContext2D, name: string, look: 
   ctx.fillText(name, 128, 282, 232)
 }
 
-export interface TeamCounts {
-  working: number
-  waiting: number
-  resting: number
-}
-
-/** The live team board. 640 × 400. */
-export function drawBoard(ctx: CanvasRenderingContext2D, counts: TeamCounts) {
+/** A department's sign: white plate, a bar in its colour and its name. 512 × 160. */
+export function drawAreaSign(ctx: CanvasRenderingContext2D, name: string, hue: string) {
   ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, 640, 400)
-  ctx.fillStyle = '#19398d'
-  ctx.font = `700 44px ${FONT}`
-  ctx.textAlign = 'left'
-  ctx.fillText('Team now', 40, 72)
-  const rows: Array<[string, number, string]> = [
-    ['Working', counts.working, '#4f8cff'],
-    ['Needs you', counts.waiting, '#ff9f0a'],
-    ['Resting', counts.resting, '#8a93a3'],
-  ]
-  rows.forEach(([label, count, color], i) => {
-    const y = 150 + i * 90
-    ctx.fillStyle = color
-    ctx.beginPath()
-    ctx.arc(56, y - 14, 14, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#2b303b'
-    ctx.font = `500 42px ${FONT}`
-    ctx.textAlign = 'left'
-    ctx.fillText(label, 96, y)
-    ctx.font = `700 60px ${FONT}`
-    ctx.textAlign = 'right'
-    ctx.fillText(String(count), 600, y + 4)
-  })
+  ctx.fillRect(0, 0, 512, 160)
+  ctx.fillStyle = hue
+  ctx.fillRect(0, 0, 28, 160)
+  ctx.fillStyle = '#1b2130'
+  ctx.font = `700 78px ${FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(name, 276, 84, 450)
 }
 
 /** A wall clock showing `time`. 256 × 256, transparent outside the dial. */

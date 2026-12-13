@@ -10,6 +10,7 @@
 import { useGLTF } from '@react-three/drei'
 import { memo, useMemo, useState } from 'react'
 import * as THREE from 'three'
+import { useIsDark } from '@/ui/shared/use-is-dark'
 import { SCALE, toWorld, type FurniturePlacement, type FurnitureType, type Workstation } from './layout'
 
 interface FurnitureDef {
@@ -46,14 +47,14 @@ const FURNITURE_DEFS: Record<FurnitureType, FurnitureDef> = {
   chair: {
     url: '/office/chairDesk.glb',
     scale: [1.2, 1.2, 1.2],
-    tint: '#4a5568',
+    tint: '#19398d',
     footprint: [24, 24],
     castShadow: true,
   },
   couch: {
     url: '/office/loungeSofa.glb',
     scale: [1.8, 1.8, 1.8],
-    tint: '#3d5575',
+    tint: '#6a8dd8',
     footprint: [100, 40],
     castShadow: true,
   },
@@ -180,7 +181,8 @@ function GlbItem({
   // Draco (CDN) and Meshopt (WASM) decoders are disabled — our GLBs are
   // uncompressed and fetched same-origin.
   const { scene } = useGLTF(def.url, false, false)
-  const resolvedTint = tint === undefined ? def.tint : tint
+  const dark = useIsDark()
+  const resolvedTint = tint === undefined ? (type === 'desk' ? (dark ? '#8fa0cc' : '#f4f6fb') : def.tint) : tint
   const object = useMemo(
     () => tintedClone(scene, resolvedTint, def.castShadow),
     [scene, resolvedTint, def.castShadow],
@@ -225,7 +227,7 @@ function GlbItem({
 
 // Executive desk treatment: the executive desk (its own material) + dark
 // chair, flanked by potted plants.
-const EXEC_CHAIR_TINT = '#171b24'
+const EXEC_CHAIR_TINT = '#19398d'
 const EXEC_CHAIR_SCALE = 1.22
 // Plant offsets (canvas units from the desk's top-left).
 const EXEC_PLANT_LEFT_DX = -95
@@ -273,9 +275,12 @@ export const FurniturePieces = memo(function FurniturePieces({ pieces }: { piece
 export const Workstations = memo(function Workstations({
   workstations,
   onDeskActivate,
+  onDeskHover,
 }: {
   workstations: Workstation[]
   onDeskActivate?: (agentId: string) => void
+  /** The bot whose desk is under the pointer, or null. */
+  onDeskHover?: (agentId: string | null) => void
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   return (
@@ -298,10 +303,12 @@ export const Workstations = memo(function Workstations({
               if (!onDeskActivate) return
               e.stopPropagation()
               setHoveredId(w.id)
+              onDeskHover?.(w.agentId)
               document.body.style.cursor = 'pointer'
             }}
             onPointerOut={() => {
               setHoveredId((cur) => (cur === w.id ? null : cur))
+              onDeskHover?.(null)
               document.body.style.cursor = 'auto'
             }}
           >

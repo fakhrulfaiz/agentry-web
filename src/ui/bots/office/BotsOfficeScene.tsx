@@ -10,7 +10,7 @@
  * (WASD + chase camera), like Hermes. Clicking a bot or its desk opens chat.
  */
 import { OrbitControls } from '@react-three/drei'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
@@ -21,8 +21,10 @@ import { Seasonal, type Season } from './Seasonal'
 import { CameraKeys } from './CameraKeys'
 import { Decor } from './Decor'
 import { SHOWN_STANDS, standPosition } from './decor-layout'
-import { deskGroups } from './desk-plan'
-import { Outdoors } from './Outdoors'
+import { deskGroups, planDesks, withoutBot } from './desk-plan'
+import { DepartmentAreas } from './DepartmentAreas'
+import { CAMERA_FOV, fitCamera } from './camera-fit'
+import { useIsDark } from '@/ui/shared/use-is-dark'
 import { currentHour, daylightAt } from './daylight'
 import { Showroom, type OfficeSite } from './Showroom'
 import { Stations, type OfficeStation } from './Stations'
@@ -47,10 +49,32 @@ import { rackPosition, SHOWN_RACKS } from './racks'
 import { ServerRoom, type OfficeRack } from './ServerRoom'
 import { createBotSim, goalKeyFor, MAX_STROLLERS, sendOnErrand, stepBotSim, type BotGoal, type BotSeat, type BotSimState } from './sim'
 
-// Hermes office-interior camera preset (LOCATIONS.office).
-const CAMERA_POSITION: [number, number, number] = [0, 20, 24]
-const CAMERA_TARGET: [number, number, number] = [0, 0, 0]
-const CAMERA_TARGET_REF: [number, number, number] = CAMERA_TARGET
+const OPENING = fitCamera(1.7)
+
+/** Fits the camera to the room on mount and on resize, until the person moves it. */
+function CameraFit({ controlsRef, walkMode }: { controlsRef: RefObject<ComponentRef<typeof OrbitControls> | null>; walkMode: boolean }) {
+  const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
+  const fitted = useRef<THREE.Vector3 | null>(null)
+  const walkRef = useRef(walkMode)
+  useEffect(() => {
+    // Leaving walk mode, the view fits the room again.
+    if (walkRef.current && !walkMode) fitted.current = null
+    walkRef.current = walkMode
+  }, [walkMode])
+  useEffect(() => {
+    const controls = controlsRef.current
+    if (!controls || walkMode) return
+    const moved = fitted.current !== null && camera.position.distanceTo(fitted.current) > 0.01
+    if (moved) return
+    const { position, target } = fitCamera(size.width / Math.max(size.height, 1))
+    camera.position.set(...position)
+    controls.target.set(...target)
+    controls.update()
+    fitted.current = camera.position.clone()
+  }, [size.width, size.height, camera, controlsRef, walkMode])
+  return null
+}
 
 interface SeatAssignment {
   seat: BotSeat
@@ -125,11 +149,8 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
   const ceoId = useMemo(() => bots.find((b) => b.isCeo)?.id ?? null, [bots])
   const groups = useMemo(() => deskGroups(bots.map((b) => ({ id: b.id, departmentId: b.departmentId ?? null })), departments), [bots, departments])
   const workstations = useMemo(() => buildWorkstations(groups, ceoId), [groups, ceoId])
-  const counts = {
-    working: bots.filter((b) => b.status === 'working' || b.status === 'queued').length,
-    waiting: bots.filter((b) => b.status === 'needs you').length,
-    resting: bots.filter((b) => b.status === 'available' || b.status === 'paused').length,
-  }
+  const areas = useMemo(() => planDesks(withoutBot(groups, ceoId)).areas, [groups, ceoId])
+  const [hoveredDeskBot, setHoveredDeskBot] = useState<string | null>(null)
   const colliders = useMemo(
     () => buildOfficeColliders(workstations, ceoId != null, racks.length, sites.length),
     [workstations, ceoId, racks.length, sites.length],
@@ -214,7 +235,8 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
     const timer = setInterval(() => setHour(currentHour()), 600_000)
     return () => clearInterval(timer)
   }, [])
-  const light = useMemo(() => daylightAt(hour), [hour])
+  const isDark = useIsDark()
+  const light = useMemo(() => daylightAt(hour, isDark), [hour, isDark])
   // Click the floor in walk mode to walk there.
   const [goto, setGoto] = useState<{ x: number; y: number; seq: number } | null>(null)
   const youRef = useRef<{ x: number; z: number } | null>(null)
@@ -228,7 +250,7 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
     <Canvas
       shadows="percentage"
       dpr={[1, 2]}
-      camera={{ position: CAMERA_POSITION, fov: 50, near: 1, far: 1000 }}
+      camera={{ position: OPENING.position, fov: CAMERA_FOV, near: 1, far: 1000 }}
       gl={{
         antialias: true,
         toneMapping: THREE.ACESFilmicToneMapping,
@@ -237,22 +259,23 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
       style={{ width: '100%', height: '100%' }}
     >
       {/* Keyed by the light level: the reflections are baked once, so a new level rebuilds them. */}
-      <SceneEnvironment key={light.level} palette={light.palette} sun={light.sun} fog={light.fog} shadowHalfExtent={24} />
+      <SceneEnvironment key={`${light.level}-${isDark}`} palette={light.palette} sun={light.sun} fog={light.fog} shadowHalfExtent={30} />
       <Room palette={light.palette} />
+      <DepartmentAreas areas={areas} palette={light.palette} />
       <ServerRoom racks={racks} />
       <Showroom sites={sites} />
       <Stations stations={stations} />
       <Suspense fallback={null}>
-        <Outdoors />
-        <Decor team={bots} counts={counts} />
+        <Decor team={bots} />
       </Suspense>
       <InteriorWalls palette={light.palette} />
       {ceoId && (
         <>
-          <GlassWalls />
-          <CeoOfficeExtras />
+          <GlassWalls palette={light.palette} />
+          <CeoOfficeExtras palette={light.palette} />
         </>
       )}
+      <CameraFit controlsRef={controlsRef} walkMode={walkMode} />
       <CameraKeys controlsRef={controlsRef} walkMode={walkMode} visit={visit} focus={spot} botsRef={simRef} />
       <Seasonal season={season} />
       {walkMode && (
@@ -276,11 +299,12 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
         <Workstations
           workstations={workstations}
           onDeskActivate={(agentId) => byId.get(agentId)?.onSelect()}
+          onDeskHover={setHoveredDeskBot}
         />
         <FurniturePieces pieces={REST_FURNITURE} />
         {ceoId && <FurniturePieces pieces={EXECUTIVE_DECOR} />}
         {bots.map((bot) => (
-          <BotAvatar key={bot.id} bot={bot} simRef={simRef} />
+          <BotAvatar key={bot.id} bot={bot} simRef={simRef} isDeskHovered={hoveredDeskBot === bot.id} />
         ))}
         {workstations.map((station) => {
           const bot = byId.get(station.agentId)
@@ -320,9 +344,9 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
         screenSpacePanning={false}
         zoomToCursor={!walkMode}
         minDistance={walkMode ? 2.2 : 4}
-        maxDistance={walkMode ? 11 : 46}
+        maxDistance={walkMode ? 14 : 80}
         maxPolarAngle={Math.PI / 2.15}
-        target={CAMERA_TARGET_REF}
+        target={OPENING.target}
         onChange={(e) => {
           if (e) clampTarget(e.target as unknown as { target: THREE.Vector3 })
         }}

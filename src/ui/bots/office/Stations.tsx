@@ -111,8 +111,8 @@ function Station({ station }: { station: OfficeStation }) {
     >
       <Body kind={station.id} alert={alert} />
       {/* Leaned back so it reads from the usual high view. */}
-      <mesh position={[offset, station.id === 'skills' ? 2.3 : 1.85, 0]} rotation={[-0.35, 0, 0]}>
-        <planeGeometry args={[1.6, 0.8]} />
+      <mesh position={[offset, station.id === 'skills' ? 2.5 : 2.1, 0]} rotation={[-0.35, 0, 0]}>
+        <planeGeometry args={[1.8, 0.9]} />
         <meshBasicMaterial map={texture} toneMapped={false} />
       </mesh>
     </group>

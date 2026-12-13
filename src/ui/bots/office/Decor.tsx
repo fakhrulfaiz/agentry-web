@@ -1,12 +1,13 @@
 'use client'
 
 /**
- * The office's own decoration: portraits of your bots, a live team board and a clock on the walls, a meeting
- * table, bookshelves, a coffee corner, rugs, floor lamps, plants and the entrance mat.
+ * The office's own decoration: portraits of your bots and a clock on the walls, a bookshelf, a coffee corner,
+ * the lounge rug, a floor lamp, plants and the entrance mat.
  */
 import { memo, useEffect, useMemo, useState } from 'react'
-import { canvasTexture, drawBoard, drawClock, drawPortrait, type TeamCounts } from './decor-canvas'
+import { canvasTexture, drawClock, drawPortrait } from './decor-canvas'
 import { DECOR_PLANTS } from './decor-layout'
+import { useIsDark } from '@/ui/shared/use-is-dark'
 import { FurniturePieces } from './furniture'
 import { WORLD_H, WORLD_W, toWorld } from './layout'
 import type { MascotLook } from './MascotRig'
@@ -43,12 +44,6 @@ function Portrait({ name, look, position, rotation }: { name: string; look: Masc
   return <Picture position={position} rotation={rotation ?? 0} size={[1.2, 1.5]} texture={texture} />
 }
 
-function Board({ counts }: { counts: TeamCounts }) {
-  const { working, waiting, resting } = counts
-  const texture = useMemo(() => canvasTexture(640, 400, (ctx) => drawBoard(ctx, { working, waiting, resting })), [working, waiting, resting])
-  return <Picture position={[-4.67, 2.1, NORTH]} size={[3.2, 2]} texture={texture} />
-}
-
 function Clock() {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -58,7 +53,7 @@ function Clock() {
   const texture = useMemo(() => canvasTexture(256, 256, (ctx) => drawClock(ctx, now)), [now])
   useEffect(() => () => texture.dispose(), [texture])
   return (
-    <mesh position={[4.67, 2.35, NORTH]}>
+    <mesh position={[6.5, 2.5, NORTH]}>
       <circleGeometry args={[0.85, 40]} />
       <meshBasicMaterial map={texture} toneMapped={false} />
     </mesh>
@@ -66,12 +61,13 @@ function Clock() {
 }
 
 function Bookshelf({ y }: { y: number }) {
+  const dark = useIsDark()
   const [, , z] = toWorld(0, y)
   return (
     <group position={[WEST + 0.25, 0, z]}>
       <mesh position={[0, 0.9, 0]} castShadow>
         <boxGeometry args={[0.45, 1.8, 2]} />
-        <meshStandardMaterial color="#8b5e32" roughness={0.7} />
+        <meshStandardMaterial color={dark ? '#46527a' : '#c8d1e8'} roughness={0.7} />
       </mesh>
       {[0.35, 0.9, 1.45].flatMap((h, row) =>
         Array.from({ length: 9 }, (_, i) => (
@@ -96,6 +92,7 @@ function Rug({ radius, color, height }: { radius: number; color: string; height:
 
 /** A counter with a coffee machine and cups, and a water cooler, along the rest room's east wall. */
 function CoffeeCorner() {
+  const dark = useIsDark()
   const [, , z] = toWorld(0, 620)
   const [, , coolerZ] = toWorld(0, 1020)
   return (
@@ -103,7 +100,7 @@ function CoffeeCorner() {
       <group position={[EAST - 0.4, 0, z]}>
         <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.75, 0.9, 2.6]} />
-          <meshStandardMaterial color="#d9d2c4" />
+          <meshStandardMaterial color={dark ? '#56628a' : '#e3e8f4'} />
         </mesh>
         <mesh position={[0, 1.2, -0.5]} castShadow>
           <boxGeometry args={[0.5, 0.6, 0.6]} />
@@ -168,36 +165,31 @@ function EntranceMat() {
   useEffect(() => () => texture.dispose(), [texture])
   return (
     <mesh position={[x, 0.03, z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-      <planeGeometry args={[2.4, 0.9]} />
+      <planeGeometry args={[1.8, 0.7]} />
       <meshStandardMaterial map={texture} roughness={0.9} />
     </mesh>
   )
 }
 
-export const Decor = memo(function Decor({ team, counts }: {
+export const Decor = memo(function Decor({ team }: {
   team: ReadonlyArray<{ id: string; name: string; look: MascotLook }>
-  counts: TeamCounts
 }) {
+  const dark = useIsDark()
   const [restX, , restZ] = toWorld(1645, 600)
-  // Portrait spots: the two outer north pillars first, then the side walls.
-  const walls: Array<{ position: [number, number, number]; rotation?: number }> = [
-    { position: [-15, 2.1, NORTH] },
-    { position: [-13, 2.1, NORTH] },
-    { position: [13, 2.1, NORTH] },
-    { position: [15, 2.1, NORTH] },
-    ...[-3, -1, 1].map((z) => ({ position: [WEST, 2.2, z] as [number, number, number], rotation: Math.PI / 2 })),
-    ...[-11, -9, 3, 5].map((z) => ({ position: [EAST, 2.2, z] as [number, number, number], rotation: -Math.PI / 2 })),
-  ]
+  // Portraits hang on the lounge's east wall, at most six.
+  const walls: Array<{ position: [number, number, number]; rotation?: number }> = Array.from({ length: 6 }, (_, i) => ({
+    position: [EAST, 2.4, -7.5 + i * 2.4] as [number, number, number],
+    rotation: -Math.PI / 2,
+  }))
   return (
     <>
       {team.slice(0, walls.length).map((bot, i) => (
         <Portrait key={bot.id} name={bot.name} look={bot.look} {...walls[i]!} />
       ))}
-      <Board counts={counts} />
       <Clock />
       <Bookshelf y={1080} />
       <group position={[restX, 0, restZ]}>
-        <Rug radius={5} color="#e9d7c3" height={0.015} />
+        <Rug radius={5.2} color={dark ? '#27345c' : '#d3dcf2'} height={0.015} />
       </group>
       <CoffeeCorner />
       <FloorLamp x={1840} y={470} />

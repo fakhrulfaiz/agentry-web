@@ -90,7 +90,7 @@ export function CameraKeys({ controlsRef, walkMode, visit, focus, botsRef }: {
     orbit.theta += axis('ArrowLeft', 'ArrowRight') * TURN * dt
     orbit.phi = THREE.MathUtils.clamp(orbit.phi + axis('ArrowDown', 'ArrowUp') * TILT * dt, 0.15, MAX_POLAR)
     const closer = axis('Equal', 'Minus') + axis('NumpadAdd', 'NumpadSubtract')
-    orbit.radius = THREE.MathUtils.clamp(orbit.radius * Math.exp(-closer * ZOOM * dt), walkMode ? 2.2 : 4, walkMode ? 11 : 46)
+    orbit.radius = THREE.MathUtils.clamp(orbit.radius * Math.exp(-closer * ZOOM * dt), walkMode ? 2.2 : 4, walkMode ? 14 : 80)
     camera.position.setFromSpherical(orbit).add(target)
 
     if (!walkMode) {

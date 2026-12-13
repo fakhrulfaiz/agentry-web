@@ -8,6 +8,7 @@
  * re-sends the colours when the theme changes, and listens only to messages that come from its own iframe.
  */
 import * as stylex from '@stylexjs/stylex'
+import { isDarkNow } from './use-is-dark'
 import { colorVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -36,8 +37,7 @@ interface ThemeMessage { [name: string]: string }
 
 function readTheme(probe: HTMLElement): ThemeMessage {
   const c = getComputedStyle(probe)
-  const mode = document.documentElement.getAttribute('data-theme')
-  const dark = mode === 'dark' || (mode !== 'light' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches)
+  const dark = isDarkNow()
   return {
     '--app-bg': c.backgroundColor,
     '--app-fg': c.color,

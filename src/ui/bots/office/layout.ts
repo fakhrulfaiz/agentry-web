@@ -5,6 +5,7 @@
  * North: Agentry's glass office, the Kanban wall, published sites. Front: department
  * desks. East of a low partition: the lounge. `facing` values are in radians.
  */
+import { HUES } from '@/ui/brand/palette'
 import { DESK_CAPACITY, planDesks, withoutBot, type DeskGroup } from './desk-plan'
 
 export { DESK_CAPACITY }
@@ -182,6 +183,8 @@ export const BEANBAG_CENTERS: Array<[number, number]> = [
   [1760, 870],
 ]
 
+const BEANBAG_TINTS = [HUES.blue, HUES.violet, HUES.teal, HUES.orange, HUES.pink, HUES.green]
+
 function facingToCenter(x: number, y: number): number {
   return Math.atan2(REST_CENTER_X - x, REST_CENTER_Y - y)
 }
@@ -205,22 +208,28 @@ export const REST_FURNITURE: FurniturePlacement[] = [
     x,
     y,
     facingDeg: (facingToCenter(x, y) * 180) / Math.PI,
-    tint: null as string | null,
+    tint: BEANBAG_TINTS[i % BEANBAG_TINTS.length],
   })),
   { id: 'rest-couch', type: 'couch', x: 1460, y: 1100, facingDeg: 0 },
-  { id: 'rest-pantry', type: 'pantry', x: 1740, y: 1180, facingDeg: 30 },
+  { id: 'rest-pantry', type: 'pantry', x: 1800, y: 1180, facingDeg: 30 },
 ]
 
 // ── Entrance in the south wall, in the lounge ──────────────────────────────
 export const OFFICE_DOOR_X = 1645 * SCALE - WORLD_W / 2
 export const OFFICE_DOOR_W = 2.4
 
-/** Day palette (Hermes core/palette.ts, MIT). */
+/** What the room is made of in one theme: surfaces, trim, furniture and the light. */
 export interface WorldPalette {
   floor: string
-  rug: string
   wallNS: string
   wallEW: string
+  /** The deep-blue band along the walls. */
+  skirt: string
+  /** Dark metal: frames, racks, stands. */
+  frame: string
+  desk: string
+  /** The page's own colour, behind and around the room. */
+  bg: string
   hemiSky: string
   hemiGround: string
   hemiIntensity: number
@@ -228,18 +237,42 @@ export interface WorldPalette {
   directional: number
   envIntensity: number
   keyColor: string
+  /** Lamps and screens glow brighter at night. */
+  glow: number
 }
 
-export const DAY_PALETTE: WorldPalette = {
-  floor: '#e7e2d8',
-  rug: '#cdd7e5',
-  wallNS: '#c9c2b4',
-  wallEW: '#d2ccbf',
+export const LIGHT_PALETTE: WorldPalette = {
+  floor: '#e6ebf5',
+  wallNS: '#f6f8fd',
+  wallEW: '#eceff8',
+  skirt: '#19398d',
+  frame: '#26304a',
+  desk: '#f4f6fb',
+  bg: '#f3f5fb',
   hemiSky: '#ffffff',
-  hemiGround: '#b9b4a8',
-  hemiIntensity: 0.45,
-  ambient: 0.22,
-  directional: 2.0,
+  hemiGround: '#c9d1e6',
+  hemiIntensity: 0.6,
+  ambient: 0.3,
+  directional: 1.8,
   envIntensity: 0.75,
-  keyColor: '#fff4e2',
+  keyColor: '#fff6e8',
+  glow: 1,
+}
+
+export const DARK_PALETTE: WorldPalette = {
+  floor: '#202840',
+  wallNS: '#2c3654',
+  wallEW: '#313c5e',
+  skirt: '#19398d',
+  frame: '#aab6d8',
+  desk: '#8fa0cc',
+  bg: '#12172a',
+  hemiSky: '#9fb4ff',
+  hemiGround: '#2a3150',
+  hemiIntensity: 0.6,
+  ambient: 0.5,
+  directional: 1.0,
+  envIntensity: 0.45,
+  keyColor: '#c9d6ff',
+  glow: 1.8,
 }
