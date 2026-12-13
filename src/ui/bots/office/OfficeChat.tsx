@@ -2,7 +2,7 @@
 
 /**
  * Talk to a bot without leaving the office: the latest lines of its chat, its
- * approval and question cards (also those of a Kanban card it is on), New chat, and a box to type in. Esc closes it.
+ * approval and question cards, its Kanban card's work (each card has its own chat), New chat, and a box to type in. Esc closes it.
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -15,8 +15,9 @@ import * as stylex from '@stylexjs/stylex'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { Bot, Room, RoomMessage } from '@/api/types'
+import type { Bot, KanbanStatus, Room, RoomMessage } from '@/api/types'
 import { goToLogin, useConversation } from '@/chat/use-conversation'
+import { STATUS_LABEL } from '@/kanban/columns'
 import { ApprovalCard } from '@/ui/chat/ApprovalCard'
 import { Markdown } from '@/ui/chat/Markdown'
 import { QuestionCard } from '@/ui/chat/QuestionCard'
@@ -56,8 +57,8 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, card, onSent, 
   rooms: readonly Room[]
   /** The chat that needs you or is being worked on; else the bot's latest. */
   roomId: string | null
-  /** The Kanban card waiting for you: its question is answered here too. */
-  card?: { title: string; sessionId: string }
+  /** The Kanban card it is on, else the last one it ran: a card has its own chat, so it is shown apart. */
+  card?: { title: string; sessionId: string; status: KanbanStatus; summary: string | null }
   onSent(text: string): void
   /** Open a new Kanban card for this bot. */
   onGiveCard?(botId: string): void
@@ -171,8 +172,10 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, card, onSent, 
           {sessionId !== null && <LiveAsks key={sessionId} sessionId={sessionId} botName={bot.name} />}
           {card !== undefined && (
             <VStack gap={2}>
-              <Text type="supporting" color="secondary">Kanban card: {card.title}</Text>
-              <LiveAsks key={card.sessionId} sessionId={card.sessionId} botName={bot.name} />
+              <Text type="supporting" color="secondary">Kanban card: {card.title} · {STATUS_LABEL[card.status]}</Text>
+              {card.summary !== null && <Markdown text={card.summary} />}
+              {card.status === 'running' && <LiveAsks key={card.sessionId} sessionId={card.sessionId} botName={bot.name} />}
+              <Link href={`/c/${card.sessionId}`}>Open card chat</Link>
             </VStack>
           )}
           <div ref={end} />

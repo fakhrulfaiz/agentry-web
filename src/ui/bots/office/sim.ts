@@ -29,6 +29,8 @@ export interface BotSimState {
   wait: number
   /** Where a resting bot is strolling to (or an errand goes), and how long it still lingers there. */
   stroll: { spot: BotSeat; linger: number; isErrand?: boolean; then?: Errand['then']; isDone?: boolean } | null
+  /** A card just picked up or put down at the errand's spot; the scene reads and clears it. */
+  arrived?: CardStop
   /** Whether the bot holds a Kanban card. */
   isCarrying: boolean
   /** Errands waiting for the one under way to finish. */
@@ -37,12 +39,21 @@ export interface BotSimState {
   nextStroll: number
 }
 
+/** Which card, and whether it is picked up or put down. */
+export interface CardStop {
+  then: 'take' | 'drop'
+  cardId: string
+}
+
 /** A place to go for a while; `then` is done on arrival: pick a card up or put it down. */
 export interface Errand {
   spot: BotSeat
   linger: number
-  then?: 'take' | 'drop'
+  then?: CardStop
 }
+
+/** How long a bot sits with a card that is already done before it brings it back. */
+const DESK_VISIT_S = 3
 
 const spot = (x: number, y: number, lookX: number, lookY: number): BotSeat => ({
   x,
@@ -162,13 +173,21 @@ export function stepBotSim(
     if (state.stroll) {
       if (state.stroll.then && !state.stroll.isDone) {
         state.stroll.isDone = true
-        state.isCarrying = state.stroll.then === 'take'
+        state.isCarrying = state.stroll.then.then === 'take'
+        state.arrived = state.stroll.then
       }
-      state.stroll.linger -= step
-      if (state.stroll.linger <= 0) {
+      const stroll = state.stroll
+      stroll.linger -= step
+      if (stroll.linger <= 0) {
         state.stroll = null
         state.nextStroll = between(12, 35)
-        const next = state.errands.shift()
+        const wasTake = stroll.then?.then === 'take'
+        let next = state.errands.shift()
+        // Already done: work at the desk for a moment before bringing it back.
+        if (wasTake && next?.then?.then === 'drop') {
+          state.errands.unshift(next)
+          next = { spot: state.seat, linger: DESK_VISIT_S }
+        }
         if (next) beginErrand(state, next)
         else state.path = officeRoute({ x: state.x, y: state.y }, state.seat)
       }

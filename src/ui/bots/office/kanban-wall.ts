@@ -167,8 +167,17 @@ export function runningCards(cards: readonly KanbanCard[]): Map<string, string> 
   return new Map(cards.flatMap((c) => (c.status === 'running' && c.assignee !== null ? [[c.assignee, c.title] as const] : [])))
 }
 
+/** What the bot's panel shows of its board work: the card it is on, else the last one it ran. */
+export function botCard(cards: readonly KanbanCard[], botId: string): { title: string; sessionId: string; status: KanbanStatus; summary: string | null } | undefined {
+  const ran = cards.filter((c) => c.assignee === botId && (c.runs.at(-1)?.session_id ?? '') !== '')
+  const card = ran.find((c) => c.status === 'running') ?? ran.sort((a, b) => b.updated_at - a.updated_at)[0]
+  const run = card?.runs.at(-1)
+  return card && run ? { title: card.title, sessionId: run.session_id, status: card.status, summary: run.summary } : undefined
+}
+
 export interface CardWalk {
   botId: string
+  cardId: string
   kind: 'take' | 'review' | 'return'
 }
 
@@ -188,13 +197,21 @@ export function cardWalks(before: readonly KanbanCard[] | null, after: readonly 
     if (old.status !== 'running' || old.assignee === null) continue
     const next = now.get(old.id)
     if (next?.status === 'running' && next.assignee === old.assignee) continue
-    drops.push({ botId: old.assignee, kind: next?.status === 'review' && next.assignee === old.assignee ? 'review' : 'return' })
+    drops.push({ botId: old.assignee, cardId: old.id, kind: next?.status === 'review' && next.assignee === old.assignee ? 'review' : 'return' })
   }
   for (const next of after) {
     if (next.status !== 'running' || next.assignee === null) continue
     const old = was.get(next.id)
     if (old?.status === 'running' && old.assignee === next.assignee) continue
-    takes.push({ botId: next.assignee, kind: 'take' })
+    takes.push({ botId: next.assignee, cardId: next.id, kind: 'take' })
   }
-  return [...drops, ...takes]
+  // A run that started and ended between two looks is still walked: take it, then bring it back.
+  const quick: CardWalk[] = []
+  for (const next of after) {
+    const old = was.get(next.id)
+    const run = next.runs.at(-1)?.id
+    if (!old || next.assignee === null || run === undefined || old.status === 'running' || next.status === 'running' || run === old.runs.at(-1)?.id) continue
+    quick.push({ botId: next.assignee, cardId: next.id, kind: 'take' }, { botId: next.assignee, cardId: next.id, kind: next.status === 'review' ? 'review' : 'return' })
+  }
+  return [...drops, ...takes, ...quick]
 }

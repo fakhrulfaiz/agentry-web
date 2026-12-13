@@ -7,7 +7,7 @@ import {
   drawWall,
   SHOWN_PER_COLUMN,
   wallCardAt,
-  wallColumns,
+  wallColumns, botCard,
   WALL_H,
   WALL_W,
 } from '@/ui/bots/office/kanban-wall'
@@ -33,6 +33,19 @@ const card = (status: string, extra: Partial<KanbanCard> = {}): KanbanCard => ({
   ...extra,
 })
 const hue = () => 'blue' as const
+
+describe('botCard', () => {
+  const run = (id: string, summary: string | null) => [{ id, session_id: `sess_${id}`, started_at: 1, ended_at: null, outcome: 'running' as const, summary }]
+
+  it('is the running card, else the latest one that ran', () => {
+    const old = card('done', { assignee: 'a', runs: run('old', 'first'), updated_at: 1 })
+    const late = card('done', { assignee: 'a', runs: run('late', 'second'), updated_at: 2 })
+    const busy = card('running', { assignee: 'a', runs: run('now', null), updated_at: 0 })
+    expect(botCard([old, busy, late], 'a')).toMatchObject({ sessionId: 'sess_now', status: 'running' })
+    expect(botCard([old, late], 'a')).toMatchObject({ sessionId: 'sess_late', summary: 'second' })
+    expect(botCard([old], 'b')).toBeUndefined()
+  })
+})
 
 describe('wallColumns', () => {
   it('keeps Ready in its own column, so a move from To do shows; an unknown status counts as To do', () => {
@@ -106,25 +119,25 @@ describe('cardWalks', () => {
 
   it('has a bot take a card that starts running', () => {
     const c = card('ready')
-    expect(cardWalks([c], [{ ...c, status: 'running' }])).toEqual([{ botId: 'bot-a', kind: 'take' }])
+    expect(cardWalks([c], [{ ...c, status: 'running' }])).toEqual([expect.objectContaining({ botId: 'bot-a', kind: 'take' })])
   })
 
   it('sends a finished card to review and any other end back to the wall', () => {
     const c = card('running')
-    expect(cardWalks([c], [{ ...c, status: 'review' }])).toEqual([{ botId: 'bot-a', kind: 'review' }])
-    expect(cardWalks([c], [{ ...c, status: 'blocked' }])).toEqual([{ botId: 'bot-a', kind: 'return' }])
-    expect(cardWalks([c], [{ ...c, status: 'ready' }])).toEqual([{ botId: 'bot-a', kind: 'return' }])
+    expect(cardWalks([c], [{ ...c, status: 'review' }])).toEqual([expect.objectContaining({ botId: 'bot-a', kind: 'review' })])
+    expect(cardWalks([c], [{ ...c, status: 'blocked' }])).toEqual([expect.objectContaining({ botId: 'bot-a', kind: 'return' })])
+    expect(cardWalks([c], [{ ...c, status: 'ready' }])).toEqual([expect.objectContaining({ botId: 'bot-a', kind: 'return' })])
   })
 
   it('puts a gone card back', () => {
-    expect(cardWalks([card('running')], [])).toEqual([{ botId: 'bot-a', kind: 'return' }])
+    expect(cardWalks([card('running')], [])).toEqual([expect.objectContaining({ botId: 'bot-a', kind: 'return' })])
   })
 
   it('has the old bot put a card back and the new bot take it', () => {
     const c = card('running')
     expect(cardWalks([c], [{ ...c, assignee: 'bot-b' }])).toEqual([
-      { botId: 'bot-a', kind: 'return' },
-      { botId: 'bot-b', kind: 'take' },
+      expect.objectContaining({ botId: 'bot-a', kind: 'return' }),
+      expect.objectContaining({ botId: 'bot-b', kind: 'take' }),
     ])
   })
 
@@ -132,8 +145,8 @@ describe('cardWalks', () => {
     const first = card('running')
     const second = card('ready')
     expect(cardWalks([first, second], [{ ...first, status: 'review' }, { ...second, status: 'running' }])).toEqual([
-      { botId: 'bot-a', kind: 'review' },
-      { botId: 'bot-a', kind: 'take' },
+      expect.objectContaining({ botId: 'bot-a', kind: 'review' }),
+      expect.objectContaining({ botId: 'bot-a', kind: 'take' }),
     ])
   })
 
@@ -149,8 +162,8 @@ describe('errands that carry a card', () => {
   it('does the drop, then the take, and ends seated and carrying', () => {
     const seat = { x: 600, y: 760, facing: 0 }
     const sim = createBotSim('bot-a', seat, 'desk', undefined, true)
-    sendOnErrand(sim, TRAY_SPOT, 0.3, 'drop')
-    sendOnErrand(sim, BOARD_SPOT, 0.3, 'take')
+    sendOnErrand(sim, TRAY_SPOT, 0.3, { then: 'drop', cardId: 'c1' })
+    sendOnErrand(sim, BOARD_SPOT, 0.3, { then: 'take', cardId: 'c2' })
     expect(sim.errands).toHaveLength(1)
     const carrying: boolean[] = []
     for (let i = 0; i < 6000; i++) {

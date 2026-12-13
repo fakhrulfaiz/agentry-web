@@ -100,7 +100,9 @@ function SimDriver({
   isMoving,
   mapRef,
   youRef,
+  onCardStop,
 }: {
+  onCardStop(cardId: string, kind: 'take' | 'drop'): void
   /** Off with reduced motion: everyone is simply at their seat. */
   isMoving: boolean
   mapRef: RefObject<MapSnapshot>
@@ -141,12 +143,16 @@ function SimDriver({
       const wasStrolling = sim.stroll !== null
       stepBotSim(sim, assignment.seat, assignment.goal, delta, others, canStroll)
       if (!wasStrolling && sim.stroll) strollers++
+      if (sim.arrived) {
+        onCardStop(sim.arrived.cardId, sim.arrived.then)
+        sim.arrived = undefined
+      }
     }
   })
   return null
 }
 
-export default function BotsOfficeScene({ depth, bots, departments, walkMode, racks, visit, sites, errand, stations, mapRef, spot, season, cards, wall, reviewCount, onOpenCard, onOpenKanban, onOpenReview }: {
+export default function BotsOfficeScene({ depth, bots, departments, walkMode, racks, visit, sites, errand, stations, mapRef, spot, season, cards, wall, reviewCount, onOpenCard, onCardStop, onOpenKanban, onOpenReview }: {
   /** How deep the room is (canvas units): it grows with the desks, servers and sites it holds. */
   depth: number
   bots: OfficeBot[]
@@ -171,6 +177,8 @@ export default function BotsOfficeScene({ depth, bots, departments, walkMode, ra
   /** Cards waiting in Review: the tray's sheets. */
   reviewCount: number
   onOpenCard(cardId: string): void
+  /** A bot picked a card up or put it down: the wall changes then. */
+  onCardStop(cardId: string, kind: 'take' | 'drop'): void
   onOpenKanban(): void
   onOpenReview(): void
 }) {
@@ -261,8 +269,8 @@ export default function BotsOfficeScene({ depth, bots, departments, walkMode, ra
     for (const walk of cardWalks(before, cards)) {
       const sim = sims.get(walk.botId)
       if (!sim) continue
-      if (walk.kind === 'take') sendOnErrand(sim, BOARD_SPOT, 1.2, 'take')
-      else sendOnErrand(sim, walk.kind === 'review' ? TRAY_SPOT : BOARD_SPOT, 1.2, 'drop')
+      if (walk.kind === 'take') sendOnErrand(sim, BOARD_SPOT, 1.2, { then: 'take', cardId: walk.cardId })
+      else sendOnErrand(sim, walk.kind === 'review' ? TRAY_SPOT : BOARD_SPOT, 1.2, { then: 'drop', cardId: walk.cardId })
     }
   }, [cards, reducedMotion])
 
@@ -354,7 +362,7 @@ export default function BotsOfficeScene({ depth, bots, departments, walkMode, ra
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
-      <SimDriver botsRef={botsRef} simRef={simRef} seatsRef={seatsRef} isMoving={!reducedMotion} mapRef={mapRef} youRef={youRef} />
+      <SimDriver onCardStop={onCardStop} botsRef={botsRef} simRef={simRef} seatsRef={seatsRef} isMoving={!reducedMotion} mapRef={mapRef} youRef={youRef} />
       <Suspense fallback={null}>
         <Workstations
           workstations={workstations}

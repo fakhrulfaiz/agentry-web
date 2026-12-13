@@ -204,7 +204,7 @@ describe('walks between desk rows', () => {
 describe('reduced motion', () => {
   it('puts a bot at its seat at once, whatever it was doing', () => {
     const state = createBotSim('a', REST_SEATS[0]!, 'rest', 3, true)
-    sendOnErrand(state, BOARD_SPOT, 1, 'drop')
+    sendOnErrand(state, BOARD_SPOT, 1, { then: 'drop', cardId: 'c1' })
     settleBotSim(state, REST_SEATS[1]!, 'rest')
     expect(state).toMatchObject({ x: REST_SEATS[1]!.x, y: REST_SEATS[1]!.y, anim: 'sit', wait: 0, stroll: null, isCarrying: true })
   })
