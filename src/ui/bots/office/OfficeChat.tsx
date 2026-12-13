@@ -5,6 +5,8 @@
  * approval and question cards, and a box to type in. Esc closes it.
  */
 import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { HStack } from '@astryxdesign/core/HStack'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -49,12 +51,14 @@ function LiveAsks({ sessionId, botName }: { sessionId: string; botName: string }
   )
 }
 
-export function OfficeChat({ bot, rooms, roomId: preferredRoomId, onSent, onClose }: {
+export function OfficeChat({ bot, rooms, roomId: preferredRoomId, onSent, onGiveCard, onClose }: {
   bot: Bot
   rooms: readonly Room[]
   /** The chat that needs you or is being worked on; else the bot's latest. */
   roomId: string | null
   onSent(text: string): void
+  /** Open a new Kanban card for this bot. */
+  onGiveCard?(botId: string): void
   onClose(): void
 }) {
   const [roomId, setRoomId] = useState<string | null>(null)
@@ -131,7 +135,12 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, onSent, onClos
     <OfficePanel
       label={`Chat with ${bot.name}`}
       title={bot.name}
-      extra={<Link href={chatHref(bot.id, undefined, roomId ?? undefined)}>Full chat</Link>}
+      extra={
+        <HStack gap={2} vAlign="center">
+          {onGiveCard && <Button label="Give a card" size="sm" variant="secondary" onClick={() => onGiveCard(bot.id)} />}
+          <Link href={chatHref(bot.id, undefined, roomId ?? undefined)}>Full chat</Link>
+        </HStack>
+      }
       onClose={onClose}
     >
       <div {...stylex.props(styles.lines)}>

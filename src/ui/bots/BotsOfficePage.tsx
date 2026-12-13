@@ -11,6 +11,9 @@ import * as stylex from '@stylexjs/stylex'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { OAIAgent } from '@/api/types'
+import { useKanban } from '@/kanban/use-kanban'
+import { useCardLayer } from '@/ui/kanban/use-card-layer'
 import { environmentName } from '@/ui/sandboxes/format'
 import { screenUrl } from '@/ui/shared/DesktopScreen'
 import { useProblems } from '@/problems/use-problems'
@@ -25,6 +28,8 @@ import { useOfficeSites } from './office/use-office-sites'
 import { useOfficeSandboxes } from './office/use-office-sandboxes'
 import { OfficeChat } from './office/OfficeChat'
 import { OfficeFinder } from './office/OfficeFinder'
+import { KanbanPanel } from './office/KanbanPanel'
+import { wallColumns } from './office/kanban-wall'
 import { OfficeMap } from './office/OfficeMap'
 import { EMPTY_MAP, type MapSnapshot } from './office/office-map'
 import { OfficeShortcuts } from './office/OfficeShortcuts'
@@ -95,6 +100,16 @@ export function BotsOfficePage() {
     return [...all].sort((a, b) => Number(Boolean(b.bot.crowned)) - Number(Boolean(a.bot.crowned)))
   }, [roster.bots, roster.rooms, roster.statusByRoomId, roster.lastAtByRoomId, roster.routineByBotId])
 
+  // The Kanban wall: only the current bots' cards. A failed list leaves the wall empty and the panel shows why.
+  const board = useKanban()
+  const botIds = useMemo(() => new Set(roster.bots.map((bot) => bot.id)), [roster.bots])
+  const cards = useMemo(() => (board.cards === null ? null : board.cards.filter((c) => c.assignee !== null && botIds.has(c.assignee))), [board.cards, botIds])
+  const botAgents = useMemo(() => roster.bots.map((bot) => ({ id: bot.id, name: bot.name }) as OAIAgent), [roster.bots])
+  const cardLayer = useCardLayer({ board, cards: cards ?? [], agents: botAgents, isAssigneeRequired: true })
+  const hueOf = useMemo(() => new Map(roster.bots.map((bot) => [bot.id, botMascotOf(bot).color] as const)), [roster.bots])
+  const wall = useMemo(() => wallColumns(cards ?? [], (id) => hueOf.get(id) ?? null), [cards, hueOf])
+  const reviewCount = wall.find((column) => column.id === 'review')?.count ?? 0
+
   const { refresh } = roster
   useEffect(() => {
     const timer = setInterval(() => {
@@ -104,7 +119,7 @@ export function BotsOfficePage() {
   }, [refresh])
 
   /** The one panel open over the office. */
-  const [panel, setPanel] = useState<{ kind: 'chat' | 'sandbox' | 'site'; id: string } | { kind: 'station'; id: StationKind } | { kind: 'find' } | { kind: 'shortcuts' } | null>(null)
+  const [panel, setPanel] = useState<{ kind: 'chat' | 'sandbox' | 'site'; id: string } | { kind: 'station'; id: StationKind } | { kind: 'find' } | { kind: 'shortcuts' } | { kind: 'kanban'; focus?: 'review' } | null>(null)
   const mapRef = useRef<MapSnapshot>(EMPTY_MAP)
   const [spot, setSpot] = useState<{ x: number; y: number; seq: number } | null>(null)
   const [isSoundOn, setIsSoundOn] = useState(false)
@@ -244,7 +259,7 @@ export function BotsOfficePage() {
           <div {...stylex.props(styles.loading)}><Spinner size="sm" label="Loading your bots…" /></div>
         ) : (
           <>
-            <BotsOfficeScene bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
+            <BotsOfficeScene cards={cards} wall={wall} reviewCount={reviewCount} onOpenCard={cardLayer.open} onOpenKanban={() => setPanel({ kind: 'kanban' })} onOpenReview={() => setPanel({ kind: 'kanban', focus: 'review' })} bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
             {walkMode && <OfficeMap snapshotRef={mapRef} onPick={(x, y) => setSpot((last) => ({ x: Math.min(CANVAS_W - 40, Math.max(40, x)), y: Math.min(CANVAS_H - 60, Math.max(60, y)), seq: (last?.seq ?? 0) + 1 }))} />}
             <OfficeToolbar
               isWalking={walkMode}
@@ -253,6 +268,7 @@ export function BotsOfficePage() {
               isSoundOn={isSoundOn}
               onSoundChange={setIsSoundOn}
               onShortcuts={() => setPanel({ kind: 'shortcuts' })}
+              onKanban={() => setPanel({ kind: 'kanban' })}
               needsCount={officeRows.filter((row) => row.status === 'needs you').length}
               onNeeds={nextWaiting}
               notice={notice}
@@ -272,6 +288,18 @@ export function BotsOfficePage() {
               </div>
             )}
             {panel?.kind === 'shortcuts' && <OfficeShortcuts onClose={close} />}
+            {panel?.kind === 'kanban' && (
+              <KanbanPanel
+                cards={cards ?? []}
+                botName={(id) => roster.bots.find((bot) => bot.id === id)?.name ?? 'A bot'}
+                error={board.error}
+                focus={panel.focus}
+                onOpen={cardLayer.open}
+                onNew={() => cardLayer.create()}
+                onClose={close}
+              />
+            )}
+            {cardLayer.layer}
             {panel?.kind === 'find' && (
               <OfficeFinder
                 bots={officeRows.map((row) => ({ id: row.bot.id, name: row.bot.name, state: statusWords(row.status), onPick: () => { setVisit((last) => ({ botId: row.bot.id, seq: (last?.seq ?? 0) + 1 })); close() } }))}
@@ -313,6 +341,7 @@ export function BotsOfficePage() {
                 bot={chatRow.bot}
                 rooms={roster.rooms}
                 roomId={chatRoomId}
+                onGiveCard={cardLayer.create}
                 onSent={(text) => setSummoned((old) => ({ ...old, [chatRow.bot.id]: { text, at: Date.now() } }))}
                 onClose={close}
               />

@@ -13,6 +13,7 @@ import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react'
 import * as THREE from 'three'
+import type { KanbanCard } from '@/api/types'
 import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
 import { buildOfficeColliders } from './colliders'
 import { BotAvatar, STATUS_COLOR, type OfficeBot } from './BotAvatar'
@@ -20,12 +21,14 @@ import type { MapSnapshot } from './office-map'
 import { Seasonal, type Season } from './Seasonal'
 import { CameraKeys } from './CameraKeys'
 import { Decor } from './Decor'
-import { SHOWN_STANDS, standPosition } from './decor-layout'
+import { BOARD, BOARD_SPOT, SHOWN_STANDS, standPosition, TRAY, TRAY_SPOT } from './decor-layout'
 import { deskGroups, planDesks, withoutBot } from './desk-plan'
 import { DepartmentAreas } from './DepartmentAreas'
 import { CAMERA_FOV, fitCamera } from './camera-fit'
 import { useIsDark } from '@/ui/shared/use-is-dark'
 import { currentHour, daylightAt } from './daylight'
+import { KanbanWall, ReviewTray } from './KanbanWall'
+import { cardWalks, type WallColumn } from './kanban-wall'
 import { Showroom, type OfficeSite } from './Showroom'
 import { Stations, type OfficeStation } from './Stations'
 import { DeskScreen } from './DeskScreen'
@@ -127,7 +130,7 @@ function SimDriver({
   return null
 }
 
-export default function BotsOfficeScene({ bots, departments, walkMode, racks, visit, sites, errand, stations, mapRef, spot, season }: {
+export default function BotsOfficeScene({ bots, departments, walkMode, racks, visit, sites, errand, stations, mapRef, spot, season, cards, wall, reviewCount, onOpenCard, onOpenKanban, onOpenReview }: {
   bots: OfficeBot[]
   departments: readonly { id: string; name: string; position: number }[]
   walkMode: boolean
@@ -143,6 +146,15 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
   season: Season
   /** A bot that just published: it walks to that site's stand. */
   errand: { botId: string; siteId: string; seq: number } | null
+  /** The current bots' cards (null until loaded): a card that changes hands sends its bot across the room. */
+  cards: readonly KanbanCard[] | null
+  /** The wall's columns. */
+  wall: readonly WallColumn[]
+  /** Cards waiting in Review: the tray's sheets. */
+  reviewCount: number
+  onOpenCard(cardId: string): void
+  onOpenKanban(): void
+  onOpenReview(): void
 }) {
   const reducedMotion = usePrefersReducedMotion()
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null)
@@ -159,6 +171,8 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
     ...racks.slice(0, SHOWN_RACKS).map((rack, i) => ({ ...rack, ...rackPosition(i) })),
     ...sites.slice(0, SHOWN_STANDS).map((site, i) => ({ ...site, ...standPosition(i) })),
     ...stations,
+    { id: 'kanban-wall', name: 'Kanban', x: BOARD.x, y: 110, onSelect: onOpenKanban },
+    { id: 'review-tray', name: 'Review tray', x: TRAY.x, y: TRAY.y, onSelect: onOpenReview },
   ]
   const byId = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots])
 
@@ -193,6 +207,8 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
   // Sim states persist across status flips and roster changes (bots walk to
   // new seats); newcomers come in through the entrance one after another.
   const simRef = useRef<Map<string, BotSimState> | null>(null)
+  // Who holds a running card, for bots that arrive after the cards were read.
+  const runningRef = useRef(new Set<string>())
   const simKeyRef = useRef('')
   const idsKey = bots.map((b) => b.id).join('|')
   if (simRef.current === null || simKeyRef.current !== idsKey) {
@@ -204,11 +220,33 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
       const enterAfter = reducedMotion || bot.isCeo ? undefined : entering * 0.7
       const known = simRef.current?.get(bot.id)
       if (!known && enterAfter !== undefined) entering++
-      next.set(bot.id, known ?? createBotSim(bot.id, assignment.seat, assignment.goal, enterAfter))
+      next.set(bot.id, known ?? createBotSim(bot.id, assignment.seat, assignment.goal, enterAfter, runningRef.current.has(bot.id)))
     }
     simRef.current = next
     simKeyRef.current = idsKey
   }
+
+  // A card that changes hands sends its bot to the wall or the tray. The first look, and reduced motion, just
+  // put cards in hands: a bot holds a card while one of its own is running.
+  const lastCards = useRef<readonly KanbanCard[] | null>(null)
+  useEffect(() => {
+    if (cards === null) return
+    const before = lastCards.current
+    lastCards.current = cards
+    runningRef.current = new Set(cards.filter((c) => c.status === 'running' && c.assignee !== null).map((c) => c.assignee!))
+    const sims = simRef.current
+    if (!sims) return
+    if (before === null || reducedMotion) {
+      for (const sim of sims.values()) sim.isCarrying = runningRef.current.has(sim.id)
+      return
+    }
+    for (const walk of cardWalks(before, cards)) {
+      const sim = sims.get(walk.botId)
+      if (!sim) continue
+      if (walk.kind === 'take') sendOnErrand(sim, BOARD_SPOT, 1.2, 'take')
+      else sendOnErrand(sim, walk.kind === 'review' ? TRAY_SPOT : BOARD_SPOT, 1.2, 'drop')
+    }
+  }, [cards, reducedMotion])
 
   const sitesRef = useRef(sites)
   sitesRef.current = sites
@@ -263,6 +301,8 @@ export default function BotsOfficeScene({ bots, departments, walkMode, racks, vi
       <Room palette={light.palette} />
       <DepartmentAreas areas={areas} palette={light.palette} />
       <ServerRoom racks={racks} />
+      <KanbanWall columns={wall} onOpenCard={onOpenCard} onOpenPanel={onOpenKanban} />
+      <ReviewTray count={reviewCount} onSelect={onOpenReview} />
       <Showroom sites={sites} />
       <Stations stations={stations} />
       <Suspense fallback={null}>

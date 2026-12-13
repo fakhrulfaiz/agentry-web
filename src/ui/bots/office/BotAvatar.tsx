@@ -62,6 +62,7 @@ export function BotAvatar({
   isDeskHovered?: boolean
 }) {
   const groupRef = useRef<Group>(null)
+  const cardRef = useRef<Group>(null)
   const animRef = useRef<AnimRequest>({ clip: 'sit' })
   const [isHovered, setIsHovered] = useState(false)
 
@@ -74,6 +75,7 @@ export function BotAvatar({
     g.position.set(wx, drop, wz)
     g.rotation.y = sim.facing
     g.visible = sim.wait <= 0
+    if (cardRef.current) cardRef.current.visible = sim.isCarrying
     if (animRef.current.clip !== sim.anim) animRef.current.clip = sim.anim
   })
 
@@ -99,6 +101,17 @@ export function BotAvatar({
     >
       <group scale={MASCOT_SCALE}>
         <MascotRig look={bot.look} animRef={animRef} isCalling={isCalling} />
+      </group>
+      {/* The Kanban card it carries, held in front of its body. */}
+      <group ref={cardRef} visible={false} position={[0, 0.42, 0.5]} rotation={[-0.35, 0, 0]} scale={MASCOT_SCALE}>
+        <mesh castShadow>
+          <boxGeometry args={[0.5, 0.36, 0.03]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.6} />
+        </mesh>
+        <mesh position={[-0.2, 0, 0.02]}>
+          <boxGeometry args={[0.06, 0.36, 0.01]} />
+          <meshStandardMaterial color="#19398d" />
+        </mesh>
       </group>
       {/* status ring underfoot */}
       <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>

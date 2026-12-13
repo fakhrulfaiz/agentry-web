@@ -66,6 +66,10 @@ If the agent's chat ends without finishing or blocking the card, it lands in Rev
 - **Blocked with "agent_missing":** the assigned agent was deleted. Pick another agent and press Ready.
 - **A card stuck In progress after the API restarted:** the API puts it back to Ready on startup.
 
+## In the Office
+
+The Office (Bot mode) draws your bots' cards on a wall: To do (triage, to do, scheduled, ready), In progress, Blocked, Review and Done, five cards per column and the full count in the header. Click a card to open its drawer; click the rest of the wall, the Kanban button in the bar or the Review tray for the Kanban panel (cards by column, New card, Open board). A bot that starts a card walks to the wall, takes it and carries it to its desk; it carries a finished card to the Review tray, and a card put back is returned to the wall. A card already running when you open the Office is simply in the bot's hands; with reduced motion nobody walks. "Give a card" in a bot's chat opens New card with that bot chosen.
+
 ## Notes
 
 - Cards belong to you; other people never see them.

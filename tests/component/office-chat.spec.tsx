@@ -28,4 +28,13 @@ describe('office chat', () => {
     await waitFor(() => expect(sent).toHaveBeenCalledWith('r1', 'send it'))
     expect(onSent).toHaveBeenCalledWith('send it')
   })
+
+  it('gives a card to this bot', async () => {
+    vi.spyOn(api, 'listRoomMessages').mockResolvedValue({ data: [] } as never)
+    vi.spyOn(api, 'listSessions').mockResolvedValue({ data: [] } as never)
+    const onGiveCard = vi.fn()
+    render(<OfficeChat bot={{ id: 'b1', name: 'Ada' } as never} rooms={[]} roomId="r1" onSent={() => {}} onGiveCard={onGiveCard} onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Give a card' }))
+    expect(onGiveCard).toHaveBeenCalledWith('b1')
+  })
 })

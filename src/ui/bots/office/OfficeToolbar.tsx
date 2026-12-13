@@ -8,7 +8,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Text } from '@astryxdesign/core/Text'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { MagnifyingGlassIcon, QuestionMarkCircleIcon, SpeakerWaveIcon, SpeakerXMarkIcon, UserIcon } from '@heroicons/react/24/outline'
+import { MagnifyingGlassIcon, QuestionMarkCircleIcon, SpeakerWaveIcon, SpeakerXMarkIcon, UserIcon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { PageTitle } from '@/ui/shared/PageTitle'
 
@@ -30,13 +30,15 @@ const styles = stylex.create({
   },
 })
 
-export function OfficeToolbar({ isWalking, onWalkChange, onFind, isSoundOn, onSoundChange, onShortcuts, needsCount, onNeeds, notice, children }: {
+export function OfficeToolbar({ isWalking, onWalkChange, onFind, isSoundOn, onSoundChange, onShortcuts, onKanban, needsCount, onNeeds, notice, children }: {
   isWalking: boolean
   onWalkChange(isWalking: boolean): void
   onFind(): void
   isSoundOn: boolean
   onSoundChange(isOn: boolean): void
   onShortcuts(): void
+  /** Opens the Kanban panel; the button shows only when given. */
+  onKanban?(): void
   /** Bots waiting for you. */
   needsCount: number
   onNeeds(): void
@@ -59,6 +61,7 @@ export function OfficeToolbar({ isWalking, onWalkChange, onFind, isSoundOn, onSo
           isPressed={isSoundOn}
           onPressedChange={onSoundChange}
         />
+        {onKanban && <IconButton label="Kanban" size="sm" variant="ghost" icon={<Icon icon={ViewColumnsIcon} />} onClick={onKanban} />}
         <IconButton label="Shortcuts" size="sm" variant="ghost" icon={<Icon icon={QuestionMarkCircleIcon} />} onClick={onShortcuts} />
         {children}
       </HStack>
