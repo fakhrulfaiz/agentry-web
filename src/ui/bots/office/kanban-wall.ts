@@ -6,21 +6,22 @@ import type { KanbanCard, KanbanStatus } from '@/api/types'
 import { HUES, type HueName } from '@/ui/brand/palette'
 
 export interface WallColumnDef {
-  id: 'todo' | 'running' | 'blocked' | 'review' | 'done'
+  id: 'todo' | 'ready' | 'running' | 'blocked' | 'review' | 'done'
   label: string
   statuses: readonly KanbanStatus[]
 }
 
-/** To do gathers everything waiting; an unknown status counts as to do. */
+/** Ready has its own column, so a move from To do shows; an unknown status counts as to do. */
 export const WALL_COLUMNS: readonly WallColumnDef[] = [
-  { id: 'todo', label: 'To do', statuses: ['triage', 'todo', 'scheduled', 'ready'] },
+  { id: 'todo', label: 'To do', statuses: ['triage', 'todo', 'scheduled'] },
+  { id: 'ready', label: 'Ready', statuses: ['ready'] },
   { id: 'running', label: 'In progress', statuses: ['running'] },
   { id: 'blocked', label: 'Blocked', statuses: ['blocked'] },
   { id: 'review', label: 'Review', statuses: ['review'] },
   { id: 'done', label: 'Done', statuses: ['done'] },
 ]
 
-const ACCENT: Record<WallColumnDef['id'], HueName> = { todo: 'blue', running: 'amber', blocked: 'red', review: 'violet', done: 'green' }
+const ACCENT: Record<WallColumnDef['id'], HueName> = { todo: 'blue', ready: 'teal', running: 'amber', blocked: 'red', review: 'violet', done: 'green' }
 
 export interface WallCard {
   id: string

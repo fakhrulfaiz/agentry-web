@@ -35,9 +35,9 @@ const card = (status: string, extra: Partial<KanbanCard> = {}): KanbanCard => ({
 const hue = () => 'blue' as const
 
 describe('wallColumns', () => {
-  it('gathers waiting statuses in To do, and counts an unknown status as To do', () => {
+  it('keeps Ready in its own column, so a move from To do shows; an unknown status counts as To do', () => {
     const columns = wallColumns([card('triage'), card('ready'), card('scheduled'), card('mystery'), card('running'), card('archived')], hue)
-    expect(columns.map((c) => [c.id, c.count])).toEqual([['todo', 4], ['running', 1], ['blocked', 0], ['review', 0], ['done', 0]])
+    expect(columns.map((c) => [c.id, c.count])).toEqual([['todo', 3], ['ready', 1], ['running', 1], ['blocked', 0], ['review', 0], ['done', 0]])
   })
 
   it('shows at most five cards per column and keeps the full count', () => {

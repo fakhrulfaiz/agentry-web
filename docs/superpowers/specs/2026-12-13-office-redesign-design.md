@@ -27,7 +27,7 @@ Anything only reachable by mouse in 3D: the board, its cards and the controls al
 - 21 desks (7 × 3) besides Agentry's. A department stays on one row when it fits, else it continues on the next.
 - Light theme follows the clock gently; dark theme always has the evening look. The background is the page's own colour: lawn, street, trees and sky go.
 - The meeting table, the Agentry office's couch and TV, and the first-visit tour go. Shortcuts are behind a `?` button. The minimap shows in walk mode only.
-- The wall's columns: To do (triage, to do, scheduled, ready), In progress, Blocked, Review, Done. Only bots' cards, as on Bot mode's board.
+- The wall's columns: To do (triage, to do, scheduled), Ready, In progress, Blocked, Review, Done. Only bots' cards, as on Bot mode's board.
 - A card that was already running when the Office opens is simply in the bot's hands; only changes seen live cause a walk.
 - Card dialogs are shared with the Kanban page (one hook), with no bot imports.
 
