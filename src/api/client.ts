@@ -36,6 +36,14 @@ import type {
   AgentSchedule,
   CreateKanbanCardParams,
   KanbanCard,
+  Workflow,
+  WorkflowDetail,
+  WorkflowGraph,
+  WorkflowListEntry,
+  WorkflowRun,
+  WorkflowRunDetail,
+  WorkflowStep,
+  WorkflowVersion,
   MoveKanbanCardParams,
   SendBackKanbanResult,
   UpdateKanbanCardParams,
@@ -127,6 +135,7 @@ import type { BrowserControlGrant, BrowserInputEvent } from '@/chat/browser-inpu
 
 export const CSRF_HEADER = 'x-agentry-csrf'
 const AGENTRY = '/api/agentry'
+const workflowPath = (id: string): string => `${AGENTRY}/agents/workflows/${encodeURIComponent(id)}`
 const TITLE_MAX = 80
 const ITEMS_PAGE = 100
 
@@ -928,6 +937,55 @@ export const api = {
   },
 
   /** The board's cards, oldest first; archived ones only with `includeArchived`. */
+  listWorkflows(): Promise<OAIListResponse<WorkflowListEntry>> {
+    return request('GET', `${AGENTRY}/agents/workflows?limit=100`)
+  },
+  createWorkflow(input: { title: string; graph?: WorkflowGraph }): Promise<Workflow> {
+    return request('POST', `${AGENTRY}/agents/workflows`, input)
+  },
+  getWorkflow(id: string): Promise<WorkflowDetail> {
+    return request('GET', `${workflowPath(id)}`)
+  },
+  saveWorkflow(id: string, input: { title: string; graph: WorkflowGraph; baseRevision: number }): Promise<Workflow> {
+    return request('PUT', workflowPath(id), input)
+  },
+  deleteWorkflow(id: string): Promise<unknown> {
+    return request('DELETE', workflowPath(id))
+  },
+  pauseWorkflow(id: string, paused: boolean): Promise<WorkflowDetail> {
+    return request('POST', `${workflowPath(id)}/pause`, { paused })
+  },
+  listWorkflowVersions(id: string): Promise<OAIListResponse<WorkflowVersion>> {
+    return request('GET', `${workflowPath(id)}/versions`)
+  },
+  restoreWorkflowVersion(id: string, versionId: string): Promise<WorkflowDetail> {
+    return request('POST', `${workflowPath(id)}/versions/${encodeURIComponent(versionId)}/restore`, {})
+  },
+  listWorkflowRuns(id: string): Promise<OAIListResponse<WorkflowRun>> {
+    return request('GET', `${workflowPath(id)}/runs?limit=20`)
+  },
+  startWorkflowRun(id: string, requestId: string): Promise<WorkflowRun> {
+    return request('POST', `${workflowPath(id)}/runs`, { requestId })
+  },
+  getWorkflowRun(id: string, runId: string): Promise<WorkflowRunDetail> {
+    return request('GET', `${workflowPath(id)}/runs/${encodeURIComponent(runId)}`)
+  },
+  cancelWorkflowRun(id: string, runId: string): Promise<WorkflowRun> {
+    return request('POST', `${workflowPath(id)}/runs/${encodeURIComponent(runId)}/cancel`, {})
+  },
+  retryWorkflowStep(id: string, runId: string, stepId: string): Promise<WorkflowRunDetail> {
+    return request('POST', `${workflowPath(id)}/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}/retry`, {})
+  },
+  decideWorkflowStep(id: string, runId: string, stepId: string, approved: boolean): Promise<WorkflowRunDetail> {
+    return request('POST', `${workflowPath(id)}/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}/decision`, { approved })
+  },
+  runWorkflowNode(id: string, nodeId: string, requestId: string): Promise<WorkflowStep> {
+    return request('POST', `${workflowPath(id)}/steps/${encodeURIComponent(nodeId)}/run`, { requestId })
+  },
+  getWorkflowStep(id: string, stepId: string): Promise<WorkflowStep> {
+    return request('GET', `${workflowPath(id)}/steps/${encodeURIComponent(stepId)}`)
+  },
+
   listKanbanCards(includeArchived = false): Promise<OAIListResponse<KanbanCard>> {
     return request('GET', `${AGENTRY}/agents/kanban/cards${includeArchived ? '?include_archived=true' : ''}`)
   },

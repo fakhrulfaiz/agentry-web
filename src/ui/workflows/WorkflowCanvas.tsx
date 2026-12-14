@@ -1,0 +1,100 @@
+'use client'
+
+/**
+ * The graph on the vendored xyflow engine (see `canvas/NOTICE.md`). The workflow graph is the truth:
+ * the engine keeps only positions while dragging, and every change goes back through `onChange`.
+ */
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { ArrowsPointingInIcon, MinusIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { useEffect, useMemo } from 'react'
+import type { OAIAgent, WorkflowGraph, WorkflowStepStatus } from '@/api/types'
+import { Background, Panel, ReactFlow, useEdgesState, useNodesState, useReactFlow, type Edge } from '@/ui/workflows/canvas/react'
+import { canConnect, connect, remove, type Branch } from '@/workflows/graph'
+import { summary } from '@/ui/workflows/node-look'
+import { WorkflowNodeCard, type StepNode } from '@/ui/workflows/WorkflowNodeCard'
+import '@/ui/workflows/canvas/canvas.css'
+
+const nodeTypes = { step: WorkflowNodeCard }
+
+function ZoomButtons() {
+  const flow = useReactFlow()
+  return (
+    <Panel position="bottom-left">
+      <HStack gap={1}>
+        <IconButton label="Zoom out" tooltip="Zoom out" size="sm" variant="secondary" icon={<Icon icon={MinusIcon} size="sm" />} onClick={() => void flow.zoomOut()} />
+        <IconButton label="Zoom in" tooltip="Zoom in" size="sm" variant="secondary" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => void flow.zoomIn()} />
+        <IconButton label="Fit to view" tooltip="Fit to view" size="sm" variant="secondary" icon={<Icon icon={ArrowsPointingInIcon} size="sm" />} onClick={() => void flow.fitView({ maxZoom: 1 })} />
+      </HStack>
+    </Panel>
+  )
+}
+
+export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, onSelect }: {
+  graph: WorkflowGraph
+  agents: readonly OAIAgent[]
+  /** The state of each step in the run being looked at, by node id. */
+  statuses: ReadonlyMap<string, WorkflowStepStatus>
+  /** Changing it clears the selection. */
+  clearKey: number
+  onChange(graph: WorkflowGraph): void
+  onSelect(nodeId: string | null): void
+}) {
+  const [nodes, setNodes, onNodesChange] = useNodesState<StepNode>([])
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
+
+  // Keeps what the engine measured and selected while taking everything else from the graph.
+  useEffect(() => {
+    setNodes((before) => graph.nodes.map((node) => ({
+      ...before.find((item) => item.id === node.id),
+      id: node.id,
+      type: 'step' as const,
+      position: node.at,
+      data: { node, line: summary(node, agents), status: statuses.get(node.id) },
+    })))
+    setEdges((before) => graph.edges.map((edge) => ({
+      ...before.find((item) => item.id === edge.id),
+      id: edge.id,
+      source: edge.from,
+      target: edge.to,
+      sourceHandle: edge.branch ?? null,
+      type: 'smoothstep',
+      label: edge.branch === 'yes' ? 'Yes' : edge.branch === 'no' ? 'No' : undefined,
+      animated: statuses.get(edge.to) === 'running',
+    })))
+  }, [graph, agents, statuses, setNodes, setEdges])
+
+  useEffect(() => {
+    setNodes((before) => before.map((node) => node.selected ? { ...node, selected: false } : node))
+  }, [clearKey, setNodes])
+
+  const proOptions = useMemo(() => ({ hideAttribution: true }), [])
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={nodeTypes}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      isValidConnection={(c) => canConnect(graph, c.source, c.target, (c.sourceHandle ?? undefined) as Branch | undefined)}
+      onConnect={(c) => onChange(connect(graph, c.source, c.target, (c.sourceHandle ?? undefined) as Branch | undefined))}
+      onNodeDragStop={(_event, _node, moved) => {
+        const at = new Map(moved.map((node) => [node.id, { x: Math.round(node.position.x), y: Math.round(node.position.y) }]))
+        onChange({ ...graph, nodes: graph.nodes.map((node) => ({ ...node, at: at.get(node.id) ?? node.at })) })
+      }}
+      onDelete={({ nodes: gone, edges: cut }) => onChange(remove(graph, gone.map((n) => n.id), cut.map((e) => e.id)))}
+      onSelectionChange={({ nodes: chosen }) => onSelect(chosen.length === 1 ? chosen[0]!.id : null)}
+      deleteKeyCode={['Backspace', 'Delete']}
+      proOptions={proOptions}
+      minZoom={0.25}
+      maxZoom={1.5}
+      fitView
+      fitViewOptions={{ maxZoom: 1 }}
+    >
+      <Background gap={20} />
+      <ZoomButtons />
+    </ReactFlow>
+  )
+}

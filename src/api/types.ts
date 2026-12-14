@@ -2007,3 +2007,99 @@ export interface MoveKanbanCardParams {
   /** Scheduled time, Unix seconds. */
   at?: number
 }
+
+// ----- Workflows (/v1/agents/workflows) -----
+
+export type WorkflowNodeKind = 'trigger' | 'prompt' | 'agent' | 'llm' | 'condition' | 'approval' | 'output' | 'text' | 'note' | 'shape'
+export type WorkflowSchedule =
+  | { kind: 'every'; minutes: number }
+  | { kind: 'at'; at: number }
+  | { kind: 'daily'; hour: number; minute: number; tz?: string }
+
+export interface WorkflowNode {
+  id: string
+  kind: WorkflowNodeKind
+  at: { x: number; y: number }
+  size?: { width?: number; height?: number; font?: number }
+  locked?: boolean
+  fields: Record<string, string | number | boolean>
+  schedule?: WorkflowSchedule
+}
+
+export interface WorkflowEdge {
+  id: string
+  from: string
+  to: string
+  type: 'text'
+  branch?: 'yes' | 'no'
+}
+
+export interface WorkflowGraph {
+  nodes: WorkflowNode[]
+  edges: WorkflowEdge[]
+}
+
+export interface Workflow {
+  id: string
+  title: string
+  graph: WorkflowGraph
+  revision: number
+  paused?: true
+  format: number
+  created_at: number
+  updated_at: number
+}
+
+export type WorkflowRunStatus = 'running' | 'approval' | 'stopping' | 'done' | 'failed' | 'stopped'
+export type WorkflowStepStatus = 'running' | 'approval' | 'done' | 'failed' | 'stopped' | 'skipped'
+
+export interface WorkflowListEntry {
+  id: string
+  title: string
+  steps: number
+  updated_at: number
+  last_run: { status: WorkflowRunStatus; at: number } | null
+  paused?: true
+}
+
+export interface WorkflowDetail {
+  workflow: Workflow
+  triggers: Array<{ node_id: string; type: 'manual' | 'schedule'; next_due_at: number | null }>
+}
+
+export interface WorkflowRun {
+  id: string
+  workflow_id: string
+  number: number
+  source: 'manual' | 'schedule' | 'webhook'
+  status: WorkflowRunStatus
+  error: string | null
+  started_at: number
+  ended_at: number | null
+}
+
+export interface WorkflowStep {
+  id: string
+  run_id: string | null
+  node_id: string
+  attempt: number
+  session_id: string | null
+  status: WorkflowStepStatus
+  output: string | null
+  branch: 'yes' | 'no' | null
+  error: string | null
+  started_at: number | null
+  ended_at: number | null
+}
+
+export interface WorkflowRunDetail {
+  run: WorkflowRun
+  steps: WorkflowStep[]
+}
+
+export interface WorkflowVersion {
+  id: string
+  at: number
+  kind: 'auto' | 'manual' | 'restore' | 'run'
+  revision: number
+}

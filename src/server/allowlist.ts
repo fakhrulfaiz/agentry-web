@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'tool_groups', 'presets', 'model-providers'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' }
+type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'workflow' | 'workflow_part' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -39,6 +39,9 @@ const ROOM = { id: 'room' } as const
 const REPLAY = { id: 'replay' } as const
 const PRESET = { id: 'preset' } as const
 const KANBAN_CARD = { id: 'kanban_card' } as const
+const WORKFLOW = { id: 'workflow' } as const
+/** A run, step, version or node of one workflow (node ids are the editor's own). */
+const PART = { id: 'workflow_part' } as const
 /** A file's position in a turn's changes. */
 const INDEX = { id: 'index' } as const
 const INDEX_SEGMENT = /^[0-9]{1,5}$/
@@ -53,6 +56,8 @@ const CHANNEL_PROVIDER_ID = /^[a-z][a-z0-9-]{0,39}$/
 const SNAPSHOT_ID = /^snap_[a-f0-9]{32}$/
 /** Learned note ids. */
 const NOTE_ID = /^note_[a-f0-9]{32}$/
+/** Workflow ids. */
+const WORKFLOW_ID = /^wf_[a-f0-9]{32}$/
 /** Kanban card ids. */
 const KANBAN_CARD_ID = /^kb_[a-f0-9]{32}$/
 
@@ -234,6 +239,20 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'kanban', 'cards', KANBAN_CARD, 'comments'] },
   { methods: ['POST'], segments: ['agents', 'kanban', 'cards', KANBAN_CARD, 'send-back'] },
   { methods: ['POST'], segments: ['agents', 'kanban', 'dispatch'] },
+  // Workflows: the saved graph, its versions, runs and steps (`workflows` is a route, never an agent id).
+  { methods: ['GET'], segments: ['agents', 'workflows', 'features'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'workflows'] },
+  { methods: ['GET', 'PUT', 'DELETE'], segments: ['agents', 'workflows', WORKFLOW] },
+  { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'pause'] },
+  { methods: ['GET'], segments: ['agents', 'workflows', WORKFLOW, 'versions'] },
+  { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'versions', PART, 'restore'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'workflows', WORKFLOW, 'runs'] },
+  { methods: ['GET'], segments: ['agents', 'workflows', WORKFLOW, 'runs', PART] },
+  { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'runs', PART, 'cancel'] },
+  { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'runs', PART, 'steps', PART, 'retry'] },
+  { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'runs', PART, 'steps', PART, 'decision'] },
+  { methods: ['GET'], segments: ['agents', 'workflows', WORKFLOW, 'steps', PART] },
+  { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'steps', PART, 'run'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'schedules'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'schedules', SCHEDULE] },
   { methods: ['POST'], segments: ['agents', 'schedules', SCHEDULE, 'pause'] },
@@ -272,6 +291,7 @@ function matches(rule: Segment, part: string): boolean {
   if (rule.id === 'skill') return SKILL_ID.test(part)
   if (rule.id === 'note') return NOTE_ID.test(part)
   if (rule.id === 'kanban_card') return KANBAN_CARD_ID.test(part)
+  if (rule.id === 'workflow') return WORKFLOW_ID.test(part)
   if (rule.id === 'snapshot') return SNAPSHOT_ID.test(part)
   if (rule.id === 'source') return SOURCE_ID.test(part)
   if (rule.id === 'department') return DEPARTMENT_ID.test(part)

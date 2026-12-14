@@ -10,6 +10,7 @@
  * into a drawer.
  */
 import { Button } from '@astryxdesign/core/Button'
+import { WorkflowIcon } from '@/ui/icons/WorkflowIcon'
 import { Divider } from '@astryxdesign/core/Divider'
 import { DropdownMenu, DropdownMenuDivider, DropdownMenuGroup, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu'
 import { StackItem } from '@astryxdesign/core/Layout'
@@ -627,6 +628,13 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
                 icon={ClockIcon}
                 href="/scheduled"
                 isSelected={pathname.startsWith('/scheduled')}
+              />
+              <SideNavItem
+                label="Workflows"
+                size="sm"
+                icon={WorkflowIcon}
+                href="/workflows"
+                isSelected={pathname.startsWith('/workflows')}
               />
               <SideNavItem
                 label="Kanban"
