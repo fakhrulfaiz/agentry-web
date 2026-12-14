@@ -1107,6 +1107,9 @@ export interface ChannelAdapterStatus {
   can_reply: boolean
   setup_url: string
   setup?: ChannelSetupSchema
+  /** The channel runtime for an enabled adapter; an older API sends neither. */
+  state?: 'off' | 'starting' | 'running' | 'failed'
+  error?: string
 }
 
 export interface ChannelCatalog {
