@@ -1,7 +1,5 @@
 'use client'
 
-const CLICK_SLACK = 5
-
 /**
  * The graph on the vendored xyflow engine (see `canvas/NOTICE.md`). The workflow graph is the truth:
  * the engine keeps only positions while dragging, and every change goes back through `onChange`.
@@ -32,6 +30,8 @@ function ZoomButtons() {
     </Panel>
   )
 }
+
+const CLICK_SLACK = 5
 
 export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, onSelect, onOpen, isLocked }: {
   graph: WorkflowGraph
