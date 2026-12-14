@@ -31,7 +31,7 @@ function ZoomButtons() {
   )
 }
 
-export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, onSelect }: {
+export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, onSelect, onOpen }: {
   graph: WorkflowGraph
   agents: readonly OAIAgent[]
   /** The state of each step in the run being looked at, by node id. */
@@ -40,6 +40,8 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
   clearKey: number
   onChange(graph: WorkflowGraph): void
   onSelect(nodeId: string | null): void
+  /** A step was double-clicked. */
+  onOpen(nodeId: string): void
 }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<StepNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
@@ -60,7 +62,7 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
       target: edge.to,
       sourceHandle: edge.branch ?? null,
       type: 'smoothstep',
-      label: edge.branch === 'yes' ? 'Yes' : edge.branch === 'no' ? 'No' : undefined,
+      label: edge.branch === 'yes' ? 'Yes' : edge.branch === 'no' ? 'No' : edge.branch === 'error' ? 'On failure' : edge.branch,
       animated: statuses.get(edge.to) === 'running',
     })))
   }, [graph, agents, statuses, setNodes, setEdges])
@@ -85,6 +87,8 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
         onChange({ ...graph, nodes: graph.nodes.map((node) => ({ ...node, at: at.get(node.id) ?? node.at })) })
       }}
       onDelete={({ nodes: gone, edges: cut }) => onChange(remove(graph, gone.map((n) => n.id), cut.map((e) => e.id)))}
+      onNodeDoubleClick={(_event, node) => onOpen(node.id)}
+      zoomOnDoubleClick={false}
       onSelectionChange={({ nodes: chosen }) => onSelect(chosen.length === 1 ? chosen[0]!.id : null)}
       deleteKeyCode={['Backspace', 'Delete']}
       proOptions={proOptions}

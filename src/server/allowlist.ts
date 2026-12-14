@@ -241,6 +241,7 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'kanban', 'dispatch'] },
   // Workflows: the saved graph, its versions, runs and steps (`workflows` is a route, never an agent id).
   { methods: ['GET'], segments: ['agents', 'workflows', 'features'] },
+  { methods: ['GET'], segments: ['agents', 'workflows', 'actions'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'workflows'] },
   { methods: ['GET', 'PUT', 'DELETE'], segments: ['agents', 'workflows', WORKFLOW] },
   { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'pause'] },

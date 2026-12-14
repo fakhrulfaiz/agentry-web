@@ -2,6 +2,7 @@
 
 /** The fields of the selected step. Every change goes straight into the document (autosaved, undoable). */
 import { Button } from '@astryxdesign/core/Button'
+import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { DateTimeInput } from '@astryxdesign/core/DateTimeInput'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -13,11 +14,13 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { TimeInput } from '@astryxdesign/core/TimeInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useEffect, useState } from 'react'
+import { connectedAppsMemo } from '@/agents/form-data'
 import { api } from '@/api/client'
 import { CopyButton } from '@/ui/shared/CopyButton'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import type { OAIAgent, WorkflowNode, WorkflowSchedule, WorkflowStep } from '@/api/types'
-import { NODE_LABEL, OPERATORS } from '@/workflows/graph'
+import type { OAIAgent, WorkflowAppAction, WorkflowNode, WorkflowSchedule, WorkflowStep } from '@/api/types'
+import { canFail, NODE_LABEL, OPERATORS } from '@/workflows/graph'
+import { explain } from '@/ui/workflows/use-workflow'
 import { agentName, DEFAULT_AGENT, STATUS } from '@/ui/workflows/node-look'
 
 type Value = string | number | boolean
@@ -107,21 +110,94 @@ function FollowFields({ workflowId, followed, on, set }: { workflowId: string; f
   )
 }
 
-function CodeFields({ node, set }: { node: WorkflowNode; set(name: string, value: string): void }) {
+type SetFields = (patch: Record<string, Value | undefined>, key: string) => void
+
+function AppFields({ node, put }: { node: WorkflowNode; put: SetFields }) {
+  const app = String(node.fields.app ?? '')
+  const tool = String(node.fields.tool ?? '')
+  const apps = useOptions(async () => ((await connectedAppsMemo.get()) ?? []).map((slug) => ({ value: slug, label: slug })), 'apps')
+  const [query, setQuery] = useState('')
+  const [actions, setActions] = useState<WorkflowAppAction[]>([])
+  const [finding, setFinding] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const find = () => {
+    setFinding(true)
+    setProblem(null)
+    api.searchWorkflowActions(app, query).then((page) => setActions(page.data), (e: unknown) => setProblem(explain(e, 'Could not search the actions.'))).finally(() => setFinding(false))
+  }
+  const chosen = actions.find((action) => action.slug === tool)
+  return (
+    <>
+      <Selector label="App" value={app} placeholder="Choose a connected app" onChange={(v) => { setActions([]); put({ app: v ?? '', tool: '', args: '{}' }, 'app') }} options={withChosen(apps, app, app)} />
+      <HStack><Button label="Connect apps" size="sm" variant="ghost" href="/settings/connectors" /></HStack>
+      {app !== '' && (
+        <HStack gap={2} vAlign="end">
+          <TextInput label="Find an action" value={query} placeholder="send an email" onChange={setQuery} />
+          <Button label="Search" size="sm" variant="secondary" isLoading={finding} isDisabled={query.trim() === ''} onClick={find} />
+        </HStack>
+      )}
+      {problem !== null && <Text type="supporting" color="secondary">{problem}</Text>}
+      {(actions.length > 0 || tool !== '') && (
+        <Selector
+          label="Action"
+          value={tool}
+          placeholder="Choose an action"
+          onChange={(slug) => {
+            const action = actions.find((a) => a.slug === slug)
+            if (!action) return
+            put({ tool: action.slug, args: JSON.stringify(Object.fromEntries(action.inputs.filter((input) => input.required).map((input) => [input.name, ''])), null, 2) }, 'tool')
+          }}
+          options={withChosen(actions.map((a) => ({ value: a.slug, label: a.slug })), tool, tool)}
+        />
+      )}
+      {chosen && <Text type="supporting" color="secondary">{chosen.description}</Text>}
+      <TextArea label="Arguments (JSON)" description={chosen ? chosen.inputs.map((input) => `${input.name}${input.required ? '*' : ''}`).join(', ') : 'Put {{…}} inside quotes. Runs without asking.'} rows={6} value={String(node.fields.args ?? '')} onChange={(v) => put({ args: v }, 'args')} />
+    </>
+  )
+}
+
+/** Repeating, retrying, time limit and what a failure does: the same for every step that does work. */
+function WorkFields({ node, put }: { node: WorkflowNode; put: SetFields }) {
+  const number = (name: string, label: string, max: number, min = 0) => (
+    <NumberInput label={label} value={typeof node.fields[name] === 'number' ? node.fields[name] : null} min={min} max={max} onChange={(n) => { if (n === null || (Number.isInteger(n) && n >= min && n <= max)) put({ [name]: n ?? undefined }, name) }} />
+  )
+  const fail = node.fields.errorPath === true ? 'path' : node.fields.onError === 'continue' ? 'continue' : 'stop'
+  return (
+    <Collapsible trigger="Repeat and errors" defaultIsOpen={node.fields.each !== undefined || fail !== 'stop' || Number(node.fields.retries ?? 0) > 0}>
+      <VStack gap={3}>
+        <TextInput label="For each item of" value={String(node.fields.each ?? '')} placeholder="{{Step name.items}}" onChange={(v) => put({ each: v === '' ? undefined : v }, 'each')} />
+        {number('retries', 'Retries', 5)}
+        {Number(node.fields.retries ?? 0) > 0 && number('retrySeconds', 'Seconds between tries', 600)}
+        {number('timeoutSeconds', 'Time limit (seconds)', 3600, 1)}
+        <Selector
+          label="When it fails"
+          value={fail}
+          onChange={(v) => put({ errorPath: v === 'path' ? true : undefined, onError: v === 'continue' ? 'continue' : undefined }, 'fail')}
+          options={[{ value: 'stop', label: 'Stop the run' }, { value: 'continue', label: 'Carry on' }, { value: 'path', label: 'Follow an error wire' }]}
+        />
+      </VStack>
+    </Collapsible>
+  )
+}
+
+function CodeFields({ node, set, rows }: { node: WorkflowNode; set(name: string, value: string): void; rows: number }) {
   const sandboxId = String(node.fields.sandboxId ?? '')
   const sandboxes = useOptions(async () => (await api.listSandboxEnvironments()).data.filter((e) => e.provider === 'sandbox').map((e) => ({ value: e.id, label: e.name ?? e.id })), 'sandboxes')
   return (
     <>
       <Selector label="Language" value={String(node.fields.language ?? 'python')} onChange={(v) => set('language', v ?? 'python')} options={[{ value: 'python', label: 'Python' }, { value: 'javascript', label: 'JavaScript' }]} />
       <Selector label="Sandbox" value={sandboxId} placeholder="Choose a sandbox" onChange={(v) => set('sandboxId', v ?? '')} options={withChosen(sandboxes, sandboxId, 'Missing sandbox')} />
-      <TextArea label="Code" description="Input is on stdin; steps.json holds earlier results. Printed text is the output." rows={10} value={String(node.fields.code ?? '')} onChange={(v) => set('code', v)} />
+      <TextArea label="Code" description="Input is on stdin; steps.json holds earlier results. Printed text is the output." rows={rows} value={String(node.fields.code ?? '')} onChange={(v) => set('code', v)} />
     </>
   )
 }
 
 const REFERENCES = '{{input}} or {{Step name}} puts in a result.'
 
-export function WorkflowInspector({ node, workflowId, agents, nextDue, hookUrl, solo, onChange, onDelete, onRunStep, onNewHook }: {
+export function WorkflowInspector({ node, workflowId, agents, nextDue, hookUrl, solo, wide = false, onChange, onDelete, onDuplicate, onRunStep, onNewHook, onOpen }: {
+  /** In the step dialog: taller boxes, and the dialog has its own title, test and result. */
+  wide?: boolean
+  onOpen?(): void
   node: WorkflowNode
   workflowId: string
   agents: readonly OAIAgent[]
@@ -133,11 +209,16 @@ export function WorkflowInspector({ node, workflowId, agents, nextDue, hookUrl, 
   /** `key` names the field, so typing in it is one undo step. */
   onChange(node: WorkflowNode, key: string): void
   onDelete(): void
+  onDuplicate(): void
   onRunStep(): void
 }) {
   const text = (name: string) => String(node.fields[name] ?? '')
-  const set = (name: string, value: Value) => onChange({ ...node, fields: { ...node.fields, [name]: value } }, `${node.id}.${name}`)
-  const area = (name: string, label: string, rows = 4, description?: string) => <TextArea label={label} {...(description === undefined ? {} : { description })} rows={rows} value={text(name)} onChange={(v) => set(name, v)} />
+  const put: SetFields = (patch, key) => {
+    const fields = Object.fromEntries(Object.entries({ ...node.fields, ...patch }).filter((entry): entry is [string, Value] => entry[1] !== undefined))
+    onChange({ ...node, fields }, `${node.id}.${key}`)
+  }
+  const set = (name: string, value: Value) => put({ [name]: value }, name)
+  const area = (name: string, label: string, rows = 4, description?: string) => <TextArea label={label} {...(description === undefined ? {} : { description })} rows={wide ? rows * 2 : rows} value={text(name)} onChange={(v) => set(name, v)} />
   const agentOptions = [
     { value: DEFAULT_AGENT, label: 'Agentry' },
     ...agents.filter((a) => a.id !== DEFAULT_AGENT).map((a) => ({ value: a.id, label: a.name ?? a.id })),
@@ -152,7 +233,12 @@ export function WorkflowInspector({ node, workflowId, agents, nextDue, hookUrl, 
 
   return (
     <VStack gap={3}>
-      <Heading level={2}>{NODE_LABEL[node.kind]}</Heading>
+      {!wide && (
+        <HStack gap={2} vAlign="center" hAlign="between">
+          <Heading level={2}>{NODE_LABEL[node.kind]}</Heading>
+          {onOpen && node.kind !== 'note' && <Button label="Open" size="sm" variant="ghost" onClick={onOpen} />}
+        </HStack>
+      )}
       <TextInput label="Name" value={text('stepName')} placeholder={NODE_LABEL[node.kind]} onChange={(v) => set('stepName', v)} />
 
       {node.kind === 'trigger' && (
@@ -193,7 +279,16 @@ export function WorkflowInspector({ node, workflowId, agents, nextDue, hookUrl, 
           <TextInput label="Model" value={text('model')} placeholder="Default model" onChange={(v) => set('model', v)} />
         </>
       )}
-      {node.kind === 'code' && <CodeFields node={node} set={set} />}
+      {node.kind === 'code' && <CodeFields node={node} set={set} rows={wide ? 18 : 10} />}
+      {node.kind === 'app' && <AppFields node={node} put={put} />}
+      {node.kind === 'set' && area('values', 'Fields', 5, 'One “name: value” per line.')}
+      {node.kind === 'switch' && (
+        <>
+          <TextInput label="Value" value={text('value')} placeholder="The whole input" onChange={(v) => set('value', v)} />
+          {area('cases', 'Cases', 4, 'One per line.')}
+        </>
+      )}
+      {node.kind === 'wait' && <NumberInput label="Seconds" value={Number(node.fields.seconds ?? 60)} min={1} max={604800} onChange={(n) => { if (n !== null && Number.isInteger(n) && n >= 1 && n <= 604800) set('seconds', n) }} />}
       {node.kind === 'http' && (
         <>
           <Selector label="Method" value={text('method')} onChange={(v) => set('method', v ?? 'GET')} options={['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({ value: m, label: m }))} />
@@ -218,15 +313,22 @@ export function WorkflowInspector({ node, workflowId, agents, nextDue, hookUrl, 
       )}
       {(node.kind === 'note' || node.kind === 'text' || node.kind === 'shape') && area('text', 'Text')}
 
-      <HStack gap={2} wrap="wrap">
-        {['agent', 'llm', 'code', 'http', 'condition', 'output'].includes(node.kind) && <Button label="Run this step" size="sm" variant="secondary" onClick={onRunStep} isLoading={solo?.status === 'running'} />}
-        <Button label="Delete step" size="sm" variant="ghost" onClick={onDelete} />
-      </HStack>
-      {solo && solo.status !== 'running' && (
-        <VStack gap={1}>
-          <Text type="supporting" color="secondary">{STATUS[solo.status].words}{solo.branch ? `: ${solo.branch}` : ''}</Text>
-          <Text type="supporting">{solo.error ?? solo.output}</Text>
-        </VStack>
+      {canFail(node.kind) && <WorkFields node={node} put={put} />}
+
+      {!wide && (
+        <>
+          <HStack gap={2} wrap="wrap">
+            {(canFail(node.kind) || node.kind === 'condition' || node.kind === 'switch') && <Button label="Run this step" size="sm" variant="secondary" onClick={onRunStep} isLoading={solo?.status === 'running'} />}
+            <Button label="Duplicate" size="sm" variant="ghost" onClick={onDuplicate} />
+            <Button label="Delete step" size="sm" variant="ghost" onClick={onDelete} />
+          </HStack>
+          {solo && solo.status !== 'running' && (
+            <VStack gap={1}>
+              <Text type="supporting" color="secondary">{STATUS[solo.status].words}{solo.branch ? `: ${solo.branch}` : ''}</Text>
+              <Text type="supporting">{solo.error ?? solo.output}</Text>
+            </VStack>
+          )}
+        </>
       )}
     </VStack>
   )

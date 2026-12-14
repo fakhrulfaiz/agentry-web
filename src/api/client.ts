@@ -42,6 +42,7 @@ import type {
   WorkflowListEntry,
   WorkflowRun,
   WorkflowRunDetail,
+  WorkflowAppAction,
   WorkflowStep,
   WorkflowVersion,
   MoveKanbanCardParams,
@@ -982,8 +983,11 @@ export const api = {
   decideWorkflowStep(id: string, runId: string, stepId: string, approved: boolean): Promise<WorkflowRunDetail> {
     return request('POST', `${workflowPath(id)}/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}/decision`, { approved })
   },
-  runWorkflowNode(id: string, nodeId: string, requestId: string): Promise<WorkflowStep> {
-    return request('POST', `${workflowPath(id)}/steps/${encodeURIComponent(nodeId)}/run`, { requestId })
+  runWorkflowNode(id: string, nodeId: string, requestId: string, input?: string): Promise<WorkflowStep> {
+    return request('POST', `${workflowPath(id)}/steps/${encodeURIComponent(nodeId)}/run`, { requestId, ...(input === undefined ? {} : { input }) })
+  },
+  searchWorkflowActions(app: string, query: string): Promise<OAIListResponse<WorkflowAppAction>> {
+    return request('GET', `${AGENTRY}/agents/workflows/actions?app=${encodeURIComponent(app)}&q=${encodeURIComponent(query)}`)
   },
   getWorkflowStep(id: string, stepId: string): Promise<WorkflowStep> {
     return request('GET', `${workflowPath(id)}/steps/${encodeURIComponent(stepId)}`)

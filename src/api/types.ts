@@ -2010,7 +2010,7 @@ export interface MoveKanbanCardParams {
 
 // ----- Workflows (/v1/agents/workflows) -----
 
-export type WorkflowNodeKind = 'trigger' | 'prompt' | 'agent' | 'llm' | 'code' | 'http' | 'condition' | 'approval' | 'output' | 'text' | 'note' | 'shape'
+export type WorkflowNodeKind = 'trigger' | 'prompt' | 'agent' | 'llm' | 'code' | 'http' | 'set' | 'app' | 'condition' | 'switch' | 'wait' | 'approval' | 'output' | 'text' | 'note' | 'shape'
 export type WorkflowSchedule =
   | { kind: 'every'; minutes: number }
   | { kind: 'at'; at: number }
@@ -2031,7 +2031,7 @@ export interface WorkflowEdge {
   from: string
   to: string
   type: 'text'
-  branch?: 'yes' | 'no'
+  branch?: string
 }
 
 export interface WorkflowGraph {
@@ -2092,10 +2092,19 @@ export interface WorkflowStep {
   session_id: string | null
   status: WorkflowStepStatus
   output: string | null
-  branch: 'yes' | 'no' | null
+  branch: string | null
+  /** The text the steps wired into it gave it. */
+  input: string | null
   error: string | null
   started_at: number | null
   ended_at: number | null
+}
+
+/** One action of a connected app, for the `app` step. */
+export interface WorkflowAppAction {
+  slug: string
+  description: string
+  inputs: Array<{ name: string; type: string; required: boolean; description?: string }>
 }
 
 export interface WorkflowRunDetail {

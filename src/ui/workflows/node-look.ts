@@ -1,11 +1,12 @@
 /** How each kind of step and each run state looks, shared by the canvas, inspector and runs. */
-import { BellIcon, BoltIcon, ChatBubbleBottomCenterTextIcon, CodeBracketIcon, CpuChipIcon, DocumentTextIcon, GlobeAltIcon, HandRaisedIcon, ArrowsRightLeftIcon, UserCircleIcon } from '@heroicons/react/24/outline'
+import { ClockIcon, ListBulletIcon, PuzzlePieceIcon, QueueListIcon, BellIcon, BoltIcon, ChatBubbleBottomCenterTextIcon, CodeBracketIcon, CpuChipIcon, DocumentTextIcon, GlobeAltIcon, HandRaisedIcon, ArrowsRightLeftIcon, UserCircleIcon } from '@heroicons/react/24/outline'
 import type { ComponentType, SVGProps } from 'react'
 import type { OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStepStatus } from '@/api/types'
 import { OPERATORS } from '@/workflows/graph'
 
 export const NODE_ICON: Record<WorkflowNodeKind, ComponentType<SVGProps<SVGSVGElement>>> = {
   trigger: BoltIcon, prompt: ChatBubbleBottomCenterTextIcon, agent: UserCircleIcon, llm: CpuChipIcon, code: CodeBracketIcon, http: GlobeAltIcon, condition: ArrowsRightLeftIcon,
+  set: ListBulletIcon, app: PuzzlePieceIcon, switch: QueueListIcon, wait: ClockIcon,
   approval: HandRaisedIcon, output: BellIcon, text: DocumentTextIcon, note: DocumentTextIcon, shape: DocumentTextIcon,
 }
 
@@ -41,6 +42,10 @@ export function summary(node: WorkflowNode, agents: readonly OAIAgent[]): string
     return ['empty', 'not_empty'].includes(text('operator')) ? `Input ${label}` : `Input ${label} “${text('value')}”`
   }
   if (node.kind === 'approval') return text('message')
+  if (node.kind === 'set') return text('values')
+  if (node.kind === 'app') return text('tool') || 'Choose an action'
+  if (node.kind === 'switch') return text('value') || 'On the input'
+  if (node.kind === 'wait') return `${text('seconds')} s`
   if (node.kind === 'output') return text('title') || text('message')
   return text('text')
 }

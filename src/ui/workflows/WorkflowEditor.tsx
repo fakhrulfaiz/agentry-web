@@ -20,16 +20,17 @@ import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { api } from '@/api/client'
-import type { OAIAgent, WorkflowNodeKind, WorkflowStep, WorkflowStepStatus, WorkflowVersion } from '@/api/types'
-import { COLUMN, connect, newNode, NODE_LABEL, remove, ROW, stepName, tidy } from '@/workflows/graph'
+import type { OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStep, WorkflowStepStatus, WorkflowVersion } from '@/api/types'
+import { COLUMN, connect, duplicate, edit, newNode, NODE_LABEL, remove, ROW, stepName, tidy } from '@/workflows/graph'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { DEFAULT_AGENT, NODE_ICON } from '@/ui/workflows/node-look'
 import { explain, useWorkflow, useWorkflowRuns } from '@/ui/workflows/use-workflow'
 import { WorkflowCanvas } from '@/ui/workflows/WorkflowCanvas'
 import { WorkflowInspector } from '@/ui/workflows/WorkflowInspector'
 import { WorkflowRuns } from '@/ui/workflows/WorkflowRuns'
+import { StepDialog } from '@/ui/workflows/StepDialog'
 
-const ADDABLE: WorkflowNodeKind[] = ['trigger', 'prompt', 'agent', 'llm', 'code', 'http', 'condition', 'approval', 'output', 'note']
+const ADDABLE: WorkflowNodeKind[] = ['trigger', 'prompt', 'agent', 'llm', 'code', 'http', 'app', 'set', 'condition', 'switch', 'wait', 'approval', 'output', 'note']
 const SAVE_WORDS = { saved: 'Saved', saving: 'Saving…', error: 'Not saved', conflict: 'Not saved' }
 const NARROW = '@media (max-width: 800px)'
 
@@ -61,7 +62,9 @@ export function WorkflowEditor({ id }: { id: string }) {
   const [selected, setSelected] = useState<string | null>(null)
   const [showRuns, setShowRuns] = useState(false)
   const [clearKey, setClearKey] = useState(0)
-  const [solo, setSolo] = useState<{ node: string; step: WorkflowStep } | null>(null)
+  /** The last run of each step on its own, by node id. */
+  const [solos, setSolos] = useState<Record<string, WorkflowStep>>({})
+  const [open, setOpen] = useState<string | null>(null)
   const [versions, setVersions] = useState<WorkflowVersion[] | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -70,10 +73,13 @@ export function WorkflowEditor({ id }: { id: string }) {
 
   // A step run on its own has no run to poll, so it is read until it ends.
   useEffect(() => {
-    if (solo?.step.status !== 'running') return
-    const timer = setInterval(() => { api.getWorkflowStep(id, solo.step.id).then((step) => setSolo({ node: solo.node, step })).catch(() => {}) }, 2000)
+    const going = Object.entries(solos).filter(([, step]) => step.status === 'running')
+    if (going.length === 0) return
+    const timer = setInterval(() => {
+      for (const [node, step] of going) api.getWorkflowStep(id, step.id).then((next) => setSolos((before) => ({ ...before, [node]: next }))).catch(() => {})
+    }, 2000)
     return () => clearInterval(timer)
-  }, [id, solo])
+  }, [id, solos])
 
   const statuses = useMemo(
     () => new Map<string, WorkflowStepStatus>((runs.detail?.steps ?? []).map((step) => [step.node_id, step.status])),
@@ -104,7 +110,7 @@ export function WorkflowEditor({ id }: { id: string }) {
     if (kind !== 'note') made.fields.stepName = stepName(graph, kind)
     const next = { ...graph, nodes: [...graph.nodes, made] }
     // Added from a step, it follows that step (a condition's branch is the owner's choice).
-    change({ graph: node && node.kind !== 'condition' ? connect(next, node.id, made.id) : next })
+    change({ graph: node && node.kind !== 'condition' && node.kind !== 'switch' ? connect(next, node.id, made.id) : next })
   }
 
   // The panel beside the canvas holds one thing, so showing the runs lets go of the selected step.
@@ -127,10 +133,26 @@ export function WorkflowEditor({ id }: { id: string }) {
     }
   })()
 
-  const runStep = () => void (async () => {
-    if (!node || !await editor.flush()) return
-    api.runWorkflowNode(id, node.id, crypto.randomUUID()).then((step) => setSolo({ node: node.id, step })).catch(fail('Could not run the step.'))
+  const runStep = (nodeId: string, sample?: string) => void (async () => {
+    if (!await editor.flush()) return
+    api.runWorkflowNode(id, nodeId, crypto.randomUUID(), sample).then((step) => setSolos((before) => ({ ...before, [nodeId]: step }))).catch(fail('Could not run the step.'))
   })()
+
+  /** What the side panel and the dialog both give the step's fields. */
+  const fieldsFor = (chosen: WorkflowNode) => ({
+    node: chosen,
+    agents,
+    workflowId: id,
+    nextDue: detail.triggers.find((t) => t.node_id === chosen.id)?.next_due_at ?? null,
+    hookUrl: detail.triggers.find((t) => t.node_id === chosen.id)?.hook_url,
+    onNewHook: () => void editor.flush().then(async (ok) => { if (ok) editor.setTriggers((await api.resetWorkflowHook(id, chosen.id)).triggers) }).catch(fail('Could not make a new address.')),
+    solo: solos[chosen.id] ?? null,
+    onChange: (next: WorkflowNode, key: string) => change({ graph: edit(graph, next) }, key),
+    onDelete: () => { change({ graph: remove(graph, [chosen.id], []) }); setSelected(null); setOpen(null) },
+    onRunStep: () => runStep(chosen.id),
+    onDuplicate: () => change({ graph: duplicate(graph, chosen.id).graph }),
+  })
+  const opened = graph.nodes.find((n) => n.id === open) ?? null
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z' || typing(event.target)) return
@@ -176,30 +198,21 @@ export function WorkflowEditor({ id }: { id: string }) {
       </VStack>
       <div {...stylex.props(styles.body)}>
         <div {...stylex.props(styles.canvas)}>
-          <WorkflowCanvas graph={graph} agents={agents} statuses={statuses} clearKey={clearKey} onChange={(next) => change({ graph: next })} onSelect={setSelected} />
+          <WorkflowCanvas graph={graph} agents={agents} statuses={statuses} clearKey={clearKey} onChange={(next) => change({ graph: next })} onSelect={setSelected} onOpen={setOpen} />
         </div>
         {(node !== null || showRuns) && (
           <div {...stylex.props(styles.side)}>
             {node !== null ? (
-              <WorkflowInspector
-                key={node.id}
-                node={node}
-                agents={agents}
-                workflowId={id}
-                nextDue={detail.triggers.find((t) => t.node_id === node.id)?.next_due_at ?? null}
-                hookUrl={detail.triggers.find((t) => t.node_id === node.id)?.hook_url}
-                onNewHook={() => void editor.flush().then(async (ok) => { if (ok) editor.setTriggers((await api.resetWorkflowHook(id, node.id)).triggers) }).catch(fail('Could not make a new address.'))}
-                solo={solo?.node === node.id ? solo.step : null}
-                onChange={(next, key) => change({ graph: { ...graph, nodes: graph.nodes.map((n) => n.id === next.id ? next : n) } }, key)}
-                onDelete={() => { change({ graph: remove(graph, [node.id], []) }); setSelected(null) }}
-                onRunStep={runStep}
-              />
+              <WorkflowInspector key={node.id} {...fieldsFor(node)} onOpen={() => setOpen(node.id)} />
             ) : (
               <WorkflowRuns workflowId={id} graph={graph} state={runs} />
             )}
           </div>
         )}
       </div>
+      {opened !== null && (
+        <StepDialog key={opened.id} graph={graph} fields={fieldsFor(opened)} run={runs.detail} onTest={(sample) => runStep(opened.id, sample)} onClose={() => setOpen(null)} />
+      )}
       <FormDialog isOpen={versions !== null} onClose={() => setVersions(null)} title="Versions" hideCancel action={{ label: 'Close', onClick: () => setVersions(null) }}>
         {(versions ?? []).map((version) => (
           <HStack key={version.id} gap={2} vAlign="center">

@@ -4,10 +4,11 @@
  */
 import type { WorkflowGraph, WorkflowNode, WorkflowNodeKind } from '@/api/types'
 
-export type Branch = 'yes' | 'no'
+/** A way out of a step: `yes`/`no`, a switch case or `else`, or `error`. */
+export type Branch = string
 
 export const NODE_LABEL: Record<WorkflowNodeKind, string> = {
-  trigger: 'Trigger', prompt: 'Text input', agent: 'Agent', llm: 'Model', code: 'Code', http: 'HTTP request', condition: 'Condition',
+  trigger: 'Trigger', prompt: 'Text input', agent: 'Agent', llm: 'Model', code: 'Code', http: 'HTTP request', set: 'Set fields', app: 'App action', condition: 'Condition', switch: 'Switch', wait: 'Wait',
   approval: 'Approval', output: 'Notify', text: 'Text', note: 'Note', shape: 'Shape',
 }
 
@@ -24,8 +25,11 @@ export const OPERATORS = [
   { value: 'length_gt', label: 'is longer than' },
 ]
 
-export const takesInput = (kind: WorkflowNodeKind): boolean => ['agent', 'llm', 'code', 'http', 'condition', 'approval', 'output'].includes(kind)
-export const givesOutput = (kind: WorkflowNodeKind): boolean => ['trigger', 'prompt', 'agent', 'llm', 'code', 'http', 'condition', 'approval'].includes(kind)
+const WORKING: WorkflowNodeKind[] = ['agent', 'llm', 'code', 'http', 'app', 'set', 'output']
+/** Steps that do work: they can be retried, limited in time, run for each item, and fail. */
+export const canFail = (kind: WorkflowNodeKind): boolean => WORKING.includes(kind)
+export const takesInput = (kind: WorkflowNodeKind): boolean => [...WORKING, 'condition', 'switch', 'wait', 'approval'].includes(kind)
+export const givesOutput = (kind: WorkflowNodeKind): boolean => ['trigger', 'prompt', 'agent', 'llm', 'code', 'http', 'app', 'set', 'condition', 'switch', 'wait', 'approval'].includes(kind)
 export const isAnnotation = (kind: WorkflowNodeKind): boolean => kind === 'text' || kind === 'note' || kind === 'shape'
 
 const newId = (prefix: string): string => `${prefix}_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`
@@ -49,15 +53,44 @@ export function newNode(kind: WorkflowNodeKind, at: { x: number; y: number }, gi
           : kind === 'agent' ? { agentId: given.agentId ?? '' }
             : kind === 'code' ? { language: 'python', code: STARTER_CODE, sandboxId: '' }
               : kind === 'http' ? { method: 'GET', url: '' }
-            : {}
+                : kind === 'set' ? { values: 'value: {{input}}' }
+                  : kind === 'app' ? { app: '', tool: '', args: '{}' }
+                    : kind === 'switch' ? { cases: 'A\nB' }
+                      : kind === 'wait' ? { seconds: 60 }
+                        : {}
   return { id: newId('n'), kind, at, fields }
+}
+
+/** The cases of a switch, one per line, as the API reads them. */
+export const switchCases = (node: WorkflowNode): string[] =>
+  [...new Set(String(node.fields.cases ?? '').split('\n').map((line) => line.trim()))].filter((line) => line !== '' && line !== 'else' && line !== 'error')
+
+/** The ways out of a step other than its error one; `undefined` is the plain way. */
+export const ways = (node: WorkflowNode): Array<Branch | undefined> =>
+  node.kind === 'condition' ? ['yes', 'no'] : node.kind === 'switch' ? [...switchCases(node), 'else'] : givesOutput(node.kind) ? [undefined] : []
+
+/** Takes a step's new fields, keeping its wires on a renamed case and dropping those with no way left. */
+export function edit(graph: WorkflowGraph, next: WorkflowNode): WorkflowGraph {
+  const before = graph.nodes.find((node) => node.id === next.id)
+  const nodes = graph.nodes.map((node) => (node.id === next.id ? next : node))
+  if (!before) return { ...graph, nodes }
+  const old = ways(before)
+  const now = ways(next)
+  const edges = graph.edges.flatMap((wire) => {
+    if (wire.from !== next.id) return [wire]
+    if (wire.branch === 'error') return next.fields.errorPath === true ? [wire] : []
+    if (now.includes(wire.branch)) return [wire]
+    const renamed = old.length === now.length ? now[old.indexOf(wire.branch)] : undefined
+    return renamed === undefined ? [] : [{ ...wire, branch: renamed }]
+  })
+  return { ...graph, nodes, edges }
 }
 
 export function canConnect(graph: WorkflowGraph, from: string, to: string, branch?: Branch): boolean {
   const source = graph.nodes.find((node) => node.id === from)
   const target = graph.nodes.find((node) => node.id === to)
-  if (!source || !target || !givesOutput(source.kind) || !takesInput(target.kind)) return false
-  if ((source.kind === 'condition') !== (branch !== undefined)) return false
+  if (!source || !target || !takesInput(target.kind)) return false
+  if (branch === 'error' ? !canFail(source.kind) : !ways(source).includes(branch)) return false
   if (graph.edges.some((edge) => edge.from === from && edge.to === to && edge.branch === branch)) return false
   // No loops: the target must not already lead back to the source.
   const seen = new Set<string>()
@@ -83,6 +116,24 @@ export function remove(graph: WorkflowGraph, nodeIds: readonly string[], edgeIds
     nodes: graph.nodes.filter((node) => !gone.has(node.id)),
     edges: graph.edges.filter((edge) => !edgeIds.includes(edge.id) && !gone.has(edge.from) && !gone.has(edge.to)),
   }
+}
+
+/** A copy of a step below it, with its own id and name and no wires. */
+export function duplicate(graph: WorkflowGraph, nodeId: string): { graph: WorkflowGraph; id: string } {
+  const source = graph.nodes.find((node) => node.id === nodeId)
+  if (!source) return { graph, id: nodeId }
+  const id = newId('n')
+  const fields = { ...source.fields }
+  if (typeof fields.stepName === 'string' && fields.stepName !== '') {
+    const taken = new Set(graph.nodes.map((node) => node.fields.stepName))
+    const base = fields.stepName.replace(/ \d+$/, '')
+    let n = 2
+    while (taken.has(`${base} ${n}`)) n++
+    fields.stepName = `${base} ${n}`
+  }
+  const at = { x: source.at.x, y: source.at.y }
+  while (graph.nodes.some((node) => node.at.x === at.x && Math.abs(node.at.y - at.y) < ROW - 20)) at.y += ROW
+  return { graph: { ...graph, nodes: [...graph.nodes, { ...source, id, at, fields }] }, id }
 }
 
 export const COLUMN = 280
