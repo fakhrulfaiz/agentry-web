@@ -14,6 +14,7 @@ describe('workflow allow-list', () => {
     ['PUT', WF],
     ['DELETE', WF],
     ['POST', `${WF}/pause`],
+    ['POST', `${WF}/triggers/n_1/reset-hook`],
     ['GET', `${WF}/versions`],
     ['POST', `${WF}/versions/wv_${'d'.repeat(32)}/restore`],
     ['GET', `${WF}/runs`],

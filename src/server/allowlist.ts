@@ -244,6 +244,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST'], segments: ['agents', 'workflows'] },
   { methods: ['GET', 'PUT', 'DELETE'], segments: ['agents', 'workflows', WORKFLOW] },
   { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'pause'] },
+  { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'triggers', PART, 'reset-hook'] },
   { methods: ['GET'], segments: ['agents', 'workflows', WORKFLOW, 'versions'] },
   { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'versions', PART, 'restore'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'workflows', WORKFLOW, 'runs'] },

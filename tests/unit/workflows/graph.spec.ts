@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkflowGraph, WorkflowNode, WorkflowNodeKind } from '@/api/types'
-import { canConnect, connect, newNode, remove, tidy } from '@/workflows/graph'
+import { canConnect, connect, newNode, remove, stepName, tidy } from '@/workflows/graph'
 
 const node = (id: string, kind: WorkflowNodeKind): WorkflowNode => ({ id, kind, at: { x: 0, y: 0 }, fields: {} })
 const graph: WorkflowGraph = {
@@ -34,5 +34,16 @@ describe('workflow graph editing', () => {
     const at = Object.fromEntries(tidy(connect(graph, 'c', 'a', 'yes')).nodes.map((n) => [n.id, n.at]))
     expect(at['t']!.x).toBeLessThan(at['c']!.x)
     expect(at['c']!.x).toBeLessThan(at['a']!.x)
+  })
+})
+
+describe('the newer steps', () => {
+  it('come filled in, take wires both ways, and get a name of their own', () => {
+    const code = { ...newNode('code', { x: 0, y: 0 }, {}), id: 'k' }
+    const http = { ...newNode('http', { x: 0, y: 0 }, {}), id: 'g' }
+    expect([code.fields, http.fields]).toEqual([{ language: 'python', code: expect.any(String), sandboxId: '' }, { method: 'GET', url: '' }])
+    expect(canConnect({ nodes: [code, http], edges: [] }, 'k', 'g')).toBe(true)
+    const nodes = [{ ...code, fields: { ...code.fields, stepName: 'Code' } }, { ...code, id: 'k2', fields: { ...code.fields, stepName: 'Code 2' } }]
+    expect([stepName({ nodes, edges: [] }, 'code'), stepName({ nodes, edges: [] }, 'http')]).toEqual(['Code 3', 'HTTP request'])
   })
 })

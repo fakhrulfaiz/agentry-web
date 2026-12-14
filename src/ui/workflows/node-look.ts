@@ -1,11 +1,11 @@
 /** How each kind of step and each run state looks, shared by the canvas, inspector and runs. */
-import { BellIcon, BoltIcon, ChatBubbleBottomCenterTextIcon, CpuChipIcon, DocumentTextIcon, HandRaisedIcon, ArrowsRightLeftIcon, UserCircleIcon } from '@heroicons/react/24/outline'
+import { BellIcon, BoltIcon, ChatBubbleBottomCenterTextIcon, CodeBracketIcon, CpuChipIcon, DocumentTextIcon, GlobeAltIcon, HandRaisedIcon, ArrowsRightLeftIcon, UserCircleIcon } from '@heroicons/react/24/outline'
 import type { ComponentType, SVGProps } from 'react'
 import type { OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStepStatus } from '@/api/types'
 import { OPERATORS } from '@/workflows/graph'
 
 export const NODE_ICON: Record<WorkflowNodeKind, ComponentType<SVGProps<SVGSVGElement>>> = {
-  trigger: BoltIcon, prompt: ChatBubbleBottomCenterTextIcon, agent: UserCircleIcon, llm: CpuChipIcon, condition: ArrowsRightLeftIcon,
+  trigger: BoltIcon, prompt: ChatBubbleBottomCenterTextIcon, agent: UserCircleIcon, llm: CpuChipIcon, code: CodeBracketIcon, http: GlobeAltIcon, condition: ArrowsRightLeftIcon,
   approval: HandRaisedIcon, output: BellIcon, text: DocumentTextIcon, note: DocumentTextIcon, shape: DocumentTextIcon,
 }
 
@@ -23,6 +23,9 @@ export const agentName = (agents: readonly OAIAgent[], id: unknown): string =>
 export function summary(node: WorkflowNode, agents: readonly OAIAgent[]): string {
   const text = (name: string) => String(node.fields[name] ?? '')
   if (node.kind === 'trigger') {
+    if (node.fields.triggerType === 'webhook') return 'When its address is called'
+    if (node.fields.triggerType === 'message') return `A message starting “${text('match')}”`
+    if (node.fields.triggerType === 'workflow') return node.fields.on === 'failed' ? 'When a workflow fails' : node.fields.on === 'any' ? 'When a workflow finishes or fails' : 'When a workflow finishes'
     const s = node.schedule
     if (node.fields.triggerType !== 'schedule' || !s) return 'When you press Run'
     if (s.kind === 'every') return `Every ${s.minutes} min`
@@ -31,6 +34,8 @@ export function summary(node: WorkflowNode, agents: readonly OAIAgent[]): string
   }
   if (node.kind === 'agent') return [agentName(agents, node.fields.agentId), text('prompt')].filter(Boolean).join(': ')
   if (node.kind === 'llm') return text('prompt')
+  if (node.kind === 'code') return text('language') === 'javascript' ? 'JavaScript' : 'Python'
+  if (node.kind === 'http') return `${text('method')} ${text('url')}`
   if (node.kind === 'condition') {
     const label = OPERATORS.find((o) => o.value === node.fields.operator)?.label ?? ''
     return ['empty', 'not_empty'].includes(text('operator')) ? `Input ${label}` : `Input ${label} “${text('value')}”`

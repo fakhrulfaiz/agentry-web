@@ -955,6 +955,9 @@ export const api = {
   pauseWorkflow(id: string, paused: boolean): Promise<WorkflowDetail> {
     return request('POST', `${workflowPath(id)}/pause`, { paused })
   },
+  resetWorkflowHook(id: string, nodeId: string): Promise<WorkflowDetail> {
+    return request('POST', `${AGENTRY}/agents/workflows/${seg(id)}/triggers/${seg(nodeId)}/reset-hook`)
+  },
   listWorkflowVersions(id: string): Promise<OAIListResponse<WorkflowVersion>> {
     return request('GET', `${workflowPath(id)}/versions`)
   },

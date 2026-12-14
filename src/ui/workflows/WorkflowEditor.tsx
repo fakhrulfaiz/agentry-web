@@ -21,7 +21,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { api } from '@/api/client'
 import type { OAIAgent, WorkflowNodeKind, WorkflowStep, WorkflowStepStatus, WorkflowVersion } from '@/api/types'
-import { COLUMN, connect, newNode, NODE_LABEL, remove, ROW, tidy } from '@/workflows/graph'
+import { COLUMN, connect, newNode, NODE_LABEL, remove, ROW, stepName, tidy } from '@/workflows/graph'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { DEFAULT_AGENT, NODE_ICON } from '@/ui/workflows/node-look'
 import { explain, useWorkflow, useWorkflowRuns } from '@/ui/workflows/use-workflow'
@@ -29,7 +29,7 @@ import { WorkflowCanvas } from '@/ui/workflows/WorkflowCanvas'
 import { WorkflowInspector } from '@/ui/workflows/WorkflowInspector'
 import { WorkflowRuns } from '@/ui/workflows/WorkflowRuns'
 
-const ADDABLE: WorkflowNodeKind[] = ['trigger', 'prompt', 'agent', 'llm', 'condition', 'approval', 'output', 'note']
+const ADDABLE: WorkflowNodeKind[] = ['trigger', 'prompt', 'agent', 'llm', 'code', 'http', 'condition', 'approval', 'output', 'note']
 const SAVE_WORDS = { saved: 'Saved', saving: 'Saving…', error: 'Not saved', conflict: 'Not saved' }
 const NARROW = '@media (max-width: 800px)'
 
@@ -101,6 +101,7 @@ export function WorkflowEditor({ id }: { id: string }) {
     let y = node?.at.y ?? 0
     while (graph.nodes.some((n) => Math.abs(n.at.x - x) < COLUMN - 40 && Math.abs(n.at.y - y) < ROW - 20)) y += ROW
     const made = newNode(kind, { x, y }, { agentId: DEFAULT_AGENT })
+    if (kind !== 'note') made.fields.stepName = stepName(graph, kind)
     const next = { ...graph, nodes: [...graph.nodes, made] }
     // Added from a step, it follows that step (a condition's branch is the owner's choice).
     change({ graph: node && node.kind !== 'condition' ? connect(next, node.id, made.id) : next })
@@ -184,7 +185,10 @@ export function WorkflowEditor({ id }: { id: string }) {
                 key={node.id}
                 node={node}
                 agents={agents}
+                workflowId={id}
                 nextDue={detail.triggers.find((t) => t.node_id === node.id)?.next_due_at ?? null}
+                hookUrl={detail.triggers.find((t) => t.node_id === node.id)?.hook_url}
+                onNewHook={() => void editor.flush().then(async (ok) => { if (ok) editor.setTriggers((await api.resetWorkflowHook(id, node.id)).triggers) }).catch(fail('Could not make a new address.'))}
                 solo={solo?.node === node.id ? solo.step : null}
                 onChange={(next, key) => change({ graph: { ...graph, nodes: graph.nodes.map((n) => n.id === next.id ? next : n) } }, key)}
                 onDelete={() => { change({ graph: remove(graph, [node.id], []) }); setSelected(null) }}

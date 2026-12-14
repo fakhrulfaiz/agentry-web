@@ -37,8 +37,8 @@ export function useWorkflow(id: string) {
       revision: workflow.revision,
       save: async (value, baseRevision) => {
         const saved = await api.saveWorkflow(id, { ...value, baseRevision })
-        // When a schedule fires next is the API's sum; read it again after it may have moved.
-        if (value.graph.nodes.some((node) => node.schedule)) {
+        // When a schedule fires next, and a webhook's address, are the API's; read them again.
+        if (value.graph.nodes.some((node) => node.kind === 'trigger')) {
           api.getWorkflow(id).then(({ triggers }) => setDetail((before) => before && { ...before, triggers })).catch(() => {})
         }
         return saved.revision
@@ -90,6 +90,7 @@ export function useWorkflow(id: string) {
 
   return {
     detail, doc, save, error, load, adopt, change,
+    setTriggers: useCallback((triggers: WorkflowDetail['triggers']) => setDetail((before) => before && { ...before, triggers }), []),
     undo: useCallback(() => step('past'), [step]),
     redo: useCallback(() => step('future'), [step]),
     canUndo: history.current.past.length > 0,

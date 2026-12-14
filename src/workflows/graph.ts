@@ -7,23 +7,38 @@ import type { WorkflowGraph, WorkflowNode, WorkflowNodeKind } from '@/api/types'
 export type Branch = 'yes' | 'no'
 
 export const NODE_LABEL: Record<WorkflowNodeKind, string> = {
-  trigger: 'Trigger', prompt: 'Text input', agent: 'Agent', llm: 'Model', condition: 'Condition',
+  trigger: 'Trigger', prompt: 'Text input', agent: 'Agent', llm: 'Model', code: 'Code', http: 'HTTP request', condition: 'Condition',
   approval: 'Approval', output: 'Notify', text: 'Text', note: 'Note', shape: 'Shape',
 }
 
 export const OPERATORS = [
   { value: 'contains', label: 'contains' },
   { value: 'equals', label: 'is exactly' },
+  { value: 'not_contains', label: 'does not contain' },
+  { value: 'starts_with', label: 'starts with' },
+  { value: 'matches', label: 'matches the pattern' },
+  { value: 'greater_than', label: 'is more than' },
+  { value: 'less_than', label: 'is less than' },
   { value: 'not_empty', label: 'is not empty' },
   { value: 'empty', label: 'is empty' },
   { value: 'length_gt', label: 'is longer than' },
 ]
 
-export const takesInput = (kind: WorkflowNodeKind): boolean => ['agent', 'llm', 'condition', 'approval', 'output'].includes(kind)
-export const givesOutput = (kind: WorkflowNodeKind): boolean => ['trigger', 'prompt', 'agent', 'llm', 'condition', 'approval'].includes(kind)
+export const takesInput = (kind: WorkflowNodeKind): boolean => ['agent', 'llm', 'code', 'http', 'condition', 'approval', 'output'].includes(kind)
+export const givesOutput = (kind: WorkflowNodeKind): boolean => ['trigger', 'prompt', 'agent', 'llm', 'code', 'http', 'condition', 'approval'].includes(kind)
 export const isAnnotation = (kind: WorkflowNodeKind): boolean => kind === 'text' || kind === 'note' || kind === 'shape'
 
 const newId = (prefix: string): string => `${prefix}_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`
+
+const STARTER_CODE = 'import sys\n\ntext = sys.stdin.read()\nprint(text)\n'
+
+/** A name no other step has, so `{{name}}` points at one step. */
+export function stepName(graph: WorkflowGraph, kind: WorkflowNodeKind): string {
+  const taken = new Set(graph.nodes.map((node) => node.fields.stepName))
+  let name = NODE_LABEL[kind]
+  for (let n = 2; taken.has(name); n++) name = `${NODE_LABEL[kind]} ${n}`
+  return name
+}
 
 /** A new step with the fields the API requires already filled in. */
 export function newNode(kind: WorkflowNodeKind, at: { x: number; y: number }, given: { agentId?: string }): WorkflowNode {
@@ -32,6 +47,8 @@ export function newNode(kind: WorkflowNodeKind, at: { x: number; y: number }, gi
       : kind === 'condition' ? { operator: 'contains', value: '' }
         : kind === 'output' ? { target: 'notify' }
           : kind === 'agent' ? { agentId: given.agentId ?? '' }
+            : kind === 'code' ? { language: 'python', code: STARTER_CODE, sandboxId: '' }
+              : kind === 'http' ? { method: 'GET', url: '' }
             : {}
   return { id: newId('n'), kind, at, fields }
 }

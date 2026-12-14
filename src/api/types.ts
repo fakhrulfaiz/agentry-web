@@ -2010,7 +2010,7 @@ export interface MoveKanbanCardParams {
 
 // ----- Workflows (/v1/agents/workflows) -----
 
-export type WorkflowNodeKind = 'trigger' | 'prompt' | 'agent' | 'llm' | 'condition' | 'approval' | 'output' | 'text' | 'note' | 'shape'
+export type WorkflowNodeKind = 'trigger' | 'prompt' | 'agent' | 'llm' | 'code' | 'http' | 'condition' | 'approval' | 'output' | 'text' | 'note' | 'shape'
 export type WorkflowSchedule =
   | { kind: 'every'; minutes: number }
   | { kind: 'at'; at: number }
@@ -2064,14 +2064,20 @@ export interface WorkflowListEntry {
 
 export interface WorkflowDetail {
   workflow: Workflow
-  triggers: Array<{ node_id: string; type: 'manual' | 'schedule'; next_due_at: number | null }>
+  triggers: Array<{
+    node_id: string
+    type: 'manual' | 'schedule' | 'webhook' | 'message' | 'workflow'
+    next_due_at: number | null
+    /** Webhook triggers: the address that starts the workflow. */
+    hook_url?: string
+  }>
 }
 
 export interface WorkflowRun {
   id: string
   workflow_id: string
   number: number
-  source: 'manual' | 'schedule' | 'webhook'
+  source: 'manual' | 'schedule' | 'webhook' | 'message' | 'workflow'
   status: WorkflowRunStatus
   error: string | null
   started_at: number
