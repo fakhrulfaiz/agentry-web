@@ -6,6 +6,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
+import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { VStack } from '@astryxdesign/core/VStack'
@@ -18,6 +19,7 @@ import type { WorkflowListEntry } from '@/api/types'
 import { newNode } from '@/workflows/graph'
 import { CardGrid, EntityCard, Fact } from '@/ui/cards/EntityCard'
 import { WorkflowIcon } from '@/ui/icons/WorkflowIcon'
+import { FormDialog } from '@/ui/shared/FormDialog'
 import { PageTitle } from '@/ui/shared/PageTitle'
 import { STATUS } from '@/ui/workflows/node-look'
 import { explain } from '@/ui/workflows/use-workflow'
@@ -32,6 +34,7 @@ export function WorkflowsPage() {
   const [workflows, setWorkflows] = useState<WorkflowListEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState<WorkflowListEntry | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -51,6 +54,16 @@ export function WorkflowsPage() {
     } catch (e) {
       setError(explain(e, 'Could not create the workflow.'))
       setCreating(false)
+    }
+  }
+
+  async function remove(workflow: WorkflowListEntry) {
+    setDeleting(null)
+    try {
+      await api.deleteWorkflow(workflow.id)
+      setWorkflows((before) => before && before.filter((w) => w.id !== workflow.id))
+    } catch (e) {
+      setError(explain(e, 'Could not delete the workflow.'))
     }
   }
 
@@ -76,6 +89,7 @@ export function WorkflowsPage() {
                 href={`/workflows/${workflow.id}`}
                 title={workflow.title}
                 dimmed={workflow.paused === true}
+                trailing={<MoreMenu label={`Options for ${workflow.title}`} size="sm" alignment="end" items={[{ label: 'Delete', variant: 'destructive', onClick: () => setDeleting(workflow) }]} />}
                 footer={
                   <>
                     <Fact icon={<Icon icon={WorkflowIcon} size="sm" color="secondary" />}>{workflow.steps} {workflow.steps === 1 ? 'step' : 'steps'}</Fact>
@@ -88,6 +102,15 @@ export function WorkflowsPage() {
           </CardGrid>
         )}
       </VStack>
+      <FormDialog
+        isOpen={deleting !== null}
+        onClose={() => setDeleting(null)}
+        title={`Delete “${deleting?.title ?? ''}”?`}
+        note="Its runs are deleted too."
+        action={{ label: 'Delete', variant: 'destructive', onClick: () => { if (deleting) void remove(deleting) } }}
+      >
+        {null}
+      </FormDialog>
     </div>
   )
 }
