@@ -1,5 +1,7 @@
 'use client'
 
+const CLICK_SLACK = 5
+
 /**
  * The graph on the vendored xyflow engine (see `canvas/NOTICE.md`). The workflow graph is the truth:
  * the engine keeps only positions while dragging, and every change goes back through `onChange`.
@@ -98,6 +100,9 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
       }}
       onDelete={({ nodes: gone, edges: cut }) => onChange(remove(graph, gone.map((n) => n.id), cut.map((e) => e.id)))}
       // A click opens; with Shift or Ctrl it only selects. Dragging moves.
+      // A hand moves a little while clicking: under this many pixels it is still a click, not a drag.
+      nodeClickDistance={CLICK_SLACK}
+      nodeDragThreshold={CLICK_SLACK}
       onNodeClick={(event, node) => { if (!event.shiftKey && !event.ctrlKey && !event.metaKey) onOpen(node.id) }}
       zoomOnDoubleClick={false}
       onSelectionChange={({ nodes: chosen }) => onSelect(chosen.length === 1 ? chosen[0]!.id : null)}
