@@ -29,7 +29,7 @@ import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHoriz
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react'
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
 import type { OAIAgentSession, OAIProject } from '@/api/types'
 import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
@@ -149,6 +149,9 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   const currentId = sessionIdFrom(pathname)
   // Bots is a mode of the same shell, carried entirely by the URL prefix.
   const isBots = (pathname ?? '').startsWith('/bots')
+  // The switch moves on the click; the address only changes once the other mode's page has loaded.
+  const [, startModeSwitch] = useTransition()
+  const [shownMode, setShownMode] = useOptimistic(isBots ? 'bot' : 'chat')
 
   const [sessions, setSessions] = useState<Session[]>([])
   // Starred chats come from their own filtered query, so ones beyond the loaded pages still show.
@@ -607,8 +610,11 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
               />
               <StackItem size="fill" />
               <SegmentedControl
-                value={isBots ? 'bot' : 'chat'}
-                onChange={(value) => router.push(value === 'bot' ? '/bots' : '/')}
+                value={shownMode}
+                onChange={(value) => startModeSwitch(() => {
+                  setShownMode(value === 'bot' ? 'bot' : 'chat')
+                  router.push(value === 'bot' ? '/bots' : '/')
+                })}
                 label="Chat or Bot mode"
                 size="sm"
               >

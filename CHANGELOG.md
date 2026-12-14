@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-15: The Chat / Bot switch moves as soon as you click it, not after the other page has loaded.
 - 2026-12-15: Workflows: start one from a **webhook address** (copy it, or make a new one), a **channel message** that starts with your words, or **another workflow** finishing or failing; new **Code** (Python or JavaScript in your sandbox) and **HTTP request** steps; `{{input}}` / `{{Step name}}` in the text boxes; more condition tests and a JSON field. Each new step gets its own name. Needs the API with these.
 - 2026-12-14: Bot chat while the bot works: no more blank bubbles; its progress messages stay (they no longer vanish and come back on each refresh, or disappear when the answer arrives), its finished steps fold into one "N steps" line between them, and a repeated "Stopped the current turn." shows once.
 - 2026-12-14: **Workflows** (new page): draw steps on a canvas and wire them (trigger by hand or on a schedule, text, agent, model, condition, approval, notify), then run them; each step shows its state, with approve, decline, retry and the agent's chat. Changes save by themselves, with undo and versions. The canvas engine is xyflow's MIT source, vendored in `src/ui/workflows/canvas/` (see its `NOTICE.md`).
