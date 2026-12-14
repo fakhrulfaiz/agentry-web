@@ -476,7 +476,7 @@ export function Composer({
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />
     {slim && (
-      <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap" data-composer-controls="">
+      <HStack gap={2} hAlign="between" vAlign="center" data-composer-controls="">
         <HStack gap={1} vAlign="center">{attach}{extraActions}</HStack>
         <HStack gap={1} vAlign="center" xstyle={menuStyles.plain}>{menus}{modeControl}</HStack>
       </HStack>

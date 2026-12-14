@@ -23,6 +23,10 @@
   padding-block-start: var(--spacing-1);
 }
 /* Its menus read as text: no fill or chevron until pointed at or focused. */
+/* On a narrow screen the model name gives way, never the short words beside it. */
+[data-composer-controls] .astryx-stack > .astryx-field {
+  flex-shrink: 0;
+}
 [data-composer-controls] .astryx-selector {
   background: transparent;
   box-shadow: none;
