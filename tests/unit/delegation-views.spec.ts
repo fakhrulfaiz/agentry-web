@@ -3,7 +3,7 @@ import type { OAISubagent, OAITurn, StoredSessionItem } from '@/api/types'
 import { isDelegation, relayedBot } from '@/chat/delegation'
 import { applyItems, applySubagents, applyTurns, initialState, type MessageView } from '@/chat/reducer'
 import { deriveTasks } from '@/chat/tasks'
-import { initialRoomState, roomReducer } from '@/ui/bots/room-reducer'
+import { initialRoomState, roomReducer, selectLines } from '@/ui/bots/room-reducer'
 
 type Card = Extract<MessageView, { kind: 'subagent' }>
 const cards = (items: MessageView[]) => items.filter((v): v is Card => v.kind === 'subagent')
@@ -43,7 +43,7 @@ describe('delegate cards', () => {
     const views = (name: string, args: unknown): MessageView[] => [{ kind: 'tool', id: 'i', callId: 'c', name, args, status: 'running' }]
     for (const [name, args] of [['delegate', { to: '@wren', task: 'x' }], ['delegate_to_bot', { bot: 'wren' }]] as const) {
       const state = roomReducer({ ...initialRoomState(), room: { id: 'r' } as never }, { type: 'live', sessionId: 's', botId: 'b', views: views(name, args) })
-      expect(state.live.map((l) => l.text)).toEqual(['@wren is working…'])
+      expect(selectLines(state).map((l) => l.text)).toEqual(['@wren is working…'])
     }
   })
 

@@ -100,7 +100,7 @@ describe('room reducer', () => {
     expect(selectLines(next).at(-1)).toMatchObject({ id: 'm3', text: 'Saved' })
   })
 
-  it('drops a finished turn’s narration once its reply is stored, and does not bring it back from the stream', () => {
+  it('keeps the bot’s progress line above its stored reply, once', () => {
     const narration = [
       { kind: 'assistant' as const, id: 'item_1', text: 'Opening the Terminal.', streaming: false },
       { kind: 'assistant' as const, id: 'item_2', text: 'Both are done.', streaming: false },
@@ -113,7 +113,7 @@ describe('room reducer', () => {
       message: message('m3', { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text: 'Both are done.', session_id: 'sess_1', item_id: 'item_2' }),
     })
     const replayed = roomReducer(stored, { type: 'live', sessionId: 'sess_1', botId: 'bot_ada', views: narration })
-    expect(selectLines(replayed).map((line) => line.text)).toEqual(['Both are done.'])
+    expect(selectLines(replayed).map((line) => line.text)).toEqual(['Opening the Terminal.', 'Both are done.'])
   })
 
   it('merges live assistant items into the transcript by session id without duplicating them', () => {
@@ -125,5 +125,36 @@ describe('room reducer', () => {
     expect(selectLines(next).at(-1)).toMatchObject({ session_id: 'sess_1', author: { kind: 'bot', bot_id: 'bot_ada' }, text: 'Streaming', role: 'assistant' })
     const again = roomReducer(next, { type: 'live', sessionId: 'sess_1', botId: 'bot_ada', views: [{ kind: 'assistant', id: 'live_1', text: 'Streaming', streaming: true }] })
     expect(selectLines(again).filter((line) => line.id === 'live:sess_1:live_1')).toHaveLength(1)
+  })
+})
+
+describe('a working bot', () => {
+  const reply = (id: string, itemId: string, text: string) => message(id, { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text, session_id: 's1', item_id: itemId })
+  const say = (id: string, text: string) => ({ kind: 'assistant' as const, id, text, streaming: false })
+  const click = (id: string) => ({ kind: 'tool' as const, id, callId: id, name: 'browser_click', args: {}, status: 'done' as const })
+  const views = [say('i1', 'I will open the site.\n\n'), say('i2', '\n\n'), click('t1'), say('i3', '\n\n'), click('t2'), say('i4', 'Signing in.')]
+  const live = (state: ReturnType<typeof loaded>) => roomReducer(state, { type: 'live', sessionId: 's1', botId: 'bot_ada', views })
+  const shown = (state: ReturnType<typeof loaded>) => selectLines(state).map((line) => line.steps ? `${line.steps.length} steps` : line.text)
+
+  it('shows its progress lines and folds the steps between them, with no blank ones', () => {
+    expect(shown(live(loaded()))).toEqual(['I will open the site.', '2 steps', 'Signing in.'])
+    // The step in progress is the working row's job, not a line of its own.
+    const busy = roomReducer(loaded(), { type: 'live', sessionId: 's1', botId: 'bot_ada', views: [...views, { ...click('t3'), status: 'running' as const }] })
+    expect(shown(busy)).toEqual(['I will open the site.', '2 steps', 'Signing in.'])
+  })
+
+  it('keeps them through a reload, and once the answer is stored', () => {
+    const earlier = reply('a0', 'i0', 'Earlier answer')
+    const withHistory = roomReducer(loaded(), { type: 'loaded', room, bots: BOTS, messages: [earlier] })
+    const reloaded = roomReducer(live(withHistory), { type: 'loaded', room, bots: BOTS, messages: [earlier] })
+    expect(shown(reloaded)).toEqual(['Earlier answer', 'I will open the site.', '2 steps', 'Signing in.'])
+    const done = roomReducer(reloaded, { type: 'loaded', room, bots: BOTS, messages: [earlier, reply('a1', 'i4', 'Signing in.')] })
+    expect(shown(done)).toEqual(['Earlier answer', 'I will open the site.', '2 steps', 'Signing in.'])
+  })
+
+  it('says a repeated notice once', () => {
+    const stopped = (id: string) => message(id, { role: 'activity', text: 'Stopped the current turn.' })
+    const state = roomReducer(loaded(), { type: 'loaded', room, bots: BOTS, messages: [stopped('n1'), stopped('n2')] })
+    expect(shown(state)).toEqual(['Stopped the current turn.'])
   })
 })

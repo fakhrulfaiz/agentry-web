@@ -7,6 +7,7 @@
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatSystemMessage } from '@astryxdesign/core/Chat'
+import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
@@ -174,6 +175,17 @@ function TranscriptLine({ line, group, replay, botName, panelSessionId }: {
       <ChatMessage sender="assistant">
         <ChatMessageBubble variant="ghost" width="100%"><PublishCard site={site} /></ChatMessageBubble>
       </ChatMessage>
+    )
+  }
+  // The steps between two things the bot said, one line until opened.
+  if (line.steps !== undefined) {
+    if (line.steps.length === 1) return <Text type="supporting" maxLines={1}>{line.text}</Text>
+    return (
+      <Collapsible chevronPosition="start" defaultIsOpen={false} trigger={<Text type="supporting">{line.text}</Text>}>
+        <VStack gap={1}>
+          {line.steps.map((step, index) => <Text key={index} type="supporting" maxLines={1}>{step}</Text>)}
+        </VStack>
+      </Collapsible>
     )
   }
   if (line.role === 'activity' || line.role === 'approval') {

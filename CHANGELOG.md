@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-14: Bot chat while the bot works: no more blank bubbles; its progress messages stay (they no longer vanish and come back on each refresh, or disappear when the answer arrives), its finished steps fold into one "N steps" line between them, and a repeated "Stopped the current turn." shows once.
 - 2026-12-14: **Workflows** (new page): draw steps on a canvas and wire them (trigger by hand or on a schedule, text, agent, model, condition, approval, notify), then run them; each step shows its state, with approve, decline, retry and the agent's chat. Changes save by themselves, with undo and versions. The canvas engine is xyflow's MIT source, vendored in `src/ui/workflows/canvas/` (see its `NOTICE.md`).
 - 2026-12-14: A chat under way (also Ask Agentry and bot chats) has a slimmer composer: a one-line **Reply…** box with send inside, and under it plain controls (attach, helpers, model, effort, approvals). The new-chat box is unchanged.
 - 2026-12-14: Settings → Channels is now a list and a detail page: platforms with logos and a status dot (set up ones first, search), and for the chosen one its state and start error, paired accounts (open the chat, unlink with confirm, pairing code with copy) and credentials filled in on the page (saved state, replace, remove with confirm). Needs the API's channel `state` to show Running / Not running.
