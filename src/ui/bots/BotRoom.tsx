@@ -488,6 +488,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
                     onSend={send}
                     isRunning={state.room?.busy === true}
                     density="compact"
+                    slim
                     placeholder={dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
                     coding={{ tools: codingMentions, botHandles: state.bots.map((bot) => bot.handle), lead: mention }}
                   />

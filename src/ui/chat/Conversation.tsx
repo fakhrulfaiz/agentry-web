@@ -472,7 +472,9 @@ export function Conversation({ sessionId }: { sessionId: string }) {
             scrollButton={<StreamScrollButton />}
             composer={
               <Composer
-                extraActions={<>{session && !blank && <ApprovalLevelChip sessionId={session.id} mode={session.approval_mode} />}<HelpersButton /></>}
+                slim
+                extraActions={<HelpersButton />}
+                modeControl={session && !blank ? <ApprovalLevelChip sessionId={session.id} mode={session.approval_mode} /> : undefined}
                 onSend={onSend}
                 coding={{ tools: codingMentions, run: runCoding }}
                 onStop={onStop}

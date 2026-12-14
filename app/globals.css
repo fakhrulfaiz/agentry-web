@@ -9,6 +9,34 @@
   min-height: 4.5rem;
 }
 
+/* A chat under way: input and send share one line; the other controls are plain words below the box. */
+[data-slim] .astryx-chat-composer > div:has([aria-label="Message input"]) {
+  flex-direction: row;
+  align-items: flex-end;
+}
+[data-slim] .astryx-chat-composer > div:has([aria-label="Message input"]) > :has([aria-label="Message input"]) {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+}
+[data-composer-controls] {
+  padding-block-start: var(--spacing-1);
+}
+/* Its menus read as text: no fill or chevron until pointed at or focused. */
+[data-composer-controls] .astryx-selector {
+  background: transparent;
+  box-shadow: none;
+}
+[data-composer-controls] .astryx-selector:is(:hover, :focus-within) {
+  background: var(--color-background-muted);
+}
+[data-composer-controls] .astryx-selector svg {
+  display: none;
+}
+[data-composer-controls] .astryx-selector [role="combobox"] {
+  color: var(--color-text-secondary);
+}
+
 /* Ask Agentry's drawer has no padding (the chat runs edge to edge), so its header brings its own. */
 .ask-agentry-header > div {
   padding-block: var(--spacing-3);

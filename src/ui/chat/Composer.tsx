@@ -3,7 +3,9 @@
 /**
  * Message composer, from astryx's full-featured `ChatComposer` template:
  * input (with the slash-command menu), then a footer row with attach, the
- * model and reasoning-effort menus, and send / stop.
+ * model and reasoning-effort menus, and send / stop. `slim` (a chat under way)
+ * keeps only the input and send in the box and puts the rest, as plain text,
+ * on a row under it.
  *
  * Multi-line; Enter sends, Shift+Enter adds a line. While a turn runs the send
  * button becomes Stop (typing and Enter still send, which steers the running
@@ -44,7 +46,7 @@ import * as stylex from '@stylexjs/stylex'
 import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { LightBulbIcon, PaperClipIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { LightBulbIcon, PaperClipIcon, PlusIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { AgentCommand, ReasoningEffort } from '@/api/types'
 import { APP_COMMANDS, AppCommandError, parseSlashLine, type AppCommandHandlers } from '@/commands/app-commands'
@@ -165,23 +167,27 @@ function environmentOptions(environments: NonNullable<ComposerSettings['environm
 
 /** Right of the footer, beside the send button: the model and its reasoning effort. */
 const menuStyles = stylex.create({
+  plain: { minInlineSize: 0, marginInlineStart: 'auto' },
+  // Without chips and icons the row has room for more of the name.
+  plainModel: { maxInlineSize: { default: null, '@media (max-width: 640px)': '46vw' } },
   // A long model name is cut on phones, so Send stays on screen.
   model: { flexShrink: 1, minInlineSize: 0, maxInlineSize: { default: null, '@media (max-width: 640px)': '28vw' }, overflow: 'hidden' },
 })
 
-function ModelMenus({ settings }: { settings: ComposerSettings }) {
+function ModelMenus({ settings, isPlain = false }: { settings: ComposerSettings; isPlain?: boolean }) {
   const { models, model, onModelChange, effort, onEffortChange, efforts, hint } = settings
   // A disabled menu still names its current value.
   const modelOptions = models && models.length > 0 ? models : model ? [model] : []
   return (
     <>
-      <StackItem xstyle={menuStyles.model}>
+      <StackItem xstyle={[menuStyles.model, isPlain && menuStyles.plainModel]}>
       <Selector
         label="Model"
         isLabelHidden
         size="sm"
         variant="ghost"
-        options={modelOptions}
+        // The provider prefix is noise on the plain row.
+        options={modelOptions.map((value) => ({ value, label: isPlain ? value.slice(value.lastIndexOf('/') + 1) : value }))}
         value={model}
         onChange={(value) => onModelChange?.(value)}
         isLoading={models === null && onModelChange !== undefined}
@@ -195,7 +201,7 @@ function ModelMenus({ settings }: { settings: ComposerSettings }) {
         isLabelHidden
         size="sm"
         variant="ghost"
-        startIcon={LightBulbIcon}
+        startIcon={isPlain ? undefined : LightBulbIcon}
         options={efforts ? EFFORTS.filter((e) => efforts.includes(e.value)) : EFFORTS}
         value={effort}
         onChange={(value) => onEffortChange?.(value as EffortChoice)}
@@ -212,7 +218,7 @@ export function Composer({
   isRunning = false,
   extraTriggers,
   isDisabled = false,
-  placeholder = 'Message Agentry…',
+  placeholder: placeholderProp,
   settings,
   commands = [],
   dshCommands = [],
@@ -223,6 +229,8 @@ export function Composer({
   autoFocus = false,
   density = 'balanced',
   extraActions,
+  modeControl,
+  slim = false,
   coding,
 }: {
   /** Resolves when the message was accepted; a rejection keeps the text in the composer. */
@@ -250,6 +258,10 @@ export function Composer({
   density?: 'compact' | 'balanced' | 'spacious'
   /** Extra controls after Attach in the footer (the open chat's Helpers button). */
   extraActions?: ReactNode
+  /** How the chat asks before acting; sits with the model in `slim`, else after `extraActions`. */
+  modeControl?: ReactNode
+  /** The layout of a chat under way: input and send in one line, plain controls below. */
+  slim?: boolean
   /**
    * Coding tools in the `@` menu. With `run`, a message that starts with a tool and a task goes straight to it (the text
    * clears only once the API accepted it; a refusal keeps it). Without `run` (a bot chat) the message is sent as usual
@@ -264,6 +276,7 @@ export function Composer({
   }
 }) {
   const toast = useToast()
+  const placeholder = placeholderProp ?? (slim ? 'Reply…' : 'Message Agentry…')
   const [value, setValue] = useState(initialValue)
   const [sending, setSending] = useState(false)
   const root = useRef<HTMLDivElement | null>(null)
@@ -394,6 +407,9 @@ export function Composer({
   const stopShown = isRunning && !sending && !value.trim() && onStop !== undefined
   const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer.types).includes('Files')
 
+  const attach = <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
+  const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} /> : null
+
   return (
     <div
       onDragOver={(event) => {
@@ -418,6 +434,7 @@ export function Composer({
       }}
       data-dragging={dragging || undefined}
       data-tall={density === 'spacious' || undefined}
+      data-slim={slim || undefined}
       style={dragging ? { outline: '2px dashed var(--color-accent)', outlineOffset: 2, borderRadius: 16 } : undefined}
     >
     <input
@@ -454,15 +471,16 @@ export function Composer({
         ) : undefined
       }
       sendButton={<ChatSendButton isDisabled={attachments.uploading && !stopShown ? true : undefined} />}
-      footerActions={
-        <>
-          <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
-          {extraActions}
-        </>
-      }
-      sendActions={settings ? <ModelMenus settings={toolSettings ?? settings} /> : undefined}
+      footerActions={slim ? undefined : <>{attach}{extraActions}{modeControl}</>}
+      sendActions={slim ? undefined : menus ?? undefined}
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />
+    {slim && (
+      <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap" data-composer-controls="">
+        <HStack gap={1} vAlign="center">{attach}{extraActions}</HStack>
+        <HStack gap={1} vAlign="center" xstyle={menuStyles.plain}>{menus}{modeControl}</HStack>
+      </HStack>
+    )}
     </div>
   )
 }
