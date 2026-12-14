@@ -11,9 +11,9 @@ import { ArrowsPointingInIcon, MinusIcon, PlusIcon } from '@heroicons/react/24/o
 import { useEffect, useMemo } from 'react'
 import type { OAIAgent, WorkflowGraph, WorkflowStepStatus } from '@/api/types'
 import { Background, Panel, ReactFlow, useEdgesState, useNodesState, useReactFlow, type Edge } from '@/ui/workflows/canvas/react'
-import { canConnect, connect, remove, type Branch } from '@/workflows/graph'
+import { canConnect, connect, duplicate, remove, type Branch } from '@/workflows/graph'
 import { summary } from '@/ui/workflows/node-look'
-import { WorkflowNodeCard, type StepNode } from '@/ui/workflows/WorkflowNodeCard'
+import { CardActions, WorkflowNodeCard, type StepNode } from '@/ui/workflows/WorkflowNodeCard'
 import '@/ui/workflows/canvas/canvas.css'
 
 const nodeTypes = { step: WorkflowNodeCard }
@@ -31,7 +31,7 @@ function ZoomButtons() {
   )
 }
 
-export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, onSelect, onOpen }: {
+export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, onSelect, onOpen, isLocked }: {
   graph: WorkflowGraph
   agents: readonly OAIAgent[]
   /** The state of each step in the run being looked at, by node id. */
@@ -40,7 +40,9 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
   clearKey: number
   onChange(graph: WorkflowGraph): void
   onSelect(nodeId: string | null): void
-  /** A step was double-clicked. */
+  /** A step’s dialog is over the canvas, so the delete keys do nothing. */
+  isLocked: boolean
+  /** A step was clicked. */
   onOpen(nodeId: string): void
 }) {
   const place = (node: WorkflowGraph['nodes'][number]): StepNode => ({
@@ -75,8 +77,14 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
 
   const proOptions = useMemo(() => ({ hideAttribution: true }), [])
 
+  const actions = useMemo(() => ({
+    duplicate: (id: string) => onChange(duplicate(graph, id).graph),
+    remove: (id: string) => onChange(remove(graph, [id], [])),
+  }), [graph, onChange])
+
   return (
-    <ReactFlow
+    <CardActions.Provider value={actions}>
+      <ReactFlow
       nodes={nodes}
       edges={edges}
       nodeTypes={nodeTypes}
@@ -89,10 +97,11 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
         onChange({ ...graph, nodes: graph.nodes.map((node) => ({ ...node, at: at.get(node.id) ?? node.at })) })
       }}
       onDelete={({ nodes: gone, edges: cut }) => onChange(remove(graph, gone.map((n) => n.id), cut.map((e) => e.id)))}
-      onNodeDoubleClick={(_event, node) => onOpen(node.id)}
+      // A click opens; with Shift or Ctrl it only selects. Dragging moves.
+      onNodeClick={(event, node) => { if (!event.shiftKey && !event.ctrlKey && !event.metaKey) onOpen(node.id) }}
       zoomOnDoubleClick={false}
       onSelectionChange={({ nodes: chosen }) => onSelect(chosen.length === 1 ? chosen[0]!.id : null)}
-      deleteKeyCode={['Backspace', 'Delete']}
+      deleteKeyCode={isLocked ? null : ['Backspace', 'Delete']}
       proOptions={proOptions}
       minZoom={0.25}
       maxZoom={1.5}
@@ -102,5 +111,6 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
       <Background gap={20} />
       <ZoomButtons />
     </ReactFlow>
+    </CardActions.Provider>
   )
 }

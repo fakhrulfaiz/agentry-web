@@ -1,10 +1,12 @@
 'use client'
 
-/** The fields of the selected step. Every change goes straight into the document (autosaved, undoable). */
+/** The settings of one step. Every change goes straight into the document (autosaved, undoable). */
 import { Button } from '@astryxdesign/core/Button'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { DateTimeInput } from '@astryxdesign/core/DateTimeInput'
-import { Heading } from '@astryxdesign/core/Heading'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { StackItem } from '@astryxdesign/core/Layout'
 import { HStack } from '@astryxdesign/core/HStack'
 import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -13,15 +15,17 @@ import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { TimeInput } from '@astryxdesign/core/TimeInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useEffect, useState } from 'react'
+import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { useEffect, useRef, useState } from 'react'
 import { connectedAppsMemo } from '@/agents/form-data'
 import { api } from '@/api/client'
 import { CopyButton } from '@/ui/shared/CopyButton'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import type { OAIAgent, WorkflowAppAction, WorkflowNode, WorkflowSchedule, WorkflowStep } from '@/api/types'
+import { TemplateField } from '@/ui/shared/TemplateField'
+import type { OAIAgent, WorkflowAppAction, WorkflowNode, WorkflowSchedule } from '@/api/types'
 import { canFail, NODE_LABEL, OPERATORS } from '@/workflows/graph'
 import { explain } from '@/ui/workflows/use-workflow'
-import { agentName, DEFAULT_AGENT, STATUS } from '@/ui/workflows/node-look'
+import { agentName, DEFAULT_AGENT } from '@/ui/workflows/node-look'
 
 type Value = string | number | boolean
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -151,8 +155,85 @@ function AppFields({ node, put }: { node: WorkflowNode; put: SetFields }) {
         />
       )}
       {chosen && <Text type="supporting" color="secondary">{chosen.description}</Text>}
-      <TextArea label="Arguments (JSON)" description={chosen ? chosen.inputs.map((input) => `${input.name}${input.required ? '*' : ''}`).join(', ') : 'Put {{…}} inside quotes. Runs without asking.'} rows={6} value={String(node.fields.args ?? '')} onChange={(v) => put({ args: v }, 'args')} />
+      {tool !== '' && <ArgumentRows args={String(node.fields.args ?? '')} action={chosen} onChange={(v) => put({ args: v }, 'args')} />}
     </>
+  )
+}
+
+const parseArgs = (text: string): Record<string, unknown> | null => {
+  try {
+    const value = JSON.parse(text || '{}') as unknown
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+  } catch {
+    return null
+  }
+}
+
+/** An app action’s arguments, one field each. */
+function ArgumentRows({ args, action, onChange }: { args: string; action: WorkflowAppAction | undefined; onChange(args: string): void }) {
+  const values = parseArgs(args)
+  if (values === null) return <TemplateField label="Arguments (JSON)" rows={6} value={args} onChange={onChange} />
+  const typeFor = (name: string) => action?.inputs.find((input) => input.name === name)?.type
+  const write = (next: Record<string, unknown>) => onChange(JSON.stringify(next, null, 2))
+  const set = (name: string, text: string) => {
+    let value: unknown = text
+    // Text stays text where the action wants text; a list, number or yes/no is read as one.
+    const known = typeFor(name)
+    if (!text.includes('{{') && (known === undefined ? typeof values[name] !== 'string' : known !== 'string')) {
+      try { value = JSON.parse(text) as unknown } catch { value = text }
+    }
+    write({ ...values, [name]: value })
+  }
+  const unused = (action?.inputs ?? []).filter((input) => !Object.hasOwn(values, input.name))
+  return (
+    <VStack gap={3}>
+      {Object.entries(values).map(([name, value]) => (
+        <HStack key={name} gap={1} vAlign="end">
+          <StackItem size="fill">
+            <TemplateField label={`${name}${typeFor(name) ? ` (${typeFor(name)})` : ''}`} value={typeof value === 'string' ? value : JSON.stringify(value)} onChange={(text) => set(name, text)} />
+          </StackItem>
+          <IconButton label={`Remove ${name}`} size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={() => { const { [name]: _gone, ...rest } = values; write(rest) }} />
+        </HStack>
+      ))}
+      {unused.length > 0 && <Selector label="Add an argument" value="" placeholder="Choose" onChange={(name) => { if (name) write({ ...values, [name]: '' }) }} options={unused.map((input) => ({ value: input.name, label: `${input.name} (${input.type})${input.required ? ' *' : ''}` }))} />}
+    </VStack>
+  )
+}
+
+type Pair = [name: string, value: string]
+const readPairs = (text: string): Pair[] =>
+  text.split('\n').filter((line) => line.trim() !== '').map((line) => {
+    const colon = line.indexOf(':')
+    return colon < 0 ? [line, ''] : [line.slice(0, colon).trim(), line.slice(colon + 1).trim()]
+  })
+const writePairs = (pairs: Pair[]): string => pairs.map(([name, value]) => `${name}: ${value}`).join('\n')
+
+/** “name: value” lines as rows, so nothing has to be typed in the right shape. */
+function PairRows({ label, text, onChange, addLabel }: { label: string; text: string; onChange(text: string): void; addLabel: string }) {
+  const [pairs, setPairs] = useState(() => readPairs(text))
+  const written = useRef(text)
+  // An undo or restore replaces the rows; typing does not, so a half-made row stays.
+  if (text !== written.current) {
+    written.current = text
+    setPairs(readPairs(text))
+  }
+  const update = (next: Pair[]) => {
+    setPairs(next)
+    written.current = writePairs(next)
+    onChange(written.current)
+  }
+  return (
+    <VStack gap={2}>
+      <Text weight="medium">{label}</Text>
+      {pairs.map(([name, value], index) => (
+        <HStack key={index} gap={1} vAlign="start">
+          <TextInput label={`${label} ${index + 1} name`} isLabelHidden placeholder="Name" width={140} value={name} onChange={(v) => update(pairs.map((p, i) => (i === index ? [v.replaceAll(':', ''), p[1]] : p)))} />
+          <StackItem size="fill"><TemplateField label={`${name || label} value`} isLabelHidden placeholder="Value" value={value} onChange={(v) => update(pairs.map((p, i) => (i === index ? [p[0], v] : p)))} /></StackItem>
+          <IconButton label={`Remove ${name || 'row'}`} size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={() => update(pairs.filter((_, i) => i !== index))} />
+        </HStack>
+      ))}
+      <HStack><Button label={addLabel} size="sm" variant="ghost" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => update([...pairs, ['', '']])} /></HStack>
+    </VStack>
   )
 }
 
@@ -165,7 +246,7 @@ function WorkFields({ node, put }: { node: WorkflowNode; put: SetFields }) {
   return (
     <Collapsible trigger="Repeat and errors" defaultIsOpen={node.fields.each !== undefined || fail !== 'stop' || Number(node.fields.retries ?? 0) > 0}>
       <VStack gap={3}>
-        <TextInput label="For each item of" value={String(node.fields.each ?? '')} placeholder="{{Step name.items}}" onChange={(v) => put({ each: v === '' ? undefined : v }, 'each')} />
+        <TemplateField label="For each item of" wantsList value={String(node.fields.each ?? '')} placeholder="Pick a list from Input" onChange={(v) => put({ each: v === '' ? undefined : v }, 'each')} />
         {number('retries', 'Retries', 5)}
         {Number(node.fields.retries ?? 0) > 0 && number('retrySeconds', 'Seconds between tries', 600)}
         {number('timeoutSeconds', 'Time limit (seconds)', 3600, 1)}
@@ -192,25 +273,15 @@ function CodeFields({ node, set, rows }: { node: WorkflowNode; set(name: string,
   )
 }
 
-const REFERENCES = '{{input}} or {{Step name}} puts in a result.'
-
-export function WorkflowInspector({ node, workflowId, agents, nextDue, hookUrl, solo, wide = false, onChange, onDelete, onDuplicate, onRunStep, onNewHook, onOpen }: {
-  /** In the step dialog: taller boxes, and the dialog has its own title, test and result. */
-  wide?: boolean
-  onOpen?(): void
+export function StepSettings({ node, workflowId, agents, nextDue, hookUrl, onChange, onNewHook }: {
   node: WorkflowNode
   workflowId: string
   agents: readonly OAIAgent[]
   nextDue: number | null
   hookUrl: string | undefined
   onNewHook(): void
-  /** The last run of this step on its own. */
-  solo: WorkflowStep | null
   /** `key` names the field, so typing in it is one undo step. */
   onChange(node: WorkflowNode, key: string): void
-  onDelete(): void
-  onDuplicate(): void
-  onRunStep(): void
 }) {
   const text = (name: string) => String(node.fields[name] ?? '')
   const put: SetFields = (patch, key) => {
@@ -218,7 +289,9 @@ export function WorkflowInspector({ node, workflowId, agents, nextDue, hookUrl, 
     onChange({ ...node, fields }, `${node.id}.${key}`)
   }
   const set = (name: string, value: Value) => put({ [name]: value }, name)
-  const area = (name: string, label: string, rows = 4, description?: string) => <TextArea label={label} {...(description === undefined ? {} : { description })} rows={wide ? rows * 2 : rows} value={text(name)} onChange={(v) => set(name, v)} />
+  const template = (name: string, label: string, rows = 1, placeholder?: string, description?: string) => (
+    <TemplateField label={label} rows={rows} value={text(name)} onChange={(v) => set(name, v)} {...(placeholder === undefined ? {} : { placeholder })} {...(description === undefined ? {} : { description })} />
+  )
   const agentOptions = [
     { value: DEFAULT_AGENT, label: 'Agentry' },
     ...agents.filter((a) => a.id !== DEFAULT_AGENT).map((a) => ({ value: a.id, label: a.name ?? a.id })),
@@ -232,13 +305,7 @@ export function WorkflowInspector({ node, workflowId, agents, nextDue, hookUrl, 
   if (!agentOptions.some((o) => o.value === text('agentId')) && node.kind === 'agent') agentOptions.push({ value: text('agentId'), label: agentName(agents, text('agentId')) })
 
   return (
-    <VStack gap={3}>
-      {!wide && (
-        <HStack gap={2} vAlign="center" hAlign="between">
-          <Heading level={2}>{NODE_LABEL[node.kind]}</Heading>
-          {onOpen && node.kind !== 'note' && <Button label="Open" size="sm" variant="ghost" onClick={onOpen} />}
-        </HStack>
-      )}
+    <VStack gap={4}>
       <TextInput label="Name" value={text('stepName')} placeholder={NODE_LABEL[node.kind]} onChange={(v) => set('stepName', v)} />
 
       {node.kind === 'trigger' && (
@@ -265,71 +332,56 @@ export function WorkflowInspector({ node, workflowId, agents, nextDue, hookUrl, 
           {text('triggerType') === 'workflow' && <FollowFields workflowId={workflowId} followed={text('workflowId')} on={text('on')} set={set} />}
         </>
       )}
-      {node.kind === 'prompt' && area('text', 'Text', 4, REFERENCES)}
+      {node.kind === 'prompt' && template('text', 'Text', 6)}
       {node.kind === 'agent' && (
         <>
           <Selector label="Agent" value={text('agentId')} onChange={(v) => set('agentId', v ?? DEFAULT_AGENT)} options={agentOptions} />
-          {area('prompt', 'Instructions', 4, REFERENCES)}
+          {template('prompt', 'Instructions', 8, 'What should the agent do?')}
         </>
       )}
       {node.kind === 'llm' && (
         <>
-          {area('prompt', 'Prompt', 4, REFERENCES)}
-          {area('system', 'System prompt', 2)}
+          {template('prompt', 'Prompt', 8, 'What should the model do?')}
+          {template('system', 'System prompt', 2)}
           <TextInput label="Model" value={text('model')} placeholder="Default model" onChange={(v) => set('model', v)} />
         </>
       )}
-      {node.kind === 'code' && <CodeFields node={node} set={set} rows={wide ? 18 : 10} />}
+      {node.kind === 'code' && <CodeFields node={node} set={set} rows={18} />}
       {node.kind === 'app' && <AppFields node={node} put={put} />}
-      {node.kind === 'set' && area('values', 'Fields', 5, 'One “name: value” per line.')}
+      {node.kind === 'set' && <PairRows label="Fields" addLabel="Add field" text={text('values')} onChange={(v) => set('values', v)} />}
       {node.kind === 'switch' && (
         <>
-          <TextInput label="Value" value={text('value')} placeholder="The whole input" onChange={(v) => set('value', v)} />
-          {area('cases', 'Cases', 4, 'One per line.')}
+          {template('value', 'Value', 1, 'The whole input')}
+          <TextArea label="Cases" description="One per line." rows={4} value={text('cases')} onChange={(v) => set('cases', v)} />
         </>
       )}
       {node.kind === 'wait' && <NumberInput label="Seconds" value={Number(node.fields.seconds ?? 60)} min={1} max={604800} onChange={(n) => { if (n !== null && Number.isInteger(n) && n >= 1 && n <= 604800) set('seconds', n) }} />}
       {node.kind === 'http' && (
         <>
           <Selector label="Method" value={text('method')} onChange={(v) => set('method', v ?? 'GET')} options={['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({ value: m, label: m }))} />
-          <TextInput label="Address" value={text('url')} placeholder="https://api.example.com/items" onChange={(v) => set('url', v)} />
-          {area('headers', 'Headers', 3, 'One “Name: value” per line. {{secret:NAME}} uses a Vault value.')}
-          {text('method') !== 'GET' && area('body', 'Body', 4, REFERENCES)}
+          {template('url', 'Address', 1, 'https://api.example.com/items')}
+          <PairRows label="Headers" addLabel="Add header" text={text('headers')} onChange={(v) => set('headers', v)} />
+          <Text type="supporting" color="secondary">A Vault value: type {'{{secret:NAME}}'}.</Text>
+          {text('method') !== 'GET' && template('body', 'Body', 8)}
         </>
       )}
       {node.kind === 'condition' && (
         <>
           <TextInput label="JSON field" value={text('path')} placeholder="The whole input" onChange={(v) => set('path', v)} />
           <Selector label="The input" value={text('operator')} onChange={(v) => set('operator', v ?? 'contains')} options={OPERATORS} />
-          {!['empty', 'not_empty'].includes(text('operator')) && <TextInput label={text('operator') === 'length_gt' ? 'Characters' : 'Value'} value={text('value')} onChange={(v) => set('value', v)} />}
+          {!['empty', 'not_empty'].includes(text('operator')) && template('value', text('operator') === 'length_gt' ? 'Characters' : 'Value')}
         </>
       )}
-      {node.kind === 'approval' && area('message', 'Question', 2)}
+      {node.kind === 'approval' && <TextArea label="Question" rows={3} value={text('message')} onChange={(v) => set('message', v)} />}
       {node.kind === 'output' && (
         <>
-          <TextInput label="Title" value={text('title')} placeholder="Workflow name" onChange={(v) => set('title', v)} />
-          {area('message', 'Message (empty sends the input)', 3)}
+          {template('title', 'Title', 1, 'Workflow name')}
+          {template('message', 'Message', 6, 'Empty sends the input')}
         </>
       )}
-      {(node.kind === 'note' || node.kind === 'text' || node.kind === 'shape') && area('text', 'Text')}
+      {(node.kind === 'note' || node.kind === 'text' || node.kind === 'shape') && <TextArea label="Text" rows={4} value={text('text')} onChange={(v) => set('text', v)} />}
 
       {canFail(node.kind) && <WorkFields node={node} put={put} />}
-
-      {!wide && (
-        <>
-          <HStack gap={2} wrap="wrap">
-            {(canFail(node.kind) || node.kind === 'condition' || node.kind === 'switch') && <Button label="Run this step" size="sm" variant="secondary" onClick={onRunStep} isLoading={solo?.status === 'running'} />}
-            <Button label="Duplicate" size="sm" variant="ghost" onClick={onDuplicate} />
-            <Button label="Delete step" size="sm" variant="ghost" onClick={onDelete} />
-          </HStack>
-          {solo && solo.status !== 'running' && (
-            <VStack gap={1}>
-              <Text type="supporting" color="secondary">{STATUS[solo.status].words}{solo.branch ? `: ${solo.branch}` : ''}</Text>
-              <Text type="supporting">{solo.error ?? solo.output}</Text>
-            </VStack>
-          )}
-        </>
-      )}
     </VStack>
   )
 }

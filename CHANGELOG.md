@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-15: Workflow steps: one click opens the step, with its input, settings and output side by side (the side panel now holds only Runs). Picked data shows as removable chips instead of `{{…}}` text; input fields show their type and an example, can be searched and open level by level; headers, set fields and app arguments are rows instead of hand-written lines. Run step first runs the earlier steps that have no data. Step cards have Duplicate and Delete.
 - 2026-12-15: A workflow opens with all its steps in view.
 - 2026-12-15: A workflow can be deleted from the Workflows list (**⋯** on its row).
 - 2026-12-15: Workflows editor: double-click a step (or **Open**) for a large view with the earlier steps' data (click or drag a field into a box), a preview of the filled text and **Test step** with sample input. New steps **Set fields**, **Switch**, **Wait** and **App action**; each working step can run **for each** item, retry, have a time limit, and carry on or follow an error wire when it fails. Steps can be duplicated.

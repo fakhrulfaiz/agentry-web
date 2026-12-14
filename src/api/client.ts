@@ -983,8 +983,8 @@ export const api = {
   decideWorkflowStep(id: string, runId: string, stepId: string, approved: boolean): Promise<WorkflowRunDetail> {
     return request('POST', `${workflowPath(id)}/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}/decision`, { approved })
   },
-  runWorkflowNode(id: string, nodeId: string, requestId: string, input?: string): Promise<WorkflowStep> {
-    return request('POST', `${workflowPath(id)}/steps/${encodeURIComponent(nodeId)}/run`, { requestId, ...(input === undefined ? {} : { input }) })
+  runWorkflowNode(id: string, nodeId: string, requestId: string, input?: string, results?: Record<string, string>): Promise<WorkflowStep> {
+    return request('POST', `${workflowPath(id)}/steps/${encodeURIComponent(nodeId)}/run`, { requestId, ...(input === undefined ? {} : { input }), ...(results === undefined ? {} : { results }) })
   },
   searchWorkflowActions(app: string, query: string): Promise<OAIListResponse<WorkflowAppAction>> {
     return request('GET', `${AGENTRY}/agents/workflows/actions?app=${encodeURIComponent(app)}&q=${encodeURIComponent(query)}`)

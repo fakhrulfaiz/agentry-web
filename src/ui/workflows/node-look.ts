@@ -3,6 +3,7 @@ import { ClockIcon, ListBulletIcon, PuzzlePieceIcon, QueueListIcon, BellIcon, Bo
 import type { ComponentType, SVGProps } from 'react'
 import type { OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStepStatus } from '@/api/types'
 import { OPERATORS } from '@/workflows/graph'
+import { readable } from '@/workflows/template'
 
 export const NODE_ICON: Record<WorkflowNodeKind, ComponentType<SVGProps<SVGSVGElement>>> = {
   trigger: BoltIcon, prompt: ChatBubbleBottomCenterTextIcon, agent: UserCircleIcon, llm: CpuChipIcon, code: CodeBracketIcon, http: GlobeAltIcon, condition: ArrowsRightLeftIcon,
@@ -22,7 +23,7 @@ export const agentName = (agents: readonly OAIAgent[], id: unknown): string =>
 
 /** The one or two lines a card shows under its name. */
 export function summary(node: WorkflowNode, agents: readonly OAIAgent[]): string {
-  const text = (name: string) => String(node.fields[name] ?? '')
+  const text = (name: string) => readable(String(node.fields[name] ?? ''))
   if (node.kind === 'trigger') {
     if (node.fields.triggerType === 'webhook') return 'When its address is called'
     if (node.fields.triggerType === 'message') return `A message starting “${text('match')}”`

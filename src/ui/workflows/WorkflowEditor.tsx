@@ -18,7 +18,7 @@ import { ArrowLeftIcon, ArrowUturnLeftIcon, ArrowUturnRightIcon, ClockIcon, Play
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { api } from '@/api/client'
 import type { OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStep, WorkflowStepStatus, WorkflowVersion } from '@/api/types'
 import { COLUMN, connect, duplicate, edit, newNode, NODE_LABEL, remove, ROW, stepName, tidy } from '@/workflows/graph'
@@ -26,9 +26,9 @@ import { FormDialog } from '@/ui/shared/FormDialog'
 import { DEFAULT_AGENT, NODE_ICON } from '@/ui/workflows/node-look'
 import { explain, useWorkflow, useWorkflowRuns } from '@/ui/workflows/use-workflow'
 import { WorkflowCanvas } from '@/ui/workflows/WorkflowCanvas'
-import { WorkflowInspector } from '@/ui/workflows/WorkflowInspector'
 import { WorkflowRuns } from '@/ui/workflows/WorkflowRuns'
 import { StepDialog } from '@/ui/workflows/StepDialog'
+import { testStep } from '@/workflows/test-run'
 
 const ADDABLE: WorkflowNodeKind[] = ['trigger', 'prompt', 'agent', 'llm', 'code', 'http', 'app', 'set', 'condition', 'switch', 'wait', 'approval', 'output', 'note']
 const SAVE_WORDS = { saved: 'Saved', saving: 'Saving…', error: 'Not saved', conflict: 'Not saved' }
@@ -65,6 +65,9 @@ export function WorkflowEditor({ id }: { id: string }) {
   /** The last run of each step on its own, by node id. */
   const [solos, setSolos] = useState<Record<string, WorkflowStep>>({})
   const [open, setOpen] = useState<string | null>(null)
+  const [testing, setTesting] = useState<string | null>(null)
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const [versions, setVersions] = useState<WorkflowVersion[] | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -72,15 +75,6 @@ export function WorkflowEditor({ id }: { id: string }) {
   useEffect(() => { api.listAgents().then((page) => setAgents(page.data)).catch(() => {}) }, [])
 
   // A step run on its own has no run to poll, so it is read until it ends.
-  useEffect(() => {
-    const going = Object.entries(solos).filter(([, step]) => step.status === 'running')
-    if (going.length === 0) return
-    const timer = setInterval(() => {
-      for (const [node, step] of going) api.getWorkflowStep(id, step.id).then((next) => setSolos((before) => ({ ...before, [node]: next }))).catch(() => {})
-    }, 2000)
-    return () => clearInterval(timer)
-  }, [id, solos])
-
   const statuses = useMemo(
     () => new Map<string, WorkflowStepStatus>((runs.detail?.steps ?? []).map((step) => [step.node_id, step.status])),
     [runs.detail],
@@ -133,24 +127,49 @@ export function WorkflowEditor({ id }: { id: string }) {
     }
   })()
 
+  // The newest result of each step, whether it came from a run or a test.
+  const latest = new Map<string, WorkflowStep>((runs.detail?.steps ?? []).map((step) => [step.node_id, step]))
+  for (const [nodeId, step] of Object.entries(solos)) {
+    const fromRun = latest.get(nodeId)
+    if (!fromRun || (step.started_at ?? 0) >= (fromRun.started_at ?? 0)) latest.set(nodeId, step)
+  }
+
   const runStep = (nodeId: string, sample?: string) => void (async () => {
-    if (!await editor.flush()) return
-    api.runWorkflowNode(id, nodeId, crypto.randomUUID(), sample).then((step) => setSolos((before) => ({ ...before, [nodeId]: step }))).catch(fail('Could not run the step.'))
+    if (testing !== null || !await editor.flush()) return
+    setError(null)
+    setTesting(nodeId)
+    const have = new Map([...latest].filter(([, step]) => step.status === 'done').map(([key, step]) => [key, step.output ?? '']))
+    try {
+      await testStep({
+        graph, nodeId, have, ...(sample === undefined ? {} : { sample }),
+        run: async (target, input, results) => {
+          setTesting(target.id)
+          let step = await api.runWorkflowNode(id, target.id, crypto.randomUUID(), input, results)
+          while (alive.current) {
+            const current = step
+            setSolos((before) => ({ ...before, [target.id]: current }))
+            if (step.status !== 'running') break
+            await new Promise((done) => setTimeout(done, 1000))
+            step = await api.getWorkflowStep(id, step.id)
+          }
+          return step
+        },
+      })
+    } catch (e) {
+      setError(explain(e, 'Could not run the step.'))
+    } finally {
+      setTesting(null)
+    }
   })()
 
-  /** What the side panel and the dialog both give the step's fields. */
-  const fieldsFor = (chosen: WorkflowNode) => ({
+  const settingsFor = (chosen: WorkflowNode) => ({
     node: chosen,
     agents,
     workflowId: id,
     nextDue: detail.triggers.find((t) => t.node_id === chosen.id)?.next_due_at ?? null,
     hookUrl: detail.triggers.find((t) => t.node_id === chosen.id)?.hook_url,
     onNewHook: () => void editor.flush().then(async (ok) => { if (ok) editor.setTriggers((await api.resetWorkflowHook(id, chosen.id)).triggers) }).catch(fail('Could not make a new address.')),
-    solo: solos[chosen.id] ?? null,
     onChange: (next: WorkflowNode, key: string) => change({ graph: edit(graph, next) }, key),
-    onDelete: () => { change({ graph: remove(graph, [chosen.id], []) }); setSelected(null); setOpen(null) },
-    onRunStep: () => runStep(chosen.id),
-    onDuplicate: () => change({ graph: duplicate(graph, chosen.id).graph }),
   })
   const opened = graph.nodes.find((n) => n.id === open) ?? null
 
@@ -176,7 +195,7 @@ export function WorkflowEditor({ id }: { id: string }) {
           <IconButton label="Tidy layout" tooltip="Tidy layout" variant="ghost" size="sm" icon={<Icon icon={Squares2X2Icon} size="sm" />} onClick={() => change({ graph: tidy(graph) })} />
           <IconButton label="Undo" tooltip="Undo" variant="ghost" size="sm" isDisabled={!editor.canUndo} icon={<Icon icon={ArrowUturnLeftIcon} size="sm" />} onClick={editor.undo} />
           <IconButton label="Redo" tooltip="Redo" variant="ghost" size="sm" isDisabled={!editor.canRedo} icon={<Icon icon={ArrowUturnRightIcon} size="sm" />} onClick={editor.redo} />
-          <Button label="Runs" size="sm" variant="ghost" icon={<Icon icon={ClockIcon} size="sm" />} onClick={() => { if (showRuns && node === null) setShowRuns(false); else openRuns() }} />
+          <Button label="Runs" size="sm" variant="ghost" icon={<Icon icon={ClockIcon} size="sm" />} onClick={() => { if (showRuns) setShowRuns(false); else openRuns() }} />
           <MoreMenu
             label="More options"
             size="sm"
@@ -198,20 +217,26 @@ export function WorkflowEditor({ id }: { id: string }) {
       </VStack>
       <div {...stylex.props(styles.body)}>
         <div {...stylex.props(styles.canvas)}>
-          <WorkflowCanvas graph={graph} agents={agents} statuses={statuses} clearKey={clearKey} onChange={(next) => change({ graph: next })} onSelect={setSelected} onOpen={setOpen} />
+          <WorkflowCanvas graph={graph} agents={agents} statuses={statuses} clearKey={clearKey} onChange={(next) => change({ graph: next })} onSelect={setSelected} onOpen={setOpen} isLocked={opened !== null} />
         </div>
-        {(node !== null || showRuns) && (
+        {showRuns && (
           <div {...stylex.props(styles.side)}>
-            {node !== null ? (
-              <WorkflowInspector key={node.id} {...fieldsFor(node)} onOpen={() => setOpen(node.id)} />
-            ) : (
-              <WorkflowRuns workflowId={id} graph={graph} state={runs} />
-            )}
+            <WorkflowRuns workflowId={id} graph={graph} state={runs} />
           </div>
         )}
       </div>
       {opened !== null && (
-        <StepDialog key={opened.id} graph={graph} fields={fieldsFor(opened)} run={runs.detail} onTest={(sample) => runStep(opened.id, sample)} onClose={() => setOpen(null)} />
+        <StepDialog
+          key={opened.id}
+          graph={graph}
+          settings={settingsFor(opened)}
+          steps={latest}
+          testing={testing}
+          onRun={(sample) => runStep(opened.id, sample)}
+          onDuplicate={() => { const copy = duplicate(graph, opened.id); change({ graph: copy.graph }); setOpen(copy.id) }}
+          onDelete={() => { change({ graph: remove(graph, [opened.id], []) }); setSelected(null); setOpen(null) }}
+          onClose={() => setOpen(null)}
+        />
       )}
       <FormDialog isOpen={versions !== null} onClose={() => setVersions(null)} title="Versions" hideCancel action={{ label: 'Close', onClick: () => setVersions(null) }}>
         {(versions ?? []).map((version) => (
