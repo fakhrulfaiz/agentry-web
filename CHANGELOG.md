@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-15: A workflow opens with all its steps in view.
 - 2026-12-15: A workflow can be deleted from the Workflows list (**⋯** on its row).
 - 2026-12-15: Workflows editor: double-click a step (or **Open**) for a large view with the earlier steps' data (click or drag a field into a box), a preview of the filled text and **Test step** with sample input. New steps **Set fields**, **Switch**, **Wait** and **App action**; each working step can run **for each** item, retry, have a time limit, and carry on or follow an error wire when it fails. Steps can be duplicated.
 - 2026-12-15: The Chat / Bot switch moves as soon as you click it, not after the other page has loaded.

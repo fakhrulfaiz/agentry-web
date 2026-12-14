@@ -43,18 +43,19 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
   /** A step was double-clicked. */
   onOpen(nodeId: string): void
 }) {
-  const [nodes, setNodes, onNodesChange] = useNodesState<StepNode>([])
+  const place = (node: WorkflowGraph['nodes'][number]): StepNode => ({
+    id: node.id,
+    type: 'step',
+    position: node.at,
+    data: { node, line: summary(node, agents), status: statuses.get(node.id) },
+  })
+  // The steps are there from the first render, so the view can fit them all.
+  const [nodes, setNodes, onNodesChange] = useNodesState<StepNode>(graph.nodes.map(place))
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
 
   // Keeps what the engine measured and selected while taking everything else from the graph.
   useEffect(() => {
-    setNodes((before) => graph.nodes.map((node) => ({
-      ...before.find((item) => item.id === node.id),
-      id: node.id,
-      type: 'step' as const,
-      position: node.at,
-      data: { node, line: summary(node, agents), status: statuses.get(node.id) },
-    })))
+    setNodes((before) => graph.nodes.map((node) => ({ ...before.find((item) => item.id === node.id), ...place(node) })))
     setEdges((before) => graph.edges.map((edge) => ({
       ...before.find((item) => item.id === edge.id),
       id: edge.id,
@@ -65,6 +66,7 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
       label: edge.branch === 'yes' ? 'Yes' : edge.branch === 'no' ? 'No' : edge.branch === 'error' ? 'On failure' : edge.branch,
       animated: statuses.get(edge.to) === 'running',
     })))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph, agents, statuses, setNodes, setEdges])
 
   useEffect(() => {
