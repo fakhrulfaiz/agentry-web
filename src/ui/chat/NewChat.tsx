@@ -31,7 +31,7 @@ import { SESSIONS_CHANGED } from '@/ui/shell/session-actions'
 import { TopBar } from '@/ui/shell/TopBar'
 import type { UserFile } from '@/chat/attachments'
 import { Message } from './Message'
-import { CreateForm } from './CreateForm'
+import { CreateForm, CREATE_EFFORT } from './CreateForm'
 import { RecentFiles } from './RecentFiles'
 import { Thinking } from './Thinking'
 import { codingTools } from '@/coding/tools'
@@ -200,10 +200,12 @@ function NewChatInner() {
     }
   }, [agents, agentsLoaded, environmentsLoaded, project, usableEnvironments, wantedAgent, wantedEnvironment])
 
-  async function start(text: string, files?: UserFile[]) {
+  /** `firstEffort` sets this first message's reasoning effort without touching the composer's choice (the create form asks for a quick first result). */
+  async function start(text: string, files?: UserFile[], firstEffort?: Exclude<EffortChoice, 'auto'>) {
+    const sent = firstEffort ?? effort
     setPending({ text, ...(files?.length ? { files } : {}) })
     try {
-      const session = await api.createSession({ text, model, files, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
+      const session = await api.createSession({ text, model, files, ...(sent === 'auto' ? {} : { effort: sent }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
       setPendingFirst(session.id, {
         text,
         ...(files?.length ? { files } : {}),
@@ -307,7 +309,7 @@ function NewChatInner() {
           <VStack gap={6} width="100%" maxWidth={760} hAlign="stretch">
             {createKind ? (
               <Center>
-                <CreateForm kind={createKind} onCreate={(text) => void start(text).catch(() => undefined)} />
+                <CreateForm kind={createKind} onCreate={(text) => void start(text, undefined, CREATE_EFFORT).catch(() => undefined)} />
               </Center>
             ) : (
               <>

@@ -69,6 +69,17 @@ describe('New chat prefill from the URL', () => {
     await waitFor(() => expect(apiMock.createSession).toHaveBeenCalled())
     const text = apiMock.createSession.mock.calls[0][0].text as string
     expect(text).toMatch(/^Make 8 slides about Cats\.\nStyle: Dark\. /)
+    expect(apiMock.createSession.mock.calls[0][0].effort).toBe('low')
+  })
+
+  it('a normal composer send keeps the composer effort (none while Auto)', async () => {
+    nav.query = ''
+    apiMock.createSession.mockReset()
+    apiMock.createSession.mockResolvedValue({ id: 's1' })
+    render(<NewChat />)
+    await userEvent.type(input(), 'hello{Enter}')
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalled())
+    expect(apiMock.createSession.mock.calls[0][0]).not.toHaveProperty('effort')
   })
 
   it('?schedule=1 starts the composer with the schedule request and the browser time zone, then clears the query', async () => {

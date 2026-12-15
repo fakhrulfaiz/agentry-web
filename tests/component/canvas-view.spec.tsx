@@ -183,3 +183,47 @@ describe('canvas publish', () => {
     expect(within(dialog).queryByText(/nowhere to publish/u)).toBeNull()
   })
 })
+
+describe('canvas toolbar', () => {
+  const page = (id: string, html: string): MessageView => ({ kind: 'tool', id, callId: id, name: 'show_app', status: 'done', args: { title: 'Site', kind: 'page', html } })
+  const view = (items: MessageView[]) => (
+    <PreviewPanelProvider sessionId="s1">
+      <PanelConversationContext.Provider value={{ ...EMPTY_PANEL, canvas: canvasGroups(items.map((m) => ({ ...m, output: '{"app_id":"app_1"}' }) as MessageView), []) }}>
+        <CanvasView viewKey="canvas:c1" />
+      </PanelConversationContext.Provider>
+    </PreviewPanelProvider>
+  )
+
+  it('Code shows the version source and Preview brings the frame back', async () => {
+    render(view([page('c1', '<p>hello</p>')]))
+    expect(screen.getByTestId('frame')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Code' }))
+    expect(screen.queryByTestId('frame')).toBeNull()
+    expect(screen.getByTestId('canvas-code')).toHaveTextContent('<p>hello</p>')
+    await userEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    expect(screen.getByTestId('frame')).toBeInTheDocument()
+  })
+
+  it('Tablet and Phone constrain the frame box, Desktop fills it', async () => {
+    render(view([page('c1', '<p>x</p>')]))
+    const box = () => screen.getByTestId('canvas-frame-box')
+    expect(box()).toHaveAttribute('data-device', 'desktop')
+    await userEvent.click(screen.getByRole('button', { name: 'Tablet' }))
+    expect(box()).toHaveAttribute('data-width', '768')
+    await userEvent.click(screen.getByRole('button', { name: 'Phone' }))
+    expect(box()).toHaveAttribute('data-width', '390')
+    await userEvent.click(screen.getByRole('button', { name: 'Desktop' }))
+    expect(box()).toHaveAttribute('data-width', '')
+  })
+
+  it('the arrows move through versions', async () => {
+    render(view([page('c1', '<p>one</p>'), page('c2', '<p>two</p>')]))
+    expect(screen.getByText('2 of 2')).toBeInTheDocument()
+    expect(screen.getByTestId('frame')).toHaveTextContent('<p>two</p>')
+    await userEvent.click(screen.getByRole('button', { name: 'Previous version' }))
+    expect(screen.getByText('1 of 2')).toBeInTheDocument()
+    expect(screen.getByTestId('frame')).toHaveTextContent('<p>one</p>')
+    await userEvent.click(screen.getByRole('button', { name: 'Next version' }))
+    expect(screen.getByTestId('frame')).toHaveTextContent('<p>two</p>')
+  })
+})

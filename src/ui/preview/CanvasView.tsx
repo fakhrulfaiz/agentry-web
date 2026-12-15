@@ -12,8 +12,9 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
+import { VStack } from '@astryxdesign/core/VStack'
 import { Link } from '@astryxdesign/core/Link'
-import { ArrowDownTrayIcon, ArrowTopRightOnSquareIcon, PresentationChartBarIcon } from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, ArrowPathIcon, ArrowTopRightOnSquareIcon, ChevronLeftIcon, ChevronRightIcon, PresentationChartBarIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '@/api/client'
@@ -28,6 +29,8 @@ import { PublishDialog } from '@/ui/published/PublishDialog'
 import { AppFrame } from '@/ui/shared/AppFrame'
 import { CopyButton } from '@/ui/shared/CopyButton'
 import { FullscreenFrame } from '@/ui/shared/FullscreenFrame'
+import { useStoredChoice } from '@/ui/shared/FilterChips'
+import { CodeBlock } from '@/ui/preview/renderers'
 
 const PREFIX = 'canvas:'
 /** The id of the version a person's edit makes (a call id is never this). */
@@ -35,7 +38,14 @@ const EDIT_ID = 'edit'
 export const canvasViewKey = (groupKey: string): string => `${PREFIX}${groupKey}`
 export const isCanvasViewKey = (key: string): boolean => key.startsWith(PREFIX)
 
+/** Widths a page can be shown at (pixels; `null` fills the panel). */
+export const DEVICES = { desktop: null, tablet: 768, phone: 390 } as const
+const DEVICE_IDS = ['desktop', 'tablet', 'phone'] as const
+
 const styles = stylex.create({
+  toolbar: { paddingBlockEnd: 8, flexShrink: 0 },
+  box: { flexGrow: 1, minBlockSize: 0, marginInline: 'auto' },
+  code: { flexGrow: 1, minBlockSize: 0, overflow: 'auto' },
   header: { paddingBlockEnd: 8, flexShrink: 0 },
   title: { flexGrow: 1, flexShrink: 1, minInlineSize: 0 },
   chip: { minInlineSize: 0, flexShrink: 1 },
@@ -126,6 +136,9 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
     if (liveId !== undefined) setChosen(null)
   }, [liveId])
   const stage = useRef<HTMLDivElement>(null)
+  const [mode, setMode] = useState<'preview' | 'code'>('preview')
+  const [replay, setReplay] = useState(0)
+  const [device, setDevice] = useStoredChoice<(typeof DEVICE_IDS)[number]>('canvas-device', 'desktop', DEVICE_IDS)
   // Presenting: the deck gets the keyboard.
   useEffect(() => {
     const focus = () => {
@@ -168,6 +181,9 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
     }
   }
   const app = { title: group.title, html: shown.html, kind: group.kind }
+  const at = versions.indexOf(shown)
+  const goTo = (i: number) => { const v = versions[i]; if (v) setChosen(v === versions.at(-1) ? null : v.callId) }
+  const width = group.kind === 'page' ? DEVICES[device] : null
   const options = versions.map((v, i) => ({ value: v.callId, label: `Version ${String(i + 1)}${v.callId === EDIT_ID ? ' (edited)' : ''}` }))
 
   return (
@@ -220,11 +236,45 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
           }}
         />
       )}
+      {!editing && (
+      <HStack gap={1} vAlign="center" wrap="nowrap" xstyle={styles.toolbar} data-testid="canvas-toolbar">
+        <HStack gap={0} role="group" aria-label="View">
+          <Button label="Preview" size="sm" variant={mode === 'preview' ? 'secondary' : 'ghost'} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')} />
+          <Button label="Code" size="sm" variant={mode === 'code' ? 'secondary' : 'ghost'} aria-pressed={mode === 'code'} onClick={() => setMode('code')} />
+        </HStack>
+        {!live && shown.html !== '' && (
+          <>
+            <CopyButton text={shown.html} label="Copy source" />
+            <IconButton label="Refresh" tooltip="Refresh" size="sm" variant="ghost" icon={<Icon icon={ArrowPathIcon} size="sm" />} isDisabled={mode === 'code'} onClick={() => setReplay((n) => n + 1)} />
+            {versions.length > 1 && (
+              <HStack gap={0} vAlign="center">
+                <IconButton label="Previous version" tooltip="Previous version" size="sm" variant="ghost" icon={<Icon icon={ChevronLeftIcon} size="sm" />} isDisabled={at <= 0} onClick={() => goTo(at - 1)} />
+                <Text type="supporting" maxLines={1}>{`${String(at + 1)} of ${String(versions.length)}`}</Text>
+                <IconButton label="Next version" tooltip="Next version" size="sm" variant="ghost" icon={<Icon icon={ChevronRightIcon} size="sm" />} isDisabled={at >= versions.length - 1} onClick={() => goTo(at + 1)} />
+              </HStack>
+            )}
+            {group.kind === 'page' && mode === 'preview' && (
+              <HStack gap={0} role="group" aria-label="Device width">
+                {DEVICE_IDS.map((id) => (
+                  <Button key={id} label={id === 'desktop' ? 'Desktop' : id === 'tablet' ? 'Tablet' : 'Phone'} size="sm" variant={id === device ? 'secondary' : 'ghost'} aria-pressed={id === device} onClick={() => setDevice(id)} />
+                ))}
+              </HStack>
+            )}
+          </>
+        )}
+      </HStack>
+      )}
       <div ref={stage} data-testid="canvas-stage" {...stylex.props(styles.stage)}>
         {error !== null && <Banner status="error" title={error} />}
-        {editing ? (
+        {mode === 'code' && !editing ? (
+          <div data-testid="canvas-code" {...stylex.props(styles.code)}><CodeBlock text={shown.html} path="source.html" wrap /></div>
+        ) : editing ? (
           <AppFrame key={`edit:${String(saved)}`} title={group.title} html={editing.source} kind={group.kind} fill edit collect={collect} onChanges={(c) => void onChanges(c)} />
-        ) : shown.html === '' ? <AppBuilding title={group.title} /> : <AppFrame key={shown.callId} title={group.title} html={shown.html} kind={group.kind} live={live} fill />}
+        ) : shown.html === '' ? <AppBuilding title={group.title} /> : (
+          <VStack hAlign="stretch" width="100%" maxWidth={width ?? undefined} xstyle={styles.box} data-testid="canvas-frame-box" data-device={width === null ? 'desktop' : device} data-width={width ?? ''}>
+            <AppFrame key={`${shown.callId}:${String(replay)}`} title={group.title} html={shown.html} kind={group.kind} live={live} fill />
+          </VStack>
+        )}
       </div>
     </FullscreenFrame>
   )

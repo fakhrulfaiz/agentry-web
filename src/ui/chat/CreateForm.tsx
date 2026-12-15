@@ -15,6 +15,9 @@ import { createMessage, type CreateKind } from '@/artifacts/create'
 import { CREATE_STYLES, DEFAULT_STYLE_ID, STYLE_IDS } from '@/artifacts/styles'
 import { useStoredChoice } from '@/ui/shared/FilterChips'
 
+/** The reasoning effort of a create form's first message: the lowest level every model offers, for a faster first result. */
+export const CREATE_EFFORT = 'low' as const
+
 const COUNTS = ['3', '5', '8', '12'] as const
 
 function Swatches({ colors }: { colors: readonly string[] }) {
