@@ -7,9 +7,6 @@
  * agent writes, the canvas shows "Building" instead of this editor (see `CanvasView`).
  */
 import { Banner } from '@astryxdesign/core/Banner'
-import { HStack } from '@astryxdesign/core/HStack'
-import { Spinner } from '@astryxdesign/core/Spinner'
-import { Text } from '@astryxdesign/core/Text'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { parseWorkbook, stringifyWorkbook, type ComputedValues, type Workbook } from '@/chat/sheet'
@@ -31,28 +28,31 @@ export interface SheetControl {
 
 const styles = stylex.create({
   root: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, inlineSize: '100%' },
-  bar: { paddingBlockEnd: 4, flexShrink: 0, minBlockSize: 20 },
-  status: { marginInlineStart: 'auto', flexShrink: 0 },
   grid: { position: 'relative', flexGrow: 1, minBlockSize: 240, overflow: 'hidden' },
 })
 
-type Status = 'saved' | 'saving' | 'unsaved' | 'failed'
-const STATUS_WORDS: Record<Status, string> = { saved: 'Saved', saving: 'Saving…', unsaved: 'Unsaved', failed: 'Not saved' }
+/** Where saving stands; `SHEET_STATUS_WORDS` has the words for the canvas header. */
+export type SheetStatus = 'saved' | 'saving' | 'unsaved' | 'failed'
+export const SHEET_STATUS_WORDS: Record<SheetStatus, string> = { saved: 'Saved', saving: 'Saving…', unsaved: 'Unsaved', failed: 'Not saved' }
 
-export function SheetEditor({ html, editable, onSave, controlRef }: {
+export function SheetEditor({ html, editable, onSave, controlRef, onStatus }: {
   /** The JSON workbook to show (the newest version). */
   html: string
   /** A person may change it (an older version or a missing connection may not be). */
   editable: boolean
   onSave: (json: string) => Promise<SheetSaveResult>
   controlRef?: MutableRefObject<SheetControl | null>
+  /** Told whenever saving moves on (so the canvas header can show it); `null` while the sheet cannot be edited. */
+  onStatus?: (status: SheetStatus | null) => void
 }) {
   const parsed = useMemo(() => parseWorkbook(html), [html])
   const container = useRef<HTMLDivElement>(null)
   const handle = useRef<SheetHandle | null>(null)
+  const onStatusRef = useRef(onStatus)
+  onStatusRef.current = onStatus
   const [ready, setReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [status, setStatus] = useState<Status>('saved')
+  const [status, setStatus] = useState<SheetStatus>('saved')
   const [failure, setFailure] = useState<string | null>(null)
   const dirty = useRef(false)
   const saving = useRef(false)
@@ -147,6 +147,9 @@ export function SheetEditor({ html, editable, onSave, controlRef }: {
 
   useEffect(() => { handle.current?.setEditable(editable) }, [editable, ready])
 
+  useEffect(() => { onStatusRef.current?.(editable && parsed.ok ? status : null) }, [status, editable, parsed.ok])
+  useEffect(() => () => onStatusRef.current?.(null), [])
+
   // Text from outside (a newer version, another version picked) replaces the sheet unless the person has unsaved changes.
   useEffect(() => {
     const h = handle.current
@@ -159,12 +162,6 @@ export function SheetEditor({ html, editable, onSave, controlRef }: {
 
   return (
     <div {...stylex.props(styles.root)} data-testid="sheet-editor">
-      <HStack gap={2} vAlign="center" xstyle={styles.bar}>
-        {!ready && loadError === null && parsed.ok && <Spinner size="sm" />}
-        <Text type="supporting" color={status === 'failed' ? 'primary' : 'secondary'} maxLines={1} xstyle={styles.status} data-testid="sheet-status">
-          {editable ? STATUS_WORDS[status] : ''}
-        </Text>
-      </HStack>
       {!parsed.ok && <Banner status="error" title={parsed.error} />}
       {loadError !== null && <Banner status="error" title={loadError} />}
       {status === 'failed' && failure !== null && <Banner status="error" title={failure} />}
