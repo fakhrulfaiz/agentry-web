@@ -15,6 +15,7 @@ import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
 import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgent, OAIProject, SandboxEnvironment, SandboxProvider, SandboxTemplate } from '@/api/types'
 import { seedText } from '@/artifacts/seed'
+import { isCreateKind } from '@/artifacts/create'
 import { descriptionOf } from '@/agents/form'
 import { chooseEffort, chooseModel, type AppCommandHandlers } from '@/commands/app-commands'
 import { promptText } from '@/connectors/catalog'
@@ -30,6 +31,7 @@ import { SESSIONS_CHANGED } from '@/ui/shell/session-actions'
 import { TopBar } from '@/ui/shell/TopBar'
 import type { UserFile } from '@/chat/attachments'
 import { Message } from './Message'
+import { CreateForm } from './CreateForm'
 import { RecentFiles } from './RecentFiles'
 import { Thinking } from './Thinking'
 import { codingTools } from '@/coding/tools'
@@ -55,6 +57,9 @@ function NewChatInner() {
   // `?prompt=` (Connectors page Connect) prefills sanitized, length-limited text; the user still presses send.
   const prompt = params.get('prompt')
   const fresh = params.get('fresh')
+  // `?create=slides|website` (Artifacts tiles) shows the create form instead of the greeting and composer.
+  const createParam = params.get('create')
+  const [createKind, setCreateKind] = useState(() => (isCreateKind(createParam) ? createParam : null))
   // `?environment=` (an environment's "New chat here") preselects it in the environment menu.
   const [wantedEnvironment] = useState(() => params.get('environment'))
   // `?project=` (a Project's "New chat here") files the chat under the Project and inherits its defaults.
@@ -65,10 +70,10 @@ function NewChatInner() {
   useEffect(clearDraft, [])
   useEffect(() => {
     // Clean the URL so presets don't linger; the outer wrapper ignores this cleanup navigation.
-    if (seed !== null || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null) {
+    if (seed !== null || createParam !== null || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null) {
       router.replace('/', { scroll: false })
     }
-  }, [seed, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, router])
+  }, [seed, createParam, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, router])
   const commands = useSkillCommands()
   const [models, setModels] = useState<string[] | null>(null)
   const [model, setModel] = useState('')
@@ -208,6 +213,8 @@ function NewChatInner() {
       router.push(`/c/${encodeURIComponent(session.id)}`)
     } catch (error) {
       setPending(null)
+      // A failed create gives its message back in the composer.
+      setCreateKind(null)
       setRestore((r) => ({ text, n: (r?.n ?? 0) + 1 }))
       if (isSignedOut(error)) goToLogin()
       else setFailure({ message: error instanceof ApiError ? error.message : 'Could not start the chat.', unavailable: isUnavailable(error), limit: isUsageLimit(error), retry: () => setFailure(null) })
@@ -298,11 +305,19 @@ function NewChatInner() {
       ) : (
         <Center axis="both" padding={6} paddingBlockStart={10} minHeight="85%" data-testid="new-chat-start">
           <VStack gap={6} width="100%" maxWidth={760} hAlign="stretch">
-            <Center>
-              <Wordmark size="lg" />
-            </Center>
-            {composer}
-            <RecentFiles />
+            {createKind ? (
+              <Center>
+                <CreateForm kind={createKind} onCreate={(text) => void start(text).catch(() => undefined)} />
+              </Center>
+            ) : (
+              <>
+                <Center>
+                  <Wordmark size="lg" />
+                </Center>
+                {composer}
+                <RecentFiles />
+              </>
+            )}
           </VStack>
         </Center>
       )}
@@ -317,9 +332,10 @@ function actionKeyFrom(params: { get(name: string): string | null }): string | n
   const environment = params.get('environment')
   const project = params.get('project')
   const fresh = params.get('fresh')
+  const create = params.get('create')
   const agent = params.get('agent')
-  if (seed || schedule || prompt || environment || project || agent) {
-    return `preset:${seed ?? ''}|${schedule ?? ''}|${prompt ?? ''}|${environment ?? ''}|${project ?? ''}|${agent ?? ''}`
+  if (seed || create || schedule || prompt || environment || project || agent) {
+    return `preset:${seed ?? ''}|${create ?? ''}|${schedule ?? ''}|${prompt ?? ''}|${environment ?? ''}|${project ?? ''}|${agent ?? ''}`
   }
   if (fresh) return `fresh:${fresh}`
   return null

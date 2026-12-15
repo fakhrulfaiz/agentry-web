@@ -54,6 +54,23 @@ describe('New chat prefill from the URL', () => {
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
   })
 
+  it('?create=slides shows the form; Create sends the topic, count and style as the first message', async () => {
+    nav.query = 'create=slides'
+    apiMock.createSession.mockResolvedValue({ id: 's1' })
+    render(<NewChat />)
+    const user = userEvent.setup()
+    const create = await screen.findByRole('button', { name: 'Create' })
+    expect(create).toHaveAttribute('aria-disabled', 'true')
+    await user.type(screen.getByRole('textbox', { name: /Topic/ }), 'Cats')
+    await user.click(screen.getByRole('button', { name: '8' }))
+    await user.click(screen.getByRole('button', { name: 'Dark' }))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalled())
+    const text = apiMock.createSession.mock.calls[0][0].text as string
+    expect(text).toMatch(/^Make 8 slides about Cats\.\nStyle: Dark\. /)
+  })
+
   it('?schedule=1 starts the composer with the schedule request and the browser time zone, then clears the query', async () => {
     nav.query = 'schedule=1'
     render(<NewChat />)

@@ -54,6 +54,7 @@ import {
   type ArtifactKind,
 } from "@/artifacts/kind";
 import { seedHref, type ArtifactSeedId } from "@/artifacts/seed";
+import { createHref, isCreateKind } from "@/artifacts/create";
 import { goToLogin } from "@/chat/use-conversation";
 import { useCachedState } from "@/ui/page-cache";
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
@@ -445,7 +446,7 @@ export function ArtifactsPage() {
               <Tile
                 key={tile.id}
                 tile={tile}
-                onPick={() => router.push(seedHref(tile.id))}
+                onPick={() => router.push(isCreateKind(tile.id) ? createHref(tile.id) : seedHref(tile.id))}
               />
             ))}
           </div>

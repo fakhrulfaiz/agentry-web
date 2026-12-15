@@ -83,12 +83,12 @@ describe('ArtifactsPage', () => {
     expect(await screen.findByText('No artifacts yet.')).toBeInTheDocument()
   })
 
-  it('opens a seeded new chat from each tile', async () => {
+  it('opens the create form or a seeded new chat from each tile', async () => {
     render(<ArtifactsPage />)
     const user = userEvent.setup()
-    for (const [label, seed] of [['Docs', 'docs'], ['Slides', 'slides'], ['Website', 'website'], ['Data', 'data']]) {
+    for (const [label, href] of [['Docs', '/?seed=docs'], ['Slides', '/?create=slides'], ['Website', '/?create=website'], ['Data', '/?seed=data']]) {
       await user.click(within(screen.getByRole('group', { name: 'Make something new' })).getByRole('button', { name: label }))
-      expect(nav.push).toHaveBeenLastCalledWith(`/?seed=${seed}`)
+      expect(nav.push).toHaveBeenLastCalledWith(href)
     }
     expect([seedText('docs'), seedText('slides'), seedText('website'), seedText('data'), seedText('x')]).toEqual([
       '/office-docx ',
