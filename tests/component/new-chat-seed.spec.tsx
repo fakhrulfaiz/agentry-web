@@ -68,7 +68,7 @@ describe('New chat prefill from the URL', () => {
     await user.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(apiMock.createSession).toHaveBeenCalled())
     const text = apiMock.createSession.mock.calls[0][0].text as string
-    expect(text).toMatch(/^Make 8 slides about Cats\.\nStyle: Dark\. /)
+    expect(text).toMatch(/^Make 8 slides about Cats\. Show them in the canvas\.\nStyle: Dark\. /)
     expect(apiMock.createSession.mock.calls[0][0].effort).toBe('low')
   })
 

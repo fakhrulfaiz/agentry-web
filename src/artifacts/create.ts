@@ -11,6 +11,6 @@ export const createHref = (kind: CreateKind): string => `/?create=${kind}`
 /** The first message of a create form: what to make, then the chosen style as a visible line. */
 export function createMessage(kind: CreateKind, topic: string, styleId: string, count?: number): string {
   const style = styleById(styleId)
-  const what = kind === 'slides' ? `Make ${count ?? 5} slides about ${topic.trim()}.` : `Build a one-page website for ${topic.trim()}. Show it in the canvas.`
+  const what = kind === 'slides' ? `Make ${count ?? 5} slides about ${topic.trim()}. Show them in the canvas.` : `Build a one-page website for ${topic.trim()}. Show it in the canvas.`
   return `${what}\nStyle: ${style.name}. ${style.brief}`
 }
