@@ -4,7 +4,7 @@ export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 /** Names under `/agents/` that are routes, never an agent id. */
 const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers'])
 
-type Segment = string | { id: 'agent' | 'session' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'workflow' | 'workflow_part' }
+type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'workflow' | 'workflow_part' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -13,6 +13,7 @@ interface Rule {
 const AGENT = { id: 'agent' } as const
 const SESSION = { id: 'session' } as const
 const SUBAGENT = { id: 'subagent' } as const
+const APP = { id: 'app' } as const
 const SCHEDULE = { id: 'schedule' } as const
 const FILE = { id: 'file' } as const
 const TEMPLATE = { id: 'template' } as const
@@ -84,6 +85,8 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'deliverables'] },
   // The latest version of each `show_app` app in a chat.
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'apps'] },
+  // A person's text edit of one app (a new version, saved with the `updated_at` they saw).
+  { methods: ['PUT'], segments: ['agents', 'sessions', SESSION, 'apps', APP] },
   // Files each turn changed, and one file's diff.
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'changes'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'turns', TURN, 'changes'] },

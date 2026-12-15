@@ -397,7 +397,8 @@ export function Conversation({ sessionId }: { sessionId: string }) {
 
   const running =
     state.status === 'in_progress' || (state.status === 'requires_action' && !waitingOnSubagentsOnly(state))
-  const panel = useMemo(() => (running ? panelData : { ...panelData, send: (text: string) => void onSend(text).catch(() => {}) }), [running, panelData, onSend])
+  const openId = session?.id
+  const panel = useMemo(() => ({ ...panelData, ...(openId === undefined ? {} : { sessionId: openId }), ...(running ? {} : { send: (text: string) => void onSend(text).catch(() => {}) }) }), [running, panelData, onSend, openId])
   // Every hook runs before the early return below (a hook after it crashed the page when a chat was not found).
   // Delivered files sit after the turn whose `present` call delivered them; any whose turn is not shown go last.
   const deliverables = useSessionDeliverables(sessionId ?? null, ready, !running)

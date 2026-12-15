@@ -1228,6 +1228,8 @@ export interface SessionApp {
   updated_at: number
   versions: number
   html: string
+  /** The current version is a person's edit, not the agent's last `show_app` call. */
+  edited?: boolean
 }
 
 export interface SessionAppList {

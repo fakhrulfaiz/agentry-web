@@ -57,7 +57,7 @@ import type {
   AgentSkillList,
   CommandRunResponse,
   SessionArtifactList,
-  SessionAppList, SessionDeliverableList,
+  SessionApp, SessionAppList, SessionDeliverableList,
   TurnChangeDiff,
   TurnChanges,
   TurnChangesListEntry,
@@ -570,6 +570,11 @@ export const api = {
   /** The mini apps, slides and web pages made in one chat (`GET /v1/agents/sessions/{id}/apps`). */
   listSessionApps(id: string, signal?: AbortSignal): Promise<SessionAppList> {
     return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/apps`, undefined, signal)
+  },
+
+  /** Saves a person's edit of an app as its newest version; 409 `app_changed` when `baseUpdatedAt` is no longer current. */
+  saveSessionApp(id: string, appId: string, html: string, baseUpdatedAt: number): Promise<SessionApp> {
+    return request('PUT', `${AGENTRY}/agents/sessions/${seg(id)}/apps/${seg(appId)}`, { html, base_updated_at: baseUpdatedAt })
   },
 
   /** Turns of a chat that changed files, newest first. */

@@ -8,10 +8,13 @@
  * re-sends the colours when the theme changes, and listens only to messages that come from its own iframe.
  *
  * With `live` the HTML is still being written: one frame stays, and only the new tail of `html` is sent. `kind`
- * `slides` adds the slide runtime (`deckPrefix`) and gives the frame a 16:9 box.
+ * With `edit` the text is editable in place (`html` should have no scripts, see `editableSource`); raising `collect`
+ * asks the frame for what changed, which comes back through `onChanges` (`null` when the text no longer lines up).
+ * `kind` `slides` adds the slide runtime (`deckPrefix`) and gives the frame a 16:9 box.
  */
 import * as stylex from '@stylexjs/stylex'
-import { deckPrefix } from '@/chat/deck'
+import { deckPrefix, EDIT_STYLE } from '@/chat/deck'
+import type { TextEdit } from '@/chat/app-edit'
 import type { AppKind } from '@/chat/mini-app'
 import { isDarkNow } from './use-is-dark'
 import { colorVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex'
@@ -55,9 +58,12 @@ function readTheme(probe: HTMLElement): ThemeMessage {
   }
 }
 
+const isTextEdit = (v: unknown): v is TextEdit =>
+  v !== null && typeof v === 'object' && Number.isInteger((v as TextEdit).index) && (v as TextEdit).index >= 0 && typeof (v as TextEdit).text === 'string'
+
 /** A new version of an app is a new frame (a fresh page that says ready), so its state starts over. */
 export function AppFrame(props: AppFrameProps) {
-  return <AppFrameInner key={props.live ? 'live' : `${props.kind ?? 'app'}:${props.html}`} {...props} />
+  return <AppFrameInner key={props.live ? 'live' : `${props.edit ? 'edit:' : ''}${props.kind ?? 'app'}:${props.html}`} {...props} />
 }
 
 interface AppFrameProps {
@@ -69,9 +75,14 @@ interface AppFrameProps {
   /** Fill the parent's height (full screen) instead of sizing to the app. */
   fill?: boolean
   onHeight?: (height: number) => void
+  /** Edit the text in place. */
+  edit?: boolean
+  /** Raise to ask an editing frame for its changes. */
+  collect?: number
+  onChanges?: (changes: TextEdit[] | null) => void
 }
 
-function AppFrameInner({ title, html, kind = 'app', live = false, fill = false, onHeight }: AppFrameProps) {
+function AppFrameInner({ title, html, kind = 'app', live = false, fill = false, onHeight, edit = false, collect = 0, onChanges }: AppFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null)
   const probe = useRef<HTMLSpanElement>(null)
   const ready = useRef(false)
@@ -87,14 +98,14 @@ function AppFrameInner({ title, html, kind = 'app', live = false, fill = false, 
     if (!sent.current) {
       sent.current = true
       const theme = readTheme(probe.current)
-      const prefix = kind === 'slides' ? deckPrefix(live) : ''
-      target.postMessage(live ? { type: 'open', theme, prefix } : { type: 'render', html, theme, prefix }, '*')
+      const prefix = (edit ? EDIT_STYLE : '') + (kind === 'slides' ? deckPrefix(live) : '')
+      target.postMessage(live ? { type: 'open', theme, prefix } : { type: 'render', html, theme, prefix, ...(edit ? { edit: true } : {}) }, '*')
     } else if (retheme) target.postMessage({ type: 'theme', theme: readTheme(probe.current) }, '*')
     if (live && html.length > written.current) {
       target.postMessage({ type: 'chunk', text: html.slice(written.current) }, '*')
       written.current = html.length
     }
-  }, [html, kind, live])
+  }, [html, kind, live, edit])
 
   // New text of a live app.
   useEffect(() => send(), [send])
@@ -105,8 +116,9 @@ function AppFrameInner({ title, html, kind = 'app', live = false, fill = false, 
       if (event.source === null || event.source !== frame.current?.contentWindow) return
       const data: unknown = event.data
       if (data === null || typeof data !== 'object') return
-      const { type, height: h } = data as { type?: unknown; height?: unknown }
+      const { type, height: h, ok, changes } = data as { type?: unknown; height?: unknown; ok?: unknown; changes?: unknown }
       if (type === 'ready') { ready.current = true; send() }
+      else if (type === 'changes') onChanges?.(ok === true && Array.isArray(changes) ? changes.filter(isTextEdit) : null)
       else if (type === 'height' && typeof h === 'number' && Number.isFinite(h) && h >= 0) {
         const next = Math.round(h)
         setHeight(next)
@@ -115,7 +127,14 @@ function AppFrameInner({ title, html, kind = 'app', live = false, fill = false, 
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [send, onHeight])
+  }, [send, onHeight, onChanges])
+
+  const asked = useRef(collect)
+  useEffect(() => {
+    if (collect === asked.current) return
+    asked.current = collect
+    frame.current?.contentWindow?.postMessage({ type: 'collect' }, '*')
+  }, [collect])
 
   // Re-send the colours when the theme flips (class/attribute on <html> or the system setting).
   useEffect(() => {

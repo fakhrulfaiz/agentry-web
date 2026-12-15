@@ -64,6 +64,45 @@
     reportHeight()
   }
 
+  // Edit mode. The text nodes are numbered exactly as `src/chat/app-edit.ts` numbers them (document order, body only,
+  // whitespace-only skipped, nothing inside script, style, noscript, textarea or title): keep the two in step.
+  var SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEXTAREA: 1, TITLE: 1 }
+  var editNodes = null
+  var editOriginal = null
+
+  function textNodes() {
+    var out = []
+    if (!document.body) return out
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!/\S/.test(node.nodeValue || '')) continue
+      var skipped = false
+      for (var p = node.parentNode; p && p !== document.body; p = p.parentNode) {
+        if (SKIP[p.nodeName]) { skipped = true; break }
+      }
+      if (!skipped) out.push(node)
+    }
+    return out
+  }
+
+  function startEditing() {
+    editNodes = textNodes()
+    editOriginal = editNodes.map(function (n) { return n.nodeValue })
+    editNodes.forEach(function (n) {
+      var parent = n.parentNode
+      if (parent && parent !== document.body && parent !== document.documentElement) parent.setAttribute('contenteditable', 'plaintext-only')
+    })
+  }
+
+  // The text that changed, or `ok: false` when text nodes were removed, split or added (the numbering no longer holds).
+  function collect() {
+    var now = textNodes()
+    var ok = editNodes !== null && now.length === editNodes.length && now.every(function (n, i) { return n === editNodes[i] })
+    var changes = []
+    if (ok) editNodes.forEach(function (n, i) { if (n.nodeValue !== editOriginal[i]) changes.push({ index: i, text: n.nodeValue }) })
+    window.parent.postMessage({ type: 'changes', ok: ok, changes: ok ? changes : [] }, '*')
+  }
+
   function onMessage(event) {
     var data = event.data
     if (!fromParent(event) || !data || typeof data !== 'object') return
@@ -76,6 +115,9 @@
       document.close()
       listen()
       watchSize()
+      if (data.edit === true) startEditing()
+    } else if (data.type === 'collect' && editNodes !== null) {
+      collect()
     } else if (data.type === 'open' && !started) {
       started = true
       writing = true

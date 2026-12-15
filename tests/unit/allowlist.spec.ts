@@ -80,6 +80,7 @@ describe('isAllowed', () => {
     ['GET', `/agents/sessions/${ID}/artifacts`],
     ['GET', `/agents/sessions/${ID}/deliverables`],
     ['GET', `/agents/sessions/${ID}/apps`],
+    ['PUT', `/agents/sessions/${ID}/apps/app_01HZX-abc`],
     ['GET', '/agents/schedules'],
     ['POST', '/agents/schedules'],
     ['GET', `/agents/schedules/${SCHEDULE}`],

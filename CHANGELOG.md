@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-15: **Edit text in the canvas**: **Edit** on a slide or page makes its text editable in place; **Save** keeps it as a new version (shown at once, kept after a reload) and **Cancel** drops it. Only text can change, and text built by the app's own scripts is not editable. If the page changed meanwhile you see an error and keep your text. Disabled while a reply is being written. Needs the API with `PUT /sessions/{id}/apps/{app_id}`.
 - 2026-12-15: **Artifacts** lists the slides, websites and mini apps made in your chats beside the delivered files, newest first, with a live thumbnail; filter by kind, and click one to open it beside its chat. In Chat mode **Artifacts** is now a sidebar row and **Kanban** moved to the icon row. Needs the API with `/sessions/{id}/apps`.
 - 2026-12-15: Chat and Trajectory are small chips over the top of the conversation instead of a second header row, and the side panel now reaches the top of the window.
 - 2026-12-15: **Live canvas**: ask for slides or a website and a panel opens beside the chat where the page appears while it is written. It has a version picker, **Present** (full screen; arrows, Space or a click move between slides), **Download** and **Publish**. The chat keeps a small card with **Open**. The Artifacts page has a new **Website** tile, and **Slides** now makes slides in the canvas (ask for a `.pptx` for PowerPoint). Mini apps stay in the chat. Needs the API that sends `tool_call.delta`.

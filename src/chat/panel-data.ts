@@ -11,6 +11,8 @@ import type { Todo } from './todos'
 import type { ActionAnswer } from './use-conversation'
 
 export interface PanelConversation {
+  /** The open chat's id (the canvas saves edits against it). */
+  sessionId?: string
   /** This chat's agent name, for the Flow view's root card. */
   agentName?: string
   tasks: TaskRow[]

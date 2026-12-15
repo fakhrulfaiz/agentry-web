@@ -60,3 +60,6 @@ export function standaloneHtml(app: { html: string; kind: string }): string {
   if (app.kind !== 'slides') return app.html
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>:root{--app-bg:#fff;--app-fg:#111;--app-muted:#666;--app-border:#ddd;--app-accent:#333}body{background:var(--app-bg);color:var(--app-fg);font-family:system-ui,sans-serif}</style>${deckPrefix(false)}</head><body>${app.html}</body></html>`
 }
+
+/** Ahead of an app in edit mode: its animations and transitions sit at their end (so the text is where it will be) and the editable text shows it. */
+export const EDIT_STYLE = `<style>*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;animation-fill-mode:forwards!important;transition:none!important}[contenteditable]{cursor:text;outline-offset:2px}[contenteditable]:hover{outline:1px dashed var(--app-accent,currentColor)}[contenteditable]:focus{outline:2px solid var(--app-accent,currentColor)}</style>`
