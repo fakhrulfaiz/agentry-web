@@ -4,6 +4,7 @@
  * The empty state at `/`: a large composer with the model picker. The first
  * send creates the session (its title comes from the message) and opens it.
  */
+import { Banner } from '@astryxdesign/core/Banner'
 import { Center } from '@astryxdesign/core/Center'
 import { VStack } from '@astryxdesign/core/VStack'
 import { Text } from '@astryxdesign/core/Text'
@@ -15,7 +16,8 @@ import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
 import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgent, OAIProject, SandboxEnvironment, SandboxProvider, SandboxTemplate } from '@/api/types'
 import { seedText } from '@/artifacts/seed'
-import { isCreateKind } from '@/artifacts/create'
+import { isCreateKind, isDraftKind } from '@/artifacts/create'
+import { createDraftPromoter } from '@/artifacts/draft'
 import { descriptionOf } from '@/agents/form'
 import { chooseEffort, chooseModel, type AppCommandHandlers } from '@/commands/app-commands'
 import { promptText } from '@/connectors/catalog'
@@ -31,6 +33,7 @@ import { SESSIONS_CHANGED } from '@/ui/shell/session-actions'
 import { TopBar } from '@/ui/shell/TopBar'
 import type { UserFile } from '@/chat/attachments'
 import { Message } from './Message'
+import { DraftCanvas } from './DraftCanvas'
 import { CreateForm, CREATE_EFFORT } from './CreateForm'
 import { RecentFiles } from './RecentFiles'
 import { Thinking } from './Thinking'
@@ -60,6 +63,8 @@ function NewChatInner() {
   // `?create=slides|website` (Artifacts tiles) shows the create form instead of the greeting and composer.
   const createParam = params.get('create')
   const [createKind, setCreateKind] = useState(() => (isCreateKind(createParam) ? createParam : null))
+  // `?create=doc|sheet` (the Docs and Sheets tiles) opens a draft: the editor on blank content, nothing stored until the first real edit or message.
+  const draftKind = isDraftKind(createParam) ? createParam : null
   // `?environment=` (an environment's "New chat here") preselects it in the environment menu.
   const [wantedEnvironment] = useState(() => params.get('environment'))
   // `?project=` (a Project's "New chat here") files the chat under the Project and inherits its defaults.
@@ -70,10 +75,10 @@ function NewChatInner() {
   useEffect(clearDraft, [])
   useEffect(() => {
     // Clean the URL so presets don't linger; the outer wrapper ignores this cleanup navigation.
-    if (seed !== null || createParam !== null || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null) {
+    if (seed !== null || (createParam !== null && draftKind === null) || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null) {
       router.replace('/', { scroll: false })
     }
-  }, [seed, createParam, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, router])
+  }, [seed, createParam, draftKind, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, router])
   const commands = useSkillCommands()
   const [models, setModels] = useState<string[] | null>(null)
   const [model, setModel] = useState('')
@@ -224,6 +229,39 @@ function NewChatInner() {
     }
   }
 
+  // A draft becomes a chat on its first real action; the promoter makes sure that happens once.
+  const promoter = useRef(createDraftPromoter({
+    createSession: (input) => api.createSession(input as Parameters<typeof api.createSession>[0]),
+    createSessionApp: (id, body) => api.createSessionApp(id, body),
+    deleteSession: (id) => api.deleteSession(id),
+  }))
+  const readDraft = useRef<(() => string) | null>(null)
+  const draftOpened = useRef(false)
+  const [draftError, setDraftError] = useState<string | null>(null)
+  /** Stores the draft (and sends `message` as the first turn), then opens the chat with the document beside it. Resolves false while there is nothing to name the chat after. */
+  async function promoteDraft(message?: string, files?: UserFile[], current?: string): Promise<boolean> {
+    if (draftKind === null) return false
+    setDraftError(null)
+    try {
+      const content = current ?? readDraft.current?.() ?? ''
+      const sessionOptions = { model, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }
+      const result = await promoter.current.promote({ kind: draftKind, content, ...(message === undefined ? {} : { message }), sessionOptions })
+      if (result === null) return false
+      if (draftOpened.current) return true
+      draftOpened.current = true
+      if (message !== undefined) setPendingFirst(result.sessionId, { text: message, ...(files?.length ? { files } : {}), startLabel: 'Starting the chat…' })
+      window.dispatchEvent(new Event(SESSIONS_CHANGED))
+      router.replace(`/c/${encodeURIComponent(result.sessionId)}?app=${encodeURIComponent(result.appId)}`)
+      return true
+    } catch (error) {
+      if (isSignedOut(error)) goToLogin()
+      else setDraftError(error instanceof ApiError ? error.message : 'Could not start the chat.')
+      // A failed send gives its message back in the composer; the draft stays as it was.
+      if (message !== undefined) setRestore((r) => ({ text: message, n: (r?.n ?? 0) + 1 }))
+      throw error
+    }
+  }
+
   // Coding tools need a sandbox: the chat is made first, empty (no model turn), then the run starts in it.
   const codingMentions = useCodingMentions({ sandbox: environmentId !== '', runs: [] })
   async function startCoding(toolId: string, task: string, newSession: boolean) {
@@ -264,16 +302,16 @@ function NewChatInner() {
   const composer = (
     <VStack gap={2}>
       <Composer
-      onSend={start}
+      onSend={draftKind === null ? start : async (text, files) => { await promoteDraft(text, files) }}
       coding={{ tools: codingMentions, run: startCoding }}
-      autoFocus
+      autoFocus={draftKind === null}
       isDisabled={!model}
       commands={commands}
       appHandlers={appHandlers}
       density={pending ? 'balanced' : 'spacious'}
       key={restore?.n ?? 0}
       initialValue={restore?.text ?? initialValue}
-      placeholder="How can Agentry help today?"
+      placeholder={draftKind === null ? 'How can Agentry help today?' : draftKind === 'doc' ? 'Ask Agentry to write it' : 'Ask Agentry to fill it in'}
       status={
         failure && !failure.unavailable && !failure.limit
           ? { type: 'error', message: failure.message }
@@ -293,7 +331,17 @@ function NewChatInner() {
       <TopBar />
       {failure?.limit && <UsageLimitBanner message={failure.message} />}
       {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={failure.retry} />}
-      {pending ? (
+      {draftKind !== null ? (
+        <VStack xstyle={styles.chat} gap={3} data-testid="new-chat-draft">
+          {draftError !== null && <Banner status="error" title={draftError} />}
+          <VStack xstyle={styles.chat}>
+            <DraftCanvas kind={draftKind} readRef={readDraft} onEdit={async (content) => {
+              try { await promoteDraft(undefined, undefined, content); return { ok: true } } catch { return { ok: false, message: 'Could not start the chat.' } }
+            }} />
+          </VStack>
+          <Center paddingBlockEnd={4} paddingInline={4}><VStack width="100%" maxWidth={760}>{composer}</VStack></Center>
+        </VStack>
+      ) : pending ? (
         // Like an open chat from the first send: the message on top, the composer docked at the bottom.
         <VStack xstyle={styles.chat} data-testid="new-chat-pending">
           <ChatLayout xstyle={styles.chat} density="spacious" composer={composer}>
@@ -348,14 +396,14 @@ export function NewChat() {
   const params = useSearchParams()
   const actionKey = actionKeyFrom(params)
   const lastAction = useRef<string | null>(actionKey)
-  const cleaning = useRef(actionKey !== null)
+  const cleaning = useRef(actionKey !== null && !isDraftKind(params.get('create')))
   const [innerKey, setInnerKey] = useState(0)
 
   useEffect(() => {
     if (actionKey) {
       if (actionKey === lastAction.current) return
       lastAction.current = actionKey
-      cleaning.current = true
+      cleaning.current = !isDraftKind(params.get('create'))
       setInnerKey((k) => k + 1)
       return
     }

@@ -29,7 +29,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { EditorContent, useEditor } from '@tiptap/react'
 import * as stylex from '@stylexjs/stylex'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { docExtensions, normalizeDoc } from './doc-schema'
 import './doc-editor.css'
@@ -59,7 +59,7 @@ const BLOCKS = [
 type Status = 'saved' | 'saving' | 'unsaved' | 'failed'
 const STATUS_WORDS: Record<Status, string> = { saved: 'Saved', saving: 'Saving…', unsaved: 'Unsaved', failed: 'Not saved' }
 
-export function DocEditor({ html, live, editable, onSave, onStatus }: {
+export function DocEditor({ html, live, editable, onSave, onStatus, readRef }: {
   /** The text to show: the newest version (while `live`, what has arrived so far). */
   html: string
   /** The agent is writing it: read-only. */
@@ -69,6 +69,8 @@ export function DocEditor({ html, live, editable, onSave, onStatus }: {
   onSave: (html: string) => Promise<DocSaveResult>
   /** Where the save mark goes when the page shows it elsewhere (the canvas header); without it the mark sits in the toolbar. */
   onStatus?: (mark: string) => void
+  /** Filled with a reader of the text as it is now, saved or not (a draft that turns into a chat reads it). */
+  readRef?: MutableRefObject<(() => string) | null>
 }) {
   const canEdit = editable && !live
   const canEditRef = useRef(canEdit)
@@ -110,6 +112,12 @@ export function DocEditor({ html, live, editable, onSave, onStatus }: {
       schedule()
     },
   })
+
+  useEffect(() => {
+    if (!readRef || !editor) return
+    readRef.current = () => editor.getHTML()
+    return () => { readRef.current = null }
+  }, [editor, readRef])
 
   flushRef.current = async () => {
     if (saving.current || !dirty.current) return

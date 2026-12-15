@@ -55,12 +55,8 @@ import {
   type ArtifactKind,
 } from "@/artifacts/kind";
 import { seedHref, type ArtifactSeedId } from "@/artifacts/seed";
-import { createHref, isCreateKind } from "@/artifacts/create";
+import { createHref, draftHref, isCreateKind } from "@/artifacts/create";
 import { goToLogin } from "@/chat/use-conversation";
-import { blankDoc } from "@/chat/doc";
-import { blankSheetJson } from "@/chat/sheet";
-import { pickModel, readModelCookie } from "@/ui/chat/model-cookie";
-import { SESSIONS_CHANGED } from "@/ui/shell/session-actions";
 import { useCachedState } from "@/ui/page-cache";
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
@@ -197,25 +193,23 @@ function Tile({
   tile,
   onPick,
   isSoon = false,
-  isBusy = false,
 }: {
   tile: (typeof TILES)[number];
   onPick: () => void;
   isSoon?: boolean;
   /** Making it: the tile waits. */
-  isBusy?: boolean;
 }) {
   const hue = tile.hue ?? KIND_STYLE[tile.kind].hue;
   return (
     <button
       type="button"
       aria-label={tile.label}
-      disabled={isSoon || isBusy}
+      disabled={isSoon}
       onClick={onPick}
       style={{
         all: "unset",
         cursor: isSoon ? "default" : "pointer",
-        opacity: isSoon || isBusy ? 0.5 : 1,
+        opacity: isSoon ? 0.5 : 1,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -350,8 +344,6 @@ export function ArtifactsPage() {
   const [cursor, setCursor] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [making, setMaking] = useState(false);
-  const [makeError, setMakeError] = useState<string | null>(null);
   const abortRef = useRef(new AbortController());
 
   const load = useCallback(async (after?: string) => {
@@ -397,27 +389,6 @@ export function ArtifactsPage() {
   const retry = () => {
     setItems(null);
     void load();
-  };
-
-  // A blank document: a chat with no model turn, then the document in it, then the chat with the document open.
-  const makeBlank = async (kind: "doc" | "sheet") => {
-    setMaking(true);
-    setMakeError(null);
-    try {
-      const model = pickModel(await api.models(), readModelCookie());
-      const title = kind === "doc" ? "Untitled document" : "Untitled spreadsheet";
-      const session = await api.createSession({ text: "", title, model });
-      const app = await api.createSessionApp(session.id, { title, kind, html: kind === "doc" ? blankDoc() : blankSheetJson() });
-      window.dispatchEvent(new Event(SESSIONS_CHANGED));
-      router.push(`/c/${encodeURIComponent(session.id)}?app=${encodeURIComponent(app.app_id)}`);
-    } catch (err) {
-      if (err instanceof ApiError && isSignedOut(err)) {
-        goToLogin();
-        return;
-      }
-      setMakeError(err instanceof ApiError ? err.message : kind === "doc" ? "Could not make the document." : "Could not make the spreadsheet.");
-      setMaking(false);
-    }
   };
 
   const open = (item: Item) => {
@@ -488,16 +459,14 @@ export function ArtifactsPage() {
                 key={tile.id}
                 tile={tile}
                 isSoon={tile.id === "data"}
-                isBusy={(tile.id === "docs" || tile.id === "sheets") && making}
                 onPick={() =>
                   tile.id === "docs" || tile.id === "sheets"
-                    ? void makeBlank(tile.id === "docs" ? "doc" : "sheet")
+                    ? router.push(draftHref(tile.id === "docs" ? "doc" : "sheet"))
                     : router.push(isCreateKind(tile.id) ? createHref(tile.id) : seedHref(tile.id))
                 }
               />
             ))}
           </div>
-          {makeError !== null && <Banner status="error" title={makeError} />}
         </VStack>}
         {error !== null && (
           <Banner

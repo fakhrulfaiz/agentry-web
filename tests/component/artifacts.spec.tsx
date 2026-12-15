@@ -109,38 +109,15 @@ describe('ArtifactsPage', () => {
     ])
   })
 
-  it('makes the chat, then a blank document in it, then opens it', async () => {
-    apiMock.models.mockResolvedValue(['m1', 'm2'])
-    apiMock.createSession.mockResolvedValue({ id: 'sesn_9' })
-    apiMock.createSessionApp.mockResolvedValue({ app_id: 'app_abc', title: 'Untitled document', kind: 'doc', updated_at: 1 })
+  it('opens a draft from the Docs and Sheets tiles without calling the API', async () => {
     render(<ArtifactsPage />)
-    await userEvent.click(within(screen.getByRole('group', { name: 'Make something new' })).getByRole('button', { name: 'Docs' }))
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/c/sesn_9?app=app_abc'))
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: '', title: 'Untitled document', model: 'm1' })
-    expect(apiMock.createSessionApp).toHaveBeenCalledWith('sesn_9', { title: 'Untitled document', kind: 'doc', html: '<p></p>' })
-  })
-
-  it('makes the chat, then a blank spreadsheet in it, then opens it', async () => {
-    apiMock.models.mockResolvedValue(['m1', 'm2'])
-    apiMock.createSession.mockResolvedValue({ id: 'sesn_9' })
-    apiMock.createSessionApp.mockResolvedValue({ app_id: 'app_abc', title: 'Untitled spreadsheet', kind: 'sheet', updated_at: 1 })
-    render(<ArtifactsPage />)
-    await userEvent.click(within(screen.getByRole('group', { name: 'Make something new' })).getByRole('button', { name: 'Sheets' }))
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/c/sesn_9?app=app_abc'))
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: '', title: 'Untitled spreadsheet', model: 'm1' })
-    expect(apiMock.createSessionApp).toHaveBeenCalledWith('sesn_9', { title: 'Untitled spreadsheet', kind: 'sheet', html: '{"sheets":[{"name":"Sheet1","cells":{}}]}' })
-  })
-
-  it('shows an error under the tiles when the document cannot be made', async () => {
-    apiMock.models.mockResolvedValue(['m1'])
-    apiMock.createSession.mockResolvedValue({ id: 'sesn_9' })
-    apiMock.createSessionApp.mockRejectedValue(new ApiError(500, 'boom', 'Could not reach the workspace'))
-    render(<ArtifactsPage />)
-    const docs = within(screen.getByRole('group', { name: 'Make something new' })).getByRole('button', { name: 'Docs' })
-    await userEvent.click(docs)
-    expect(await screen.findByText('Could not reach the workspace')).toBeInTheDocument()
-    expect(nav.push).not.toHaveBeenCalled()
-    expect(docs).toBeEnabled()
+    const tiles = within(screen.getByRole('group', { name: 'Make something new' }))
+    await userEvent.click(tiles.getByRole('button', { name: 'Docs' }))
+    expect(nav.push).toHaveBeenLastCalledWith('/?create=doc')
+    await userEvent.click(tiles.getByRole('button', { name: 'Sheets' }))
+    expect(nav.push).toHaveBeenLastCalledWith('/?create=sheet')
+    expect(apiMock.createSession).not.toHaveBeenCalled()
+    expect(apiMock.createSessionApp).not.toHaveBeenCalled()
   })
 
   it('shows an error banner that retries, and appends the next sessions page', async () => {
