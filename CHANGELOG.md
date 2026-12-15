@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-15: **Live canvas**: ask for slides or a website and a panel opens beside the chat where the page appears while it is written. It has a version picker, **Present** (full screen; arrows, Space or a click move between slides), **Download** and **Publish**. The chat keeps a small card with **Open**. The Artifacts page has a new **Website** tile, and **Slides** now makes slides in the canvas (ask for a `.pptx` for PowerPoint). Mini apps stay in the chat. Needs the API that sends `tool_call.delta`.
 - 2026-12-15: A workflow step opens even when the mouse moves a little during the click.
 - 2026-12-15: Workflow steps: one click opens the step, with its input, settings and output side by side (the side panel now holds only Runs). Picked data shows as removable chips instead of `{{…}}` text; input fields show their type and an example, can be searched and open level by level; headers, set fields and app arguments are rows instead of hand-written lines. Run step first runs the earlier steps that have no data. Step cards have Duplicate and Delete.
 - 2026-12-15: A workflow opens with all its steps in view.

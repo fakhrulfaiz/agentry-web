@@ -53,6 +53,7 @@ import { PanelConversationContext } from '@/chat/panel-data'
 import { usePanelData } from '@/chat/use-panel-data'
 import { BrowserAutoOpen } from '@/ui/preview/BrowserView'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
+import { CanvasAutoOpen } from '@/ui/preview/CanvasView'
 import { useSessionView, ViewTabs, type ViewOption } from '@/ui/shell/ViewTabs'
 import { buildTrajectory, type TrajectoryRecord } from '@/ui/trajectory/build-trajectory'
 import { TrajectoryView } from '@/ui/trajectory/TrajectoryView'
@@ -64,7 +65,7 @@ import { Composer } from './Composer'
 import { HelpersButton } from './HelpersButton'
 import { LearningNotices } from './LearningNotices'
 import { ConnectionPill } from './ConnectionPill'
-import { Message, renderRows } from './Message'
+import { liveAppRows, Message, renderRows } from './Message'
 import { ReplacedApps } from './AppCard'
 import { replacedApps } from '@/chat/mini-app'
 import { scrollToItem } from './reveal'
@@ -393,6 +394,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
 
   const running =
     state.status === 'in_progress' || (state.status === 'requires_action' && !waitingOnSubagentsOnly(state))
+  const panel = useMemo(() => (running ? panelData : { ...panelData, send: (text: string) => void onSend(text).catch(() => {}) }), [running, panelData, onSend])
   // Every hook runs before the early return below (a hook after it crashed the page when a chat was not found).
   // Delivered files sit after the turn whose `present` call delivered them; any whose turn is not shown go last.
   const deliverables = useSessionDeliverables(sessionId ?? null, ready, !running)
@@ -420,7 +422,8 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   const turnEnded = state.turns.some((t) => t.status === 'completed' || t.status === 'failed' || t.status === 'cancelled')
   // The history is still arriving, the message is being queued, or the model is thinking
   // before its first visible output. A closed stream or an unavailable server shows its own notice.
-  const waiting = shouldWaitForOutput({
+  const liveApps = liveAppRows(state.liveCalls)
+  const waiting = liveApps.length === 0 && shouldWaitForOutput({
     loading,
     ready,
     status: state.status,
@@ -445,8 +448,9 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   return (
     <SignInHandoffContext.Provider value={signInHandoff}>
     <PreviewPanelProvider sessionId={session?.id ?? null}>
-    <PanelConversationContext.Provider value={panelData}>
+    <PanelConversationContext.Provider value={panel}>
     <BrowserAutoOpen loaded={loaded && ready} />
+    {session && <CanvasAutoOpen key={session.id} />}
     <SessionFilesContext.Provider value={session?.id ?? null}>
     <VStack xstyle={styles.page}>
       <TopBar
@@ -539,6 +543,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
                   return card ? [group, ...card] : group
                 })}
                 <LearningNotices notices={state.learning} dismissed={dismissedLearning} onDismiss={(id) => setDismissedLearning((cur) => new Set(cur).add(id))} onReview={(agentId) => router.push(`/agents?agent=${encodeURIComponent(agentId)}#learning`)} />
+                {liveApps}
                 {waiting && <Thinking label={waitingLabel(loading, state.status, firstSend, ready, sent)} />}
                 {/* Delivered files whose turn is not in the list (an older backend without turn ids). */}
                 <DeliveredFiles files={unplacedFiles} />

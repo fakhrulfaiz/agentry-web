@@ -4,6 +4,7 @@
 import { createContext, useContext } from 'react'
 import type { OAIApprovalAction, OAIJob, StoredSessionItem } from '@/api/types'
 import { EMPTY_BROWSER, type BrowserState } from './browser-tools'
+import type { CanvasGroup } from './canvas'
 import type { TaskRow } from './tasks'
 import type { SubagentView } from './tasks'
 import type { Todo } from './todos'
@@ -22,6 +23,10 @@ export interface PanelConversation {
   items: ReadonlyMap<string, StoredSessionItem[]>
   actions: ReadonlyMap<string, OAIApprovalAction[]>
   answer(actionId: string, a: ActionAnswer): Promise<void>
+  /** Websites and slides for the canvas; absent where there is no canvas (bot rooms, Ask Agentry). */
+  canvas?: CanvasGroup[]
+  /** Sends a chat message; absent while a turn runs. */
+  send?(text: string): void
 }
 
 export const EMPTY_PANEL: PanelConversation = {

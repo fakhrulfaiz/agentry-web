@@ -23,6 +23,7 @@ import {
   GlobeAltIcon,
   ListBulletIcon,
   UserGroupIcon,
+  WindowIcon,
   PhotoIcon,
   PlusIcon,
   CommandLineIcon,
@@ -55,6 +56,7 @@ import { isLiveJob, parseJobViewKey } from '@/chat/jobs'
 import { ChangesTab, DiffView, officeKind } from './ChangesPanel'
 import { parseDiffKey } from '@/preview/diff'
 import { FileTree } from './FileTree'
+import { CanvasView, isCanvasViewKey } from './CanvasView'
 import { RendererBody } from './renderers'
 
 const SLIDE_MS = '220ms'
@@ -367,6 +369,7 @@ function viewIcon(key: string): IconType {
   if (parseJobViewKey(key) !== null) return CommandLineIcon
   if (key === 'plan') return ListBulletIcon
   if (key === 'changes') return PencilSquareIcon
+  if (isCanvasViewKey(key)) return WindowIcon
   if (key.startsWith('diff:')) return DocumentMagnifyingGlassIcon
   if (key === BROWSER_VIEW) return GlobeAltIcon
   if (key === PREVIEW_VIEW) return ComputerDesktopIcon
@@ -494,8 +497,8 @@ export function PreviewPanel({ sessionId, idle, environmentId }: { sessionId: st
         {state.active === 'start' ? (
           <StartPage canTerminal={environmentId !== undefined} fileCount={entries.length} />
         ) : activeView ? (
-          <div {...stylex.props(styles.filesPage, (activeView.key === BROWSER_VIEW || activeView.key === PREVIEW_VIEW) && styles.fillPage)}>
-            {activeView.key === 'changes' ? <ChangesTab sessionId={sessionId} /> : parseDiffKey(activeView.key) ? <DiffView sessionId={sessionId} {...parseDiffKey(activeView.key)!} /> : activeView.key === 'tasks' ? <TasksTab /> : activeView.key === 'plan' ? <PlanTab /> : activeView.key === BROWSER_VIEW ? <BrowserTab sessionId={sessionId} /> : activeView.key === PREVIEW_VIEW && environmentId !== undefined ? <PortPreview environmentId={environmentId} /> : parseJobViewKey(activeView.key) !== null ? <JobTab key={activeView.key} sessionId={sessionId} jobId={parseJobViewKey(activeView.key)!} /> : <SubagentTab subagentId={activeView.key.slice(4)} />}
+          <div {...stylex.props(styles.filesPage, (activeView.key === BROWSER_VIEW || activeView.key === PREVIEW_VIEW || isCanvasViewKey(activeView.key)) && styles.fillPage)}>
+            {isCanvasViewKey(activeView.key) ? <CanvasView key={activeView.key} viewKey={activeView.key} /> : activeView.key === 'changes' ? <ChangesTab sessionId={sessionId} /> : parseDiffKey(activeView.key) ? <DiffView sessionId={sessionId} {...parseDiffKey(activeView.key)!} /> : activeView.key === 'tasks' ? <TasksTab /> : activeView.key === 'plan' ? <PlanTab /> : activeView.key === BROWSER_VIEW ? <BrowserTab sessionId={sessionId} /> : activeView.key === PREVIEW_VIEW && environmentId !== undefined ? <PortPreview environmentId={environmentId} /> : parseJobViewKey(activeView.key) !== null ? <JobTab key={activeView.key} sessionId={sessionId} jobId={parseJobViewKey(activeView.key)!} /> : <SubagentTab subagentId={activeView.key.slice(4)} />}
           </div>
         ) : onTerminal ? null : showingFiles ? (
           <div {...stylex.props(styles.filesPage)}>

@@ -84,13 +84,14 @@ describe('ArtifactsPage', () => {
   it('opens a seeded new chat from each tile', async () => {
     render(<ArtifactsPage />)
     const user = userEvent.setup()
-    for (const [label, seed] of [['Docs', 'docs'], ['Slides', 'slides'], ['Data', 'data']]) {
+    for (const [label, seed] of [['Docs', 'docs'], ['Slides', 'slides'], ['Website', 'website'], ['Data', 'data']]) {
       await user.click(screen.getByRole('button', { name: label }))
       expect(nav.push).toHaveBeenLastCalledWith(`/?seed=${seed}`)
     }
-    expect([seedText('docs'), seedText('slides'), seedText('data'), seedText('x')]).toEqual([
+    expect([seedText('docs'), seedText('slides'), seedText('website'), seedText('data'), seedText('x')]).toEqual([
       '/office-docx ',
-      '/office-pptx ',
+      'Make slides about ',
+      'Build a website for ',
       '/office-xlsx ',
       null,
     ])

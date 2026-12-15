@@ -25,6 +25,7 @@ import {
   RectangleStackIcon,
   TableCellsIcon,
   FilmIcon,
+  GlobeAltIcon,
 } from "@heroicons/react/24/outline";
 import * as stylex from "@stylexjs/stylex";
 import { useRouter } from "next/navigation";
@@ -89,6 +90,7 @@ const TILES: {
     kind: "slides",
     icon: PresentationChartBarIcon,
   },
+  { id: "website", label: "Website", kind: "code", icon: GlobeAltIcon },
   { id: "data", label: "Data", kind: "sheet", icon: TableCellsIcon },
 ];
 

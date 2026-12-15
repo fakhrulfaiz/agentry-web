@@ -4,6 +4,7 @@
  * A mini app the agent showed (`show_app`): runs in a locked frame (`AppFrame`) right in the chat, with Full screen and
  * Download. While the call's arguments still stream it says "Building <title>…". A newer call with the same app id
  * collapses this card to one line (`ReplacedApps` lists the replaced views). Generic: agent chats and bot chats use it.
+ * In a chat with a canvas, slides and web pages are a small card that opens it (`ChatApp`).
  */
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -14,8 +15,11 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { createContext, useContext } from 'react'
+import { canvasGroupOf } from '@/chat/canvas'
 import { standaloneHtml } from '@/chat/deck'
 import { appFileName, type AppKind, type MiniApp } from '@/chat/mini-app'
+import { usePanelConversation } from '@/chat/panel-data'
+import { usePreviewPanel } from '@/preview/store'
 import { AppFrame } from '@/ui/shared/AppFrame'
 import { FullscreenFrame } from '@/ui/shared/FullscreenFrame'
 
@@ -35,6 +39,26 @@ export function downloadApp(app: Pick<MiniApp, 'title' | 'html' | 'kind'>) {
   link.download = appFileName(app.title)
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** A `show_app` call in an agent chat. */
+export function ChatApp({ viewId, callId, app }: { viewId: string; callId: string; app: MiniApp }) {
+  const { canvas } = usePanelConversation()
+  const { actions } = usePreviewPanel()
+  const replaced = useContext(ReplacedApps).has(viewId)
+  const group = app.kind === 'app' || replaced ? undefined : canvasGroupOf(canvas ?? [], callId)
+  if (group === undefined) return <AppCard viewId={viewId} app={app} />
+  return (
+    <Card padding={3} width="100%" data-testid="canvas-card">
+      <HStack gap={2} vAlign="center" hAlign="between">
+        <HStack gap={2} vAlign="center">
+          <Text type="label">{app.title}</Text>
+          <Text type="supporting" color="secondary">{KIND_LABEL[app.kind]}</Text>
+        </HStack>
+        <Button label="Open" size="sm" variant="secondary" onClick={() => actions.openView(`canvas:${group.key}`, group.title)} />
+      </HStack>
+    </Card>
+  )
 }
 
 export function AppCard({ viewId, app }: { viewId: string; app: MiniApp }) {

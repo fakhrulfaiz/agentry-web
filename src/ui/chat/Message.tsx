@@ -14,11 +14,11 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
-import type { MessageView } from '@/chat/reducer'
+import type { LiveCall, MessageView } from '@/chat/reducer'
 import type { ActionAnswer } from '@/chat/use-conversation'
-import { isMiniApp, buildingTitle, miniAppOf } from '@/chat/mini-app'
+import { isMiniApp, buildingTitle, miniAppOf, parsePartialApp, SHOW_APP } from '@/chat/mini-app'
 import { isPublishSite, publishResultOf } from '@/chat/publish-site'
-import { AppBuilding, AppCard } from './AppCard'
+import { AppBuilding, ChatApp } from './AppCard'
 import { PublishCard } from './PublishCard'
 import { ApprovalCard } from './ApprovalCard'
 import { CommandResult } from './CommandResult'
@@ -80,6 +80,15 @@ function AssistantRow({ anchor, highlighted, children }: { anchor?: string; high
       </ChatMessageBubble>
     </ChatMessage>
   )
+}
+
+/** The `show_app` calls still being written, for the end of the conversation. */
+export function liveAppRows(calls: readonly LiveCall[]): ReactNode[] {
+  return calls.filter((c) => c.name === SHOW_APP).map((c) => (
+    <AssistantRow key={`live-${c.callId}`}>
+      <AppBuilding title={parsePartialApp(c.args).title ?? 'your app'} />
+    </AssistantRow>
+  ))
 }
 
 function AssistantText({ text, streaming }: { text: string; streaming: boolean }) {
@@ -149,7 +158,7 @@ export function Message({
       if (isMiniApp(view)) {
         const app = miniAppOf(view)
         // Complete arguments: the app. Failed or unusable HTML falls through to the tool card.
-        if (app !== null) return <AssistantRow anchor={anchor} highlighted={highlighted}><AppCard viewId={view.id} app={app} /></AssistantRow>
+        if (app !== null) return <AssistantRow anchor={anchor} highlighted={highlighted}><ChatApp viewId={view.id} callId={view.callId} app={app} /></AssistantRow>
         // Arguments still streaming (cut-off JSON).
         if (view.status === 'running' && typeof view.args === 'string') {
           return <AssistantRow anchor={anchor} highlighted={highlighted}><AppBuilding title={buildingTitle(view)} /></AssistantRow>

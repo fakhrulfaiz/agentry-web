@@ -44,7 +44,8 @@ afterEach(() => cleanup())
 describe('New chat prefill from the URL', () => {
   it.each([
     ['docs', '/office-docx'],
-    ['slides', '/office-pptx'],
+    ['slides', 'Make slides about'],
+    ['website', 'Build a website for'],
     ['data', '/office-xlsx'],
   ])('?seed=%s starts the composer with %s and clears the query', async (seed, text) => {
     nav.query = `seed=${seed}`
