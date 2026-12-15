@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-15: the **Docs** and **Data** tiles on Artifacts read "Coming soon" and do nothing; they used to type a Word / Excel skill command into a new chat.
 - 2026-12-15: the create forms ask for the canvas in the first message (slides too) and tell the model to link fonts, not download or test them; a Bold deck now takes about 55 s instead of minutes.
 - 2026-12-15: **Canvas toolbar**: a row under the canvas header with **Preview | Code** (the version's source, read-only, wrapped), **Copy source**, **Refresh** (the frame reloads so animations replay), previous / next version arrows with "n of m", and for websites **Desktop / Tablet / Phone** widths (remembered in this browser). Hidden while editing; while a page is being written only the Preview | Code switch shows.
 - 2026-12-15: **Faster first result**: the Slides and Website create form sends its first message with low reasoning effort (every model offers it). Your composer's effort setting is not changed and normal messages use it as before.

@@ -86,10 +86,18 @@ describe('ArtifactsPage', () => {
   it('opens the create form or a seeded new chat from each tile', async () => {
     render(<ArtifactsPage />)
     const user = userEvent.setup()
-    for (const [label, href] of [['Docs', '/?seed=docs'], ['Slides', '/?create=slides'], ['Website', '/?create=website'], ['Data', '/?seed=data']]) {
-      await user.click(within(screen.getByRole('group', { name: 'Make something new' })).getByRole('button', { name: label }))
+    const tiles = within(screen.getByRole('group', { name: 'Make something new' }))
+    for (const [label, href] of [['Slides', '/?create=slides'], ['Website', '/?create=website']]) {
+      await user.click(tiles.getByRole('button', { name: label }))
       expect(nav.push).toHaveBeenLastCalledWith(href)
     }
+    nav.push.mockClear()
+    for (const label of ['Docs', 'Data']) {
+      expect(tiles.getByRole('button', { name: label })).toBeDisabled()
+      await user.click(tiles.getByRole('button', { name: label }))
+    }
+    expect(nav.push).not.toHaveBeenCalled()
+    expect(screen.getAllByText('Coming soon')).toHaveLength(2)
     expect([seedText('docs'), seedText('slides'), seedText('website'), seedText('data'), seedText('x')]).toEqual([
       '/office-docx ',
       'Make slides about ',

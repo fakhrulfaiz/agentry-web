@@ -186,19 +186,23 @@ const styles = stylex.create({
 function Tile({
   tile,
   onPick,
+  isSoon = false,
 }: {
   tile: (typeof TILES)[number];
   onPick: () => void;
+  isSoon?: boolean;
 }) {
   const { hue } = KIND_STYLE[tile.kind];
   return (
     <button
       type="button"
       aria-label={tile.label}
+      disabled={isSoon}
       onClick={onPick}
       style={{
         all: "unset",
-        cursor: "pointer",
+        cursor: isSoon ? "default" : "pointer",
+        opacity: isSoon ? 0.5 : 1,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -221,6 +225,7 @@ function Tile({
       <Text type="supporting" weight="medium">
         {tile.label}
       </Text>
+      {isSoon && <Text type="supporting" color="secondary">Coming soon</Text>}
     </button>
   );
 }
@@ -446,6 +451,7 @@ export function ArtifactsPage() {
               <Tile
                 key={tile.id}
                 tile={tile}
+                isSoon={!isCreateKind(tile.id)}
                 onPick={() => router.push(isCreateKind(tile.id) ? createHref(tile.id) : seedHref(tile.id))}
               />
             ))}
