@@ -116,6 +116,7 @@ export function Message({
   view,
   answer,
   onRetry,
+  onContinue,
   onSend,
   depth = 1,
   highlighted = false,
@@ -123,6 +124,7 @@ export function Message({
   view: MessageView
   answer(actionId: string, a: ActionAnswer): Promise<void>
   onRetry?: () => void
+  onContinue?: () => void
   /** Sends a message (a user row's Retry and Edit); absent while a turn runs. */
   onSend?: (text: string) => void
   /** Subagent nesting: 1 in the conversation, one more inside each expanded subagent card. */
@@ -206,7 +208,7 @@ export function Message({
     case 'notice':
       return (
         <AssistantRow anchor={anchor} highlighted={highlighted}>
-          <Notice view={view} onRetry={onRetry} />
+          <Notice view={view} onRetry={onRetry} onContinue={onContinue} />
         </AssistantRow>
       )
     case 'action': {

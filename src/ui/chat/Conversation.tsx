@@ -64,6 +64,7 @@ import { useCodingMentions } from './use-coding-mentions'
 import { Composer } from './Composer'
 import { HelpersButton } from './HelpersButton'
 import { LearningNotices } from './LearningNotices'
+import { CONTINUE_AFTER_RESTART } from '@/chat/continue'
 import { ConnectionPill } from './ConnectionPill'
 import { liveAppRows, Message, renderRows } from './Message'
 import { ReplacedApps } from './AppCard'
@@ -442,6 +443,8 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     turnEnded,
   })
   const retries = retryTexts(state.items)
+  // Continue is offered only on the newest item: a later turn means it already went on.
+  const lastItemId = state.items.at(-1)?.id
   // A running turn folds into one live line too, unless "Always show steps" is on.
   const entries = groupTurns(split.items, state.turnOf, state.turns, { live: !showSteps, waitingSubagents: new Set(split.bySubagent.keys()) })
   const changesAt = changesPlacement(entries, state.turnOf, state.turns)
@@ -525,6 +528,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
                         highlighted={highlight === view.id}
                         answer={onAnswer}
                         onRetry={retryText !== undefined && !running ? () => void onSend(retryText).catch(() => {}) : undefined}
+                        onContinue={view.id === lastItemId && !running ? () => void onSend(CONTINUE_AFTER_RESTART).catch(() => {}) : undefined}
                         onSend={running ? undefined : (text) => void onSend(text).catch(() => {})}
                       />
                     )
