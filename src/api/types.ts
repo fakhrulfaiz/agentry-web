@@ -1864,6 +1864,12 @@ export interface PublishedSiteList {
   data: PublishedSite[]
 }
 
+/** Where the owner can publish now (`GET /agents/published/destinations`). */
+export interface PublishDestinationList {
+  object: 'list'
+  data: { id: PublishDestination; ready: true }[]
+}
+
 /** The output of the `publish_site` chat tool. */
 export interface PublishSiteResult {
   id: string

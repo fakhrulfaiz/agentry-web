@@ -32,7 +32,12 @@ export const publishPrompt = (description: string, host: PublishDestination): st
   `Build this as a website with an index.html, then publish it with publish_site (destination "${host}"): ${description.trim()}`
 
 /** The hosts a site can go to now: a saved Vault token, or an Agentry link (known to be on once any site used one). */
-export function usableHosts(vault: { data: { name: string }[] } | null, sites: { destination: PublishDestination }[]): PublishHost[] {
+export function usableHosts(vault: { data: { name: string }[] } | null, sites: { destination: PublishDestination }[], destinations?: { data: { id: PublishDestination }[] } | null): PublishHost[] {
+  // The server's own answer wins; the guess below is for when it could not be asked.
+  if (destinations) {
+    const ready = new Set(destinations.data.map((d) => d.id))
+    return PUBLISH_HOSTS.filter((host) => ready.has(host.id))
+  }
   const saved = new Set((vault?.data ?? []).map((secret) => secret.name))
   const agentry = sites.some((s) => s.destination === 'agentry')
   return PUBLISH_HOSTS.filter((host) => host.secret === null ? agentry : saved.has(host.secret))

@@ -12,7 +12,7 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useState, type FormEvent } from 'react'
 import { api, ApiError } from '@/api/client'
-import type { PublishDestination, PublishedSite, PublishSiteResult, VaultSecretList } from '@/api/types'
+import type { PublishDestination, PublishDestinationList, PublishedSite, PublishSiteResult, VaultSecretList } from '@/api/types'
 import { PUBLISH_HOSTS, usableHosts } from '@/publish/hosts'
 import { FormDialog } from '@/ui/shared/FormDialog'
 
@@ -20,7 +20,7 @@ import { FormDialog } from '@/ui/shared/FormDialog'
 export const slugOf = (title: string): string =>
   title.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 40) || 'site'
 
-export function PublishDialog({ isOpen, onClose, sessionId, appId, title, html, vault, sites, onPublished }: {
+export function PublishDialog({ isOpen, onClose, sessionId, appId, title, html, vault, sites, destinations, onPublished }: {
   isOpen: boolean
   onClose(): void
   sessionId: string
@@ -32,9 +32,11 @@ export function PublishDialog({ isOpen, onClose, sessionId, appId, title, html, 
   vault: VaultSecretList | null
   /** Every published site (the ones from this app are told by `app_id`). */
   sites: PublishedSite[]
+  /** What the server says can be published to (null when it could not be asked: the Vault and sites guess). */
+  destinations?: PublishDestinationList | null
   onPublished(site: PublishSiteResult): void
 }) {
-  const hosts = usableHosts(vault, sites)
+  const hosts = usableHosts(vault, sites, destinations)
   const mine = sites.filter((s) => s.app_id === appId).sort((a, b) => b.updated_at - a.updated_at)
   const last = mine[0]
   const [destination, setDestination] = useState<PublishDestination | null>(null)

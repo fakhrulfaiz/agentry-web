@@ -118,6 +118,7 @@ describe('canvas publish', () => {
   )
   const setup = () => {
     vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [stored] })
+    vi.spyOn(api, 'publishDestinations').mockResolvedValue({ object: 'list', data: [{ id: 'netlify', ready: true }] })
     vi.spyOn(api, 'listPublished').mockResolvedValue({ object: 'list', data: [] })
     vi.spyOn(api, 'listVaultSecrets').mockResolvedValue({ object: 'list', enabled: true, data: [{ name: 'NETLIFY_TOKEN', last4: 'abcd' }] } as never)
   }
@@ -157,5 +158,28 @@ describe('canvas publish', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }))
     expect(await within(dialog).findByText('Netlify is not set up')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Update' })).toBeNull()
+  })
+
+  it('offers the Agentry link when the server says it is on, with no Vault token', async () => {
+    setup()
+    vi.spyOn(api, 'publishDestinations').mockResolvedValue({ object: 'list', data: [{ id: 'agentry', ready: true }] })
+    vi.spyOn(api, 'listVaultSecrets').mockResolvedValue({ object: 'list', enabled: true, data: [] } as never)
+    const publish = vi.spyOn(api, 'publishSessionApp').mockResolvedValue({ ...result, destination: 'agentry' })
+    render(view())
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByText(/nowhere to publish/u)).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }))
+    await vi.waitFor(() => expect(publish).toHaveBeenCalled())
+    expect(publish.mock.calls[0]![2]).toMatchObject({ destination: 'agentry' })
+  })
+
+  it('falls back to the Vault when the destinations call fails', async () => {
+    setup()
+    vi.spyOn(api, 'publishDestinations').mockRejectedValue(new Error('down'))
+    render(view())
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByText(/nowhere to publish/u)).toBeNull()
   })
 })

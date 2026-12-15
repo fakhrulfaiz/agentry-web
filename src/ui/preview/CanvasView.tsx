@@ -17,7 +17,7 @@ import { ArrowDownTrayIcon, PresentationChartBarIcon } from '@heroicons/react/24
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '@/api/client'
-import type { PublishedSite, SessionApp, VaultSecretList } from '@/api/types'
+import type { PublishDestinationList, PublishedSite, SessionApp, VaultSecretList } from '@/api/types'
 import { standaloneHtml } from '@/chat/deck'
 import { applyTextEdits, editableSource, type TextEdit } from '@/chat/app-edit'
 import { canvasGroupOf } from '@/chat/canvas'
@@ -105,9 +105,11 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   const [publishing, setPublishing] = useState(false)
   const [sites, setSites] = useState<PublishedSite[]>([])
   const [vault, setVault] = useState<VaultSecretList | null>(null)
+  const [destinations, setDestinations] = useState<PublishDestinationList | null>(null)
   const loadHosts = useCallback(() => {
     api.listPublished().then((r) => setSites(r.data), () => undefined)
     api.listVaultSecrets().then(setVault, () => setVault(null))
+    api.publishDestinations().then(setDestinations, () => setDestinations(null))
   }, [])
   useEffect(loadHosts, [loadHosts])
   const site = sites.filter((s) => s.app_id === appId).sort((a, b) => b.updated_at - a.updated_at)[0]
@@ -212,6 +214,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
           html={standaloneHtml(app)}
           vault={vault}
           sites={sites}
+          destinations={destinations}
           onPublished={(r) => {
             const now = Math.floor(Date.now() / 1000)
             setSites((prev) => [{ id: r.id, name: r.name, destination: r.destination, url: r.url, files: r.files, size_bytes: r.size_bytes, created_at: now, updated_at: now, session_id: sessionId, app_id: appId, agent_id: null, bot_id: null }, ...prev.filter((x) => x.id !== r.id)])

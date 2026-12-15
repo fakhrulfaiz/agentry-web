@@ -115,6 +115,7 @@ import type {
   ReplayStepList,
   NotificationSettings,
   NotificationSettingsPatch,
+  PublishDestinationList,
   PublishedSiteList,
   PublishDestination,
   PublishSiteResult,
@@ -1266,6 +1267,11 @@ export const api = {
 
   listPublished(): Promise<PublishedSiteList> {
     return request('GET', `${AGENTRY}/agents/published`)
+  },
+
+  /** The destinations the canvas Publish route accepts for this owner now. */
+  publishDestinations(): Promise<PublishDestinationList> {
+    return request('GET', `${AGENTRY}/agents/published/destinations`)
   },
 
   async unpublish(id: string): Promise<void> {
