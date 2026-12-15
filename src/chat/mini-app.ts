@@ -5,6 +5,11 @@ type ToolView = Extract<MessageView, { kind: 'tool' }>
 
 export const SHOW_APP = 'show_app'
 
+/** A title is plain text, but models often write it as HTML: `&amp;` becomes `&`. */
+export function plainTitle(title: string): string {
+  return title.trim().replace(/&(amp|lt|gt|quot|apos|#39);/gu, (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" })[name]!)
+}
+
 /** `app`: inline in the chat; `slides` and `page` open in the canvas. */
 export type AppKind = 'app' | 'slides' | 'page'
 
@@ -38,17 +43,17 @@ export function miniAppOf(view: ToolView): MiniApp | null {
   if (args === undefined || typeof args.html !== 'string' || args.html.trim() === '') return null
   const out = object(view.output)
   const appId = typeof out?.app_id === 'string' ? out.app_id : typeof args.app_id === 'string' ? args.app_id : undefined
-  const title = typeof args.title === 'string' && args.title.trim() !== '' ? args.title.trim() : 'Mini app'
+  const title = typeof args.title === 'string' && args.title.trim() !== '' ? plainTitle(args.title) : 'Mini app'
   return { appId, title, html: args.html, kind: kindOf(out?.kind) ?? kindOf(args.kind) ?? 'app' }
 }
 
 /** The title of a call whose arguments are still arriving (the JSON text is cut off), for "Building <title>…". */
 export function buildingTitle(view: ToolView): string {
   const args = object(view.args)
-  if (typeof args?.title === 'string' && args.title.trim() !== '') return args.title.trim()
+  if (typeof args?.title === 'string' && args.title.trim() !== '') return plainTitle(args.title)
   if (typeof view.args === 'string') {
     const m = /"title"\s*:\s*"((?:[^"\\]|\\.)*)"/u.exec(view.args)
-    if (m?.[1]) return m[1]
+    if (m?.[1]) return plainTitle(m[1])
   }
   return 'your app'
 }
@@ -80,7 +85,7 @@ export function miniAppFromLine(text: string): MiniApp | null {
   if (data === undefined || typeof data.html !== 'string' || data.html.trim() === '') return null
   return {
     appId: typeof data.app_id === 'string' ? data.app_id : undefined,
-    title: typeof data.title === 'string' && data.title.trim() !== '' ? data.title.trim() : 'Mini app',
+    title: typeof data.title === 'string' && data.title.trim() !== '' ? plainTitle(data.title) : 'Mini app',
     html: data.html,
     kind: kindOf(data.kind) ?? 'app',
   }
@@ -143,7 +148,7 @@ export function parsePartialApp(json: string): { title?: string; kind?: AppKind;
       if (depth !== 1) continue
       if (!isValue) { key = s.closed ? s.value : undefined; continue }
       if (key === 'html') out.html = s.value
-      else if (s.closed && key === 'title' && s.value.trim() !== '') out.title = s.value.trim()
+      else if (s.closed && key === 'title' && s.value.trim() !== '') out.title = plainTitle(s.value)
       else if (s.closed && key === 'app_id') out.appId = s.value
       else if (s.closed && key === 'kind') { const kind = kindOf(s.value); if (kind) out.kind = kind }
       continue

@@ -59,3 +59,9 @@ describe('canvasGroups', () => {
     ])
   })
 })
+
+describe('plainTitle', () => {
+  it('turns the entities a model puts in a title back into text', () => {
+    expect(parsePartialApp('{"title":"Ember &amp; Crumb &lt;3","html":""}').title).toBe('Ember & Crumb <3')
+  })
+})
