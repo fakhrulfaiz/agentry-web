@@ -146,7 +146,7 @@ describe('canvas publish', () => {
     expect(body.html).toContain('<!doctype html>')
     expect(body.html).toContain('<section class="slide">x</section>')
     expect(await screen.findByRole('button', { name: 'Update' })).toBeInTheDocument()
-    expect(screen.getByText('old-deck-1234.netlify.app')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open live site' })).toHaveAttribute('href', 'https://old-deck-1234.netlify.app')
   })
 
   it('shows a no_host error in the dialog', async () => {

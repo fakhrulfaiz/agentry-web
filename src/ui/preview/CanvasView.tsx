@@ -13,7 +13,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { Link } from '@astryxdesign/core/Link'
-import { ArrowDownTrayIcon, PresentationChartBarIcon } from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, ArrowTopRightOnSquareIcon, PresentationChartBarIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '@/api/client'
@@ -191,10 +191,8 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
               <IconButton label="Present" tooltip="Present" size="sm" variant="ghost" icon={<Icon icon={PresentationChartBarIcon} size="sm" />} isDisabled={shown.html === ''} onClick={present} />
               <IconButton label="Download" tooltip="Download" size="sm" variant="ghost" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} isDisabled={live} onClick={() => downloadApp(app)} />
               {site !== undefined && (
-                <HStack gap={1} vAlign="center" xstyle={styles.chip}>
-                  <Text type="supporting" color="secondary">Live</Text>
-                  <Link href={site.url} target="_blank" rel="noopener noreferrer"><Text type="supporting" maxLines={1}>{site.url.replace(/^https?:\/\//u, '')}</Text></Link>
-                  <Button label="Open" size="sm" variant="ghost" href={site.url} target="_blank" rel="noopener noreferrer" />
+                <HStack gap={0} vAlign="center" xstyle={styles.chip}>
+                  <IconButton label="Open live site" tooltip={`Live: ${site.url.replace(/^https?:\/\//u, '')}`} size="sm" variant="ghost" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} href={site.url} target="_blank" rel="noopener noreferrer" />
                   <CopyButton text={site.url} label="Copy link" />
                 </HStack>
               )}
