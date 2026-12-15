@@ -5,6 +5,7 @@
  * `?tab=overview|files` and the open file `?file=path`, so a link can open either.
  */
 import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
 import { Link } from '@astryxdesign/core/Link'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
@@ -20,6 +21,8 @@ import type { SkillManifest, SkillView } from '@/api/types'
 import { IconTile } from '@/ui/shared/IconTile'
 import { PAGE_PADDING } from '@/ui/shared/PageTitle'
 import { useSectionHref } from '@/ui/shell/section-href'
+import { resolveFile } from '@/skills/skill-files'
+import { SkillFiles, downloadSkill } from './SkillFiles'
 import { KIND_LABEL, SkillOverview } from './SkillOverview'
 import { skillVisual } from './skill-visual'
 
@@ -35,11 +38,14 @@ export function SkillPage({ name }: { name: string }) {
   const [view, setView] = useState<SkillView | null>(null)
   const [manifest, setManifest] = useState<SkillManifest | null>(null)
   const [unavailable, setUnavailable] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [skipped, setSkipped] = useState<string[]>([])
 
   useEffect(() => {
     setView(null)
     setManifest(null)
     setUnavailable(false)
+    setSkipped([])
     let alive = true
     api.viewSkill(name).then(
       (v) => {
@@ -59,6 +65,22 @@ export function SkillPage({ name }: { name: string }) {
     router.replace(href(`/plugins/skills/${encodeURIComponent(name)}?${next.toString()}`), { scroll: false })
   }
 
+  const chooseFile = (path: string) => {
+    const next = new URLSearchParams(params.toString())
+    next.set('tab', 'files')
+    next.set('file', path)
+    router.replace(href(`/plugins/skills/${encodeURIComponent(name)}?${next.toString()}`), { scroll: false })
+  }
+
+  const download = () => {
+    if (!view) return
+    setDownloading(true)
+    void downloadSkill(name, view.files)
+      .then((r) => setSkipped(r.skipped))
+      .catch(() => setSkipped([]))
+      .finally(() => setDownloading(false))
+  }
+
   const visual = skillVisual({ name, kind: view?.kind ?? 'builtin' })
   return (
     <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
@@ -69,6 +91,7 @@ export function SkillPage({ name }: { name: string }) {
           <Text weight="medium" size="lg">/{name}</Text>
           {view && <Token label={KIND_LABEL[view.kind]} size="sm" />}
           <StackItem size="fill" />
+          {view && <Button label="Download" variant="secondary" isLoading={downloading} onClick={download} />}
         </HStack>
         {unavailable ? (
           <Banner status="warning" title="This skill could not be loaded." />
@@ -76,11 +99,12 @@ export function SkillPage({ name }: { name: string }) {
           <Skeleton height={240} />
         ) : (
           <VStack gap={4}>
+            {skipped.length > 0 && <Banner status="warning" title={`Left out of the zip: ${skipped.join(', ')}`} isDismissable onDismiss={() => setSkipped([])} />}
             <TabList value={tab} onChange={choose} hasDivider aria-label="Skill">
               <Tab value="overview" label="Overview" />
               <Tab value="files" label={`Files · ${String(view.files.length)}`} />
             </TabList>
-            {tab === 'overview' && <SkillOverview view={view} manifest={manifest} />}
+            {tab === 'overview' ? <SkillOverview view={view} manifest={manifest} /> : <SkillFiles name={name} view={view} file={resolveFile(view.files, params.get('file'))} onFile={chooseFile} />}
           </VStack>
         )}
       </VStack>
