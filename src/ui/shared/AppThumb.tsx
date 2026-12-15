@@ -7,7 +7,8 @@
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, useState } from 'react'
 import type { AppKind } from '@/chat/mini-app'
-import { thumbRows } from '@/chat/sheet'
+import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { thumbGrid } from '@/chat/sheet'
 import { AppFrame } from './AppFrame'
 
 const WIDTH = 1280
@@ -15,24 +16,31 @@ const WIDTH = 1280
 const styles = stylex.create({
   box: { position: 'relative', inlineSize: '100%', aspectRatio: '16 / 9', overflow: 'hidden', pointerEvents: 'none' },
   stage: { position: 'absolute', top: 0, left: 0, inlineSize: 1280, blockSize: 720, transformOrigin: 'top left' },
-  table: { inlineSize: '100%', blockSize: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 12 },
-  cell: { borderWidth: 1, borderStyle: 'solid', borderColor: 'color-mix(in srgb, currentColor 18%, transparent)', paddingBlock: 4, paddingInline: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  sheet: { inlineSize: '100%', blockSize: '100%', overflow: 'hidden', backgroundColor: colorVars['--color-background-card'] },
+  table: { inlineSize: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 12, color: colorVars['--color-text-primary'] },
+  cell: { blockSize: 25, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], paddingInline: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'start', verticalAlign: 'middle' },
+  bold: { fontWeight: 600, backgroundColor: colorVars['--color-background-muted'] },
+  number: { textAlign: 'end', fontVariantNumeric: 'tabular-nums' },
   scale: (value: number) => ({ transform: `scale(${String(value)})` }),
 })
 
-/** A spreadsheet as a still table of its first rows: Univer is not loaded on the list page. */
+/** A spreadsheet as a still table of its first rows and columns, sized to its text: Univer is not loaded on the list page. */
 function SheetThumb({ html }: { html: string }) {
-  const rows = thumbRows(html)
+  const grid = thumbGrid(html)
+  const total = grid === null ? 1 : grid.weights.reduce((a, b) => a + b, 0)
   return (
     <div inert aria-hidden {...stylex.props(styles.box)}>
-      {rows !== null && (
-        <table {...stylex.props(styles.table)}>
-          <tbody>
-            {rows.map((row, r) => (
-              <tr key={r}>{row.map((text, c) => <td key={c} {...stylex.props(styles.cell)}>{text}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
+      {grid !== null && (
+        <div {...stylex.props(styles.sheet)}>
+          <table {...stylex.props(styles.table)}>
+            <colgroup>{grid.weights.map((w, i) => <col key={i} style={{ width: `${String((w / total) * 100)}%` }} />)}</colgroup>
+            <tbody>
+              {grid.rows.map((row, r) => (
+                <tr key={r}>{row.map((cell, c) => <td key={c} {...stylex.props(styles.cell, cell.bold && styles.bold, cell.number && styles.number)}>{cell.text}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )

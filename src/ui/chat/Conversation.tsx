@@ -67,7 +67,8 @@ import { LearningNotices } from './LearningNotices'
 import { ConnectionPill } from './ConnectionPill'
 import { liveAppRows, Message, renderRows } from './Message'
 import { ReplacedApps } from './AppCard'
-import { replacedApps } from '@/chat/mini-app'
+import { OpenApps } from './OpenApps'
+import { hiddenEditCards, replacedApps } from '@/chat/mini-app'
 import { scrollToItem } from './reveal'
 import { StreamScrollButton } from './StreamScrollButton'
 import { DeliveredFiles, useSessionDeliverables } from './SessionArtifacts'
@@ -403,7 +404,8 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   // Delivered files sit after the turn whose `present` call delivered them; any whose turn is not shown go last.
   const deliverables = useSessionDeliverables(sessionId ?? null, ready, !running)
 
-  const replaced = useMemo(() => replacedApps(state.items), [state.items])
+  // Views that show no card: a show_app a newer call replaced, and edits a turn's other card already covers.
+  const replaced = useMemo(() => new Set([...replacedApps(state.items), ...hiddenEditCards(state.items, state.turnOf)]), [state.items, state.turnOf])
   // A sign-in card's Take control: the desktop's own page, on its Screen tab with control, in a new tab so this chat stays put.
   const desktopId = sandboxEnvironmentProp(session?.environment).environmentId
   const signInHandoff = useMemo(
@@ -507,6 +509,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
             <SubagentItems.Provider value={subagentItems}>
               <SubagentActions.Provider value={split.bySubagent}>
               <ChatMessageList isStreaming={streaming}>
+                <OpenApps sessionId={sessionId} canvas={panelData.canvas} />
                 {entries.map((entry, entryIndex) => {
                   const changes = changesAt.get(entryIndex)
                   const turnFiles = changes ? deliverables.byTurn.get(changes.turnId) : undefined

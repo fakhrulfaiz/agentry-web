@@ -13,12 +13,12 @@ import { CheckCircleIcon } from '@heroicons/react/16/solid'
 import { VStack } from '@astryxdesign/core/VStack'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import type { LiveCall, MessageView } from '@/chat/reducer'
 import type { ActionAnswer } from '@/chat/use-conversation'
-import { isMiniApp, buildingTitle, miniAppOf, parsePartialApp, SHOW_APP } from '@/chat/mini-app'
+import { editedAppOf, isMiniApp, buildingTitle, miniAppOf, parsePartialApp, SHOW_APP } from '@/chat/mini-app'
 import { isPublishSite, publishResultOf } from '@/chat/publish-site'
-import { AppBuilding, ChatApp } from './AppCard'
+import { AppBuilding, ChatApp, ReplacedApps } from './AppCard'
 import { PublishCard } from './PublishCard'
 import { ApprovalCard } from './ApprovalCard'
 import { CommandResult } from './CommandResult'
@@ -59,7 +59,7 @@ export function renderRows(views: readonly MessageView[], row: (view: MessageVie
   }
   for (const view of views) {
     // A mini app is a card of its own, never one line of a run of tool calls.
-    if (view.kind === 'tool' && !isMiniApp(view)) run.push(view)
+    if (view.kind === 'tool' && !isMiniApp(view) && !isCardEdit(view)) run.push(view)
     else {
       flush()
       out.push(row(view))
@@ -67,6 +67,18 @@ export function renderRows(views: readonly MessageView[], row: (view: MessageVie
   }
   flush()
   return out
+}
+
+/** A finished `edit_app` / `edit_cells` call on an app that opens in the canvas. */
+const isCardEdit = (view: MessageView): boolean => {
+  const app = editedAppOf(view)
+  return app !== null && app.kind !== 'app'
+}
+
+function EditCard({ anchor, highlighted, viewId, callId, app }: { anchor?: string; highlighted?: boolean; viewId: string; callId: string; app: NonNullable<ReturnType<typeof editedAppOf>> }) {
+  const hidden = useContext(ReplacedApps).has(viewId)
+  if (hidden) return null
+  return <AssistantRow anchor={anchor} highlighted={highlighted}><ChatApp viewId={viewId} callId={callId} app={app} /></AssistantRow>
 }
 
 /** The attribute the trace finds a row by (`data-item-id`, the view id); top-level rows only. */
@@ -163,6 +175,11 @@ export function Message({
         if (view.status === 'running' && typeof view.args === 'string') {
           return <AssistantRow anchor={anchor} highlighted={highlighted}><AppBuilding title={buildingTitle(view)} /></AssistantRow>
         }
+      }
+      const edited = isCardEdit(view) ? editedAppOf(view) : null
+      if (edited !== null) {
+        // A finished edit of a document, spreadsheet, deck or page: the same card as `show_app` (one for each app and turn).
+        return <EditCard anchor={anchor} highlighted={highlighted} viewId={view.id} callId={view.callId} app={edited} />
       }
       if (isPublishSite(view)) {
         const site = publishResultOf(view)

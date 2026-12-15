@@ -90,6 +90,31 @@ export function replacedApps(views: readonly MessageView[]): Set<string> {
   return replaced
 }
 
+/**
+ * Views of finished `edit_app` / `edit_cells` calls that get no card of their own: a turn shows one card for each app,
+ * so a turn that showed the app with `show_app` already has it, and of several edits only the last one is the card.
+ */
+export function hiddenEditCards(items: readonly MessageView[], turnOf: ReadonlyMap<string, string>): Set<string> {
+  const shown = new Set<string>()
+  for (const view of items) {
+    if (!isMiniApp(view)) continue
+    const id = miniAppOf(view)?.appId
+    if (id !== undefined) shown.add(`${turnOf.get(view.id) ?? ''}|${id}`)
+  }
+  const hidden = new Set<string>()
+  const last = new Map<string, string>()
+  for (const view of items) {
+    const app = editedAppOf(view)
+    if (app === null || app.appId === undefined) continue
+    const key = `${turnOf.get(view.id) ?? ''}|${app.appId}`
+    if (shown.has(key)) { hidden.add(view.id); continue }
+    const earlier = last.get(key)
+    if (earlier !== undefined) hidden.add(earlier)
+    last.set(key, view.id)
+  }
+  return hidden
+}
+
 /** A safe file name for a downloaded app: the title with anything odd turned into a dash. */
 export function appFileName(title: string): string {
   const base = title.replace(/[^\p{L}\p{N}._ -]+/gu, '-').replace(/\s+/gu, ' ').trim().slice(0, 80)

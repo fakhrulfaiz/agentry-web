@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canvasGroups } from '@/chat/canvas'
 import type { MessageView } from '@/chat/reducer'
-import { blankSheetJson, fromUniver, MAX_COLS, normalizeWorkbookJson, parseWorkbook, stringifyWorkbook, thumbRows, toUniver, workbookToCsv } from '@/chat/sheet'
+import { blankSheetJson, fromUniver, MAX_COLS, normalizeWorkbookJson, parseWorkbook, stringifyWorkbook, thumbGrid, toUniver, workbookToCsv } from '@/chat/sheet'
 import { workbookToXlsx } from '@/chat/sheet-xlsx'
 
 const BUDGET = JSON.stringify({ sheets: [{ name: 'Budget', cells: { A1: 'Item', B1: 'Price', A2: 'Tea', B2: 3.5, A3: 'Total', B3: '=SUM(B2:B2)', C2: true }, colWidths: { A: 160 }, frozenRows: 1, bold: ['A1:B1'] }] })
@@ -97,10 +97,15 @@ describe('export', () => {
     expect(ws.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 })
   })
 
-  it('gives the first rows for a thumbnail', () => {
-    const rows = thumbRows(BUDGET, 3, 2)!
-    expect(rows).toEqual([['Item', 'Price'], ['Tea', '3.5'], ['Total', '=SUM(B2:B2)']])
-    expect(thumbRows('{')).toBeNull()
+  it('gives a thumbnail grid: first rows and columns, bold, numbers, widths from the sheet or the text', () => {
+    const grid = thumbGrid(BUDGET, 3, 2)!
+    expect(grid.rows.map((r) => r.map((c) => c.text))).toEqual([['Item', 'Price'], ['Tea', '3.5'], ['Total', '=SUM(B2:B2)']])
+    expect(grid.rows[0]!.map((c) => c.bold)).toEqual([true, true])
+    expect(grid.rows[1]![1]!.number).toBe(true)
+    expect(grid.weights[0]).toBe(160)
+    expect(grid.weights[1]).toBeGreaterThan(48 - 1)
+    expect(thumbGrid('{')).toBeNull()
+    expect(thumbGrid(blankSheetJson())).toBeNull()
   })
 })
 

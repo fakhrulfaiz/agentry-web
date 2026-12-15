@@ -372,15 +372,34 @@ export function workbookToCsv(workbook: Workbook, values?: ComputedValues): stri
   return lines.length === 0 ? '' : `${lines.join('\r\n')}\r\n`
 }
 
-/** The first rows and columns of the first sheet as text (formulas as their text), or null when the JSON cannot be read. */
-export function thumbRows(json: string, maxRows = 7, maxCols = 5): string[][] | null {
+export interface ThumbCell { text: string; bold: boolean; number: boolean }
+export interface ThumbGrid { rows: ThumbCell[][]; /** Relative column widths (from `colWidths` or the longest text). */ weights: number[] }
+
+/** A picture-sized piece of the first sheet: the first rows that hold anything, in the first columns that do, or null when unreadable or empty. */
+export function thumbGrid(json: string, maxRows = 6, maxCols = 4): ThumbGrid | null {
   const parsed = parseWorkbook(json)
   if (!parsed.ok) return null
   const sheet = parsed.workbook.sheets[0]!
-  return Array.from({ length: maxRows }, (_, r) => Array.from({ length: maxCols }, (_, c) => {
-    const v = sheet.cells[refOf(r, c)]
-    return v === undefined ? '' : String(v)
+  const at = Object.keys(sheet.cells).map((ref) => ({ ref, pos: parseRef(ref) })).filter((c): c is { ref: string; pos: { row: number; col: number } } => c.pos !== null)
+  if (at.length === 0) return null
+  const rowIds = [...new Set(at.map((c) => c.pos.row))].sort((a, b) => a - b).slice(0, maxRows)
+  const colIds = [...new Set(at.filter((c) => rowIds.includes(c.pos.row)).map((c) => c.pos.col))].sort((a, b) => a - b).slice(0, maxCols)
+  const bold = new Set<string>()
+  for (const range of sheet.bold ?? []) {
+    const r = parseRange(range)
+    if (r === null) continue
+    for (let y = r.r1; y <= r.r2; y++) for (let x = r.c1; x <= r.c2; x++) bold.add(refOf(y, x))
+  }
+  const rows = rowIds.map((row) => colIds.map((col): ThumbCell => {
+    const ref = refOf(row, col)
+    const v = sheet.cells[ref]
+    return { text: v === undefined ? '' : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v), bold: bold.has(ref), number: typeof v === 'number' }
   }))
+  const weights = colIds.map((col, i) => {
+    const fixed = sheet.colWidths?.[columnLetters(col)]
+    return fixed ?? Math.min(180, Math.max(48, Math.max(...rows.map((r) => r[i]!.text.length)) * 7 + 16))
+  })
+  return { rows, weights }
 }
 
 /** A safe file name for a downloaded spreadsheet. */

@@ -2,6 +2,7 @@
  * What the canvas panel shows: every `show_app` call of a chat grouped by app id, with the one still being written.
  * Pure; no UI.
  */
+import { displayTitle } from './display-title'
 import { editedAppOf, isMiniApp, miniAppOf, parsePartialApp, SHOW_APP, type AppKind } from './mini-app'
 import type { LiveCall, MessageView } from './reducer'
 
@@ -42,6 +43,10 @@ export function canvasGroups(items: MessageView[], live: LiveCall[]): CanvasGrou
     group.title = app.title ?? group.title
     group.kind = app.kind ?? group.kind
     group.live = { callId: call.callId, html: call.broken ? '' : app.html }
+  }
+  for (const group of groups) {
+    const html = group.live?.html || group.versions.at(-1)?.html
+    if (html) group.title = displayTitle(group.kind, group.title, html)
   }
   return groups
 }

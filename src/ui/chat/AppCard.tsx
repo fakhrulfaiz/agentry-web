@@ -18,6 +18,7 @@ import { createContext, useContext } from 'react'
 import { canvasGroupOf } from '@/chat/canvas'
 import { standaloneHtml } from '@/chat/deck'
 import { docFileName, docToMarkdown } from '@/chat/doc'
+import { displayTitle } from '@/chat/display-title'
 import { appFileName, type AppKind, type MiniApp } from '@/chat/mini-app'
 import { usePanelConversation } from '@/chat/panel-data'
 import { usePreviewPanel } from '@/preview/store'
@@ -28,6 +29,8 @@ import { FullscreenFrame } from '@/ui/shared/FullscreenFrame'
 export const ReplacedApps = createContext<ReadonlySet<string>>(new Set())
 
 const styles = stylex.create({
+  grow: { flexGrow: 1, flexShrink: 1, minInlineSize: 0 },
+  fixed: { flexShrink: 0, whiteSpace: 'nowrap' },
   well: { overflow: 'hidden', borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-card'] },
 })
 
@@ -59,15 +62,21 @@ export function ChatApp({ viewId, callId, app }: { viewId: string; callId: strin
   const { actions } = usePreviewPanel()
   const replaced = useContext(ReplacedApps).has(viewId)
   const group = app.kind === 'app' || replaced ? undefined : canvasGroupOf(canvas ?? [], callId)
-  if (group === undefined) return <AppCard viewId={viewId} app={app} />
+  const shown = { ...app, title: displayTitle(app.kind, app.title, app.html) }
+  if (group === undefined) return <AppCard viewId={viewId} app={shown} />
+  return <CanvasCard title={shown.title} kind={app.kind} onOpen={() => actions.openView(`canvas:${group.key}`, group.title)} />
+}
+
+/** The small card of an app that opens in the canvas: its title, what it is, and Open. */
+export function CanvasCard({ title, kind, onOpen }: { title: string; kind: AppKind; onOpen: () => void }) {
   return (
     <Card padding={3} width="100%" data-testid="canvas-card">
-      <HStack gap={2} vAlign="center" hAlign="between">
-        <HStack gap={2} vAlign="center">
-          <Text type="label">{app.title}</Text>
-          <Text type="supporting" color="secondary">{KIND_LABEL[app.kind]}</Text>
+      <HStack gap={2} vAlign="center" hAlign="between" wrap="nowrap">
+        <HStack gap={2} vAlign="center" wrap="nowrap" xstyle={styles.grow}>
+          <Text type="label" maxLines={2} xstyle={styles.grow}>{title}</Text>
+          <Text type="supporting" color="secondary" xstyle={styles.fixed}>{KIND_LABEL[kind]}</Text>
         </HStack>
-        <Button label="Open" size="sm" variant="secondary" onClick={() => actions.openView(`canvas:${group.key}`, group.title)} />
+        <Button label="Open" size="sm" variant="secondary" onClick={onOpen} />
       </HStack>
     </Card>
   )

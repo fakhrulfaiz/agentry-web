@@ -15,13 +15,14 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { Link } from '@astryxdesign/core/Link'
-import { ArrowDownTrayIcon, ArrowPathIcon, ArrowTopRightOnSquareIcon, ArrowUpTrayIcon, ChartBarIcon, ChevronLeftIcon, ChevronRightIcon, PresentationChartBarIcon } from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, ArrowPathIcon, ArrowTopRightOnSquareIcon, ArrowUpTrayIcon, ChartBarIcon, ChartPieIcon, ChevronLeftIcon, ChevronRightIcon, PresentationChartBarIcon, TableCellsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '@/api/client'
 import type { PublishDestinationList, PublishedSite, SessionApp, VaultSecretList } from '@/api/types'
 import { standaloneHtml } from '@/chat/deck'
 import { applyTextEdits, editableSource, type TextEdit } from '@/chat/app-edit'
+import { displayTitle } from '@/chat/display-title'
 import { blankDoc } from '@/chat/doc'
 import { blankSheetJson, normalizeWorkbookJson, parseWorkbook, sheetFileName, workbookToCsv } from '@/chat/sheet'
 import { canvasGroupOf, type CanvasGroup } from '@/chat/canvas'
@@ -65,7 +66,8 @@ const styles = stylex.create({
   box: { flexGrow: 1, minBlockSize: 0, marginInline: 'auto' },
   code: { flexGrow: 1, minBlockSize: 0, overflow: 'auto' },
   header: { paddingBlockEnd: 8, flexShrink: 0 },
-  title: { flexGrow: 1, flexShrink: 1, minInlineSize: 0 },
+  title: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minInlineSize: 96 },
+  fixed: { flexShrink: 0 },
   chip: { minInlineSize: 0, flexShrink: 1 },
   stage: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, inlineSize: '100%' },
 })
@@ -109,7 +111,7 @@ export function CanvasAutoOpen() {
         const app = list.data.find((a) => a.app_id === id)
         if (app && asked.current === id) {
           asked.current = null
-          actions.openView(appViewKey(id), app.title)
+          actions.openView(appViewKey(id), displayTitle(app.kind, app.title, app.html))
         }
       }, () => { looked.current = false })
     }
@@ -157,7 +159,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   storedRef.current = stored
   const callsRef = useRef(calls)
   callsRef.current = calls
-  const group: CanvasGroup | undefined = found ?? (direct !== undefined && stored !== null ? { key: rest, appId: direct, title: stored.app.title, kind: stored.app.kind, versions: [] } : undefined)
+  const group: CanvasGroup | undefined = found ?? (direct !== undefined && stored !== null ? { key: rest, appId: direct, title: displayTitle(stored.app.kind, stored.app.title, stored.app.html), kind: stored.app.kind, versions: [] } : undefined)
   // Publishing: the sites already online (from every app) and the Vault say which hosts can be offered.
   const [publishing, setPublishing] = useState(false)
   const [sites, setSites] = useState<PublishedSite[]>([])
@@ -294,7 +296,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   }
   const goTo = (i: number) => { const v = versions[i]; if (v) setChosen(v === versions.at(-1) ? null : v.callId) }
   const width = group.kind === 'page' ? DEVICES[device] : null
-  const options = versions.map((v, i) => ({ value: v.callId, label: `Version ${String(i + 1)}${v.callId === EDIT_ID && group.versions.length > 0 ? ' (edited)' : ''}` }))
+  const options = versions.map((v, i) => ({ value: v.callId, label: `v${String(i + 1)}${v.callId === EDIT_ID && group.versions.length > 0 ? ' edited' : ''}` }))
 
   return (
     <FullscreenFrame
@@ -304,15 +306,14 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
         <HStack gap={2} vAlign="center" wrap="nowrap" xstyle={styles.header}>
           <Text weight="medium" maxLines={1} xstyle={styles.title}>{group.title}</Text>
           {versions.length > 1 && (
-            <Selector label="Version" isLabelHidden size="sm" options={options} value={shown.callId} onChange={(v) => setChosen(v === versions.at(-1)!.callId ? null : v)} />
+            <Selector label="Version" isLabelHidden size="sm" width={80} options={options} value={shown.callId} onChange={(v) => setChosen(v === versions.at(-1)!.callId ? null : v)} />
           )}
           {isSheet && !live && (chartCount > 0 || sheetView === 'charts') && (
             <HStack gap={0} role="group" aria-label="Sheet view">
-              <Button label="Sheet" size="sm" variant={sheetView === 'sheet' ? 'secondary' : 'ghost'} aria-pressed={sheetView === 'sheet'} onClick={() => setSheetView('sheet')} />
-              <Button label="Charts" size="sm" variant={sheetView === 'charts' ? 'secondary' : 'ghost'} aria-pressed={sheetView === 'charts'} onClick={() => setSheetView('charts')} />
+              <IconButton label="Sheet" tooltip="Sheet" size="sm" variant={sheetView === 'sheet' ? 'secondary' : 'ghost'} aria-pressed={sheetView === 'sheet'} icon={<Icon icon={TableCellsIcon} size="sm" />} onClick={() => setSheetView('sheet')} />
+              <IconButton label="Charts" tooltip="Charts" size="sm" variant={sheetView === 'charts' ? 'secondary' : 'ghost'} aria-pressed={sheetView === 'charts'} icon={<Icon icon={ChartBarIcon} size="sm" />} onClick={() => setSheetView('charts')} />
             </HStack>
           )}
-          {saveMark !== '' && <Text type="supporting" color="secondary" maxLines={1} data-testid="canvas-save-mark">{saveMark}</Text>}
           {editing ? (
             <>
               <Button label="Save" size="sm" isDisabled={saving} onClick={() => { setError(null); setSaving(true); setCollect((n) => n + 1) }} />
@@ -324,7 +325,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
               {!isText && <IconButton label="Present" tooltip="Present" size="sm" variant="ghost" icon={<Icon icon={PresentationChartBarIcon} size="sm" />} isDisabled={shown.html === ''} onClick={present} />}
               {isSheet && (
                 <>
-                  <IconButton label="Add chart" tooltip="Add chart" size="sm" variant="ghost" icon={<Icon icon={ChartBarIcon} size="sm" />} isDisabled={live || !canEdit} onClick={() => sheetControl.current?.openAddChart()} />
+                  <IconButton label="Add chart" tooltip="Add chart" size="sm" variant="ghost" icon={<Icon icon={ChartPieIcon} size="sm" />} isDisabled={live || !canEdit} onClick={() => sheetControl.current?.openAddChart()} />
                   <DropdownMenu
                     alignment="end"
                     renderTrigger={(trigger) => (
@@ -371,6 +372,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
               {!isSheet && <Button label={site === undefined ? 'Publish' : 'Update'} size="sm" isDisabled={live || shown.html === '' || sessionId === undefined || appId === undefined} onClick={() => { loadHosts(); setPublishing(true) }} />}
             </>
           )}
+          {saveMark !== '' && <Text type="supporting" color="secondary" xstyle={styles.fixed} data-testid="canvas-save-mark">{saveMark}</Text>}
         </HStack>
       )}
     >

@@ -55,6 +55,7 @@ import {
   type ArtifactKind,
 } from "@/artifacts/kind";
 import { seedHref, type ArtifactSeedId } from "@/artifacts/seed";
+import { displayTitle } from "@/chat/display-title";
 import { createHref, draftHref, isCreateKind } from "@/artifacts/create";
 import { goToLogin } from "@/chat/use-conversation";
 import { useCachedState } from "@/ui/page-cache";
@@ -309,17 +310,18 @@ function ArtifactCard({
 function AppCard({ item, onOpen }: { item: Extract<Item, { type: "app" }>; onOpen: () => void }) {
   const { app } = item;
   const { icon, hue } = APP_STYLE[app.kind];
+  const title = displayTitle(app.kind, app.title, app.html);
   return (
-    <ClickableCard label={app.title} onClick={onOpen} width="100%" padding={0}>
+    <ClickableCard label={title} onClick={onOpen} width="100%" padding={0}>
       <VStack>
-        <AppThumb title={app.title} html={app.html} kind={app.kind} />
+        <AppThumb title={title} html={app.html} kind={app.kind} />
         <HStack gap={2} vAlign="center" padding={3}>
           <span style={{ color: hue, display: "flex" }}>
             <Icon icon={icon} size="sm" />
           </span>
           <div style={{ minWidth: 0, flex: 1 }}>
             <Text weight="medium" maxLines={1}>
-              {app.title}
+              {title}
             </Text>
             <Text type="supporting" color="secondary" maxLines={1}>
               Updated <Timestamp value={item.updated_at} format="relative" />

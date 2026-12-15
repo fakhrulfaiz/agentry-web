@@ -1,5 +1,5 @@
 import type { OAITurn } from '@/api/types'
-import { isMiniApp } from '@/chat/mini-app'
+import { editedAppOf, hiddenEditCards, isMiniApp } from '@/chat/mini-app'
 import { isPublishSite, publishResultOf } from '@/chat/publish-site'
 import type { MessageView } from '@/chat/reducer'
 
@@ -14,13 +14,20 @@ export type ChatEntry =
 
 const FINISHED = new Set<OAITurn['status']>(['completed', 'failed', 'cancelled'])
 
+/** A finished edit of an app that opens in the canvas: it gets a card, so it stays out of the folded process (unless a card already covers its app). */
+const isCardEdit = (v: MessageView): boolean => {
+  const app = editedAppOf(v)
+  return app !== null && app.kind !== 'app'
+}
+
 /** Rows that belong to the process of a turn (everything but the final answer, files, commands, notices, actions and Connect buttons). */
-function isProcess(v: MessageView, waiting?: ReadonlySet<string>): boolean {
+function isProcess(v: MessageView, waiting?: ReadonlySet<string>, hidden?: ReadonlySet<string>): boolean {
+  const id = v.id
   // A helper waiting on the user stays visible too.
   if (v.kind === 'subagent' && waiting?.has(v.subagentId)) return false
   // A failed tool call stays visible as its own row; it is never folded away. So does a mini app or a published site (the person is meant to see them). So does a call that carries a
   // Connect button: the user has to act on it, so it must not hide inside a collapsed group.
-  return v.kind === 'reasoning' || (v.kind === 'tool' && v.status !== 'failed' && !v.connect && !isMiniApp(v) && !(isPublishSite(v) && publishResultOf(v) !== null)) || v.kind === 'subagent' || (v.kind === 'assistant' && v.text.trim() !== '')
+  return v.kind === 'reasoning' || (v.kind === 'tool' && v.status !== 'failed' && !v.connect && !isMiniApp(v) && !(isCardEdit(v) && !hidden?.has(id)) && !(isPublishSite(v) && publishResultOf(v) !== null)) || v.kind === 'subagent' || (v.kind === 'assistant' && v.text.trim() !== '')
 }
 
 const COMMANDS = new Set(['command', 'bash', 'shell', 'sandbox_exec', 'run_code'])
@@ -43,6 +50,7 @@ function isRunning(v: MessageView): boolean {
  */
 export function groupTurns(items: MessageView[], turnOf: ReadonlyMap<string, string>, turns: OAITurn[], options: { live?: boolean; waitingSubagents?: ReadonlySet<string> } = {}): ChatEntry[] {
   const turnById = new Map(turns.map((t) => [t.id, t]))
+  const hiddenEdits = hiddenEditCards(items, turnOf)
   const byTurn = new Map<string, MessageView[]>()
   for (const v of items) {
     const id = turnOf.get(v.id)
@@ -55,7 +63,7 @@ export function groupTurns(items: MessageView[], turnOf: ReadonlyMap<string, str
     const busy = !FINISHED.has(turn.status) || views.some((v) => isRunning(v) || v.kind === 'action')
     if (busy && !options.live) continue
     const lastAnswer = views.findLast((v) => v.kind === 'assistant' && v.text.trim() !== '')
-    const process = views.filter((v) => isProcess(v, options.waitingSubagents) && v !== lastAnswer)
+    const process = views.filter((v) => isProcess(v, options.waitingSubagents, hiddenEdits) && v !== lastAnswer)
     const steps = process.filter((v) => v.kind !== 'assistant')
     // One quick tool call and nothing else is just that line, not a block.
     const single = steps.length === 1 && steps[0]!.kind === 'tool' && process.length === 1
