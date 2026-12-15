@@ -12,5 +12,5 @@ export const createHref = (kind: CreateKind): string => `/?create=${kind}`
 export function createMessage(kind: CreateKind, topic: string, styleId: string, count?: number): string {
   const style = styleById(styleId)
   const what = kind === 'slides' ? `Make ${count ?? 5} slides about ${topic.trim()}. Show them in the canvas.` : `Build a one-page website for ${topic.trim()}. Show it in the canvas.`
-  return `${what}\nStyle: ${style.name}. ${style.brief}`
+  return `${what}\nStyle: ${style.name}. ${style.brief} Link the fonts from Google Fonts; do not download or test them.`
 }
