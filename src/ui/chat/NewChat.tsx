@@ -248,8 +248,12 @@ function NewChatInner() {
       const result = await promoter.current.promote({ kind: draftKind, content, ...(message === undefined ? {} : { message }), sessionOptions })
       if (result === null) return false
       if (draftOpened.current) return true
+      // The chat was made without a turn, so the message starts it now, once the document is in it.
+      if (message !== undefined) {
+        await api.sendMessage(result.sessionId, message, {}, files)
+        setPendingFirst(result.sessionId, { text: message, ...(files?.length ? { files } : {}), startLabel: 'Starting the chat…' })
+      }
       draftOpened.current = true
-      if (message !== undefined) setPendingFirst(result.sessionId, { text: message, ...(files?.length ? { files } : {}), startLabel: 'Starting the chat…' })
       window.dispatchEvent(new Event(SESSIONS_CHANGED))
       router.replace(`/c/${encodeURIComponent(result.sessionId)}?app=${encodeURIComponent(result.appId)}`)
       return true
