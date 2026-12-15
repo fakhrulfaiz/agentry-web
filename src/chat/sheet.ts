@@ -17,7 +17,19 @@ export interface Sheet {
   frozenRows?: number
   /** Ranges (`A1:B1`) or single cells (`A1`) set in bold. */
   bold?: string[]
+  /** Charts drawn from ranges of this sheet (the Charts view); at most `MAX_CHARTS`. */
+  charts?: Chart[]
 }
+
+export const CHART_TYPES = ['bar', 'line', 'area', 'pie'] as const
+export type ChartType = (typeof CHART_TYPES)[number]
+/**
+ * `range` (`A1:C6`): its first row holds the series names, its first column the labels, every other column is one series
+ * (a pie uses the first series only).
+ */
+export interface Chart { type: ChartType; title: string; range: string }
+export const MAX_CHARTS = 6
+export const MAX_CHART_TITLE = 80
 
 export interface Workbook { sheets: Sheet[] }
 
@@ -117,9 +129,31 @@ export function parseWorkbook(json: string): ParsedWorkbook {
       if (!Array.isArray(raw.bold) || raw.bold.some((r) => typeof r !== 'string' || parseRange(r) === null)) return { ok: false, error: `Sheet ${name}: bold must be a list of ranges like A1:B1.` }
       if (raw.bold.length > 0) sheet.bold = (raw.bold as string[]).map((r) => r.toUpperCase())
     }
+    if (raw.charts !== undefined) {
+      const charts = parseCharts(raw.charts, name)
+      if (typeof charts === 'string') return { ok: false, error: charts }
+      if (charts.length > 0) sheet.charts = charts
+    }
     sheets.push(sheet)
   }
   return { ok: true, workbook: { sheets } }
+}
+
+/** The charts of a sheet, or the reason they are not valid. */
+function parseCharts(raw: unknown, sheet: string): Chart[] | string {
+  if (!Array.isArray(raw)) return `Sheet ${sheet}: charts must be a list.`
+  if (raw.length > MAX_CHARTS) return `Sheet ${sheet}: a sheet has at most ${String(MAX_CHARTS)} charts.`
+  const out: Chart[] = []
+  for (const [i, c] of (raw as unknown[]).entries()) {
+    const at = `Sheet ${sheet}: chart ${String(i + 1)}`
+    if (!isObject(c)) return `${at} must be an object with type, title and range.`
+    if (typeof c.type !== 'string' || !(CHART_TYPES as readonly string[]).includes(c.type)) return `${at}: type must be one of ${CHART_TYPES.join(', ')}.`
+    if (typeof c.title !== 'string') return `${at}: title must be text.`
+    if (c.title.length > MAX_CHART_TITLE) return `${at}: title is longer than ${String(MAX_CHART_TITLE)} characters.`
+    if (typeof c.range !== 'string' || !c.range.includes(':') || parseRange(c.range) === null) return `${at}: range must be a range like A1:C6 inside ${String(MAX_ROWS)} rows and ${String(MAX_COLS)} columns.`
+    out.push({ type: c.type as ChartType, title: c.title, range: c.range.toUpperCase() })
+  }
+  return out
 }
 
 /** The workbook as the JSON text that is stored: keys in a fixed order, cells in row then column order. */
@@ -127,7 +161,7 @@ export function stringifyWorkbook(workbook: Workbook): string {
   const sheets = workbook.sheets.map((s) => {
     const cells: Record<string, CellValue> = {}
     for (const ref of Object.keys(s.cells).sort(compareRefs)) cells[ref] = s.cells[ref]!
-    return { name: s.name, cells, ...(s.colWidths ? { colWidths: s.colWidths } : {}), ...(s.frozenRows ? { frozenRows: s.frozenRows } : {}), ...(s.bold?.length ? { bold: s.bold } : {}) }
+    return { name: s.name, cells, ...(s.colWidths ? { colWidths: s.colWidths } : {}), ...(s.frozenRows ? { frozenRows: s.frozenRows } : {}), ...(s.bold?.length ? { bold: s.bold } : {}), ...(s.charts?.length ? { charts: s.charts.map((c) => ({ type: c.type, title: c.title, range: c.range })) } : {}) }
   })
   return JSON.stringify({ sheets })
 }
@@ -239,7 +273,7 @@ function textOf(cell: UniverCell): CellValue | undefined {
 }
 
 /** Compresses a set of cells into ranges: runs along a row become `A1:C1`. */
-function boldRanges(cells: Array<{ row: number; col: number }>): string[] {
+export function boldRanges(cells: Array<{ row: number; col: number }>): string[] {
   const rows = new Map<number, number[]>()
   for (const { row, col } of cells) rows.set(row, [...(rows.get(row) ?? []), col])
   const out: string[] = []
@@ -353,4 +387,46 @@ export function thumbRows(json: string, maxRows = 7, maxCols = 5): string[][] | 
 export function sheetFileName(title: string, extension: 'xlsx' | 'csv'): string {
   const base = title.replace(/[^\p{L}\p{N}._ -]+/gu, '-').replace(/\s+/gu, ' ').trim().slice(0, 80)
   return `${base === '' ? 'spreadsheet' : base}.${extension}`
+}
+
+// ---- Charts ---------------------------------------------------------------------------------------------------
+
+export interface ChartSeries { name: string; values: Array<number | null> }
+export interface ChartData { labels: string[]; series: ChartSeries[] }
+
+/** A cell's value as the chart reads it: a formula takes its computed value. */
+function shown(sheet: Sheet, values: ComputedValues | undefined, ref: string): CellValue | undefined {
+  const raw = sheet.cells[ref]
+  if (typeof raw === 'string' && raw.startsWith('=')) return values?.[sheet.name]?.[ref]
+  return raw
+}
+
+const asNumber = (v: CellValue | undefined): number | null => {
+  if (typeof v === 'number') return v
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v)
+  return null
+}
+
+const asText = (v: CellValue | undefined): string => (v === undefined ? '' : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v))
+
+/** What a chart draws: the range's first row names the series, its first column labels the rows (a pie keeps the first series). Text and empty cells are gaps. */
+export function chartData(sheet: Sheet, values: ComputedValues | undefined, chart: Chart): ChartData {
+  const r = parseRange(chart.range)
+  if (r === null) return { labels: [], series: [] }
+  const labels: string[] = []
+  for (let row = r.r1 + 1; row <= r.r2; row++) labels.push(asText(shown(sheet, values, refOf(row, r.c1))))
+  const series: ChartSeries[] = []
+  const last = chart.type === 'pie' ? Math.min(r.c2, r.c1 + 1) : r.c2
+  for (let col = r.c1 + 1; col <= last; col++) {
+    const name = asText(shown(sheet, values, refOf(r.r1, col)))
+    const nums: Array<number | null> = []
+    for (let row = r.r1 + 1; row <= r.r2; row++) nums.push(asNumber(shown(sheet, values, refOf(row, col))))
+    series.push({ name: name === '' ? `Series ${String(series.length + 1)}` : name, values: nums })
+  }
+  return { labels, series }
+}
+
+/** `A1:C6` for a selection (a single cell stays `A1`); both ends are cells inside the limits. */
+export function rangeText(r1: number, c1: number, r2: number, c2: number): string {
+  return `${refOf(Math.min(r1, r2), Math.min(c1, c2))}:${refOf(Math.max(r1, r2), Math.max(c1, c2))}`
 }

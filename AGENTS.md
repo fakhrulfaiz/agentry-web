@@ -31,7 +31,7 @@ Agentry has both agents and bots, and both are current focus. They may need to b
 - Reconnect backoff: 1s doubling to a 30s cap; always resend `Last-Event-ID`.
 - UI from astryx components and tokens; StyleX only for layout glue; no other CSS framework. Branding "Agentry"; no Anthropic name, logo, mark, licensed fonts, or exact colors in Agentry's own brand. Exception (user's decision 2026-11-29): third-party integrations may show their own name and logo where that integration appears (connectors, Connect agents such as Claude Code), like Gmail's logo on its connector.
 - Check a new dependency's licence (MIT or similar) before adding it; the Tiptap packages (document editor) are MIT.
-- Spreadsheet editor: Univer open-source presets only (`@univerjs/presets`, `@univerjs/preset-sheets-core`, Apache-2.0); never `@univerjs-pro/*`. Only `src/ui/preview/univer-host.ts` imports it, through a dynamic `import()` in `SheetEditor`, so other pages do not load it. Excel export uses `exceljs` (MIT).
+- Spreadsheet editor: Univer open-source presets only (`@univerjs/presets`, `@univerjs/preset-sheets-core`, Apache-2.0); never `@univerjs-pro/*`. Only `src/ui/preview/univer-host.ts` imports it, through a dynamic `import()` in `SheetEditor`, so other pages do not load it. Excel export uses `exceljs` (MIT). Sheet charts use Recharts (`recharts`, MIT, React 19 supported); only `src/ui/preview/ChartPlot.tsx` imports it, through a dynamic `import()` in `SheetCharts`, so a sheet that never opens Charts does not load it. Excel import is `src/chat/sheet-import.ts` (`exceljs`, loaded only on import).
 - Exact dependency versions (no `^`/`~`) for astryx (`0.7.17`) and StyleX (`0.19.1`, including the `@stylexswc/*` compiler packages).
 
 ## Toolchain and commands

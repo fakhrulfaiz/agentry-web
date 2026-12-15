@@ -9,7 +9,9 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
-import { parseWorkbook, stringifyWorkbook, type ComputedValues, type Workbook } from '@/chat/sheet'
+import { parseWorkbook, stringifyWorkbook, type Chart, type ComputedValues, type Workbook } from '@/chat/sheet'
+import { AddChartDialog } from './AddChartDialog'
+import { SheetCharts } from './SheetCharts'
 import type { SheetHandle } from './univer-host'
 
 /** How long after the last change the sheet is saved. */
@@ -24,18 +26,27 @@ export type SheetSaveResult = { ok: true } | { ok: false; message: string; lates
 export interface SheetControl {
   workbook: () => Workbook
   values: () => ComputedValues
+  /** Opens the Add chart form. */
+  openAddChart: () => void
+  /** Puts a whole other workbook (an imported file) in the grid; it saves like any edit. */
+  replaceWorkbook: (workbook: Workbook) => void
 }
+
+/** Which of the two views of a sheet is shown; the grid stays mounted under Charts. */
+export type SheetView = 'sheet' | 'charts'
 
 const styles = stylex.create({
   root: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, inlineSize: '100%' },
   grid: { position: 'relative', flexGrow: 1, minBlockSize: 240, overflow: 'hidden' },
+  hidden: { visibility: 'hidden' },
+  fill: { position: 'absolute', inset: 0 },
 })
 
 /** Where saving stands; `SHEET_STATUS_WORDS` has the words for the canvas header. */
 export type SheetStatus = 'saved' | 'saving' | 'unsaved' | 'failed'
 export const SHEET_STATUS_WORDS: Record<SheetStatus, string> = { saved: 'Saved', saving: 'Saving…', unsaved: 'Unsaved', failed: 'Not saved' }
 
-export function SheetEditor({ html, editable, onSave, controlRef, onStatus }: {
+export function SheetEditor({ html, editable, onSave, controlRef, onStatus, view = 'sheet', onView, onChartCount }: {
   /** The JSON workbook to show (the newest version). */
   html: string
   /** A person may change it (an older version or a missing connection may not be). */
@@ -44,6 +55,11 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus }: {
   controlRef?: MutableRefObject<SheetControl | null>
   /** Told whenever saving moves on (so the canvas header can show it); `null` while the sheet cannot be edited. */
   onStatus?: (status: SheetStatus | null) => void
+  view?: SheetView
+  /** Asks for a view (adding a chart shows Charts). */
+  onView?: (view: SheetView) => void
+  /** Told how many charts the workbook has. */
+  onChartCount?: (count: number) => void
 }) {
   const parsed = useMemo(() => parseWorkbook(html), [html])
   const container = useRef<HTMLDivElement>(null)
@@ -68,11 +84,26 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus }: {
   const flushRef = useRef<() => Promise<void>>(async () => undefined)
   /** The first workbook to show: later text comes through the effect below. */
   const first = useRef(parsed.ok ? parsed.workbook : null)
+  /** Charts by sheet name: Univer knows nothing of them, so they are merged into every snapshot. */
+  const charts = useRef<Record<string, Chart[]>>(chartsOf(first.current))
+  const [rev, setRev] = useState(0)
+  const [adding, setAdding] = useState<string | null>(null)
+  const onViewRef = useRef(onView)
+  onViewRef.current = onView
+  const onCountRef = useRef(onChartCount)
+  onCountRef.current = onChartCount
+  /** The workbook as it is now: the editor's cells plus the charts. */
+  const read = (): Workbook => {
+    const wb = handle.current!.snapshot()
+    return { sheets: wb.sheets.map(({ charts: _own, ...s }) => (charts.current[s.name]?.length ? { ...s, charts: charts.current[s.name] } : s)) }
+  }
+  const countCharts = () => onCountRef.current?.(Object.values(charts.current).reduce((n, l) => n + l.length, 0))
 
   const settle = () => {
     const h = handle.current
     if (h === null || !canEditRef.current) return
-    const now = stringifyWorkbook(h.snapshot())
+    setRev((n) => n + 1)
+    const now = stringifyWorkbook(read())
     if (now === baseline.current) return
     lastJson.current = now
     dirty.current = true
@@ -98,7 +129,9 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus }: {
       const latest = result.latest === undefined ? null : parseWorkbook(result.latest)
       if (latest?.ok && handle.current) {
         handle.current.setWorkbook(latest.workbook)
-        lastJson.current = baseline.current = stringifyWorkbook(handle.current.snapshot())
+        charts.current = chartsOf(latest.workbook)
+        countCharts()
+        lastJson.current = baseline.current = stringifyWorkbook(read())
       }
       return
     }
@@ -124,8 +157,22 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus }: {
       if (gone) { h.dispose(); return }
       mounted = h
       handle.current = h
-      baseline.current = lastJson.current = stringifyWorkbook(h.snapshot())
-      if (controlRef) controlRef.current = { workbook: () => h.snapshot(), values: () => h.values() }
+      baseline.current = lastJson.current = stringifyWorkbook(read())
+      if (controlRef) {
+        controlRef.current = {
+          workbook: read,
+          values: () => h.values(),
+          openAddChart: () => { setAdding(h.selection?.()?.range ?? ''); onViewRef.current?.('charts') },
+          replaceWorkbook: (wb) => {
+            h.setWorkbook(wb)
+            charts.current = chartsOf(wb)
+            countCharts()
+            window.clearTimeout(settleTimer.current)
+            settleRef.current()
+          },
+        }
+      }
+      countCharts()
       setReady(true)
     }).catch(() => { if (!gone) setLoadError('Could not load the spreadsheet editor.') })
     return () => {
@@ -157,15 +204,57 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus }: {
     const next = stringifyWorkbook(parsed.workbook)
     if (next === baseline.current) return
     h.setWorkbook(parsed.workbook)
-    lastJson.current = baseline.current = stringifyWorkbook(h.snapshot())
+    charts.current = chartsOf(parsed.workbook)
+    countCharts()
+    setRev((n) => n + 1)
+    lastJson.current = baseline.current = stringifyWorkbook(read())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, parsed])
+
+  const changeCharts = (next: Record<string, Chart[]>) => {
+    charts.current = next
+    countCharts()
+    settleRef.current()
+  }
+  const shownData = useMemo(() => {
+    if (view !== 'charts' || !ready || handle.current === null) return null
+    return { workbook: read(), values: handle.current.values() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, ready, rev])
 
   return (
     <div {...stylex.props(styles.root)} data-testid="sheet-editor">
       {!parsed.ok && <Banner status="error" title={parsed.error} />}
       {loadError !== null && <Banner status="error" title={loadError} />}
       {status === 'failed' && failure !== null && <Banner status="error" title={failure} />}
-      {parsed.ok && <div ref={container} {...stylex.props(styles.grid)} aria-label="Spreadsheet" />}
+      {parsed.ok && (
+        <div {...stylex.props(styles.grid)}>
+          <div ref={container} {...stylex.props(styles.fill, view === 'charts' && styles.hidden)} aria-label="Spreadsheet" aria-hidden={view === 'charts'} />
+          {view === 'charts' && shownData !== null && (
+            <SheetCharts
+              workbook={shownData.workbook}
+              values={shownData.values}
+              canEdit={editable}
+              onAdd={() => setAdding(handle.current?.selection?.()?.range ?? '')}
+              onRemove={(sheet, index) => changeCharts({ ...charts.current, [sheet]: (charts.current[sheet] ?? []).filter((_, i) => i !== index) })}
+            />
+          )}
+        </div>
+      )}
+      <AddChartDialog
+        isOpen={adding !== null}
+        initialRange={adding ?? ''}
+        onClose={() => setAdding(null)}
+        onAdd={(chart) => {
+          const sheet = handle.current?.selection?.()?.sheet ?? handle.current?.snapshot().sheets[0]?.name
+          if (sheet === undefined) return
+          changeCharts({ ...charts.current, [sheet]: [...(charts.current[sheet] ?? []), chart].slice(0, 6) })
+          setAdding(null)
+          onViewRef.current?.('charts')
+        }}
+      />
     </div>
   )
 }
+
+const chartsOf = (wb: Workbook | null): Record<string, Chart[]> => Object.fromEntries((wb?.sheets ?? []).filter((s) => s.charts?.length).map((s) => [s.name, s.charts!]))

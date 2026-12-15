@@ -7,13 +7,15 @@ import SheetsCoreEnUS from '@univerjs/preset-sheets-core/locales/en-US'
 import { CommandType, createUniver, defaultTheme, LocaleType, mergeLocales } from '@univerjs/presets'
 import '@univerjs/preset-sheets-core/lib/index.css'
 import { isDarkNow } from '@/ui/shared/use-is-dark'
-import { columnLetters, parseRef, fromUniver, toUniver, type CellValue, type ComputedValues, type UniverWorkbook, type Workbook } from '@/chat/sheet'
+import { columnLetters, parseRef, rangeText, fromUniver, toUniver, type CellValue, type ComputedValues, type UniverWorkbook, type Workbook } from '@/chat/sheet'
 
 export interface SheetHandle {
   /** The workbook as it is now (formulas as text). */
   snapshot: () => Workbook
   /** Computed values of formula cells, by sheet name and cell. */
   values: () => ComputedValues
+  /** The active sheet and the selected range (cut to where there is data), or null when nothing is selected. */
+  selection: () => { sheet: string; range: string } | null
   setEditable: (editable: boolean) => void
   /** Replaces everything shown (a newer version arrived). */
   setWorkbook: (workbook: Workbook) => void
@@ -92,6 +94,19 @@ export async function mountSheet(container: HTMLElement, workbook: Workbook, edi
         out[sheet.name] = values
       }
       return out
+    },
+    selection: () => {
+      try {
+        const sheet = book.getActiveSheet()
+        const r = sheet.getSelection()?.getActiveRange()?.getRange()
+        if (!r) return null
+        const name = sheet.getSheetName()
+        const rows = (data().sheets[sheet.getSheetId()]?.cellData ?? {})
+        let lastRow = 0
+        let lastCol = 0
+        for (const [row, cols] of Object.entries(rows)) for (const col of Object.keys(cols ?? {})) { lastRow = Math.max(lastRow, Number(row)); lastCol = Math.max(lastCol, Number(col)) }
+        return { sheet: name, range: rangeText(r.startRow, r.startColumn, Math.min(r.endRow, Math.max(lastRow, r.startRow)), Math.min(r.endColumn, Math.max(lastCol, r.startColumn))) }
+      } catch { return null }
     },
     setEditable: (value) => { canEdit = value; book.setEditable(value) },
     setWorkbook: (next) => {

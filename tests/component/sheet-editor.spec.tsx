@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { canvasGroups } from '@/chat/canvas'
@@ -33,6 +33,9 @@ vi.mock('@/ui/preview/univer-host', () => ({
     }
   },
 }))
+
+// Recharts needs layout: the drawing module is replaced by a stand-in that lists what it was given.
+vi.mock('@/ui/preview/ChartPlot', () => ({ ChartPlot: ({ type, data }: { type: string; data: { series: Array<{ name: string; values: unknown[] }> } }) => <div data-testid="plot">{`${type}:${data.series.map((x) => `${x.name}=${x.values.join('/')}`).join(',')}`}</div> }))
 
 const sheetJson = (cells: Record<string, string | number> = { A1: 'Item', B1: 'Price' }) => JSON.stringify({ sheets: [{ name: 'Sheet1', cells }] })
 /** What a person typing into Univer does to its data. */
@@ -182,5 +185,58 @@ describe('a spreadsheet in the canvas', () => {
     list.mockResolvedValue({ object: 'list', data: [stored(sheetJson({ A1: 'Agent wrote this' }), 40, false)] })
     type('A2', 'Mine')
     await waitFor(() => expect(host.state.workbook!.sheets[0]!.cells).toEqual({ A1: 'Agent wrote this' }), { timeout: 4000 })
+  })
+
+  const withChart = () => JSON.stringify({ sheets: [{ name: 'Sheet1', cells: { A1: 'Item', B1: 'Price', A2: 'Tea', B2: 3, A3: 'Milk', B3: '=B2*2' }, charts: [{ type: 'bar', title: 'Spending', range: 'A1:B3' }] }] })
+
+  it('shows the Charts view with computed values, keeps the grid mounted, and saves a removed chart', async () => {
+    quiet()
+    vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [stored(withChart(), 20, true)] })
+    const save = vi.spyOn(api, 'saveSessionApp').mockResolvedValue(stored(sheetJson(), 30, true))
+    host.state.workbook = null
+    render(view())
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    const toggle = await screen.findByRole('button', { name: 'Charts' })
+    await userEvent.click(toggle)
+    expect(await screen.findByTestId('plot')).toHaveTextContent('bar:Price=3/7')
+    expect(screen.getByText('Spending')).toBeInTheDocument()
+    expect(host.state.disposed).toBe(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Spending' }))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 4000 })
+    expect(JSON.parse(save.mock.calls[0]![2]).sheets[0].charts).toBeUndefined()
+  })
+
+  it('adds a chart from the dialog and saves it in the workbook', async () => {
+    quiet()
+    vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [stored(sheetJson({ A1: 'Item', B1: 'Price', A2: 'Tea', B2: 3 }), 20, true)] })
+    const save = vi.spyOn(api, 'saveSessionApp').mockResolvedValue(stored(sheetJson(), 30, true))
+    render(view())
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    expect(screen.queryByRole('button', { name: 'Charts' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Add chart' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Line' }))
+    await userEvent.type(within(dialog).getByLabelText('Range'), 'A1:B2')
+    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Prices')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add chart' }))
+    expect(await screen.findByTestId('plot')).toHaveTextContent('line:Price=3')
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 4000 })
+    expect(JSON.parse(save.mock.calls[0]![2]).sheets[0].charts).toEqual([{ type: 'line', title: 'Prices', range: 'A1:B2' }])
+  })
+
+  it('imports a CSV into the grid and saves it as the person\'s edit; a bad file shows the reason', async () => {
+    quiet()
+    vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [stored(sheetJson(), 20, true)] })
+    const save = vi.spyOn(api, 'saveSessionApp').mockResolvedValue(stored(sheetJson(), 30, true))
+    render(view())
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    const input = screen.getByTestId('sheet-import-input')
+    fireEvent.change(input, { target: { files: [new File(['Name,Qty\nTea,2\n'], 'stock.csv', { type: 'text/csv' })] } })
+    await waitFor(() => expect(host.state.set).toHaveLength(1))
+    expect(host.state.workbook!.sheets[0]!.cells).toEqual({ A1: 'Name', B1: 'Qty', A2: 'Tea', B2: 2 })
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 4000 })
+    expect(JSON.parse(save.mock.calls[0]![2]).sheets[0].cells.B2).toBe(2)
+    fireEvent.change(input, { target: { files: [new File(['not a zip'], 'x.xlsx')] } })
+    expect(await screen.findByText('This is not a spreadsheet.')).toBeInTheDocument()
   })
 })

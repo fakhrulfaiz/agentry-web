@@ -15,7 +15,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { Link } from '@astryxdesign/core/Link'
-import { ArrowDownTrayIcon, ArrowPathIcon, ArrowTopRightOnSquareIcon, ChevronLeftIcon, ChevronRightIcon, PresentationChartBarIcon } from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, ArrowPathIcon, ArrowTopRightOnSquareIcon, ArrowUpTrayIcon, ChartBarIcon, ChevronLeftIcon, ChevronRightIcon, PresentationChartBarIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '@/api/client'
@@ -36,7 +36,8 @@ import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { CodeBlock } from '@/ui/preview/renderers'
 import { normalizeDoc } from '@/ui/preview/doc-schema'
 import { DocEditor, type DocSaveResult } from '@/ui/preview/DocEditor'
-import { SHEET_STATUS_WORDS, SheetEditor, type SheetControl, type SheetStatus } from '@/ui/preview/SheetEditor'
+import { importFile } from '@/chat/sheet-import'
+import { SHEET_STATUS_WORDS, SheetEditor, type SheetControl, type SheetStatus, type SheetView } from '@/ui/preview/SheetEditor'
 
 /** The stored copy is the agent's last text when they agree once both are written the way the editor writes them. */
 function sameDoc(stored: string, last: string | undefined, kind: string | undefined): boolean {
@@ -187,6 +188,10 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   const [replay, setReplay] = useState(0)
   const [device, setDevice] = useStoredChoice<(typeof DEVICE_IDS)[number]>('canvas-device', 'desktop', DEVICE_IDS)
   const [saveMark, setSaveMark] = useState('')
+  const [sheetView, setSheetView] = useState<SheetView>('sheet')
+  const [chartCount, setChartCount] = useState(0)
+  const [notices, setNotices] = useState<string[]>([])
+  const picker = useRef<HTMLInputElement>(null)
   const setSheetMark = useCallback((status: SheetStatus | null) => setSaveMark(status === null ? '' : SHEET_STATUS_WORDS[status]), [])
   // Presenting: the deck gets the keyboard.
   useEffect(() => {
@@ -267,6 +272,26 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
     saveBytes(sheetFileName(group.title, format), await bytes, format === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
   }
   const at = versions.indexOf(shown)
+  const pickFile = (accept: string) => {
+    const input = picker.current
+    if (input === null) return
+    input.accept = accept
+    input.value = ''
+    input.click()
+  }
+  const importPicked = async (file: File | undefined) => {
+    if (file === undefined) return
+    setError(null)
+    setNotices([])
+    try {
+      const { workbook, notices: cut } = await importFile(file)
+      setNotices(cut)
+      setSheetView('sheet')
+      sheetControl.current?.replaceWorkbook(workbook)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not open this file.')
+    }
+  }
   const goTo = (i: number) => { const v = versions[i]; if (v) setChosen(v === versions.at(-1) ? null : v.callId) }
   const width = group.kind === 'page' ? DEVICES[device] : null
   const options = versions.map((v, i) => ({ value: v.callId, label: `Version ${String(i + 1)}${v.callId === EDIT_ID && group.versions.length > 0 ? ' (edited)' : ''}` }))
@@ -281,6 +306,12 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
           {versions.length > 1 && (
             <Selector label="Version" isLabelHidden size="sm" options={options} value={shown.callId} onChange={(v) => setChosen(v === versions.at(-1)!.callId ? null : v)} />
           )}
+          {isSheet && !live && (chartCount > 0 || sheetView === 'charts') && (
+            <HStack gap={0} role="group" aria-label="Sheet view">
+              <Button label="Sheet" size="sm" variant={sheetView === 'sheet' ? 'secondary' : 'ghost'} aria-pressed={sheetView === 'sheet'} onClick={() => setSheetView('sheet')} />
+              <Button label="Charts" size="sm" variant={sheetView === 'charts' ? 'secondary' : 'ghost'} aria-pressed={sheetView === 'charts'} onClick={() => setSheetView('charts')} />
+            </HStack>
+          )}
           {saveMark !== '' && <Text type="supporting" color="secondary" maxLines={1} data-testid="canvas-save-mark">{saveMark}</Text>}
           {editing ? (
             <>
@@ -291,6 +322,21 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
             <>
               {!isText && <Button label="Edit" size="sm" variant="secondary" isDisabled={!canEdit} onClick={startEdit} />}
               {!isText && <IconButton label="Present" tooltip="Present" size="sm" variant="ghost" icon={<Icon icon={PresentationChartBarIcon} size="sm" />} isDisabled={shown.html === ''} onClick={present} />}
+              {isSheet && (
+                <>
+                  <IconButton label="Add chart" tooltip="Add chart" size="sm" variant="ghost" icon={<Icon icon={ChartBarIcon} size="sm" />} isDisabled={live || !canEdit} onClick={() => sheetControl.current?.openAddChart()} />
+                  <DropdownMenu
+                    alignment="end"
+                    renderTrigger={(trigger) => (
+                      <IconButton {...trigger} label="Import" tooltip="Import" size="sm" variant="ghost" icon={<Icon icon={ArrowUpTrayIcon} size="sm" />} isDisabled={live || !canEdit} />
+                    )}
+                    items={[
+                      { label: 'Excel (.xlsx)', onClick: () => pickFile('.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') },
+                      { label: 'CSV (.csv)', onClick: () => pickFile('.csv,text/csv') },
+                    ]}
+                  />
+                </>
+              )}
               {isSheet ? (
                 <DropdownMenu
                   alignment="end"
@@ -378,9 +424,11 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
       )}
       <div ref={stage} data-testid="canvas-stage" {...stylex.props(styles.stage)}>
         {error !== null && <Banner status="error" title={error} />}
+        {notices.length > 0 && <Banner status="warning" title={notices.join(' ')} />}
+        {isSheet && <input ref={picker} type="file" hidden data-testid="sheet-import-input" onChange={(e) => void importPicked(e.target.files?.[0])} />}
         {isSheet ? (
           shown.html === '' || live ? <AppBuilding title={group.title} /> : (
-            <SheetEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} editable={current !== null && newest} onSave={saveText} controlRef={sheetControl} onStatus={setSheetMark} />
+            <SheetEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} editable={current !== null && newest} onSave={saveText} controlRef={sheetControl} onStatus={setSheetMark} view={sheetView} onView={setSheetView} onChartCount={setChartCount} />
           )
         ) : isDoc ? (
           shown.html === '' ? <AppBuilding title={group.title} /> : (
