@@ -120,6 +120,17 @@ describe('ArtifactsPage', () => {
     expect(apiMock.createSessionApp).toHaveBeenCalledWith('sesn_9', { title: 'Untitled document', kind: 'doc', html: '<p></p>' })
   })
 
+  it('makes the chat, then a blank spreadsheet in it, then opens it', async () => {
+    apiMock.models.mockResolvedValue(['m1', 'm2'])
+    apiMock.createSession.mockResolvedValue({ id: 'sesn_9' })
+    apiMock.createSessionApp.mockResolvedValue({ app_id: 'app_abc', title: 'Untitled spreadsheet', kind: 'sheet', updated_at: 1 })
+    render(<ArtifactsPage />)
+    await userEvent.click(within(screen.getByRole('group', { name: 'Make something new' })).getByRole('button', { name: 'Sheets' }))
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/c/sesn_9?app=app_abc'))
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: '', title: 'Untitled spreadsheet', model: 'm1' })
+    expect(apiMock.createSessionApp).toHaveBeenCalledWith('sesn_9', { title: 'Untitled spreadsheet', kind: 'sheet', html: '{"sheets":[{"name":"Sheet1","cells":{}}]}' })
+  })
+
   it('shows an error under the tiles when the document cannot be made', async () => {
     apiMock.models.mockResolvedValue(['m1'])
     apiMock.createSession.mockResolvedValue({ id: 'sesn_9' })

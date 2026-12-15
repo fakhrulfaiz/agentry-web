@@ -3,6 +3,7 @@ allowBuilds:
   '@astryxdesign/core': false
   '@swc/core': false
   esbuild: false
+  protobufjs: false
   sharp: false
   unrs-resolver: false
 minimumReleaseAgeExclude:

@@ -6,16 +6,18 @@ type ToolView = Extract<MessageView, { kind: 'tool' }>
 export const SHOW_APP = 'show_app'
 /** Changes part of an app's current HTML; its result carries the new whole app like a `show_app` result. */
 export const EDIT_APP = 'edit_app'
+/** Changes cells of a spreadsheet; its result carries the whole new workbook like `edit_app`. */
+export const EDIT_CELLS = 'edit_cells'
 
 /** A title is plain text, but models often write it as HTML: `&amp;` becomes `&`. */
 export function plainTitle(title: string): string {
   return title.trim().replace(/&(amp|lt|gt|quot|apos|#39);/gu, (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" })[name]!)
 }
 
-/** `app`: inline in the chat; `slides`, `page` and `doc` (an editable document) open in the canvas. */
-export type AppKind = 'app' | 'slides' | 'page' | 'doc'
+/** `app`: inline in the chat; `slides`, `page`, `doc` (an editable document) and `sheet` (a spreadsheet) open in the canvas. */
+export type AppKind = 'app' | 'slides' | 'page' | 'doc' | 'sheet'
 
-const kindOf = (value: unknown): AppKind | undefined => (value === 'app' || value === 'slides' || value === 'page' || value === 'doc' ? value : undefined)
+const kindOf = (value: unknown): AppKind | undefined => (value === 'app' || value === 'slides' || value === 'page' || value === 'doc' || value === 'sheet' ? value : undefined)
 
 export interface MiniApp {
   /** The id a later call uses to replace this app; absent until the tool answered (or the call named one). */
@@ -49,9 +51,9 @@ export function miniAppOf(view: ToolView): MiniApp | null {
   return { appId, title, html: args.html, kind: kindOf(out?.kind) ?? kindOf(args.kind) ?? 'app' }
 }
 
-/** The app a finished `edit_app` call made (its result), or null for a running, failed or unreadable call. */
+/** The app a finished `edit_app` or `edit_cells` call made (its result), or null for a running, failed or unreadable call. */
 export function editedAppOf(view: MessageView): MiniApp | null {
-  if (view.kind !== 'tool' || view.name !== EDIT_APP || view.status === 'failed') return null
+  if (view.kind !== 'tool' || (view.name !== EDIT_APP && view.name !== EDIT_CELLS) || view.status === 'failed') return null
   const out = object(view.output)
   if (out === undefined || typeof out.html !== 'string' || out.html.trim() === '' || typeof out.app_id !== 'string') return null
   return {

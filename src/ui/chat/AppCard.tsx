@@ -31,10 +31,11 @@ const styles = stylex.create({
   well: { overflow: 'hidden', borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-card'] },
 })
 
-const KIND_LABEL: Record<AppKind, string> = { app: 'Mini app', slides: 'Slides', page: 'Web page', doc: 'Document' }
+const KIND_LABEL: Record<AppKind, string> = { app: 'Mini app', slides: 'Slides', page: 'Web page', doc: 'Document', sheet: 'Spreadsheet' }
 
-function saveFile(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }))
+/** Saves bytes or text as a file the browser downloads. */
+export function saveBytes(name: string, data: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([data], { type }))
   const link = document.createElement('a')
   link.href = url
   link.download = name
@@ -43,13 +44,13 @@ function saveFile(name: string, text: string, type: string) {
 }
 
 export function downloadApp(app: Pick<MiniApp, 'title' | 'html' | 'kind'>) {
-  saveFile(app.kind === 'doc' ? docFileName(app.title, 'html') : appFileName(app.title), standaloneHtml(app), 'text/html')
+  saveBytes(app.kind === 'doc' ? docFileName(app.title, 'html') : appFileName(app.title), standaloneHtml(app), 'text/html')
 }
 
 /** A document as Markdown or as a standalone page. */
 export function downloadDoc(app: Pick<MiniApp, 'title' | 'html'>, format: 'md' | 'html') {
-  if (format === 'md') saveFile(docFileName(app.title, 'md'), docToMarkdown(app.html), 'text/markdown')
-  else saveFile(docFileName(app.title, 'html'), standaloneHtml({ ...app, kind: 'doc' }), 'text/html')
+  if (format === 'md') saveBytes(docFileName(app.title, 'md'), docToMarkdown(app.html), 'text/markdown')
+  else saveBytes(docFileName(app.title, 'html'), standaloneHtml({ ...app, kind: 'doc' }), 'text/html')
 }
 
 /** A `show_app` call in an agent chat. */

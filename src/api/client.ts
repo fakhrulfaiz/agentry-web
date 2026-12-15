@@ -575,8 +575,8 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/apps`, undefined, signal)
   },
 
-  /** Makes an app by hand (a blank document) in a chat, with no model turn (`POST /v1/agents/sessions/{id}/apps`). */
-  createSessionApp(id: string, body: { title: string; kind: 'doc'; html: string }): Promise<CreatedSessionApp> {
+  /** Makes an app by hand (a blank document or spreadsheet) in a chat, with no model turn (`POST /v1/agents/sessions/{id}/apps`). */
+  createSessionApp(id: string, body: { title: string; kind: 'doc' | 'sheet'; html: string }): Promise<CreatedSessionApp> {
     return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}/apps`, body)
   },
 

@@ -18,6 +18,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { Timestamp } from "@astryxdesign/core/Timestamp";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
+  ChartBarSquareIcon,
   CodeBracketIcon,
   DocumentIcon,
   DocumentTextIcon,
@@ -57,6 +58,7 @@ import { seedHref, type ArtifactSeedId } from "@/artifacts/seed";
 import { createHref, isCreateKind } from "@/artifacts/create";
 import { goToLogin } from "@/chat/use-conversation";
 import { blankDoc } from "@/chat/doc";
+import { blankSheetJson } from "@/chat/sheet";
 import { pickModel, readModelCookie } from "@/ui/chat/model-cookie";
 import { SESSIONS_CHANGED } from "@/ui/shell/session-actions";
 import { useCachedState } from "@/ui/page-cache";
@@ -86,9 +88,11 @@ const tint = (hue: string, percent: number): string =>
   `color-mix(in srgb, ${hue} ${percent}%, transparent)`;
 
 const TILES: {
-  id: ArtifactSeedId;
+  id: ArtifactSeedId | "sheets";
   label: string;
   kind: ArtifactKind;
+  /** Overrides the colour of `kind`. */
+  hue?: string;
   icon: IconType;
 }[] = [
   { id: "docs", label: "Docs", kind: "doc", icon: DocumentTextIcon },
@@ -99,7 +103,8 @@ const TILES: {
     icon: PresentationChartBarIcon,
   },
   { id: "website", label: "Website", kind: "code", icon: GlobeAltIcon },
-  { id: "data", label: "Data", kind: "sheet", icon: TableCellsIcon },
+  { id: "sheets", label: "Sheets", kind: "sheet", icon: TableCellsIcon },
+  { id: "data", label: "Data", kind: "other", hue: "#14b8a6", icon: ChartBarSquareIcon },
 ];
 
 type Filter = "all" | "docs" | "slides" | "websites" | "sheets" | "other";
@@ -120,7 +125,7 @@ type Item =
 
 function filterOf(item: Item): Exclude<Filter, "all"> {
   if (item.type === "app") {
-    return item.app.kind === "slides" ? "slides" : item.app.kind === "page" ? "websites" : item.app.kind === "doc" ? "docs" : "other";
+    return item.app.kind === "slides" ? "slides" : item.app.kind === "page" ? "websites" : item.app.kind === "doc" ? "docs" : item.app.kind === "sheet" ? "sheets" : "other";
   }
   // Pages, Markdown and CSV are all "code" to the preview, but not to someone looking for them.
   const name = item.artifact.name.toLowerCase();
@@ -137,6 +142,7 @@ function filterOf(item: Item): Exclude<Filter, "all"> {
 const APP_STYLE: Record<SessionApp["kind"], { icon: IconType; hue: string }> = {
   slides: KIND_STYLE.slides,
   doc: KIND_STYLE.doc,
+  sheet: KIND_STYLE.sheet,
   page: { icon: GlobeAltIcon, hue: KIND_STYLE.code.hue },
   app: { icon: Squares2X2Icon, hue: KIND_STYLE.other.hue },
 };
@@ -199,7 +205,7 @@ function Tile({
   /** Making it: the tile waits. */
   isBusy?: boolean;
 }) {
-  const { hue } = KIND_STYLE[tile.kind];
+  const hue = tile.hue ?? KIND_STYLE[tile.kind].hue;
   return (
     <button
       type="button"
@@ -394,14 +400,14 @@ export function ArtifactsPage() {
   };
 
   // A blank document: a chat with no model turn, then the document in it, then the chat with the document open.
-  const makeDoc = async () => {
+  const makeBlank = async (kind: "doc" | "sheet") => {
     setMaking(true);
     setMakeError(null);
     try {
       const model = pickModel(await api.models(), readModelCookie());
-      const title = "Untitled document";
+      const title = kind === "doc" ? "Untitled document" : "Untitled spreadsheet";
       const session = await api.createSession({ text: "", title, model });
-      const app = await api.createSessionApp(session.id, { title, kind: "doc", html: blankDoc() });
+      const app = await api.createSessionApp(session.id, { title, kind, html: kind === "doc" ? blankDoc() : blankSheetJson() });
       window.dispatchEvent(new Event(SESSIONS_CHANGED));
       router.push(`/c/${encodeURIComponent(session.id)}?app=${encodeURIComponent(app.app_id)}`);
     } catch (err) {
@@ -409,7 +415,7 @@ export function ArtifactsPage() {
         goToLogin();
         return;
       }
-      setMakeError(err instanceof ApiError ? err.message : "Could not make the document.");
+      setMakeError(err instanceof ApiError ? err.message : kind === "doc" ? "Could not make the document." : "Could not make the spreadsheet.");
       setMaking(false);
     }
   };
@@ -482,10 +488,10 @@ export function ArtifactsPage() {
                 key={tile.id}
                 tile={tile}
                 isSoon={tile.id === "data"}
-                isBusy={tile.id === "docs" && making}
+                isBusy={(tile.id === "docs" || tile.id === "sheets") && making}
                 onPick={() =>
-                  tile.id === "docs"
-                    ? void makeDoc()
+                  tile.id === "docs" || tile.id === "sheets"
+                    ? void makeBlank(tile.id === "docs" ? "doc" : "sheet")
                     : router.push(isCreateKind(tile.id) ? createHref(tile.id) : seedHref(tile.id))
                 }
               />

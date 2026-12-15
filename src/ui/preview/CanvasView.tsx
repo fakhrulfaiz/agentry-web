@@ -23,10 +23,11 @@ import type { PublishDestinationList, PublishedSite, SessionApp, VaultSecretList
 import { standaloneHtml } from '@/chat/deck'
 import { applyTextEdits, editableSource, type TextEdit } from '@/chat/app-edit'
 import { blankDoc } from '@/chat/doc'
+import { blankSheetJson, normalizeWorkbookJson, parseWorkbook, sheetFileName, workbookToCsv } from '@/chat/sheet'
 import { canvasGroupOf, type CanvasGroup } from '@/chat/canvas'
 import { usePanelConversation } from '@/chat/panel-data'
 import { usePreviewPanel } from '@/preview/store'
-import { AppBuilding, downloadApp, downloadDoc } from '@/ui/chat/AppCard'
+import { AppBuilding, downloadApp, downloadDoc, saveBytes } from '@/ui/chat/AppCard'
 import { PublishDialog } from '@/ui/published/PublishDialog'
 import { AppFrame } from '@/ui/shared/AppFrame'
 import { CopyButton } from '@/ui/shared/CopyButton'
@@ -35,11 +36,14 @@ import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { CodeBlock } from '@/ui/preview/renderers'
 import { normalizeDoc } from '@/ui/preview/doc-schema'
 import { DocEditor, type DocSaveResult } from '@/ui/preview/DocEditor'
+import { SheetEditor, type SheetControl } from '@/ui/preview/SheetEditor'
 
 /** The stored copy is the agent's last text when they agree once both are written the way the editor writes them. */
 function sameDoc(stored: string, last: string | undefined, kind: string | undefined): boolean {
   if (last === undefined) return false
-  return stored === last || (kind === 'doc' && normalizeDoc(stored) === normalizeDoc(last))
+  if (stored === last) return true
+  if (kind === 'sheet') { const a = normalizeWorkbookJson(stored); return a !== null && a === normalizeWorkbookJson(last) }
+  return kind === 'doc' && normalizeDoc(stored) === normalizeDoc(last)
 }
 
 const PREFIX = 'canvas:'
@@ -178,6 +182,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
     if (liveId !== undefined) setChosen(null)
   }, [liveId])
   const stage = useRef<HTMLDivElement>(null)
+  const sheetControl = useRef<SheetControl | null>(null)
   const [mode, setMode] = useState<'preview' | 'code'>('preview')
   const [replay, setReplay] = useState(0)
   const [device, setDevice] = useStoredChoice<(typeof DEVICE_IDS)[number]>('canvas-device', 'desktop', DEVICE_IDS)
@@ -200,10 +205,13 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   const live = shown === group.live
   const newest = shown === versions.at(-1)
   const isDoc = group.kind === 'doc'
+  const isSheet = group.kind === 'sheet'
+  /** A document or spreadsheet is edited in place and saves itself: no frame, source view, Edit or Present. */
+  const isText = isDoc || isSheet
   const canEdit = current !== null && newest && !live && send !== undefined && shown.html !== ''
-  const saveDoc = async (text: string): Promise<DocSaveResult> => {
+  const saveText = async (text: string): Promise<DocSaveResult> => {
     // The API refuses empty text: a cleared document saves as one empty paragraph.
-    const html = text.trim() === '' ? blankDoc() : text
+    const html = text.trim() === '' ? (isSheet ? blankSheetJson() : blankDoc()) : text
     const base = storedRef.current
     if (sessionId === undefined || appId === undefined || base === null) return { ok: false, message: 'Could not save.' }
     try {
@@ -246,6 +254,16 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
     }
   }
   const app = { title: group.title, html: shown.html, kind: group.kind }
+  // The sheet as it is now in the editor (computed values included), else as stored.
+  const downloadSheet = async (format: 'xlsx' | 'csv') => {
+    const parsed = parseWorkbook(shown.html)
+    const control = sheetControl.current
+    const workbook = control?.workbook() ?? (parsed.ok ? parsed.workbook : null)
+    if (workbook === null) { setError('This spreadsheet cannot be read, so it cannot be downloaded.'); return }
+    const values = control?.values()
+    const bytes = format === 'csv' ? workbookToCsv(workbook, values) : (await import('@/chat/sheet-xlsx')).workbookToXlsx(workbook, values)
+    saveBytes(sheetFileName(group.title, format), await bytes, format === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  }
   const at = versions.indexOf(shown)
   const goTo = (i: number) => { const v = versions[i]; if (v) setChosen(v === versions.at(-1) ? null : v.callId) }
   const width = group.kind === 'page' ? DEVICES[device] : null
@@ -268,9 +286,20 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
             </>
           ) : (
             <>
-              {!isDoc && <Button label="Edit" size="sm" variant="secondary" isDisabled={!canEdit} onClick={startEdit} />}
-              {!isDoc && <IconButton label="Present" tooltip="Present" size="sm" variant="ghost" icon={<Icon icon={PresentationChartBarIcon} size="sm" />} isDisabled={shown.html === ''} onClick={present} />}
-              {isDoc ? (
+              {!isText && <Button label="Edit" size="sm" variant="secondary" isDisabled={!canEdit} onClick={startEdit} />}
+              {!isText && <IconButton label="Present" tooltip="Present" size="sm" variant="ghost" icon={<Icon icon={PresentationChartBarIcon} size="sm" />} isDisabled={shown.html === ''} onClick={present} />}
+              {isSheet ? (
+                <DropdownMenu
+                  alignment="end"
+                  renderTrigger={(trigger) => (
+                    <IconButton {...trigger} label="Download" tooltip="Download" size="sm" variant="ghost" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} isDisabled={live} />
+                  )}
+                  items={[
+                    { label: 'Excel (.xlsx)', onClick: () => void downloadSheet('xlsx') },
+                    { label: 'CSV (.csv)', onClick: () => void downloadSheet('csv') },
+                  ]}
+                />
+              ) : isDoc ? (
                 <DropdownMenu
                   alignment="end"
                   renderTrigger={(trigger) => (
@@ -290,13 +319,13 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
                   <CopyButton text={site.url} label="Copy link" />
                 </HStack>
               )}
-              <Button label={site === undefined ? 'Publish' : 'Update'} size="sm" isDisabled={live || shown.html === '' || sessionId === undefined || appId === undefined} onClick={() => { loadHosts(); setPublishing(true) }} />
+              {!isSheet && <Button label={site === undefined ? 'Publish' : 'Update'} size="sm" isDisabled={live || shown.html === '' || sessionId === undefined || appId === undefined} onClick={() => { loadHosts(); setPublishing(true) }} />}
             </>
           )}
         </HStack>
       )}
     >
-      {sessionId !== undefined && appId !== undefined && (
+      {sessionId !== undefined && appId !== undefined && !isSheet && (
         <PublishDialog
           isOpen={publishing}
           onClose={() => setPublishing(false)}
@@ -316,7 +345,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
       )}
       {!editing && (
       <HStack gap={1} vAlign="center" wrap="nowrap" xstyle={styles.toolbar} data-testid="canvas-toolbar">
-        {!isDoc && (
+        {!isText && (
           <HStack gap={0} role="group" aria-label="View">
             <Button label="Preview" size="sm" variant={mode === 'preview' ? 'secondary' : 'ghost'} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')} />
             <Button label="Code" size="sm" variant={mode === 'code' ? 'secondary' : 'ghost'} aria-pressed={mode === 'code'} onClick={() => setMode('code')} />
@@ -325,7 +354,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
         {!live && shown.html !== '' && (
           <>
             <CopyButton text={shown.html} label="Copy source" />
-            <IconButton label="Refresh" tooltip="Refresh" size="sm" variant="ghost" icon={<Icon icon={ArrowPathIcon} size="sm" />} isDisabled={!isDoc && mode === 'code'} onClick={() => setReplay((n) => n + 1)} />
+            <IconButton label="Refresh" tooltip="Refresh" size="sm" variant="ghost" icon={<Icon icon={ArrowPathIcon} size="sm" />} isDisabled={!isText && mode === 'code'} onClick={() => setReplay((n) => n + 1)} />
             {versions.length > 1 && (
               <HStack gap={0} vAlign="center">
                 <IconButton label="Previous version" tooltip="Previous version" size="sm" variant="ghost" icon={<Icon icon={ChevronLeftIcon} size="sm" />} isDisabled={at <= 0} onClick={() => goTo(at - 1)} />
@@ -346,9 +375,13 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
       )}
       <div ref={stage} data-testid="canvas-stage" {...stylex.props(styles.stage)}>
         {error !== null && <Banner status="error" title={error} />}
-        {isDoc ? (
+        {isSheet ? (
+          shown.html === '' || live ? <AppBuilding title={group.title} /> : (
+            <SheetEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} editable={current !== null && newest} onSave={saveText} controlRef={sheetControl} />
+          )
+        ) : isDoc ? (
           shown.html === '' ? <AppBuilding title={group.title} /> : (
-            <DocEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} live={live} editable={current !== null && newest} onSave={saveDoc} />
+            <DocEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} live={live} editable={current !== null && newest} onSave={saveText} />
           )
         ) : mode === 'code' && !editing ? (
           <div data-testid="canvas-code" {...stylex.props(styles.code)}><CodeBlock text={shown.html} path="source.html" wrap /></div>

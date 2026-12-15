@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import '../helpers/dom'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { canvasGroups } from '@/chat/canvas'
+import { EMPTY_PANEL, PanelConversationContext } from '@/chat/panel-data'
+import type { LiveCall, MessageView } from '@/chat/reducer'
+import { parseWorkbook, stringifyWorkbook, type Workbook } from '@/chat/sheet'
+import { PreviewPanelProvider } from '@/preview/store'
+import { ApiError, api } from '@/api/client'
+import { CanvasView } from '@/ui/preview/CanvasView'
+import { SheetEditor } from '@/ui/preview/SheetEditor'
+
+// Univer needs a real canvas and layout: the module that loads it is replaced by a small stand-in.
+const host = vi.hoisted(() => {
+  const state = { workbook: null as Workbook | null, onChange: (() => undefined) as () => void, editable: true, mounts: 0, disposed: 0, set: [] as Workbook[] }
+  return { state }
+})
+vi.mock('@/ui/preview/univer-host', () => ({
+  mountSheet: async (_el: HTMLElement, workbook: Workbook, editable: boolean, onChange: () => void) => {
+    host.state.workbook = structuredClone(workbook)
+    host.state.onChange = onChange
+    host.state.editable = editable
+    host.state.mounts += 1
+    return {
+      snapshot: () => structuredClone(host.state.workbook!),
+      values: () => ({ Sheet1: { B3: 7 } }),
+      setEditable: (v: boolean) => { host.state.editable = v },
+      setWorkbook: (w: Workbook) => { host.state.workbook = structuredClone(w); host.state.set.push(w) },
+      dispose: () => { host.state.disposed += 1 },
+    }
+  },
+}))
+
+const sheetJson = (cells: Record<string, string | number> = { A1: 'Item', B1: 'Price' }) => JSON.stringify({ sheets: [{ name: 'Sheet1', cells }] })
+/** What a person typing into Univer does to its data. */
+const type = (ref: string, value: string | number) => {
+  host.state.workbook!.sheets[0]!.cells[ref] = value
+  act(() => host.state.onChange())
+}
+
+beforeEach(() => { Object.assign(host.state, { workbook: null, mounts: 0, disposed: 0, set: [], editable: true }) })
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+describe('SheetEditor', () => {
+  it('loads Univer with the workbook it is given', async () => {
+    render(<SheetEditor html={sheetJson()} editable onSave={async () => ({ ok: true })} />)
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    expect(host.state.workbook!.sheets[0]!.cells).toEqual({ A1: 'Item', B1: 'Price' })
+    expect(host.state.editable).toBe(true)
+  })
+
+  it('sends nothing for a sheet it only opened, even when Univer fires commands while calculating', async () => {
+    const onSave = vi.fn().mockResolvedValue({ ok: true })
+    const { unmount } = render(<SheetEditor html={sheetJson({ A1: 1, B3: '=SUM(A1:A1)' })} editable onSave={onSave} />)
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    act(() => host.state.onChange())
+    await act(async () => { await new Promise((r) => setTimeout(r, 1900)) })
+    unmount()
+    expect(onSave).not.toHaveBeenCalled()
+    expect(host.state.disposed).toBe(1)
+  })
+
+  it('saves a real change about a second and a half later and says so', async () => {
+    const onSave = vi.fn().mockResolvedValue({ ok: true })
+    render(<SheetEditor html={sheetJson()} editable onSave={onSave} />)
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    type('A2', 'Tea')
+    await waitFor(() => expect(screen.getByTestId('sheet-status')).toHaveTextContent('Unsaved'))
+    expect(onSave).not.toHaveBeenCalled()
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1), { timeout: 4000 })
+    const sent = parseWorkbook(onSave.mock.calls[0]![0] as string)
+    expect(sent.ok && sent.workbook.sheets[0]!.cells).toEqual({ A1: 'Item', B1: 'Price', A2: 'Tea' })
+    await waitFor(() => expect(screen.getByTestId('sheet-status')).toHaveTextContent('Saved'))
+  })
+
+  it('says Not saved with the reason, and shows the newest sheet after a conflict', async () => {
+    const theirs = sheetJson({ A1: 'Theirs' })
+    const onSave = vi.fn().mockResolvedValue({ ok: false, message: 'This changed elsewhere', latest: theirs })
+    render(<SheetEditor html={sheetJson()} editable onSave={onSave} />)
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    type('A2', 'Mine')
+    await waitFor(() => expect(screen.getByTestId('sheet-status')).toHaveTextContent('Not saved'), { timeout: 4000 })
+    expect(screen.getByText('This changed elsewhere')).toBeInTheDocument()
+    expect(stringifyWorkbook(host.state.workbook!)).toBe(stringifyWorkbook(parseWorkbook(theirs).ok ? (parseWorkbook(theirs) as { workbook: Workbook }).workbook : { sheets: [] }))
+  })
+
+  it('does not edit an older version, and shows a newer one that arrives', async () => {
+    const onSave = vi.fn()
+    const { rerender } = render(<SheetEditor html={sheetJson()} editable={false} onSave={onSave} />)
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    expect(host.state.editable).toBe(false)
+    type('A9', 'ignored')
+    rerender(<SheetEditor html={sheetJson({ A1: 'Newer' })} editable={false} onSave={onSave} />)
+    await waitFor(() => expect(host.state.set).toHaveLength(1))
+    expect(host.state.workbook!.sheets[0]!.cells).toEqual({ A1: 'Newer' })
+    await act(async () => { await new Promise((r) => setTimeout(r, 1800)) })
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('names a sheet it cannot read and does not start Univer', async () => {
+    render(<SheetEditor html="{" editable onSave={vi.fn()} />)
+    expect(await screen.findByText('The spreadsheet is not valid JSON.')).toBeInTheDocument()
+    expect(host.state.mounts).toBe(0)
+  })
+})
+
+describe('a spreadsheet in the canvas', () => {
+  const stored = (html: string, updated_at: number, edited = false) => ({ app_id: 'app_1', title: 'Budget', kind: 'sheet' as const, updated_at, versions: 1, html, edited })
+  const view = (items: MessageView[] = [], calls: LiveCall[] = [], key = 'canvas:app:app_1') => (
+    <PreviewPanelProvider sessionId="s1">
+      <PanelConversationContext.Provider value={{ ...EMPTY_PANEL, sessionId: 's1', send: () => {}, canvas: canvasGroups(items, calls) }}>
+        <CanvasView viewKey={key} />
+      </PanelConversationContext.Provider>
+    </PreviewPanelProvider>
+  )
+  const quiet = () => {
+    vi.spyOn(api, 'listPublished').mockResolvedValue({ object: 'list', data: [] })
+    vi.spyOn(api, 'listVaultSecrets').mockResolvedValue({ object: 'list', enabled: true, data: [] } as never)
+    vi.spyOn(api, 'publishDestinations').mockResolvedValue({ object: 'list', data: [] })
+  }
+
+  it('opens a sheet no call made, saves on top of the stored copy, and hides what only pages and slides have', async () => {
+    quiet()
+    vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [stored(sheetJson(), 20, true)] })
+    const save = vi.spyOn(api, 'saveSessionApp').mockResolvedValue(stored(sheetJson({ A1: 'x' }), 30, true))
+    render(view())
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    for (const name of ['Preview', 'Code', 'Edit', 'Present', 'Desktop', 'Publish', 'Update']) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument()
+    type('A2', 'Tea')
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 4000 })
+    expect(save.mock.calls[0]![0]).toBe('s1')
+    expect(save.mock.calls[0]![3]).toBe(20)
+    expect(JSON.parse(save.mock.calls[0]![2]).sheets[0].cells).toEqual({ A1: 'Item', B1: 'Price', A2: 'Tea' })
+  })
+
+  it('offers Excel and CSV in the Download menu', async () => {
+    quiet()
+    vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [stored(sheetJson(), 20, true)] })
+    render(view())
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    await userEvent.click(screen.getByRole('button', { name: 'Download' }))
+    expect(await screen.findByRole('menuitem', { name: 'Excel (.xlsx)' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'CSV (.csv)' })).toBeInTheDocument()
+  })
+
+  it('does not count the agent text as an edit when the stored copy is the same data written differently', async () => {
+    quiet()
+    const agentJson = '{"sheets":[{"cells":{"B1":"Price","A1":"Item"},"name":"Sheet1"}]}'
+    const agent: MessageView = { kind: 'tool', id: 'c1', callId: 'c1', name: 'show_app', status: 'done', args: { title: 'Budget', kind: 'sheet', html: agentJson }, output: '{"app_id":"app_1"}' }
+    vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [stored(sheetJson(), 20, true)] })
+    const save = vi.spyOn(api, 'saveSessionApp')
+    render(view([agent], [], 'canvas:c1'))
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    await new Promise((r) => setTimeout(r, 100))
+    expect(screen.queryByText(/of \d/)).toBeNull()
+    cleanup()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('shows Building while the agent writes, without starting Univer', async () => {
+    vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [] })
+    const live: LiveCall = { callId: 'c1', name: 'show_app', broken: false, args: '{"title":"Budget","kind":"sheet","app_id":"app_1","html":"{\\"sheets\\":[{\\"name\\":\\"Sheet1\\",\\"cel' }
+    render(view([], [live], 'canvas:c1'))
+    expect(await screen.findByTestId('app-building')).toHaveTextContent('Building Budget')
+    expect(host.state.mounts).toBe(0)
+  })
+
+  it('reloads the newest copy when the save finds the sheet changed', async () => {
+    quiet()
+    const list = vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [stored(sheetJson(), 20, true)] })
+    vi.spyOn(api, 'saveSessionApp').mockRejectedValue(new ApiError(409, 'app_changed', 'changed'))
+    render(view())
+    await waitFor(() => expect(host.state.mounts).toBe(1))
+    list.mockResolvedValue({ object: 'list', data: [stored(sheetJson({ A1: 'Agent wrote this' }), 40, false)] })
+    type('A2', 'Mine')
+    await waitFor(() => expect(host.state.workbook!.sheets[0]!.cells).toEqual({ A1: 'Agent wrote this' }), { timeout: 4000 })
+    expect(screen.getByTestId('sheet-status')).toHaveTextContent('Not saved')
+  })
+})

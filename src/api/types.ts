@@ -1223,7 +1223,7 @@ export interface SessionDeliverableList {
 export interface SessionApp {
   app_id: string
   title: string
-  kind: 'app' | 'slides' | 'page' | 'doc'
+  kind: 'app' | 'slides' | 'page' | 'doc' | 'sheet'
   /** Epoch seconds. */
   updated_at: number
   versions: number
