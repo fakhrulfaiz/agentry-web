@@ -5,8 +5,8 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
-import { IconButton } from '@astryxdesign/core/IconButton'
 import { StackItem } from '@astryxdesign/core/Layout'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
@@ -36,7 +36,7 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-container'],
     overflow: 'hidden',
   },
-  tree: { width: '16rem', flexShrink: 0, borderInlineEndWidth: 1, borderInlineEndStyle: 'solid', borderInlineEndColor: colorVars['--color-border'], overflow: 'auto' },
+  tree: { width: '18rem', flexShrink: 0, borderInlineEndWidth: 1, borderInlineEndStyle: 'solid', borderInlineEndColor: colorVars['--color-border'], overflow: 'auto' },
   preview: { flex: 1, minWidth: 0, padding: 16 },
 })
 
@@ -101,10 +101,10 @@ export function SkillFiles({ name, view, file, onFile }: { name: string; view: S
       <HStack gap={2} vAlign="center">
         <StackItem size="fill"><Text type="supporting" color="secondary" maxLines={1}>/{file}</Text></StackItem>
         {markdown && (
-          <HStack gap={1} role="group" aria-label="View">
-            <IconButton label="Preview" tooltip="Preview" size="sm" variant={showCode ? 'ghost' : 'secondary'} icon={<Icon icon={EyeIcon} />} onClick={() => setShowCode(false)} />
-            <IconButton label="Code" tooltip="Code" size="sm" variant={showCode ? 'secondary' : 'ghost'} icon={<Icon icon={CodeBracketIcon} />} onClick={() => setShowCode(true)} />
-          </HStack>
+          <SegmentedControl label="View" size="sm" value={showCode ? 'code' : 'preview'} onChange={(v) => setShowCode(v === 'code')}>
+            <SegmentedControlItem value="preview" label="Preview" isLabelHidden icon={<Icon icon={EyeIcon} size="sm" />} />
+            <SegmentedControlItem value="code" label="Code" isLabelHidden icon={<Icon icon={CodeBracketIcon} size="sm" />} />
+          </SegmentedControl>
         )}
       </HStack>
       {body}

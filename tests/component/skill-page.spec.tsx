@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const apiMock = vi.hoisted(() => ({ viewSkill: vi.fn(), getSkill: vi.fn(), readSkillFile: vi.fn() }))
 vi.mock('@/api/client', async (orig) => ({ ...(await orig<object>()), api: apiMock }))
-const nav = vi.hoisted(() => ({ replace: vi.fn(), query: '' }))
+const nav = vi.hoisted(() => ({ replace: vi.fn(), query: '', path: '/plugins/skills/x' }))
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/plugins/skills/x',
+  usePathname: () => nav.path,
   useRouter: () => ({ replace: nav.replace, push: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(nav.query),
 }))
@@ -20,6 +20,7 @@ const view = (extra = {}) => ({ name: 'haiku', description: 'Writes haiku', kind
 
 beforeEach(() => {
   nav.query = ''
+  nav.path = '/plugins/skills/x'
   for (const fn of Object.values(apiMock)) fn.mockReset()
 })
 afterEach(cleanup)
@@ -50,6 +51,13 @@ describe('SkillPage', () => {
     render(<SkillPage name="gone" />)
     expect(await screen.findByText(/could not be loaded/u)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Plugins' }).getAttribute('href')).toBe('/plugins?tab=skills')
+  })
+
+  it('keeps the back link in Bot mode', async () => {
+    nav.path = '/bots/apps/skills/x'
+    apiMock.viewSkill.mockResolvedValue(view({ id: undefined }))
+    render(<SkillPage name="x" />)
+    expect((await screen.findByRole('link', { name: 'Plugins' })).getAttribute('href')).toBe('/bots/apps?tab=skills')
   })
 
   it('passes the name to the API as given', async () => {

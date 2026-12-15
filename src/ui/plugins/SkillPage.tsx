@@ -14,19 +14,19 @@ import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
+import * as stylex from '@stylexjs/stylex'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { SkillManifest, SkillView } from '@/api/types'
 import { IconTile } from '@/ui/shared/IconTile'
-import { PAGE_PADDING } from '@/ui/shared/PageTitle'
 import { useSectionHref } from '@/ui/shell/section-href'
 import { resolveFile } from '@/skills/skill-files'
 import { SkillFiles, downloadSkill } from './SkillFiles'
 import { KIND_LABEL, SkillOverview } from './SkillOverview'
 import { skillVisual } from './skill-visual'
 
-const COLUMN_WIDTH = 1100
+const styles = stylex.create({ column: { marginInline: 'auto' } })
 
 type Tabs = 'overview' | 'files'
 
@@ -83,8 +83,7 @@ export function SkillPage({ name }: { name: string }) {
 
   const visual = skillVisual({ name, kind: view?.kind ?? 'builtin' })
   return (
-    <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
-      <VStack gap={5}>
+    <VStack gap={5} width="100%" maxWidth={1100} paddingInline={4} paddingBlockStart={8} paddingBlockEnd={10} xstyle={styles.column}>
         <Link href={href('/plugins?tab=skills')}>Plugins</Link>
         <HStack gap={3} vAlign="center">
           <IconTile icon={visual.icon} hue={visual.hue} size="lg" />
@@ -107,7 +106,6 @@ export function SkillPage({ name }: { name: string }) {
             {tab === 'overview' ? <SkillOverview view={view} manifest={manifest} /> : <SkillFiles name={name} view={view} file={resolveFile(view.files, params.get('file'))} onFile={chooseFile} />}
           </VStack>
         )}
-      </VStack>
-    </div>
+    </VStack>
   )
 }

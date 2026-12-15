@@ -38,7 +38,7 @@ describe('SkillFiles', () => {
     expect(screen.getByText('/SKILL.md')).toBeInTheDocument()
     expect(screen.getByText('Count the syllables.')).toBeInTheDocument()
     expect(screen.queryByText(/name: haiku/u)).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Code' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Code' }))
     expect(screen.getByText(/name: haiku/u)).toBeInTheDocument()
   })
 

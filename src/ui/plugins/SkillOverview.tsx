@@ -14,7 +14,8 @@ import { Markdown } from '@/ui/chat/Markdown'
 import { DefinitionRow } from '@/ui/shared/DefinitionRow'
 
 const styles = stylex.create({
-  side: { width: '16rem', flexShrink: 0 },
+  main: { minWidth: 0 },
+  side: { width: '14rem', flexShrink: 0 },
 })
 
 export const KIND_LABEL = { builtin: 'Built-in', library: 'Library', private: 'This agent only' } as const
@@ -36,8 +37,8 @@ export function SkillOverview({ view, manifest }: { view: SkillView; manifest: S
     if (skill.has_scripts) rows.push({ label: 'Scripts', value: 'Yes' })
   }
   return (
-    <HStack gap={6} vAlign="start" wrap="wrap">
-      <StackItem size="fill">
+    <HStack gap={6} vAlign="start">
+      <StackItem size="fill" xstyle={styles.main}>
         <VStack gap={3}>
           {view.description && <Text color="secondary">{view.description}</Text>}
           <Markdown text={stripFrontmatter(view.skill_md)} />
