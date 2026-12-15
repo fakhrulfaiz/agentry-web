@@ -57,7 +57,7 @@ import type {
   AgentSkillList,
   CommandRunResponse,
   SessionArtifactList,
-  SessionApp, SessionAppList, SessionDeliverableList,
+  CreatedSessionApp, SessionApp, SessionAppList, SessionDeliverableList,
   TurnChangeDiff,
   TurnChanges,
   TurnChangesListEntry,
@@ -573,6 +573,11 @@ export const api = {
   /** The mini apps, slides and web pages made in one chat (`GET /v1/agents/sessions/{id}/apps`). */
   listSessionApps(id: string, signal?: AbortSignal): Promise<SessionAppList> {
     return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/apps`, undefined, signal)
+  },
+
+  /** Makes an app by hand (a blank document) in a chat, with no model turn (`POST /v1/agents/sessions/{id}/apps`). */
+  createSessionApp(id: string, body: { title: string; kind: 'doc'; html: string }): Promise<CreatedSessionApp> {
+    return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}/apps`, body)
   },
 
   /** Saves a person's edit of an app as its newest version; 409 `app_changed` when `baseUpdatedAt` is no longer current. */

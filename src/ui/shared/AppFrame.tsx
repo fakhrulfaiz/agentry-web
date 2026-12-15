@@ -14,6 +14,7 @@
  */
 import * as stylex from '@stylexjs/stylex'
 import { deckPrefix, EDIT_STYLE } from '@/chat/deck'
+import { docPrefix } from '@/chat/doc'
 import type { TextEdit } from '@/chat/app-edit'
 import type { AppKind } from '@/chat/mini-app'
 import { isDarkNow } from './use-is-dark'
@@ -98,7 +99,7 @@ function AppFrameInner({ title, html, kind = 'app', live = false, fill = false, 
     if (!sent.current) {
       sent.current = true
       const theme = readTheme(probe.current)
-      const prefix = (edit ? EDIT_STYLE : '') + (kind === 'slides' ? deckPrefix(live) : '')
+      const prefix = (edit ? EDIT_STYLE : '') + (kind === 'slides' ? deckPrefix(live) : kind === 'doc' ? docPrefix() : '')
       target.postMessage(live ? { type: 'open', theme, prefix } : { type: 'render', html, theme, prefix, ...(edit ? { edit: true } : {}) }, '*')
     } else if (retheme) target.postMessage({ type: 'theme', theme: readTheme(probe.current) }, '*')
     if (live && html.length > written.current) {

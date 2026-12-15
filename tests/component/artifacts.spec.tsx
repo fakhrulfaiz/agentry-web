@@ -16,6 +16,9 @@ const apiMock = vi.hoisted(() => ({
   listSessions: vi.fn(),
   listSessionDeliverables: vi.fn(),
   listSessionApps: vi.fn(),
+  models: vi.fn(),
+  createSession: vi.fn(),
+  createSessionApp: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/client')>()),
@@ -92,12 +95,11 @@ describe('ArtifactsPage', () => {
       expect(nav.push).toHaveBeenLastCalledWith(href)
     }
     nav.push.mockClear()
-    for (const label of ['Docs', 'Data']) {
-      expect(tiles.getByRole('button', { name: label })).toBeDisabled()
-      await user.click(tiles.getByRole('button', { name: label }))
-    }
+    expect(tiles.getByRole('button', { name: 'Data' })).toBeDisabled()
+    await user.click(tiles.getByRole('button', { name: 'Data' }))
+    expect(tiles.getByRole('button', { name: 'Docs' })).toBeEnabled()
     expect(nav.push).not.toHaveBeenCalled()
-    expect(screen.getAllByText('Coming soon')).toHaveLength(2)
+    expect(screen.getAllByText('Coming soon')).toHaveLength(1)
     expect([seedText('docs'), seedText('slides'), seedText('website'), seedText('data'), seedText('x')]).toEqual([
       '/office-docx ',
       'Make slides about ',
@@ -105,6 +107,29 @@ describe('ArtifactsPage', () => {
       '/office-xlsx ',
       null,
     ])
+  })
+
+  it('makes the chat, then a blank document in it, then opens it', async () => {
+    apiMock.models.mockResolvedValue(['m1', 'm2'])
+    apiMock.createSession.mockResolvedValue({ id: 'sesn_9' })
+    apiMock.createSessionApp.mockResolvedValue({ app_id: 'app_abc', title: 'Untitled document', kind: 'doc', updated_at: 1 })
+    render(<ArtifactsPage />)
+    await userEvent.click(within(screen.getByRole('group', { name: 'Make something new' })).getByRole('button', { name: 'Docs' }))
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/c/sesn_9?app=app_abc'))
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: '', title: 'Untitled document', model: 'm1' })
+    expect(apiMock.createSessionApp).toHaveBeenCalledWith('sesn_9', { title: 'Untitled document', kind: 'doc', html: '<p></p>' })
+  })
+
+  it('shows an error under the tiles when the document cannot be made', async () => {
+    apiMock.models.mockResolvedValue(['m1'])
+    apiMock.createSession.mockResolvedValue({ id: 'sesn_9' })
+    apiMock.createSessionApp.mockRejectedValue(new ApiError(500, 'boom', 'Could not reach the workspace'))
+    render(<ArtifactsPage />)
+    const docs = within(screen.getByRole('group', { name: 'Make something new' })).getByRole('button', { name: 'Docs' })
+    await userEvent.click(docs)
+    expect(await screen.findByText('Could not reach the workspace')).toBeInTheDocument()
+    expect(nav.push).not.toHaveBeenCalled()
+    expect(docs).toBeEnabled()
   })
 
   it('shows an error banner that retries, and appends the next sessions page', async () => {

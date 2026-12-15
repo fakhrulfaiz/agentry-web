@@ -56,6 +56,9 @@ import {
 import { seedHref, type ArtifactSeedId } from "@/artifacts/seed";
 import { createHref, isCreateKind } from "@/artifacts/create";
 import { goToLogin } from "@/chat/use-conversation";
+import { blankDoc } from "@/chat/doc";
+import { pickModel, readModelCookie } from "@/ui/chat/model-cookie";
+import { SESSIONS_CHANGED } from "@/ui/shell/session-actions";
 import { useCachedState } from "@/ui/page-cache";
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
@@ -117,7 +120,7 @@ type Item =
 
 function filterOf(item: Item): Exclude<Filter, "all"> {
   if (item.type === "app") {
-    return item.app.kind === "slides" ? "slides" : item.app.kind === "page" ? "websites" : "other";
+    return item.app.kind === "slides" ? "slides" : item.app.kind === "page" ? "websites" : item.app.kind === "doc" ? "docs" : "other";
   }
   // Pages, Markdown and CSV are all "code" to the preview, but not to someone looking for them.
   const name = item.artifact.name.toLowerCase();
@@ -133,6 +136,7 @@ function filterOf(item: Item): Exclude<Filter, "all"> {
 
 const APP_STYLE: Record<SessionApp["kind"], { icon: IconType; hue: string }> = {
   slides: KIND_STYLE.slides,
+  doc: KIND_STYLE.doc,
   page: { icon: GlobeAltIcon, hue: KIND_STYLE.code.hue },
   app: { icon: Squares2X2Icon, hue: KIND_STYLE.other.hue },
 };
@@ -187,22 +191,25 @@ function Tile({
   tile,
   onPick,
   isSoon = false,
+  isBusy = false,
 }: {
   tile: (typeof TILES)[number];
   onPick: () => void;
   isSoon?: boolean;
+  /** Making it: the tile waits. */
+  isBusy?: boolean;
 }) {
   const { hue } = KIND_STYLE[tile.kind];
   return (
     <button
       type="button"
       aria-label={tile.label}
-      disabled={isSoon}
+      disabled={isSoon || isBusy}
       onClick={onPick}
       style={{
         all: "unset",
         cursor: isSoon ? "default" : "pointer",
-        opacity: isSoon ? 0.5 : 1,
+        opacity: isSoon || isBusy ? 0.5 : 1,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -337,6 +344,8 @@ export function ArtifactsPage() {
   const [cursor, setCursor] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [making, setMaking] = useState(false);
+  const [makeError, setMakeError] = useState<string | null>(null);
   const abortRef = useRef(new AbortController());
 
   const load = useCallback(async (after?: string) => {
@@ -382,6 +391,27 @@ export function ArtifactsPage() {
   const retry = () => {
     setItems(null);
     void load();
+  };
+
+  // A blank document: a chat with no model turn, then the document in it, then the chat with the document open.
+  const makeDoc = async () => {
+    setMaking(true);
+    setMakeError(null);
+    try {
+      const model = pickModel(await api.models(), readModelCookie());
+      const title = "Untitled document";
+      const session = await api.createSession({ text: "", title, model });
+      const app = await api.createSessionApp(session.id, { title, kind: "doc", html: blankDoc() });
+      window.dispatchEvent(new Event(SESSIONS_CHANGED));
+      router.push(`/c/${encodeURIComponent(session.id)}?app=${encodeURIComponent(app.app_id)}`);
+    } catch (err) {
+      if (err instanceof ApiError && isSignedOut(err)) {
+        goToLogin();
+        return;
+      }
+      setMakeError(err instanceof ApiError ? err.message : "Could not make the document.");
+      setMaking(false);
+    }
   };
 
   const open = (item: Item) => {
@@ -451,11 +481,17 @@ export function ArtifactsPage() {
               <Tile
                 key={tile.id}
                 tile={tile}
-                isSoon={!isCreateKind(tile.id)}
-                onPick={() => router.push(isCreateKind(tile.id) ? createHref(tile.id) : seedHref(tile.id))}
+                isSoon={tile.id === "data"}
+                isBusy={tile.id === "docs" && making}
+                onPick={() =>
+                  tile.id === "docs"
+                    ? void makeDoc()
+                    : router.push(isCreateKind(tile.id) ? createHref(tile.id) : seedHref(tile.id))
+                }
               />
             ))}
           </div>
+          {makeError !== null && <Banner status="error" title={makeError} />}
         </VStack>}
         {error !== null && (
           <Banner

@@ -4,16 +4,18 @@ import type { LiveCall, MessageView } from './reducer'
 type ToolView = Extract<MessageView, { kind: 'tool' }>
 
 export const SHOW_APP = 'show_app'
+/** Changes part of an app's current HTML; its result carries the new whole app like a `show_app` result. */
+export const EDIT_APP = 'edit_app'
 
 /** A title is plain text, but models often write it as HTML: `&amp;` becomes `&`. */
 export function plainTitle(title: string): string {
   return title.trim().replace(/&(amp|lt|gt|quot|apos|#39);/gu, (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" })[name]!)
 }
 
-/** `app`: inline in the chat; `slides` and `page` open in the canvas. */
-export type AppKind = 'app' | 'slides' | 'page'
+/** `app`: inline in the chat; `slides`, `page` and `doc` (an editable document) open in the canvas. */
+export type AppKind = 'app' | 'slides' | 'page' | 'doc'
 
-const kindOf = (value: unknown): AppKind | undefined => (value === 'app' || value === 'slides' || value === 'page' ? value : undefined)
+const kindOf = (value: unknown): AppKind | undefined => (value === 'app' || value === 'slides' || value === 'page' || value === 'doc' ? value : undefined)
 
 export interface MiniApp {
   /** The id a later call uses to replace this app; absent until the tool answered (or the call named one). */
@@ -45,6 +47,19 @@ export function miniAppOf(view: ToolView): MiniApp | null {
   const appId = typeof out?.app_id === 'string' ? out.app_id : typeof args.app_id === 'string' ? args.app_id : undefined
   const title = typeof args.title === 'string' && args.title.trim() !== '' ? plainTitle(args.title) : 'Mini app'
   return { appId, title, html: args.html, kind: kindOf(out?.kind) ?? kindOf(args.kind) ?? 'app' }
+}
+
+/** The app a finished `edit_app` call made (its result), or null for a running, failed or unreadable call. */
+export function editedAppOf(view: MessageView): MiniApp | null {
+  if (view.kind !== 'tool' || view.name !== EDIT_APP || view.status === 'failed') return null
+  const out = object(view.output)
+  if (out === undefined || typeof out.html !== 'string' || out.html.trim() === '' || typeof out.app_id !== 'string') return null
+  return {
+    appId: out.app_id,
+    title: typeof out.title === 'string' && out.title.trim() !== '' ? plainTitle(out.title) : 'Mini app',
+    html: out.html,
+    kind: kindOf(out.kind) ?? 'app',
+  }
 }
 
 /** The title of a call whose arguments are still arriving (the JSON text is cut off), for "Building <title>…". */

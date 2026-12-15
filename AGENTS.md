@@ -30,6 +30,7 @@ Agentry has both agents and bots, and both are current focus. They may need to b
 - Proxy allow-list only (spec §5); other paths answer `404`. State-changing calls need same-origin plus an `x-agentry-csrf` header matching the session's CSRF token.
 - Reconnect backoff: 1s doubling to a 30s cap; always resend `Last-Event-ID`.
 - UI from astryx components and tokens; StyleX only for layout glue; no other CSS framework. Branding "Agentry"; no Anthropic name, logo, mark, licensed fonts, or exact colors in Agentry's own brand. Exception (user's decision 2026-11-29): third-party integrations may show their own name and logo where that integration appears (connectors, Connect agents such as Claude Code), like Gmail's logo on its connector.
+- Check a new dependency's licence (MIT or similar) before adding it; the Tiptap packages (document editor) are MIT.
 - Exact dependency versions (no `^`/`~`) for astryx (`0.7.17`) and StyleX (`0.19.1`, including the `@stylexswc/*` compiler packages).
 
 ## Toolchain and commands

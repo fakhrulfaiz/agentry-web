@@ -6,6 +6,7 @@
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -21,21 +22,26 @@ import { ApiError, api } from '@/api/client'
 import type { PublishDestinationList, PublishedSite, SessionApp, VaultSecretList } from '@/api/types'
 import { standaloneHtml } from '@/chat/deck'
 import { applyTextEdits, editableSource, type TextEdit } from '@/chat/app-edit'
-import { canvasGroupOf } from '@/chat/canvas'
+import { blankDoc } from '@/chat/doc'
+import { canvasGroupOf, type CanvasGroup } from '@/chat/canvas'
 import { usePanelConversation } from '@/chat/panel-data'
 import { usePreviewPanel } from '@/preview/store'
-import { AppBuilding, downloadApp } from '@/ui/chat/AppCard'
+import { AppBuilding, downloadApp, downloadDoc } from '@/ui/chat/AppCard'
 import { PublishDialog } from '@/ui/published/PublishDialog'
 import { AppFrame } from '@/ui/shared/AppFrame'
 import { CopyButton } from '@/ui/shared/CopyButton'
 import { FullscreenFrame } from '@/ui/shared/FullscreenFrame'
 import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { CodeBlock } from '@/ui/preview/renderers'
+import { DocEditor, type DocSaveResult } from '@/ui/preview/DocEditor'
 
 const PREFIX = 'canvas:'
 /** The id of the version a person's edit makes (a call id is never this). */
 const EDIT_ID = 'edit'
+/** A view of an app by its id, for one the chat's calls never made (a blank document made by hand). */
+const APP_PART = 'app:'
 export const canvasViewKey = (groupKey: string): string => `${PREFIX}${groupKey}`
+export const appViewKey = (appId: string): string => `${PREFIX}${APP_PART}${appId}`
 export const isCanvasViewKey = (key: string): boolean => key.startsWith(PREFIX)
 
 /** Widths a page can be shown at (pixels; `null` fills the panel). */
@@ -59,10 +65,11 @@ const styles = stylex.create({
  */
 export function CanvasAutoOpen() {
   const { actions } = usePreviewPanel()
-  const { canvas } = usePanelConversation()
+  const { canvas, sessionId } = usePanelConversation()
   const opened = useRef(new Set<string>())
   // `?app=`: `undefined` until read, `null` once opened (or not asked).
   const asked = useRef<string | null | undefined>(undefined)
+  const looked = useRef(false)
   // The panel resets itself for a new chat in a parent's effect, which runs after ours: act from the next render.
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
@@ -73,6 +80,17 @@ export function CanvasAutoOpen() {
     if (wanted) {
       asked.current = null
       actions.openView(canvasViewKey(wanted.key), wanted.title)
+    } else if (asked.current !== null && !looked.current && sessionId !== undefined) {
+      // The chat's calls do not know it (a document made by hand): the apps list does.
+      looked.current = true
+      const id = asked.current
+      api.listSessionApps(sessionId).then((list) => {
+        const app = list.data.find((a) => a.app_id === id)
+        if (app && asked.current === id) {
+          asked.current = null
+          actions.openView(appViewKey(id), app.title)
+        }
+      }, () => { looked.current = false })
     }
     for (const group of canvas ?? []) {
       const call = group.live
@@ -80,7 +98,7 @@ export function CanvasAutoOpen() {
       opened.current.add(call.callId)
       actions.openView(canvasViewKey(group.key), group.title)
     }
-  }, [mounted, canvas, actions])
+  }, [mounted, canvas, sessionId, actions])
   return null
 }
 
@@ -95,9 +113,11 @@ const SAVE_ERRORS: Record<string, string> = {
 
 export function CanvasView({ viewKey }: { viewKey: string }) {
   const { canvas, send, sessionId } = usePanelConversation()
-  const group = canvasGroupOf(canvas ?? [], viewKey.slice(PREFIX.length))
-  const appId = group?.appId
-  const calls = group?.versions.length ?? 0
+  const rest = viewKey.slice(PREFIX.length)
+  const direct = rest.startsWith(APP_PART) ? rest.slice(APP_PART.length) : undefined
+  const found = direct === undefined ? canvasGroupOf(canvas ?? [], rest) : (canvas ?? []).find((g) => g.appId === direct)
+  const appId = direct ?? found?.appId
+  const calls = found?.versions.length ?? 0
   // The current version from the API: read when the canvas opens, when a call adds a version, and after a save.
   const [stored, setStored] = useState<Stored | null>(null)
   const reload = useCallback(async () => {
@@ -111,6 +131,12 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
     }
   }, [sessionId, appId, calls])
   useEffect(() => { void reload() }, [reload])
+  // The latest stored copy, for a save that starts before the page has drawn the one before it.
+  const storedRef = useRef(stored)
+  storedRef.current = stored
+  const callsRef = useRef(calls)
+  callsRef.current = calls
+  const group: CanvasGroup | undefined = found ?? (direct !== undefined && stored !== null ? { key: rest, appId: direct, title: stored.app.title, kind: stored.app.kind, versions: [] } : undefined)
   // Publishing: the sites already online (from every app) and the Vault say which hosts can be offered.
   const [publishing, setPublishing] = useState(false)
   const [sites, setSites] = useState<PublishedSite[]>([])
@@ -150,13 +176,35 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
 
   // A person's edit is the newest version unless a call is being written or arrived after it (`stored` is then out of date).
   const current = stored !== null && stored.calls === calls ? stored.app : null
-  const edit = current?.edited === true && group?.live === undefined ? { callId: EDIT_ID, html: current.html } : undefined
+  const edit = current !== null && (current.edited === true || found === undefined) && group?.live === undefined ? { callId: EDIT_ID, html: current.html } : undefined
   const versions = group ? [...group.versions, ...(edit ? [edit] : []), ...(group.live ? [group.live] : [])] : []
   const shown = versions.find((v) => v.callId === chosen) ?? versions.at(-1)
   if (!group || !shown) return <EmptyState title="Nothing to show" headingLevel={2} />
   const live = shown === group.live
   const newest = shown === versions.at(-1)
+  const isDoc = group.kind === 'doc'
   const canEdit = current !== null && newest && !live && send !== undefined && shown.html !== ''
+  const saveDoc = async (text: string): Promise<DocSaveResult> => {
+    // The API refuses empty text: a cleared document saves as one empty paragraph.
+    const html = text.trim() === '' ? blankDoc() : text
+    const base = storedRef.current
+    if (sessionId === undefined || appId === undefined || base === null) return { ok: false, message: 'Could not save.' }
+    try {
+      const next = await api.saveSessionApp(sessionId, appId, html, base.app.updated_at)
+      const saved = { app: { ...next, edited: true }, calls: callsRef.current }
+      storedRef.current = saved
+      setStored(saved)
+      return { ok: true }
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'app_changed') {
+        try {
+          const latest = (await api.listSessionApps(sessionId)).data.find((a) => a.app_id === appId)
+          if (latest) { const fresh = { app: latest, calls: callsRef.current }; storedRef.current = fresh; setStored(fresh); return { ok: false, message: 'This changed elsewhere; showing the newest text.', latest: latest.html } }
+        } catch { /* falls through to the message below */ }
+      }
+      return { ok: false, message: e instanceof ApiError ? (SAVE_ERRORS[e.code] ?? e.message) : 'Could not save.' }
+    }
+  }
 
   const startEdit = () => {
     if (!current) return
@@ -203,9 +251,22 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
             </>
           ) : (
             <>
-              <Button label="Edit" size="sm" variant="secondary" isDisabled={!canEdit} onClick={startEdit} />
-              <IconButton label="Present" tooltip="Present" size="sm" variant="ghost" icon={<Icon icon={PresentationChartBarIcon} size="sm" />} isDisabled={shown.html === ''} onClick={present} />
-              <IconButton label="Download" tooltip="Download" size="sm" variant="ghost" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} isDisabled={live} onClick={() => downloadApp(app)} />
+              {!isDoc && <Button label="Edit" size="sm" variant="secondary" isDisabled={!canEdit} onClick={startEdit} />}
+              {!isDoc && <IconButton label="Present" tooltip="Present" size="sm" variant="ghost" icon={<Icon icon={PresentationChartBarIcon} size="sm" />} isDisabled={shown.html === ''} onClick={present} />}
+              {isDoc ? (
+                <DropdownMenu
+                  alignment="end"
+                  renderTrigger={(trigger) => (
+                    <IconButton {...trigger} label="Download" tooltip="Download" size="sm" variant="ghost" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} isDisabled={live} />
+                  )}
+                  items={[
+                    { label: 'Markdown (.md)', onClick: () => downloadDoc(app, 'md') },
+                    { label: 'HTML (.html)', onClick: () => downloadDoc(app, 'html') },
+                  ]}
+                />
+              ) : (
+                <IconButton label="Download" tooltip="Download" size="sm" variant="ghost" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} isDisabled={live} onClick={() => downloadApp(app)} />
+              )}
               {site !== undefined && (
                 <HStack gap={0} vAlign="center" xstyle={styles.chip}>
                   <IconButton label="Open live site" tooltip={`Live: ${site.url.replace(/^https?:\/\//u, '')}`} size="sm" variant="ghost" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} href={site.url} target="_blank" rel="noopener noreferrer" />
@@ -238,14 +299,16 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
       )}
       {!editing && (
       <HStack gap={1} vAlign="center" wrap="nowrap" xstyle={styles.toolbar} data-testid="canvas-toolbar">
-        <HStack gap={0} role="group" aria-label="View">
-          <Button label="Preview" size="sm" variant={mode === 'preview' ? 'secondary' : 'ghost'} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')} />
-          <Button label="Code" size="sm" variant={mode === 'code' ? 'secondary' : 'ghost'} aria-pressed={mode === 'code'} onClick={() => setMode('code')} />
-        </HStack>
+        {!isDoc && (
+          <HStack gap={0} role="group" aria-label="View">
+            <Button label="Preview" size="sm" variant={mode === 'preview' ? 'secondary' : 'ghost'} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')} />
+            <Button label="Code" size="sm" variant={mode === 'code' ? 'secondary' : 'ghost'} aria-pressed={mode === 'code'} onClick={() => setMode('code')} />
+          </HStack>
+        )}
         {!live && shown.html !== '' && (
           <>
             <CopyButton text={shown.html} label="Copy source" />
-            <IconButton label="Refresh" tooltip="Refresh" size="sm" variant="ghost" icon={<Icon icon={ArrowPathIcon} size="sm" />} isDisabled={mode === 'code'} onClick={() => setReplay((n) => n + 1)} />
+            <IconButton label="Refresh" tooltip="Refresh" size="sm" variant="ghost" icon={<Icon icon={ArrowPathIcon} size="sm" />} isDisabled={!isDoc && mode === 'code'} onClick={() => setReplay((n) => n + 1)} />
             {versions.length > 1 && (
               <HStack gap={0} vAlign="center">
                 <IconButton label="Previous version" tooltip="Previous version" size="sm" variant="ghost" icon={<Icon icon={ChevronLeftIcon} size="sm" />} isDisabled={at <= 0} onClick={() => goTo(at - 1)} />
@@ -266,7 +329,11 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
       )}
       <div ref={stage} data-testid="canvas-stage" {...stylex.props(styles.stage)}>
         {error !== null && <Banner status="error" title={error} />}
-        {mode === 'code' && !editing ? (
+        {isDoc ? (
+          shown.html === '' ? <AppBuilding title={group.title} /> : (
+            <DocEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} live={live} editable={current !== null && newest} onSave={saveDoc} />
+          )
+        ) : mode === 'code' && !editing ? (
           <div data-testid="canvas-code" {...stylex.props(styles.code)}><CodeBlock text={shown.html} path="source.html" wrap /></div>
         ) : editing ? (
           <AppFrame key={`edit:${String(saved)}`} title={group.title} html={editing.source} kind={group.kind} fill edit collect={collect} onChanges={(c) => void onChanges(c)} />

@@ -17,6 +17,7 @@ import * as stylex from '@stylexjs/stylex'
 import { createContext, useContext } from 'react'
 import { canvasGroupOf } from '@/chat/canvas'
 import { standaloneHtml } from '@/chat/deck'
+import { docFileName, docToMarkdown } from '@/chat/doc'
 import { appFileName, type AppKind, type MiniApp } from '@/chat/mini-app'
 import { usePanelConversation } from '@/chat/panel-data'
 import { usePreviewPanel } from '@/preview/store'
@@ -30,15 +31,25 @@ const styles = stylex.create({
   well: { overflow: 'hidden', borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-card'] },
 })
 
-const KIND_LABEL: Record<AppKind, string> = { app: 'Mini app', slides: 'Slides', page: 'Web page' }
+const KIND_LABEL: Record<AppKind, string> = { app: 'Mini app', slides: 'Slides', page: 'Web page', doc: 'Document' }
 
-export function downloadApp(app: Pick<MiniApp, 'title' | 'html' | 'kind'>) {
-  const url = URL.createObjectURL(new Blob([standaloneHtml(app)], { type: 'text/html' }))
+function saveFile(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }))
   const link = document.createElement('a')
   link.href = url
-  link.download = appFileName(app.title)
+  link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function downloadApp(app: Pick<MiniApp, 'title' | 'html' | 'kind'>) {
+  saveFile(app.kind === 'doc' ? docFileName(app.title, 'html') : appFileName(app.title), standaloneHtml(app), 'text/html')
+}
+
+/** A document as Markdown or as a standalone page. */
+export function downloadDoc(app: Pick<MiniApp, 'title' | 'html'>, format: 'md' | 'html') {
+  if (format === 'md') saveFile(docFileName(app.title, 'md'), docToMarkdown(app.html), 'text/markdown')
+  else saveFile(docFileName(app.title, 'html'), standaloneHtml({ ...app, kind: 'doc' }), 'text/html')
 }
 
 /** A `show_app` call in an agent chat. */

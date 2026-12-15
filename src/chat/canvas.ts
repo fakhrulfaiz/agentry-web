@@ -2,7 +2,7 @@
  * What the canvas panel shows: every `show_app` call of a chat grouped by app id, with the one still being written.
  * Pure; no UI.
  */
-import { isMiniApp, miniAppOf, parsePartialApp, SHOW_APP, type AppKind } from './mini-app'
+import { editedAppOf, isMiniApp, miniAppOf, parsePartialApp, SHOW_APP, type AppKind } from './mini-app'
 import type { LiveCall, MessageView } from './reducer'
 
 export interface CanvasGroup {
@@ -20,9 +20,8 @@ export function canvasGroups(items: MessageView[], live: LiveCall[]): CanvasGrou
   const groups: CanvasGroup[] = []
   const find = (appId: string | undefined) => (appId === undefined ? undefined : groups.find((g) => g.appId === appId))
   for (const view of items) {
-    if (!isMiniApp(view)) continue
-    const app = miniAppOf(view)
-    if (app === null) continue
+    const app = isMiniApp(view) ? miniAppOf(view) : editedAppOf(view)
+    if (app === null || view.kind !== 'tool') continue
     const version = { callId: view.callId, html: app.html }
     const group = find(app.appId)
     if (group === undefined) groups.push({ key: view.callId, ...(app.appId === undefined ? {} : { appId: app.appId }), title: app.title, kind: app.kind, versions: [version] })

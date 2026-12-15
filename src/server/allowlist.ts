@@ -85,6 +85,8 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'deliverables'] },
   // The latest version of each `show_app` app in a chat.
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'apps'] },
+  // A document made by hand (the Docs tile on Artifacts).
+  { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'apps'] },
   // A person's text edit of one app (a new version, saved with the `updated_at` they saw).
   { methods: ['PUT'], segments: ['agents', 'sessions', SESSION, 'apps', APP] },
   // Puts one app online after the person confirmed (the Publish dialog).

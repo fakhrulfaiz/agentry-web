@@ -1223,7 +1223,7 @@ export interface SessionDeliverableList {
 export interface SessionApp {
   app_id: string
   title: string
-  kind: 'app' | 'slides' | 'page'
+  kind: 'app' | 'slides' | 'page' | 'doc'
   /** Epoch seconds. */
   updated_at: number
   versions: number
@@ -1231,6 +1231,9 @@ export interface SessionApp {
   /** The current version is a person's edit, not the agent's last `show_app` call. */
   edited?: boolean
 }
+
+/** What `POST /v1/agents/sessions/{id}/apps` answers: the new app without its text. */
+export type CreatedSessionApp = Pick<SessionApp, 'app_id' | 'title' | 'kind' | 'updated_at'>
 
 export interface SessionAppList {
   object: 'list'

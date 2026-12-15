@@ -1,0 +1,32 @@
+/* The document text of `DocEditor` (Tiptap's ProseMirror element): reading typography from theme tokens. */
+.doc-editor {
+  outline: none;
+  min-height: 100%;
+  max-width: 46rem;
+  margin-inline: auto;
+  padding: var(--spacing-6) var(--spacing-4);
+  line-height: 1.65;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.doc-editor h1, .doc-editor h2, .doc-editor h3, .doc-editor h4 { line-height: 1.25; margin: 1.4em 0 0.4em; font-weight: 600; }
+.doc-editor h1 { font-size: 1.75rem; }
+.doc-editor h2 { font-size: 1.4rem; }
+.doc-editor h3 { font-size: 1.15rem; }
+.doc-editor h4 { font-size: 1rem; }
+.doc-editor > :first-child { margin-top: 0; }
+.doc-editor p, .doc-editor ul, .doc-editor ol, .doc-editor blockquote, .doc-editor pre, .doc-editor table { margin: 0 0 0.9em; }
+.doc-editor ul, .doc-editor ol { padding-inline-start: 1.5em; }
+.doc-editor ul { list-style: disc; }
+.doc-editor ol { list-style: decimal; }
+.doc-editor blockquote { margin-inline: 0; padding-inline-start: 1em; border-inline-start: 3px solid var(--color-border); color: var(--color-text-secondary); }
+.doc-editor code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.9em; background: var(--color-background-muted); border-radius: 4px; padding: 0.1em 0.3em; }
+.doc-editor pre { background: var(--color-background-muted); border-radius: 6px; padding: 0.7em 1em; overflow: auto; }
+.doc-editor pre code { background: none; padding: 0; }
+.doc-editor a { color: var(--color-text-link, currentColor); text-decoration: underline; cursor: pointer; }
+.doc-editor hr { border: 0; border-top: 1px solid var(--color-border); margin: 1.6em 0; }
+.doc-editor table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.doc-editor th, .doc-editor td { border: 1px solid var(--color-border); padding: 0.4em 0.6em; text-align: start; vertical-align: top; position: relative; }
+.doc-editor th { background: var(--color-background-muted); font-weight: 600; }
+.doc-editor .selectedCell::after { content: ''; position: absolute; inset: 0; background: var(--color-background-muted); opacity: 0.6; pointer-events: none; }
+.doc-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--color-text-secondary); }

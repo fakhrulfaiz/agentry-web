@@ -3,6 +3,7 @@
  * `<style>`; this adds the fixed 1920x1080 box, scaling, one-slide-at-a-time display, keys, click and a counter.
  * Plain strings: they are written into the locked frame (or a downloaded file) ahead of the slides.
  */
+import { docStandalone } from './doc'
 
 /** `translate` and `scale` rather than `transform`, so a slide's own transform animations still work. */
 const DECK_STYLE = `html,body{margin:0;height:100%;overflow:hidden}
@@ -56,7 +57,8 @@ export function deckPrefix(live: boolean): string {
 }
 
 /** The app as a file that opens by itself in a browser. */
-export function standaloneHtml(app: { html: string; kind: string }): string {
+export function standaloneHtml(app: { html: string; kind: string; title?: string }): string {
+  if (app.kind === 'doc') return docStandalone(app.html, app.title ?? 'Document')
   if (app.kind !== 'slides') return app.html
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>:root{--app-bg:#fff;--app-fg:#111;--app-muted:#666;--app-border:#ddd;--app-accent:#333}body{background:var(--app-bg);color:var(--app-fg);font-family:system-ui,sans-serif}</style>${deckPrefix(false)}</head><body>${app.html}</body></html>`
 }
