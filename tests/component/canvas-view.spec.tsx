@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { canvasGroups } from '@/chat/canvas'
@@ -104,5 +104,58 @@ describe('canvas edit', () => {
     expect(await screen.findByText(/changed while you were editing/)).toBeInTheDocument()
     expect(screen.getByTestId('frame')).toHaveAttribute('data-edit', 'true')
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+})
+
+describe('canvas publish', () => {
+  const stored = { app_id: 'app_1', title: 'Old deck', kind: 'slides' as const, updated_at: 20, versions: 1, html: '<section class="slide">x</section>', edited: false }
+  const view = () => (
+    <PreviewPanelProvider sessionId="s1">
+      <PanelConversationContext.Provider value={{ ...EMPTY_PANEL, sessionId: 's1', send: () => {}, canvas: canvasGroups([{ ...done, output: '{"app_id":"app_1"}' }], []) }}>
+        <CanvasView viewKey="canvas:c0" />
+      </PanelConversationContext.Provider>
+    </PreviewPanelProvider>
+  )
+  const setup = () => {
+    vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [stored] })
+    vi.spyOn(api, 'listPublished').mockResolvedValue({ object: 'list', data: [] })
+    vi.spyOn(api, 'listVaultSecrets').mockResolvedValue({ object: 'list', enabled: true, data: [{ name: 'NETLIFY_TOKEN', last4: 'abcd' }] } as never)
+  }
+  const result = { id: 'p1', name: 'old-deck', url: 'https://old-deck-1234.netlify.app', destination: 'netlify' as const, files: 1, size_bytes: 10, skipped: [], republished: false }
+
+  it('publishes nothing on Cancel', async () => {
+    setup()
+    const publish = vi.spyOn(api, 'publishSessionApp').mockResolvedValue(result)
+    render(view())
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('sends the standalone deck on Publish, then offers Update with the address', async () => {
+    setup()
+    const publish = vi.spyOn(api, 'publishSessionApp').mockResolvedValue(result)
+    render(view())
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }))
+    await vi.waitFor(() => expect(publish).toHaveBeenCalled())
+    const [sid, aid, body] = publish.mock.calls[0]!
+    expect([sid, aid, body.destination, body.name]).toEqual(['s1', 'app_1', 'netlify', 'old-deck'])
+    expect(body.html).toContain('<!doctype html>')
+    expect(body.html).toContain('<section class="slide">x</section>')
+    expect(await screen.findByRole('button', { name: 'Update' })).toBeInTheDocument()
+    expect(screen.getByText('old-deck-1234.netlify.app')).toBeInTheDocument()
+  })
+
+  it('shows a no_host error in the dialog', async () => {
+    setup()
+    vi.spyOn(api, 'publishSessionApp').mockRejectedValue(new ApiError(409, 'no_host', 'Netlify is not set up'))
+    render(view())
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }))
+    expect(await within(dialog).findByText('Netlify is not set up')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull()
   })
 })

@@ -30,3 +30,10 @@ export const SITE_STARTERS: readonly { label: string; text: string }[] = [
 /** The message that asks an agent to build and publish. */
 export const publishPrompt = (description: string, host: PublishDestination): string =>
   `Build this as a website with an index.html, then publish it with publish_site (destination "${host}"): ${description.trim()}`
+
+/** The hosts a site can go to now: a saved Vault token, or an Agentry link (known to be on once any site used one). */
+export function usableHosts(vault: { data: { name: string }[] } | null, sites: { destination: PublishDestination }[]): PublishHost[] {
+  const saved = new Set((vault?.data ?? []).map((secret) => secret.name))
+  const agentry = sites.some((s) => s.destination === 'agentry')
+  return PUBLISH_HOSTS.filter((host) => host.secret === null ? agentry : saved.has(host.secret))
+}

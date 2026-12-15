@@ -1853,6 +1853,8 @@ export interface PublishedSite {
   created_at: number
   updated_at: number
   session_id: string | null
+  /** The canvas app it was published from; null for sites an agent built. */
+  app_id?: string | null
   agent_id: string | null
   bot_id: string | null
 }

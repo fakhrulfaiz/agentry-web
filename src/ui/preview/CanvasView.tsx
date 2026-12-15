@@ -12,17 +12,21 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
-import { ArrowDownTrayIcon } from '@heroicons/react/24/outline'
+import { Link } from '@astryxdesign/core/Link'
+import { ArrowDownTrayIcon, PresentationChartBarIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '@/api/client'
-import type { SessionApp } from '@/api/types'
+import type { PublishedSite, SessionApp, VaultSecretList } from '@/api/types'
+import { standaloneHtml } from '@/chat/deck'
 import { applyTextEdits, editableSource, type TextEdit } from '@/chat/app-edit'
 import { canvasGroupOf } from '@/chat/canvas'
 import { usePanelConversation } from '@/chat/panel-data'
 import { usePreviewPanel } from '@/preview/store'
 import { AppBuilding, downloadApp } from '@/ui/chat/AppCard'
+import { PublishDialog } from '@/ui/published/PublishDialog'
 import { AppFrame } from '@/ui/shared/AppFrame'
+import { CopyButton } from '@/ui/shared/CopyButton'
 import { FullscreenFrame } from '@/ui/shared/FullscreenFrame'
 
 const PREFIX = 'canvas:'
@@ -33,7 +37,8 @@ export const isCanvasViewKey = (key: string): boolean => key.startsWith(PREFIX)
 
 const styles = stylex.create({
   header: { paddingBlockEnd: 8, flexShrink: 0 },
-  title: { flexGrow: 1, minInlineSize: 0 },
+  title: { flexGrow: 1, flexShrink: 1, minInlineSize: 0 },
+  chip: { minInlineSize: 0, flexShrink: 1 },
   stage: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, inlineSize: '100%' },
 })
 
@@ -96,6 +101,16 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
     }
   }, [sessionId, appId, calls])
   useEffect(() => { void reload() }, [reload])
+  // Publishing: the sites already online (from every app) and the Vault say which hosts can be offered.
+  const [publishing, setPublishing] = useState(false)
+  const [sites, setSites] = useState<PublishedSite[]>([])
+  const [vault, setVault] = useState<VaultSecretList | null>(null)
+  const loadHosts = useCallback(() => {
+    api.listPublished().then((r) => setSites(r.data), () => undefined)
+    api.listVaultSecrets().then(setVault, () => setVault(null))
+  }, [])
+  useEffect(loadHosts, [loadHosts])
+  const site = sites.filter((s) => s.app_id === appId).sort((a, b) => b.updated_at - a.updated_at)[0]
   // Editing: what the frame shows is fixed when Edit is pressed, so a version arriving meanwhile cannot replace the text.
   const [editing, setEditing] = useState<{ app: SessionApp; source: string } | null>(null)
   const [collect, setCollect] = useState(0)
@@ -158,7 +173,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
       fill
       stretch
       header={(present) => (
-        <HStack gap={2} vAlign="center" wrap="wrap" xstyle={styles.header}>
+        <HStack gap={2} vAlign="center" wrap="nowrap" xstyle={styles.header}>
           <Text weight="medium" maxLines={1} xstyle={styles.title}>{group.title}</Text>
           {versions.length > 1 && (
             <Selector label="Version" isLabelHidden size="sm" options={options} value={shown.callId} onChange={(v) => setChosen(v === versions.at(-1)!.callId ? null : v)} />
@@ -171,14 +186,39 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
           ) : (
             <>
               <Button label="Edit" size="sm" variant="secondary" isDisabled={!canEdit} onClick={startEdit} />
-              <Button label="Present" size="sm" variant="secondary" isDisabled={shown.html === ''} onClick={present} />
+              <IconButton label="Present" tooltip="Present" size="sm" variant="ghost" icon={<Icon icon={PresentationChartBarIcon} size="sm" />} isDisabled={shown.html === ''} onClick={present} />
               <IconButton label="Download" tooltip="Download" size="sm" variant="ghost" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} isDisabled={live} onClick={() => downloadApp(app)} />
-              <Button label="Publish" size="sm" isDisabled={live || send === undefined} onClick={() => send?.(`Publish the page "${group.title}" with publish_site.`)} />
+              {site !== undefined && (
+                <HStack gap={1} vAlign="center" xstyle={styles.chip}>
+                  <Text type="supporting" color="secondary">Live</Text>
+                  <Link href={site.url} target="_blank" rel="noopener noreferrer"><Text type="supporting" maxLines={1}>{site.url.replace(/^https?:\/\//u, '')}</Text></Link>
+                  <Button label="Open" size="sm" variant="ghost" href={site.url} target="_blank" rel="noopener noreferrer" />
+                  <CopyButton text={site.url} label="Copy link" />
+                </HStack>
+              )}
+              <Button label={site === undefined ? 'Publish' : 'Update'} size="sm" isDisabled={live || shown.html === '' || sessionId === undefined || appId === undefined} onClick={() => { loadHosts(); setPublishing(true) }} />
             </>
           )}
         </HStack>
       )}
     >
+      {sessionId !== undefined && appId !== undefined && (
+        <PublishDialog
+          isOpen={publishing}
+          onClose={() => setPublishing(false)}
+          sessionId={sessionId}
+          appId={appId}
+          title={group.title}
+          html={standaloneHtml(app)}
+          vault={vault}
+          sites={sites}
+          onPublished={(r) => {
+            const now = Math.floor(Date.now() / 1000)
+            setSites((prev) => [{ id: r.id, name: r.name, destination: r.destination, url: r.url, files: r.files, size_bytes: r.size_bytes, created_at: now, updated_at: now, session_id: sessionId, app_id: appId, agent_id: null, bot_id: null }, ...prev.filter((x) => x.id !== r.id)])
+            setPublishing(false)
+          }}
+        />
+      )}
       <div ref={stage} data-testid="canvas-stage" {...stylex.props(styles.stage)}>
         {error !== null && <Banner status="error" title={error} />}
         {editing ? (

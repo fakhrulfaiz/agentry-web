@@ -116,6 +116,8 @@ import type {
   NotificationSettings,
   NotificationSettingsPatch,
   PublishedSiteList,
+  PublishDestination,
+  PublishSiteResult,
   CreateBotParams,
   UpdateBotParams,
   Room,
@@ -575,6 +577,11 @@ export const api = {
   /** Saves a person's edit of an app as its newest version; 409 `app_changed` when `baseUpdatedAt` is no longer current. */
   saveSessionApp(id: string, appId: string, html: string, baseUpdatedAt: number): Promise<SessionApp> {
     return request('PUT', `${AGENTRY}/agents/sessions/${seg(id)}/apps/${seg(appId)}`, { html, base_updated_at: baseUpdatedAt })
+  },
+
+  /** Puts an app online (`html` is the whole page); 409 `no_host` when the destination is not set up. */
+  publishSessionApp(id: string, appId: string, body: { destination: PublishDestination; name: string; html: string }): Promise<PublishSiteResult> {
+    return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}/apps/${seg(appId)}/publish`, body)
   },
 
   /** Turns of a chat that changed files, newest first. */
