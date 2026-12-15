@@ -19,7 +19,7 @@ const COUNTS = ['3', '5', '8', '12'] as const
 
 function Swatches({ colors }: { colors: readonly string[] }) {
   return (
-    <HStack gap={0.5} aria-hidden>
+    <HStack gap={0.5} paddingInlineEnd={1} aria-hidden>
       {colors.map((color) => (
         <span key={color} style={{ inlineSize: 12, blockSize: 12, borderRadius: '50%', background: color, boxShadow: 'inset 0 0 0 1px rgba(128,128,128,0.4)' }} />
       ))}

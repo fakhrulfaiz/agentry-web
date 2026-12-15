@@ -11,6 +11,6 @@ describe('createMessage', () => {
   })
   it('slides default to 5; website has no count; unknown style falls back to the first', () => {
     expect(createMessage('slides', 'x', 'minimal')).toContain('Make 5 slides about x.')
-    expect(createMessage('website', 'a bakery', 'nope')).toMatch(/^Build a website for a bakery\.\nStyle: Minimal\. /)
+    expect(createMessage("website", "a bakery", "nope")).toMatch(/^Build a one-page website for a bakery\. Show it in the canvas\.\nStyle: Minimal\. /)
   })
 })
