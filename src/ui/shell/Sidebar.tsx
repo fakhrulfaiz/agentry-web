@@ -37,6 +37,7 @@ import { BotIcon } from '@/ui/icons/BotIcon'
 import { BotSidebarRoster } from '@/ui/bots/BotSidebarRoster'
 import { sessionTitle } from './group'
 import { askAgentryStore } from './ask-agentry-store'
+import { ProjectSkillsDialog } from '@/ui/projects/ProjectSkills'
 import { ArchivedProjectsDialog, DeleteProjectDialog, MoveProjectDialog, ProjectDialog, useSessionMove } from './project-actions'
 import { announceProjects, useProjectChanges } from './project-events'
 import { groupSessionsForSidebar, type SidebarSection } from './project-groups'
@@ -173,6 +174,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   const [deleting, setDeleting] = useState<Session | null>(null)
   const [projectDialog, setProjectDialog] = useState<{ isOpen: boolean; project: OAIProject | null }>({ isOpen: false, project: null })
   const [deletingProject, setDeletingProject] = useState<OAIProject | null>(null)
+  const [skillsProject, setSkillsProject] = useState<OAIProject | null>(null)
   const [moving, setMoving] = useState<Session | null>(null)
   const [archivedOpen, setArchivedOpen] = useState(false)
   // Workspace view options (Group by / Order by / Show), remembered per browser.
@@ -465,6 +467,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           items={[
             { label: 'New chat here', onClick: () => router.push(`/?project=${encodeURIComponent(project.id)}`) },
             { label: 'Rename', onClick: () => setProjectDialog({ isOpen: true, project }) },
+            { label: 'Skills', onClick: () => setSkillsProject(project) },
             { label: project.pinned ? 'Unpin' : 'Pin', onClick: () => changeProject('pin', () => api.updateProject(project.id, { pinned: !project.pinned })) },
             { label: 'Archive', onClick: () => changeProject('archive', () => api.archiveProject(project.id)) },
             { label: 'Delete', variant: 'destructive', onClick: () => setDeletingProject(project) },
@@ -726,6 +729,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
       <RenameDialog session={renaming} onClose={() => setRenaming(null)} />
       <DeleteDialog session={deleting} onClose={() => setDeleting(null)} onDeleted={removed} />
       <ProjectDialog project={projectDialog.project} isOpen={projectDialog.isOpen} onClose={() => setProjectDialog({ isOpen: false, project: null })} />
+      <ProjectSkillsDialog project={skillsProject} onClose={() => setSkillsProject(null)} />
       <DeleteProjectDialog project={deletingProject} onClose={() => setDeletingProject(null)} />
       <MoveProjectDialog session={moving} projects={projects} onClose={() => setMoving(null)} />
       <ArchivedProjectsDialog isOpen={archivedOpen} onClose={() => setArchivedOpen(false)} />
