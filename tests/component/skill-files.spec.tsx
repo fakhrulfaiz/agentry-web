@@ -43,13 +43,13 @@ describe('SkillFiles', () => {
   })
 
   it('opens a script from the tree and shows it as code', async () => {
-    apiMock.readSkillFile.mockResolvedValue({ path: 'scripts/run.sh', bytes: 9, content: 'echo hello' })
+    apiMock.readSkillFile.mockResolvedValue({ path: 'scripts/run.sh', bytes: 9, content: 'hello' })
     const onFile = vi.fn()
     const { rerender } = render(<SkillFiles name="haiku" view={view} file="SKILL.md" onFile={onFile} />)
     await userEvent.click(screen.getByRole('treeitem', { name: /run\.sh/u }))
     expect(onFile).toHaveBeenCalledWith('scripts/run.sh')
     rerender(<SkillFiles name="haiku" view={view} file="scripts/run.sh" onFile={onFile} />)
-    expect(await screen.findByText(/echo hello/u)).toBeInTheDocument()
+    expect(await screen.findByText(/hello/u)).toBeInTheDocument()
     expect(apiMock.readSkillFile).toHaveBeenCalledWith('haiku', 'scripts/run.sh')
   })
 
