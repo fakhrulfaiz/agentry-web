@@ -18,12 +18,17 @@ const styles = stylex.create({
   side: { width: '14rem', flexShrink: 0 },
 })
 
-export const KIND_LABEL = { builtin: 'Built-in', library: 'Library', private: 'This agent only' } as const
+const KIND_LABEL = { builtin: 'Built-in', library: 'Library', private: 'This agent only', project: 'Project', sandbox: 'Sandbox' } as const
+
+/** Where a skill lives, as words: "Project: Website work", "Sandbox: Test", or just the kind. */
+export function kindLabel(kind: SkillView['kind'], scopeName?: string | null): string {
+  return (kind === 'project' || kind === 'sandbox') && scopeName ? `${KIND_LABEL[kind]}: ${scopeName}` : KIND_LABEL[kind]
+}
 const SOURCE_LABEL = { upload: 'Upload', editor: 'Editor', chat: 'Chat' } as const
 
-export function SkillOverview({ view, manifest }: { view: SkillView; manifest: SkillManifest | null }) {
+export function SkillOverview({ view, manifest, scopeName }: { view: SkillView; manifest: SkillManifest | null; scopeName?: string | null }) {
   const skill = manifest?.skill
-  const rows: { label: string; value: ReactNode }[] = [{ label: 'Kind', value: KIND_LABEL[view.kind] }]
+  const rows: { label: string; value: ReactNode }[] = [{ label: 'Kind', value: kindLabel(view.kind, scopeName) }]
   if (skill) {
     if (skill.source === 'github' && skill.origin) {
       const { repo, ref, path } = skill.origin

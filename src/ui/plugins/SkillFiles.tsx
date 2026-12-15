@@ -46,12 +46,12 @@ interface Loaded {
 }
 
 /** Reads every file, leaves out those that fail, and saves the zip through the browser. */
-export async function downloadSkill(name: string, files: { path: string }[]): Promise<{ skipped: string[] }> {
+export async function downloadSkill(name: string, files: { path: string }[], environmentId?: string): Promise<{ skipped: string[] }> {
   const read: { path: string; content: string }[] = []
   const skipped: string[] = []
   for (const f of files) {
     try {
-      read.push({ path: f.path, content: (await api.readSkillFile(name, f.path)).content })
+      read.push({ path: f.path, content: (await (environmentId ? api.readEnvironmentSkillFile(environmentId, name, f.path) : api.readSkillFile(name, f.path))).content })
     } catch {
       skipped.push(f.path)
     }
@@ -68,7 +68,7 @@ export async function downloadSkill(name: string, files: { path: string }[]): Pr
   return { skipped }
 }
 
-export function SkillFiles({ name, view, file, onFile }: { name: string; view: SkillView; file: string; onFile(path: string): void }) {
+export function SkillFiles({ name, view, file, onFile, environmentId }: { name: string; view: SkillView; file: string; onFile(path: string): void; environmentId?: string }) {
   const isWide = useMediaQuery(SECTION_NAV_QUERY)
   const tree = useMemo(() => skillTree(view.files), [view.files])
   const [loaded, setLoaded] = useState<Record<string, Loaded>>(() => ({ 'SKILL.md': { content: view.skill_md } }))
@@ -77,12 +77,12 @@ export function SkillFiles({ name, view, file, onFile }: { name: string; view: S
   useEffect(() => {
     if (loaded[file]) return
     let alive = true
-    api.readSkillFile(name, file).then(
+    void (environmentId ? api.readEnvironmentSkillFile(environmentId, name, file) : api.readSkillFile(name, file)).then(
       (f) => alive && setLoaded((cur) => ({ ...cur, [file]: { content: f.content } })),
       (e: unknown) => alive && setLoaded((cur) => ({ ...cur, [file]: { error: e instanceof Error ? e.message : 'This file cannot be shown.' } })),
     )
     return () => { alive = false }
-  }, [file, name, loaded])
+  }, [file, name, loaded, environmentId])
 
   const current = loaded[file]
   const markdown = isMarkdownFile(file)

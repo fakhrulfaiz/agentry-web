@@ -13,8 +13,10 @@ function decode(value: string): string {
 }
 
 /** Bot mode's skill page: the same page as Plugins, inside the Bot frame; its links stay under Apps. */
-export default async function BotSkillRoute({ params }: { params: Promise<{ name: string }> }) {
+export default async function BotSkillRoute({ params, searchParams }: { params: Promise<{ name: string }>; searchParams: Promise<{ environment?: string | string[] }> }) {
   await requirePageSession()
   const { name } = await params
-  return <BotPageFrame scoped={false}><SkillPage name={decode(name)} /></BotPageFrame>
+  const { environment } = await searchParams
+  const environmentId = typeof environment === 'string' && /^env_[A-Za-z0-9_-]+$/u.test(environment) ? environment : undefined
+  return <BotPageFrame scoped={false}><SkillPage name={decode(name)} environmentId={environmentId} /></BotPageFrame>
 }

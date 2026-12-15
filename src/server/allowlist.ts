@@ -111,6 +111,9 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'environments', ENVIRONMENT, 'reset'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'environments', ENVIRONMENT, 'files'] },
   { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'folders'] },
+  // A sandbox's own skills (.agents/skills): the list and one skill; its files have their own route.
+  { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'skills'] },
+  { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'skills', { id: 'agent' }] },
   // Ports an app in the sandbox listens on. The preview itself (`ports/{port}/...`) is served by `/preview/<token>/`, never through this proxy.
   { methods: ['GET'], segments: ['agents', 'environments', ENVIRONMENT, 'ports'] },
   // A desktop sandbox's screen as one PNG, or live as MJPEG (Watch); the only dotted segments the proxy lets through.

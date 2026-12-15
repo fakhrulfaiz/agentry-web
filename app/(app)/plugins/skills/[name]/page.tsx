@@ -11,8 +11,10 @@ function decode(value: string): string {
   }
 }
 
-export default async function SkillRoute({ params }: { params: Promise<{ name: string }> }) {
+export default async function SkillRoute({ params, searchParams }: { params: Promise<{ name: string }>; searchParams: Promise<{ environment?: string | string[] }> }) {
   await requirePageSession()
   const { name } = await params
-  return <SkillPage name={decode(name)} />
+  const { environment } = await searchParams
+  const environmentId = typeof environment === 'string' && /^env_[A-Za-z0-9_-]+$/u.test(environment) ? environment : undefined
+  return <SkillPage name={decode(name)} environmentId={environmentId} />
 }

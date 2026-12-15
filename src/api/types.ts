@@ -51,8 +51,10 @@ export interface AgentSkill {
 export interface InstalledSkill {
   id: string
   object: 'agent.skill'
-  scope: 'library' | 'agent'
+  scope: 'library' | 'agent' | 'project'
   agent_id: string | null
+  /** Set only for a project skill. */
+  project_id?: string | null
   name: string
   description: string
   source: 'upload' | 'github' | 'editor' | 'chat'
@@ -77,10 +79,18 @@ export interface SkillManifest {
 export interface SkillView {
   name: string
   description: string
-  kind: 'builtin' | 'library' | 'private'
+  kind: 'builtin' | 'library' | 'private' | 'project' | 'sandbox'
   id?: string
   files: { path: string; bytes: number }[]
   skill_md: string
+}
+
+/** A skill found in a sandbox's `.agents/skills`, as `GET /v1/agents/environments/{id}/skills` lists it. */
+export interface EnvironmentSkill {
+  name: string
+  description: string
+  has_scripts: boolean
+  files: number
 }
 
 /** Which skills a saved agent uses; absent or null uses every built-in. */
