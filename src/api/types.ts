@@ -1219,6 +1219,22 @@ export interface SessionDeliverableList {
   data: SessionDeliverableEntry[]
 }
 
+/** The latest version of one `show_app` app of a chat (`GET /v1/agents/sessions/{id}/apps`). */
+export interface SessionApp {
+  app_id: string
+  title: string
+  kind: 'app' | 'slides' | 'page'
+  /** Epoch seconds. */
+  updated_at: number
+  versions: number
+  html: string
+}
+
+export interface SessionAppList {
+  object: 'list'
+  data: SessionApp[]
+}
+
 /** One file a turn changed (`GET /v1/agents/sessions/{id}/turns/{turn_id}/changes`). */
 export interface TurnChangedFile {
   /** Index for the diff route. */

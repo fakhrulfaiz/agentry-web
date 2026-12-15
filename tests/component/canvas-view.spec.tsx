@@ -38,6 +38,19 @@ describe('canvas opening by itself', () => {
     expect(screen.getByRole('status')).toHaveTextContent('closed')
   })
 
+  it('opens the app the address asks for once its chat history is there, and only once', () => {
+    window.history.replaceState(null, '', '/c/s1?app=app_1')
+    const asked: MessageView = { ...done, output: '{"app_id":"app_1"}' }
+    const { rerender } = render(chat([], []))
+    expect(screen.getByRole('status')).toHaveTextContent('closed')
+    rerender(chat([asked], []))
+    expect(screen.getByRole('status')).toHaveTextContent('view:canvas:c0')
+    fireEvent.click(screen.getByRole('button', { name: 'close' }))
+    rerender(chat([{ ...asked }], []))
+    expect(screen.getByRole('status')).toHaveTextContent('closed')
+    window.history.replaceState(null, '', '/')
+  })
+
   it('opens for slides being written, and not again after the user closes it', () => {
     const { rerender } = render(chat([], [live('c1', '')]))
     expect(screen.getByRole('status')).toHaveTextContent('closed')

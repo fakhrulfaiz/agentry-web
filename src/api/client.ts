@@ -57,7 +57,7 @@ import type {
   AgentSkillList,
   CommandRunResponse,
   SessionArtifactList,
-  SessionDeliverableList,
+  SessionAppList, SessionDeliverableList,
   TurnChangeDiff,
   TurnChanges,
   TurnChangesListEntry,
@@ -565,6 +565,11 @@ export const api = {
   /** Files the agent delivered with `present` in one chat (`GET /v1/agents/sessions/{id}/deliverables`). */
   listSessionDeliverables(id: string, signal?: AbortSignal): Promise<SessionDeliverableList> {
     return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/deliverables`, undefined, signal)
+  },
+
+  /** The mini apps, slides and web pages made in one chat (`GET /v1/agents/sessions/{id}/apps`). */
+  listSessionApps(id: string, signal?: AbortSignal): Promise<SessionAppList> {
+    return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/apps`, undefined, signal)
   },
 
   /** Turns of a chat that changed files, newest first. */

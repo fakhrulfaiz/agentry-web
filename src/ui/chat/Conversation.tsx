@@ -96,6 +96,9 @@ export const REVEAL_FRAMES = 10
 
 const styles = stylex.create({
   page: { blockSize: '100%', minBlockSize: 0 },
+  column: { flexGrow: 1, minInlineSize: 0 },
+  // Room for the view chips above the trajectory's own toolbar.
+  belowChips: { paddingBlockStart: 36 },
   chat: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
   views: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%', position: 'relative' },
   // Both views stay mounted; the inactive one keeps its box (and its scroll position) but is not shown.
@@ -452,7 +455,8 @@ export function Conversation({ sessionId }: { sessionId: string }) {
     <BrowserAutoOpen loaded={loaded && ready} />
     {session && <CanvasAutoOpen key={session.id} />}
     <SessionFilesContext.Provider value={session?.id ?? null}>
-    <VStack xstyle={styles.page}>
+    <HStack gap={0} xstyle={styles.page}>
+    <VStack xstyle={[styles.page, styles.column]}>
       <TopBar
         title={session && !blank ? <ChatTitleMenu sessionId={session.id} metadata={session.metadata} /> : undefined}
         end={
@@ -462,13 +466,12 @@ export function Conversation({ sessionId }: { sessionId: string }) {
             <ConnectionPill connection={connection} />
           </HStack>
         }
-        tabs={blank ? undefined : <ViewTabs views={VIEWS} value={view} onChange={setView} />}
       />
       {closedReason && <Banner status="warning" container="section" {...CLOSED_NOTICE[closedReason]} />}
       {failure?.limit && <UsageLimitBanner message={failure.message} />}
       {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={() => failure.retry?.()} />}
-      <HStack gap={0} xstyle={styles.chat}>
       <VStack xstyle={styles.views}>
+        {!blank && <ViewTabs views={VIEWS} value={view} onChange={setView} />}
         <VStack xstyle={[styles.chat, shown !== 'chat' && styles.inactive]} inert={shown !== 'chat'} data-testid="chat-pane">
           <ChatLayout
             xstyle={styles.chat}
@@ -554,15 +557,15 @@ export function Conversation({ sessionId }: { sessionId: string }) {
           </ChatLayout>
         </VStack>
         {!blank && (
-          <VStack xstyle={[styles.chat, shown !== 'trajectory' && styles.inactive]} inert={shown !== 'trajectory'} data-testid="trajectory-pane">
+          <VStack xstyle={[styles.chat, styles.belowChips, shown !== 'trajectory' && styles.inactive]} inert={shown !== 'trajectory'} data-testid="trajectory-pane">
             <TrajectoryView trajectory={trajectory} selectedId={shown === 'trajectory' ? selected : null} onSelect={setSelected} onShowInChat={showInChat} />
           </VStack>
         )}
       </VStack>
-      {session && <PreviewPanel sessionId={session.id} idle={!running} {...sandboxEnvironmentProp(session.environment)} />}
-      </HStack>
       <RenameDialog session={renaming} onClose={() => setRenaming(null)} />
     </VStack>
+    {session && <PreviewPanel sessionId={session.id} idle={!running} {...sandboxEnvironmentProp(session.environment)} />}
+    </HStack>
     </SessionFilesContext.Provider>
     </PanelConversationContext.Provider>
     </PreviewPanelProvider>

@@ -33,17 +33,26 @@ const styles = stylex.create({
 
 /**
  * Opens the canvas once for each `slides` or `page` call being written, as soon as its HTML starts (by then its app id
- * is known). Closing it keeps it closed for that call; finished calls (an old chat) never open it.
+ * is known). Closing it keeps it closed for that call; finished calls (an old chat) never open it, except the app the
+ * address asks for with `?app=<id>` (from the Artifacts page), opened once when the chat has it.
  */
 export function CanvasAutoOpen() {
   const { actions } = usePreviewPanel()
   const { canvas } = usePanelConversation()
   const opened = useRef(new Set<string>())
+  // `?app=`: `undefined` until read, `null` once opened (or not asked).
+  const asked = useRef<string | null | undefined>(undefined)
   // The panel resets itself for a new chat in a parent's effect, which runs after ours: act from the next render.
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
   useEffect(() => {
     if (!mounted) return
+    if (asked.current === undefined) asked.current = new URLSearchParams(window.location.search).get('app')
+    const wanted = asked.current === null ? undefined : canvas?.find((group) => group.appId === asked.current)
+    if (wanted) {
+      asked.current = null
+      actions.openView(canvasViewKey(wanted.key), wanted.title)
+    }
     for (const group of canvas ?? []) {
       const call = group.live
       if (!call || call.html === '' || group.kind === 'app' || opened.current.has(call.callId)) continue

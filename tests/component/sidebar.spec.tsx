@@ -872,8 +872,9 @@ describe('Bots mode', () => {
     const dock = () => within(screen.getByRole('navigation', { name: 'Library' })).getAllByRole('link').map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])
     nav.pathname = '/'
     const chat = render(<Sidebar identity={IDENTITY} />)
-    expect(dock()).toEqual([['Artifacts', '/artifacts'], ['Plugins', '/plugins'], ['Sandboxes', '/sandboxes'], ['Published', '/published'], ['Memory', '/memory']])
+    expect(dock()).toEqual([['Kanban', '/kanban'], ['Plugins', '/plugins'], ['Sandboxes', '/sandboxes'], ['Published', '/published'], ['Memory', '/memory']])
     expect(screen.queryByText('More')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Artifacts' })).toHaveAttribute('href', '/artifacts')
     chat.unmount()
     nav.pathname = '/bots/memory'
     render(<Sidebar identity={IDENTITY} />)

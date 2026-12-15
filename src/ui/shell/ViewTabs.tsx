@@ -1,13 +1,21 @@
 'use client'
 
 /**
- * The view tabs under a chat's title (Chat, Trajectory): text-only line
- * tabs, the active one in the accent colour on the header's rule. Hidden with
- * fewer than two views. The chosen view is remembered per session in this
- * browser (`localStorage`, best effort).
+ * The view chips of a chat (Chat, Trajectory), small toggle buttons that float
+ * over the top of the conversation so they take no height. Hidden with fewer
+ * than two views. The chosen view is remembered per session in this browser
+ * (`localStorage`, best effort).
  */
-import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { HStack } from '@astryxdesign/core/HStack'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
+import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useState } from 'react'
+
+const styles = stylex.create({
+  // Solid behind the chips: conversation text scrolls under them.
+  chips: { position: 'absolute', insetBlockStart: 0, insetInlineStart: 16, zIndex: 2, padding: 2, backgroundColor: colorVars['--color-background-surface'], borderRadius: radiusVars['--radius-element'] },
+})
 
 export interface ViewOption<V extends string> {
   value: V
@@ -54,10 +62,10 @@ export function useSessionView<V extends string>(sessionId: string, allowed: rea
 export function ViewTabs<V extends string>({ views, value, onChange }: { views: ViewOption<V>[]; value: V; onChange(view: V): void }) {
   if (views.length < 2) return null
   return (
-    <TabList value={value} onChange={(v) => onChange(v as V)} size="sm" hasDivider isFullBleed aria-label="Views">
+    <HStack gap={1} role="group" aria-label="Views" xstyle={styles.chips}>
       {views.map((v) => (
-        <Tab key={v.value} value={v.value} label={v.label} />
+        <ToggleButton key={v.value} label={v.label} size="sm" isPressed={v.value === value} onPressedChange={() => onChange(v.value)} />
       ))}
-    </TabList>
+    </HStack>
   )
 }

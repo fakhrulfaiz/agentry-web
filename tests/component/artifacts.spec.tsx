@@ -15,6 +15,7 @@ vi.mock('next/navigation', () => ({
 const apiMock = vi.hoisted(() => ({
   listSessions: vi.fn(),
   listSessionDeliverables: vi.fn(),
+  listSessionApps: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/client')>()),
@@ -57,6 +58,8 @@ beforeEach(() => {
   apiMock.listSessionDeliverables.mockReset()
   apiMock.listSessions.mockImplementation(async () => sessions([session('sesn_1', 'Planning')]))
   apiMock.listSessionDeliverables.mockImplementation(async () => artifacts([]))
+  apiMock.listSessionApps.mockReset()
+  apiMock.listSessionApps.mockImplementation(async () => ({ object: 'list', data: [] }))
 })
 afterEach(cleanup)
 
@@ -67,7 +70,6 @@ describe('ArtifactsPage', () => {
     )
     render(<ArtifactsPage />)
     expect(screen.getByRole('heading', { name: 'Artifacts' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument()
     const grid = await screen.findByTestId('artifacts-grid')
     expect(within(grid).getByText('chart.png')).toBeInTheDocument()
     expect(within(grid).getByText('report.docx')).toBeInTheDocument()
@@ -85,7 +87,7 @@ describe('ArtifactsPage', () => {
     render(<ArtifactsPage />)
     const user = userEvent.setup()
     for (const [label, seed] of [['Docs', 'docs'], ['Slides', 'slides'], ['Website', 'website'], ['Data', 'data']]) {
-      await user.click(screen.getByRole('button', { name: label }))
+      await user.click(within(screen.getByRole('group', { name: 'Make something new' })).getByRole('button', { name: label }))
       expect(nav.push).toHaveBeenLastCalledWith(`/?seed=${seed}`)
     }
     expect([seedText('docs'), seedText('slides'), seedText('website'), seedText('data'), seedText('x')]).toEqual([
@@ -122,6 +124,27 @@ describe('ArtifactsPage', () => {
     })
     render(<ArtifactsPage />)
     await screen.findByText('No artifacts yet.')
+  })
+
+  it('lists apps beside files, newest first, filters them by kind and opens the app in its chat', async () => {
+    apiMock.listSessionDeliverables.mockImplementation(async () => artifacts([entry('report.docx', '2026-11-10T09:00:00.000Z')]))
+    apiMock.listSessionApps.mockImplementation(async () => ({
+      object: 'list',
+      data: [{ app_id: 'app_1', title: 'Pitch', kind: 'slides', updated_at: Date.parse('2026-11-11T09:00:00.000Z') / 1000, versions: 2, html: '<section class="slide">x</section>' }],
+    }))
+    render(<ArtifactsPage />)
+    const user = userEvent.setup()
+    const cards = () => within(screen.getByTestId('artifacts-grid')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
+    await screen.findByTestId('artifacts-grid')
+    expect(cards()).toEqual(['Pitch', 'report.docx'])
+    // The picture is the app in the locked frame, out of reach of the pointer and the keyboard.
+    const frame = screen.getByTitle('Pitch')
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
+    expect(frame.closest('[inert]')).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Slides 1' }))
+    expect(cards()).toEqual(['Pitch'])
+    await user.click(screen.getByRole('button', { name: 'Pitch' }))
+    expect(nav.push).toHaveBeenCalledWith('/c/sesn_1?app=app_1')
   })
 
   it('opens the chat with the file in its preview panel', async () => {

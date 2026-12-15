@@ -82,6 +82,8 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'artifacts'] },
   // Files the agent delivered with `present`; the cards list only these.
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'deliverables'] },
+  // The latest version of each `show_app` app in a chat.
+  { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'apps'] },
   // Files each turn changed, and one file's diff.
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'changes'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'turns', TURN, 'changes'] },

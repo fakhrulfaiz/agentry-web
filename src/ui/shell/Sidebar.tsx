@@ -570,10 +570,10 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     </VStack>
   )
 
-  // Pages you open now and then, as icons above the profile. The same five in the same order in both modes,
-  // under Bot mode's own names; the pages you work in stay as named rows at the top.
+  // Pages you open now and then, as icons above the profile; the pages you work in stay as named rows at the top.
+  // Chat and Bot mode differ in the first: Bot mode keeps Kanban as a row and Files here, Chat mode the other way round.
   const dockItems: DockItem[] = [
-    { label: isBots ? 'Files' : 'Artifacts', href: isBots ? '/bots/files' : '/artifacts', icon: RectangleStackIcon },
+    isBots ? { label: 'Files', href: '/bots/files', icon: RectangleStackIcon } : { label: 'Kanban', href: '/kanban', icon: ViewColumnsIcon },
     { label: isBots ? 'Apps' : 'Plugins', href: isBots ? '/bots/apps' : '/plugins', icon: PuzzlePieceIcon },
     { label: isBots ? 'Computers' : 'Sandboxes', href: isBots ? '/bots/computers' : '/sandboxes', icon: ServerStackIcon },
     { label: 'Published', href: isBots ? '/bots/published' : '/published', icon: GlobeAltIcon },
@@ -643,11 +643,11 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
                 isSelected={pathname.startsWith('/workflows')}
               />
               <SideNavItem
-                label="Kanban"
+                label="Artifacts"
                 size="sm"
-                icon={ViewColumnsIcon}
-                href="/kanban"
-                isSelected={pathname.startsWith('/kanban')}
+                icon={RectangleStackIcon}
+                href="/artifacts"
+                isSelected={pathname.startsWith('/artifacts')}
               />
               <SideNavItem
                 label="Agents"
