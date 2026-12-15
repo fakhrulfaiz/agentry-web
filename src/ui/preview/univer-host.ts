@@ -26,10 +26,14 @@ const unit = (workbook: Workbook) => toUniver(workbook, UNIT) as never
 
 /** Puts a spreadsheet in `container`. `onChange` is told after every edit (and after any change Univer makes to the data). */
 export async function mountSheet(container: HTMLElement, workbook: Workbook, editable: boolean, onChange: () => void): Promise<SheetHandle> {
+  // Univer gets its own element, so disposing one start (React's second mount in development) cannot wipe another's.
+  const root = document.createElement('div')
+  root.style.cssText = 'position:absolute;inset:0'
+  container.appendChild(root)
   const { univer, univerAPI } = createUniver({
     locale: LocaleType.EN_US,
     locales: { [LocaleType.EN_US]: mergeLocales(SheetsCoreEnUS) },
-    presets: [UniverSheetsCorePreset({ container })],
+    presets: [UniverSheetsCorePreset({ container: root })],
   })
   let book = univerAPI.createWorkbook(unit(workbook))
   let canEdit = editable
@@ -66,6 +70,7 @@ export async function mountSheet(container: HTMLElement, workbook: Workbook, edi
     dispose: () => {
       listener.dispose()
       univer.dispose()
+      root.remove()
     },
   }
 }

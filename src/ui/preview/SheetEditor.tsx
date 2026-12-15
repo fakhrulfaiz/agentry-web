@@ -116,10 +116,11 @@ export function SheetEditor({ html, editable, onSave, controlRef }: {
     if (el === null || start === null) return
     let gone = false
     let mounted: SheetHandle | null = null
-    import('./univer-host').then(({ mountSheet }) => mountSheet(el, start, canEditRef.current, () => {
+    import('./univer-host').then(({ mountSheet }) => gone ? null : mountSheet(el, start, canEditRef.current, () => {
       window.clearTimeout(settleTimer.current)
       settleTimer.current = window.setTimeout(() => settleRef.current(), SETTLE_MS)
     })).then((h) => {
+      if (h === null) return
       if (gone) { h.dispose(); return }
       mounted = h
       handle.current = h
