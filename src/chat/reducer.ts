@@ -57,6 +57,11 @@
  * shown done (or failed, when the turn failed), so it never keeps spinning; an
  * output that arrives later still fills it in.
  *
+ * Live calls: `tool_call.delta` events (live only) collect the arguments of a
+ * call being written in `liveCalls`, not in `items` (the text before the call
+ * arrives later and must stay above it). The call's item, or the turn's end,
+ * removes it. A gap in the offsets marks it `broken`: no more text is taken.
+ *
  * Required actions: durable status frames own `function_call` and
  * `environment_connection` actions. Approval and question actions only ever
  * travel on ephemeral frames (backend Task 6, provisional), so only an
@@ -124,6 +129,16 @@ export type MessageView =
   | { kind: 'command'; id: string; name: string; args?: string; ok: boolean; text?: string }
   | { kind: 'notice'; id: string; level: 'failed' | 'interrupted' | 'cancelled'; message: string }
 
+/** A tool call whose arguments are still being written by the model. */
+export interface LiveCall {
+  callId: string
+  name: string
+  /** The raw JSON argument text so far. */
+  args: string
+  /** A piece was missed: the text cannot be trusted past `args`. */
+  broken: boolean
+}
+
 /** A skill or note the agent proposed (or saved) after a turn: live only, shown once under the reply. */
 export interface LearningNotice {
   id: string
@@ -138,6 +153,7 @@ export interface ConversationState {
   sessionId: string
   status: SessionStatus
   items: MessageView[]
+  liveCalls: LiveCall[]
   lastEventId: string | null
   seen: ReadonlySet<string>
   /** View id → turn id, for chronological insertion. */
@@ -174,7 +190,7 @@ export interface SubagentActivity {
 export const LOCAL_PREFIX = 'local:'
 
 export function initialState(sessionId: string): ConversationState {
-  return { sessionId, status: 'idle', items: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], subagents: [], jobs: [], learning: [], autoAllowed: new Map() }
+  return { sessionId, status: 'idle', items: [], liveCalls: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], subagents: [], jobs: [], learning: [], autoAllowed: new Map() }
 }
 
 /**
@@ -461,6 +477,8 @@ function reduce(s: ConversationState, event: OAISessionEvent, ephemeral: boolean
     case 'agent.session.learning.proposed':
       if (s.learning.some((n) => n.id === event.event_id)) return s
       return { ...s, learning: [...s.learning, { id: event.event_id, agentId: event.agent_id, kind: event.kind, name: event.name, preview: event.preview, status: event.status }] }
+    case 'agent.session.tool_call.delta':
+      return applyCallDelta(s, event)
     case 'agent.session.approval.auto':
       return applyAutoAllowed(s, event.call_id, event.decided_by)
     case 'agent.session.turn.output_text.delta': {
@@ -479,6 +497,15 @@ function reduce(s: ConversationState, event: OAISessionEvent, ephemeral: boolean
     default:
       return s
   }
+}
+
+function applyCallDelta(s: ConversationState, e: Extract<OAISessionEvent, { type: 'agent.session.tool_call.delta' }>): ConversationState {
+  if (s.items.some((v) => v.kind === 'tool' && v.callId === e.call_id)) return s
+  const index = s.liveCalls.findIndex((c) => c.callId === e.call_id)
+  const current = index === -1 ? { callId: e.call_id, name: e.name, args: '', broken: false } : s.liveCalls[index]!
+  if (current.broken) return s
+  const call = e.offset === current.args.length ? { ...current, args: current.args + e.delta } : { ...current, broken: true }
+  return { ...s, liveCalls: index === -1 ? [...s.liveCalls, call] : s.liveCalls.with(index, call) }
 }
 
 function actionKey(action: OAIRequiredAction): string {
@@ -515,6 +542,7 @@ function applyTurnEnd(s: ConversationState, turn: OAITurn): ConversationState {
   const recorded = upsertTurn(s, turn)
   let next: ConversationState = {
     ...recorded,
+    liveCalls: [],
     openTurn: s.openTurn === turn.id ? null : s.openTurn,
     items: recorded.items.map((v) => ((v.kind === 'assistant' || v.kind === 'reasoning') && v.streaming ? { ...v, streaming: false } : v)),
   }
@@ -765,6 +793,8 @@ function placeTool(s: ConversationState, next: ToolView, turn: string | undefine
   const current = find(s.items, next.id)
   const by = (current?.kind === 'tool' ? current.autoAllowed : undefined) ?? s.autoAllowed.get(next.callId)
   const view = by === undefined ? next : { ...next, autoAllowed: by }
+  // The saved call replaces the one being written.
+  if (s.liveCalls.some((c) => c.callId === next.callId)) s = { ...s, liveCalls: s.liveCalls.filter((c) => c.callId !== next.callId) }
   if (current?.kind === 'tool' && current.status !== 'running') {
     return place(s, { ...view, status: current.status, ...withOutput(current.output ?? view.output) }, turn)
   }

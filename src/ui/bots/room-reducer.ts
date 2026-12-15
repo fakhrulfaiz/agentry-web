@@ -88,7 +88,7 @@ function rowsOf(views: readonly MessageView[], sessionId: string, botId: string,
     const app = isMiniApp(view) && view.status === 'done' ? miniAppOf(view) : null
     if (app?.appId !== undefined) {
       fold()
-      rows.push(row(view.id, { role: 'app', text: JSON.stringify({ app_id: app.appId, title: app.title, html: app.html }), item_id: view.id }))
+      rows.push(row(view.id, { role: 'app', text: JSON.stringify({ app_id: app.appId, title: app.title, kind: app.kind, html: app.html }), item_id: view.id }))
       continue
     }
     // A published site is said as a note while the turn is live (the address is in the Published page after).

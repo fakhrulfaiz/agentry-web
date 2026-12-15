@@ -1172,6 +1172,8 @@ export type OAISessionEvent =
   | { type: 'agent.session.turn.output_text.delta'; event_id: string; item_id: string; output_index: number; content_index: number; session_id: string; turn_id: string; delta: string }
   | { type: 'agent.session.turn.output_text.done'; event_id: string; item_id: string; output_index: number; content_index: number; session_id: string; turn_id: string; text: string }
   | { type: 'error'; event_id: string; session_id?: string; error: { message: string; type?: string; code?: string } }
+  // Live only: a piece of the raw JSON argument text of a `show_app` call still being written; `offset` is the length sent before it.
+  | { type: 'agent.session.tool_call.delta'; event_id: string; session_id: string; call_id: string; name: 'show_app'; offset: number; delta: string }
   // Subagent activity (live only: no SSE id, never replayed; re-read `/subagents` on open and reconnect).
   | { type: 'agent.session.subagent.created'; event_id: string; session_id: string; subagent: OAISubagent }
   | { type: 'agent.session.subagent.updated'; event_id: string; session_id: string; subagent: OAISubagent; turn: OAITurn }
