@@ -36,7 +36,7 @@ import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { CodeBlock } from '@/ui/preview/renderers'
 import { normalizeDoc } from '@/ui/preview/doc-schema'
 import { DocEditor, type DocSaveResult } from '@/ui/preview/DocEditor'
-import { SheetEditor, type SheetControl } from '@/ui/preview/SheetEditor'
+import { SHEET_STATUS_WORDS, SheetEditor, type SheetControl, type SheetStatus } from '@/ui/preview/SheetEditor'
 
 /** The stored copy is the agent's last text when they agree once both are written the way the editor writes them. */
 function sameDoc(stored: string, last: string | undefined, kind: string | undefined): boolean {
@@ -187,6 +187,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   const [replay, setReplay] = useState(0)
   const [device, setDevice] = useStoredChoice<(typeof DEVICE_IDS)[number]>('canvas-device', 'desktop', DEVICE_IDS)
   const [saveMark, setSaveMark] = useState('')
+  const setSheetMark = useCallback((status: SheetStatus | null) => setSaveMark(status === null ? '' : SHEET_STATUS_WORDS[status]), [])
   // Presenting: the deck gets the keyboard.
   useEffect(() => {
     const focus = () => {
@@ -379,7 +380,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
         {error !== null && <Banner status="error" title={error} />}
         {isSheet ? (
           shown.html === '' || live ? <AppBuilding title={group.title} /> : (
-            <SheetEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} editable={current !== null && newest} onSave={saveText} controlRef={sheetControl} />
+            <SheetEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} editable={current !== null && newest} onSave={saveText} controlRef={sheetControl} onStatus={setSheetMark} />
           )
         ) : isDoc ? (
           shown.html === '' ? <AppBuilding title={group.title} /> : (
