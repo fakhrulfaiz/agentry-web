@@ -26,13 +26,11 @@ import {
   TableCellsIcon,
   UnderlineIcon,
 } from '@heroicons/react/24/outline'
-import Placeholder from '@tiptap/extension-placeholder'
-import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { EditorContent, useEditor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FormDialog } from '@/ui/shared/FormDialog'
+import { docExtensions, normalizeDoc } from './doc-schema'
 import './doc-editor.css'
 
 /** How long after the last key the text is saved. */
@@ -77,6 +75,8 @@ export function DocEditor({ html, live, editable, onSave }: {
   const saving = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const lastHtml = useRef(html)
+  /** The editor's own text of what was loaded or last saved. */
+  const baseline = useRef<string | null>(null)
   const onSaveRef = useRef(onSave)
   onSaveRef.current = onSave
   const flushRef = useRef<() => Promise<void>>(async () => undefined)
@@ -91,18 +91,16 @@ export function DocEditor({ html, live, editable, onSave }: {
     shouldRerenderOnTransaction: true,
     content: html,
     editable: canEdit,
-    extensions: [
-      StarterKit.configure({ link: { openOnClick: false, autolink: true }, heading: { levels: [1, 2, 3, 4] } }),
-      Table.configure({ resizable: false }),
-      TableRow,
-      TableHeader,
-      TableCell,
-      Placeholder.configure({ placeholder: 'Start writing' }),
-    ],
+    extensions: docExtensions(),
     editorProps: { attributes: { class: 'doc-editor', 'aria-label': 'Document', role: 'textbox', 'aria-multiline': 'true' } },
     onUpdate: ({ editor: e }) => {
       if (!canEditRef.current) return
-      lastHtml.current = e.getHTML()
+      const now = e.getHTML()
+      // Only a change from what was loaded or last saved is a person's edit.
+      // Settling the loaded text can raise an update before anything else has run: that text is the baseline.
+      baseline.current ??= normalizeDoc(lastHtml.current)
+      if (now === baseline.current) return
+      lastHtml.current = now
       dirty.current = true
       setStatus('unsaved')
       schedule()
@@ -114,15 +112,17 @@ export function DocEditor({ html, live, editable, onSave }: {
     saving.current = true
     dirty.current = false
     setStatus('saving')
-    const result = await onSaveRef.current(lastHtml.current)
+    const sent = lastHtml.current
+    const result = await onSaveRef.current(sent)
     saving.current = false
+    if (result.ok) baseline.current = sent
     if (!result.ok) {
       dirty.current = false
       setStatus('failed')
       setFailure(result.message)
       if (result.latest !== undefined && editor) {
-        lastHtml.current = result.latest
         editor.commands.setContent(result.latest, { emitUpdate: false })
+        lastHtml.current = baseline.current = editor.getHTML()
       }
       return
     }
@@ -139,7 +139,7 @@ export function DocEditor({ html, live, editable, onSave }: {
   useEffect(() => {
     if (!editor || dirty.current || saving.current) return
     if (editor.getHTML() !== html) editor.commands.setContent(html, { emitUpdate: false })
-    lastHtml.current = html
+    lastHtml.current = baseline.current = editor.getHTML()
   }, [editor, html])
 
   // Leaving with unsaved text saves it.

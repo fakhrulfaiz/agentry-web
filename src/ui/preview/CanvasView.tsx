@@ -33,7 +33,14 @@ import { CopyButton } from '@/ui/shared/CopyButton'
 import { FullscreenFrame } from '@/ui/shared/FullscreenFrame'
 import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { CodeBlock } from '@/ui/preview/renderers'
+import { normalizeDoc } from '@/ui/preview/doc-schema'
 import { DocEditor, type DocSaveResult } from '@/ui/preview/DocEditor'
+
+/** The stored copy is the agent's last text when they agree once both are written the way the editor writes them. */
+function sameDoc(stored: string, last: string | undefined, kind: string | undefined): boolean {
+  if (last === undefined) return false
+  return stored === last || (kind === 'doc' && normalizeDoc(stored) === normalizeDoc(last))
+}
 
 const PREFIX = 'canvas:'
 /** The id of the version a person's edit makes (a call id is never this). */
@@ -186,7 +193,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   // A person's edit is the newest version unless a call is being written or arrived after it (`stored` is then out of date).
   const current = stored !== null && stored.calls === calls ? stored.app : null
   // The stored copy is its own version only when a person changed it: the agent's last call already is that text.
-  const edit = current !== null && (current.edited === true || found === undefined) && group?.live === undefined && current.html !== group?.versions.at(-1)?.html ? { callId: EDIT_ID, html: current.html } : undefined
+  const edit = current !== null && (current.edited === true || found === undefined) && group?.live === undefined && !sameDoc(current.html, group?.versions.at(-1)?.html, group?.kind) ? { callId: EDIT_ID, html: current.html } : undefined
   const versions = group ? [...group.versions, ...(edit ? [edit] : []), ...(group.live ? [group.live] : [])] : []
   const shown = versions.find((v) => v.callId === chosen) ?? versions.at(-1)
   if (!group || !shown) return <EmptyState title="Nothing to show" headingLevel={2} />
