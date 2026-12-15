@@ -64,7 +64,7 @@ const styles = stylex.create({
  * address asks for with `?app=<id>` (from the Artifacts page), opened once when the chat has it.
  */
 export function CanvasAutoOpen() {
-  const { actions } = usePreviewPanel()
+  const { state, actions } = usePreviewPanel()
   const { canvas, sessionId } = usePanelConversation()
   const opened = useRef(new Set<string>())
   // `?app=`: `undefined` until read, `null` once opened (or not asked).
@@ -73,6 +73,15 @@ export function CanvasAutoOpen() {
   // The panel resets itself for a new chat in a parent's effect, which runs after ours: act from the next render.
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
+  // One tab for each app: once the chat's calls know an app that was open by its id alone, the call group takes over.
+  useEffect(() => {
+    for (const view of state.views) {
+      if (!view.key.startsWith(`${PREFIX}${APP_PART}`)) continue
+      const id = view.key.slice(PREFIX.length + APP_PART.length)
+      const group = canvas?.find((g) => g.appId === id)
+      if (group) actions.swapView(view.key, canvasViewKey(group.key), group.title)
+    }
+  }, [state.views, canvas, actions])
   useEffect(() => {
     if (!mounted) return
     if (asked.current === undefined) asked.current = new URLSearchParams(window.location.search).get('app')
@@ -176,7 +185,8 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
 
   // A person's edit is the newest version unless a call is being written or arrived after it (`stored` is then out of date).
   const current = stored !== null && stored.calls === calls ? stored.app : null
-  const edit = current !== null && (current.edited === true || found === undefined) && group?.live === undefined ? { callId: EDIT_ID, html: current.html } : undefined
+  // The stored copy is its own version only when a person changed it: the agent's last call already is that text.
+  const edit = current !== null && (current.edited === true || found === undefined) && group?.live === undefined && current.html !== group?.versions.at(-1)?.html ? { callId: EDIT_ID, html: current.html } : undefined
   const versions = group ? [...group.versions, ...(edit ? [edit] : []), ...(group.live ? [group.live] : [])] : []
   const shown = versions.find((v) => v.callId === chosen) ?? versions.at(-1)
   if (!group || !shown) return <EmptyState title="Nothing to show" headingLevel={2} />
@@ -232,7 +242,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   const at = versions.indexOf(shown)
   const goTo = (i: number) => { const v = versions[i]; if (v) setChosen(v === versions.at(-1) ? null : v.callId) }
   const width = group.kind === 'page' ? DEVICES[device] : null
-  const options = versions.map((v, i) => ({ value: v.callId, label: `Version ${String(i + 1)}${v.callId === EDIT_ID ? ' (edited)' : ''}` }))
+  const options = versions.map((v, i) => ({ value: v.callId, label: `Version ${String(i + 1)}${v.callId === EDIT_ID && group.versions.length > 0 ? ' (edited)' : ''}` }))
 
   return (
     <FullscreenFrame

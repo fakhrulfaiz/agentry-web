@@ -72,6 +72,35 @@ describe('canvas opening by itself', () => {
   })
 })
 
+describe('one tab for each app', () => {
+  function Views() {
+    const { state, actions } = usePreviewPanel()
+    return (
+      <>
+        <output>{state.views.map((v) => v.key).join(',')}|{state.active}</output>
+        <button type="button" onClick={() => actions.openView('canvas:app:app_1', 'Untitled document')}>open by id</button>
+      </>
+    )
+  }
+  const tree = (items: MessageView[]) => (
+    <PreviewPanelProvider sessionId="s1">
+      <PanelConversationContext.Provider value={{ ...EMPTY_PANEL, canvas: canvasGroups(items, []) }}>
+        <CanvasAutoOpen />
+        <Views />
+      </PanelConversationContext.Provider>
+    </PreviewPanelProvider>
+  )
+
+  it('hands the active by-id tab to the call group once the chat has a call for that app', async () => {
+    const { rerender } = render(tree([]))
+    await userEvent.click(screen.getByRole('button', { name: 'open by id' }))
+    expect(screen.getByRole('status')).toHaveTextContent('canvas:app:app_1|view:canvas:app:app_1')
+    rerender(tree([{ ...done, output: '{"app_id":"app_1"}' }]))
+    expect(screen.getByRole('status')).toHaveTextContent('canvas:c0|view:canvas:c0')
+    expect(screen.getByRole('status')).not.toHaveTextContent('canvas:app:')
+  })
+})
+
 describe('canvas edit', () => {
   const stored = (html: string, updated_at: number, edited = false) => ({ app_id: 'app_1', title: 'Old deck', kind: 'slides' as const, updated_at, versions: 1, html, edited })
   const view = () => (
