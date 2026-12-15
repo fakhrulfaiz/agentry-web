@@ -14,7 +14,8 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { createContext, useContext } from 'react'
-import { appFileName, type MiniApp } from '@/chat/mini-app'
+import { standaloneHtml } from '@/chat/deck'
+import { appFileName, type AppKind, type MiniApp } from '@/chat/mini-app'
 import { AppFrame } from '@/ui/shared/AppFrame'
 import { FullscreenFrame } from '@/ui/shared/FullscreenFrame'
 
@@ -25,8 +26,10 @@ const styles = stylex.create({
   well: { overflow: 'hidden', borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-card'] },
 })
 
-function download(app: Pick<MiniApp, 'title' | 'html'>) {
-  const url = URL.createObjectURL(new Blob([app.html], { type: 'text/html' }))
+const KIND_LABEL: Record<AppKind, string> = { app: 'Mini app', slides: 'Slides', page: 'Web page' }
+
+export function downloadApp(app: Pick<MiniApp, 'title' | 'html' | 'kind'>) {
+  const url = URL.createObjectURL(new Blob([standaloneHtml(app)], { type: 'text/html' }))
   const link = document.createElement('a')
   link.href = url
   link.download = appFileName(app.title)
@@ -51,14 +54,14 @@ export function AppCard({ viewId, app }: { viewId: string; app: MiniApp }) {
           note={
             <HStack gap={2} vAlign="center">
               <Text type="label">{app.title}</Text>
-              <Text type="supporting" color="secondary">Mini app</Text>
+              <Text type="supporting" color="secondary">{KIND_LABEL[app.kind]}</Text>
             </HStack>
           }
-          bar={<Button label="Download" size="sm" variant="secondary" onClick={() => download(app)} />}
+          bar={<Button label="Download" size="sm" variant="secondary" onClick={() => downloadApp(app)} />}
         >
           {(full) => (
             <div {...stylex.props(styles.well)}>
-              <AppFrame title={app.title} html={app.html} fill={full} />
+              <AppFrame title={app.title} html={app.html} kind={app.kind} fill={full} />
             </div>
           )}
         </FullscreenFrame>
