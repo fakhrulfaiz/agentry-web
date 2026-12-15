@@ -1,16 +1,23 @@
 /* The document text of `DocEditor` (Tiptap's ProseMirror element): reading typography from theme tokens. */
+/* The page: a white sheet centred on the quiet surface behind it, with the margins of a printed page. */
+[data-doc-surface] { background: var(--color-background-muted); padding: var(--spacing-4); container-type: inline-size; }
 .doc-editor {
   outline: none;
+  box-sizing: border-box;
   min-height: 100%;
   max-width: 46rem;
   margin-inline: auto;
-  padding: var(--spacing-6) var(--spacing-4);
-  line-height: 1.65;
+  padding: var(--spacing-8) var(--spacing-8) var(--spacing-12);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container, 0.5rem);
+  line-height: 1.7;
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
-.doc-editor h1, .doc-editor h2, .doc-editor h3, .doc-editor h4 { line-height: 1.25; margin: 1.4em 0 0.4em; font-weight: 600; }
-.doc-editor h1 { font-size: 1.75rem; }
+@container (max-width: 30rem) { .doc-editor { padding: var(--spacing-6) var(--spacing-4) var(--spacing-8); } }
+.doc-editor h1, .doc-editor h2, .doc-editor h3, .doc-editor h4 { line-height: 1.25; margin: 1.6em 0 0.5em; font-weight: 600; }
+.doc-editor h1 { font-size: 2rem; letter-spacing: -0.01em; text-wrap: balance; }
 .doc-editor h2 { font-size: 1.4rem; }
 .doc-editor h3 { font-size: 1.15rem; }
 .doc-editor h4 { font-size: 1rem; }

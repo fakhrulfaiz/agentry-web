@@ -186,6 +186,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   const [mode, setMode] = useState<'preview' | 'code'>('preview')
   const [replay, setReplay] = useState(0)
   const [device, setDevice] = useStoredChoice<(typeof DEVICE_IDS)[number]>('canvas-device', 'desktop', DEVICE_IDS)
+  const [saveMark, setSaveMark] = useState('')
   // Presenting: the deck gets the keyboard.
   useEffect(() => {
     const focus = () => {
@@ -279,6 +280,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
           {versions.length > 1 && (
             <Selector label="Version" isLabelHidden size="sm" options={options} value={shown.callId} onChange={(v) => setChosen(v === versions.at(-1)!.callId ? null : v)} />
           )}
+          {saveMark !== '' && <Text type="supporting" color="secondary" maxLines={1} data-testid="canvas-save-mark">{saveMark}</Text>}
           {editing ? (
             <>
               <Button label="Save" size="sm" isDisabled={saving} onClick={() => { setError(null); setSaving(true); setCollect((n) => n + 1) }} />
@@ -343,7 +345,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
           }}
         />
       )}
-      {!editing && (
+      {!editing && !isText && (
       <HStack gap={1} vAlign="center" wrap="nowrap" xstyle={styles.toolbar} data-testid="canvas-toolbar">
         {!isText && (
           <HStack gap={0} role="group" aria-label="View">
@@ -381,7 +383,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
           )
         ) : isDoc ? (
           shown.html === '' ? <AppBuilding title={group.title} /> : (
-            <DocEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} live={live} editable={current !== null && newest} onSave={saveText} />
+            <DocEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} live={live} editable={current !== null && newest} onSave={saveText} onStatus={setSaveMark} />
           )
         ) : mode === 'code' && !editing ? (
           <div data-testid="canvas-code" {...stylex.props(styles.code)}><CodeBlock text={shown.html} path="source.html" wrap /></div>

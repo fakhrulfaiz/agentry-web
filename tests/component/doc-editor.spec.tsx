@@ -145,6 +145,6 @@ describe('a document in the canvas', () => {
     list.mockResolvedValue({ object: 'list', data: [stored('<p>Agent wrote this</p>', 40, false)] })
     await typeInto('Typed')
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Document' })).toHaveTextContent('Agent wrote this'), { timeout: 4000 })
-    expect(screen.getByTestId('doc-status')).toHaveTextContent('Not saved')
+    expect(screen.getByTestId('canvas-save-mark')).toHaveTextContent('Not saved')
   })
 })

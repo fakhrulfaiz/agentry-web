@@ -7,6 +7,7 @@
  * tables is dropped: that is what keeps model- and person-written HTML safe to show here.
  */
 import { Banner } from '@astryxdesign/core/Banner'
+import { Divider } from '@astryxdesign/core/Divider'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -41,7 +42,8 @@ export type DocSaveResult = { ok: true } | { ok: false; message: string; latest?
 
 const styles = stylex.create({
   root: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, inlineSize: '100%' },
-  bar: { paddingBlockEnd: 8, flexShrink: 0 },
+  bar: { paddingBlock: 4, paddingInline: 8, flexShrink: 0, borderBlockEndWidth: 1, borderBlockEndStyle: 'solid', borderBlockEndColor: 'var(--color-border)' },
+  rule: { blockSize: 16, flexShrink: 0 },
   status: { marginInlineStart: 'auto', flexShrink: 0, paddingInlineStart: 8 },
   scroll: { flexGrow: 1, minBlockSize: 0, overflow: 'auto' },
 })
@@ -57,7 +59,7 @@ const BLOCKS = [
 type Status = 'saved' | 'saving' | 'unsaved' | 'failed'
 const STATUS_WORDS: Record<Status, string> = { saved: 'Saved', saving: 'Saving…', unsaved: 'Unsaved', failed: 'Not saved' }
 
-export function DocEditor({ html, live, editable, onSave }: {
+export function DocEditor({ html, live, editable, onSave, onStatus }: {
   /** The text to show: the newest version (while `live`, what has arrived so far). */
   html: string
   /** The agent is writing it: read-only. */
@@ -65,6 +67,8 @@ export function DocEditor({ html, live, editable, onSave }: {
   /** A person may change it (an older version or a missing connection may not be). */
   editable: boolean
   onSave: (html: string) => Promise<DocSaveResult>
+  /** Where the save mark goes when the page shows it elsewhere (the canvas header); without it the mark sits in the toolbar. */
+  onStatus?: (mark: string) => void
 }) {
   const canEdit = editable && !live
   const canEditRef = useRef(canEdit)
@@ -164,6 +168,9 @@ export function DocEditor({ html, live, editable, onSave }: {
     setLinkOpen(false)
   }
 
+  const mark = canEdit ? STATUS_WORDS[status] : live ? 'Writing…' : ''
+  useEffect(() => { onStatus?.(mark) }, [onStatus, mark])
+  useEffect(() => () => onStatus?.(''), [onStatus])
   const level = editor ? ([1, 2, 3, 4] as const).find((n) => editor.isActive('heading', { level: n })) : undefined
   const tool = (label: string, icon: ReactNode, active: boolean, run: () => void, disabled = false): ReactNode => (
     <IconButton label={label} tooltip={label} size="sm" variant={active ? 'secondary' : 'ghost'} aria-pressed={active} icon={icon} isDisabled={!canEdit || disabled} onClick={run} />
@@ -185,25 +192,30 @@ export function DocEditor({ html, live, editable, onSave }: {
               isDisabled={!canEdit}
               onChange={(v) => (v === 'p' ? chain().setParagraph().run() : chain().setHeading({ level: Number(v) as 1 | 2 | 3 | 4 }).run())}
             />
+            <Divider orientation="vertical" xstyle={styles.rule} />
             {tool('Bold', <Icon icon={BoldIcon} size="sm" />, editor.isActive('bold'), () => chain().toggleBold().run())}
             {tool('Italic', <Icon icon={ItalicIcon} size="sm" />, editor.isActive('italic'), () => chain().toggleItalic().run())}
             {tool('Underline', <Icon icon={UnderlineIcon} size="sm" />, editor.isActive('underline'), () => chain().toggleUnderline().run())}
             {tool('Link', <Icon icon={LinkIcon} size="sm" />, editor.isActive('link'), openLink)}
+            <Divider orientation="vertical" xstyle={styles.rule} />
             {tool('Bullet list', <Icon icon={ListBulletIcon} size="sm" />, editor.isActive('bulletList'), () => chain().toggleBulletList().run())}
             {tool('Numbered list', <Icon icon={NumberedListIcon} size="sm" />, editor.isActive('orderedList'), () => chain().toggleOrderedList().run())}
             {tool('Quote', <Icon icon={ChatBubbleBottomCenterTextIcon} size="sm" />, editor.isActive('blockquote'), () => chain().toggleBlockquote().run())}
             {tool('Code block', <Icon icon={CodeBracketSquareIcon} size="sm" />, editor.isActive('codeBlock'), () => chain().toggleCodeBlock().run())}
             {tool('Insert table', <Icon icon={TableCellsIcon} size="sm" />, editor.isActive('table'), () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), editor.isActive('table'))}
+            <Divider orientation="vertical" xstyle={styles.rule} />
             {tool('Undo', <Icon icon={ArrowUturnLeftIcon} size="sm" />, false, () => chain().undo().run(), !editor.can().undo())}
             {tool('Redo', <Icon icon={ArrowUturnRightIcon} size="sm" />, false, () => chain().redo().run(), !editor.can().redo())}
           </>
         )}
-        <Text type="supporting" color={status === 'failed' ? 'primary' : 'secondary'} maxLines={1} xstyle={styles.status} data-testid="doc-status">
-          {canEdit ? STATUS_WORDS[status] : live ? 'Writing…' : ''}
-        </Text>
+        {onStatus === undefined && (
+          <Text type="supporting" color={status === 'failed' ? 'primary' : 'secondary'} maxLines={1} xstyle={styles.status} data-testid="doc-status">
+            {mark}
+          </Text>
+        )}
       </HStack>
       {status === 'failed' && failure !== null && <Banner status="error" title={failure} />}
-      <div {...stylex.props(styles.scroll)}>
+      <div {...stylex.props(styles.scroll)} data-doc-surface>
         <EditorContent editor={editor} />
       </div>
       <FormDialog
