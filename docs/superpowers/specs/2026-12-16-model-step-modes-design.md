@@ -67,7 +67,7 @@ Exact JSON shape of the stored `branches`, the migration for the step table, wor
 
 - Retry once, then `else` (Decide) / fail (Structured).
 - Choices are capped at 20, matching `switch`.
-- `Decide` output is the chosen names, not the model's raw text.
+- `Decide` output is its input, passed through unchanged (decided 2026-12-16), so the steps after it get the original message; the chosen names are the step's branches.
 
 ## Example workflow (first one to build once the modes exist)
 
