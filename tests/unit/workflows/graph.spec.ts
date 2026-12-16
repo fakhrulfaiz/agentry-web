@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkflowGraph, WorkflowNode, WorkflowNodeKind } from '@/api/types'
-import { canConnect, connect, decisionChoices, edit, newNode, nodeMode, remove, schemaFields, stepName, tidy, ways } from '@/workflows/graph'
+import { canConnect, connect, decisionChoices, testMessage, edit, newNode, nodeMode, remove, schemaFields, stepName, tidy, ways } from '@/workflows/graph'
 
 const node = (id: string, kind: WorkflowNodeKind): WorkflowNode => ({ id, kind, at: { x: 0, y: 0 }, fields: {} })
 const graph: WorkflowGraph = {
@@ -95,5 +95,13 @@ describe('publish state', () => {
     expect(publishState({ published: { revision: 1, at: 1 } })).toBe('published')
     expect(publishState({ published: { revision: 1, at: 1 }, changed: true })).toBe('changed')
     expect(publishState({})).toBe('published')
+  })
+})
+
+describe('test message', () => {
+  it('is the first trigger\'s message, or nothing', () => {
+    const trigger = (text: string): WorkflowNode => ({ id: 't', kind: 'trigger', at: { x: 0, y: 0 }, fields: text === '' ? {} : { testMessage: text } })
+    expect(testMessage({ nodes: [trigger('')], edges: [] })).toBeUndefined()
+    expect(testMessage({ nodes: [trigger('my invoice is wrong')], edges: [] })).toBe('my invoice is wrong')
   })
 })

@@ -202,3 +202,7 @@ export function tidy(graph: WorkflowGraph): WorkflowGraph {
   }))
   return { ...graph, nodes: graph.nodes.map((node) => ({ ...node, at: at.get(node.id) ?? node.at })) }
 }
+
+/** What pressing Run sends as the Trigger's text: the first trigger's test message, or nothing. */
+export const testMessage = (graph: WorkflowGraph): string | undefined =>
+  graph.nodes.map((node) => (node.kind === 'trigger' ? String(node.fields.testMessage ?? '') : '')).find((text) => text !== '')

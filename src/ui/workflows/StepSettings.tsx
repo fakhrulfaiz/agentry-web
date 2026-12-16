@@ -368,6 +368,7 @@ export function StepSettings({ node, workflowId, agents, nextDue, hookUrl, onCha
           {text('triggerType') === 'webhook' && <WebhookFields url={hookUrl} onNew={onNewHook} />}
           {text('triggerType') === 'message' && <MessageFields match={text('match')} channel={text('channel')} set={set} />}
           {text('triggerType') === 'workflow' && <FollowFields workflowId={workflowId} followed={text('workflowId')} on={text('on')} set={set} />}
+          <TextArea label="Test message" rows={3} value={text('testMessage')} onChange={(v) => put({ testMessage: v === '' ? undefined : v }, 'testMessage')} />
         </>
       )}
       {node.kind === 'prompt' && template('text', 'Text', 6)}

@@ -23,7 +23,7 @@ import { api } from '@/api/client'
 import type { OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStep, WorkflowStepStatus, WorkflowVersion } from '@/api/types'
 import { COLUMN, connect, duplicate, edit, newNode, NODE_LABEL, remove, ROW, stepName, tidy } from '@/workflows/graph'
 import { PUBLISH_WORDS, publishState } from '@/workflows/publish'
-import { RunDialog } from '@/ui/workflows/RunDialog'
+import { testMessage } from '@/workflows/graph'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { DEFAULT_AGENT, NODE_ICON } from '@/ui/workflows/node-look'
 import { explain, useWorkflow, useWorkflowRuns } from '@/ui/workflows/use-workflow'
@@ -72,7 +72,6 @@ export function WorkflowEditor({ id }: { id: string }) {
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const [versions, setVersions] = useState<WorkflowVersion[] | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => { api.listAgents().then((page) => setAgents(page.data)).catch(() => {}) }, [])
@@ -214,7 +213,7 @@ export function WorkflowEditor({ id }: { id: string }) {
           />
           {running
             ? <Button label="Stop" size="sm" variant="secondary" icon={<Icon icon={StopIcon} size="sm" />} onClick={() => void runs.act(() => api.cancelWorkflowRun(id, runs.detail!.run.id), 'Could not stop the run.')} />
-            : <Button label="Run" size="sm" variant="secondary" icon={<Icon icon={PlayIcon} size="sm" />} isDisabled={paused || graph.nodes.length === 0} onClick={() => setAsking(true)} />}
+            : <Button label="Run" size="sm" variant="secondary" icon={<Icon icon={PlayIcon} size="sm" />} isDisabled={paused || graph.nodes.length === 0} onClick={() => run(testMessage(graph))} />}
           {(state !== 'published' || paused) && <Button label={state === 'changed' ? 'Publish changes' : 'Publish'} size="sm" variant="primary" icon={<Icon icon={RocketLaunchIcon} size="sm" />} isDisabled={graph.nodes.length === 0} onClick={() => publish(true)} />}
         </HStack>
         {editor.save.state === 'conflict' && <Banner status="warning" title="This workflow was changed somewhere else. Your latest edits are not saved." endContent={<Button label="Reload" size="sm" onClick={() => void editor.load()} />} />}
@@ -252,7 +251,6 @@ export function WorkflowEditor({ id }: { id: string }) {
           </HStack>
         ))}
       </FormDialog>
-      <RunDialog workflowId={id} isOpen={asking} onClose={() => setAsking(false)} onRun={(input) => { setAsking(false); run(input) }} />
       <FormDialog
         isOpen={deleting}
         onClose={() => setDeleting(false)}
