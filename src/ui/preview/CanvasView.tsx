@@ -29,6 +29,7 @@ import { canvasGroupOf, type CanvasGroup } from '@/chat/canvas'
 import { usePanelConversation } from '@/chat/panel-data'
 import { usePreviewPanel } from '@/preview/store'
 import { AppBuilding, downloadApp, downloadDoc, saveBytes } from '@/ui/chat/AppCard'
+import { CanvasProgressCard } from '@/ui/chat/CanvasProgressCard'
 import { PublishDialog } from '@/ui/published/PublishDialog'
 import { AppFrame } from '@/ui/shared/AppFrame'
 import { CopyButton } from '@/ui/shared/CopyButton'
@@ -427,6 +428,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
       <div ref={stage} data-testid="canvas-stage" {...stylex.props(styles.stage)}>
         {error !== null && <Banner status="error" title={error} />}
         {notices.length > 0 && <Banner status="warning" title={notices.join(' ')} />}
+        {live && <CanvasProgressCard label={`Building ${group.title}…`} live />}
         {isSheet && <input ref={picker} type="file" hidden data-testid="sheet-import-input" onChange={(e) => void importPicked(e.target.files?.[0])} />}
         {isSheet ? (
           shown.html === '' || live ? <AppBuilding title={group.title} /> : (

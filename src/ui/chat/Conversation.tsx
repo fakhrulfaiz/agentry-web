@@ -31,7 +31,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, isSignedOut, isUsageLimit, SETTING_NOT_LIVE } from '@/api/client'
 import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgentSession } from '@/api/types'
@@ -62,6 +62,8 @@ import type { UserFile } from '@/chat/attachments'
 import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
 import { Composer } from './Composer'
+import { CanvasProgressCard } from './CanvasProgressCard'
+import { FloatingComposer } from './FloatingComposer'
 import { HelpersButton } from './HelpersButton'
 import { LearningNotices } from './LearningNotices'
 import { CONTINUE_AFTER_RESTART } from '@/chat/continue'
@@ -129,6 +131,25 @@ function PreviewControls() {
       icon={<Icon icon={PanelRightIcon} size="sm" />}
       onClick={actions.toggle}
     />
+  )
+}
+
+function CanvasComposerDock({ children, liveLabel }: { children: ReactNode; liveLabel: string | null }) {
+  const { state } = usePreviewPanel()
+  const [open, setOpen] = useState(true)
+  const canvasActive = state.active.startsWith('view:canvas:') || state.active.startsWith('canvas:')
+  if (!canvasActive) {
+    return (
+      <VStack gap={2}>
+        {liveLabel ? <CanvasProgressCard label={liveLabel} live /> : null}
+        {children}
+      </VStack>
+    )
+  }
+  return (
+    <FloatingComposer open={open} onOpenChange={setOpen} label="Chat" progressLabel={liveLabel} live={!!liveLabel}>
+      {children}
+    </FloatingComposer>
   )
 }
 
@@ -484,6 +505,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
             density="spacious"
             scrollButton={<StreamScrollButton />}
             composer={
+              <CanvasComposerDock liveLabel={state.status === 'in_progress' ? 'Working…' : null}>
               <Composer
                 slim
                 extraActions={<HelpersButton />}
@@ -506,6 +528,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
                 }}
                 status={failure && !failure.unavailable && !failure.limit ? { type: 'error', message: failure.message } : undefined}
               />
+              </CanvasComposerDock>
             }
           >
             <ReplacedApps.Provider value={replaced}>
