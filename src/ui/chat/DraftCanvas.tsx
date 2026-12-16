@@ -16,7 +16,7 @@ import { DocEditor } from '@/ui/preview/DocEditor'
 import { SheetEditor, type SheetControl } from '@/ui/preview/SheetEditor'
 
 const styles = stylex.create({
-  page: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, inlineSize: '100%', maxInlineSize: 960, marginInline: 'auto', paddingInline: 16 },
+  page: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, inlineSize: '100%', paddingInline: 16, paddingBlockEnd: 88 },
   header: { paddingBlock: 8, flexShrink: 0 },
   frame: {
     display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, inlineSize: '100%', overflow: 'hidden',

@@ -38,7 +38,7 @@ const styles = stylex.create({
     borderColor: colorVars['--color-border'],
     borderRadius: radiusVars['--radius-container'],
     backgroundColor: colorVars['--color-background-card'],
-    boxShadow: shadowVars['--shadow-md'],
+    boxShadow: shadowVars['--shadow-med'],
     padding: 8,
   },
   minimized: {

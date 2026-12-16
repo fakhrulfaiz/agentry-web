@@ -34,6 +34,7 @@ import { TopBar } from '@/ui/shell/TopBar'
 import type { UserFile } from '@/chat/attachments'
 import { Message } from './Message'
 import { DraftCanvas } from './DraftCanvas'
+import { FloatingComposer } from './FloatingComposer'
 import { CreateForm, CREATE_EFFORT } from './CreateForm'
 import { RecentFiles } from './RecentFiles'
 import { Thinking } from './Thinking'
@@ -46,6 +47,8 @@ import { pickModel, readModelCookie } from './model-cookie'
 const styles = stylex.create({
   page: { blockSize: '100%', minBlockSize: 0 },
   chat: { flexGrow: 1, minBlockSize: 0 },
+  draftStage: { flexGrow: 1, minBlockSize: 0, position: 'relative', display: 'flex', flexDirection: 'column' },
+  draftCanvas: { flexGrow: 1, minBlockSize: 0, display: 'flex' },
 })
 
 type Failure = { message: string; unavailable: boolean; limit?: boolean; retry: () => void }
@@ -238,10 +241,13 @@ function NewChatInner() {
   const readDraft = useRef<(() => string) | null>(null)
   const draftOpened = useRef(false)
   const [draftError, setDraftError] = useState<string | null>(null)
+  const [draftComposerOpen, setDraftComposerOpen] = useState(true)
+  const [draftSending, setDraftSending] = useState(false)
   /** Stores the draft (and sends `message` as the first turn), then opens the chat with the document beside it. Resolves false while there is nothing to name the chat after. */
   async function promoteDraft(message?: string, files?: UserFile[], current?: string): Promise<boolean> {
     if (draftKind === null) return false
     setDraftError(null)
+    if (message !== undefined) setDraftSending(true)
     try {
       const content = current ?? readDraft.current?.() ?? ''
       const sessionOptions = { model, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }
@@ -263,6 +269,8 @@ function NewChatInner() {
       // A failed send gives its message back in the composer; the draft stays as it was.
       if (message !== undefined) setRestore((r) => ({ text: message, n: (r?.n ?? 0) + 1 }))
       throw error
+    } finally {
+      if (message !== undefined) setDraftSending(false)
     }
   }
 
@@ -336,13 +344,21 @@ function NewChatInner() {
       {failure?.limit && <UsageLimitBanner message={failure.message} />}
       {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={failure.retry} />}
       {draftKind !== null ? (
-        <VStack xstyle={styles.chat} gap={3} data-testid="new-chat-draft">
+        <div {...stylex.props(styles.draftStage)} data-testid="new-chat-draft">
           {draftError !== null && <Banner status="error" title={draftError} />}
-          <VStack xstyle={styles.chat}>
+          <div {...stylex.props(styles.draftCanvas)}>
             <DraftCanvas kind={draftKind} readRef={readDraft} />
-          </VStack>
-          <Center paddingBlockEnd={4} paddingInline={4}><VStack width="100%" maxWidth={760}>{composer}</VStack></Center>
-        </VStack>
+          </div>
+          <FloatingComposer
+            open={draftComposerOpen}
+            onOpenChange={setDraftComposerOpen}
+            label={draftKind === 'doc' ? 'Ask Agentry to write' : 'Ask Agentry to fill in'}
+            progressLabel={draftSending ? 'Starting the chat…' : null}
+            live={draftSending}
+          >
+            {composer}
+          </FloatingComposer>
+        </div>
       ) : pending ? (
         // Like an open chat from the first send: the message on top, the composer docked at the bottom.
         <VStack xstyle={styles.chat} data-testid="new-chat-pending">
