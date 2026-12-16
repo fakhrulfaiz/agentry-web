@@ -1936,8 +1936,13 @@ export interface ModelProvider {
   base_url: string | null
   api: string | null
   models: string[]
+  /** The models that are not chat models. */
+  model_kinds?: Record<string, ModelKind>
   error: string | null
 }
+
+/** What a model is for: chat unless said otherwise; a decision model only answers a workflow's Decide step. */
+export type ModelKind = 'chat' | 'decision' | 'embedding'
 
 export interface ModelProviderList {
   data: ModelProvider[]

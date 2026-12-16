@@ -134,6 +134,7 @@ import type {
   ChannelConfigList,
   ChannelBindingList,
   ChannelPairCode,
+  ModelKind,
   ModelProviderInput, ModelProviderList
 } from './types'
 import type { BrowserControlGrant, BrowserInputEvent } from '@/chat/browser-input'
@@ -549,7 +550,7 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/model-providers`)
   },
 
-  saveModelProvider(id: string, input: ModelProviderInput & { models: string[] }): Promise<void> {
+  saveModelProvider(id: string, input: ModelProviderInput & { models: string[]; kinds?: Record<string, ModelKind> }): Promise<void> {
     return request('POST', `${AGENTRY}/agents/model-providers/${seg(id)}`, input)
   },
 

@@ -4,6 +4,8 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { HStack } from '@astryxdesign/core/HStack'
+import { StackItem } from '@astryxdesign/core/Layout'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -11,11 +13,12 @@ import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
 import { useState } from 'react'
 import { api, isSignedOut } from '@/api/client'
-import type { ModelProvider, ModelProviderList } from '@/api/types'
+import type { ModelKind, ModelProvider, ModelProviderList } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { FormDialog } from '@/ui/shared/FormDialog'
 
 const CUSTOM = 'custom'
+const KINDS = [{ value: 'chat', label: 'Chat' }, { value: 'decision', label: 'Decision' }, { value: 'embedding', label: 'Embedding' }]
 /** Rows shown at once; search narrows a long catalog. */
 const SHOWN = 50
 
@@ -35,6 +38,7 @@ export function ModelProviderDialog({ provider, list, onClose, onSaved }: {
   const [baseUrl, setBaseUrl] = useState(provider?.base_url ?? '')
   const [protocol, setProtocol] = useState(provider?.api ?? list.protocols[0] ?? '')
   const [chosen, setChosen] = useState<string[]>(provider?.models ?? [])
+  const [kinds, setKinds] = useState<Record<string, ModelKind>>(provider?.model_kinds ?? {})
   const [offered, setOffered] = useState<string[]>([])
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
@@ -81,7 +85,7 @@ export function ModelProviderDialog({ provider, list, onClose, onSaved }: {
     setSaving(true)
     setError(null)
     try {
-      await api.saveModelProvider(id, { ...connection, models: chosen })
+      await api.saveModelProvider(id, { ...connection, models: chosen, kinds: Object.fromEntries(chosen.map(model => [model, kinds[model] ?? 'chat'])) })
       onSaved()
     } catch (e) {
       failed(e)
@@ -131,12 +135,18 @@ export function ModelProviderDialog({ provider, list, onClose, onSaved }: {
           <Text type="supporting" color="secondary">{chosen.length} selected</Text>
           <VStack gap={2} role="group" aria-label="Models" xstyle={styles.models}>
             {matches.slice(0, SHOWN).map(model => (
-              <CheckboxInput
-                key={model}
-                label={model}
-                value={chosen.includes(model)}
-                onChange={checked => setChosen(now => checked ? [...now, model] : now.filter(row => row !== model))}
-              />
+              <HStack key={model} gap={2} vAlign="center">
+                <StackItem size="fill">
+                  <CheckboxInput
+                    label={model}
+                    value={chosen.includes(model)}
+                    onChange={checked => setChosen(now => checked ? [...now, model] : now.filter(row => row !== model))}
+                  />
+                </StackItem>
+                {chosen.includes(model) && (
+                  <Selector label={`Kind of ${model}`} isLabelHidden size="sm" width={120} options={KINDS} value={kinds[model] ?? 'chat'} onChange={value => setKinds(now => ({ ...now, [model]: (value ?? 'chat') as ModelKind }))} />
+                )}
+              </HStack>
             ))}
           </VStack>
           {matches.length > SHOWN && <Text type="supporting" color="secondary">{matches.length - SHOWN} more. Search to narrow.</Text>}
