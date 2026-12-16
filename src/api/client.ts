@@ -1016,8 +1016,8 @@ export const api = {
   listWorkflowRuns(id: string): Promise<OAIListResponse<WorkflowRun>> {
     return request('GET', `${workflowPath(id)}/runs?limit=20`)
   },
-  startWorkflowRun(id: string, requestId: string): Promise<WorkflowRun> {
-    return request('POST', `${workflowPath(id)}/runs`, { requestId })
+  startWorkflowRun(id: string, requestId: string, input?: string): Promise<WorkflowRun> {
+    return request('POST', `${workflowPath(id)}/runs`, { requestId, ...(input === undefined || input === '' ? {} : { input }) })
   },
   getWorkflowRun(id: string, runId: string): Promise<WorkflowRunDetail> {
     return request('GET', `${workflowPath(id)}/runs/${encodeURIComponent(runId)}`)
