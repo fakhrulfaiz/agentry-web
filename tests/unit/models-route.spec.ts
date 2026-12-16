@@ -25,7 +25,7 @@ async function signIn() {
   mockState.store = mockState.store.next()
 }
 
-const call = () => GET(new Request('http://web.test/api/models'))
+const call = (query = '') => GET(new Request(`http://web.test/api/models${query}`))
 const agents = (...models: string[]) =>
   Response.json({ object: 'list', data: models.map((model, i) => ({ id: `a${i}`, object: 'agent', model })), has_more: false })
 
@@ -74,5 +74,21 @@ describe('GET /api/models', () => {
     fetchMock.mockResolvedValue(Response.json({ error: {} }, { status: 503 }))
     const res = await call()
     expect(res.status).toBe(502)
+  })
+
+  describe('kinds', () => {
+    const answer = (url: string) => (url.includes('model-providers')
+      ? Response.json({ data: [{ models: ['m-chat', 'typesafe/jev-1.13'], model_kinds: { 'typesafe/jev-1.13': 'decision' } }] })
+      : agents('m-saved'))
+    beforeEach(() => { fetchMock.mockImplementation(async (url) => answer(String(url))) })
+
+    it('offers chat models only unless asked for more', async () => {
+      expect(await (await call()).json()).toEqual({ models: ['m-default', 'm-other', 'm-chat', 'm-saved'] })
+    })
+
+    it('adds decision models when asked, and leaves chat models out when only they are asked for', async () => {
+      expect((await (await call('?kinds=chat,decision')).json() as { models: string[] }).models).toContain('typesafe/jev-1.13')
+      expect(await (await call('?kinds=decision')).json()).toEqual({ models: ['typesafe/jev-1.13'] })
+    })
   })
 })

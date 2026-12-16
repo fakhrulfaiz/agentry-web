@@ -9,19 +9,20 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import { onModelsChanged } from '@/api/models-changed'
+import type { ModelKind } from '@/api/types'
 
 const OTHER = '\u0000other'
 
-export function ModelField({ value, onChange }: { value: string; onChange(value: string): void }) {
+export function ModelField({ value, onChange, kinds = ['chat'] }: { value: string; onChange(value: string): void; /** Which models to offer; a Decide step also offers decision models. */ kinds?: ModelKind[] }) {
   const [models, setModels] = useState<string[] | null>(null)
   const [typing, setTyping] = useState(false)
   useEffect(() => {
     let live = true
-    const load = () => api.models().then((list) => { if (live) setModels(list) }, () => { if (live) setModels([]) })
+    const load = () => api.models(kinds).then((list) => { if (live) setModels(list) }, () => { if (live) setModels([]) })
     void load()
     const stop = onModelsChanged(() => { void load() })
     return () => { live = false; stop() }
-  }, [])
+  }, [kinds.join(',')])
   const custom = value !== '' && models !== null && !models.includes(value)
   if (typing || custom) {
     return (

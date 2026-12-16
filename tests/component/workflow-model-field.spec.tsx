@@ -24,4 +24,11 @@ describe('a step\'s model field', () => {
     await user.click(await screen.findByRole('option', { name: 'other-model' }))
     expect(change).toHaveBeenCalledWith('other-model')
   })
+
+  it('asks for the kinds of model it is given', async () => {
+    const models = vi.spyOn(api, 'models').mockResolvedValue(['m'])
+    render(<ModelField value="" onChange={vi.fn()} kinds={['chat', 'decision']} />)
+    await screen.findByRole('button', { name: /model/i })
+    expect(models).toHaveBeenCalledWith(['chat', 'decision'])
+  })
 })

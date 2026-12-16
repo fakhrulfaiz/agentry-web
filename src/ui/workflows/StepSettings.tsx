@@ -386,10 +386,11 @@ export function StepSettings({ node, workflowId, agents, nextDue, hookUrl, onCha
             <>
               <PairRows label="Choices" addLabel="Add choice" text={text('choices')} onChange={(v) => set('choices', v)} />
               <Switch label="Allow several" value={node.fields.multiple === true} onChange={(v) => set('multiple', v)} />
+              <NumberInput label="Minimum probability" value={typeof node.fields.minProbability === 'number' ? node.fields.minProbability : null} placeholder="0.5" min={0} max={1} step={0.05} onChange={(n) => { if (n === null || (n >= 0 && n <= 1)) put({ minProbability: n ?? undefined }, 'minProbability') }} />
             </>
           )}
           {nodeMode(node) === 'structured' && <FieldRows text={text('schema')} onChange={(v) => set('schema', v)} />}
-          <ModelField value={text('model')} onChange={(v) => put({ model: v === '' ? undefined : v }, 'model')} />
+          <ModelField kinds={nodeMode(node) === 'decide' ? ['chat', 'decision'] : ['chat']} value={text('model')} onChange={(v) => put({ model: v === '' ? undefined : v }, 'model')} />
         </>
       )}
       {node.kind === 'code' && <CodeFields node={node} set={set} rows={18} />}

@@ -565,8 +565,8 @@ export const api = {
   },
 
   /** Offered models: the configured list, the providers' chosen models, then those of the user's saved agents. */
-  async models(): Promise<string[]> {
-    const body = await request<{ models: string[] }>('GET', '/api/models')
+  async models(kinds?: ModelKind[]): Promise<string[]> {
+    const body = await request<{ models: string[] }>('GET', kinds === undefined ? '/api/models' : `/api/models?kinds=${kinds.join(',')}`)
     return body.models
   },
 
