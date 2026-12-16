@@ -65,9 +65,51 @@ export function newNode(kind: WorkflowNodeKind, at: { x: number; y: number }, gi
 export const switchCases = (node: WorkflowNode): string[] =>
   [...new Set(String(node.fields.cases ?? '').split('\n').map((line) => line.trim()))].filter((line) => line !== '' && line !== 'else' && line !== 'error')
 
+export type ModelMode = 'generate' | 'decide' | 'structured'
+export type Choice = { name: string; description: string }
+export type SchemaField = { name: string; type: 'string' | 'number' | 'boolean' | 'list'; description: string }
+
+/** The mode of a model step; one with none is a plain call. */
+export const nodeMode = (node: WorkflowNode): ModelMode => (node.fields.mode === 'decide' || node.fields.mode === 'structured' ? node.fields.mode : 'generate')
+
+const linesOf = (text: unknown): string[] => String(text ?? '').split('\n').map((line) => line.trim()).filter((line) => line !== '')
+
+/** The choices of a decide step, one `name: description` per line, as the API reads them. */
+export function decisionChoices(node: WorkflowNode): Choice[] {
+  const seen = new Set<string>()
+  const found: Choice[] = []
+  for (const line of linesOf(node.fields.choices)) {
+    const cut = line.indexOf(':')
+    const name = (cut < 0 ? line : line.slice(0, cut)).trim()
+    if (name === '' || name === 'else' || name === 'error' || seen.has(name)) continue
+    seen.add(name)
+    found.push({ name, description: cut < 0 ? '' : line.slice(cut + 1).trim() })
+  }
+  return found
+}
+
+/** The fields a structured step returns, one `name: type: description` per line. */
+export function schemaFields(node: WorkflowNode): SchemaField[] {
+  const types = ['string', 'number', 'boolean', 'list']
+  const seen = new Set<string>()
+  const found: SchemaField[] = []
+  for (const line of linesOf(node.fields.schema)) {
+    const [rawName = '', rawType = '', ...rest] = line.split(':')
+    const name = rawName.trim()
+    if (name === '' || seen.has(name)) continue
+    seen.add(name)
+    const type = rawType.trim()
+    found.push({ name, type: types.includes(type) ? (type as SchemaField['type']) : 'string', description: rest.join(':').trim() })
+  }
+  return found
+}
+
 /** The ways out of a step other than its error one; `undefined` is the plain way. */
 export const ways = (node: WorkflowNode): Array<Branch | undefined> =>
-  node.kind === 'condition' ? ['yes', 'no'] : node.kind === 'switch' ? [...switchCases(node), 'else'] : givesOutput(node.kind) ? [undefined] : []
+  node.kind === 'condition' ? ['yes', 'no']
+    : node.kind === 'switch' ? [...switchCases(node), 'else']
+      : node.kind === 'llm' && nodeMode(node) === 'decide' ? [...decisionChoices(node).map((choice) => choice.name), 'else']
+        : givesOutput(node.kind) ? [undefined] : []
 
 /** Takes a step's new fields, keeping its wires on a renamed case and dropping those with no way left. */
 export function edit(graph: WorkflowGraph, next: WorkflowNode): WorkflowGraph {

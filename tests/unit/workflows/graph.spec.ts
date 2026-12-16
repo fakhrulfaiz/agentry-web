@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkflowGraph, WorkflowNode, WorkflowNodeKind } from '@/api/types'
-import { canConnect, connect, newNode, remove, stepName, tidy } from '@/workflows/graph'
+import { canConnect, connect, decisionChoices, edit, newNode, nodeMode, remove, schemaFields, stepName, tidy, ways } from '@/workflows/graph'
 
 const node = (id: string, kind: WorkflowNodeKind): WorkflowNode => ({ id, kind, at: { x: 0, y: 0 }, fields: {} })
 const graph: WorkflowGraph = {
@@ -45,5 +45,45 @@ describe('the newer steps', () => {
     expect(canConnect({ nodes: [code, http], edges: [] }, 'k', 'g')).toBe(true)
     const nodes = [{ ...code, fields: { ...code.fields, stepName: 'Code' } }, { ...code, id: 'k2', fields: { ...code.fields, stepName: 'Code 2' } }]
     expect([stepName({ nodes, edges: [] }, 'code'), stepName({ nodes, edges: [] }, 'http')]).toEqual(['Code 3', 'HTTP request'])
+  })
+})
+
+describe('model step modes', () => {
+  const router = (fields: WorkflowNode['fields'] = {}): WorkflowNode => ({ id: 'r', kind: 'llm', at: { x: 0, y: 0 }, fields: { mode: 'decide', choices: 'billing: money\nsupport: broken', ...fields } })
+  const flow = (r: WorkflowNode): WorkflowGraph => ({
+    nodes: [node('t', 'trigger'), r, node('o1', 'output'), node('o2', 'output')],
+    edges: [{ id: 'e1', from: 'r', to: 'o1', type: 'text', branch: 'billing' }, { id: 'e2', from: 'r', to: 'o2', type: 'text', branch: 'support' }],
+  })
+
+  it('a decide step has its choices and else as ways', () => {
+    expect(ways(router())).toEqual(['billing', 'support', 'else'])
+    expect(decisionChoices(router())).toEqual([{ name: 'billing', description: 'money' }, { name: 'support', description: 'broken' }])
+  })
+
+  it('a generate step has the plain way only', () => {
+    expect(nodeMode(node('g', 'llm'))).toBe('generate')
+    expect(ways(node('g', 'llm'))).toEqual([undefined])
+  })
+
+  it('two choices can both be connected from one decide step', () => {
+    const base = flow(router())
+    const first = connect({ ...base, edges: [] }, 'r', 'o1', 'billing')
+    expect(canConnect(first, 'r', 'o2', 'support')).toBe(true)
+    expect(connect(first, 'r', 'o2', 'support').edges).toHaveLength(2)
+    expect(canConnect(first, 'r', 'o2', 'sales')).toBe(false)
+  })
+
+  it('renaming a choice keeps its wire', () => {
+    const next = edit(flow(router()), router({ choices: 'invoices: money\nsupport: broken' }))
+    expect(next.edges.map((wire) => wire.branch)).toEqual(['invoices', 'support'])
+  })
+
+  it('removing a choice drops its wire', () => {
+    const next = edit(flow(router()), router({ choices: 'billing: money' }))
+    expect(next.edges.map((wire) => wire.branch)).toEqual(['billing'])
+  })
+
+  it('reads structured fields', () => {
+    expect(schemaFields(router({ mode: 'structured', schema: 'total: number: amount' }))).toEqual([{ name: 'total', type: 'number', description: 'amount' }])
   })
 })
