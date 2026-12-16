@@ -339,9 +339,7 @@ function NewChatInner() {
         <VStack xstyle={styles.chat} gap={3} data-testid="new-chat-draft">
           {draftError !== null && <Banner status="error" title={draftError} />}
           <VStack xstyle={styles.chat}>
-            <DraftCanvas kind={draftKind} readRef={readDraft} onEdit={async (content) => {
-              try { await promoteDraft(undefined, undefined, content); return { ok: true } } catch { return { ok: false, message: 'Could not start the chat.' } }
-            }} />
+            <DraftCanvas kind={draftKind} readRef={readDraft} />
           </VStack>
           <Center paddingBlockEnd={4} paddingInline={4}><VStack width="100%" maxWidth={760}>{composer}</VStack></Center>
         </VStack>

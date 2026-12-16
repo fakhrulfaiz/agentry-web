@@ -2,8 +2,8 @@
 
 /**
  * The editor of a Docs or Sheets draft on the new-chat page: a blank document or spreadsheet, full width, with nothing
- * stored. `onEdit` is told of the first real edit (the editors' own autosave rule: a change from what was loaded);
- * `readRef` lets the page read the content as it is now when a message is sent first.
+ * stored. Edits stay local until the user sends (the page promotes the draft on Send); `readRef` lets the page read the
+ * content as it is now when a message is sent first.
  */
 import { Text } from '@astryxdesign/core/Text'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
@@ -30,9 +30,10 @@ const NO_MARK = (): void => undefined
 
 type EditResult = { ok: true } | { ok: false; message: string }
 
-export function DraftCanvas({ kind, onEdit, readRef }: {
+const localSave = async (): Promise<EditResult> => ({ ok: true })
+
+export function DraftCanvas({ kind, readRef }: {
   kind: DraftKind
-  onEdit: (content: string) => Promise<EditResult>
   readRef: MutableRefObject<(() => string) | null>
 }) {
   // The blank content is fixed for this draft, so a re-render never resets the editor.
@@ -49,8 +50,8 @@ export function DraftCanvas({ kind, onEdit, readRef }: {
       <Text weight="medium" maxLines={1} xstyle={styles.header}>{FALLBACK_TITLE[kind]}</Text>
       <div {...stylex.props(styles.frame)}>
         {kind === 'doc'
-          ? <DocEditor html={blank} live={false} editable onSave={onEdit} readRef={readRef} onStatus={NO_MARK} />
-          : <SheetEditor html={blank} editable onSave={onEdit} controlRef={control} />}
+          ? <DocEditor html={blank} live={false} editable onSave={localSave} readRef={readRef} onStatus={NO_MARK} />
+          : <SheetEditor html={blank} editable onSave={localSave} controlRef={control} />}
       </div>
     </div>
   )
