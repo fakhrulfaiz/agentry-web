@@ -1,0 +1,49 @@
+'use client'
+
+/** A step's model: picked from the model list, or any model id typed in; empty means the default model. */
+import { Button } from '@astryxdesign/core/Button'
+import { HStack } from '@astryxdesign/core/HStack'
+import { StackItem } from '@astryxdesign/core/Layout'
+import { Selector } from '@astryxdesign/core/Selector'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { useEffect, useState } from 'react'
+import { api } from '@/api/client'
+import { onModelsChanged } from '@/api/models-changed'
+
+const OTHER = '\u0000other'
+
+export function ModelField({ value, onChange }: { value: string; onChange(value: string): void }) {
+  const [models, setModels] = useState<string[] | null>(null)
+  const [typing, setTyping] = useState(false)
+  useEffect(() => {
+    let live = true
+    const load = () => api.models().then((list) => { if (live) setModels(list) }, () => { if (live) setModels([]) })
+    void load()
+    const stop = onModelsChanged(() => { void load() })
+    return () => { live = false; stop() }
+  }, [])
+  const custom = value !== '' && models !== null && !models.includes(value)
+  if (typing || custom) {
+    return (
+      <HStack gap={1} vAlign="end">
+        <StackItem size="fill"><TextInput label="Model" value={value} placeholder="Model id" onChange={onChange} /></StackItem>
+        <Button label="Pick from list" size="sm" variant="ghost" onClick={() => { setTyping(false); onChange('') }} />
+      </HStack>
+    )
+  }
+  return (
+    <Selector
+      label="Model"
+      hasSearch
+      hasClear
+      placeholder="Default model"
+      isLoading={models === null}
+      options={[...(models ?? []), { value: OTHER, label: 'Type a model id…' }]}
+      value={value === '' ? null : value}
+      onChange={(next) => {
+        if (next === OTHER) { setTyping(true); return }
+        onChange(next ?? '')
+      }}
+    />
+  )
+}

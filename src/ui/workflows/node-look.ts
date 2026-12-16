@@ -2,7 +2,7 @@
 import { ClockIcon, ListBulletIcon, PuzzlePieceIcon, QueueListIcon, BellIcon, BoltIcon, ChatBubbleBottomCenterTextIcon, CodeBracketIcon, CpuChipIcon, DocumentTextIcon, GlobeAltIcon, HandRaisedIcon, ArrowsRightLeftIcon, UserCircleIcon } from '@heroicons/react/24/outline'
 import type { ComponentType, SVGProps } from 'react'
 import type { OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStepStatus } from '@/api/types'
-import { OPERATORS } from '@/workflows/graph'
+import { nodeMode, OPERATORS } from '@/workflows/graph'
 import { readable } from '@/workflows/template'
 
 export const NODE_ICON: Record<WorkflowNodeKind, ComponentType<SVGProps<SVGSVGElement>>> = {
@@ -21,6 +21,9 @@ export const DEFAULT_AGENT = 'agentry'
 export const agentName = (agents: readonly OAIAgent[], id: unknown): string =>
   agents.find((agent) => agent.id === id)?.name ?? (id === DEFAULT_AGENT ? 'Agentry' : 'Missing agent')
 
+/** The branches a finished step took, in words (`a, b`), or an empty string. */
+export const tookWords = (step: { branch: string | null; branches?: string[] }): string => (step.branches?.length ? step.branches : step.branch ? [step.branch] : []).join(', ')
+
 /** The one or two lines a card shows under its name. */
 export function summary(node: WorkflowNode, agents: readonly OAIAgent[]): string {
   const text = (name: string) => readable(String(node.fields[name] ?? ''))
@@ -35,7 +38,11 @@ export function summary(node: WorkflowNode, agents: readonly OAIAgent[]): string
     return `Once, ${new Date(s.at * 1000).toLocaleString()}`
   }
   if (node.kind === 'agent') return [agentName(agents, node.fields.agentId), text('prompt')].filter(Boolean).join(': ')
-  if (node.kind === 'llm') return text('prompt')
+  if (node.kind === 'llm') {
+    const mode = nodeMode(node)
+    const kept = mode === 'decide' ? 'Decide' : mode === 'structured' ? 'Structured' : ''
+    return [kept, text('prompt')].filter(Boolean).join(': ')
+  }
   if (node.kind === 'code') return text('language') === 'javascript' ? 'JavaScript' : 'Python'
   if (node.kind === 'http') return `${text('method')} ${text('url')}`
   if (node.kind === 'condition') {

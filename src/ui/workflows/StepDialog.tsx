@@ -27,7 +27,7 @@ import { canFail, isAnnotation, NODE_LABEL } from '@/workflows/graph'
 import { fill, upstream } from '@/workflows/data'
 import { missingBefore } from '@/workflows/test-run'
 import { DataTree } from '@/ui/workflows/DataTree'
-import { NODE_ICON, STATUS } from '@/ui/workflows/node-look'
+import { NODE_ICON, STATUS, tookWords } from '@/ui/workflows/node-look'
 import { StepSettings } from '@/ui/workflows/StepSettings'
 
 const NARROW = '@media (max-width: 900px)'
@@ -184,7 +184,7 @@ export function StepDialog({ graph, settings, steps, testing, onRun, onDuplicate
                       <>
                         <HStack gap={2} vAlign="center">
                           <StatusDot variant={STATUS[own.status].variant} label={STATUS[own.status].words} />
-                          <Text weight="medium">{STATUS[own.status].words}{own.branch ? `, took “${own.branch}”` : ''}</Text>
+                          <Text weight="medium">{STATUS[own.status].words}{tookWords(own) ? `, took “${tookWords(own)}”` : ''}</Text>
                         </HStack>
                         {own.error !== null && <Banner status="error" title={own.error} />}
                         {output !== null && output !== '' && (isData(output) && !raw

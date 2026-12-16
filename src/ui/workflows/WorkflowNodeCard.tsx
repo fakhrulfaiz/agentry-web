@@ -59,7 +59,7 @@ export function WorkflowNodeCard({ data, selected }: NodeProps<StepNode>) {
         {node.kind === 'condition' && (
           <HStack hAlign="end"><Text type="supporting" color="secondary">yes ↑ · no ↓</Text></HStack>
         )}
-        {node.kind === 'switch' && <HStack hAlign="end"><Text type="supporting" color="secondary" maxLines={1}>{out.join(' · ')}</Text></HStack>}
+        {(node.kind === 'switch' || out.length > 1) && node.kind !== 'condition' && <HStack hAlign="end"><Text type="supporting" color="secondary" maxLines={1}>{out.join(' · ')}</Text></HStack>}
       </VStack>
       {takesInput(node.kind) && <Handle type="target" position={Position.Left} aria-label="Input" />}
       {out.map((way, index) => (

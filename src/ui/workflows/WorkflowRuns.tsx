@@ -14,7 +14,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { api } from '@/api/client'
 import type { WorkflowGraph } from '@/api/types'
 import { NODE_LABEL } from '@/workflows/graph'
-import { STATUS } from '@/ui/workflows/node-look'
+import { STATUS, tookWords } from '@/ui/workflows/node-look'
 import type { useWorkflowRuns } from '@/ui/workflows/use-workflow'
 
 export function WorkflowRuns({ workflowId, graph, state }: {
@@ -51,7 +51,7 @@ export function WorkflowRuns({ workflowId, graph, state }: {
               <HStack gap={2} vAlign="center">
                 <StatusDot variant={STATUS[step.status].variant} label={STATUS[step.status].words} isPulsing={step.status === 'running'} />
                 <StackItem size="fill"><Text weight="medium" maxLines={1}>{nameOf(step.node_id)}</Text></StackItem>
-                <Text type="supporting" color="secondary">{STATUS[step.status].words}{step.branch ? `: ${step.branch}` : ''}</Text>
+                <Text type="supporting" color="secondary">{STATUS[step.status].words}{tookWords(step) ? `: ${tookWords(step)}` : ''}</Text>
               </HStack>
               {(step.error ?? step.output) && <Text type="supporting" color="secondary" maxLines={4}>{step.error ?? step.output}</Text>}
               <HStack gap={2} wrap="wrap">

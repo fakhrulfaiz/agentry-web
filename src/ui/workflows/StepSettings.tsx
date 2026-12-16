@@ -10,6 +10,7 @@ import { StackItem } from '@astryxdesign/core/Layout'
 import { HStack } from '@astryxdesign/core/HStack'
 import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { Selector } from '@astryxdesign/core/Selector'
+import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -23,7 +24,8 @@ import { CopyButton } from '@/ui/shared/CopyButton'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { TemplateField } from '@/ui/shared/TemplateField'
 import type { OAIAgent, WorkflowAppAction, WorkflowNode, WorkflowSchedule } from '@/api/types'
-import { canFail, NODE_LABEL, OPERATORS } from '@/workflows/graph'
+import { canFail, nodeMode, NODE_LABEL, OPERATORS, type ModelMode } from '@/workflows/graph'
+import { ModelField } from '@/ui/workflows/ModelField'
 import { explain } from '@/ui/workflows/use-workflow'
 import { agentName, DEFAULT_AGENT } from '@/ui/workflows/node-look'
 
@@ -237,6 +239,42 @@ function PairRows({ label, text, onChange, addLabel }: { label: string; text: st
   )
 }
 
+const MODES = [{ value: 'generate', label: 'Generate' }, { value: 'decide', label: 'Decide' }, { value: 'structured', label: 'Structured' }]
+const FIELD_TYPES = [{ value: 'string', label: 'Text' }, { value: 'number', label: 'Number' }, { value: 'boolean', label: 'Yes / no' }, { value: 'list', label: 'List' }]
+
+/** The fields a structured step returns, as rows: name, type, what it holds. */
+function FieldRows({ text, onChange }: { text: string; onChange(text: string): void }) {
+  const [rows, setRows] = useState(() => readFieldRows(text))
+  const written = useRef(text)
+  if (text !== written.current) {
+    written.current = text
+    setRows(readFieldRows(text))
+  }
+  const update = (next: string[][]) => {
+    setRows(next)
+    written.current = next.map(([name = '', type = 'string', description = '']) => `${name}: ${type}: ${description}`).join('\n')
+    onChange(written.current)
+  }
+  return (
+    <VStack gap={2}>
+      <Text weight="medium">Fields</Text>
+      {rows.map(([name = '', type = 'string', description = ''], index) => (
+        <HStack key={index} gap={1} vAlign="start">
+          <TextInput label={`Field ${index + 1} name`} isLabelHidden placeholder="Name" width={130} value={name} onChange={(v) => update(rows.map((r, i) => (i === index ? [v.replaceAll(':', ''), type, description] : r)))} />
+          <Selector label={`Field ${index + 1} type`} isLabelHidden width={110} options={FIELD_TYPES} value={type} onChange={(v) => update(rows.map((r, i) => (i === index ? [name, v ?? 'string', description] : r)))} />
+          <StackItem size="fill"><TextInput label={`Field ${index + 1} description`} isLabelHidden placeholder="What it holds" value={description} onChange={(v) => update(rows.map((r, i) => (i === index ? [name, type, v] : r)))} /></StackItem>
+          <IconButton label={`Remove ${name || 'field'}`} size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={() => update(rows.filter((_, i) => i !== index))} />
+        </HStack>
+      ))}
+      <HStack><Button label="Add field" size="sm" variant="ghost" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => update([...rows, ['', 'string', '']])} /></HStack>
+    </VStack>
+  )
+}
+const readFieldRows = (text: string): string[][] => text.split('\n').filter((line) => line.trim() !== '').map((line) => {
+  const [name = '', type = 'string', ...rest] = line.split(':')
+  return [name.trim(), type.trim() || 'string', rest.join(':').trim()]
+})
+
 /** Repeating, retrying, time limit and what a failure does: the same for every step that does work. */
 function WorkFields({ node, put }: { node: WorkflowNode; put: SetFields }) {
   const number = (name: string, label: string, max: number, min = 0) => (
@@ -341,9 +379,17 @@ export function StepSettings({ node, workflowId, agents, nextDue, hookUrl, onCha
       )}
       {node.kind === 'llm' && (
         <>
+          <Selector label="Mode" options={MODES} value={nodeMode(node)} onChange={(v) => set('mode', (v ?? 'generate') as ModelMode)} />
           {template('prompt', 'Prompt', 8, 'What should the model do?')}
           {template('system', 'System prompt', 2)}
-          <TextInput label="Model" value={text('model')} placeholder="Default model" onChange={(v) => set('model', v)} />
+          {nodeMode(node) === 'decide' && (
+            <>
+              <PairRows label="Choices" addLabel="Add choice" text={text('choices')} onChange={(v) => set('choices', v)} />
+              <Switch label="Allow several" value={node.fields.multiple === true} onChange={(v) => set('multiple', v)} />
+            </>
+          )}
+          {nodeMode(node) === 'structured' && <FieldRows text={text('schema')} onChange={(v) => set('schema', v)} />}
+          <ModelField value={text('model')} onChange={(v) => put({ model: v === '' ? undefined : v }, 'model')} />
         </>
       )}
       {node.kind === 'code' && <CodeFields node={node} set={set} rows={18} />}
