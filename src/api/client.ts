@@ -983,17 +983,22 @@ export const api = {
   listWorkflows(): Promise<OAIListResponse<WorkflowListEntry>> {
     return request('GET', `${AGENTRY}/agents/workflows?limit=100`)
   },
-  createWorkflow(input: { title: string; graph?: WorkflowGraph }): Promise<Workflow> {
+  createWorkflow(input: { title: string; graph?: WorkflowGraph; published?: boolean }): Promise<Workflow> {
     return request('POST', `${AGENTRY}/agents/workflows`, input)
   },
   getWorkflow(id: string): Promise<WorkflowDetail> {
     return request('GET', `${workflowPath(id)}`)
   },
-  saveWorkflow(id: string, input: { title: string; graph: WorkflowGraph; baseRevision: number }): Promise<Workflow> {
+  /** `publish: false` changes only the draft; omitted, an edit to a published workflow goes live. */
+  saveWorkflow(id: string, input: { title: string; graph: WorkflowGraph; baseRevision: number; publish?: boolean }): Promise<Workflow> {
     return request('PUT', workflowPath(id), input)
   },
   deleteWorkflow(id: string): Promise<unknown> {
     return request('DELETE', workflowPath(id))
+  },
+  /** Publish the draft as it is (triggers run it) or take the workflow back to a draft. */
+  publishWorkflow(id: string, published: boolean): Promise<WorkflowDetail> {
+    return request('POST', `${workflowPath(id)}/publish`, { published })
   },
   pauseWorkflow(id: string, paused: boolean): Promise<WorkflowDetail> {
     return request('POST', `${workflowPath(id)}/pause`, { paused })

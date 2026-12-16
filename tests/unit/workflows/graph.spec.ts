@@ -87,3 +87,13 @@ describe('model step modes', () => {
     expect(schemaFields(router({ mode: 'structured', schema: 'total: number: amount' }))).toEqual([{ name: 'total', type: 'number', description: 'amount' }])
   })
 })
+
+describe('publish state', () => {
+  it('tells a draft from a published workflow and from one with edits waiting', async () => {
+    const { publishState } = await import('@/workflows/publish')
+    expect(publishState({ published: null })).toBe('draft')
+    expect(publishState({ published: { revision: 1, at: 1 } })).toBe('published')
+    expect(publishState({ published: { revision: 1, at: 1 }, changed: true })).toBe('changed')
+    expect(publishState({})).toBe('published')
+  })
+})

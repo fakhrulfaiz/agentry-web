@@ -36,7 +36,8 @@ export function useWorkflow(id: string) {
     saver.current = createSaver({
       revision: workflow.revision,
       save: async (value, baseRevision) => {
-        const saved = await api.saveWorkflow(id, { ...value, baseRevision })
+        const saved = await api.saveWorkflow(id, { ...value, baseRevision, publish: false })
+        setDetail((before) => before && { ...before, workflow: { ...before.workflow, ...(saved.published === undefined ? {} : { published: saved.published }), ...(saved.changed === undefined ? {} : { changed: saved.changed }) } })
         // When a schedule fires next, and a webhook's address, are the API's; read them again.
         if (value.graph.nodes.some((node) => node.kind === 'trigger')) {
           api.getWorkflow(id).then(({ triggers }) => setDetail((before) => before && { ...before, triggers })).catch(() => {})

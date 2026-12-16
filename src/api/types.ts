@@ -2086,6 +2086,10 @@ export interface Workflow {
   graph: WorkflowGraph
   revision: number
   paused?: true
+  /** What the triggers run: `null` for a draft. */
+  published?: { revision: number; at: number } | null
+  /** The draft differs from what is published. */
+  changed?: boolean
   format: number
   created_at: number
   updated_at: number
@@ -2101,6 +2105,8 @@ export interface WorkflowListEntry {
   updated_at: number
   last_run: { status: WorkflowRunStatus; at: number } | null
   paused?: true
+  published?: { revision: number; at: number } | null
+  changed?: boolean
 }
 
 export interface WorkflowDetail {

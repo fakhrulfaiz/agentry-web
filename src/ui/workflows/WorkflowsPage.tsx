@@ -10,13 +10,14 @@ import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ClockIcon, PauseIcon } from '@heroicons/react/24/outline'
+import { ClockIcon, PauseIcon, RocketLaunchIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { WorkflowListEntry } from '@/api/types'
 import { newNode } from '@/workflows/graph'
+import { PUBLISH_WORDS, publishState } from '@/workflows/publish'
 import { CardGrid, EntityCard, Fact } from '@/ui/cards/EntityCard'
 import { WorkflowIcon } from '@/ui/icons/WorkflowIcon'
 import { FormDialog } from '@/ui/shared/FormDialog'
@@ -49,7 +50,7 @@ export function WorkflowsPage() {
   async function create() {
     setCreating(true)
     try {
-      const made = await api.createWorkflow({ title: 'Untitled workflow', graph: { nodes: [newNode('trigger', { x: 0, y: 0 }, {})], edges: [] } })
+      const made = await api.createWorkflow({ title: 'Untitled workflow', graph: { nodes: [newNode('trigger', { x: 0, y: 0 }, {})], edges: [] }, published: false })
       router.push(`/workflows/${made.id}`)
     } catch (e) {
       setError(explain(e, 'Could not create the workflow.'))
@@ -88,13 +89,14 @@ export function WorkflowsPage() {
                 key={workflow.id}
                 href={`/workflows/${workflow.id}`}
                 title={workflow.title}
-                dimmed={workflow.paused === true}
+                dimmed={workflow.paused === true || workflow.published === null}
                 trailing={<MoreMenu label={`Options for ${workflow.title}`} size="sm" alignment="end" items={[{ label: 'Delete', variant: 'destructive', onClick: () => setDeleting(workflow) }]} />}
                 footer={
                   <>
                     <Fact icon={<Icon icon={WorkflowIcon} size="sm" color="secondary" />}>{workflow.steps} {workflow.steps === 1 ? 'step' : 'steps'}</Fact>
                     <Fact icon={<Icon icon={ClockIcon} size="sm" color="secondary" />}>{workflow.last_run ? `${STATUS[workflow.last_run.status].words} ${new Date(workflow.last_run.at * 1000).toLocaleString()}` : 'Not run yet'}</Fact>
                     {workflow.paused && <Fact icon={<Icon icon={PauseIcon} size="sm" color="secondary" />}>Paused</Fact>}
+                    <Fact icon={<Icon icon={RocketLaunchIcon} size="sm" color={publishState(workflow) === 'published' ? 'accent' : 'secondary'} />}>{PUBLISH_WORDS[publishState(workflow)]}</Fact>
                   </>
                 }
               />

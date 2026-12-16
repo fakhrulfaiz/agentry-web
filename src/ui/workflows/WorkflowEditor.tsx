@@ -14,7 +14,7 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ArrowLeftIcon, ArrowUturnLeftIcon, ArrowUturnRightIcon, ClockIcon, PlayIcon, PlusIcon, Squares2X2Icon, StopIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon, ArrowUturnLeftIcon, ArrowUturnRightIcon, ClockIcon, PlayIcon, PlusIcon, RocketLaunchIcon, Squares2X2Icon, StopIcon } from '@heroicons/react/24/outline'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
@@ -22,6 +22,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { api } from '@/api/client'
 import type { OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStep, WorkflowStepStatus, WorkflowVersion } from '@/api/types'
 import { COLUMN, connect, duplicate, edit, newNode, NODE_LABEL, remove, ROW, stepName, tidy } from '@/workflows/graph'
+import { PUBLISH_WORDS, publishState } from '@/workflows/publish'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { DEFAULT_AGENT, NODE_ICON } from '@/ui/workflows/node-look'
 import { explain, useWorkflow, useWorkflowRuns } from '@/ui/workflows/use-workflow'
@@ -93,6 +94,8 @@ export function WorkflowEditor({ id }: { id: string }) {
   const { graph } = doc
   const node = graph.nodes.find((n) => n.id === selected) ?? null
   const paused = detail.workflow.paused === true
+  const state = publishState(detail.workflow)
+  const publish = (published: boolean) => void editor.flush().then((ok) => ok ? api.publishWorkflow(id, published).then(editor.adopt) : undefined).catch(fail(published ? 'Could not publish.' : 'Could not unpublish.'))
   const running = runs.active
 
   const add = (kind: WorkflowNodeKind) => {
@@ -186,7 +189,7 @@ export function WorkflowEditor({ id }: { id: string }) {
         <HStack gap={2} vAlign="center" wrap="wrap">
           <IconButton label="All workflows" tooltip="All workflows" variant="ghost" size="sm" icon={<Icon icon={ArrowLeftIcon} size="sm" />} onClick={() => router.push('/workflows')} />
           <TextInput label="Workflow name" isLabelHidden size="sm" value={doc.title} onChange={(title) => { if (title.trim() !== '') change({ title }, 'title') }} />
-          <Text type="supporting" color="secondary">{SAVE_WORDS[editor.save.state]}{paused ? ' · Paused' : ''}</Text>
+          <Text type="supporting" color="secondary">{SAVE_WORDS[editor.save.state]} · {paused ? 'Paused' : PUBLISH_WORDS[state]}</Text>
           <StackItem size="fill" />
           <DropdownMenu
             button={{ label: 'Add step', size: 'sm', variant: 'secondary', icon: <Icon icon={PlusIcon} size="sm" /> }}
@@ -201,7 +204,7 @@ export function WorkflowEditor({ id }: { id: string }) {
             size="sm"
             alignment="end"
             items={[
-              { label: paused ? 'Resume schedule' : 'Pause', onClick: () => void editor.flush().then((ok) => ok ? api.pauseWorkflow(id, !paused).then(editor.adopt) : undefined).catch(fail('Could not change the pause.')) },
+              ...(state === 'draft' && !paused ? [] : [{ label: 'Unpublish', onClick: () => publish(false) }]),
               { label: 'Versions', onClick: () => void api.listWorkflowVersions(id).then((page) => setVersions(page.data)).catch(fail('Could not load versions.')) },
               { type: 'divider' },
               { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(true) },
@@ -209,7 +212,8 @@ export function WorkflowEditor({ id }: { id: string }) {
           />
           {running
             ? <Button label="Stop" size="sm" variant="secondary" icon={<Icon icon={StopIcon} size="sm" />} onClick={() => void runs.act(() => api.cancelWorkflowRun(id, runs.detail!.run.id), 'Could not stop the run.')} />
-            : <Button label="Run" size="sm" variant="primary" icon={<Icon icon={PlayIcon} size="sm" />} isDisabled={paused || graph.nodes.length === 0} onClick={run} />}
+            : <Button label="Run" size="sm" variant="secondary" icon={<Icon icon={PlayIcon} size="sm" />} isDisabled={paused || graph.nodes.length === 0} onClick={run} />}
+          {(state !== 'published' || paused) && <Button label={state === 'changed' ? 'Publish changes' : 'Publish'} size="sm" variant="primary" icon={<Icon icon={RocketLaunchIcon} size="sm" />} isDisabled={graph.nodes.length === 0} onClick={() => publish(true)} />}
         </HStack>
         {editor.save.state === 'conflict' && <Banner status="warning" title="This workflow was changed somewhere else. Your latest edits are not saved." endContent={<Button label="Reload" size="sm" onClick={() => void editor.load()} />} />}
         {editor.save.state === 'error' && <Banner status="error" title={editor.save.message ?? 'Could not save.'} />}
