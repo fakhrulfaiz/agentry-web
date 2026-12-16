@@ -16,6 +16,10 @@ export interface SheetHandle {
   values: () => ComputedValues
   /** The active sheet and the selected range (cut to where there is data), or null when nothing is selected. */
   selection: () => { sheet: string; range: string } | null
+  /** Selects a range on a sheet (for live playback). */
+  select: (sheet: string, range: string) => void
+  /** Writes values starting at a range/cell on a sheet (for live playback). */
+  setValues: (sheet: string, range: string, values: (string | number | boolean | null)[][]) => void
   setEditable: (editable: boolean) => void
   /** Replaces everything shown (a newer version arrived). */
   setWorkbook: (workbook: Workbook) => void
@@ -107,6 +111,33 @@ export async function mountSheet(container: HTMLElement, workbook: Workbook, edi
         for (const [row, cols] of Object.entries(rows)) for (const col of Object.keys(cols ?? {})) { lastRow = Math.max(lastRow, Number(row)); lastCol = Math.max(lastCol, Number(col)) }
         return { sheet: name, range: rangeText(r.startRow, r.startColumn, Math.min(r.endRow, Math.max(lastRow, r.startRow)), Math.min(r.endColumn, Math.max(lastCol, r.startColumn))) }
       } catch { return null }
+    },
+    select: (sheetName, range) => {
+      try {
+        const sheet = (book as any).getSheetByName?.(sheetName) ?? (book as any).getActiveSheet?.()
+        if (!sheet) return
+        ;(book as any).setActiveSheet?.(sheet)
+        const r = sheet.getRange?.(range)
+        if (r) {
+          sheet.setActiveRange?.(r)
+          // Some facade versions expose selection via range.activate()
+          r.activate?.()
+        }
+      } catch {
+        // Best-effort: live selection is visual only.
+      }
+    },
+    setValues: (sheetName, range, values) => {
+      try {
+        const sheet = (book as any).getSheetByName?.(sheetName) ?? (book as any).getActiveSheet?.()
+        if (!sheet) return
+        ;(book as any).setActiveSheet?.(sheet)
+        const r = sheet.getRange?.(range)
+        if (r?.setValues) r.setValues(values)
+        else if (r?.setValue && values.length === 1 && values[0]?.length === 1) r.setValue(values[0][0])
+      } catch {
+        // Best-effort: caller can fall back to final workbook JSON.
+      }
     },
     setEditable: (value) => { canEdit = value; book.setEditable(value) },
     setWorkbook: (next) => {

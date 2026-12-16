@@ -10,6 +10,7 @@ import { Banner } from '@astryxdesign/core/Banner'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { parseWorkbook, stringifyWorkbook, type Chart, type ComputedValues, type Workbook } from '@/chat/sheet'
+import { sheetActionLabel, type SheetAction } from '@/chat/sheet-actions'
 import { AddChartDialog } from './AddChartDialog'
 import { SheetCharts } from './SheetCharts'
 import type { SheetHandle } from './univer-host'
@@ -30,6 +31,8 @@ export interface SheetControl {
   openAddChart: () => void
   /** Puts a whole other workbook (an imported file) in the grid; it saves like any edit. */
   replaceWorkbook: (workbook: Workbook) => void
+  /** Plays live sheet actions (selection/fill) for real-time generation. */
+  playActions: (actions: SheetAction[]) => Promise<void>
 }
 
 /** Which of the two views of a sheet is shown; the grid stays mounted under Charts. */
@@ -46,7 +49,7 @@ const styles = stylex.create({
 export type SheetStatus = 'saved' | 'saving' | 'unsaved' | 'failed'
 export const SHEET_STATUS_WORDS: Record<SheetStatus, string> = { saved: 'Saved', saving: 'Saving…', unsaved: 'Unsaved', failed: 'Not saved' }
 
-export function SheetEditor({ html, editable, onSave, controlRef, onStatus, view = 'sheet', onView, onChartCount }: {
+export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onActionProgress, view = 'sheet', onView, onChartCount }: {
   /** The JSON workbook to show (the newest version). */
   html: string
   /** A person may change it (an older version or a missing connection may not be). */
@@ -55,6 +58,8 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, view
   controlRef?: MutableRefObject<SheetControl | null>
   /** Told whenever saving moves on (so the canvas header can show it); `null` while the sheet cannot be edited. */
   onStatus?: (status: SheetStatus | null) => void
+  /** Reports the current live action label while playing generated sheet actions. */
+  onActionProgress?: (label: string | null) => void
   view?: SheetView
   /** Asks for a view (adding a chart shows Charts). */
   onView?: (view: SheetView) => void
@@ -66,6 +71,8 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, view
   const handle = useRef<SheetHandle | null>(null)
   const onStatusRef = useRef(onStatus)
   onStatusRef.current = onStatus
+  const onActionProgressRef = useRef(onActionProgress)
+  onActionProgressRef.current = onActionProgress
   const [ready, setReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [status, setStatus] = useState<SheetStatus>('saved')
@@ -82,6 +89,35 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, view
   const onSaveRef = useRef(onSave)
   onSaveRef.current = onSave
   const flushRef = useRef<() => Promise<void>>(async () => undefined)
+  const playActions = async (actions: SheetAction[]): Promise<void> => {
+    const h = handle.current
+    if (!h) return
+    for (const action of actions) {
+      onActionProgressRef.current?.(sheetActionLabel(action))
+      if (action.type === 'select') {
+        h.select(action.sheet, action.range)
+        await new Promise((r) => setTimeout(r, 60))
+      } else if (action.type === 'set') {
+        h.select(action.sheet, action.cell)
+        h.setValues(action.sheet, action.cell, [[action.value]])
+        await new Promise((r) => setTimeout(r, 40))
+      } else if (action.type === 'fill') {
+        h.select(action.sheet, action.range)
+        for (let i = 0; i < action.values.length; i++) {
+          const row = action.values[i]!
+          const col = action.range.match(/[A-Z]+/i)?.[0] ?? 'A'
+          const startRow = Number(action.range.match(/(\d+)/)?.[1] ?? '1')
+          h.setValues(action.sheet, `${col}${startRow + i}`, [row])
+          await new Promise((r) => setTimeout(r, 40))
+        }
+      } else if (action.type === 'progress') {
+        await new Promise((r) => setTimeout(r, 30))
+      } else if (action.type === 'done') {
+        break
+      }
+    }
+    onActionProgressRef.current?.(null)
+  }
   /** The first workbook to show: later text comes through the effect below. */
   const first = useRef(parsed.ok ? parsed.workbook : null)
   /** Charts by sheet name: Univer knows nothing of them, so they are merged into every snapshot. */
@@ -170,6 +206,7 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, view
             window.clearTimeout(settleTimer.current)
             settleRef.current()
           },
+          playActions,
         }
       }
       countCharts()
