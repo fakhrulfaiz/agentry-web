@@ -221,7 +221,7 @@ test('the Trajectory view shows the turn, its tool rows and an inspector, and re
   await signIn(page)
   await startChat(page, 'Look up the latest Node.js release on the web')
   await expect(assistantMessages(page).last()).toContainText('v26.13.0')
-  const views = page.getByRole('navigation', { name: 'Views' })
+  const views = page.getByRole('group', { name: 'Views' })
   await views.getByRole('button', { name: 'Trajectory' }).click()
   await expect(composer(page)).toHaveCount(0)
   const turn = page.getByRole('region', { name: 'Turn 1' })
@@ -334,7 +334,7 @@ test('Stop interrupts a slow turn mid-stream', async ({ page }) => {
   await signIn(page)
   await startChat(page, 'slow please')
   await expect(assistantMessages(page).last()).toContainText('word3')
-  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByLabel('Stop').click()
   await expect(page.getByText('Stopped')).toBeVisible()
   // The waiting row ends with the turn; the notice explains what happened.
   await expect(page.getByTestId('thinking')).toHaveCount(0)
