@@ -108,8 +108,15 @@ test('the unpacked app serves, recovers and quits clean', { skip, timeout: 600_0
     if (!hasOffice) {
       const log = readFileSync(join(run.userData, 'logs', 'api.log'), 'utf8')
       assert.doesNotMatch(log, /libreoffice[^\n]*(error|cannot find|ENOENT)/i)
-      const office = await fetch(`${webUrl}/api/agentry/agents/sessions/sess_none/renders/pdf/a.docx`, { headers: { cookie } })
-      assert.ok(office.status >= 400 && office.status < 600, `office preview status ${office.status}`)
+      const auth = { authorization: `Bearer ${key}` }
+      const made = await fetch(`${apiUrl}/v1/agents/sessions`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ agent_id: 'agentry' }) })
+      assert.equal(made.status, 200)
+      const sid = (await made.json()).id
+      const put = await fetch(`${apiUrl}/v1/agents/sessions/${sid}/artifacts/a.docx?base=new`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/octet-stream' }, body: new Uint8Array([80, 75, 3, 4]) })
+      assert.equal(put.status, 200)
+      const office = await fetch(`${apiUrl}/v1/agents/sessions/${sid}/renders/pdf/a.docx`, { headers: auth })
+      assert.equal(office.status, 503)
+      assert.match(await office.text(), /render_unavailable/)
       assert.equal((await features()).status, 200)
     }
 
