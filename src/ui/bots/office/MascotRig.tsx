@@ -4,6 +4,8 @@
  * A bot's own Agentry mascot as a 3D office character: its silhouette puffed
  * into a body, its face on the front, and two little feet. Same shapes and
  * colour as the flat `BotAvatar`. The caller picks the motion via `animRef`.
+ * At rest it breathes, looks around now and then and blinks (sometimes twice);
+ * `isActive` (pointer over it) makes it perk up and look out at you.
  */
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
@@ -64,17 +66,22 @@ function faceTexture(draw: (ctx: CanvasRenderingContext2D) => void) {
   return texture
 }
 
-export function MascotRig({ look, animRef, isCalling = false }: {
+export function MascotRig({ look, animRef, isCalling = false, isActive = false }: {
   look: MascotLook
   animRef: RefObject<AnimRequest>
   /** Hops to get your attention while it is not walking. */
   isCalling?: boolean
+  /** The pointer is over it: it perks up and looks straight out. */
+  isActive?: boolean
 }) {
   const bodyRef = useRef<THREE.Group>(null)
+  const faceRef = useRef<THREE.Group>(null)
   const eyesRef = useRef<THREE.Mesh>(null)
   const feetRef = useRef<THREE.Group>(null)
   // Each character moves on its own beat.
   const offset = useRef(Math.random() * 10)
+  // 0 at rest, 1 when the pointer is over it; eased so it never snaps.
+  const perk = useRef(0)
 
   const { d, face: [fx, fy, fs] } = BODIES[look.body] ?? BODIES.orb
   const body = useMemo(() => bodyGeometry(d), [d])
@@ -109,25 +116,39 @@ export function MascotRig({ look, animRef, isCalling = false }: {
     face.marks.dispose()
   }, [face])
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const g = bodyRef.current
     const feet = feetRef.current
     if (!g || !feet) return
+    perk.current += ((isActive ? 1 : 0) - perk.current) * Math.min(1, delta * 9)
     const t = clock.elapsedTime + offset.current
     const clip = animRef.current?.clip ?? 'idle'
     const pace = clip === 'run' ? 14 : 9
     const moving = clip === 'walk' || clip === 'run'
     const stride = moving ? Math.sin(t * pace) : 0
     const rest = isCalling ? Math.abs(Math.sin(t * 5)) * 0.22 : Math.sin(t * 2) * 0.015
-    g.position.y = HOVER + (moving ? Math.abs(stride) * 0.12 : rest)
+    g.position.y = HOVER + (moving ? Math.abs(stride) * 0.12 : rest) + perk.current * 0.05
     g.rotation.z = stride * 0.08
+    // A slow breath: the body swells a little and settles, standing on its feet.
+    const breath = moving ? 0 : Math.sin(t * 1.7) * 0.018
+    g.scale.set(1 + breath * 0.5 + perk.current * 0.04, 1 + breath + perk.current * 0.06, 1 + breath * 0.5 + perk.current * 0.04)
     feet.visible = clip !== 'sit'
     feet.children.forEach((foot, i) => {
       const swing = i === 0 ? stride : -stride
       foot.position.z = swing * 0.14
       foot.position.y = 0.09 + Math.max(0, swing) * 0.08
     })
-    if (eyesRef.current) eyesRef.current.scale.y = t % 3.6 < 0.13 ? 0.15 : 1
+    // Its eyes drift about the room, slowly and never in step with another mascot's, and come back to you when active.
+    const face = faceRef.current
+    if (face) {
+      const drift = moving ? 0 : 1 - perk.current
+      face.position.x = (Math.sin(t * 0.41) * Math.sin(t * 0.93) * 2.2) * drift
+      face.position.y = (Math.sin(t * 0.53 + 1.3) * 0.9) * drift + perk.current * 0.6
+    }
+    // A blink every few seconds; every third one comes twice.
+    const cycle = t % 4.3
+    const twice = Math.floor(t / 4.3) % 3 === 0 && cycle > 0.3 && cycle < 0.42
+    if (eyesRef.current) eyesRef.current.scale.y = cycle < 0.12 || twice ? 0.15 : 1 + perk.current * 0.08
   })
 
   const color = HUES[look.color]
@@ -137,17 +158,20 @@ export function MascotRig({ look, animRef, isCalling = false }: {
       <group ref={bodyRef}>
         <group scale={UNIT}>
           <mesh geometry={body.geometry} castShadow receiveShadow>
-            <meshStandardMaterial color={color} roughness={0.42} />
+            {/* A glossy toy: a clear coat over a soft body, with a little sheen at the grazing edges. */}
+            <meshPhysicalMaterial color={color} roughness={0.5} clearcoat={0.6} clearcoatRoughness={0.28} sheen={0.6} sheenRoughness={0.5} sheenColor="#ffffff" />
           </mesh>
           <group position={[fx - 20, body.base - fy, DEPTH / 2 + BEVEL + 0.15]}>
-            <mesh ref={eyesRef}>
-              <planeGeometry args={[size, size]} />
-              <meshBasicMaterial map={face.eyes} transparent depthWrite={false} toneMapped={false} />
-            </mesh>
-            <mesh>
-              <planeGeometry args={[size, size]} />
-              <meshBasicMaterial map={face.marks} transparent depthWrite={false} toneMapped={false} />
-            </mesh>
+            <group ref={faceRef}>
+              <mesh ref={eyesRef}>
+                <planeGeometry args={[size, size]} />
+                <meshBasicMaterial map={face.eyes} transparent depthWrite={false} toneMapped={false} />
+              </mesh>
+              <mesh>
+                <planeGeometry args={[size, size]} />
+                <meshBasicMaterial map={face.marks} transparent depthWrite={false} toneMapped={false} />
+              </mesh>
+            </group>
           </group>
         </group>
       </group>

@@ -1,9 +1,10 @@
 'use client'
 
 /**
- * Agentry's own bot mascot: a shaded body (one of seven silhouettes) in the bot's colour with a face (one of six
- * expressions). At rest it holds still. When the pointer is over it, or over the row or button that holds it, it
- * hops, sways, blinks and looks at the pointer. With reduced motion on it stays still.
+ * Agentry's own bot mascot: a glossy, softly shaded body (one of seven silhouettes) in the bot's colour with a face
+ * (one of six expressions). At rest it only blinks now and then, each mascot on its own beat. When the pointer is over
+ * it, or over the row or button that holds it, it hops, sways, blinks faster and looks at the pointer. The selected
+ * one perks up once and then breathes slowly. With reduced motion on it stays still.
  */
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -55,10 +56,23 @@ const sway = stylex.keyframes({
 })
 const blink = stylex.keyframes({
   '0%': { transform: 'scaleY(1)' },
-  '90%': { transform: 'scaleY(1)' },
-  '94%': { transform: 'scaleY(0.12)' },
-  '98%': { transform: 'scaleY(1)' },
+  '91%': { transform: 'scaleY(1)' },
+  '94%': { transform: 'scaleY(0.1)' },
+  '97%': { transform: 'scaleY(1)' },
   '100%': { transform: 'scaleY(1)' },
+})
+// The selected bot: a small squash, a hop and a settle, then a slow breath.
+const perk = stylex.keyframes({
+  '0%': { transform: 'translateY(0) scale(1, 1)' },
+  '22%': { transform: 'translateY(0.6px) scale(1.07, 0.9)' },
+  '52%': { transform: 'translateY(-3px) scale(0.95, 1.08)' },
+  '78%': { transform: 'translateY(0.2px) scale(1.03, 0.97)' },
+  '100%': { transform: 'translateY(0) scale(1, 1)' },
+})
+const breathe = stylex.keyframes({
+  '0%': { transform: 'scale(1, 1)' },
+  '50%': { transform: 'scale(1.025, 1.04)' },
+  '100%': { transform: 'scale(1, 1)' },
 })
 
 const styles = stylex.create({
@@ -72,8 +86,15 @@ const styles = stylex.create({
     animationTimingFunction: 'cubic-bezier(.3,1.4,.5,1), ease-in-out',
     animationIterationCount: '1, infinite',
   },
+  selected: {
+    animationName: `${perk}, ${breathe}`,
+    animationDuration: '640ms, 4.2s',
+    animationDelay: '0s, 640ms',
+    animationTimingFunction: 'cubic-bezier(.25,1.2,.4,1), ease-in-out',
+    animationIterationCount: '1, infinite',
+  },
   eye: { transformBox: 'fill-box', transformOrigin: 'center' },
-  blinking: { animationName: blink, animationDuration: '3.2s', animationIterationCount: 'infinite' },
+  blinking: { animationName: blink, animationIterationCount: 'infinite' },
   gaze: { transitionProperty: 'transform', transitionDuration: '120ms', transitionTimingFunction: 'ease-out' },
 })
 
@@ -83,7 +104,7 @@ function hoverHost(el: HTMLElement): HTMLElement {
 }
 
 export function BotAvatar({
-  body = 'orb', face = 'friendly', color, size = 'md', label, isStill = false,
+  body = 'orb', face = 'friendly', color, size = 'md', label, isStill = false, isSelected = false,
 }: {
   body?: BotMascotBody | undefined
   face?: BotMascotFace | undefined
@@ -92,6 +113,8 @@ export function BotAvatar({
   label?: string | undefined
   /** Never moves, for example in a picker of many mascots. */
   isStill?: boolean
+  /** The bot whose chat is open: perks up once, then breathes slowly. */
+  isSelected?: boolean
 }) {
   const box = BOX[size]
   const id = useId().replace(/:/g, '')
@@ -100,6 +123,8 @@ export function BotAvatar({
   const [awake, setAwake] = useState(false)
   const reduced = usePrefersReducedMotion()
   const moves = !isStill && !reduced
+  // Every mascot blinks on its own beat, from its own id so the server and the browser agree.
+  const beat = [...id].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 9973, 7) / 9973
 
   useEffect(() => {
     const el = frame.current
@@ -141,19 +166,41 @@ export function BotAvatar({
       <svg width={box} height={box} viewBox="0 0 40 40" aria-hidden="true" {...stylex.props(styles.svg)}>
         <defs>
           <linearGradient id={`${id}-fill`} x1="0.15" y1="0" x2="0.85" y2="1">
-            <stop offset="0" style={{ stopColor: `color-mix(in srgb, ${hue} 58%, white)` }} />
-            <stop offset="0.55" style={{ stopColor: hue }} />
-            <stop offset="1" style={{ stopColor: `color-mix(in srgb, ${hue} 68%, black)` }} />
+            <stop offset="0" style={{ stopColor: `color-mix(in srgb, ${hue} 62%, white)` }} />
+            <stop offset="0.5" style={{ stopColor: hue }} />
+            <stop offset="1" style={{ stopColor: `color-mix(in srgb, ${hue} 66%, black)` }} />
           </linearGradient>
-          <clipPath id={`${id}-clip`}>{shape}</clipPath>
+          {/* Volume: the edges turn away from the light, the middle stays clear. */}
+          <radialGradient id={`${id}-turn`} cx="0.42" cy="0.36" r="0.72">
+            <stop offset="0.55" stopColor="black" stopOpacity="0" />
+            <stop offset="1" stopColor="black" stopOpacity="0.2" />
+          </radialGradient>
+          {/* Light from the top left that falls off softly. */}
+          <radialGradient id={`${id}-sheen`} cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stopColor="white" stopOpacity="0.5" />
+            <stop offset="1" stopColor="white" stopOpacity="0" />
+          </radialGradient>
+          {/* The body as it is drawn, with its rounded stroke, so the shading reaches the very edge. */}
+          <mask id={`${id}-body`}>
+            <g fill="white" stroke="white" strokeWidth="3" strokeLinejoin="round">{shape}</g>
+          </mask>
         </defs>
-        <g {...stylex.props(styles.body, lively && styles.lively)}>
+        <g {...stylex.props(styles.body, moves && isSelected && styles.selected, lively && styles.lively)}>
           {/* The stroke in the body's own fill rounds every corner. */}
           <g fill={`url(#${id}-fill)`} stroke={`url(#${id}-fill)`} strokeWidth="3" strokeLinejoin="round">{shape}</g>
-          <ellipse cx="13" cy="9" rx="11" ry="7" fill="white" opacity="0.22" clipPath={`url(#${id}-clip)`} />
+          <g mask={`url(#${id}-body)`}>
+            <rect width="40" height="40" fill={`url(#${id}-turn)`} />
+            <ellipse cx="13.5" cy="10" rx="11.5" ry="7.5" fill={`url(#${id}-sheen)`} transform="rotate(-24 13.5 10)" />
+            {/* The glint of a glossy surface: one small, crisp highlight. */}
+            <ellipse cx="11" cy="8.4" rx="2.6" ry="1.35" fill="white" opacity="0.55" transform="rotate(-28 11 8.4)" />
+          </g>
           <g transform={`translate(${fx} ${fy}) scale(${(fs * 1.22).toFixed(3)})`}>
             <g ref={gazeRef} {...stylex.props(moves && styles.gaze)}>
-              <g fill="white" {...stylex.props(styles.eye, lively && styles.blinking)}>
+              <g
+                fill="white"
+                {...stylex.props(styles.eye, moves && styles.blinking)}
+                style={moves ? { animationDuration: lively ? '3.2s' : `${(5 + beat * 3).toFixed(2)}s`, animationDelay: lively ? '0s' : `-${(beat * 8).toFixed(2)}s` } : undefined}
+              >
                 {eyes.map((eye, i) => eye.kind === 'open'
                   ? <ellipse key={i} cx={eye.x} cy={eye.y} rx={eye.rx} ry={eye.ry} />
                   : <path key={i} d={eye.d} fill="none" stroke="white" strokeWidth="1.9" strokeLinecap="round" />)}

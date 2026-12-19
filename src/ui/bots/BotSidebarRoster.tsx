@@ -127,7 +127,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
             />
           </VStack>
         )}
-        startContent={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="md" label={row.bot.name} /></WithStatusMark>}
+        startContent={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="md" label={row.bot.name} isSelected={pathname === href} /></WithStatusMark>}
         endContent={
           <HStack gap={1} vAlign="center">
             {time !== undefined && <Text type="supporting" color="secondary">{time}</Text>}
@@ -159,7 +159,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
               label={row.bot.name}
               size="sm"
               href={href}
-              icon={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} /></WithStatusMark>}
+              icon={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} isSelected={selected} /></WithStatusMark>}
               isSelected={selected}
               onClick={(e) => { e.preventDefault(); router.push(href) }}
             />
