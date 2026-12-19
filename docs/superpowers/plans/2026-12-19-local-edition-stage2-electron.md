@@ -23,6 +23,15 @@
 - Commit by explicit path as `fakhrulfaiz <fakhrulfaiz2003@gmail.com>`, no AI attribution, work on `develop` (or a branch off it) in `~/code/agentry-web`, no push. Never touch the owner's live services (ports 3000/3080/3090, `agentry-postgres`, `agentry-egress`, `bouquet`, the live Telegram bot, `~/.dsh`); tests use their own ports and temp dirs.
 - Toolchain: `export PATH=$HOME/.nvm/versions/node/v24.19.0/bin:$PATH`; CHANGELOG dated bullet; `AGENTS.md` and `docs/backlog.md` updated.
 
+## Task 0 outcome (spike `docs/changes/2026-12-19-electron-runtime-spike.md`, 2026-12-19) - binds Tasks 1 to 6
+
+- Runtime decided: both children run on Electron's own Node with `ELECTRON_RUN_AS_NODE=1`; Electron is pinned to exactly `44.11.5` (no caret). DSH accepts only Electron 43.0.0, 44.0.0, 44.7.0, 44.11.5 and 45.0.0-alpha.6 (`node-addon-require-builtin`); 43.5.0 and 45.8.2 fail to boot the host. The shell checks `process.versions.electron` at startup and shows a clear error if it is not in that list. No separate Node binary.
+- The packed API lacks `lib/sqlite/schema.sql`, `profiles/local.patch.yml` and `scripts/local-key.ts`: add them to the API's `package.json` `files` (branch `feat/local-edition-stage1` in `~/code/dsh-agents-api`, commit there) or copy them in `desktop-assemble.sh`; the bundle also needs the peers `chat` and `@chat-adapter/telegram` (4.45.0) installed beside the API.
+- electron-builder drops a top-level `node_modules` inside an `extraResources` copy: use a separate entry `{ from: web/node_modules, to: web/node_modules }` and `filter: ["**/*", ".next/**"]` on the main web entry.
+- Size: DSH npm closure is 841 MB of an about 1.1 GB unpacked app (installer about 200 MB, estimated). Trimming `libreoffice-kit-linux` (244 MB) boots fine but its effect on Office preview/render is unknown: keep it in this stage, list trimming as a backlog item.
+- The native addon cache `$TMPDIR/node-addon-native-custom-loader-<uid>` is shared with any other DSH of the same addon version; harmless, document it.
+- Not yet verified: a real agent turn under Electron (needs a model key), Windows and macOS boots.
+
 ## Review Focus
 
 - Killing the API child (SIGKILL) restarts it with backoff 1 s, 2 s, 4 s, then every 5 minutes; the window shows a reconnecting state, never a blank page; killing the web child likewise.
