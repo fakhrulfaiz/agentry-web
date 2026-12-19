@@ -3,6 +3,9 @@
 
 /** Names the DSH host would otherwise fill in from a `.env` in its root (`DSH_ROOT/.env`): set to empty for the child. */
 export const BLANKED_NAMES = [
+  'AGENTRY_SANDBOX_URL',
+  'AGENTRY_SANDBOX_KEY',
+  'AGENTRY_SANDBOX_ADMIN_KEY',
   'AGENTRY_DATABASE_URL',
   'AGENTRY_DEV_KEY',
   'AGENTRY_WORKSPACES',
@@ -41,4 +44,22 @@ export function baseEnv(platform, system = process.env) {
   }
   if (platform === 'darwin') return { PATH: '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin' }
   return { PATH: '/usr/local/bin:/usr/bin:/bin' }
+}
+
+/**
+ * What the API child needs to run things on the person's own machine (This computer): their real home folder and
+ * PATH (the API itself runs with a private home), Agentry's data folder (never offered as a folder) and, on
+ * Windows, their program-data folders. Given to the API child only; it hands a process it starts an allow-list of these.
+ * @param {NodeJS.Platform} platform
+ * @param {{ home: string, userData: string, system?: Record<string, string | undefined> }} where
+ */
+export function hostEnv(platform, { home, userData, system = process.env }) {
+  const env = { AGENTRY_HOST_HOME: home, AGENTRY_APP_DATA_DIR: userData }
+  const path = system.PATH ?? system.Path
+  if (path) env.AGENTRY_HOST_PATH = path
+  if (platform === 'win32') {
+    if (system.APPDATA) env.AGENTRY_HOST_APPDATA = system.APPDATA
+    if (system.LOCALAPPDATA) env.AGENTRY_HOST_LOCALAPPDATA = system.LOCALAPPDATA
+  }
+  return env
 }

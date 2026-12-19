@@ -20,6 +20,11 @@ if (location.protocol === 'file:' && location.pathname.endsWith('/pages/connecti
     remove: (id) => ipcRenderer.invoke('connections:remove', id),
     select: (id) => ipcRenderer.invoke('connections:select', id),
     close: () => ipcRenderer.invoke('connections:close'),
+    sandbox: {
+      state: () => ipcRenderer.invoke('sandbox:state'),
+      connect: (input) => ipcRenderer.invoke('sandbox:connect', input),
+      disconnect: () => ipcRenderer.invoke('sandbox:disconnect'),
+    },
     onChange: (fn) => ipcRenderer.on('connections:changed', () => fn()),
   })
 }

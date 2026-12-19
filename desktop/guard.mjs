@@ -30,6 +30,11 @@ if (process.env.AGENTRY_STDIN_CONFIG === '1') {
     const config = await readConfigLine(process.stdin)
     if (typeof config.token !== 'string' || config.token.length < 16) throw new Error('bad start-up settings')
     installGate(http, config.token)
+    if (config.sandbox && typeof config.sandbox.url === 'string' && typeof config.sandbox.key === 'string') {
+      // In this process only: the spawn environment (readable by other processes of the user) never held them.
+      process.env.AGENTRY_SANDBOX_URL = config.sandbox.url
+      process.env.AGENTRY_SANDBOX_KEY = config.sandbox.key
+    }
     if (Array.isArray(config.attach) && config.attach.length) attachToken({ http, token: config.token, origins: config.attach })
   } catch (error) {
     console.error(`agentry guard: ${error.message}`)

@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { join } from 'node:path'
 
 export const KNOWN_FEATURES = ['bots']
-const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null }
+const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null, sandboxUrl: null }
 
 /** @returns {{ features: string[], autostart: boolean, setupDone: boolean, workspaceRoot: string | null, firstRun: boolean }} */
 export function loadSettings(dir) {
@@ -16,6 +16,7 @@ export function loadSettings(dir) {
     autostart: typeof raw.autostart === 'boolean' ? raw.autostart : DEFAULTS.autostart,
     setupDone: raw.setupDone === true,
     workspaceRoot: typeof raw.workspaceRoot === 'string' && raw.workspaceRoot.trim() ? raw.workspaceRoot : null,
+    sandboxUrl: typeof raw.sandboxUrl === 'string' && raw.sandboxUrl.trim() ? raw.sandboxUrl : null,
     firstRun: false,
   }
 }

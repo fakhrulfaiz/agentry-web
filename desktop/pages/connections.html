@@ -45,6 +45,13 @@
     <div class="error" id="addError" role="alert"></div>
     <div class="actions"><button type="button" id="done">Done</button><button type="submit" class="primary" id="addBtn">Add</button></div>
   </form>
+  <h2>Sandbox service</h2>
+  <form id="sbx">
+    <input id="sbxUrl" placeholder="Address" autocomplete="off" spellcheck="false">
+    <input id="sbxKey" type="password" placeholder="Key" autocomplete="off" spellcheck="false">
+    <div class="error" id="sbxError" role="alert"></div>
+    <div class="actions"><button type="button" id="sbxOff">Disconnect</button><button type="submit" class="primary" id="sbxBtn">Test and connect</button></div>
+  </form>
   <div class="line">Bots live on the computer or server where they were made. Do not give one Telegram bot token to two of them.</div>
 </main>
 <script>
@@ -86,9 +93,27 @@
     $('name').value = $('url').value = $('key').value = ''
     load()
   })
+  async function loadSandbox() {
+    const s = await api.sandbox.state()
+    $('sbxUrl').value = s.url || ''
+    $('sbxKey').placeholder = s.hasKey ? 'Key (saved)' : 'Key'
+    $('sbxOff').hidden = !s.url
+    $('sbxError').textContent = s.state === 'down' ? s.message : ''
+  }
+  $('sbx').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    $('sbxBtn').disabled = true; $('sbxError').textContent = ''
+    const r = await api.sandbox.connect({ url: $('sbxUrl').value, key: $('sbxKey').value })
+    $('sbxBtn').disabled = false
+    if (r.error) { $('sbxError').textContent = r.message || 'Could not connect'; return }
+    $('sbxKey').value = ''
+    loadSandbox()
+  })
+  $('sbxOff').addEventListener('click', async () => { await api.sandbox.disconnect(); loadSandbox() })
   $('done').addEventListener('click', () => api.close())
   api.onChange(load)
   load()
+  loadSandbox()
 </script>
 </body>
 </html>

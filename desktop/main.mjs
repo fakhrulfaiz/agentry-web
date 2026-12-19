@@ -27,6 +27,7 @@ import { signIn } from './signin.mjs'
 import { HEADER } from './capability.mjs'
 import { LOCAL_ID, createConnections, partitionFor } from './connections.mjs'
 import { registerConnectionsIpc } from './connections-ipc.mjs'
+import { createSandboxService } from './sandbox-service.mjs'
 import { dotPng } from './dots.mjs'
 import { createManager, titleFor } from './manager.mjs'
 import { createSessionGuard } from './sessions.mjs'
@@ -172,6 +173,7 @@ function run() {
 
   app.whenReady().then(async () => {
     const secrets = createSecrets({ safeStorage, dir: join(userData, 'secrets') })
+    const sandboxService = createSandboxService({ secrets, settings: () => settings, save: (change) => applySettings(change) })
     if (settings.firstRun && !noWindow) {
       setAutostart(settings.autostart, process.platform, { app, fs, home: homedir(), exec: process.env.APPIMAGE ?? process.execPath })
     }
@@ -183,7 +185,7 @@ function run() {
     }
     workspaceRoot = startupWorkspace()
     try {
-      handle = await startAgentry({ workspaceRoot, resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, modelKey: secrets.get('model-key'), secrets, onState })
+      handle = await startAgentry({ workspaceRoot, resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)
@@ -239,7 +241,7 @@ function run() {
       signIn, appVersion: app.getVersion(), colors: DOT_COLORS,
       onChange: () => { tray?.refresh(trayState()); windows?.get()?.webContents.send('connections:changed') },
     })
-    registerConnectionsIpc({ ipcMain, pageUrl: windows.pageUrl('connections.html'), manager })
+    registerConnectionsIpc({ ipcMain, pageUrl: windows.pageUrl('connections.html'), manager, sandbox: { service: sandboxService, changed: () => handle.updateSandbox() } })
     app.on('browser-window-focus', () => manager.focus())
     manager.start()
     windows.setState(handle.state())

@@ -7,7 +7,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync, copyFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { HEADER } from './capability.mjs'
-import { BLANKED_NAMES, baseEnv, childEnv } from './env.mjs'
+import { homedir } from 'node:os'
+import { BLANKED_NAMES, baseEnv, childEnv, hostEnv } from './env.mjs'
 import { fileUrl } from './fileurl.mjs'
 import { freePort } from './ports.mjs'
 import { resolvePaths } from './paths.mjs'
@@ -73,6 +74,7 @@ function linkProfile(profileDir, apiPackage, patchFile) {
 /**
  * @typedef {{ api: string, web: string }} AppState
  * @param {{ resources: string, userData: string, dev?: boolean, features?: string[], modelKey?: string, workspaceRoot?: string,
+ *   sandbox?: () => ({ url: string, key: string } | undefined), hostHome?: string, hostSystem?: Record<string, string | undefined>,
  *   secrets?: { get(name: string): string | undefined, set(name: string, value: string): void },
  *   checkouts?: object, runtime?: string, onState?: (state: AppState) => void }} opts
  * @param {{ supervise?: typeof realSupervise, paths?: ReturnType<typeof resolvePaths> }} [deps]
@@ -110,6 +112,12 @@ export async function startAgentry(opts, deps = {}) {
   const launchToken = randomBytes(32).toString('hex')
   const probeHeaders = { [HEADER]: launchToken }
   const stdinLine = () => JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl] })
+  // The sandbox service (address and key) travels on the API child's line only; guard.mjs sets it in that process.
+  let sandbox = opts.sandbox
+  const apiStdinLine = () => {
+    const service = sandbox?.()
+    return JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl], ...(service ? { sandbox: { url: service.url, key: service.key } } : {}) })
+  }
   if (process.platform === 'win32') common.USERPROFILE = home
   const apiEnv = (features, modelKey) => {
     const disabled = KNOWN_FEATURES.filter((f) => !features.includes(f))
@@ -123,6 +131,7 @@ export async function startAgentry(opts, deps = {}) {
       AGENTRY_SELF_LEARNING_DIR: join(userData, 'learning'),
       AGENTRY_OFFICE_RUNTIME: join(userData, 'office', 'primary-runtime'),
       AGENTRY_WORKSPACES: workspaceRoot,
+      ...hostEnv(process.platform, { home: opts.hostHome ?? homedir(), userData, ...(opts.hostSystem ? { system: opts.hostSystem } : {}) }),
       AGENTRY_PUBLIC_WEBHOOKS: '0',
       ...(disabled.length ? { AGENTRY_FEATURES_DISABLE: disabled.join(',') } : {}),
       ...(modelKey ? { DEEPSEEK_API_KEY: modelKey } : {}),
@@ -162,7 +171,7 @@ export async function startAgentry(opts, deps = {}) {
   const apiSup = supervise({
     name: 'api', command: apiRuntime, cwd: paths.dsh.cwd ?? dshRoot,
     args: ['--import', fileUrl(paths.guard), ...paths.dsh.args, '--profile', 'agents', '--no-open', '--host', '127.0.0.1', '--port', String(apiPort)],
-    env: apiEnv(features, modelKey), stdin: stdinLine, probeHeaders, healthUrl: `${apiUrl}/health`, logFile: join(userData, 'logs', 'api.log'),
+    env: apiEnv(features, modelKey), stdin: apiStdinLine, probeHeaders, healthUrl: `${apiUrl}/health`, logFile: join(userData, 'logs', 'api.log'),
     onState: (s) => {
       state.api = s
       emit()
@@ -186,6 +195,10 @@ export async function startAgentry(opts, deps = {}) {
     upstream: () => upstreamUrl,
     pids: () => ({ api: apiSup.pid(), web: webSup?.pid() }),
     state: () => ({ ...state }),
+    /** The sandbox service changed (connected, replaced or disconnected): the API restarts to pick it up. */
+    async updateSandbox() {
+      await apiSup.restart({ env: apiEnv(features, modelKey) })
+    },
     async update(change) {
       if (change.features) features = change.features
       if ('modelKey' in change) modelKey = change.modelKey

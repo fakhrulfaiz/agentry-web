@@ -19,6 +19,7 @@ export function trayTemplate(s) {
         { label: 'Manage...', click: () => s.handlers.manageConnections() },
       ],
     },
+    { label: 'Sandbox service...', click: () => s.handlers.manageConnections() },
     { type: 'separator' },
     { label: 'Start at login', type: 'checkbox', checked: s.autostart, click: (item) => s.handlers.autostart(item.checked) },
     {
