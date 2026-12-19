@@ -5,7 +5,7 @@
 //
 //   --dev          use `desktop/resources` if assembled, otherwise the repo checkouts (see paths.mjs)
 //   --hidden       start in the tray without opening the window (what start at login passes)
-//   --no-window    run everything except the window and the tray, and print machine-readable lines on stdout (a `quit` line on stdin quits)
+//   --no-window    run everything except the window and the tray, and print machine-readable lines on stdout (creating `<user-data>/quit-now` quits)
 //                  (`AGENTRY_READY {...}` once both children answer, `AGENTRY_STATE {...}` on each change):
 //                  used by the smoke test (xvfb, no display needed for the window itself)
 //   --user-data=   use this data directory (default: Electron's userData, e.g. ~/.config/Agentry)
@@ -191,18 +191,15 @@ function run() {
     }
 
     if (noWindow) {
-      // Windows has no signal a windowless app can be sent: a `quit` line on stdin takes the same path as the tray's Quit.
-      let pending = ''
-      process.stdin.on('data', (chunk) => {
-        pending += chunk
-        let i
-        while ((i = pending.indexOf('\n')) >= 0) {
-          const line = pending.slice(0, i).trim()
-          pending = pending.slice(i + 1)
-          if (line === 'quit') lifecycle.quit()
-        }
-      })
-      process.stdin.on('error', () => {})
+      // Windows has no signal a windowless app can be sent, and a GUI-subsystem exe gets no stdin: creating
+      // `<userData>/quit-now` takes the same path as the tray's Quit (used by tests).
+      const quitFile = join(userData, 'quit-now')
+      const watch = setInterval(() => {
+        if (!fs.existsSync(quitFile)) return
+        clearInterval(watch)
+        try { fs.rmSync(quitFile) } catch { /* gone */ }
+        lifecycle.quit()
+      }, 300)
       handle.ready.then(() => out('AGENTRY_READY', { launchToken: handle.launchToken, webUrl: handle.webUrl, apiUrl: handle.apiUrl, key: handle.key, pids: handle.pids(), shellPid: process.pid, userData }))
       return
     }
