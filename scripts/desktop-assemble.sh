@@ -8,16 +8,41 @@
 #
 # Environment (all optional):
 #   AGENTRY_API_REPO / AGENTRY_WEB_REPO   source checkouts (defaults ~/code/dsh-agents-api and this repo)
+#   AGENTRY_SANDBOX_REPO   the sandbox client the API links (`link:../agentry-sandbox`, default ~/code/agentry-sandbox)
 #   AGENTRY_API_REF   default feat/local-edition-stage1 (until that branch is merged; then develop)
 #   AGENTRY_WEB_REF   default develop
 #   DSH_ROOT          DSH checkout the API build links its types from (default ~/code/dsh-pinned); build time only
 #   DSH_VERSION       default 0.3.0-rc.4 (the DSH pin; Electron must stay in DSH's fingerprint table, see desktop/runtime-check.mjs)
 #   CHAT_VERSION      default 4.45.0 (peers `chat` and `@chat-adapter/telegram`)
 #   AGENTRY_DESKTOP_BUILD   build cache (default /tmp/agentry-desktop-build)
+#   NODE_WIN_VERSION  the node.exe shipped for Windows (default 24.22.3: DSH's engines are ^24.22.3 || >=26.13.1)
+#
+# Usage: scripts/desktop-assemble.sh [--target linux|win32] [--without-office]
+#   --target        what the bundles are installed for (default linux, win32 on a Windows shell). win32 installs the DSH
+#                   closure and the API plugin with `--os=win32 --cpu=x64`, makes the web server's node_modules plain
+#                   (no pnpm links, see scripts/desktop-flatten-modules.mjs) and adds resources/node/node.exe, downloaded
+#                   from nodejs.org and checked against the published SHASUMS256.txt (a mismatch stops the build).
+#   --without-office  leaves out @deepseek-ai/libreoffice-kit-* (the Office to PDF and image runtime, 190 to 250 MB);
+#                   the app starts without it and only Office previews are unavailable.
 set -eo pipefail
 export PATH=$HOME/.nvm/versions/node/v24.19.0/bin:$PATH
+TARGET=linux; OFFICE=1
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) TARGET=win32 ;; esac
+while [ $# -gt 0 ]; do
+  case $1 in
+    --target) TARGET=$2; shift 2 ;;
+    --target=*) TARGET=${1#--target=}; shift ;;
+    --without-office) OFFICE=0; shift ;;
+    *) echo "usage: $0 [--target linux|win32] [--without-office]" >&2; exit 2 ;;
+  esac
+done
+case $TARGET in linux|win32) ;; *) echo "unknown target: $TARGET (linux or win32)" >&2; exit 2 ;; esac
+NPM_TARGET=(); [ "$TARGET" = win32 ] && NPM_TARGET=(--os=win32 --cpu=x64)
+NODE_WIN_VERSION=${NODE_WIN_VERSION:-24.22.3}
+PNPM_OFFLINE=(--offline); [ -n "${CI:-}" ] && PNPM_OFFLINE=() # a CI runner has no store to start from
 WEB_REPO=${AGENTRY_WEB_REPO:-$(cd "$(dirname "$0")/.." && pwd)}
 API_REPO=${AGENTRY_API_REPO:-$HOME/code/dsh-agents-api}
+SANDBOX_REPO=${AGENTRY_SANDBOX_REPO:-$HOME/code/agentry-sandbox}
 API_REF=${AGENTRY_API_REF:-feat/local-edition-stage1}
 WEB_REF=${AGENTRY_WEB_REF:-develop}
 DSH_VERSION=${DSH_VERSION:-0.3.0-rc.4}
@@ -38,9 +63,9 @@ build_cached() { # name repo ref install-and-build-cmd
     echo "$head" > "$dir/.built-from"
   fi
 }
-[ -e "$BUILD/agentry-sandbox" ] || ln -s "$HOME/code/agentry-sandbox" "$BUILD/agentry-sandbox" # the API's client link
-build_cached api "$API_REPO" "$API_REF" 'pnpm install --frozen-lockfile --offline >/dev/null && pnpm build >/dev/null 2>&1 || test -f lib/index.js'
-build_cached web "$WEB_REPO" "$WEB_REF" 'pnpm install --frozen-lockfile --offline >/dev/null && AGENTRY_WEB_STANDALONE=1 pnpm build >/dev/null'
+[ -e "$BUILD/agentry-sandbox" ] || ln -s "$SANDBOX_REPO" "$BUILD/agentry-sandbox" # the API's client link
+build_cached api "$API_REPO" "$API_REF" 'pnpm install --frozen-lockfile ${PNPM_OFFLINE[*]} >/dev/null && pnpm build >/dev/null 2>&1 || test -f lib/index.js'
+build_cached web "$WEB_REPO" "$WEB_REF" 'pnpm install --frozen-lockfile ${PNPM_OFFLINE[*]} >/dev/null && AGENTRY_WEB_STANDALONE=1 pnpm build >/dev/null'
 [ -f "$BUILD/api/lib/index.js" ] || { echo "API build failed" >&2; exit 1; }
 [ -d "$BUILD/web/.next/standalone" ] || { echo "Web standalone build failed" >&2; exit 1; }
 
@@ -48,13 +73,17 @@ rm -rf "$OUT"; mkdir -p "$OUT/dsh" "$OUT/plugin" "$OUT/web"
 
 echo "DSH $DSH_VERSION ..."
 printf '{"name":"agentry-dsh","private":true,"dependencies":{"@deepseek-ai/dsh":"%s"}}\n' "$DSH_VERSION" > "$OUT/dsh/package.json"
-(cd "$OUT/dsh" && npm install --omit=dev --no-audit --no-fund >/dev/null)
+(cd "$OUT/dsh" && npm install "${NPM_TARGET[@]}" --omit=dev --no-audit --no-fund >/dev/null)
+if [ "$OFFICE" = 0 ]; then
+  rm -rf "$OUT"/dsh/node_modules/@deepseek-ai/libreoffice-kit-*
+  echo "Office runtime left out (--without-office)"
+fi
 
 echo "API and chat packages ..."
 TGZ=$(cd "$BUILD/api" && npm pack --silent --pack-destination "$BUILD" 2>/dev/null | tail -1)
 printf '{"name":"agentry-plugin","private":true,"dependencies":{"@agentry/api":"file:%s","chat":"%s","@chat-adapter/telegram":"%s"}}\n' \
   "$BUILD/$TGZ" "$CHAT_VERSION" "$CHAT_VERSION" > "$OUT/plugin/package.json"
-(cd "$OUT/plugin" && npm install --omit=dev --no-audit --no-fund >/dev/null)
+(cd "$OUT/plugin" && npm install "${NPM_TARGET[@]}" --omit=dev --no-audit --no-fund >/dev/null)
 for f in lib/sqlite/schema.sql profiles/local.patch.yml scripts/local-key.ts; do
   [ -f "$OUT/plugin/node_modules/@agentry/api/$f" ] || { echo "The packed API lacks $f (build the API from a ref that lists it in package.json files)" >&2; exit 1; }
 done
@@ -65,7 +94,40 @@ cp -a "$W/.next/standalone/." "$OUT/web/"
 mkdir -p "$OUT/web/.next"; cp -a "$W/.next/static" "$OUT/web/.next/static"
 cp -a "$W/public" "$OUT/web/public"
 cp "$W/server.mjs" "$W/server-gzip.mjs" "$OUT/web/"
+if [ "$TARGET" = win32 ]; then
+  # A pnpm tree of links does not run on Windows as copied: make it plain, and swap the Linux sharp binaries for the Windows one.
+  SHARP=$(ls "$OUT/web/node_modules/.pnpm" | sed -n 's/^@img+sharp-linux-x64@\(.*\)$/\1/p' | head -1)
+  node "$WEB_REPO/scripts/desktop-flatten-modules.mjs" "$OUT/web" --drop '^@img/sharp-(libvips-)?linux'
+  if [ -n "$SHARP" ]; then
+    SH=$BUILD/sharp-win32-$SHARP; rm -rf "$SH"; mkdir -p "$SH"
+    printf '{"name":"sharp-win32","private":true,"dependencies":{"sharp":"%s"}}\n' "$SHARP" > "$SH/package.json"
+    (cd "$SH" && npm install --os=win32 --cpu=x64 --omit=dev --ignore-scripts --no-audit --no-fund >/dev/null)
+    mkdir -p "$OUT/web/node_modules/@img"; cp -a "$SH/node_modules/@img/sharp-win32-x64" "$OUT/web/node_modules/@img/"
+  fi
+  [ -z "$(find "$OUT/web/node_modules" -type l | head -1)" ] || { echo "The web node_modules still has links" >&2; exit 1; }
+
+  echo "node.exe $NODE_WIN_VERSION ..."
+  NODE_ZIP=node-v$NODE_WIN_VERSION-win-x64.zip
+  NODE_DIST=https://nodejs.org/dist/v$NODE_WIN_VERSION
+  NC=$BUILD/node-cache/$NODE_WIN_VERSION; mkdir -p "$NC"
+  curl -fsSL "$NODE_DIST/SHASUMS256.txt" -o "$NC/SHASUMS256.txt"
+  [ -f "$NC/$NODE_ZIP" ] || curl -fsSL "$NODE_DIST/$NODE_ZIP" -o "$NC/$NODE_ZIP"
+  WANT=$(awk -v f="$NODE_ZIP" '$2==f {print $1}' "$NC/SHASUMS256.txt")
+  GOT=$(sha256sum "$NC/$NODE_ZIP" | awk '{print $1}')
+  if [ -z "$WANT" ] || [ "$WANT" != "$GOT" ]; then rm -f "$NC/$NODE_ZIP"; echo "node.exe download does not match SHASUMS256.txt (want '$WANT', got '$GOT')" >&2; exit 1; fi
+  mkdir -p "$OUT/node"
+  python3 -I - "$NC/$NODE_ZIP" "node-v$NODE_WIN_VERSION-win-x64/node.exe" "$OUT/node/node.exe" <<'PY'
+import sys, zipfile
+z, member, dest = sys.argv[1:4]
+with zipfile.ZipFile(z) as f, open(dest, 'wb') as out:
+    out.write(f.read(member))
+PY
+  [ -s "$OUT/node/node.exe" ] || { echo "node.exe missing after extraction" >&2; exit 1; }
+fi
 
 # No .env anywhere in what ships.
 if find "$OUT" -maxdepth 6 -name '.env*' -not -path '*/node_modules/*' | grep -q .; then echo "A .env file is in the bundle" >&2; exit 1; fi
 du -sh "$OUT"/dsh "$OUT"/plugin "$OUT"/web
+[ "$TARGET" = win32 ] && du -sh "$OUT"/node
+echo "target=$TARGET office=$OFFICE"
+

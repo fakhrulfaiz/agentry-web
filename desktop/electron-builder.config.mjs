@@ -2,13 +2,21 @@
 // first fills desktop/resources/, then this packs it).
 //
 // Verified here (Linux x64, WSL2): `dir` (linux-unpacked) and AppImage build; the unpacked app runs the smoke test.
-// NOT verified: the Windows NSIS installer and the macOS dmg are configured only. No Windows or macOS machine
-// was available, so neither has been built or run. No signing, notarisation or auto-update (Stage 4).
+// Windows: `--win --dir` (win-unpacked) built from WSL and smoke-tested through interop (docs/desktop.md); the NSIS installer
+// is built by .github/workflows/desktop.yml on a Windows runner and has not been run. The macOS dmg is configured only. No signing, notarisation or auto-update (Stage 4).
 //
 // `asar: false`: the children are started from files on disk (guard.mjs is loaded with `--import`), and the DSH native
 // addon must live outside an archive. The app's own code is tiny next to the bundles.
 // A top-level node_modules inside an extraResources copy is dropped by electron-builder, so each bundle's
 // node_modules is its own entry (spike 2026-12-19).
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// resources/node/node.exe exists only in a win32 assembly (scripts/desktop-assemble.sh --target win32): the API host runs on it.
+const here = dirname(fileURLToPath(import.meta.url))
+const nodeResource = existsSync(join(here, 'resources', 'node', 'node.exe')) ? [{ from: 'resources/node', to: 'node' }] : []
+
 export default {
   appId: 'dev.agentry.desktop',
   productName: 'Agentry',
@@ -22,6 +30,7 @@ export default {
     { from: 'resources/plugin/node_modules', to: 'plugin/node_modules' },
     { from: 'resources/web/node_modules', to: 'web/node_modules' },
     { from: 'resources/web', to: 'web', filter: ['**/*', '.next/**', '!node_modules/**'] },
+    ...nodeResource,
   ],
   linux: { target: ['dir', 'AppImage'], category: 'Utility', icon: 'assets/icon.png', executableName: 'agentry' },
   win: { target: ['nsis'], icon: 'assets/icon.png' },

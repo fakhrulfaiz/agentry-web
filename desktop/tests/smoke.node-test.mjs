@@ -7,7 +7,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -99,6 +99,19 @@ test('the unpacked app serves, recovers and quits clean', { skip, timeout: 600_0
     assert.match(JSON.stringify(await res.json()), /bots/)
     assert.equal((await fetch(`${apiUrl}/v1/agents/features`, { headers: { authorization: `Bearer ${key}` } })).status, 200)
     assert.equal((await fetch(`${apiUrl}/v1/agents/features`, { headers: { authorization: 'Bearer agk_wrong' } })).status, 401)
+
+    // A build made with --without-office has no libreoffice-kit binary: nothing may fail at start because of it, and an
+    // Office preview request gets an ordinary answer (the API stays up).
+    const dshScope = join(dirname(app), 'resources', 'dsh', 'node_modules', '@deepseek-ai')
+    const hasOffice = existsSync(dshScope) && readdirSync(dshScope).some((n) => /^libreoffice-kit-.+/.test(n))
+    t.diagnostic(`office runtime shipped: ${hasOffice}`)
+    if (!hasOffice) {
+      const log = readFileSync(join(run.userData, 'logs', 'api.log'), 'utf8')
+      assert.doesNotMatch(log, /libreoffice[^\n]*(error|cannot find|ENOENT)/i)
+      const office = await fetch(`${webUrl}/api/agentry/agents/sessions/sess_none/renders/pdf/a.docx`, { headers: { cookie } })
+      assert.ok(office.status >= 400 && office.status < 600, `office preview status ${office.status}`)
+      assert.equal((await features()).status, 200)
+    }
 
     const idle = Number(process.env.AGENTRY_SMOKE_IDLE_S ?? 0)
     if (idle > 0) {
