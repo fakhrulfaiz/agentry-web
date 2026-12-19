@@ -4,6 +4,7 @@
  * browser. Each request carries the session's CSRF token, read from
  * `<meta name="agentry-csrf">`, in `x-agentry-csrf`.
  */
+import { ALL_FEATURES_ON, parseFeatures, type Features } from '@/features/parse'
 import { sessionEnvironment } from '@/ui/sandboxes/format'
 import type { LibraryItem } from '@/agents/library/library'
 import { isImageType, type UserFile } from '@/chat/attachments'
@@ -313,6 +314,15 @@ async function listAll<T extends { id: string }>(url: string, from?: string): Pr
 }
 
 export const api = {
+  /** Which optional parts the API has on; never throws, all on when it cannot say. */
+  async getFeatures(): Promise<Features> {
+    try {
+      return parseFeatures(await request('GET', `${AGENTRY}/agents/features`))
+    } catch {
+      return ALL_FEATURES_ON
+    }
+  },
+
   listSessions(q: { after?: string; limit?: number; metadata?: Record<string, string>; projectId?: string } = {}): Promise<OAIListResponse<OAIAgentSession>> {
     const params = new URLSearchParams()
     if (q.after) params.set('after', q.after)

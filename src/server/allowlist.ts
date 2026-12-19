@@ -2,7 +2,7 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features'])
 
 type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'workflow' | 'workflow_part' }
 interface Rule {
@@ -70,6 +70,8 @@ const KANBAN_CARD_ID = /^kb_[a-f0-9]{32}$/
  */
 const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'tools'] },
+  // Which optional parts of Agentry (bots) the API has on.
+  { methods: ['GET'], segments: ['agents', 'features'] },
   // Agent import: a draft from a GitHub/gist link or pasted text; nothing is saved.
   { methods: ['POST'], segments: ['agents', 'import'] },
   // Agent Library sources (label + GitHub folder or gist) and their agent files; adding one goes through import.

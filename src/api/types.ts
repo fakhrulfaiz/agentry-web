@@ -2215,3 +2215,4 @@ export interface WorkflowVersion {
   kind: 'auto' | 'manual' | 'restore' | 'run'
   revision: number
 }
+export type { FeatureId, Features } from '@/features/parse'
