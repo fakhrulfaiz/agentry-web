@@ -18,7 +18,24 @@ Verified 2026-12-20 by running the unpacked app (`electron-builder --win --dir`,
 - The sandbox is partial by design: a write-restricted token and a Low-integrity label confine writes; reads are not confined, hard links alias, and the network is open. Workspace ACEs stay on the workspace folder after use.
 - Processes: Node children die with their parent on Windows (job object), so nothing is left behind if the app is killed. Stopping a child there is an immediate terminate; the API host gets no chance to flush (SQLite WAL survives a hard kill).
 - Build: the installer is built on a Windows runner by `.github/workflows/desktop.yml` (manual run or a `desktop-v*` tag; unsigned; artifacts only). Building the NSIS installer from Linux needs Wine and is not the release path. The web server's `node_modules` is flattened (no links) for Windows by `scripts/desktop-flatten-modules.mjs`.
-- Not yet checked: the installer itself, SmartScreen (unsigned), a real window, tray and Start at login, the keychain, a path with spaces, a long install path or a non-ASCII user name, terminals (`node-pty` install scripts are blocked), a real agent turn.
+- Not yet checked: the installer itself, SmartScreen (unsigned), a real window, tray and Start at login, the keychain, a path with spaces, a long install path or a non-ASCII user name, a real agent turn. Terminals, the host browser (Edge) and coding tools on This computer were checked on 2026-12-20 (see This computer).
+
+## This computer (Stage 3)
+
+Checked 2026-12-20 on Linux (a throwaway API from the stage 3 branch) and on Windows (the unpacked app from one temporary folder through WSL interop, with the stage 3 API and desktop code laid over it; the folder was deleted afterwards). Details and what is not yet checked: `docs/changes/2026-12-20-stage3-seams.md` (plan `docs/superpowers/plans/2026-12-20-local-edition-stage3.md`).
+
+An agent or a bot works on one folder of the person's own machine, as them: it runs commands, uses a browser, opens a terminal and hands coding to Claude Code or Codex. Pick the folder with Choose folder... in the computer menus (system folder dialog; the dialog's answer counts as approval of a folder used for the first time). The default computer, "This computer", is a folder in the workspace folder; each bot has its own subfolder there.
+
+- Refused folders: a whole drive, the home folder itself (or a folder that holds it), a system folder (`C:\Windows`, `Program Files`, `/usr`, `/etc` ...), Agentry's own data folder or one that holds it, a folder that does not exist or is not writable. The API answers 422 `folder_refused` with the reason; the web app shows the reason.
+- Confinement (tier t1, the default): the operating system's write confinement of the DSH local sandbox. If it is not available the API refuses the folder (409 `tier_unavailable`) instead of running weaker. Reads are not confined (see Windows).
+- Terminals: the person's own shell (PowerShell on Windows) in the folder, with no Agentry or model key in its environment.
+- Browser: the person's installed Chrome, Edge or Chromium, headless, driven by Playwright MCP (`@playwright/mcp` 0.0.80 is installed beside the API by the assemble script); one profile per bot or chat inside the app data folder. `file:` addresses are blocked by Playwright MCP by design: serve a page on a loopback address (a dev server in a terminal) to look at it. Without a browser the agent is told so. A live view and take-over of this browser are not built yet.
+- Coding tools: the `claude` and `codex` programs found on the person's PATH and already signed in with their own login (`claude auth status`, `codex login status`); nothing is installed or signed in for them, and no credential is copied. Runs start in the folder, never outside it, in the tool's own restricted mode, with an allow-list environment; one run per folder at a time. Not found or signed out: the agent is told why. On Windows an npm `.cmd` launcher works (arguments quoted whole); the tool's own `.exe` is the safer choice.
+- The API child gets the real home folder and PATH as `AGENTRY_HOST_HOME` / `AGENTRY_HOST_PATH` (its own HOME is private), the app data folder as `AGENTRY_APP_DATA_DIR`, and on Windows `AGENTRY_HOST_APPDATA`, `AGENTRY_HOST_LOCALAPPDATA` and `AGENTRY_HOST_SYSTEM` (the session values a Windows program needs to start). Processes the API starts for This computer receive an allow-list built from these, never the API's environment. When the app starts from a launcher with a short PATH (a desktop menu on Linux or macOS) tools installed in the person's own folders may not be found.
+
+### Sandbox service
+
+Servers (tray: Sandbox service...) has an address and a key for a sandbox service. Test and connect asks the service with the key: unreachable, certificate, key rejected and not a sandbox service are told apart. Plain `http://` works only for this computer or a Tailscale name. The address is in `settings.json`, the key only in the keychain store; the API child receives both on its own start-up line (the guard sets them in that process; the spawn environment, the arguments and the web server never hold them). Connecting or disconnecting restarts the API. Without a service only This computer is listed; with an unreachable one the API still starts and This computer works.
 
 ## Office previews
 
@@ -30,7 +47,7 @@ The folder where chats keep their files. Default `<Documents>/Agentry`, created 
 
 ## Tray
 
-Closing the window hides it; Agentry keeps running. The tray icon has Open, Model key, Workspace folder..., Start at login (on by default), Features (Bots) and Quit. Quit stops both background processes. Launching the app again while it runs shows the existing window.
+Closing the window hides it; Agentry keeps running. The tray icon has Open, Model key, Workspace folder..., Server, Sandbox service..., Start at login (on by default), Features (Bots) and Quit. Quit stops both background processes. Launching the app again while it runs shows the existing window.
 
 If the API or the web process stops, it restarts after 1 s, 2 s, 4 s and then every 5 minutes; the window shows Reconnecting meanwhile. If the app itself is killed, the background processes end within a few seconds.
 

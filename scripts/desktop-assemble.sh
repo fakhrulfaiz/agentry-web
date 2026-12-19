@@ -9,11 +9,12 @@
 # Environment (all optional):
 #   AGENTRY_API_REPO / AGENTRY_WEB_REPO   source checkouts (defaults ~/code/dsh-agents-api and this repo)
 #   AGENTRY_SANDBOX_REPO   the sandbox client the API links (`link:../agentry-sandbox`, default ~/code/agentry-sandbox)
-#   AGENTRY_API_REF   default feat/local-edition-stage1 (until that branch is merged; then develop)
+#   AGENTRY_API_REF   default feat/local-edition-stage3 (until that branch is merged; then develop)
 #   AGENTRY_WEB_REF   default develop
 #   DSH_ROOT          DSH checkout the API build links its types from (default ~/code/dsh-pinned); build time only
 #   DSH_VERSION       default 0.3.0-rc.4 (the DSH pin; Electron must stay in DSH's fingerprint table, see desktop/runtime-check.mjs)
 #   CHAT_VERSION      default 4.45.0 (peers `chat` and `@chat-adapter/telegram`)
+#   PLAYWRIGHT_MCP_VERSION   default 0.0.80 (the browser tool of This computer, installed beside the API)
 #   AGENTRY_DESKTOP_BUILD   build cache (default /tmp/agentry-desktop-build)
 #   NODE_WIN_VERSION  the node.exe shipped for Windows (default 24.22.3: DSH's engines are ^24.22.3 || >=26.13.1)
 #
@@ -44,10 +45,11 @@ PNPM_OFFLINE=(--offline); [ -n "${CI:-}" ] && PNPM_OFFLINE=() # a CI runner has 
 WEB_REPO=${AGENTRY_WEB_REPO:-$(cd "$(dirname "$0")/.." && pwd)}
 API_REPO=${AGENTRY_API_REPO:-$HOME/code/dsh-agents-api}
 SANDBOX_REPO=${AGENTRY_SANDBOX_REPO:-$HOME/code/agentry-sandbox}
-API_REF=${AGENTRY_API_REF:-feat/local-edition-stage1}
+API_REF=${AGENTRY_API_REF:-feat/local-edition-stage3}
 WEB_REF=${AGENTRY_WEB_REF:-develop}
 DSH_VERSION=${DSH_VERSION:-0.3.0-rc.4}
 CHAT_VERSION=${CHAT_VERSION:-4.45.0}
+PLAYWRIGHT_MCP_VERSION=${PLAYWRIGHT_MCP_VERSION:-0.0.80} # the browser tool of This computer (Apache-2.0, the version the sandbox image ships)
 export DSH_ROOT=${DSH_ROOT:-$HOME/code/dsh-pinned} # the API build links DSH's types; only the build uses it
 BUILD=${AGENTRY_DESKTOP_BUILD:-/tmp/agentry-desktop-build}
 OUT=$WEB_REPO/desktop/resources
@@ -82,8 +84,8 @@ fi
 
 echo "API and chat packages ..."
 TGZ=$(cd "$BUILD/api" && npm pack --silent --pack-destination "$BUILD" 2>/dev/null | tail -1)
-printf '{"name":"agentry-plugin","private":true,"dependencies":{"@agentry/api":"file:%s","chat":"%s","@chat-adapter/telegram":"%s"}}\n' \
-  "$BUILD/$TGZ" "$CHAT_VERSION" "$CHAT_VERSION" > "$OUT/plugin/package.json"
+printf '{"name":"agentry-plugin","private":true,"dependencies":{"@agentry/api":"file:%s","chat":"%s","@chat-adapter/telegram":"%s","@playwright/mcp":"%s"}}\n' \
+  "$BUILD/$TGZ" "$CHAT_VERSION" "$CHAT_VERSION" "$PLAYWRIGHT_MCP_VERSION" > "$OUT/plugin/package.json"
 (cd "$OUT/plugin" && npm install "${NPM_TARGET[@]}" --omit=dev --no-audit --no-fund >/dev/null)
 for f in lib/sqlite/schema.sql profiles/local.patch.yml scripts/local-key.ts; do
   [ -f "$OUT/plugin/node_modules/@agentry/api/$f" ] || { echo "The packed API lacks $f (build the API from a ref that lists it in package.json files)" >&2; exit 1; }
