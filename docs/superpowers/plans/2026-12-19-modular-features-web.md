@@ -29,6 +29,16 @@
 
 ---
 
+### Task 0: Release gate (before any other task; the user's condition 2026-12-19)
+
+Nothing in this plan starts until everything already built is on `develop`, pushed, and released as a new version on GitHub. Ask the user before each push and each merge; none is pre-approved.
+
+- [ ] **Step 1: `develop` holds all finished work** (the live canvas, Univer editors and the connector catalog are committed; `git status --short` is empty) and is green: `pnpm typecheck && pnpm exec vitest run` pass (known flake: `tests/component/reveal.spec.tsx` under load).
+- [ ] **Step 2: The API release is out first** (API plan Task 0), because this web version talks to that API.
+- [ ] **Step 3: Version and notes:** set `package.json` `version` to `0.7.0`, turn the CHANGELOG `## Unreleased` content into `## 0.7.0 - <date>` with a new empty `## Unreleased` above it (the PR fails on an unchanged version and the release notes come from the `## <version>` section; see `.github/workflows/publish.yml`).
+- [ ] **Step 4: Run the one e2e pass** (`pnpm test:e2e`, stop other dev servers first), push `develop`, open the `develop` → `main` pull request, wait for CI, and hand the merge to the user. After the merge, confirm the tag `v0.7.0`, the GHCR image and the GitHub Release (`gh release view v0.7.0`).
+- [ ] **Step 5: Continue the work on `develop`.**
+
 ### Task 1: Features client, context and layout wiring
 
 **Files:**
