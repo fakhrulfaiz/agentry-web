@@ -54,6 +54,15 @@ Agentry has both agents and bots, and both are current focus. They may need to b
 - `pnpm dev` · `pnpm build` · `pnpm start` · `pnpm typecheck` · `pnpm test` (Vitest) · `pnpm test:e2e` (Playwright).
 - pnpm 11 blocks dependency build scripts; decisions live in `pnpm-workspace.yaml` (`allowBuilds`).
 
+## Desktop app (`desktop/`)
+
+The local edition's Electron shell (2026-12-19; plan `docs/superpowers/plans/2026-12-19-local-edition-stage2-electron.md`, user note `docs/desktop.md`, findings `docs/changes/2026-12-19-local-stage2.md`). Plain ESM `.mjs`, its own `package.json` (Electron pinned exactly to `44.11.5`: DSH's host only boots on Electron builds in its fingerprint table, checked at startup by `runtime-check.mjs`), installed with `npm` inside `desktop/`; the web app's `package.json`, tsconfig and Vitest do not see it.
+
+- Layout: `main.mjs` (app, single-instance lock, tray, signals), `children.mjs` (starts the API host, then the web server once the API answers; `ensureLocalKey`), `supervisor.mjs` (restart 1 s, 2 s, 4 s, then every 5 min; `stop()` ends the process group), `guard.mjs` (loaded into each child with `--import`: the child and its group end when the shell is gone), `env.mjs` (allow-list environment), `paths.mjs` (packaged `resources/`, or the repo checkouts with `--dev`), `window.mjs`, `tray.mjs`, `lifecycle.mjs`, `autostart.mjs`, `secrets.mjs` (`safeStorage`), `settings.mjs`, `firstrun.mjs` + `firstrun/index.html` + `preload.cjs` (model key page; preload is CommonJS because the window is sandboxed), `signin.mjs` (the window signs in with the local key), `pages/status.html`.
+- Run: `pnpm desktop:dev` (`electron . --dev`; uses `desktop/resources` when assembled, else the checkouts), `pnpm desktop:build` (`scripts/desktop-assemble.sh` fills `desktop/resources/`: DSH from npm at the pin, the API packed from `AGENTRY_API_REF` (default `feat/local-edition-stage1` until merged), the web standalone; then electron-builder), `pnpm desktop:test` (`node --test`; the smoke test is opt-in: `AGENTRY_DESKTOP_SMOKE=1` and a built `desktop/dist/linux-unpacked`, otherwise skipped).
+- Children run on Electron's own Node (`ELECTRON_RUN_AS_NODE=1`) and are started ONLY with `childEnv(allow-list, blanked names)` from `env.mjs`: never pass `process.env`, and never read a `.env` file (DSH would load `DSH_ROOT/.env`; the shell's `DSH_ROOT` is an empty folder and the names such a file could define are set to empty). Model key goes to the API child only, as `DEEPSEEK_API_KEY`.
+- Windows and macOS targets are configured in `electron-builder.config.mjs` but have never been built or run.
+
 ## Project conventions
 
 - Layout: routes in `app/` (repo root); all other code in `src/` (`src/config`, `src/server`, `src/api`, `src/chat`, `src/ui`). The `@/*` alias maps to `src/*` (tsconfig and Vitest).
