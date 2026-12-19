@@ -1,6 +1,6 @@
 /** Groups the roster for the inbox: chats being worked on, then the latest activity; and the Inbox's filters. */
 import type { Bot, OAIAgentSession, AgentSchedule, Problem } from '@/api/types'
-import { isBotSession } from '@/ui/overview/overview-sections'
+import { isBotSession } from '@/ui/bots/overview/overview-sections'
 import { sessionTitle } from '@/ui/shell/group'
 import { botRows } from './bot-rows'
 import { chatHref } from './room-navigation'

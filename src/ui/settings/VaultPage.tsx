@@ -17,6 +17,7 @@ import { PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useEffect, useState } from 'react'
 import { api, isSignedOut } from '@/api/client'
 import type { VaultSecret, VaultSource } from '@/api/types'
+import { useFeature } from '@/ui/shell/features'
 import { goToLogin } from '@/chat/use-conversation'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { VaultSources } from './VaultSources'
@@ -29,8 +30,8 @@ function whoMayUse(secret: VaultSecret, agents: readonly AgentChoice[]): string 
 }
 
 /** The owner's agents, bots and Ask Agentry, for "Who may use it". */
-async function loadChoices(): Promise<AgentChoice[]> {
-  const [agents, bots] = await Promise.all([api.listAgents().catch(() => ({ data: [] })), api.listBots().catch(() => ({ data: [] }))])
+async function loadChoices(withBots: boolean): Promise<AgentChoice[]> {
+  const [agents, bots] = await Promise.all([api.listAgents().catch(() => ({ data: [] })), withBots ? api.listBots().catch(() => ({ data: [] })) : Promise.resolve({ data: [] })])
   const out: AgentChoice[] = [{ id: 'agentry', name: 'Ask Agentry' }]
   for (const agent of agents.data) if (!out.some(c => c.id === agent.id)) out.push({ id: agent.id, name: agent.name ?? agent.id })
   for (const bot of bots.data) if (!out.some(c => c.id === bot.id)) out.push({ id: bot.id, name: `${bot.name} (bot)` })
@@ -38,6 +39,7 @@ async function loadChoices(): Promise<AgentChoice[]> {
 }
 
 export function VaultPage() {
+  const botsOn = useFeature('bots')
   const [secrets, setSecrets] = useState<VaultSecret[] | null>(null)
   const [enabled, setEnabled] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -55,7 +57,7 @@ export function VaultPage() {
       e => { if (isSignedOut(e)) goToLogin(); else if (live) setFailed(true) },
     )
     api.listVaultSources().then(list => { if (live) setSource((list.data ?? []).find(row => row.kind === 'bitwarden') ?? null) }, () => undefined)
-    loadChoices().then(list => { if (live) setChoices(list) }, () => undefined)
+    loadChoices(botsOn).then(list => { if (live) setChoices(list) }, () => undefined)
     return () => { live = false }
   }, [])
 

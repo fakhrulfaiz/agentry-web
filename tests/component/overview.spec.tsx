@@ -19,7 +19,7 @@ vi.mock('@/api/client', async (importOriginal) => {
   return { ...original, api: { ...original.api, ...apiMock } }
 })
 
-const { OverviewPage } = await import('@/ui/overview/OverviewPage')
+const { OverviewPage } = await import('@/ui/bots/overview/OverviewPage')
 const { resetBotRosterCache } = await import('@/ui/bots/use-bot-roster')
 
 const ada: Bot = {

@@ -26,6 +26,7 @@ import { useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { OAIAgent } from '@/api/types'
+import { useFeature } from '@/ui/shell/features'
 import { agentToForm, descriptionOf } from '@/agents/form'
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid, EntityCard, Fact } from '@/ui/cards/EntityCard'
@@ -38,7 +39,7 @@ import { LibraryTab } from './LibraryTab'
 import { download, slugOf, toAgentJson, toAgentMarkdown } from '@/agents/export'
 import { Entrance } from '@/ui/shared/Entrance'
 import { useViewMode, ViewToggle } from '@/ui/shared/ViewToggle'
-import { EvolutionDialog } from '@/ui/bots/EvolutionDialog'
+import { EvolutionDialog } from './EvolutionDialog'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 const COLUMN_WIDTH = 880
@@ -78,6 +79,7 @@ export function AgentsPage() {
   const [query, setQuery] = useState('')
   const [importing, setImporting] = useState(false)
   const [presetsOpen, setPresetsOpen] = useState(false)
+  const botsOn = useFeature('bots')
   const [evolving, setEvolving] = useState<OAIAgent | null>(null)
   const [view, setView] = useViewMode('agents')
   const [tab, setTab] = useState<'yours' | 'library'>(() => (params.get('tab') === 'library' ? 'library' : 'yours'))
@@ -181,7 +183,7 @@ export function AgentsPage() {
                               renderTrigger={(props) => <IconButton {...props} label={`More for ${agent.name || 'agent'}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />}
                               alignment="end"
                               items={[
-                                { label: 'Evolve to bot', onClick: () => setEvolving(agent) },
+                                ...(botsOn ? [{ label: 'Evolve to bot', onClick: () => setEvolving(agent) }] : []),
                                 { label: 'Export as JSON', onClick: () => download(`${slugOf(agent.name)}.json`, toAgentJson(agent), 'application/json') },
                                 { label: 'Export as Markdown', description: 'Claude Code agent file', onClick: () => download(`${slugOf(agent.name)}.md`, toAgentMarkdown(agent), 'text/markdown') },
                               ]}
@@ -219,7 +221,7 @@ export function AgentsPage() {
           )}
         </Entrance>
       </VStack>
-      <EvolutionDialog agent={evolving} isOpen={evolving !== null} onClose={() => setEvolving(null)} />
+      {botsOn ? <EvolutionDialog agent={evolving} isOpen={evolving !== null} onClose={() => setEvolving(null)} /> : null}
       <ImportAgentDialog
         isOpen={importing}
         onClose={() => setImporting(false)}

@@ -15,6 +15,7 @@ import { BookOpenIcon } from '@heroicons/react/24/outline'
 import { useEffect, useMemo, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { AgentLearningSettings, Bot, OAIAgent } from '@/api/types'
+import { useFeature } from '@/ui/shell/features'
 import { goToLogin } from '@/chat/use-conversation'
 import { LearningSection, NO_LEARNING } from '@/ui/agents/LearningSection'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
@@ -36,6 +37,7 @@ function toChoice(agent: OAIAgent | Bot, kind: 'bot' | 'agent'): Choice {
 }
 
 export function MemoryPage() {
+  const botsOn = useFeature('bots')
   const [choices, setChoices] = useState<Choice[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | undefined>(undefined)
@@ -44,7 +46,7 @@ export function MemoryPage() {
 
   useEffect(() => {
     let alive = true
-    Promise.all([api.listBots(), api.listAgents()])
+    Promise.all([botsOn ? api.listBots() : Promise.resolve({ data: [] as Bot[] }), api.listAgents()])
       .then(([bots, agents]) => {
         if (!alive) return
         const botIds = new Set(bots.data.map((b) => b.id))
@@ -60,7 +62,7 @@ export function MemoryPage() {
         if (alive) setError(err instanceof ApiError ? err.message : 'Could not load agents.')
       })
     return () => { alive = false }
-  }, [])
+  }, [botsOn])
 
   const inScope = useMemo(() => (scope === null ? null : new Set(scope.sources.map((s) => s.id))), [scope])
   const offered = useMemo(() => (choices === null || inScope === null ? choices : choices.filter((c) => inScope.has(c.id))), [choices, inScope])

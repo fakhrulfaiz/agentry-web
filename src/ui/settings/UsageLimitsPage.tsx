@@ -23,6 +23,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { UsageLimits, UsagePrice } from '@/api/types'
+import { useFeature } from '@/ui/shell/features'
 import { goToLogin } from '@/chat/use-conversation'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { UsageOverview } from '@/ui/usage/UsageOverview'
@@ -59,6 +60,7 @@ function LimitMeter({ spent, limit, warnAt, period }: { spent: number | null; li
 
 /** The spending limits and per bot and agent limits, saved together. */
 export function UsageLimitsPage() {
+  const botsOn = useFeature('bots')
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const [daily, setDaily] = useState('')
@@ -76,7 +78,7 @@ export function UsageLimitsPage() {
     let live = true
     Promise.all([
       api.getUsageLimits(),
-      api.listBots().catch(() => ({ data: [] })),
+      botsOn ? api.listBots().catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
       api.listAgents().catch(() => ({ data: [] })),
     ]).then(([limits, botList, agentList]) => {
       if (!live) return
@@ -97,7 +99,7 @@ export function UsageLimitsPage() {
       api.getUsage({ ...rangeDates('month'), group: 'model' }),
     ]).then(([today, month]) => { if (live) setSpent({ today: today?.total?.cost_usd ?? null, month: month?.total?.cost_usd ?? null }) }).catch(() => {})
     return () => { live = false }
-  }, [])
+  }, [botsOn])
 
   const save = async () => {
     setSaving(true)

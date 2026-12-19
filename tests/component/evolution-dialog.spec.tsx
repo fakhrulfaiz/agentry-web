@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '@/api/types'
+import { withFeatures } from '../helpers/features'
 
 const nav = vi.hoisted(() => ({ push: vi.fn() }))
 const agents = vi.hoisted(() => ([{
@@ -62,6 +63,15 @@ async function openDialog() {
 }
 
 describe('Evolve to bot', () => {
+  it('is not offered when bots is off', async () => {
+    const user = userEvent.setup()
+    render(withFeatures({ bots: false })(<AgentsPage />))
+    await screen.findByText('Keeps your inbox tidy')
+    await user.click(screen.getByRole('button', { name: 'More for Ada' }))
+    await screen.findByRole('menuitem', { name: 'Export as JSON' })
+    expect(screen.queryByRole('menuitem', { name: 'Evolve to bot' })).not.toBeInTheDocument()
+  })
+
   it('shows one plain list of optional steps under a concise title and summary', async () => {
     const { dialog } = await openDialog()
     expect(dialog).toHaveAccessibleName('Make a bot from Ada')

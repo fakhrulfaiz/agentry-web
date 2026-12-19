@@ -23,6 +23,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { PublishedSite, VaultSecretList } from '@/api/types'
+import { useFeature } from '@/ui/shell/features'
 import { setDraft } from '@/chat/draft'
 import { destinationLabel, siteSize } from '@/chat/publish-site'
 import { goToLogin } from '@/chat/use-conversation'
@@ -53,6 +54,7 @@ const useIsWide = () => useSyncExternalStore(subscribeWide, () => !canMatch() ||
 const COLUMN_WIDTH = 960
 
 export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
+  const botsOn = useFeature('bots')
   const isWide = useIsWide()
   const router = useRouter()
   const scope = usePageScope()
@@ -76,7 +78,7 @@ export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
       const [list, agents, bots] = await Promise.all([
         api.listPublished(),
         api.listAgents().catch(() => ({ data: [] })),
-        api.listBots().catch(() => ({ data: [] })),
+        botsOn ? api.listBots().catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
       ])
       setSites(list.data)
       setNames(new Map([...agents.data.map((agent) => [agent.id, agent.name] as const), ...bots.data.map((bot) => [bot.id, bot.name] as const)]))
@@ -85,7 +87,7 @@ export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
       if (isSignedOut(err)) return goToLogin()
       setError(err instanceof ApiError ? err.message : 'Could not load published sites.')
     }
-  }, [])
+  }, [botsOn])
 
   useEffect(() => { void load() }, [load])
 
