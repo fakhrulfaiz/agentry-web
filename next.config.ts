@@ -51,6 +51,19 @@ const appFrameCsp = [
 ].join('; ')
 const APP_FRAME = '/app-frame.html'
 
+/** The editable-slides frame (`public/slides-editor/`): our own bundle, framed by the app, talking to nobody else. */
+const slidesEditorCsp = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src data:",
+  'img-src data: blob:',
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'self'",
+].join('; ')
+
 const ARTIFACT_CONTENT = '/api/agentry/agents/artifacts/:id/content'
 
 const nextConfig: NextConfig = {
@@ -94,7 +107,16 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/:path((?!api/agentry/agents/artifacts/[^/]+/content$|app-frame[.]html$|preview/).*)',
+        source: '/slides-editor/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: slidesEditorCsp },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        ],
+      },
+      {
+        source: '/:path((?!api/agentry/agents/artifacts/[^/]+/content$|app-frame[.]html$|slides-editor/|preview/).*)',
         headers: [
           { key: 'Content-Security-Policy', value: csp },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
