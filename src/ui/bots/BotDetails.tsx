@@ -183,7 +183,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     // A failed list leaves "This server" and the saved choice; the other fields still save.
     Promise.resolve()
       .then(() => api.listSandboxEnvironments())
-      .then((list) => setSandboxes(list.data.filter((env) => env.provider === 'sandbox' && canChatIn(env))), () => setSandboxes(null))
+      .then((list) => setSandboxes(list.data.filter((env) => (env.provider === 'sandbox' || env.provider === 'host') && canChatIn(env))), () => setSandboxes(null))
   }, [])
   const [error, setError] = useState<string | null>(null)
 
@@ -527,6 +527,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                 onChange={(next) => { setComputerKind(next.kind); setEnvironmentId(next.environmentId) }}
                 sandboxes={sandboxes}
                 row={computerRow}
+                onFolderMade={(made) => setSandboxes((list) => [...(list ?? []).filter((env) => env.id !== made.id), made])}
+                onFolderError={setError}
               />
             )}
             {section === 'where' && computerKind !== 'server' && (

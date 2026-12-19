@@ -163,6 +163,9 @@ export interface SettingsChange {
 export const SETTING_NOT_LIVE = 'session_setting_not_live'
 
 /** A non-2xx answer from the BFF or Agentry. `status === 401` means signed out: send the user to `/login`. */
+/** The last part of a folder path, for the environment's name (either separator). */
+const folderName = (path: string): string => path.replace(/[\\/]+$/u, '').split(/[\\/]/u).pop() ?? path
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -709,6 +712,10 @@ export const api = {
       ...(input.place ? { place: input.place } : {}),
       ...(input.snapshotId ? { snapshot_id: input.snapshotId } : {}),
     })
+  },
+  /** "This computer" on a folder the person chose with the system dialog (the dialog is the approval). Refused folders answer 422 with a reason in the message. */
+  createHostEnvironment(path: string): Promise<SandboxEnvironment> {
+    return request('POST', `${AGENTRY}/agents/environments`, { provider: 'host', workspace_directory: path, approved: true, name: folderName(path) })
   },
   /** Renames an environment; an empty name clears it. Answers the environment. */
   renameSandboxEnvironment(id: string, name: string): Promise<SandboxEnvironment> {

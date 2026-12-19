@@ -23,6 +23,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import type { OAIAgent, OAIEnvironmentConfig, OAIProject, SandboxEnvironment } from '@/api/types'
+import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered } from '@/ui/shared/choose-folder'
 import { FolderPicker } from '@/ui/shared/FolderPicker'
 import { normalizeWorkspaceFolder } from '@/ui/sandboxes/workspace-folder'
 import { announceProjects } from './project-events'
@@ -152,6 +153,17 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
         label="Runs in"
         value={environmentId}
         onChange={(value) => {
+          if (value === CHOOSE_FOLDER) {
+            void chooseFolder().then((chosen) => {
+              if ('environment' in chosen) {
+                setEnvironments((list) => [...list.filter((e) => e.id !== chosen.environment.id), chosen.environment])
+                setFolder('')
+                setFolderError(null)
+                setEnvironmentId(chosen.environment.id)
+              } else if ('error' in chosen) setError(chosen.error)
+            })
+            return
+          }
           // A folder belongs to one environment's workspace.
           if ((value ?? '') !== environmentId) setFolder('')
           setFolderError(null)
@@ -160,6 +172,7 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
         options={[
           { value: '', label: 'This server' },
           ...environments.map((environment) => ({ value: environment.id, label: environment.name || 'Untitled sandbox' })),
+          ...(chooseFolderOffered(environments) ? [{ value: CHOOSE_FOLDER, label: chooseFolderEntry.name }] : []),
         ]}
       />
       {environmentId && (

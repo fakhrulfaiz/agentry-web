@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { setAutostart } from './autostart.mjs'
 import { startAgentry } from './children.mjs'
 import { needsWelcome, registerFirstRunIpc } from './firstrun.mjs'
+import { registerFolderDialogIpc } from './folder-dialog.mjs'
 import { defaultWorkspace, prepareWorkspace, workspaceMessage } from './workspace.mjs'
 import { createLifecycle } from './lifecycle.mjs'
 import { runtimeProblem } from './runtime-check.mjs'
@@ -257,6 +258,7 @@ function run() {
         },
       },
     })
+    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, defaultPath: () => workspaceRoot ?? undefined })
     if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
     tray = createTray({ Tray, Menu, nativeImage, icon: join(here, 'assets', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png') }, trayState())
     if (!flag('--hidden')) windows.create()

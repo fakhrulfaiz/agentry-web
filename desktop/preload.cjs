@@ -23,3 +23,12 @@ if (location.protocol === 'file:' && location.pathname.endsWith('/pages/connecti
     onChange: (fn) => ipcRenderer.on('connections:changed', () => fn()),
   })
 }
+
+// The web app's own pages on this computer (the local web server, always on 127.0.0.1) may open the folder dialog for
+// "This computer" folders. The main process checks the sender's exact origin again; a hosted server's pages are
+// elsewhere and are not given the function at all.
+if (location.protocol === 'http:' && location.hostname === '127.0.0.1') {
+  contextBridge.exposeInMainWorld('agentryHost', {
+    chooseFolder: () => ipcRenderer.invoke('host:choose-folder'),
+  })
+}

@@ -1,6 +1,7 @@
 'use client'
 
 /** "Computer for this chat": use the bot's, a sandbox you choose, or this server, for this one chat. */
+import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered } from '@/ui/shared/choose-folder'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Selector } from '@astryxdesign/core/Selector'
 import { useEffect, useState } from 'react'
@@ -38,7 +39,7 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
     let alive = true
     Promise.resolve()
       .then(() => api.listSandboxEnvironments())
-      .then((list) => { if (alive) setSandboxes(list.data.filter((env) => env.provider === 'sandbox' && canChatIn(env))) }, () => { if (alive) setSandboxes(null) })
+      .then((list) => { if (alive) setSandboxes(list.data.filter((env) => (env.provider === 'sandbox' || env.provider === 'host') && canChatIn(env))) }, () => { if (alive) setSandboxes(null) })
     return () => { alive = false }
     // Re-read only when the dialog opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -86,9 +87,18 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
           label="Sandbox"
           placeholder="Pick a sandbox"
           value={environmentId === '' ? undefined : environmentId}
-          onChange={(value) => setEnvironmentId(value ?? '')}
+          onChange={(value) => {
+            if (value !== CHOOSE_FOLDER) return setEnvironmentId(value ?? '')
+            void chooseFolder().then((chosen) => {
+              if ('environment' in chosen) {
+                setSandboxes((list) => [...(list ?? []).filter((env) => env.id !== chosen.environment.id), chosen.environment])
+                setEnvironmentId(chosen.environment.id)
+              } else if ('error' in chosen) onError(chosen.error)
+            })
+          }}
           options={[
             ...(sandboxes ?? []).map((env) => ({ value: env.id, label: environmentName(env) })),
+            ...(chooseFolderOffered(sandboxes) ? [{ value: CHOOSE_FOLDER, label: chooseFolderEntry.name }] : []),
             ...(environmentId !== '' && sandboxes !== null && !sandboxes.some((env) => env.id === environmentId)
               ? [{ value: environmentId, label: 'Removed sandbox' }]
               : []),

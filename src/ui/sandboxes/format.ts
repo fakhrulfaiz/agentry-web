@@ -52,7 +52,7 @@ export function environmentMenuLabel(env: SandboxEnvironment): string {
 
 /** A provider in the words people use. */
 export function providerTitle(name: string): string {
-  return name === 'local' ? 'This server' : name === 'sandbox' ? 'Isolated sandbox' : name
+  return name === 'local' ? 'This server' : name === 'host' ? 'This computer' : name === 'sandbox' ? 'Isolated sandbox' : name
 }
 
 /** A place's kind in plain words. */

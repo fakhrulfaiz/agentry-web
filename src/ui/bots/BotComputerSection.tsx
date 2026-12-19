@@ -4,6 +4,7 @@
  * A bot's computer, in plain words: its own, a desktop, a sandbox you pick (with who else
  * uses it) or this server; and how that computer is right now.
  */
+import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered } from '@/ui/shared/choose-folder'
 import { Banner } from '@astryxdesign/core/Banner'
 import { HStack } from '@astryxdesign/core/HStack'
 import { SelectableCard } from '@astryxdesign/core/SelectableCard'
@@ -31,7 +32,7 @@ export function sharersBySandbox(bot: Bot, bots: readonly Bot[]): Map<string, st
   return map
 }
 
-export function BotComputerSection({ bot, bots, kind, environmentId, onChange, sandboxes, row }: {
+export function BotComputerSection({ bot, bots, kind, environmentId, onChange, sandboxes, row, onFolderMade, onFolderError }: {
   bot: Bot
   bots: readonly Bot[]
   kind: BotComputerKind
@@ -41,6 +42,9 @@ export function BotComputerSection({ bot, bots, kind, environmentId, onChange, s
   sandboxes: SandboxEnvironment[] | null
   /** The bot's row in the computers list, when the API has one. */
   row: BotComputer | undefined
+  /** "Choose a folder" made this environment on the person's computer: add it to `sandboxes`. */
+  onFolderMade?(environment: SandboxEnvironment): void
+  onFolderError?(message: string): void
 }) {
   const sharers = sharersBySandbox(bot, bots)
   const saved = computerOf(bot)
@@ -72,7 +76,15 @@ export function BotComputerSection({ bot, bots, kind, environmentId, onChange, s
           label="Sandbox"
           placeholder="Pick a sandbox"
           value={environmentId === '' ? undefined : environmentId}
-          onChange={(value) => onChange({ kind, environmentId: value ?? '' })}
+          onChange={(value) => {
+            if (value !== CHOOSE_FOLDER) return onChange({ kind, environmentId: value ?? '' })
+            void chooseFolder().then((chosen) => {
+              if ('environment' in chosen) {
+                onFolderMade?.(chosen.environment)
+                onChange({ kind, environmentId: chosen.environment.id })
+              } else if ('error' in chosen) onFolderError?.(chosen.error)
+            })
+          }}
           options={[
             ...(sandboxes ?? []).map((env) => {
               const others = sharers.get(env.id)
@@ -82,6 +94,7 @@ export function BotComputerSection({ bot, bots, kind, environmentId, onChange, s
                 ...(others === undefined ? {} : { description: `Also used by ${others.join(', ')}` }),
               }
             }),
+            ...(chooseFolderOffered(sandboxes) ? [{ value: CHOOSE_FOLDER, label: chooseFolderEntry.name }] : []),
             ...(environmentId !== '' && sandboxes !== null && !sandboxes.some((env) => env.id === environmentId)
               ? [{ value: environmentId, label: 'Removed sandbox' }]
               : []),

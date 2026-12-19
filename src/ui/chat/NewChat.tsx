@@ -55,6 +55,8 @@ import { Thinking } from './Thinking'
 import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
 import { Composer, ContextMenus, type ComposerSettings, type EffortChoice } from './Composer'
+import { useToast } from '@astryxdesign/core/Toast'
+import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered } from '@/ui/shared/choose-folder'
 import { canChatIn, environmentMenuLabel, NEW_SANDBOX, templateSummary } from '@/ui/sandboxes/format'
 import { pickModel, readModelCookie } from './model-cookie'
 
@@ -79,6 +81,7 @@ type Failure = { message: string; unavailable: boolean; limit?: boolean; retry: 
 
 
 function NewChatInner() {
+  const toast = useToast()
   const router = useRouter()
   const params = useSearchParams()
   // `?seed=docs|slides|data` (Artifacts tiles) and `?schedule=1` (Scheduled page) prefill the composer once.
@@ -119,9 +122,10 @@ function NewChatInner() {
   const [freshLoading, setFreshLoading] = useState(true)
   const [usableEnvironments, setUsableEnvironments] = useState<SandboxEnvironment[]>([])
   const [freshEnvironments, setFreshEnvironments] = useState<{ id: string; name: string; group: 'new'; description?: string }[]>([])
+  const folderOffered = chooseFolderOffered(usableEnvironments)
   const environments = useMemo(
-    () => [...usableEnvironments.map((e) => ({ id: e.id, name: environmentMenuLabel(e) })), ...freshEnvironments],
-    [usableEnvironments, freshEnvironments],
+    () => [...usableEnvironments.map((e) => ({ id: e.id, name: environmentMenuLabel(e) })), ...freshEnvironments, ...(folderOffered ? [{ ...chooseFolderEntry, group: 'folder' as const }] : [])],
+    [usableEnvironments, freshEnvironments, folderOffered],
   )
   // '' is the default workspace.
   const [environmentId, setEnvironmentId] = useState('')
@@ -369,7 +373,22 @@ function NewChatInner() {
   )
   const noModels = models !== null && models.length === 0 && !failure
   const selection = useCanvasSelection()
-  const settings: ComposerSettings = { models, model, onModelChange: setModel, effort, onEffortChange: setEffort, agents: agents.map((a) => ({ id: a.id, name: a.name ?? '', ...(a.built_in ? { builtIn: true, description: descriptionOf(a) } : {}) })), agentId, onAgentChange: setAgentId, environments, environmentId, onEnvironmentChange: setEnvironmentId, environmentLoading: !environmentsLoaded || freshLoading }
+  /** A menu choice; "Choose a folder…" opens the system dialog and works in the folder it returns. */
+  const pickEnvironment = (id: string) => {
+    if (id !== CHOOSE_FOLDER) {
+      setEnvironmentId(id)
+      return
+    }
+    void chooseFolder().then((chosen) => {
+      if ('environment' in chosen) {
+        setUsableEnvironments((list) => [...list.filter((e) => e.id !== chosen.environment.id), chosen.environment])
+        setEnvironmentId(chosen.environment.id)
+      } else if ('error' in chosen) {
+        toast({ type: 'error', body: chosen.error, uniqueID: 'choose-folder' })
+      }
+    })
+  }
+  const settings: ComposerSettings = { models, model, onModelChange: setModel, effort, onEffortChange: setEffort, agents: agents.map((a) => ({ id: a.id, name: a.name ?? '', ...(a.built_in ? { builtIn: true, description: descriptionOf(a) } : {}) })), agentId, onAgentChange: setAgentId, environments, environmentId, onEnvironmentChange: pickEnvironment, environmentLoading: !environmentsLoaded || freshLoading }
   const composerFor = (floating: boolean) => {
     const filled = floating ? askRestore : restore
     return (

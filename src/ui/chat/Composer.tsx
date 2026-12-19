@@ -92,7 +92,7 @@ export interface ComposerSettings {
   agentId?: string
   onAgentChange?(id: string): void
   /** Environment choices for the environment menu (new chats only); the menu shows "Default workspace" until they load. */
-  environments?: { id: string; name: string; group?: 'new'; description?: string }[]
+  environments?: { id: string; name: string; group?: 'new' | 'folder'; description?: string }[]
   /** The chosen environment's id; `''` is this server. */
   environmentId?: string
   onEnvironmentChange?(id: string): void
@@ -157,12 +157,14 @@ const contextStyles = stylex.create({
 /** The environment menu: this server, existing environments, then fresh sandboxes for this chat. */
 function environmentOptions(environments: NonNullable<ComposerSettings['environments']>) {
   const option = (e: (typeof environments)[number]) => ({ value: e.id, label: e.name, ...(e.description ? { description: e.description } : {}) })
-  const existing = environments.filter((e) => e.group !== 'new')
+  const existing = environments.filter((e) => e.group === undefined)
   const fresh = environments.filter((e) => e.group === 'new')
+  const folder = environments.filter((e) => e.group === 'folder')
   return [
     { value: '', label: 'This server' },
     ...(existing.length > 0 ? [{ type: 'section' as const, title: 'Your sandboxes', options: existing.map(option) }] : []),
     ...(fresh.length > 0 ? [{ type: 'section' as const, title: 'New sandbox for this chat', options: fresh.map(option) }] : []),
+    ...(folder.length > 0 ? [{ type: 'section' as const, title: 'This computer', options: folder.map(option) }] : []),
   ]
 }
 
