@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -45,5 +47,25 @@ test('a process the child forks does not wait for the start-up line or exit with
   })
   assert.match(stdout, /helper-alive/)
   assert.match(stdout, /helper-exit 0/)
+  assert.doesNotMatch(stdout, /stdin closed/)
+})
+
+test('a worker thread of the child does not wait for the start-up line or end the process', async () => {
+  const workerFile = join(mkdtempSync(join(tmpdir(), 'agentry-guard-')), 'worker.mjs')
+  writeFileSync(workerFile, "console.log('worker-alive')\n")
+  const { stdout } = await new Promise((resolve) => {
+    const child = spawn(process.execPath, ['--import', guard, '-e', `
+      const { Worker } = require('node:worker_threads')
+      const w = new Worker(${JSON.stringify(workerFile)})
+      w.on('exit', (c) => { console.log('worker-exit ' + c); process.exit(0) })
+    `], { env: { AGENTRY_STDIN_CONFIG: '1', AGENTRY_PARENT_PID: String(process.pid) }, stdio: ['pipe', 'pipe', 'pipe'] })
+    let out = ''
+    child.stdout.on('data', (d) => { out += d })
+    child.stderr.on('data', (d) => { out += d })
+    child.stdin.write(`${JSON.stringify({ token: 'x'.repeat(32), attach: [] })}\n`)
+    setTimeout(() => child.kill(), 8000).unref()
+    child.on('close', () => resolve({ stdout: out }))
+  })
+  assert.match(stdout, /worker-exit 0/)
   assert.doesNotMatch(stdout, /stdin closed/)
 })

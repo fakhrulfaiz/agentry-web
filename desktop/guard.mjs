@@ -3,6 +3,7 @@
 // With AGENTRY_STDIN_CONFIG=1 it also reads the start-up line from stdin (capability token, see capability.mjs)
 // before any other code runs, and from then on refuses requests that do not carry the token.
 import http from 'node:http'
+import { isMainThread } from 'node:worker_threads'
 import { attachToken, installGate, readConfigLine } from './capability.mjs'
 
 const parent = Number(process.env.AGENTRY_PARENT_PID)
@@ -25,9 +26,10 @@ if (Number.isInteger(parent) && parent > 1) {
   timer.unref()
 }
 
-// Only the child the shell started has the start-up line on stdin. A process that child forks (node-pty's console
-// helper on Windows inherits `--import` and this environment) has none, and must not exit for lack of it.
-if (process.env.AGENTRY_STDIN_CONFIG === '1' && (!Number.isInteger(parent) || process.ppid === parent)) {
+// Only the main thread of the child the shell started has the start-up line on stdin. A worker thread (node-pty's console
+// worker on Windows inherits `--import` and this environment) or a process the child forks has none, and must not exit
+// for lack of it.
+if (isMainThread && process.env.AGENTRY_STDIN_CONFIG === '1' && (!Number.isInteger(parent) || process.ppid === parent)) {
   try {
     const config = await readConfigLine(process.stdin)
     if (typeof config.token !== 'string' || config.token.length < 16) throw new Error('bad start-up settings')
