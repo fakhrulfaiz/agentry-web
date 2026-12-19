@@ -19,7 +19,7 @@ const REMOVE_OVERLAY = "document.getElementById('agentry-reconnect')?.remove()"
 
 /**
  * @param {{ BrowserWindow: any, shell: any, webUrl: string, preload?: string, pagesDir: string, icon?: string,
- *   onClose(event: any): void, show?: boolean }} deps
+ *   onClose(event: any): void, show?: boolean, beforeApp?: () => Promise<void> }} deps
  */
 export function createWindowController(deps) {
   const origin = new URL(deps.webUrl).origin
@@ -38,9 +38,15 @@ export function createWindowController(deps) {
       if (allUp()) wc.executeJavaScript(REMOVE_OVERLAY).catch(() => {})
       else wc.executeJavaScript(OVERLAY(state.api === 'failed' || state.web === 'failed' ? 'Cannot start' : 'Reconnecting')).catch(() => {})
     } else if (mode === 'status') {
-      if (allUp()) { mode = 'app'; wc.loadURL(deps.webUrl).catch(() => {}) }
+      if (allUp()) enterApp()
       else wc.executeJavaScript(`window.__setState?.(${JSON.stringify(state)})`).catch(() => {})
     }
+  }
+
+  /** Signs in (when the caller gave a way to), then shows the web app. */
+  function enterApp() {
+    mode = 'app'
+    Promise.resolve(deps.beforeApp?.()).catch(() => {}).then(() => win && !win.isDestroyed() && win.webContents.loadURL(deps.webUrl)).catch(() => {})
   }
 
   function create() {
@@ -72,7 +78,7 @@ export function createWindowController(deps) {
       wc.loadFile(join(deps.pagesDir, 'status.html')).catch(() => {})
     })
     if (mode === 'welcome') wc.loadFile(join(deps.pagesDir, '..', 'firstrun', 'index.html'))
-    else if (allUp()) { mode = 'app'; wc.loadURL(deps.webUrl).catch(() => {}) }
+    else if (allUp()) enterApp()
     else { mode = 'status'; wc.loadFile(join(deps.pagesDir, 'status.html')) }
     return win
   }

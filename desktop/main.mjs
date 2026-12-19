@@ -11,7 +11,7 @@
 //   --user-data=   use this data directory (default: Electron's userData, e.g. ~/.config/Agentry)
 //
 // Children never inherit this process's environment (env.mjs) and no .env file is read.
-import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, safeStorage, session, shell } from 'electron'
 import fs from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -21,6 +21,7 @@ import { startAgentry } from './children.mjs'
 import { needsWelcome, registerFirstRunIpc } from './firstrun.mjs'
 import { createLifecycle } from './lifecycle.mjs'
 import { runtimeProblem } from './runtime-check.mjs'
+import { signIn } from './signin.mjs'
 import { createSecrets } from './secrets.mjs'
 import { KNOWN_FEATURES, loadSettings, saveSettings } from './settings.mjs'
 import { createTray } from './tray.mjs'
@@ -101,7 +102,7 @@ function run() {
     if (settings.firstRun) applySettings({})
 
     const onState = (state) => {
-      if (noWindow) out('AGENTRY_STATE', state)
+      if (noWindow) out('AGENTRY_STATE', { ...state, pids: handle?.pids() })
       windows?.setState(state)
     }
     try {
@@ -121,6 +122,7 @@ function run() {
     windows = createWindowController({
       BrowserWindow, shell, webUrl: handle.webUrl, preload: join(here, 'preload.cjs'), pagesDir: join(here, 'pages'), icon: join(here, 'assets', 'icon.png'),
       onClose: (event) => lifecycle.onWindowClose(event),
+      beforeApp: () => signIn({ webUrl: handle.webUrl, key: handle.key, cookies: session.defaultSession.cookies }),
     })
     windows.setState(handle.state())
     registerFirstRunIpc({

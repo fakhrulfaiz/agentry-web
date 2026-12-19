@@ -22,10 +22,13 @@ export function createSecrets({ safeStorage, dir }) {
   const backend = () => safeStorage.getSelectedStorageBackend?.() ?? (safeStorage.isEncryptionAvailable() ? 'keychain' : 'unavailable')
   const weak = () => ['basic_text', 'unavailable'].includes(backend())
   const file = (name) => join(dir, `${name}.secret`)
+  const plain = (name) => join(dir, `${name}.plain`) // no keychain at all: same protection as the local-key file (0600)
+  const available = () => safeStorage.isEncryptionAvailable()
   return {
     backend,
     isWeak: weak,
     get(name) {
+      try { return readFileSync(plain(name), 'utf8') } catch { /* encrypted, or none */ }
       let raw
       try { raw = readFileSync(file(name)) } catch { return undefined }
       try { return safeStorage.decryptString(raw) } catch { return undefined }
@@ -33,12 +36,16 @@ export function createSecrets({ safeStorage, dir }) {
     set(name, value, { force = false } = {}) {
       if (GUARDED.includes(name) && weak() && !force) throw new WeakBackendError(backend())
       mkdirSync(dir, { recursive: true, mode: 0o700 })
-      const partial = `${file(name)}.${process.pid}.tmp`
-      writeFileSync(partial, safeStorage.encryptString(value), { mode: 0o600 })
-      renameSync(partial, file(name))
-      try { chmodSync(file(name), 0o600) } catch { /* not supported */ }
+      const [target, other, data] = available()
+        ? [file(name), plain(name), safeStorage.encryptString(value)]
+        : [plain(name), file(name), value]
+      const partial = `${target}.${process.pid}.tmp`
+      writeFileSync(partial, data, { mode: 0o600 })
+      renameSync(partial, target)
+      try { chmodSync(target, 0o600) } catch { /* not supported */ }
+      rmSync(other, { force: true })
     },
-    delete(name) { rmSync(file(name), { force: true }) },
+    delete(name) { rmSync(file(name), { force: true }); rmSync(plain(name), { force: true }) },
     has(name) { return this.get(name) !== undefined },
   }
 }

@@ -33,3 +33,14 @@ test('basic_text backend refuses to store the model key without force', () => {
   secrets.set('session-secret', 'abc') // random keys of this app are not refused
   assert.equal(secrets.get('session-secret'), 'abc')
 })
+
+test('with no encryption at all the model key needs force and random keys fall back to a 0600 file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentry-sec-'))
+  const none = { ...fakeSafeStorage('basic_text'), isEncryptionAvailable: () => false, getSelectedStorageBackend: undefined, encryptString: () => { throw new Error('Encryption is not available') } }
+  const secrets = createSecrets({ safeStorage: none, dir })
+  assert.equal(secrets.backend(), 'unavailable')
+  assert.throws(() => secrets.set('model-key', 'k'), WeakBackendError)
+  secrets.set('secrets-key', 'abc')
+  assert.equal(secrets.get('secrets-key'), 'abc')
+  assert.equal(statSync(join(dir, 'secrets-key.plain')).mode & 0o777, 0o600)
+})
