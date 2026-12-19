@@ -1,5 +1,10 @@
 // Loaded into every child (`--import`). When the shell that started it is gone (crash, SIGKILL), the child and
 // everything it started (the child leads its own process group on POSIX) end within a few seconds.
+// With AGENTRY_STDIN_CONFIG=1 it also reads the start-up line from stdin (capability token, see capability.mjs)
+// before any other code runs, and from then on refuses requests that do not carry the token.
+import http from 'node:http'
+import { attachToken, installGate, readConfigLine } from './capability.mjs'
+
 const parent = Number(process.env.AGENTRY_PARENT_PID)
 if (Number.isInteger(parent) && parent > 1) {
   const gone = () => {
@@ -18,4 +23,16 @@ if (Number.isInteger(parent) && parent > 1) {
     process.exit(0)
   }, 2000)
   timer.unref()
+}
+
+if (process.env.AGENTRY_STDIN_CONFIG === '1') {
+  try {
+    const config = await readConfigLine(process.stdin)
+    if (typeof config.token !== 'string' || config.token.length < 16) throw new Error('bad start-up settings')
+    installGate(http, config.token)
+    if (Array.isArray(config.attach) && config.attach.length) attachToken({ http, token: config.token, origins: config.attach })
+  } catch (error) {
+    console.error(`agentry guard: ${error.message}`)
+    process.exit(1)
+  }
 }

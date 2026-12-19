@@ -13,9 +13,9 @@ const POLL_MS = 500
 
 /** @typedef {'starting'|'up'|'restarting'|'failed'} SupervisorState */
 
-async function defaultProbe(url, anyResponse) {
+async function defaultProbe(url, anyResponse, headers) {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(2000), redirect: 'manual' })
+    const res = await fetch(url, { signal: AbortSignal.timeout(2000), redirect: 'manual', ...(headers ? { headers } : {}) })
     await res.body?.cancel()
     return anyResponse ? true : res.ok
   } catch {
@@ -42,6 +42,7 @@ function openLog(file) {
 
 /**
  * @param {{ name: string, command: string, args: string[], env: Record<string,string>, cwd: string,
+ *   stdin?: string | (() => string), probeHeaders?: Record<string, string>,
  *   healthUrl?: string, healthAny?: boolean, healthTimeoutMs?: number, logFile?: string,
  *   onState?: (state: SupervisorState, info: { attempt: number, nextInMs?: number, pid?: number }) => void }} spec
  * @param {{ spawn?: typeof nodeSpawn, probe?: (url: string, any: boolean) => Promise<boolean> }} [deps]
@@ -67,7 +68,7 @@ export function supervise(spec, deps = {}) {
   async function waitHealthy(proc, startedAt) {
     if (!spec.healthUrl) return true
     while (!stopped && child === proc) {
-      if (await probe(spec.healthUrl, spec.healthAny === true)) return true
+      if (await probe(spec.healthUrl, spec.healthAny === true, spec.probeHeaders)) return true
       if (Date.now() - startedAt > healthTimeoutMs) return false
       await new Promise((resolve) => { timer = setTimeout(resolve, POLL_MS) })
       timer = null
@@ -83,10 +84,15 @@ export function supervise(spec, deps = {}) {
     const proc = spawn(spec.command, spec.args, {
       cwd: spec.cwd,
       env: spec.env,
-      stdio: ['ignore', fd, fd],
+      stdio: [spec.stdin === undefined ? 'ignore' : 'pipe', fd, fd],
       detached: process.platform !== 'win32',
       windowsHide: true,
     })
+    if (spec.stdin !== undefined && proc.stdin) {
+      // One line of start-up settings (secrets) over the pipe, never the environment or the command line.
+      proc.stdin.on('error', () => {})
+      proc.stdin.write(`${typeof spec.stdin === 'function' ? spec.stdin() : spec.stdin}\n`)
+    }
     if (typeof fd === 'number') try { closeSync(fd) } catch { /* handed to the child */ }
     child = proc
     const startedAt = Date.now()

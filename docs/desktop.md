@@ -29,3 +29,18 @@ If the API or the web process stops, it restarts after 1 s, 2 s, 4 s and then ev
 ## Reset
 
 Quit from the tray, then delete the data directory (all chats, agents and keys go with it). To keep the data but start fresh settings, delete only `settings.json` and `secrets/`.
+
+## Servers (connections)
+
+The tray item Server lists This computer and any hosted Agentry servers you added by address and key (Add server... / Manage...). Only the web server restarts when you switch; the local API keeps running (bots and schedules on this computer keep working). The window title, the tray tooltip, a coloured bar along the top of the page and a coloured dot in the list say which one is active. Bots live where they were made: do not give one Telegram bot token to This computer and a server.
+
+Design choices:
+- Address rule: https, or plain http only to this computer or a `*.ts.net` name. Other plain http (LAN addresses included) is refused, because a key in a header would travel in the clear. No user name or password in the address; `/v1` and a trailing slash are dropped.
+- Identity: a server answers `GET /v1/agents/server` without a key (id, label, version, capabilities; API 0.7+ on `feat/local-edition-stage1`). The id is saved with the connection; an address that later answers with another id is refused ("points to a different server"), and the app's own local API cannot be added. A server without that route is "too old to connect".
+- Why add fails (each says so): not found (dns), certificate, refused, timeout, not Agentry, too old, key rejected (401), key not allowed (403), needs browser sign-in (Keycloak only), this app's own server. Keycloak and pairing codes are not supported yet; the saved shape (`label`, `createdAt`, `lastOk`) leaves room for a one-time code.
+- Health per server: ok, transient (network, timeout, restart: retried after 2 s doubling to 5 min with jitter, "Can't reach" after 2 minutes, a window refocus retries at once) or blocked (only a 401/403, or a different server: waits for a new key). A server older than the app only warns; an unknown version never does. A newer route that answers 404 is shown as "needs updating", not as a failed connection.
+- Switching: the latest click wins; a server must answer within 3 s before the window leaves where it is (Try again / Remove / Stay otherwise). Launch opens the remembered server only if it answers within 3 s, otherwise it silently shows This computer with a one-line notice.
+- Browser isolation: one Electron session per connection (`persist:conn-<id>`), so storage and cookies never mix; Remove clears that session. Other sessions are blocked from the local ports. Permissions: notifications, clipboard and fullscreen only.
+- Keys: kept in the secrets store, never in `connections.json`, never in a child's environment or command line. The shell sends a connection's key once, in the body of the web server's own sign-in call over loopback; the web server checks it with the API and keeps it only in its sealed session cookie. The per-launch capability (a random token, sent to each child as one line on stdin) is required on every request to the local web and API servers (`x-agentry-launch`): the window gets it from its Electron session below JavaScript, the web server adds it to its calls to the local API. A bot's shell that finds a port gets 403.
+- Remaining gap: the local sign-in key file `data/local-key` is readable by any process of the same user (as is the keychain-less secrets fallback). The capability stops port access, not file reading.
+

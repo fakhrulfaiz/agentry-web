@@ -42,17 +42,21 @@ test('a second instance focuses the window', () => {
   assert.deepEqual(log, ['show', 'focus'])
 })
 
-test('the tray menu has Open, Model key, Workspace folder, Start at login (checkbox), Features, Quit', () => {
+test('the tray menu has Open, Server, Model key, Workspace folder, Start at login (checkbox), Features, Quit', () => {
   const calls = []
-  const handlers = { modelKey: () => calls.push('modelKey'), workspaceFolder: () => calls.push('workspaceFolder'), open: () => calls.push('open'), autostart: (on) => calls.push(`autostart ${on}`), feature: (id, on) => calls.push(`${id} ${on}`), quit: () => calls.push('quit') }
-  const menu = trayTemplate({ autostart: true, features: ['bots'], known: ['bots'], handlers })
+  const handlers = { selectConnection: (id) => calls.push(`select ${id}`), manageConnections: () => calls.push('manage'), modelKey: () => calls.push('modelKey'), workspaceFolder: () => calls.push('workspaceFolder'), open: () => calls.push('open'), autostart: (on) => calls.push(`autostart ${on}`), feature: (id, on) => calls.push(`${id} ${on}`), quit: () => calls.push('quit') }
+  const menu = trayTemplate({ connections: [{ id: 'local', name: 'This computer', active: false }, { id: 'c1', name: 'Work', active: true }], autostart: true, features: ['bots'], known: ['bots'], handlers })
   const labels = menu.filter((m) => m.label).map((m) => m.label)
-  assert.deepEqual(labels, ['Open', 'Model key', 'Workspace folder...', 'Start at login', 'Features', 'Quit'])
+  assert.deepEqual(labels, ['Open', 'Model key', 'Workspace folder...', 'Server: Work', 'Start at login', 'Features', 'Quit'])
   const login = menu.find((m) => m.label === 'Start at login')
   assert.equal(login.type, 'checkbox')
   assert.equal(login.checked, true)
   login.click({ checked: false })
   menu.find((m) => m.label === 'Features').submenu[0].click({ checked: false })
+  const server = menu.find((m) => m.label === 'Server: Work').submenu
+  assert.deepEqual(server.filter((m) => m.type === 'radio').map((m) => [m.label, m.checked]), [['This computer', false], ['Work', true]])
+  server[0].click()
+  server.find((m) => m.label === 'Add server...').click()
   menu.find((m) => m.label === 'Quit').click()
-  assert.deepEqual(calls, ['autostart false', 'bots false', 'quit'])
+  assert.deepEqual(calls, ['autostart false', 'bots false', 'select local', 'manage', 'quit'])
 })

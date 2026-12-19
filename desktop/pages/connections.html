@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Agentry</title>
+<style>
+  :root { color-scheme: light dark; font-family: Inter, system-ui, sans-serif; }
+  body { margin: 0; padding: 32px; display: grid; justify-content: center; background: Canvas; color: CanvasText; }
+  main { width: min(640px, 92vw); display: grid; gap: 16px; }
+  h1 { font-size: 1.5rem; margin: 0; font-weight: 600; }
+  h2 { font-size: 1rem; margin: 8px 0 0; font-weight: 600; }
+  .rows { display: grid; border: 1px solid color-mix(in srgb, CanvasText 18%, transparent); border-radius: 10px; overflow: hidden; }
+  .row { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-top: 1px solid color-mix(in srgb, CanvasText 12%, transparent); }
+  .row:first-child { border-top: 0; }
+  .row.active { background: color-mix(in srgb, CanvasText 5%, transparent); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .grow { flex: 1; min-width: 0; }
+  .name { font-weight: 600; }
+  .sub { font-size: 12px; opacity: 0.65; overflow-wrap: anywhere; }
+  .bad { color: #c0392b; opacity: 1; }
+  input { padding: 9px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: Field; color: FieldText; font: inherit; }
+  form { display: grid; gap: 8px; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; }
+  button { padding: 7px 14px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  button.primary { background: #19398d; border-color: #19398d; color: #fff; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .error { color: #c0392b; font-size: 13px; min-height: 1.2em; }
+  .line { font-size: 12px; opacity: 0.7; }
+  .rekey { display: flex; gap: 8px; margin-top: 8px; }
+  .rekey input { flex: 1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Servers</h1>
+  <div class="line" id="bots"></div>
+  <div class="error" id="top" role="alert"></div>
+  <div class="rows" id="rows"></div>
+  <h2>Add a server</h2>
+  <form id="add">
+    <input id="name" placeholder="Name" autocomplete="off" spellcheck="false">
+    <input id="url" placeholder="Address" autocomplete="off" spellcheck="false">
+    <input id="key" type="password" placeholder="Key" autocomplete="off" spellcheck="false">
+    <div class="error" id="addError" role="alert"></div>
+    <div class="actions"><button type="button" id="done">Done</button><button type="submit" class="primary" id="addBtn">Add</button></div>
+  </form>
+  <div class="line">Bots live on the computer or server where they were made. Do not give one Telegram bot token to two of them.</div>
+</main>
+<script>
+  const api = window.agentryConnections
+  const $ = (id) => document.getElementById(id)
+  const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); for (const k of kids) n.append(k); return n }
+  async function load() {
+    const { connections, failed } = await api.state()
+    const rows = $('rows'); rows.replaceChildren()
+    for (const c of connections) {
+      const dot = el('span', { className: 'dot' }); dot.style.background = c.color
+      const status = c.switching ? 'Connecting'
+        : c.state === 'blocked' ? c.message
+        : c.state === 'transient' ? (c.cantReach ? "Can't reach" : 'Reconnecting')
+        : c.notice === 'needs-update' ? 'The server needs updating' : c.behind ? 'Older than this app' : c.active ? 'Active' : ''
+      const sub = el('div', { className: `sub${c.state === 'blocked' || failed[c.id] ? ' bad' : ''}` }, [c.host, failed[c.id] || status].filter(Boolean).join('  -  '))
+      const info = el('div', { className: 'grow' }, el('div', { className: 'name' }, c.name), sub)
+      const row = el('div', { className: `row${c.active ? ' active' : ''}` }, dot, info)
+      if (!c.active) row.append(el('button', { onclick: () => api.select(c.id).then(load) }, c.id in failed ? 'Try again' : 'Switch'))
+      if (c.kind === 'server') row.append(el('button', { onclick: async () => { await api.remove(c.id); load() } }, 'Remove'))
+      if (c.state === 'blocked' && c.reason === 'key-rejected') {
+        const key = el('input', { type: 'password', placeholder: 'New key', autocomplete: 'off' })
+        const err = el('div', { className: 'error' })
+        const form = el('div', { className: 'rekey' }, key, el('button', { onclick: async () => { const r = await api.rekey(c.id, key.value); if (r.error) err.textContent = r.message || 'Could not use that key'; else load() } }, 'Save key'))
+        info.append(form, err)
+      }
+      rows.append(row)
+    }
+    const local = connections.find((c) => c.kind === 'local')
+    const parts = connections.filter((c) => c.bots !== null && c.bots !== undefined).map((c) => `${c.kind === 'local' ? 'This computer' : c.name} has ${c.bots} ${c.bots === 1 ? 'bot' : 'bots'}`)
+    $('bots').textContent = local && connections.length > 1 ? parts.join('; ') : ''
+  }
+  $('add').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    $('addBtn').disabled = true; $('addError').textContent = ''
+    const r = await api.add({ name: $('name').value, url: $('url').value, key: $('key').value })
+    $('addBtn').disabled = false
+    if (r.error) { $('addError').textContent = r.message || 'Could not add the server'; return }
+    $('name').value = $('url').value = $('key').value = ''
+    load()
+  })
+  $('done').addEventListener('click', () => api.close())
+  api.onChange(load)
+  load()
+</script>
+</body>
+</html>

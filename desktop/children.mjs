@@ -6,6 +6,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync, copyFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
+import { HEADER } from './capability.mjs'
 import { BLANKED_NAMES, baseEnv, childEnv } from './env.mjs'
 import { freePort } from './ports.mjs'
 import { resolvePaths } from './paths.mjs'
@@ -102,7 +103,11 @@ export async function startAgentry(opts, deps = {}) {
   const apiUrl = `http://127.0.0.1:${apiPort}`
   const webUrl = `http://127.0.0.1:${webPort}`
 
-  const common = { ...baseEnv(process.platform), HOME: home, ELECTRON_RUN_AS_NODE: '1', AGENTRY_PARENT_PID: String(process.pid), AGENTRY_GUARD_GROUP: '1' }
+  const common = { ...baseEnv(process.platform), HOME: home, ELECTRON_RUN_AS_NODE: '1', AGENTRY_PARENT_PID: String(process.pid), AGENTRY_GUARD_GROUP: '1', AGENTRY_STDIN_CONFIG: '1' }
+  // The per-launch capability (capability.mjs): handed to each child over stdin, never in an environment.
+  const launchToken = randomBytes(32).toString('hex')
+  const probeHeaders = { [HEADER]: launchToken }
+  const stdinLine = () => JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl] })
   if (process.platform === 'win32') common.USERPROFILE = home
   const apiEnv = (features, modelKey) => {
     const disabled = KNOWN_FEATURES.filter((f) => !features.includes(f))
@@ -121,17 +126,18 @@ export async function startAgentry(opts, deps = {}) {
       ...(modelKey ? { DEEPSEEK_API_KEY: modelKey } : {}),
     }, BLANKED_NAMES)
   }
-  const webEnv = childEnv({
+  const webEnvFor = (upstream) => childEnv({
     ...common,
     NODE_ENV: 'production',
     HOSTNAME: '127.0.0.1', PORT: String(webPort),
     AGENTRY_WEB_AUTH: 'apikey',
-    AGENTRY_API_URL: apiUrl,
+    AGENTRY_API_URL: upstream,
     AGENTRY_WEB_SESSION_SECRET: sessionSecret,
     AGENTRY_WEB_DATA_DIR: join(userData, 'web-data'),
     ...(paths.webStandalone ? { AGENTRY_WEB_STANDALONE_SERVER: '1' } : {}),
   }, BLANKED_NAMES)
 
+  let upstreamUrl = apiUrl
   let features = opts.features ?? ['bots']
   let modelKey = opts.modelKey
   const state = { api: 'starting', web: 'waiting' }
@@ -146,7 +152,7 @@ export async function startAgentry(opts, deps = {}) {
     webSup = supervise({
       name: 'web', command: runtime, cwd: paths.webDir,
       args: ['--import', paths.guard, join(paths.webDir, 'server.mjs'), ...paths.webArgs, '-p', String(webPort), '-H', '127.0.0.1'],
-      env: webEnv, healthUrl: `${webUrl}/login`, healthAny: true, logFile: join(userData, 'logs', 'web.log'),
+      env: webEnvFor(upstreamUrl), stdin: stdinLine, probeHeaders, healthUrl: `${webUrl}/login`, healthAny: true, logFile: join(userData, 'logs', 'web.log'),
       onState: (s) => { state.web = s; emit() },
     })
   }
@@ -154,7 +160,7 @@ export async function startAgentry(opts, deps = {}) {
   const apiSup = supervise({
     name: 'api', command: runtime, cwd: paths.dsh.cwd ?? dshRoot,
     args: ['--import', paths.guard, ...paths.dsh.args, '--profile', 'agents', '--no-open', '--host', '127.0.0.1', '--port', String(apiPort)],
-    env: apiEnv(features, modelKey), healthUrl: `${apiUrl}/health`, logFile: join(userData, 'logs', 'api.log'),
+    env: apiEnv(features, modelKey), stdin: stdinLine, probeHeaders, healthUrl: `${apiUrl}/health`, logFile: join(userData, 'logs', 'api.log'),
     onState: (s) => {
       state.api = s
       emit()
@@ -169,7 +175,13 @@ export async function startAgentry(opts, deps = {}) {
   })()
 
   return {
-    webUrl, apiUrl, key, ready,
+    webUrl, apiUrl, key, ready, launchToken,
+    /** Points the web server at another API (a hosted server's address) or back at the local one (null); only the web child restarts. */
+    async switchApi(address) {
+      upstreamUrl = address ?? apiUrl
+      if (webSup) await webSup.restart({ env: webEnvFor(upstreamUrl) })
+    },
+    upstream: () => upstreamUrl,
     pids: () => ({ api: apiSup.pid(), web: webSup?.pid() }),
     state: () => ({ ...state }),
     async update(change) {

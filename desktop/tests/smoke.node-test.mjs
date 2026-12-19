@@ -77,10 +77,15 @@ async function launch(root) {
 test('the unpacked app serves, recovers and quits clean', { skip, timeout: 600_000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'agentry-smoke-'))
   const run = await launch(root)
-  const { webUrl, apiUrl, key, pids } = run.ready
+  const { webUrl, apiUrl, key, pids, launchToken } = run.ready
+  const bare = globalThis.fetch
+  // The children answer only with the launch capability; a bare request is refused.
+  const fetch = (url, init = {}) => bare(url, { ...init, headers: { 'x-agentry-launch': launchToken, ...init.headers } })
   const webPort = Number(new URL(webUrl).port)
   const apiPort = Number(new URL(apiUrl).port)
   try {
+    assert.equal((await bare(`${webUrl}/login`)).status, 403)
+    assert.equal((await bare(`${apiUrl}/health`)).status, 403)
     assert.equal((await fetch(`${webUrl}/login`)).status, 200)
 
     const wrong = await fetch(`${webUrl}/api/auth/apikey`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', origin: webUrl }, body: JSON.stringify({ key: 'agk_wrong' }) })

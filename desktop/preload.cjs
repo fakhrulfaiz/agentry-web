@@ -10,3 +10,16 @@ if (location.protocol === 'file:') {
     finish: (path) => ipcRenderer.invoke('firstrun:finish', typeof path === 'string' ? path : null),
   })
 }
+
+// The manage-servers page only (exact file name; the main process checks the sender's address again).
+if (location.protocol === 'file:' && location.pathname.endsWith('/pages/connections.html')) {
+  contextBridge.exposeInMainWorld('agentryConnections', {
+    state: () => ipcRenderer.invoke('connections:state'),
+    add: (input) => ipcRenderer.invoke('connections:add', input),
+    rekey: (id, key) => ipcRenderer.invoke('connections:rekey', id, key),
+    remove: (id) => ipcRenderer.invoke('connections:remove', id),
+    select: (id) => ipcRenderer.invoke('connections:select', id),
+    close: () => ipcRenderer.invoke('connections:close'),
+    onChange: (fn) => ipcRenderer.on('connections:changed', () => fn()),
+  })
+}

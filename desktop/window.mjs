@@ -15,6 +15,21 @@ const OVERLAY = (text) => `(() => {
   }
   el.textContent = ${JSON.stringify(text)}
 })()`
+/** A thin bar in the connection's colour along the top, so the active connection is never in doubt. */
+const BAR = (color) => `(() => {
+  let el = document.getElementById('agentry-connection-bar')
+  if (!el) { el = document.createElement('div'); el.id = 'agentry-connection-bar'; el.style.cssText = 'position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483646;pointer-events:none'; document.documentElement.appendChild(el) }
+  el.style.background = ${JSON.stringify(color)}
+})()`
+const NOTICE = (text) => `(() => {
+  const el = document.createElement('div')
+  el.setAttribute('role', 'status')
+  el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483647;padding:8px 14px;border-radius:8px;background:#1f2937;color:#fff;font:500 13px system-ui,sans-serif'
+  el.textContent = ${JSON.stringify(text)}
+  document.documentElement.appendChild(el)
+  setTimeout(() => el.remove(), 8000)
+})()`
+export const DOT_COLORS = { gray: '#6b7280', blue: '#2563eb', green: '#16a34a', orange: '#ea580c', purple: '#9333ea', pink: '#db2777', teal: '#0d9488' }
 const REMOVE_OVERLAY = "document.getElementById('agentry-reconnect')?.remove()"
 
 /**
@@ -27,6 +42,9 @@ export function createWindowController(deps) {
   let mode = 'status' // status | welcome | app
   let state = { api: 'starting', web: 'waiting' }
   let welcomeOptions = {}
+  let partition = deps.partition // one browser session per connection (`persist:conn-<id>`)
+  let identity = { title: deps.title ?? 'Agentry', color: null }
+  let notice = ''
   const pageUrl = (name) => pathToFileURL(join(deps.pagesDir, name)).href
 
   const allUp = () => state.api === 'up' && state.web === 'up'
@@ -35,6 +53,7 @@ export function createWindowController(deps) {
   function render() {
     if (!win || win.isDestroyed()) return
     const wc = win.webContents
+    if (mode === 'connections') return
     if (mode === 'app') {
       if (allUp()) wc.executeJavaScript(REMOVE_OVERLAY).catch(() => {})
       else wc.executeJavaScript(OVERLAY(state.api === 'failed' || state.web === 'failed' ? 'Cannot start' : 'Reconnecting')).catch(() => {})
@@ -42,19 +61,30 @@ export function createWindowController(deps) {
       if (allUp()) enterApp()
       else wc.executeJavaScript(`window.__setState?.(${JSON.stringify(state)})`).catch(() => {})
     }
+    if (mode === 'app') decorate(wc)
   }
 
   /** Signs in (when the caller gave a way to), then shows the web app. */
   function enterApp() {
     mode = 'app'
-    Promise.resolve(deps.beforeApp?.()).catch(() => {}).then(() => win && !win.isDestroyed() && win.webContents.loadURL(deps.webUrl)).catch(() => {})
+    Promise.resolve(deps.beforeApp?.()).catch(() => true).then((go) => {
+      if (!win || win.isDestroyed()) return
+      if (go === false) { mode = 'connections'; return win.webContents.loadFile(join(deps.pagesDir, 'connections.html')) }
+      return win.webContents.loadURL(deps.webUrl)
+    }).catch(() => {})
+  }
+
+  /** The colour bar (server connections) and a one-time notice, once the app page has loaded. */
+  function decorate(wc) {
+    if (identity.color) wc.executeJavaScript(BAR(identity.color)).catch(() => {})
+    if (notice) { const text = notice; notice = ''; wc.executeJavaScript(NOTICE(text)).catch(() => {}) }
   }
 
   function create() {
     win = new deps.BrowserWindow({
-      width: 1280, height: 860, minWidth: 720, minHeight: 520, show: deps.show !== false, title: 'Agentry',
+      width: 1280, height: 860, minWidth: 720, minHeight: 520, show: deps.show !== false, title: identity.title,
       icon: deps.icon,
-      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: deps.preload, spellcheck: false },
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: deps.preload, spellcheck: false, ...(partition ? { partition } : {}) },
     })
     win.setMenuBarVisibility(false)
     const wc = win.webContents
@@ -71,6 +101,7 @@ export function createWindowController(deps) {
     }
     wc.on('will-navigate', guard)
     wc.on('will-redirect', guard)
+    wc.on('page-title-updated', (event) => event.preventDefault()) // the title names the connection, not the page
     wc.on('did-finish-load', render)
     wc.on('did-fail-load', (_e, _code, _desc, url, isMainFrame) => {
       if (!isMainFrame || isOurPage(url)) return
@@ -78,7 +109,8 @@ export function createWindowController(deps) {
       mode = 'status'
       wc.loadFile(join(deps.pagesDir, 'status.html')).catch(() => {})
     })
-    if (mode === 'welcome') wc.loadFile(join(deps.pagesDir, '..', 'firstrun', 'index.html'), welcomeOptions)
+    if (mode === 'connections') wc.loadFile(join(deps.pagesDir, 'connections.html'))
+    else if (mode === 'welcome') wc.loadFile(join(deps.pagesDir, '..', 'firstrun', 'index.html'), welcomeOptions)
     else if (allUp()) enterApp()
     else { mode = 'status'; wc.loadFile(join(deps.pagesDir, 'status.html')) }
     return win
@@ -100,5 +132,28 @@ export function createWindowController(deps) {
     /** Leaves the first-run page for the status page or the app. */
     leaveWelcome() { mode = 'status'; if (win) win.webContents.loadFile(join(deps.pagesDir, 'status.html')) },
     pageUrl,
+    /** The window for another connection: a new window in that connection's session, in the same place, replacing the old. */
+    rebuild(next) {
+      partition = next.partition
+      identity = { title: next.title, color: next.color ?? null }
+      if (next.notice) notice = next.notice
+      if (!win) return
+      const old = win
+      const bounds = old.getBounds()
+      const visible = old.isVisible()
+      old.removeAllListeners('close')
+      old.removeAllListeners('closed')
+      win = null
+      mode = mode === 'connections' ? 'connections' : 'status'
+      create()
+      win.setBounds(bounds)
+      if (!visible) win.hide()
+      old.destroy()
+    },
+    setNotice(text) { notice = text },
+    /** The manage-servers page instead of the app; `leaveConnections` goes back. */
+    showConnections() { mode = 'connections'; if (win) win.webContents.loadFile(join(deps.pagesDir, 'connections.html')) },
+    leaveConnections() { mode = 'status'; if (win) win.webContents.loadFile(join(deps.pagesDir, 'status.html')) },
+    setIdentity(next) { identity = { title: next.title, color: next.color ?? null }; win?.setTitle(identity.title) },
   }
 }

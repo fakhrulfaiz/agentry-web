@@ -20,14 +20,25 @@ export function parseSetCookie(line) {
   return cookie
 }
 
-/** @param {{ webUrl: string, key: string, cookies: { set(c: object): Promise<void> }, fetch?: typeof fetch }} deps */
-export async function signIn({ webUrl, key, cookies, fetch: doFetch = fetch }) {
+export class SignInError extends Error {
+  /** @param {'key-rejected' | 'unreachable' | 'failed'} kind */
+  constructor(kind, status) { super(`Sign-in failed (${kind}${status ? ` ${status}` : ''})`); this.name = 'SignInError'; this.kind = kind }
+}
+
+/**
+ * `headers` carries the launch capability (the web child refuses requests without it). A server's key is only ever
+ * in this request's body: the web server checks it once with the API and keeps it in the sealed session cookie.
+ * @param {{ webUrl: string, key: string, cookies: { set(c: object): Promise<void> }, fetch?: typeof fetch, headers?: Record<string, string> }} deps
+ */
+export async function signIn({ webUrl, key, cookies, fetch: doFetch = fetch, headers = {} }) {
   const res = await doFetch(`${webUrl}/api/auth/apikey`, {
     method: 'POST', redirect: 'manual',
-    headers: { 'content-type': 'application/json', origin: webUrl },
+    headers: { ...headers, 'content-type': 'application/json', origin: webUrl },
     body: JSON.stringify({ key }),
   })
-  if (res.status !== 303) throw new Error(`Sign-in answered ${res.status}`)
+  if (res.status === 401) throw new SignInError('key-rejected', 401)
+  if (res.status === 502) throw new SignInError('unreachable', 502)
+  if (res.status !== 303) throw new SignInError('failed', res.status)
   for (const line of res.headers.getSetCookie()) {
     const cookie = parseSetCookie(line)
     if (cookie) await cookies.set({ url: webUrl, ...cookie })

@@ -23,10 +23,17 @@ import { defaultWorkspace, prepareWorkspace, workspaceMessage } from './workspac
 import { createLifecycle } from './lifecycle.mjs'
 import { runtimeProblem } from './runtime-check.mjs'
 import { signIn } from './signin.mjs'
+import { HEADER } from './capability.mjs'
+import { LOCAL_ID, createConnections, partitionFor } from './connections.mjs'
+import { registerConnectionsIpc } from './connections-ipc.mjs'
+import { dotPng } from './dots.mjs'
+import { createManager, titleFor } from './manager.mjs'
+import { createSessionGuard } from './sessions.mjs'
+import { startupConnection } from './switcher.mjs'
 import { createSecrets } from './secrets.mjs'
 import { KNOWN_FEATURES, loadSettings, saveSettings } from './settings.mjs'
 import { createTray } from './tray.mjs'
-import { createWindowController } from './window.mjs'
+import { DOT_COLORS, createWindowController } from './window.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(1)
@@ -57,11 +64,14 @@ function run() {
   let handle = null
   let windows = null
   let tray = null
+  let manager = null
+  let guard = null
+  const dotIcons = new Map()
 
   const lifecycle = createLifecycle({
     getWindow: () => windows?.get() ?? null,
     createWindow: () => windows.create(),
-    stopChildren: async () => { await handle?.stop() },
+    stopChildren: async () => { manager?.stop(); await handle?.stop() },
     exit: (code) => app.exit(code),
   })
 
@@ -117,11 +127,32 @@ function run() {
     tray?.refresh(trayState())
   }
 
+  const dotIcon = (color) => {
+    if (!dotIcons.has(color)) dotIcons.set(color, nativeImage.createFromBuffer(dotPng(DOT_COLORS[color] ?? DOT_COLORS.gray)))
+    return dotIcons.get(color)
+  }
+  /** Switching from the tray; a server that does not answer keeps the window where it is and asks what to do. */
+  async function chooseConnection(id) {
+    for (;;) {
+      const result = await manager.select(id)
+      if (result.result !== 'unreachable') return
+      const c = manager.connections.get(id)
+      const why = (await manager.state()).failed[id] ?? ''
+      const { response } = await dialog.showMessageBox({ type: 'warning', message: `${c?.name ?? 'The server'} is not answering`, detail: why, buttons: ['Try again', 'Remove', 'Stay'], defaultId: 0, cancelId: 2 })
+      if (response === 1) { await manager.remove(id); return }
+      if (response !== 0) return
+    }
+  }
+
   const trayState = () => ({
+    connections: (manager?.connections.list() ?? []).map((c) => ({ id: c.id, name: c.name, active: manager.connections.active().id === c.id, icon: dotIcon(c.color) })),
+    tooltip: manager?.tooltip() ?? 'Agentry',
     autostart: settings.autostart, features: settings.features, known: KNOWN_FEATURES,
     handlers: {
       open: () => lifecycle.onSecondInstance(),
       modelKey: () => { keyOnly = true; windows?.showWelcome({ only: 'key' }); lifecycle.onSecondInstance() },
+      selectConnection: (id) => { void chooseConnection(id) },
+      manageConnections: () => { windows?.showConnections(); lifecycle.onSecondInstance() },
       workspaceFolder: async () => {
         const picked = await pickFolder()
         if (picked.canceled) return
@@ -160,15 +191,47 @@ function run() {
     }
 
     if (noWindow) {
-      handle.ready.then(() => out('AGENTRY_READY', { webUrl: handle.webUrl, apiUrl: handle.apiUrl, key: handle.key, pids: handle.pids(), shellPid: process.pid, userData }))
+      handle.ready.then(() => out('AGENTRY_READY', { launchToken: handle.launchToken, webUrl: handle.webUrl, apiUrl: handle.apiUrl, key: handle.key, pids: handle.pids(), shellPid: process.pid, userData }))
       return
     }
 
+    // Connections: This computer plus saved servers. The web child points at the active one; the window lives in
+    // that connection's own browser session.
+    const ports = [Number(new URL(handle.webUrl).port), Number(new URL(handle.apiUrl).port)]
+    guard = createSessionGuard({ app, session, ports, token: handle.launchToken })
+    guard.block(session.defaultSession)
+    const own = { apiUrl: handle.apiUrl, serverId: undefined }
+    fetch(`${handle.apiUrl}/v1/agents/server`, { headers: { [HEADER]: handle.launchToken }, signal: AbortSignal.timeout(60_000) })
+      .then((r) => r.json()).then((b) => { own.serverId = b?.data?.id }).catch(() => {})
+    const connections = createConnections({ dir: userData, secrets, own: () => own })
+    const local = connections.get(LOCAL_ID)
+    const start = await startupConnection({
+      active: connections.active(), local,
+      reachable: async (c) => (await connections.reach(c.id, 3000)).ok,
+    })
+    if (start.fellBack) connections.setActive(LOCAL_ID)
+    await handle.switchApi(start.connection.kind === 'server' ? start.connection.url : null)
+    guard.own(partitionFor(start.connection.id))
+
     windows = createWindowController({
       BrowserWindow, shell, webUrl: handle.webUrl, preload: join(here, 'preload.cjs'), pagesDir: join(here, 'pages'), icon: join(here, 'assets', 'icon.png'),
+      partition: partitionFor(start.connection.id), title: titleFor(start.connection),
       onClose: (event) => lifecycle.onWindowClose(event),
-      beforeApp: () => signIn({ webUrl: handle.webUrl, key: handle.key, cookies: session.defaultSession.cookies }),
+      beforeApp: () => manager.signInActive(),
     })
+    windows.setIdentity({ title: titleFor(start.connection), color: start.connection.kind === 'server' ? DOT_COLORS[start.connection.color] : null })
+    if (start.fellBack) windows.setNotice(`${start.fellBack.name} did not answer, showing This computer`)
+    manager = createManager({
+      connections, handle, windows,
+      cookies: (partition) => guard.own(partition).cookies,
+      prepare: (partition) => guard.own(partition),
+      clearPartition: async (partition) => { const sess = session.fromPartition(partition); await sess.clearStorageData(); await sess.clearCache() },
+      signIn, appVersion: app.getVersion(), colors: DOT_COLORS,
+      onChange: () => { tray?.refresh(trayState()); windows?.get()?.webContents.send('connections:changed') },
+    })
+    registerConnectionsIpc({ ipcMain, pageUrl: windows.pageUrl('connections.html'), manager })
+    app.on('browser-window-focus', () => manager.focus())
+    manager.start()
     windows.setState(handle.state())
     registerFirstRunIpc({
       ipcMain, secrets, isOurPage: (url) => url.startsWith('file://'),
