@@ -43,7 +43,7 @@ export async function PluginsView({ searchParams, title = 'Plugins' }: { searchP
     }
   }
   const owner = cacheOwner(await getSession())
-  const directory = status?.configured && authorization ? await loadDirectory(knownStatus(owner, keyStamp(status), authorization)) : null
+  const directory = status?.configured && authorization ? await loadDirectory(knownStatus(owner, keyStamp(status), authorization)) : <ConnectorDirectory entries={[]} featured={[]} failed={false} composioConfigured={false} />
   const connectors = (
     <VStack gap={5}>
       <ConnectorsForm configured={status?.configured === true} last4={status?.last4 ?? null} disabled={disabled} />

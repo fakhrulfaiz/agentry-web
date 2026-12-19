@@ -53,7 +53,7 @@ export function useRegistry(): { servers: McpServer[]; loading: boolean; failed:
   const [failed, setFailed] = useState(false)
   const reload = useCallback(async () => {
     try {
-      setServers((await api.listMcpServers()).data)
+      setServers((await api.listMcpServers()).data ?? [])
       setFailed(false)
     } catch {
       setFailed(true)

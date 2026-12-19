@@ -1,38 +1,34 @@
 "use client";
 
 /**
- * Settings > Connectors directory: a searchable list of connectors. Connect opens a
- * new chat with a prefilled message. Rendered only when a connector key is saved;
- * `connected` lists slugs with an active account, or is null when that is unknown.
+ * Plugins > Connectors directory, one list for every way to connect an app: Connected first, then a short set of
+ * MCP servers, then the Composio long tail (about a dozen, "Show all" for the rest). One search covers all three;
+ * while a query is typed the results are one list with a source tag on each. Without a Composio key the Composio
+ * section asks for it and the other sections still work. `connected` slugs come from the Composio status.
  */
-import { Avatar } from "@astryxdesign/core/Avatar";
+import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
 import { StackItem } from "@astryxdesign/core/Layout";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
-import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState } from "react";
 import { checkedLabel, useConnectionStatus, type ConnectionStatus } from "@/connectors/status";
-import {
-  categoryLabel,
-  connectHref,
-  filterEntries,
-  logoUrl,
-  PAGE_SIZE,
-  topCategories,
-  type CatalogEntry,
-} from "@/connectors/catalog";
+import { categoryLabel, connectHref, type CatalogEntry } from "@/connectors/catalog";
+import { buildDirectory, searchDirectory, type DirectoryItem } from "@/connectors/directory";
+import { useRegistry } from "@/connectors/use-registry";
+import { AppLogo } from "@/ui/shared/AppLogo";
 import { liftStyles } from "@/ui/shared/lift";
+import { ConnectDialog } from "@/ui/settings/ConnectDialog";
+import { ConnectedMenu } from "@/ui/settings/ConnectedMenu";
 
-const LOGO_SIZE = 40;
+/** Composio apps shown before "Show all". */
+const COMPOSIO_PREVIEW = 12;
 
 const styles = stylex.create({
   grid: {
@@ -44,99 +40,76 @@ const styles = stylex.create({
       "@media (min-width: 900px)": "repeat(3, minmax(0, 1fr))",
     },
   },
-  chips: { display: "flex", flexWrap: "wrap", gap: 8 },
   textCell: { minWidth: 0, flex: 1 },
+  list: { listStyle: "none", margin: 0, padding: 0 },
 });
 
-/** Decorative logo; falls back to a letter avatar when the image fails to load. */
-function Logo({ entry }: { entry: CatalogEntry }) {
-  const [failed, setFailed] = useState(false);
-  if (failed)
-    return <Avatar name={entry.name} size={LOGO_SIZE} tooltip={false} />;
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- external logo host; next/image does not apply
-    <img
-      src={logoUrl(entry.slug)}
-      alt=""
-      width={LOGO_SIZE}
-      height={LOGO_SIZE}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      style={{ flex: "none", objectFit: "contain", borderRadius: 8 }}
-    />
-  );
-}
+const WAY_LABEL = { composio: "Composio", mcp: "MCP" } as const;
 
 function ConnectorCard({
-  entry,
-  connected,
+  item,
+  showWays,
+  onChanged,
 }: {
-  entry: CatalogEntry;
-  connected: boolean;
+  item: DirectoryItem;
+  /** Source tags (search results) instead of the category line alone. */
+  showWays: boolean;
+  onChanged: () => void;
 }) {
-  const detail = [
-    categoryLabel(entry.category),
-    entry.toolCount > 0 ? `${entry.toolCount} tools` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const [dialog, setDialog] = useState(false);
+  const isConnected = item.connectedVia.length > 0;
+  const detail = [categoryLabel(item.category), item.summary].filter(Boolean).join(" · ");
+  const composioOnly = item.ways.length === 1 && item.ways[0] === "composio";
   return (
     <li>
       <Card padding={4} xstyle={liftStyles.card}>
         <VStack gap={3}>
           <HStack gap={3} vAlign="center">
-            <Logo entry={entry} />
+            <AppLogo slug={item.composioSlug ?? item.id} name={item.name} size={32} />
             <div {...stylex.props(styles.textCell)}>
               <Text weight="medium" maxLines={1}>
-                {entry.name}
+                {item.name}
               </Text>
-              <Text type="supporting" color="secondary" maxLines={1}>
+              <Text type="supporting" color="secondary" maxLines={2}>
                 {detail}
               </Text>
             </div>
+            {isConnected && <ConnectedMenu item={item} onChanged={onChanged} />}
           </HStack>
-          {connected ? (
-            <HStack gap={1} vAlign="center">
-              <Icon icon={CheckCircleIcon} size="sm" color="success" />
-              <Text type="supporting">Connected</Text>
-            </HStack>
-          ) : (
-            <Button
-              href={connectHref(entry.name)}
-              label="Connect"
-              aria-label={`Connect ${entry.name}`}
-              variant="secondary"
-              size="sm"
-            />
-          )}
+          {item.problem && <Banner status="warning" title={`Needs attention: ${item.problem}`} />}
+          <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+            {isConnected ? (
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <Badge label="Connected" variant="success" />
+                {item.connectedVia.map((w) => (
+                  <Badge key={w} label={WAY_LABEL[w]} />
+                ))}
+              </HStack>
+            ) : composioOnly ? (
+              <Button href={connectHref(item.name)} label="Connect" aria-label={`Connect ${item.name}`} variant="secondary" size="sm" />
+            ) : (
+              <Button label="Connect" aria-label={`Connect ${item.name}`} variant="secondary" size="sm" onClick={() => setDialog(true)} />
+            )}
+            {!isConnected && (showWays || item.ways.length > 1) && (
+              <HStack gap={1} vAlign="center">
+                {item.ways.map((w) => (
+                  <Badge key={w} label={WAY_LABEL[w]} />
+                ))}
+              </HStack>
+            )}
+          </HStack>
         </VStack>
       </Card>
+      {dialog && <ConnectDialog item={item} onClose={() => setDialog(false)} onConnected={() => { setDialog(false); onChanged(); }} />}
     </li>
   );
 }
 
-function Grid({
-  entries,
-  connected,
-  label,
-}: {
-  entries: CatalogEntry[];
-  connected: Set<string>;
-  label: string;
-}) {
+function Grid({ items, label, showWays = false, onChanged }: { items: DirectoryItem[]; label: string; showWays?: boolean; onChanged: () => void }) {
   return (
-    <ul
-      {...stylex.props(styles.grid)}
-      aria-label={label}
-      style={{ listStyle: "none", margin: 0, padding: 0 }}
-    >
-      {entries.map((entry) => (
-        <ConnectorCard
-          key={entry.slug}
-          entry={entry}
-          connected={connected.has(entry.slug)}
-        />
+    <ul {...stylex.props(styles.grid, styles.list)} aria-label={label}>
+      {items.map((item) => (
+        <ConnectorCard key={item.id} item={item} showWays={showWays} onChanged={onChanged} />
       ))}
     </ul>
   );
@@ -147,30 +120,43 @@ export function ConnectorDirectory({
   featured,
   failed,
   initialStatus,
+  composioConfigured = true,
 }: {
   entries: CatalogEntry[];
   featured: CatalogEntry[];
   failed: boolean;
   /** The server's last known status, painted at once; checked again only when stale. */
   initialStatus?: ConnectionStatus;
+  /** False when the owner has no Composio key: the Composio section asks for it. */
+  composioConfigured?: boolean;
 }) {
-  const { status, checking, refresh } = useConnectionStatus(initialStatus);
-  const connected = status?.connected ?? null;
-
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<string | null>(null);
-  const [visible, setVisible] = useState(PAGE_SIZE);
-
-  const connectedSet = useMemo(() => new Set(connected ?? []), [connected]);
-  // Featured suggests apps to add: the ones already connected are listed above it.
-  const featuredToConnect = useMemo(() => featured.filter((e) => !connectedSet.has(e.slug)), [featured, connectedSet]);
-  const categories = useMemo(() => topCategories(entries), [entries]);
-  const connectedEntries = useMemo(
-    () => entries.filter((e) => connectedSet.has(e.slug)),
-    [entries, connectedSet],
+  const { status, checking, refresh } = useConnectionStatus(
+    composioConfigured ? initialStatus : { connected: [], checkedAt: Date.now(), stale: false },
   );
-  const filtering = query.trim() !== "" || category !== null;
-  const statusLine = (
+  const registry = useRegistry();
+  const connected = status?.connected ?? null;
+  const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(false);
+
+  const directory = useMemo(() => {
+    const featuredFirst = new Set(featured.map((f) => f.slug));
+    const ordered = [...entries].sort((a, b) => Number(featuredFirst.has(b.slug)) - Number(featuredFirst.has(a.slug)));
+    return buildDirectory({
+      composio: composioConfigured ? ordered : [],
+      composioConnected: connected === null ? null : new Set(connected),
+      registry: registry.servers,
+    });
+  }, [entries, featured, connected, composioConfigured, registry.servers]);
+
+  const searching = query.trim() !== "";
+  const results = useMemo(
+    () => searchDirectory([...directory.connected, ...directory.mcp, ...directory.composio], query),
+    [directory, query],
+  );
+  const composioShown = showAll ? directory.composio : directory.composio.slice(0, COMPOSIO_PREVIEW);
+  const changed = () => void registry.reload();
+
+  const statusLine = composioConfigured && (
     <HStack gap={1} vAlign="center">
       <Text type="supporting" color="secondary" role="status">
         {checking && !status?.checkedAt
@@ -179,37 +165,20 @@ export function ConnectorDirectory({
             ? checkedLabel(status.checkedAt)
             : "Connection status unknown"}
       </Text>
-      <Button
-        label="Refresh status"
-        size="sm"
-        variant="ghost"
-        isLoading={checking}
-        onClick={() => void refresh()}
-      />
+      <Button label="Refresh status" size="sm" variant="ghost" isLoading={checking} onClick={() => void refresh()} />
     </HStack>
-  );
-  const showConnected = !filtering && connectedEntries.length > 0;
-  const results = useMemo(
-    () => filterEntries(entries, query, category),
-    [entries, query, category],
   );
 
   return (
     <VStack gap={5}>
-      {failed && (
-        <Banner
-          status="warning"
-          title="The full connector list is unavailable right now. Showing popular connectors instead."
-        />
+      {composioConfigured && failed && (
+        <Banner status="warning" title="The full connector list is unavailable right now. Showing popular connectors instead." />
       )}
-
-      {status?.problem === "rejected" && (
-        <Banner
-          status="error"
-          title="Composio rejected your key, so Agentry can't see which apps are connected. Replace the key above."
-        />
+      {registry.failed && <Banner status="warning" title="Couldn't load your MCP servers. The catalog is still listed." endContent={<Button label="Try again" size="sm" onClick={changed} />} />}
+      {composioConfigured && status?.problem === "rejected" && (
+        <Banner status="error" title="Composio rejected your key, so Agentry can't see which apps are connected. Replace the key above." />
       )}
-      {status?.problem === "unavailable" && connected === null && (
+      {composioConfigured && status?.problem === "unavailable" && connected === null && (
         <Banner
           status="warning"
           title="Couldn't reach Composio to check your connections."
@@ -217,98 +186,83 @@ export function ConnectorDirectory({
         />
       )}
 
-      <VStack gap={3}>
-        <TextInput
-          label="Search connectors"
-          isLabelHidden
-          placeholder="Search connectors"
-          type="search"
-          htmlName="connector-search"
-          value={query}
-          onChange={(value) => {
-            setQuery(value);
-            setVisible(PAGE_SIZE);
-          }}
-        />
-        <div
-          {...stylex.props(styles.chips)}
-          role="group"
-          aria-label="Categories"
-        >
-          {[null, ...categories].map((c) => (
-            <ToggleButton
-              key={c ?? "all"}
-              label={c === null ? "All" : categoryLabel(c)}
-              size="sm"
-              isPressed={category === c}
-              onPressedChange={() => {
-                setCategory(c);
-                setVisible(PAGE_SIZE);
-              }}
-            />
-          ))}
-        </div>
-      </VStack>
+      <TextInput
+        label="Search connectors"
+        isLabelHidden
+        placeholder="Search connectors"
+        type="search"
+        htmlName="connector-search"
+        value={query}
+        onChange={(value) => {
+          setQuery(value);
+          setShowAll(false);
+        }}
+      />
 
-      {!showConnected && !filtering && <HStack hAlign="end">{statusLine}</HStack>}
-
-      {showConnected && (
-        <VStack gap={3} as="section" aria-labelledby="connectors-connected">
-          <HStack gap={3} vAlign="center">
-            <StackItem size="fill">
-              <Heading level={2} id="connectors-connected">
-                Connected
-              </Heading>
-            </StackItem>
-            {statusLine}
-          </HStack>
-          <Grid
-            entries={connectedEntries}
-            connected={connectedSet}
-            label="Connected connectors"
-          />
-        </VStack>
-      )}
-
-      {!filtering && featuredToConnect.length > 0 && (
-        <VStack gap={3} as="section" aria-labelledby="connectors-featured">
-          <Heading level={2} id="connectors-featured">
-            Featured
+      {searching ? (
+        <VStack gap={3} as="section" aria-labelledby="connectors-results">
+          <Heading level={2} id="connectors-results">
+            Results
           </Heading>
-          <Grid
-            entries={featuredToConnect}
-            connected={connectedSet}
-            label="Featured connectors"
-          />
+          {results.length === 0 ? (
+            <Text type="supporting" color="secondary" role="status">
+              No connectors match your search.
+            </Text>
+          ) : (
+            <Grid items={results} label="Connectors" showWays onChanged={changed} />
+          )}
         </VStack>
-      )}
-
-      <VStack gap={3} as="section" aria-labelledby="connectors-all">
-        <Heading level={2} id="connectors-all">
-          {filtering ? "Results" : "All connectors"}
-        </Heading>
-        {results.length === 0 ? (
-          <Text type="supporting" color="secondary" role="status">
-            No connectors match your search.
-          </Text>
-        ) : (
-          <>
-            <Grid
-              entries={results.slice(0, visible)}
-              connected={connectedSet}
-              label="Connectors"
-            />
-            {results.length > visible && (
-              <HStack hAlign="center">
-                <Button
-                  label="Show more"
-                  onClick={() => setVisible((n) => n + PAGE_SIZE)}
-                />
+      ) : (
+        <>
+          {directory.connected.length > 0 && (
+            <VStack gap={3} as="section" aria-labelledby="connectors-connected">
+              <HStack gap={3} vAlign="center">
+                <StackItem size="fill">
+                  <Heading level={2} id="connectors-connected">
+                    Connected
+                  </Heading>
+                </StackItem>
+                {statusLine}
               </HStack>
+              <Grid items={directory.connected} label="Connected connectors" onChanged={changed} />
+            </VStack>
+          )}
+
+          {directory.mcp.length > 0 && (
+            <VStack gap={3} as="section" aria-labelledby="connectors-mcp">
+              <Heading level={2} id="connectors-mcp">
+                MCP servers
+              </Heading>
+              <Grid items={directory.mcp} label="MCP servers" onChanged={changed} />
+            </VStack>
+          )}
+
+          <VStack gap={3} as="section" aria-labelledby="connectors-composio">
+            <HStack gap={3} vAlign="center">
+              <StackItem size="fill">
+                <Heading level={2} id="connectors-composio">
+                  More apps through Composio
+                </Heading>
+              </StackItem>
+              {directory.connected.length === 0 && statusLine}
+            </HStack>
+            {!composioConfigured ? (
+              <Text type="supporting" color="secondary" role="status">
+                Add your Composio key above to list more apps.
+              </Text>
+            ) : (
+              <>
+                <Grid items={composioShown} label="Connectors" onChanged={changed} />
+                {directory.composio.length > COMPOSIO_PREVIEW && !showAll && (
+                  <HStack hAlign="center">
+                    <Button label={`Show all ${String(directory.composio.length)}`} onClick={() => setShowAll(true)} />
+                  </HStack>
+                )}
+              </>
             )}
-          </>
-        )}
-      </VStack>
+          </VStack>
+        </>
+      )}
     </VStack>
   );
 }
