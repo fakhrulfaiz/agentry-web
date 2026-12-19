@@ -8,6 +8,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, sym
 import { join } from 'node:path'
 import { HEADER } from './capability.mjs'
 import { BLANKED_NAMES, baseEnv, childEnv } from './env.mjs'
+import { fileUrl } from './fileurl.mjs'
 import { freePort } from './ports.mjs'
 import { resolvePaths } from './paths.mjs'
 import { KNOWN_FEATURES } from './settings.mjs'
@@ -151,7 +152,7 @@ export async function startAgentry(opts, deps = {}) {
     if (stopped || webSup) return
     webSup = supervise({
       name: 'web', command: runtime, cwd: paths.webDir,
-      args: ['--import', paths.guard, join(paths.webDir, 'server.mjs'), ...paths.webArgs, '-p', String(webPort), '-H', '127.0.0.1'],
+      args: ['--import', fileUrl(paths.guard), join(paths.webDir, 'server.mjs'), ...paths.webArgs, '-p', String(webPort), '-H', '127.0.0.1'],
       env: webEnvFor(upstreamUrl), stdin: stdinLine, probeHeaders, healthUrl: `${webUrl}/login`, healthAny: true, logFile: join(userData, 'logs', 'web.log'),
       onState: (s) => { state.web = s; emit() },
     })
@@ -159,7 +160,7 @@ export async function startAgentry(opts, deps = {}) {
 
   const apiSup = supervise({
     name: 'api', command: runtime, cwd: paths.dsh.cwd ?? dshRoot,
-    args: ['--import', paths.guard, ...paths.dsh.args, '--profile', 'agents', '--no-open', '--host', '127.0.0.1', '--port', String(apiPort)],
+    args: ['--import', fileUrl(paths.guard), ...paths.dsh.args, '--profile', 'agents', '--no-open', '--host', '127.0.0.1', '--port', String(apiPort)],
     env: apiEnv(features, modelKey), stdin: stdinLine, probeHeaders, healthUrl: `${apiUrl}/health`, logFile: join(userData, 'logs', 'api.log'),
     onState: (s) => {
       state.api = s
