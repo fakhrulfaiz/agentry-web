@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-19: `scripts/local-launch.sh` starts the local edition with no Docker by default (`--sqlite`: the API on a SQLite file, one generated key kept in the data directory and reused on the next start); `--postgres` keeps the throwaway Postgres container. `AGENTRY_API_REF` / `AGENTRY_WEB_REF` pick the git ref to build. It also blanks every name the real install's `dsh-pinned/.env` defines so none of it reaches the throwaway API.
 - 2026-12-19: Bots can be switched off on the API (`AGENTRY_FEATURES_DISABLE=bots`). The app then has no Bot mode switch, roster or bot links, `/bots/...` answers 404 (`/overview` goes to the new chat page), and Vault, Usage limits, Memory, Published, Kanban and the Agents page (no Evolve to bot) do not ask for bots. An older API, an error or an unreadable answer keeps everything on.
 - 2026-12-19: Shared pages no longer import bot modules (`Evolve to bot` dialog, the chat Kanban and the Overview moved; a test keeps it that way). `pnpm test:no-bots` runs the unit and component specs with bots reported off.
 
