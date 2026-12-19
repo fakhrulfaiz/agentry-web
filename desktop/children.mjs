@@ -70,24 +70,26 @@ function linkProfile(profileDir, apiPackage, patchFile) {
 
 /**
  * @typedef {{ api: string, web: string }} AppState
- * @param {{ resources: string, userData: string, dev?: boolean, features?: string[], modelKey?: string,
+ * @param {{ resources: string, userData: string, dev?: boolean, features?: string[], modelKey?: string, workspaceRoot?: string,
  *   secrets?: { get(name: string): string | undefined, set(name: string, value: string): void },
  *   checkouts?: object, runtime?: string, onState?: (state: AppState) => void }} opts
  * @param {{ supervise?: typeof realSupervise, paths?: ReturnType<typeof resolvePaths> }} [deps]
  * @returns {Promise<{ webUrl: string, apiUrl: string, key: string, ready: Promise<void>, pids(): { api?: number, web?: number },
- *   state(): AppState, update(change: { features?: string[], modelKey?: string }): Promise<void>, stop(): Promise<void> }>}
+ *   state(): AppState, update(change: { features?: string[], modelKey?: string, workspaceRoot?: string }): Promise<void>, stop(): Promise<void> }>}
  */
 export async function startAgentry(opts, deps = {}) {
   const supervise = deps.supervise ?? realSupervise
   const paths = deps.paths ?? resolvePaths({ resources: opts.resources, dev: opts.dev })
   const { userData } = opts
+  let workspaceRoot = opts.workspaceRoot ?? join(userData, 'workspaces')
+  mkdirSync(workspaceRoot, { recursive: true })
   const runtime = opts.runtime ?? process.execPath
   const dataDir = join(userData, 'data')
   const home = join(userData, 'home')
   const dshHome = join(userData, 'dsh')
   const dshRoot = paths.dsh.root ?? join(userData, 'dsh-root') // no .env in it unless a checkout is used in development
   for (const dir of [dataDir, home, dshHome, dshRoot, join(userData, 'logs'), join(userData, 'web-data')]) mkdirSync(dir, { recursive: true, mode: 0o700 })
-  for (const dir of ['uploads', 'learning', 'office', 'workspaces']) mkdirSync(join(userData, dir), { recursive: true })
+  for (const dir of ['uploads', 'learning', 'office']) mkdirSync(join(userData, dir), { recursive: true })
 
   const patch = join(paths.apiPackage, 'profiles', 'local.patch.yml')
   if (!existsSync(patch)) throw new Error(`The API package has no profiles/local.patch.yml (${paths.apiPackage})`)
@@ -113,7 +115,7 @@ export async function startAgentry(opts, deps = {}) {
       AGENTRY_UPLOADS_DIR: join(userData, 'uploads'),
       AGENTRY_SELF_LEARNING_DIR: join(userData, 'learning'),
       AGENTRY_OFFICE_RUNTIME: join(userData, 'office', 'primary-runtime'),
-      AGENTRY_WORKSPACES: join(userData, 'workspaces'),
+      AGENTRY_WORKSPACES: workspaceRoot,
       AGENTRY_PUBLIC_WEBHOOKS: '0',
       ...(disabled.length ? { AGENTRY_FEATURES_DISABLE: disabled.join(',') } : {}),
       ...(modelKey ? { DEEPSEEK_API_KEY: modelKey } : {}),
@@ -173,6 +175,7 @@ export async function startAgentry(opts, deps = {}) {
     async update(change) {
       if (change.features) features = change.features
       if ('modelKey' in change) modelKey = change.modelKey
+      if (change.workspaceRoot) { workspaceRoot = change.workspaceRoot; mkdirSync(workspaceRoot, { recursive: true }) }
       await apiSup.restart({ env: apiEnv(features, modelKey) })
     },
     async stop() {

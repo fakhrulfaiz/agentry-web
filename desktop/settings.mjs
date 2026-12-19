@@ -3,9 +3,9 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { join } from 'node:path'
 
 export const KNOWN_FEATURES = ['bots']
-const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false }
+const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null }
 
-/** @returns {{ features: string[], autostart: boolean, setupDone: boolean, firstRun: boolean }} */
+/** @returns {{ features: string[], autostart: boolean, setupDone: boolean, workspaceRoot: string | null, firstRun: boolean }} */
 export function loadSettings(dir) {
   const file = join(dir, 'settings.json')
   if (!existsSync(file)) return { ...DEFAULTS, firstRun: true }
@@ -15,6 +15,7 @@ export function loadSettings(dir) {
     features: Array.isArray(raw.features) ? raw.features.filter((f) => KNOWN_FEATURES.includes(f)) : DEFAULTS.features,
     autostart: typeof raw.autostart === 'boolean' ? raw.autostart : DEFAULTS.autostart,
     setupDone: raw.setupDone === true,
+    workspaceRoot: typeof raw.workspaceRoot === 'string' && raw.workspaceRoot.trim() ? raw.workspaceRoot : null,
     firstRun: false,
   }
 }

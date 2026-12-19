@@ -26,6 +26,7 @@ export function createWindowController(deps) {
   let win = null
   let mode = 'status' // status | welcome | app
   let state = { api: 'starting', web: 'waiting' }
+  let welcomeOptions = {}
   const pageUrl = (name) => pathToFileURL(join(deps.pagesDir, name)).href
 
   const allUp = () => state.api === 'up' && state.web === 'up'
@@ -77,7 +78,7 @@ export function createWindowController(deps) {
       mode = 'status'
       wc.loadFile(join(deps.pagesDir, 'status.html')).catch(() => {})
     })
-    if (mode === 'welcome') wc.loadFile(join(deps.pagesDir, '..', 'firstrun', 'index.html'))
+    if (mode === 'welcome') wc.loadFile(join(deps.pagesDir, '..', 'firstrun', 'index.html'), welcomeOptions)
     else if (allUp()) enterApp()
     else { mode = 'status'; wc.loadFile(join(deps.pagesDir, 'status.html')) }
     return win
@@ -87,8 +88,15 @@ export function createWindowController(deps) {
     get: () => (win && !win.isDestroyed() ? win : null),
     create,
     setState(next) { state = next; render() },
-    /** Shows the first-run page instead of the app. */
-    showWelcome() { mode = 'welcome'; if (win) win.webContents.loadFile(join(deps.pagesDir, '..', 'firstrun', 'index.html')) },
+    /**
+     * Shows the first-run page instead of the app. `query` goes to the page: `folder` is the workspace folder shown
+     * in its second step; `only=key` shows the model key step alone.
+     */
+    showWelcome(query = {}) {
+      mode = 'welcome'
+      welcomeOptions = { query }
+      if (win) win.webContents.loadFile(join(deps.pagesDir, '..', 'firstrun', 'index.html'), welcomeOptions)
+    },
     /** Leaves the first-run page for the status page or the app. */
     leaveWelcome() { mode = 'status'; if (win) win.webContents.loadFile(join(deps.pagesDir, 'status.html')) },
     pageUrl,

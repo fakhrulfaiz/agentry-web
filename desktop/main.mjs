@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { setAutostart } from './autostart.mjs'
 import { startAgentry } from './children.mjs'
 import { needsWelcome, registerFirstRunIpc } from './firstrun.mjs'
+import { defaultWorkspace, prepareWorkspace, workspaceMessage } from './workspace.mjs'
 import { createLifecycle } from './lifecycle.mjs'
 import { runtimeProblem } from './runtime-check.mjs'
 import { signIn } from './signin.mjs'
@@ -73,6 +74,43 @@ function run() {
   })
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => lifecycle.quit())
 
+  const documentsDir = () => { try { return app.getPath('documents') } catch { return join(homedir(), 'Documents') } }
+  const defaultRoot = () => defaultWorkspace(documentsDir())
+  /** The folder in use: the saved choice, else `<Documents>/Agentry`; the app's own folder only when neither works. */
+  function startupWorkspace() {
+    for (const chosen of [settings.workspaceRoot, defaultRoot()]) {
+      if (!chosen) continue
+      const result = prepareWorkspace({ chosen, dataDir: userData })
+      if (result.path) return result.path
+      console.error(`Workspace folder ${chosen}: ${workspaceMessage(result.error)}`)
+    }
+    return join(userData, 'workspaces')
+  }
+  let workspaceRoot = null
+  let keyOnly = false
+
+  /** Saves a new workspace folder (null = the default) and restarts the API on it. */
+  async function changeWorkspace(value) {
+    const result = prepareWorkspace({ chosen: value ?? defaultRoot(), dataDir: userData })
+    if (!result.path) return { error: result.error, message: workspaceMessage(result.error) }
+    applySettings({ workspaceRoot: value === null ? null : result.path })
+    if (result.path !== workspaceRoot) {
+      workspaceRoot = result.path
+      await handle?.update({ workspaceRoot })
+    }
+    return { ok: true, path: result.path }
+  }
+
+  /** The system's folder dialog, run here (never from a page). The choice is checked, not yet saved. */
+  async function pickFolder() {
+    const picked = await dialog.showOpenDialog(...[windows?.get()].filter(Boolean), {
+      defaultPath: workspaceRoot ?? defaultRoot(), properties: ['openDirectory', 'createDirectory'],
+    })
+    if (picked.canceled || !picked.filePaths[0]) return { canceled: true }
+    const result = prepareWorkspace({ chosen: picked.filePaths[0], dataDir: userData })
+    return result.path ? { path: result.path } : { error: result.error, message: workspaceMessage(result.error) }
+  }
+
   function applySettings(next) {
     settings = { ...settings, ...next, firstRun: false }
     saveSettings(userData, settings)
@@ -83,7 +121,13 @@ function run() {
     autostart: settings.autostart, features: settings.features, known: KNOWN_FEATURES,
     handlers: {
       open: () => lifecycle.onSecondInstance(),
-      modelKey: () => { windows?.showWelcome(); lifecycle.onSecondInstance() },
+      modelKey: () => { keyOnly = true; windows?.showWelcome({ only: 'key' }); lifecycle.onSecondInstance() },
+      workspaceFolder: async () => {
+        const picked = await pickFolder()
+        if (picked.canceled) return
+        const result = picked.path ? await changeWorkspace(picked.path) : picked
+        if (result.error) dialog.showErrorBox('Workspace folder', result.message)
+      },
       autostart: (on) => { applySettings({ autostart: on }); setAutostart(on, process.platform, { app, fs, home: homedir(), exec: process.env.APPIMAGE ?? process.execPath }) },
       feature: async (id, on) => {
         const features = on ? [...new Set([...settings.features, id])] : settings.features.filter((f) => f !== id)
@@ -105,8 +149,9 @@ function run() {
       if (noWindow) out('AGENTRY_STATE', { ...state, pids: handle?.pids() })
       windows?.setState(state)
     }
+    workspaceRoot = startupWorkspace()
     try {
-      handle = await startAgentry({ resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, modelKey: secrets.get('model-key'), secrets, onState })
+      handle = await startAgentry({ workspaceRoot, resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, modelKey: secrets.get('model-key'), secrets, onState })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)
@@ -127,10 +172,20 @@ function run() {
     windows.setState(handle.state())
     registerFirstRunIpc({
       ipcMain, secrets, isOurPage: (url) => url.startsWith('file://'),
-      onSaved: async (key) => { applySettings({ setupDone: true }); windows.leaveWelcome(); await handle.update({ modelKey: key }) },
-      onLater: () => { applySettings({ setupDone: true }); windows.leaveWelcome() },
+      onSaved: async (key) => { applySettings({ setupDone: true }); await handle.update({ modelKey: key }) },
+      onLater: () => { applySettings({ setupDone: true }) },
+      folder: {
+        pick: pickFolder,
+        finish: async (value) => {
+          const result = keyOnly ? { ok: true } : await changeWorkspace(value)
+          if (result.error) return result
+          keyOnly = false
+          windows.leaveWelcome()
+          return { ok: true }
+        },
+      },
     })
-    if (needsWelcome(settings, secrets)) windows.showWelcome()
+    if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
     tray = createTray({ Tray, Menu, nativeImage, icon: join(here, 'assets', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png') }, trayState())
     if (!flag('--hidden')) windows.create()
   })

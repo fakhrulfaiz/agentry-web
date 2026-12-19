@@ -14,9 +14,17 @@ test('settings default to bots on and autostart on', () => {
 test('saved settings come back, unknown features are dropped, a broken file gives defaults', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agentry-set-'))
   saveSettings(dir, { features: [], autostart: false, setupDone: true })
-  assert.deepEqual(loadSettings(dir), { features: [], autostart: false, setupDone: true, firstRun: false })
+  assert.deepEqual(loadSettings(dir), { features: [], autostart: false, setupDone: true, workspaceRoot: null, firstRun: false })
   writeFileSync(join(dir, 'settings.json'), JSON.stringify({ features: ['bots', 'nope'] }))
   assert.deepEqual(loadSettings(dir).features, ['bots'])
   writeFileSync(join(dir, 'settings.json'), '{not json')
   assert.deepEqual(loadSettings(dir).features, ['bots'])
+})
+
+test('workspaceRoot is kept as saved and anything else is null', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentry-set-'))
+  saveSettings(dir, { features: ['bots'], autostart: true, setupDone: true, workspaceRoot: '/home/me/Documents/Agentry' })
+  assert.equal(loadSettings(dir).workspaceRoot, '/home/me/Documents/Agentry')
+  writeFileSync(join(dir, 'settings.json'), JSON.stringify({ workspaceRoot: 42 }))
+  assert.equal(loadSettings(dir).workspaceRoot, null)
 })

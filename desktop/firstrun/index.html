@@ -18,6 +18,8 @@
   .error { color: #c0392b; font-size: 13px; min-height: 1.2em; }
   .force { display: none; font-size: 13px; gap: 8px; align-items: center; }
   .force.show { display: flex; }
+  [hidden] { display: none !important; }
+  .path { padding: 10px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -32,6 +34,16 @@
     <button type="submit" class="primary" id="save">Save</button>
   </div>
 </form>
+<form id="folderForm" hidden>
+  <h1>Workspace folder</h1>
+  <div class="path" id="folderPath"></div>
+  <div class="error" id="folderError" role="alert"></div>
+  <div class="row">
+    <button type="button" id="choose">Choose folder</button>
+    <button type="button" id="skip">Skip</button>
+    <button type="submit" class="primary" id="continue">Continue</button>
+  </div>
+</form>
 <script>
   const $ = (id) => document.getElementById(id)
   const messages = { empty: 'Enter a key', weak: 'No system keychain was found', failed: 'Could not save the key', forbidden: 'Could not save the key' }
@@ -44,9 +56,35 @@
       $('error').textContent = messages[result.error] ?? messages.failed
       if (result.error === 'weak') $('force').classList.add('show')
       $('save').disabled = false
-    }
+    } else next()
   })
-  $('later').addEventListener('click', () => window.agentryDesktop.later())
+  $('later').addEventListener('click', async () => { await window.agentryDesktop.later(); next() })
+
+  // Step 2: the workspace folder. Chosen with the system's folder dialog (run by the app, not this page).
+  const params = new URLSearchParams(location.search)
+  let folder = params.get('folder') || ''
+  const show = () => { $('folderPath').textContent = folder }
+  function next() {
+    if (params.get('only') === 'key') { window.agentryDesktop.finish(null); return }
+    $('form').hidden = true
+    $('folderForm').hidden = false
+    show()
+  }
+  const fail = (text) => { $('folderError').textContent = text || '' }
+  $('choose').addEventListener('click', async () => {
+    fail('')
+    const result = await window.agentryDesktop.pickFolder()
+    if (result.error) fail(result.message || 'Could not use that folder')
+    else if (result.path) { folder = result.path; show() }
+  })
+  const done = async (value) => {
+    fail('')
+    $('continue').disabled = $('skip').disabled = true
+    const result = await window.agentryDesktop.finish(value)
+    if (result && result.error) { fail(result.message || 'Could not use that folder'); $('continue').disabled = $('skip').disabled = false }
+  }
+  $('folderForm').addEventListener('submit', (event) => { event.preventDefault(); done(folder || null) })
+  $('skip').addEventListener('click', () => done(null))
 </script>
 </body>
 </html>

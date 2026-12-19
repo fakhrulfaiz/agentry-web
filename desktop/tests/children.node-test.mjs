@@ -124,3 +124,19 @@ test('a disabled feature reaches the API as AGENTRY_FEATURES_DISABLE', async () 
     assert.equal(read('api.json').env.AGENTRY_FEATURES_DISABLE, 'bots')
   } finally { await handle.stop() }
 })
+
+test('the API child gets the chosen workspace folder, and a change restarts it on the new one', async () => {
+  const userData = join(root, 'u7')
+  const first = join(root, 'ws-one')
+  const second = join(root, 'ws-two')
+  const { handle } = await run(userData, { workspaceRoot: first })
+  try {
+    assert.equal(read('api.json').env.AGENTRY_WORKSPACES, first)
+    assert.equal(existsSync(first), true)
+    rmSync(join(out, 'api.json'))
+    await handle.update({ workspaceRoot: second })
+    for (let i = 0; i < 100 && !existsSync(join(out, 'api.json')); i++) await new Promise((r) => setTimeout(r, 100))
+    assert.equal(read('api.json').env.AGENTRY_WORKSPACES, second)
+    assert.equal(read('web.json').env.AGENTRY_WORKSPACES, '')
+  } finally { await handle.stop() }
+})

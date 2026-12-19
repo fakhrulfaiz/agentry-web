@@ -3,6 +3,8 @@ import { WeakBackendError } from './secrets.mjs'
 
 export const CHANNEL_SAVE = 'firstrun:save-key'
 export const CHANNEL_LATER = 'firstrun:later'
+export const CHANNEL_PICK_FOLDER = 'firstrun:pick-folder'
+export const CHANNEL_FINISH = 'firstrun:finish'
 
 /** Show the welcome page when there is no model key and the person has not chosen "Set up later". */
 export function needsWelcome(settings, secrets) {
@@ -11,9 +13,12 @@ export function needsWelcome(settings, secrets) {
 
 /**
  * @param {{ ipcMain: any, secrets: any, isOurPage(url: string): boolean,
- *   onSaved(key: string): void | Promise<void>, onLater(): void }} deps
+ *   onSaved(key: string): void | Promise<void>, onLater(): void,
+ *   folder?: { pick(): Promise<object>, finish(path: string | null): Promise<object> } }} deps
+ *   `folder` is the workspace step: `pick` the native folder dialog (run
+ *   here, in the main process), `finish` saves the choice (null = the default) and leaves the welcome page.
  */
-export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater }) {
+export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater, folder }) {
   // Only the app's own local pages may call these, never the web app's pages.
   const trusted = (event) => isOurPage(event.senderFrame?.url ?? '')
   ipcMain.handle(CHANNEL_SAVE, async (event, value, force) => {
@@ -34,4 +39,14 @@ export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLa
     onLater()
     return { ok: true }
   })
+  if (folder) {
+    ipcMain.handle(CHANNEL_PICK_FOLDER, async (event) => {
+      if (!trusted(event)) return { error: 'forbidden' }
+      return folder.pick()
+    })
+    ipcMain.handle(CHANNEL_FINISH, async (event, value) => {
+      if (!trusted(event)) return { error: 'forbidden' }
+      return folder.finish(typeof value === 'string' && value.trim() ? value : null)
+    })
+  }
 }
