@@ -44,9 +44,10 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { StackItem } from '@astryxdesign/core/Layout'
 import * as stylex from '@stylexjs/stylex'
 import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { LightBulbIcon, PaperClipIcon, PlusIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { AdjustmentsHorizontalIcon, LightBulbIcon, PaperClipIcon, PlusIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { AgentCommand, ReasoningEffort } from '@/api/types'
 import { APP_COMMANDS, AppCommandError, parseSlashLine, type AppCommandHandlers } from '@/commands/app-commands'
@@ -231,7 +232,9 @@ export function Composer({
   extraActions,
   modeControl,
   slim = false,
+  tucked = false,
   coding,
+  quote,
 }: {
   /** Resolves when the message was accepted; a rejection keeps the text in the composer. */
   onSend(text: string, files?: UserFile[]): Promise<void>
@@ -262,6 +265,10 @@ export function Composer({
   modeControl?: ReactNode
   /** The layout of a chat under way: input and send in one line, plain controls below. */
   slim?: boolean
+  /** With `slim`, for a composer floating over content: no box of its own, and the controls wait behind an Options button. */
+  tucked?: boolean
+  /** Something picked elsewhere on the page: a removable chip, added under the next message as `text`. */
+  quote?: { label: string; text: string; onRemove(): void } | null
   /**
    * Coding tools in the `@` menu. With `run`, a message that starts with a tool and a task goes straight to it (the text
    * clears only once the API accepted it; a refusal keeps it). Without `run` (a bot chat) the message is sent as usual
@@ -284,6 +291,7 @@ export function Composer({
   const attachments = useAttachments()
   const picker = useRef<HTMLInputElement | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState(false)
   // The tool and whether "New session" was picked from the `@` menu, until the message is sent.
   const picked = useRef<{ tool: string; newSession: boolean } | null>(null)
 
@@ -383,7 +391,11 @@ export function Composer({
         setValue('')
         return
       }
-      if (!(await runSlash(text))) await (files.length > 0 ? onSend(text, files) : onSend(text))
+      if (!(await runSlash(text))) {
+        const message = quote ? `${text}\n\n${quote.text}` : text
+        await (files.length > 0 ? onSend(message, files) : onSend(message))
+        quote?.onRemove()
+      }
       attachments.clear()
       picked.current = null
       setValue('')
@@ -410,6 +422,13 @@ export function Composer({
   const attach = <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
   const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} /> : null
 
+  const controls = (
+      <HStack gap={2} hAlign="between" vAlign="center" data-composer-controls="">
+        <HStack gap={1} vAlign="center">{attach}{extraActions}</HStack>
+        <HStack gap={1} vAlign="center" xstyle={menuStyles.plain}>{menus}{modeControl}</HStack>
+      </HStack>
+  )
+
   return (
     <div
       onDragOver={(event) => {
@@ -435,6 +454,7 @@ export function Composer({
       data-dragging={dragging || undefined}
       data-tall={density === 'spacious' || undefined}
       data-slim={slim || undefined}
+      data-tucked={(slim && tucked) || undefined}
       style={dragging ? { outline: '2px dashed var(--color-accent)', outlineOffset: 2, borderRadius: 16 } : undefined}
     >
     <input
@@ -448,6 +468,12 @@ export function Composer({
         event.target.value = ''
       }}
     />
+    {/* Above the input, so opening them does not move it. */}
+    {slim && tucked && (
+      <div data-composer-options="" data-open={optionsOpen || undefined}>
+        <div>{controls}</div>
+      </div>
+    )}
     <ChatComposer
       ref={root}
       value={value}
@@ -464,23 +490,19 @@ export function Composer({
       density={density}
       input={<ChatComposerInput triggers={triggers} maxRows={density === 'spacious' ? 14 : undefined} />}
       drawer={
-        attachments.items.length > 0 ? (
+        attachments.items.length > 0 || quote ? (
           <ChatComposerDrawer>
-            <AttachmentCards attachments={attachments} />
+            {quote && <HStack><Token size="sm" label={quote.label} onRemove={quote.onRemove} /></HStack>}
+            {attachments.items.length > 0 && <AttachmentCards attachments={attachments} />}
           </ChatComposerDrawer>
         ) : undefined
       }
       sendButton={<ChatSendButton isDisabled={attachments.uploading && !stopShown ? true : undefined} />}
       footerActions={slim ? undefined : <>{attach}{extraActions}{modeControl}</>}
-      sendActions={slim ? undefined : menus ?? undefined}
+      sendActions={!slim ? menus ?? undefined : tucked ? <Button label="Options" tooltip="Attach, model and permissions" variant="ghost" size="sm" isIconOnly icon={<Icon icon={AdjustmentsHorizontalIcon} />} aria-expanded={optionsOpen} onClick={() => setOptionsOpen(!optionsOpen)} /> : undefined}
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />
-    {slim && (
-      <HStack gap={2} hAlign="between" vAlign="center" data-composer-controls="">
-        <HStack gap={1} vAlign="center">{attach}{extraActions}</HStack>
-        <HStack gap={1} vAlign="center" xstyle={menuStyles.plain}>{menus}{modeControl}</HStack>
-      </HStack>
-    )}
+    {slim && !tucked && controls}
     </div>
   )
 }

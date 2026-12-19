@@ -18,27 +18,31 @@ import { Link } from '@astryxdesign/core/Link'
 import { ArrowDownTrayIcon, ArrowPathIcon, ArrowTopRightOnSquareIcon, ArrowUpTrayIcon, ChartBarIcon, ChartPieIcon, ChevronLeftIcon, ChevronRightIcon, PresentationChartBarIcon, TableCellsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, api } from '@/api/client'
+import { ApiError, api, csrfToken, CSRF_HEADER } from '@/api/client'
 import type { PublishDestinationList, PublishedSite, SessionApp, VaultSecretList } from '@/api/types'
 import { standaloneHtml } from '@/chat/deck'
 import { applyTextEdits, editableSource, type TextEdit } from '@/chat/app-edit'
 import { displayTitle } from '@/chat/display-title'
-import { blankDoc } from '@/chat/doc'
+import { blankDoc, docHtml } from '@/chat/doc'
 import { blankSheetJson, normalizeWorkbookJson, parseWorkbook, sheetFileName, workbookToCsv } from '@/chat/sheet'
+import { cellsWritten } from '@/chat/sheet-live'
 import { canvasGroupOf, type CanvasGroup } from '@/chat/canvas'
 import { usePanelConversation } from '@/chat/panel-data'
 import { usePreviewPanel } from '@/preview/store'
 import { AppBuilding, downloadApp, downloadDoc, saveBytes } from '@/ui/chat/AppCard'
-import { CanvasProgressCard } from '@/ui/chat/CanvasProgressCard'
 import { PublishDialog } from '@/ui/published/PublishDialog'
 import { AppFrame } from '@/ui/shared/AppFrame'
 import { CopyButton } from '@/ui/shared/CopyButton'
+import { WorkingVeil } from '@/ui/shared/WorkingVeil'
 import { FullscreenFrame } from '@/ui/shared/FullscreenFrame'
 import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { CodeBlock } from '@/ui/preview/renderers'
 import { normalizeDoc } from '@/ui/preview/doc-schema'
 import { DocEditor, type DocSaveResult } from '@/ui/preview/DocEditor'
-import { importFile } from '@/chat/sheet-import'
+import { DeckEditor } from '@/ui/preview/DeckEditor'
+import { blankDeck, deckHtml } from '@/chat/slide-deck'
+import { canvasSeed, dropCanvasSeed } from '@/chat/canvas-seed'
+import { shownOf } from '@/chat/sheet-import'
 import { SHEET_STATUS_WORDS, SheetEditor, type SheetControl, type SheetStatus, type SheetView } from '@/ui/preview/SheetEditor'
 
 /** The stored copy is the agent's last text when they agree once both are written the way the editor writes them. */
@@ -46,8 +50,14 @@ function sameDoc(stored: string, last: string | undefined, kind: string | undefi
   if (last === undefined) return false
   if (stored === last) return true
   if (kind === 'sheet') { const a = normalizeWorkbookJson(stored); return a !== null && a === normalizeWorkbookJson(last) }
-  return kind === 'doc' && normalizeDoc(stored) === normalizeDoc(last)
+  // Colour, size and alignment are not in the normalized text, so a styled copy only matches itself.
+  if (kind === 'deck') return deckHtml(stored) === deckHtml(last)
+  if (kind !== 'doc') return false
+  const html = docHtml(stored)
+  return !html.includes('style="') && normalizeDoc(html) === normalizeDoc(docHtml(last))
 }
+
+const SHEET_PHRASES = ['Thinking…', 'Planning the sheet…', 'Getting the first cells ready…', 'Still working…']
 
 const PREFIX = 'canvas:'
 /** The id of the version a person's edit makes (a call id is never this). */
@@ -70,6 +80,7 @@ const styles = stylex.create({
   title: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minInlineSize: 96 },
   fixed: { flexShrink: 0 },
   chip: { minInlineSize: 0, flexShrink: 1 },
+  sheetBox: { position: 'relative', display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, inlineSize: '100%' },
   stage: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, inlineSize: '100%' },
 })
 
@@ -136,12 +147,12 @@ const SAVE_ERRORS: Record<string, string> = {
 }
 
 export function CanvasView({ viewKey }: { viewKey: string }) {
-  const { canvas, send, sessionId } = usePanelConversation()
+  const { canvas, send, sessionId, isWorking = false } = usePanelConversation()
   const rest = viewKey.slice(PREFIX.length)
   const direct = rest.startsWith(APP_PART) ? rest.slice(APP_PART.length) : undefined
   const found = direct === undefined ? canvasGroupOf(canvas ?? [], rest) : (canvas ?? []).find((g) => g.appId === direct)
   const appId = direct ?? found?.appId
-  const calls = found?.versions.length ?? 0
+  const calls = (found?.versions.length ?? 0) + (found?.saves?.length ?? 0)
   // The current version from the API: read when the canvas opens, when a call adds a version, and after a save.
   const [stored, setStored] = useState<Stored | null>(null)
   const reload = useCallback(async () => {
@@ -149,7 +160,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
     try {
       const list = await api.listSessionApps(sessionId)
       const app = list.data.find((a) => a.app_id === appId)
-      if (app) setStored({ app, calls })
+      if (app) { dropCanvasSeed(appId); setStored({ app, calls }) }
     } catch {
       // The versions from the chat still show; editing waits for a read that works.
     }
@@ -160,7 +171,10 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   storedRef.current = stored
   const callsRef = useRef(calls)
   callsRef.current = calls
-  const group: CanvasGroup | undefined = found ?? (direct !== undefined && stored !== null ? { key: rest, appId: direct, title: displayTitle(stored.app.kind, stored.app.title, stored.app.html), kind: stored.app.kind, versions: [] } : undefined)
+  // Until the first read answers, what this tab last showed for the app.
+  const seed = stored === null ? canvasSeed(appId) : null
+  const known = stored?.app ?? seed
+  const group: CanvasGroup | undefined = found ?? (direct !== undefined && known !== null ? { key: rest, appId: direct, title: displayTitle(known.kind, known.title, known.html), kind: known.kind, versions: [] } : undefined)
   // Publishing: the sites already online (from every app) and the Vault say which hosts can be offered.
   const [publishing, setPublishing] = useState(false)
   const [sites, setSites] = useState<PublishedSite[]>([])
@@ -191,9 +205,20 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   const [replay, setReplay] = useState(0)
   const [device, setDevice] = useStoredChoice<(typeof DEVICE_IDS)[number]>('canvas-device', 'desktop', DEVICE_IDS)
   const [saveMark, setSaveMark] = useState('')
+  // Which cells are being filled, for the header.
+  const [filling, setFilling] = useState<string | null>(null)
   const [sheetView, setSheetView] = useState<SheetView>('sheet')
   const [chartCount, setChartCount] = useState(0)
   const [notices, setNotices] = useState<string[]>([])
+  // The rows of the file behind a sheet that shows only its first ones.
+  const [fileRows, setFileRows] = useState<number | null>(null)
+  const sheetAppId = found?.kind === 'sheet' || direct !== undefined ? appId : undefined
+  useEffect(() => {
+    if (sessionId === undefined || sheetAppId === undefined) return
+    const abort = new AbortController()
+    api.sheetData(sessionId, sheetAppId, abort.signal).then((r) => setFileRows(r?.data?.rows ?? null)).catch(() => undefined)
+    return () => abort.abort()
+  }, [sessionId, sheetAppId])
   const picker = useRef<HTMLInputElement>(null)
   const setSheetMark = useCallback((status: SheetStatus | null) => setSaveMark(status === null ? '' : SHEET_STATUS_WORDS[status]), [])
   // Presenting: the deck gets the keyboard.
@@ -208,20 +233,24 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
   // A person's edit is the newest version unless a call is being written or arrived after it (`stored` is then out of date).
   const current = stored !== null && stored.calls === calls ? stored.app : null
   // The stored copy is its own version only when a person changed it: the agent's last call already is that text.
-  const edit = current !== null && (current.edited === true || found === undefined) && group?.live === undefined && !sameDoc(current.html, group?.versions.at(-1)?.html, group?.kind) ? { callId: EDIT_ID, html: current.html } : undefined
+  // After a save, the copy read before it stays on screen until the new one arrives.
+  const latest = current ?? seed ?? (found?.savedLast === true ? stored?.app ?? null : null)
+  const edit = latest !== null && (latest.edited === true || found === undefined) && group?.live === undefined && !sameDoc(latest.html, group?.versions.at(-1)?.html, group?.kind) ? { callId: EDIT_ID, html: latest.html } : undefined
   const versions = group ? [...group.versions, ...(edit ? [edit] : []), ...(group.live ? [group.live] : [])] : []
   const shown = versions.find((v) => v.callId === chosen) ?? versions.at(-1)
-  if (!group || !shown) return <EmptyState title="Nothing to show" headingLevel={2} />
+  // An app asked for by id is unknown until the stored copy has been read.
+  if (!group || !shown) return stored === null && (direct !== undefined || found?.saves !== undefined) ? <AppBuilding title="your canvas" /> : <EmptyState title="Nothing to show" headingLevel={2} />
   const live = shown === group.live
   const newest = shown === versions.at(-1)
   const isDoc = group.kind === 'doc'
   const isSheet = group.kind === 'sheet'
   /** A document or spreadsheet is edited in place and saves itself: no frame, source view, Edit or Present. */
-  const isText = isDoc || isSheet
+  const isDeck = group.kind === 'deck'
+  const isText = isDoc || isSheet || isDeck
   const canEdit = current !== null && newest && !live && send !== undefined && shown.html !== ''
   const saveText = async (text: string): Promise<DocSaveResult> => {
     // The API refuses empty text: a cleared document saves as one empty paragraph.
-    const html = text.trim() === '' ? (isSheet ? blankSheetJson() : blankDoc()) : text
+    const html = text.trim() === '' ? (isSheet ? blankSheetJson() : isDeck ? blankDeck() : blankDoc()) : text
     const base = storedRef.current
     if (sessionId === undefined || appId === undefined || base === null) return { ok: false, message: 'Could not save.' }
     try {
@@ -287,10 +316,22 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
     setError(null)
     setNotices([])
     try {
-      const { workbook, notices: cut } = await importFile(file)
-      setNotices(cut)
+      const res = await fetch(`/api/agentry/agents/sheet/parse?${new URLSearchParams({ name: file.name }).toString()}`, {
+        method: 'POST',
+        headers: { [CSRF_HEADER]: csrfToken(), 'content-type': 'application/octet-stream' },
+        body: await file.arrayBuffer(),
+        credentials: 'same-origin',
+      })
+      const data = await res.json().catch(() => ({})) as { workbook?: import('@/chat/sheet').Workbook; notices?: string[]; full?: { name: string; rows: number; csv: string }; error?: string }
+      if (!res.ok || !data.workbook) throw new Error(data.error || 'Could not open this file.')
+      if (data.full !== undefined) {
+        if (sessionId === null || sessionId === undefined || appId === null || appId === undefined) throw new Error('This file is too large to open here.')
+        await api.saveSheetData(sessionId, appId, data.full)
+        setFileRows(data.full.rows)
+      }
+      setNotices(data.notices ?? [])
       setSheetView('sheet')
-      sheetControl.current?.replaceWorkbook(workbook)
+      sheetControl.current?.replaceWorkbook(data.workbook)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not open this file.')
     }
@@ -306,6 +347,10 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
       header={(present) => (
         <HStack gap={2} vAlign="center" wrap="nowrap" xstyle={styles.header}>
           <Text weight="medium" maxLines={1} xstyle={styles.title}>{group.title}</Text>
+          {isSheet && fileRows !== null && (() => {
+            const parsed = parseWorkbook(shown.html)
+            return parsed.ok ? <Text type="supporting" color="secondary" maxLines={1}>{shownOf(parsed.workbook, fileRows)}</Text> : null
+          })()}
           {versions.length > 1 && (
             <Selector label="Version" isLabelHidden size="sm" width={80} options={options} value={shown.callId} onChange={(v) => setChosen(v === versions.at(-1)!.callId ? null : v)} />
           )}
@@ -323,7 +368,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
           ) : (
             <>
               {!isText && <Button label="Edit" size="sm" variant="secondary" isDisabled={!canEdit} onClick={startEdit} />}
-              {!isText && <IconButton label="Present" tooltip="Present" size="sm" variant="ghost" icon={<Icon icon={PresentationChartBarIcon} size="sm" />} isDisabled={shown.html === ''} onClick={present} />}
+              {(!isText || isDeck) && <IconButton label="Present" tooltip="Present" size="sm" variant="ghost" icon={<Icon icon={PresentationChartBarIcon} size="sm" />} isDisabled={shown.html === ''} onClick={present} />}
               {isSheet && (
                 <>
                   <IconButton label="Add chart" tooltip="Add chart" size="sm" variant="ghost" icon={<Icon icon={ChartPieIcon} size="sm" />} isDisabled={live || !canEdit} onClick={() => sheetControl.current?.openAddChart()} />
@@ -373,7 +418,10 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
               {!isSheet && <Button label={site === undefined ? 'Publish' : 'Update'} size="sm" isDisabled={live || shown.html === '' || sessionId === undefined || appId === undefined} onClick={() => { loadHosts(); setPublishing(true) }} />}
             </>
           )}
-          {saveMark !== '' && <Text type="supporting" color="secondary" xstyle={styles.fixed} data-testid="canvas-save-mark">{saveMark}</Text>}
+          {/* The one sign of work here: what is being written, else whether it is saved. */}
+          {filling !== null || live
+            ? <Text type="supporting" color="secondary" maxLines={1} xstyle={styles.fixed} data-testid="canvas-writing">{filling !== null ? `Writing ${filling}` : 'Writing…'}</Text>
+            : saveMark !== '' && <Text type="supporting" color="secondary" xstyle={styles.fixed} data-testid="canvas-save-mark">{saveMark}</Text>}
         </HStack>
       )}
     >
@@ -428,15 +476,25 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
       <div ref={stage} data-testid="canvas-stage" {...stylex.props(styles.stage)}>
         {error !== null && <Banner status="error" title={error} />}
         {notices.length > 0 && <Banner status="warning" title={notices.join(' ')} />}
-        {live && <CanvasProgressCard label={`Building ${group.title}…`} live />}
         {isSheet && <input ref={picker} type="file" hidden data-testid="sheet-import-input" onChange={(e) => void importPicked(e.target.files?.[0])} />}
         {isSheet ? (
-          shown.html === '' || live ? <AppBuilding title={group.title} /> : (
-            <SheetEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} editable={current !== null && newest} onSave={saveText} controlRef={sheetControl} onStatus={setSheetMark} view={sheetView} onView={setSheetView} onChartCount={setChartCount} />
-          )
+          // The grid stays while the agent writes: what is new is filled into it.
+          <div {...stylex.props(styles.sheetBox)}>
+          {/* Until the first cell is written the sheet says it is being made; between saves, only a thin line. */}
+          {filling === null && (isWorking || live) && (
+            <WorkingVeil kind={cellsWritten(shown.html).length === 0 ? 'veil' : 'line'} phrases={SHEET_PHRASES} />
+          )}
+          <SheetEditor key={`${appId ?? group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={(live ? (group.savedLast === true ? known?.html : group.versions.at(-1)?.html) ?? known?.html : shown.html) || blankSheetJson()} {...(live ? { liveHtml: shown.html } : {})} editable={current !== null && newest && !live} onSave={saveText} controlRef={sheetControl} onStatus={setSheetMark} view={sheetView} onView={setSheetView} onChartCount={setChartCount} onFilling={setFilling} />
+          </div>
         ) : isDoc ? (
           shown.html === '' ? <AppBuilding title={group.title} /> : (
             <DocEditor key={`${group.key}:${chosen ?? 'newest'}:${String(replay)}`} html={shown.html} live={live} editable={current !== null && newest} onSave={saveText} onStatus={setSaveMark} />
+          )
+        ) : isDeck ? (
+          shown.html === '' ? <AppBuilding title={group.title} /> : current !== null && newest && !live ? (
+            <DeckEditor key={`${group.key}:${String(replay)}`} html={current.html} onSave={saveText} onStatus={setSaveMark} />
+          ) : (
+            <AppFrame key={`${shown.callId}:${String(replay)}`} title={group.title} html={shown.html} kind="deck" fill />
           )
         ) : mode === 'code' && !editing ? (
           <div data-testid="canvas-code" {...stylex.props(styles.code)}><CodeBlock text={shown.html} path="source.html" wrap /></div>

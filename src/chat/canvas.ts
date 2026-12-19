@@ -13,6 +13,10 @@ export interface CanvasGroup {
   title: string
   kind: AppKind
   versions: { callId: string; html: string }[]
+  /** Edits whose result carried no text: the stored copy has them. */
+  saves?: string[]
+  /** Whether such an edit is the latest thing that happened to the app. */
+  savedLast?: boolean
   /** The call being written. `html` is empty when there is nothing to preview yet, or a piece was missed. */
   live?: { callId: string; html: string }
 }
@@ -23,14 +27,17 @@ export function canvasGroups(items: MessageView[], live: LiveCall[]): CanvasGrou
   for (const view of items) {
     const app = isMiniApp(view) ? miniAppOf(view) : editedAppOf(view)
     if (app === null || view.kind !== 'tool') continue
-    const version = { callId: view.callId, html: app.html }
-    const group = find(app.appId)
-    if (group === undefined) groups.push({ key: view.callId, ...(app.appId === undefined ? {} : { appId: app.appId }), title: app.title, kind: app.kind, versions: [version] })
-    else {
-      group.title = app.title
-      group.kind = app.kind
-      group.versions.push(version)
+    let group = find(app.appId)
+    if (group === undefined) {
+      group = { key: view.callId, ...(app.appId === undefined ? {} : { appId: app.appId }), title: app.title, kind: app.kind, versions: [] }
+      groups.push(group)
     }
+    group.title = app.title
+    group.kind = app.kind
+    if (app.html === '') group.saves = [...(group.saves ?? []), view.callId]
+    else group.versions.push({ callId: view.callId, html: app.html })
+    if (app.html === '') group.savedLast = true
+    else delete group.savedLast
   }
   for (const call of live) {
     if (call.name !== SHOW_APP) continue
@@ -53,5 +60,5 @@ export function canvasGroups(items: MessageView[], live: LiveCall[]): CanvasGrou
 
 /** The group holding a call. A tab keyed by a call finds its group even after it turned out to be a later version. */
 export function canvasGroupOf(groups: readonly CanvasGroup[], callId: string): CanvasGroup | undefined {
-  return groups.find((g) => g.live?.callId === callId || g.versions.some((v) => v.callId === callId))
+  return groups.find((g) => g.live?.callId === callId || g.versions.some((v) => v.callId === callId) || g.saves?.includes(callId) === true)
 }

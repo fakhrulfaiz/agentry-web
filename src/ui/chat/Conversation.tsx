@@ -23,11 +23,13 @@
 import { ChangesCard, changesPlacement } from './ChangesCard'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { Button } from '@astryxdesign/core/Button'
 import { Banner } from '@astryxdesign/core/Banner'
 import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { VStack } from '@astryxdesign/core/VStack'
+import { XMarkIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
@@ -62,8 +64,12 @@ import type { UserFile } from '@/chat/attachments'
 import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
 import { Composer } from './Composer'
+import { CanvasFocus } from './CanvasFocus'
+import { dismissOpenFile, useOpenFilePath } from '@/chat/open-file'
+import { FileFocus } from '@/ui/preview/FileFocus'
+import { CanvasLayoutToggle, useCanvasLayout } from './CanvasSplit'
+import { clearCanvasSelection, useCanvasSelection } from '@/chat/canvas-selection'
 import { CanvasProgressCard } from './CanvasProgressCard'
-import { FloatingComposer } from './FloatingComposer'
 import { HelpersButton } from './HelpersButton'
 import { LearningNotices } from './LearningNotices'
 import { CONTINUE_AFTER_RESTART } from '@/chat/continue'
@@ -134,25 +140,6 @@ function PreviewControls() {
   )
 }
 
-function CanvasComposerDock({ children, liveLabel }: { children: ReactNode; liveLabel: string | null }) {
-  const { state } = usePreviewPanel()
-  const [open, setOpen] = useState(true)
-  const canvasActive = state.active.startsWith('view:canvas:') || state.active.startsWith('canvas:')
-  if (!canvasActive) {
-    return (
-      <VStack gap={2}>
-        {liveLabel ? <CanvasProgressCard label={liveLabel} live /> : null}
-        {children}
-      </VStack>
-    )
-  }
-  return (
-    <FloatingComposer open={open} onOpenChange={setOpen} label="Chat" progressLabel={liveLabel} live={!!liveLabel}>
-      {children}
-    </FloatingComposer>
-  )
-}
-
 const CLOSED_NOTICE: Record<ClosedReason, { title: string; description: string }> = {
   forbidden: {
     title: 'Live updates are not available',
@@ -181,7 +168,15 @@ function retryTexts(items: MessageView[]): Map<string, string> {
   return out
 }
 
-export function Conversation({ sessionId }: { sessionId: string }) {
+export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvasFile }: { sessionId: string; canvasFocus?: boolean; canvasApp?: string; canvasFile?: string }) {
+  // A chat made from Create starts canvas-first and stays so until "Open in chat".
+  const [focused, setFocused] = useState(canvasFocus)
+  /** The workspace file filling the canvas, when it is a file and not an app. */
+  const [focusFile, setFocusFile] = useState<string | null>(canvasFocus ? canvasFile ?? null : null)
+  const [composerOpen, setComposerOpen] = useState(false)
+  const [canvasLayout, setCanvasLayout] = useCanvasLayout()
+  const showComposer = useCallback(() => setComposerOpen(true), [])
+  const hideComposer = useCallback(() => setComposerOpen(false), [])
   const { state, loaded, ready, firstSend, connection, closedReason, send, stop, answer, runCommand } = useConversation(sessionId)
   const router = useRouter()
   const toast = useToast()
@@ -421,7 +416,18 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   const running =
     state.status === 'in_progress' || (state.status === 'requires_action' && !waitingOnSubagentsOnly(state))
   const openId = session?.id
-  const panel = useMemo(() => ({ ...panelData, ...(openId === undefined ? {} : { sessionId: openId }), ...(running ? {} : { send: (text: string) => void onSend(text).catch(() => {}) }) }), [running, panelData, onSend, openId])
+  const panel = useMemo(() => ({ ...panelData, isWorking: running, ...(openId === undefined ? {} : { sessionId: openId }), ...(running ? {} : { send: (text: string) => void onSend(text).catch(() => {}) }) }), [running, panelData, onSend, openId])
+  const selection = useCanvasSelection()
+  const openPath = useOpenFilePath()
+  const quote = useMemo(() => {
+    if (openPath === null) return selection === null ? null : { label: selection.label, text: selection.quote, onRemove: clearCanvasSelection }
+    const file = `> Open file: ${openPath}`
+    return {
+      label: selection === null ? openPath.slice(openPath.lastIndexOf('/') + 1) : selection.label,
+      text: selection === null ? file : `${file}\n${selection.quote}`,
+      onRemove: () => { clearCanvasSelection(); dismissOpenFile() },
+    }
+  }, [selection, openPath])
   // Every hook runs before the early return below (a hook after it crashed the page when a chat was not found).
   // Delivered files sit after the turn whose `present` call delivered them; any whose turn is not shown go last.
   const deliverables = useSessionDeliverables(sessionId ?? null, ready, !running)
@@ -475,60 +481,71 @@ export function Conversation({ sessionId }: { sessionId: string }) {
   const blank = loaded && state.items.length === 0 && state.turns.length === 0
   const shown: View = blank ? 'chat' : view
 
-  return (
-    <SignInHandoffContext.Provider value={signInHandoff}>
-    <PreviewPanelProvider sessionId={session?.id ?? null}>
-    <PanelConversationContext.Provider value={panel}>
-    <BrowserAutoOpen loaded={loaded && ready} />
-    {session && <CanvasAutoOpen key={session.id} />}
-    <SessionFilesContext.Provider value={session?.id ?? null}>
-    <HStack gap={0} xstyle={styles.page}>
-    <VStack xstyle={[styles.page, styles.column]}>
-      <TopBar
-        title={session && !blank ? <ChatTitleMenu sessionId={session.id} metadata={session.metadata} /> : undefined}
-        end={
-          <HStack gap={2} vAlign="center">
-            {session && !blank && <ChatEnvironmentChip environment={session.environment} />}
-            {session && !blank && <PreviewControls />}
-            <ConnectionPill connection={connection} />
-          </HStack>
+  // `floating`: the second composer, the one Ask chat opens over a canvas.
+  const composerFor = (floating: boolean) => (
+        <Composer
+          slim
+          tucked={floating}
+          quote={quote}
+          extraActions={<HelpersButton />}
+          modeControl={
+          <>
+            {session && !blank && <ApprovalLevelChip sessionId={session.id} mode={session.approval_mode} />}
+          </>
         }
-      />
-      {closedReason && <Banner status="warning" container="section" {...CLOSED_NOTICE[closedReason]} />}
-      {failure?.limit && <UsageLimitBanner message={failure.message} />}
-      {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={() => failure.retry?.()} />}
-      <VStack xstyle={styles.views}>
-        {!blank && <ViewTabs views={VIEWS} value={view} onChange={setView} />}
-        <VStack xstyle={[styles.chat, shown !== 'chat' && styles.inactive]} inert={shown !== 'chat'} data-testid="chat-pane">
+          onSend={onSend}
+          coding={{ tools: codingMentions, run: runCoding }}
+          onStop={onStop}
+          isRunning={running}
+          autoFocus
+          commands={commands}
+          dshCommands={dshCommands}
+          appHandlers={appHandlers}
+          onRunCommand={onRunCommand}
+          settings={{
+            models: modelOptions,
+            model: settings.model,
+            onModelChange: settings.setModel,
+            effort: settings.effort,
+            onEffortChange: settings.setEffort,
+          }}
+          status={failure && !failure.unavailable && !failure.limit ? { type: 'error', message: failure.message } : undefined}
+        />
+  )
+  const composer = composerFor(false)
+  const openInChat = () => {
+    // The chat opens with the same thing beside it: `?app=` is what opens the panel.
+    const shownApp = new URLSearchParams(window.location.search).get('app') ?? panelData.canvas?.filter((g) => g.kind !== 'app').at(-1)?.appId
+    const beside = focusFile !== null ? `?file=${encodeURIComponent(focusFile)}` : shownApp ? `?app=${encodeURIComponent(shownApp)}` : ''
+    window.history.replaceState(null, '', `/c/${encodeURIComponent(sessionId)}${beside}`)
+    setFocused(false)
+    setFocusFile(null)
+  }
+  const openFileCanvas = (path: string) => {
+    setFocusFile(path)
+    setComposerOpen(true)
+    setFocused(true)
+  }
+  // The way back from "Open in chat": offered while the chat has something made for the canvas.
+  const canvasMade = panelData.canvas?.filter((g) => g.kind !== 'app').at(-1)
+  const openCanvas = () => {
+    const app = canvasApp ?? canvasMade?.appId
+    window.history.replaceState(null, '', `/c/${encodeURIComponent(sessionId)}?${app ? `app=${encodeURIComponent(app)}&` : ''}focus=canvas`)
+    setComposerOpen(true)
+    setFocused(true)
+  }
+  const last = state.items.at(-1)
+
+  const chatLayout = (
           <ChatLayout
             xstyle={styles.chat}
-            density="spacious"
+            density={focused ? 'balanced' : 'spacious'}
             scrollButton={<StreamScrollButton />}
             composer={
-              <CanvasComposerDock liveLabel={state.status === 'in_progress' ? 'Working…' : null}>
-              <Composer
-                slim
-                extraActions={<HelpersButton />}
-                modeControl={session && !blank ? <ApprovalLevelChip sessionId={session.id} mode={session.approval_mode} /> : undefined}
-                onSend={onSend}
-                coding={{ tools: codingMentions, run: runCoding }}
-                onStop={onStop}
-                isRunning={running}
-                autoFocus
-                commands={commands}
-                dshCommands={dshCommands}
-                appHandlers={appHandlers}
-                onRunCommand={onRunCommand}
-                settings={{
-                  models: modelOptions,
-                  model: settings.model,
-                  onModelChange: settings.setModel,
-                  effort: settings.effort,
-                  onEffortChange: settings.setEffort,
-                }}
-                status={failure && !failure.unavailable && !failure.limit ? { type: 'error', message: failure.message } : undefined}
-              />
-              </CanvasComposerDock>
+              <VStack gap={2}>
+              {state.status === 'in_progress' && <CanvasProgressCard label="Working…" live onStop={onStop} />}
+              {composer}
+              </VStack>
             }
           >
             <ReplacedApps.Provider value={replaced}>
@@ -586,6 +603,82 @@ export function Conversation({ sessionId }: { sessionId: string }) {
             </SubagentItems.Provider>
             </ReplacedApps.Provider>
           </ChatLayout>
+  )
+
+  if (focused) {
+    return (
+      <SignInHandoffContext.Provider value={signInHandoff}>
+      <PreviewPanelProvider sessionId={session?.id ?? null}>
+      <PanelConversationContext.Provider value={{ ...panel, isWorking: running || sent || (firstSend !== null && !turnEnded) }}>
+      <SessionFilesContext.Provider value={session?.id ?? null}>
+      <VStack xstyle={styles.page}>
+        <TopBar
+          title={session ? <ChatTitleMenu sessionId={session.id} metadata={session.metadata} /> : undefined}
+          end={
+            <HStack gap={2} vAlign="center">
+              <CanvasLayoutToggle layout={canvasLayout} onChange={setCanvasLayout} />
+              <IconButton label="Close canvas" tooltip="Close canvas" variant="ghost" size="sm" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={openInChat} />
+              <ConnectionPill connection={connection} />
+            </HStack>
+          }
+        />
+        {closedReason && <Banner status="warning" container="section" {...CLOSED_NOTICE[closedReason]} />}
+        {failure?.limit && <UsageLimitBanner message={failure.message} />}
+        {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={() => failure.retry?.()} />}
+        <CanvasFocus
+          layout={canvasLayout}
+          onLayoutChange={setCanvasLayout}
+          chat={chatLayout}
+          canvas={panelData.canvas ?? []}
+          {...(focusFile !== null && session ? { file: <FileFocus key={focusFile} sessionId={session.id} path={focusFile} /> } : {})}
+          wanted={canvasApp ?? null}
+          running={running || sent || (firstSend !== null && !turnEnded)}
+          needsYou={state.status === 'requires_action' && !waitingOnSubagentsOnly(state)}
+          reply={last?.kind === 'assistant' ? last.text : last?.kind === 'notice' ? 'The reply stopped. Open in chat to see why.' : ''}
+          onOpenInChat={() => setCanvasLayout('split')}
+          onStop={onStop}
+          composerOpen={composerOpen}
+          onShowComposer={showComposer}
+          onHideComposer={hideComposer}
+        >
+          {composerFor(true)}
+        </CanvasFocus>
+        <RenameDialog session={renaming} onClose={() => setRenaming(null)} />
+      </VStack>
+      </SessionFilesContext.Provider>
+      </PanelConversationContext.Provider>
+      </PreviewPanelProvider>
+      </SignInHandoffContext.Provider>
+    )
+  }
+
+  return (
+    <SignInHandoffContext.Provider value={signInHandoff}>
+    <PreviewPanelProvider sessionId={session?.id ?? null}>
+    <PanelConversationContext.Provider value={panel}>
+    <BrowserAutoOpen loaded={loaded && ready} />
+    {session && <CanvasAutoOpen key={session.id} />}
+    <SessionFilesContext.Provider value={session?.id ?? null}>
+    <HStack gap={0} xstyle={styles.page}>
+    <VStack xstyle={[styles.page, styles.column]}>
+      <TopBar
+        title={session && !blank ? <ChatTitleMenu sessionId={session.id} metadata={session.metadata} /> : undefined}
+        end={
+          <HStack gap={2} vAlign="center">
+            {session && !blank && (canvasMade !== undefined || canvasApp !== undefined) && <Button label="Open in canvas" size="sm" variant="secondary" onClick={openCanvas} />}
+            {session && !blank && <ChatEnvironmentChip environment={session.environment} />}
+            {session && !blank && <PreviewControls />}
+            <ConnectionPill connection={connection} />
+          </HStack>
+        }
+      />
+      {closedReason && <Banner status="warning" container="section" {...CLOSED_NOTICE[closedReason]} />}
+      {failure?.limit && <UsageLimitBanner message={failure.message} />}
+      {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={() => failure.retry?.()} />}
+      <VStack xstyle={styles.views}>
+        {!blank && <ViewTabs views={VIEWS} value={view} onChange={setView} />}
+        <VStack xstyle={[styles.chat, shown !== 'chat' && styles.inactive]} inert={shown !== 'chat'} data-testid="chat-pane">
+          {chatLayout}
         </VStack>
         {!blank && (
           <VStack xstyle={[styles.chat, styles.belowChips, shown !== 'trajectory' && styles.inactive]} inert={shown !== 'trajectory'} data-testid="trajectory-pane">
@@ -595,7 +688,7 @@ export function Conversation({ sessionId }: { sessionId: string }) {
       </VStack>
       <RenameDialog session={renaming} onClose={() => setRenaming(null)} />
     </VStack>
-    {session && <PreviewPanel sessionId={session.id} idle={!running} {...sandboxEnvironmentProp(session.environment)} />}
+    {session && <PreviewPanel sessionId={session.id} idle={!running} onOpenCanvas={openFileCanvas} {...sandboxEnvironmentProp(session.environment)} />}
     </HStack>
     </SessionFilesContext.Provider>
     </PanelConversationContext.Provider>

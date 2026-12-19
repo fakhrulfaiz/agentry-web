@@ -85,7 +85,7 @@ const tint = (hue: string, percent: number): string =>
   `color-mix(in srgb, ${hue} ${percent}%, transparent)`;
 
 const TILES: {
-  id: ArtifactSeedId | "sheets";
+  id: ArtifactSeedId | "sheets" | "deck";
   label: string;
   kind: ArtifactKind;
   /** Overrides the colour of `kind`. */
@@ -99,6 +99,7 @@ const TILES: {
     kind: "slides",
     icon: PresentationChartBarIcon,
   },
+  { id: "deck", label: "Editable slides", kind: "slides", icon: PresentationChartBarIcon },
   { id: "website", label: "Website", kind: "code", icon: GlobeAltIcon },
   { id: "sheets", label: "Sheets", kind: "sheet", icon: TableCellsIcon },
   { id: "data", label: "Data", kind: "other", hue: "#14b8a6", icon: ChartBarSquareIcon },
@@ -122,7 +123,7 @@ type Item =
 
 function filterOf(item: Item): Exclude<Filter, "all"> {
   if (item.type === "app") {
-    return item.app.kind === "slides" ? "slides" : item.app.kind === "page" ? "websites" : item.app.kind === "doc" ? "docs" : item.app.kind === "sheet" ? "sheets" : "other";
+    return item.app.kind === "slides" || item.app.kind === "deck" ? "slides" : item.app.kind === "page" ? "websites" : item.app.kind === "doc" ? "docs" : item.app.kind === "sheet" ? "sheets" : "other";
   }
   // Pages, Markdown and CSV are all "code" to the preview, but not to someone looking for them.
   const name = item.artifact.name.toLowerCase();
@@ -138,6 +139,7 @@ function filterOf(item: Item): Exclude<Filter, "all"> {
 
 const APP_STYLE: Record<SessionApp["kind"], { icon: IconType; hue: string }> = {
   slides: KIND_STYLE.slides,
+  deck: KIND_STYLE.slides,
   doc: KIND_STYLE.doc,
   sheet: KIND_STYLE.sheet,
   page: { icon: GlobeAltIcon, hue: KIND_STYLE.code.hue },
@@ -462,8 +464,8 @@ export function ArtifactsPage() {
                 tile={tile}
                 isSoon={tile.id === "data"}
                 onPick={() =>
-                  tile.id === "docs" || tile.id === "sheets"
-                    ? router.push(draftHref(tile.id === "docs" ? "doc" : "sheet"))
+                  tile.id === "docs" || tile.id === "sheets" || tile.id === "deck"
+                    ? router.push(draftHref(tile.id === "docs" ? "doc" : tile.id === "deck" ? "deck" : "sheet"))
                     : router.push(isCreateKind(tile.id) ? createHref(tile.id) : seedHref(tile.id))
                 }
               />

@@ -17,7 +17,7 @@ import * as stylex from '@stylexjs/stylex'
 import { createContext, useContext } from 'react'
 import { canvasGroupOf } from '@/chat/canvas'
 import { standaloneHtml } from '@/chat/deck'
-import { docFileName, docToMarkdown } from '@/chat/doc'
+import { docFileName, docHtml, docToMarkdown } from '@/chat/doc'
 import { displayTitle } from '@/chat/display-title'
 import { appFileName, type AppKind, type MiniApp } from '@/chat/mini-app'
 import { usePanelConversation } from '@/chat/panel-data'
@@ -34,7 +34,7 @@ const styles = stylex.create({
   well: { overflow: 'hidden', borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-card'] },
 })
 
-const KIND_LABEL: Record<AppKind, string> = { app: 'Mini app', slides: 'Slides', page: 'Web page', doc: 'Document', sheet: 'Spreadsheet' }
+const KIND_LABEL: Record<AppKind, string> = { app: 'Mini app', slides: 'Slides', page: 'Web page', doc: 'Document', sheet: 'Spreadsheet', deck: 'Editable slides' }
 
 /** Saves bytes or text as a file the browser downloads. */
 export function saveBytes(name: string, data: BlobPart, type: string) {
@@ -52,7 +52,7 @@ export function downloadApp(app: Pick<MiniApp, 'title' | 'html' | 'kind'>) {
 
 /** A document as Markdown or as a standalone page. */
 export function downloadDoc(app: Pick<MiniApp, 'title' | 'html'>, format: 'md' | 'html') {
-  if (format === 'md') saveBytes(docFileName(app.title, 'md'), docToMarkdown(app.html), 'text/markdown')
+  if (format === 'md') saveBytes(docFileName(app.title, 'md'), docToMarkdown(docHtml(app.html)), 'text/markdown')
   else saveBytes(docFileName(app.title, 'html'), standaloneHtml({ ...app, kind: 'doc' }), 'text/html')
 }
 

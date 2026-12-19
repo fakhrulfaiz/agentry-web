@@ -1,7 +1,8 @@
 import { Conversation } from '@/ui/chat/Conversation'
 
-export default async function ConversationPage({ params }: { params: Promise<{ sessionId: string }> }) {
+export default async function ConversationPage({ params, searchParams }: { params: Promise<{ sessionId: string }>; searchParams: Promise<{ focus?: string; app?: string; file?: string }> }) {
   const { sessionId } = await params
   // A new key per session, so switching chats starts from a clean state.
-  return <Conversation key={sessionId} sessionId={sessionId} />
+  const { focus, app, file } = await searchParams
+  return <Conversation key={sessionId} sessionId={sessionId} canvasFocus={focus === 'canvas'} {...(app === undefined ? {} : { canvasApp: app })} {...(file === undefined ? {} : { canvasFile: file })} />
 }

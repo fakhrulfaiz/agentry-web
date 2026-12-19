@@ -134,7 +134,7 @@ export function AskAgentryLauncher() {
       onClick={askAgentryStore.open}
     />
   ) : (
-    <div {...stylex.props(styles.floater, onChat && styles.floaterOnChat)}>
+    <div {...stylex.props(styles.floater, onChat && styles.floaterOnChat)} data-ask-floater="">
       <IconButton
         label="Ask Agentry"
         tooltip={SHORTCUT}

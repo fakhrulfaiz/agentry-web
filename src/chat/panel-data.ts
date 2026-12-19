@@ -27,6 +27,8 @@ export interface PanelConversation {
   answer(actionId: string, a: ActionAnswer): Promise<void>
   /** Websites and slides for the canvas; absent where there is no canvas (bot rooms, Ask Agentry). */
   canvas?: CanvasGroup[]
+  /** A turn is under way, from the message being sent until it ends. */
+  isWorking?: boolean
   /** Sends a chat message; absent while a turn runs. */
   send?(text: string): void
 }

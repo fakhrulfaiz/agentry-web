@@ -4,23 +4,24 @@
  * makes the session (no model turn), then the app with the current content, once, however many times it is asked.
  */
 import { clipTitle, docTitle, sheetTitle } from '@/chat/display-title'
+import { deckTitle } from '@/chat/slide-deck'
 
 export { docTitle, sheetTitle }
 
-export type DraftKind = 'doc' | 'sheet'
+export type DraftKind = 'doc' | 'sheet' | 'deck'
 
-export const isDraftKind = (value: string | null | undefined): value is DraftKind => value === 'doc' || value === 'sheet'
+export const isDraftKind = (value: string | null | undefined): value is DraftKind => value === 'doc' || value === 'sheet' || value === 'deck'
 
 /** New-chat URL that opens the draft. */
 export const draftHref = (kind: DraftKind): string => `/?create=${kind}`
 
 /** What the app is called until the content has text. */
-export const FALLBACK_TITLE: Record<DraftKind, string> = { doc: 'Untitled document', sheet: 'Untitled spreadsheet' }
+export const FALLBACK_TITLE: Record<DraftKind, string> = { doc: 'Untitled document', sheet: 'Untitled spreadsheet', deck: 'Untitled slides' }
 
 const clip = clipTitle
 
 /** The first text of a draft's content, or null. */
-export const contentTitle = (kind: DraftKind, content: string): string | null => (kind === 'doc' ? docTitle(content) : sheetTitle(content))
+export const contentTitle = (kind: DraftKind, content: string): string | null => (kind === 'doc' ? docTitle(content) : kind === 'deck' ? deckTitle(content) : sheetTitle(content))
 
 export interface Promoted { sessionId: string; appId: string }
 

@@ -58,6 +58,10 @@ import { parseDiffKey } from '@/preview/diff'
 import { FileTree } from './FileTree'
 import { CanvasView, isCanvasViewKey } from './CanvasView'
 import { RendererBody } from './renderers'
+import { useOpenFile } from '@/chat/open-file'
+import { isSheetFile } from '@/chat/sheet-file'
+import { FileCanvas, opensInCanvas } from './FileCanvas'
+import { Button } from '@astryxdesign/core/Button'
 
 const SLIDE_MS = '220ms'
 
@@ -219,9 +223,10 @@ function formatBytes(n?: number): string {
 }
 
 function FileView({
-  sessionId, path, size, tree, reloadKey, onMissing,
-}: { sessionId: string; path: string; size?: number; tree: TreeNode[]; reloadKey: number; onMissing(): void }) {
+  sessionId, path, size, tree, reloadKey, onMissing, onOpenCanvas,
+}: { sessionId: string; path: string; size?: number; tree: TreeNode[]; reloadKey: number; onMissing(): void; onOpenCanvas?: (path: string) => void }) {
   const { state, actions } = usePreviewPanel()
+  useOpenFile(state.open && opensInCanvas(path) ? path : null)
   const choices = useMemo(() => renderersFor(basename(path)), [path])
   const [chosen, setChosen] = useState<RendererId | null>(null)
   const [runScripts, setRunScripts] = useState(false)
@@ -268,6 +273,7 @@ function FileView({
               <ToggleButton value="code" label={codeId === 'docx' ? 'Text' : 'Code'} />
             </ToggleButtonGroup>
           )}
+          {onOpenCanvas && opensInCanvas(path) && <Button label="Open in canvas" size="sm" variant="secondary" onClick={() => onOpenCanvas(path)} />}
           <IconButton label={copied ? 'Copied' : 'Copy'} tooltip={copied ? 'Copied' : 'Copy'} variant="ghost" size="sm" icon={<Icon icon={copied ? CheckIcon : ClipboardDocumentIcon} size="sm" />} onClick={() => void copy()} />
           <IconButton label="Download" tooltip="Download" variant="ghost" size="sm" href={fileUrl(sessionId, path, true)} icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} />
           <IconButton label="Files" tooltip="Files" variant="ghost" size="sm" icon={<Icon icon={FolderIcon} size="sm" />} onClick={actions.toggleTree} />
@@ -281,7 +287,9 @@ function FileView({
           </div>
         )}
         <div {...stylex.props(styles.content)}>
-          <RendererBody id={id} sessionId={sessionId} path={path} reloadKey={reloadKey + retry} wrap runScripts={runScripts} onMissing={onMissing} onRetry={() => setRetry((k) => k + 1)} />
+          {isSheetFile(path) && chosen === null
+            ? <FileCanvas key={path} sessionId={sessionId} path={path} reloadKey={reloadKey} />
+            : <RendererBody id={id} sessionId={sessionId} path={path} reloadKey={reloadKey + retry} wrap runScripts={runScripts} onMissing={onMissing} onRetry={() => setRetry((k) => k + 1)} />}
         </div>
       </div>
     </>
@@ -390,7 +398,7 @@ function Tab({
   )
 }
 
-export function PreviewPanel({ sessionId, idle, environmentId }: { sessionId: string; idle: boolean; environmentId?: string }) {
+export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: { sessionId: string; idle: boolean; environmentId?: string; onOpenCanvas?: (path: string) => void }) {
   const { state, actions } = usePreviewPanel()
   const [entries, setEntries] = useState<{ path: string; size?: number }[]>([])
   const [reloadKey, setReloadKey] = useState(0)
@@ -505,7 +513,7 @@ export function PreviewPanel({ sessionId, idle, environmentId }: { sessionId: st
             {tree.length === 0 ? <EmptyState title="No files yet" headingLevel={2} /> : <FileTree tree={tree} onOpen={actions.openFile} />}
           </div>
         ) : (
-          <FileView sessionId={sessionId} path={state.active} size={entries.find((e) => e.path === state.active)?.size} tree={tree} reloadKey={reloadKey} onMissing={load} />
+          <FileView sessionId={sessionId} path={state.active} size={entries.find((e) => e.path === state.active)?.size} tree={tree} reloadKey={reloadKey} onMissing={load} {...(onOpenCanvas ? { onOpenCanvas } : {})} />
         )}
         {environmentId !== undefined && state.terminals.map((t) => (
           // Every terminal stays mounted so its shell survives switching tabs; closing the tab closes the shell.

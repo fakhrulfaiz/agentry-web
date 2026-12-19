@@ -14,7 +14,8 @@
  */
 import * as stylex from '@stylexjs/stylex'
 import { deckPrefix, EDIT_STYLE } from '@/chat/deck'
-import { docPrefix } from '@/chat/doc'
+import { docHtml, docPrefix } from '@/chat/doc'
+import { deckHtml } from '@/chat/slide-deck'
 import type { TextEdit } from '@/chat/app-edit'
 import type { AppKind } from '@/chat/mini-app'
 import { isDarkNow } from './use-is-dark'
@@ -64,7 +65,11 @@ const isTextEdit = (v: unknown): v is TextEdit =>
 
 /** A new version of an app is a new frame (a fresh page that says ready), so its state starts over. */
 export function AppFrame(props: AppFrameProps) {
-  return <AppFrameInner key={props.live ? 'live' : `${props.edit ? 'edit:' : ''}${props.kind ?? 'app'}:${props.html}`} {...props} />
+  // A document arrives as Markdown or as a stored document: neither can be appended to a frame, so it is written whole.
+  const shown = props.kind === 'doc' ? { ...props, html: docHtml(props.html), live: false }
+    : props.kind === 'deck' ? { ...props, kind: 'slides' as const, html: deckHtml(props.html), live: false }
+    : props
+  return <AppFrameInner key={shown.live ? 'live' : `${shown.edit ? 'edit:' : ''}${shown.kind ?? 'app'}:${shown.html}`} {...shown} />
 }
 
 interface AppFrameProps {

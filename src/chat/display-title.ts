@@ -4,6 +4,8 @@
  * spreadsheet's first cell with text), up to 60 characters. Entities written as HTML in a title are decoded.
  */
 import { parseRef, parseWorkbook } from './sheet'
+import { docHtml } from './doc'
+import { deckTitle } from './slide-deck'
 import { plainTitle } from './mini-app'
 
 const TITLE_MAX = 60
@@ -14,7 +16,7 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 
 /** The first line of text of a document's HTML (its first heading or paragraph), or null while it has none. */
 export function docTitle(html: string): string | null {
-  const text = html
+  const text = docHtml(html)
     .replace(/<\/(p|h[1-6]|li|blockquote|pre|tr|div)>|<br\s*\/?>/giu, '\n')
     .replace(/<[^>]*>/gu, '')
     .replace(/&(amp|lt|gt|quot|nbsp|#39);/gu, (_m, name: string) => ENTITIES[name] ?? '')
@@ -41,12 +43,12 @@ export function sheetTitle(json: string): string | null {
   return null
 }
 
-const PLACEHOLDER = /^untitled (document|spreadsheet)$/iu
+const PLACEHOLDER = /^untitled (document|spreadsheet|slides)$/iu
 
 /** The title to show for a stored app. */
 export function displayTitle(kind: string | undefined, title: string, html: string): string {
   const plain = plainTitle(title)
   if (!PLACEHOLDER.test(plain)) return plain
-  const own = kind === 'doc' ? docTitle(html) : kind === 'sheet' ? sheetTitle(html) : null
+  const own = kind === 'doc' ? docTitle(html) : kind === 'sheet' ? sheetTitle(html) : kind === 'deck' ? deckTitle(html) : null
   return own ?? plain
 }
