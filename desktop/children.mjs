@@ -85,7 +85,8 @@ export async function startAgentry(opts, deps = {}) {
   const { userData } = opts
   let workspaceRoot = opts.workspaceRoot ?? join(userData, 'workspaces')
   mkdirSync(workspaceRoot, { recursive: true })
-  const runtime = opts.runtime ?? process.execPath
+  const runtime = opts.runtime ?? process.execPath // the web child (and, without a shipped node, the API host)
+  const apiRuntime = opts.runtime ?? paths.nodeBinary ?? runtime // Windows: the API host runs on the shipped node.exe
   const dataDir = join(userData, 'data')
   const home = join(userData, 'home')
   const dshHome = join(userData, 'dsh')
@@ -159,7 +160,7 @@ export async function startAgentry(opts, deps = {}) {
   }
 
   const apiSup = supervise({
-    name: 'api', command: runtime, cwd: paths.dsh.cwd ?? dshRoot,
+    name: 'api', command: apiRuntime, cwd: paths.dsh.cwd ?? dshRoot,
     args: ['--import', fileUrl(paths.guard), ...paths.dsh.args, '--profile', 'agents', '--no-open', '--host', '127.0.0.1', '--port', String(apiPort)],
     env: apiEnv(features, modelKey), stdin: stdinLine, probeHeaders, healthUrl: `${apiUrl}/health`, logFile: join(userData, 'logs', 'api.log'),
     onState: (s) => {

@@ -10,15 +10,30 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 
 /**
- * @param {{ resources: string, dev?: boolean, checkouts?: { dsh?: string, api?: string, web?: string } }} opts
+ * The plain `node.exe` the API host runs on in Windows builds (spike 2026-12-19): DSH's Windows sandbox runner needs a
+ * console-subsystem Node, and `electron.exe` has none. Only win32 packaged builds ship one (`resources/node/node.exe`,
+ * see scripts/desktop-assemble.sh); elsewhere the API host stays on Electron's own Node.
+ * @param {string} resources
+ * @param {NodeJS.Platform} [platform]
+ */
+export function nodeBinaryFor(resources, platform = process.platform) {
+  if (platform !== 'win32') return undefined
+  const file = join(resources, 'node', 'node.exe')
+  return existsSync(file) ? file : undefined
+}
+
+/**
+ * @param {{ resources: string, dev?: boolean, checkouts?: { dsh?: string, api?: string, web?: string }, platform?: NodeJS.Platform }} opts
  * @returns {{ source: 'packaged' | 'checkouts', guard: string,
- *   dsh: { args: string[], cwd?: string, root?: string }, apiPackage: string, webDir: string, webArgs: string[], webStandalone: boolean }}
+ *   dsh: { args: string[], cwd?: string, root?: string }, apiPackage: string, webDir: string, webArgs: string[], webStandalone: boolean, nodeBinary?: string }}
  */
 export function resolvePaths(opts) {
   const guard = join(here, 'guard.mjs')
   const assembled = join(opts.resources, 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
   if (existsSync(assembled)) {
+    const nodeBinary = nodeBinaryFor(opts.resources, opts.platform)
     return {
+      ...(nodeBinary ? { nodeBinary } : {}),
       source: 'packaged',
       guard,
       dsh: { args: [assembled] },

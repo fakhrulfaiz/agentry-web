@@ -163,3 +163,12 @@ test('switching the API address restarts only the web child, which then talks to
     assert.equal(handle.upstream(), handle.apiUrl)
   } finally { await handle.stop() }
 })
+
+test('a shipped node binary runs the API host only; the web child stays on the shell runtime', async () => {
+  const seen = []
+  const fake = (o) => { seen.push([o.name, o.command]); return { pid: () => 1, restart: async () => {}, stop: async () => {} } }
+  const h = await startAgentry({ resources: root, userData: join(root, 'u-node2') }, { paths: { ...paths(), nodeBinary: '/shipped/node.exe' }, supervise: (o) => { const s = fake(o); if (o.name === 'api') queueMicrotask(() => o.onState('up')); return s } })
+  await new Promise((r) => setTimeout(r, 50))
+  await h.stop()
+  assert.deepEqual(seen.sort(), [['api', '/shipped/node.exe'], ['web', process.execPath]])
+})
