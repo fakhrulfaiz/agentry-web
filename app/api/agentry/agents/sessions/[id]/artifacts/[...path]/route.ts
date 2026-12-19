@@ -1,4 +1,5 @@
 import { agentryHeaders, agentryUrl, jsonError } from '@/server/agentry'
+import { checkCsrf } from '@/server/csrf'
 import { allowedPath } from '@/server/allowlist'
 import { artifactContentType, artifactDisposition, sanitizeArtifactSegments } from '@/server/artifact-bytes'
 import { parseRange, sliceStream } from '@/server/byte-range'
@@ -77,4 +78,36 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string; pat
     }
   }
   return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers })
+}
+
+/** Saves a workspace file back; `?base=` is the version the browser opened, checked upstream. */
+export async function PUT(req: Request, ctx: { params: Promise<{ id: string; path: string[] }> }): Promise<Response> {
+  const { id, path: segments } = await ctx.params
+  if (sanitizeArtifactSegments(segments) === undefined || !ID_SEGMENT.test(id)) return jsonError(404, 'not_found')
+  let auth: Awaited<ReturnType<typeof requireCredential>>
+  try {
+    auth = await requireCredential()
+  } catch (error) {
+    return authFailure(error)
+  }
+  if (!checkCsrf(req, auth.session)) return jsonError(403, 'invalid_csrf')
+  const query = new URLSearchParams({ base: new URL(req.url).searchParams.get('base') ?? '' })
+  let upstream: Response
+  try {
+    upstream = await fetch(agentryUrl(`/agents/sessions/${encodeURIComponent(id)}/artifacts/${segments.map((s) => encodeURIComponent(s)).join('/')}?${query.toString()}`), {
+      method: 'PUT',
+      headers: agentryHeaders(auth.authorization, { 'content-type': 'application/octet-stream' }),
+      body: await req.arrayBuffer(),
+      signal: req.signal,
+      cache: 'no-store',
+    })
+  } catch (error) {
+    if (req.signal.aborted) throw error
+    return jsonError(502, 'upstream_unavailable')
+  }
+  if (upstream.status === 401) {
+    await upstream.body?.cancel()
+    return signedOut(auth.session)
+  }
+  return new Response(upstream.body, { status: upstream.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
 }

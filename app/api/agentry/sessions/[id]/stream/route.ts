@@ -43,7 +43,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   }
   if (!upstream.ok) return relay(upstream)
 
-  return new Response(upstream.body, {
+  return new Response(upstream.body && endOnError(upstream.body), {
     status: upstream.status,
     headers: {
       'content-type': 'text/event-stream',
@@ -51,5 +51,22 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       'cache-control': 'no-store, no-transform',
       'x-accel-buffering': 'no',
     },
+  })
+}
+
+/** A stream that breaks (fetch gives up on one that is silent for 5 minutes) just ends; the client reconnects with `Last-Event-ID`. */
+function endOnError(body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+  const reader = body.getReader()
+  return new ReadableStream({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read()
+        if (done) controller.close()
+        else controller.enqueue(value)
+      } catch {
+        controller.close()
+      }
+    },
+    cancel: (reason) => reader.cancel(reason).catch(() => {}),
   })
 }

@@ -4,7 +4,7 @@ export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 /** Names under `/agents/` that are routes, never an agent id. */
 const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers'])
 
-type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'workflow' | 'workflow_part' }
+type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'workflow' | 'workflow_part' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -59,6 +59,8 @@ const SNAPSHOT_ID = /^snap_[a-f0-9]{32}$/
 const NOTE_ID = /^note_[a-f0-9]{32}$/
 /** Workflow ids. */
 const WORKFLOW_ID = /^wf_[a-f0-9]{32}$/
+/** Registry MCP server ids. */
+const MCP_SERVER_ID = /^mcps_[a-f0-9]{32}$/
 /** Kanban card ids. */
 const KANBAN_CARD_ID = /^kb_[a-f0-9]{32}$/
 
@@ -89,6 +91,8 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'apps'] },
   // A person's text edit of one app (a new version, saved with the `updated_at` they saw).
   { methods: ['PUT'], segments: ['agents', 'sessions', SESSION, 'apps', APP] },
+  // The whole file behind a sheet that shows only its first rows.
+  { methods: ['GET', 'PUT'], segments: ['agents', 'sessions', SESSION, 'apps', APP, 'data'] },
   // Puts one app online after the person confirmed (the Publish dialog).
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'apps', APP, 'publish'] },
   // Files each turn changed, and one file's diff.
@@ -150,6 +154,11 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', AGENT, 'mcp_servers'] },
   { methods: ['DELETE'], segments: ['agents', AGENT, 'mcp_servers', { id: 'mcp_label' }] },
   { methods: ['POST'], segments: ['agents', 'mcp_servers', 'test'] },
+  // MCP server registry (owner-level): list/create, get/update/delete, test and call a tool.
+  { methods: ['GET', 'POST'], segments: ['agents', 'mcp_servers'] },
+  { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'mcp_servers', { id: 'mcp_server' }] },
+  { methods: ['POST'], segments: ['agents', 'mcp_servers', { id: 'mcp_server' }, 'test'] },
+  { methods: ['POST'], segments: ['agents', 'mcp_servers', { id: 'mcp_server' }, 'call'] },
   // Self-learning: availability, an agent's notes and learned skills (review, edit, forget).
   { methods: ['GET'], segments: ['agents', 'learning'] },
   { methods: ['GET'], segments: ['agents', 'learning', 'usage'] },
@@ -206,9 +215,11 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'problems'] },
   { methods: ['POST'], segments: ['agents', 'problems', { id: 'problem' }, 'dismiss'] },
   { methods: ['POST'], segments: ['agents', 'problems', { id: 'problem' }, 'retry'] },
-  // Saved app tools: list and delete (made by the Agentry assistant).
-  { methods: ['GET'], segments: ['agents', 'app-tools'] },
+  // Saved app tools: list, make from a connector's action (and list those actions), delete.
+  { methods: ['GET', 'POST'], segments: ['agents', 'app-tools'] },
+  { methods: ['GET'], segments: ['agents', 'app-tools', 'actions'] },
   { methods: ['DELETE'], segments: ['agents', 'app-tools', APP_TOOL] },
+  { methods: ['POST'], segments: ['agents', 'app-tools', APP_TOOL, 'run'] },
   // Model providers (Settings → Models); keys go up and are never returned.
   { methods: ['GET'], segments: ['agents', 'model-providers'] },
   { methods: ['POST', 'DELETE'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER] },
@@ -305,6 +316,7 @@ function matches(rule: Segment, part: string): boolean {
   if (!ID_SEGMENT.test(part)) return false
   if (rule.id === 'skill') return SKILL_ID.test(part)
   if (rule.id === 'note') return NOTE_ID.test(part)
+  if (rule.id === 'mcp_server') return MCP_SERVER_ID.test(part)
   if (rule.id === 'kanban_card') return KANBAN_CARD_ID.test(part)
   if (rule.id === 'workflow') return WORKFLOW_ID.test(part)
   if (rule.id === 'snapshot') return SNAPSHOT_ID.test(part)

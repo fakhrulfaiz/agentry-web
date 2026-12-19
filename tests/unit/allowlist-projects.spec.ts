@@ -42,10 +42,13 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('app tools proxy paths', () => {
-  it('allows list and delete only', () => {
+  it('allows list, create, delete and the actions of an app', () => {
     expect(isAllowed('GET', '/agents/app-tools')).toBe(true)
+    expect(isAllowed('POST', '/agents/app-tools')).toBe(true)
+    expect(isAllowed('GET', '/agents/app-tools/actions')).toBe(true)
+    expect(isAllowed('POST', '/agents/app-tools/at_1/run')).toBe(true)
     expect(isAllowed('DELETE', '/agents/app-tools/at_1')).toBe(true)
-    for (const [method, path] of [['POST', '/agents/app-tools'], ['GET', '/agents/app-tools/at_1'], ['DELETE', '/agents/app-tools'], ['GET', '/agents/app-tools/a%2Fb']]) {
+    for (const [method, path] of [['POST', '/agents/app-tools/actions'], ['GET', '/agents/app-tools/at_1'], ['DELETE', '/agents/app-tools'], ['GET', '/agents/app-tools/a%2Fb']]) {
       expect(isAllowed(method, path), `${method} ${path}`).toBe(false)
     }
   })

@@ -15,9 +15,13 @@ import type {
   BitwardenConnectInput,
   BitwardenItem,
   McpServerInput,
+  McpServerCreateInput,
+  McpServerList,
+  McpServer,
   McpHttpTransport,
   McpStdioTransport,
   McpTestResult,
+  McpCallResult,
   VaultLoginAnswer,
   VaultSecretInput,
   VaultSecretList,
@@ -85,6 +89,8 @@ import type {
   CreateSessionParams,
   OAIProject,
   AppToolList,
+  AppActionList,
+  AppToolEntry,
   CreateProjectParams,
   UpdateProjectParams,
   ApprovalMode,
@@ -596,13 +602,46 @@ export const api = {
   },
 
   /** Makes an app by hand (a blank document or spreadsheet) in a chat, with no model turn (`POST /v1/agents/sessions/{id}/apps`). */
-  createSessionApp(id: string, body: { title: string; kind: 'doc' | 'sheet'; html: string }): Promise<CreatedSessionApp> {
+  createSessionApp(id: string, body: { title: string; kind: 'doc' | 'sheet' | 'deck'; html: string }): Promise<CreatedSessionApp> {
     return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}/apps`, body)
   },
 
   /** Saves a person's edit of an app as its newest version; 409 `app_changed` when `baseUpdatedAt` is no longer current. */
   saveSessionApp(id: string, appId: string, html: string, baseUpdatedAt: number): Promise<SessionApp> {
     return request('PUT', `${AGENTRY}/agents/sessions/${seg(id)}/apps/${seg(appId)}`, { html, base_updated_at: baseUpdatedAt })
+  },
+
+  /** The file behind a sheet that shows only its first rows, or null. */
+  sheetData(id: string, appId: string, signal?: AbortSignal): Promise<{ data: { name: string; rows: number } | null }> {
+    return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/apps/${seg(appId)}/data`, undefined, signal)
+  },
+
+  /** Keeps the whole of a file too large for a sheet beside that sheet, for the agent to compute on. */
+  async saveSheetData(id: string, appId: string, file: { name: string; rows: number; csv: string }): Promise<void> {
+    const query = new URLSearchParams({ name: file.name, rows: String(file.rows) })
+    const res = await fetch(`${AGENTRY}/agents/sessions/${seg(id)}/apps/${seg(appId)}/data?${query.toString()}`, {
+      method: 'PUT',
+      headers: { accept: 'application/json', 'content-type': 'text/csv', [CSRF_HEADER]: csrfToken() },
+      body: file.csv,
+      credentials: 'same-origin',
+    })
+    if (!res.ok) throw await toError(res)
+  },
+
+  /** Makes a file at the top of a chat's workspace; a taken name gets a number. Returns the name it got. */
+  async createWorkspaceFile(id: string, name: string, bytes: Blob): Promise<string> {
+    const dot = name.lastIndexOf('.')
+    for (let n = 1; ; n++) {
+      const file = n === 1 ? name : dot > 0 ? `${name.slice(0, dot)}-${String(n)}${name.slice(dot)}` : `${name}-${String(n)}`
+      const res = await fetch(`${AGENTRY}/agents/sessions/${seg(id)}/artifacts/${encodeURIComponent(file)}?base=new`, {
+        method: 'PUT',
+        headers: { accept: 'application/json', 'content-type': 'application/octet-stream', [CSRF_HEADER]: csrfToken() },
+        body: bytes,
+        credentials: 'same-origin',
+      })
+      if (res.ok) return file
+      if (res.status !== 409 || n >= 20) throw await toError(res)
+    }
   },
 
   /** Puts an app online (`html` is the whole page); 409 `no_host` when the destination is not set up. */
@@ -953,6 +992,18 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/app-tools`)
   },
 
+  listAppActions(app: string): Promise<AppActionList> {
+    return request('GET', `${AGENTRY}/agents/app-tools/actions?app=${encodeURIComponent(app)}`)
+  },
+
+  createAppTool(app: string, slug: string): Promise<AppToolEntry> {
+    return request('POST', `${AGENTRY}/agents/app-tools`, { app, slug })
+  },
+
+  runAppTool(id: string, args: Record<string, unknown>): Promise<{ ok: true; result: unknown } | { ok: false; error: { message: string } }> {
+    return request('POST', `${AGENTRY}/agents/app-tools/${seg(id)}/run`, { arguments: args })
+  },
+
   deleteAppTool(id: string): Promise<{ id: string; object: 'app_tool.deleted'; deleted: true }> {
     return request('DELETE', `${AGENTRY}/agents/app-tools/${seg(id)}`)
   },
@@ -1251,6 +1302,28 @@ export const api = {
   testMcpServer(transport: McpHttpTransport | McpStdioTransport, agentId?: string): Promise<McpTestResult> {
     return request('POST', `${AGENTRY}/agents/mcp_servers/test`, { transport, ...(agentId ? { agent_id: agentId } : {}) })
   },
+  // Registry MCP servers (owner-level). Add to an agent by id via agent.mcp_servers.
+  listMcpServers(): Promise<McpServerList> {
+    return request('GET', `${AGENTRY}/agents/mcp_servers`)
+  },
+  createMcpServer(input: McpServerCreateInput): Promise<McpServer> {
+    return request('POST', `${AGENTRY}/agents/mcp_servers`, input)
+  },
+  getMcpServer(id: string): Promise<McpServer> {
+    return request('GET', `${AGENTRY}/agents/mcp_servers/${seg(id)}`)
+  },
+  updateMcpServer(id: string, patch: Partial<McpServerCreateInput>): Promise<McpServer> {
+    return request('POST', `${AGENTRY}/agents/mcp_servers/${seg(id)}`, patch)
+  },
+  deleteMcpServer(id: string): Promise<{ id: string; deleted: boolean }> {
+    return request('DELETE', `${AGENTRY}/agents/mcp_servers/${seg(id)}`)
+  },
+  testMcpServerById(id: string, agentId?: string): Promise<McpTestResult & { server: McpServer }> {
+    return request('POST', `${AGENTRY}/agents/mcp_servers/${seg(id)}/test`, agentId ? { agent_id: agentId } : {})
+  },
+  callMcpServerTool(id: string, input: { tool: string; arguments?: Record<string, unknown>; agent_id?: string }): Promise<McpCallResult> {
+    return request('POST', `${AGENTRY}/agents/mcp_servers/${seg(id)}/call`, input)
+  },
   async deleteVaultSecret(name: string): Promise<void> {
     await request('DELETE', `${AGENTRY}/agents/vault/secrets/${seg(name)}`)
   },
@@ -1444,7 +1517,7 @@ interface WireToolGroup {
   id: string
   label: string
   summary: string
-  tools: Array<{ name: string; tokens: number | null }>
+  tools: Array<{ name: string; tokens: number | null; description?: string | null; parameters?: Record<string, unknown> | null }>
   tokens: number
   defaults: ToolGroupInfo['defaults']
   locked?: boolean
@@ -1464,7 +1537,7 @@ interface WirePreset {
 }
 
 function toToolGroup(g: WireToolGroup): ToolGroupInfo {
-  return { name: g.id, title: g.label, description: g.summary, tools: g.tools.map((t) => ({ name: t.name, tokens: t.tokens ?? 0 })), tokens: g.tokens, defaults: g.defaults, ...(g.locked ? { locked: true } : {}) }
+  return { name: g.id, title: g.label, description: g.summary, tools: g.tools.map((t) => ({ name: t.name, tokens: t.tokens ?? 0, description: t.description ?? null, parameters: t.parameters ?? null })), tokens: g.tokens, defaults: g.defaults, ...(g.locked ? { locked: true } : {}) }
 }
 
 function toPreset(p: WirePreset): AgentPreset {

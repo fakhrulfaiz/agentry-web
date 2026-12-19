@@ -186,6 +186,8 @@ export interface OAIAgent {
   /** The preset this agent follows (`general`, an owner preset id) and only the tool-group modes it changes itself. */
   preset?: string | null
   tool_groups?: ToolGroupModes | null
+  /** Ids of the owner's registry MCP servers this agent uses. */
+  mcp_servers?: string[]
   /** When tools ask before running (default `ask`). */
   approval_mode?: ApprovalMode
   /** Keys remembered by Always allow (at most 50). */
@@ -291,6 +293,7 @@ export interface AgentLearning {
 
 /** Body for `POST /v1/agents` (and, with every field optional, `POST /v1/agents/{id}`). */
 export interface CreateAgentParams {
+  mcp_servers?: string[]
   model: string
   name?: string | null
   instructions?: string | null
@@ -347,7 +350,7 @@ export interface ToolGroupInfo {
   name: string
   title: string
   description: string
-  tools: Array<{ name: string; tokens: number }>
+  tools: Array<{ name: string; tokens: number; description?: string | null; parameters?: Record<string, unknown> | null }>
   tokens: number
   defaults: { agent: ToolGroupMode; bot?: ToolGroupMode; builtin?: ToolGroupMode }
   /** Cannot be turned off (Core). */
@@ -1233,7 +1236,7 @@ export interface SessionDeliverableList {
 export interface SessionApp {
   app_id: string
   title: string
-  kind: 'app' | 'slides' | 'page' | 'doc' | 'sheet'
+  kind: 'app' | 'slides' | 'page' | 'doc' | 'sheet' | 'deck'
   /** Epoch seconds. */
   updated_at: number
   versions: number
@@ -1544,6 +1547,8 @@ export interface SandboxRuntimes {
 
 /** A saved app wrapper tool (made by the Agentry assistant). */
 export interface AppToolEntry {
+  /** The inputs as JSON Schema. */
+  parameters?: Record<string, unknown>
   id: string
   name: string
   app: string
@@ -1560,6 +1565,19 @@ export interface AppToolEntry {
 export interface AppToolList {
   object: 'list'
   data: AppToolEntry[]
+}
+
+/** One action a connector offers (`GET /agents/app-tools/actions`); `write` ones ask before they run. */
+export interface AppAction {
+  slug: string
+  title: string
+  description: string
+  write: boolean
+}
+export interface AppActionList {
+  object: 'list'
+  app: string
+  data: AppAction[]
 }
 
 /** A Vault secret as the API shows it; the value is never returned. */
@@ -1648,10 +1666,35 @@ export interface McpServerInput {
   required?: boolean
 }
 
+export interface McpLastTest { ok: boolean; tools_count: number; error?: { code: string; message: string; header?: string }; at: number }
+export interface McpServerTool { name: string; description: string | null; tokens: number | null; parameters?: Record<string, unknown> }
+export interface McpServerUser { id: string; name: string; kind: 'agent' | 'bot' }
+/** A registry MCP server (owner-level). Transport values are redacted by the API. */
+export interface McpServer {
+  id: string
+  object: 'agent.mcp_server'
+  server_label: string
+  description: string | null
+  transport: McpHttpTransport | McpStdioTransport
+  allowed_tools: string[] | null
+  required: boolean
+  tools: McpServerTool[] | null
+  last_test: McpLastTest | null
+  created_at: number
+  updated_at: number
+  used_by: McpServerUser[]
+}
+export interface McpServerList { object: 'list'; data: McpServer[] }
+export type McpServerCreateInput = McpServerInput & { description?: string }
+
 export type McpTestErrorCode = 'unauthorized' | 'not_found' | 'unreachable' | 'timeout' | 'command_failed' | 'invalid'
 
 export type McpTestResult =
   | { ok: true; tools: { name: string; description?: string }[] }
+  | { ok: false; error: { code: McpTestErrorCode; message: string; header?: string } }
+
+export type McpCallResult =
+  | { ok: true; result: unknown }
   | { ok: false; error: { code: McpTestErrorCode; message: string; header?: string } }
 
 /** Body of `POST /v1/agents/vault/requests/{action_id}`: the values of a login card (`chat` = this chat only). */
