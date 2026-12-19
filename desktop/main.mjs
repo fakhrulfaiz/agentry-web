@@ -11,15 +11,17 @@
 //   --user-data=   use this data directory (default: Electron's userData, e.g. ~/.config/Agentry)
 //
 // Children never inherit this process's environment (env.mjs) and no .env file is read.
-import { app, BrowserWindow, Menu, Tray, dialog, nativeImage, shell } from 'electron'
+import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, safeStorage, shell } from 'electron'
 import fs from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setAutostart } from './autostart.mjs'
 import { startAgentry } from './children.mjs'
+import { needsWelcome, registerFirstRunIpc } from './firstrun.mjs'
 import { createLifecycle } from './lifecycle.mjs'
 import { runtimeProblem } from './runtime-check.mjs'
+import { createSecrets } from './secrets.mjs'
 import { KNOWN_FEATURES, loadSettings, saveSettings } from './settings.mjs'
 import { createTray } from './tray.mjs'
 import { createWindowController } from './window.mjs'
@@ -80,6 +82,7 @@ function run() {
     autostart: settings.autostart, features: settings.features, known: KNOWN_FEATURES,
     handlers: {
       open: () => lifecycle.onSecondInstance(),
+      modelKey: () => { windows?.showWelcome(); lifecycle.onSecondInstance() },
       autostart: (on) => { applySettings({ autostart: on }); setAutostart(on, process.platform, { app, fs, home: homedir(), exec: process.env.APPIMAGE ?? process.execPath }) },
       feature: async (id, on) => {
         const features = on ? [...new Set([...settings.features, id])] : settings.features.filter((f) => f !== id)
@@ -91,6 +94,7 @@ function run() {
   })
 
   app.whenReady().then(async () => {
+    const secrets = createSecrets({ safeStorage, dir: join(userData, 'secrets') })
     if (settings.firstRun && !noWindow) {
       setAutostart(settings.autostart, process.platform, { app, fs, home: homedir(), exec: process.env.APPIMAGE ?? process.execPath })
     }
@@ -101,7 +105,7 @@ function run() {
       windows?.setState(state)
     }
     try {
-      handle = await startAgentry({ resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, onState })
+      handle = await startAgentry({ resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, modelKey: secrets.get('model-key'), secrets, onState })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)
@@ -115,10 +119,16 @@ function run() {
     }
 
     windows = createWindowController({
-      BrowserWindow, shell, webUrl: handle.webUrl, pagesDir: join(here, 'pages'), icon: join(here, 'assets', 'icon.png'),
+      BrowserWindow, shell, webUrl: handle.webUrl, preload: join(here, 'preload.cjs'), pagesDir: join(here, 'pages'), icon: join(here, 'assets', 'icon.png'),
       onClose: (event) => lifecycle.onWindowClose(event),
     })
     windows.setState(handle.state())
+    registerFirstRunIpc({
+      ipcMain, secrets, isOurPage: (url) => url.startsWith('file://'),
+      onSaved: async (key) => { applySettings({ setupDone: true }); windows.leaveWelcome(); await handle.update({ modelKey: key }) },
+      onLater: () => { applySettings({ setupDone: true }); windows.leaveWelcome() },
+    })
+    if (needsWelcome(settings, secrets)) windows.showWelcome()
     tray = createTray({ Tray, Menu, nativeImage, icon: join(here, 'assets', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png') }, trayState())
     if (!flag('--hidden')) windows.create()
   })

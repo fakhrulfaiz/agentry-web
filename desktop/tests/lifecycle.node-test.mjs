@@ -42,12 +42,12 @@ test('a second instance focuses the window', () => {
   assert.deepEqual(log, ['show', 'focus'])
 })
 
-test('the tray menu has Open, Start at login (checkbox), Features, Quit', () => {
+test('the tray menu has Open, Model key, Start at login (checkbox), Features, Quit', () => {
   const calls = []
-  const handlers = { open: () => calls.push('open'), autostart: (on) => calls.push(`autostart ${on}`), feature: (id, on) => calls.push(`${id} ${on}`), quit: () => calls.push('quit') }
+  const handlers = { modelKey: () => calls.push('modelKey'), open: () => calls.push('open'), autostart: (on) => calls.push(`autostart ${on}`), feature: (id, on) => calls.push(`${id} ${on}`), quit: () => calls.push('quit') }
   const menu = trayTemplate({ autostart: true, features: ['bots'], known: ['bots'], handlers })
   const labels = menu.filter((m) => m.label).map((m) => m.label)
-  assert.deepEqual(labels, ['Open', 'Start at login', 'Features', 'Quit'])
+  assert.deepEqual(labels, ['Open', 'Model key', 'Start at login', 'Features', 'Quit'])
   const login = menu.find((m) => m.label === 'Start at login')
   assert.equal(login.type, 'checkbox')
   assert.equal(login.checked, true)

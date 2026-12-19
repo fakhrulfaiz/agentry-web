@@ -1,13 +1,14 @@
-// The tray icon and its menu: Open, Start at login, Features, Quit.
+// The tray icon and its menu: Open, Model key, Start at login, Features, Quit.
 export const FEATURE_LABELS = { bots: 'Bots' }
 
 /**
  * The menu as a plain template (Electron's Menu.buildFromTemplate takes it as is).
- * @param {{ autostart: boolean, features: string[], known: string[], handlers: { open(): void, autostart(on: boolean): void, feature(id: string, on: boolean): void, quit(): void } }} s
+ * @param {{ autostart: boolean, features: string[], known: string[], handlers: { open(): void, modelKey(): void, autostart(on: boolean): void, feature(id: string, on: boolean): void, quit(): void } }} s
  */
 export function trayTemplate(s) {
   return [
     { label: 'Open', click: () => s.handlers.open() },
+    { label: 'Model key', click: () => s.handlers.modelKey() },
     { type: 'separator' },
     { label: 'Start at login', type: 'checkbox', checked: s.autostart, click: (item) => s.handlers.autostart(item.checked) },
     {

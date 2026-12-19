@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Agentry</title>
+<style>
+  :root { color-scheme: light dark; font-family: Inter, system-ui, sans-serif; }
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
+  form { width: min(420px, 90vw); display: grid; gap: 12px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; font-weight: 600; }
+  label { font-size: 13px; opacity: 0.8; }
+  input[type=password] { padding: 10px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: Field; color: FieldText; font: inherit; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; }
+  button { padding: 9px 16px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  button.primary { background: #19398d; border-color: #19398d; color: #fff; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .error { color: #c0392b; font-size: 13px; min-height: 1.2em; }
+  .force { display: none; font-size: 13px; gap: 8px; align-items: center; }
+  .force.show { display: flex; }
+</style>
+</head>
+<body>
+<form id="form">
+  <h1>Agentry</h1>
+  <label for="key">Model key</label>
+  <input id="key" type="password" autocomplete="off" autofocus spellcheck="false">
+  <label class="force" id="force"><input type="checkbox" id="forceBox"> Store without keychain protection</label>
+  <div class="error" id="error" role="alert"></div>
+  <div class="row">
+    <button type="button" id="later">Set up later</button>
+    <button type="submit" class="primary" id="save">Save</button>
+  </div>
+</form>
+<script>
+  const $ = (id) => document.getElementById(id)
+  const messages = { empty: 'Enter a key', weak: 'No system keychain was found', failed: 'Could not save the key', forbidden: 'Could not save the key' }
+  $('form').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    $('save').disabled = true
+    $('error').textContent = ''
+    const result = await window.agentryDesktop.saveKey($('key').value, $('forceBox').checked)
+    if (result.error) {
+      $('error').textContent = messages[result.error] ?? messages.failed
+      if (result.error === 'weak') $('force').classList.add('show')
+      $('save').disabled = false
+    }
+  })
+  $('later').addEventListener('click', () => window.agentryDesktop.later())
+</script>
+</body>
+</html>
