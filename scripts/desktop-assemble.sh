@@ -17,23 +17,24 @@
 #   AGENTRY_DESKTOP_BUILD   build cache (default /tmp/agentry-desktop-build)
 #   NODE_WIN_VERSION  the node.exe shipped for Windows (default 24.22.3: DSH's engines are ^24.22.3 || >=26.13.1)
 #
-# Usage: scripts/desktop-assemble.sh [--target linux|win32] [--without-office]
+# Usage: scripts/desktop-assemble.sh [--target linux|win32] [--with-office]
 #   --target        what the bundles are installed for (default linux, win32 on a Windows shell). win32 installs the DSH
 #                   closure and the API plugin with `--os=win32 --cpu=x64`, makes the web server's node_modules plain
 #                   (no pnpm links, see scripts/desktop-flatten-modules.mjs) and adds resources/node/node.exe, downloaded
 #                   from nodejs.org and checked against the published SHASUMS256.txt (a mismatch stops the build).
-#   --without-office  leaves out @deepseek-ai/libreoffice-kit-* (the Office to PDF and image runtime, 190 to 250 MB);
-#                   the app starts without it and only Office previews are unavailable.
+#   --with-office   ships @deepseek-ai/libreoffice-kit-* (Office to PDF/image runtime, 190 to 250 MB). Off by default (owner
+#                   decision 2026-12-20): the app starts without it, the Office PDF route answers 503 and the preview
+#                   panel falls back to a download card (see docs/desktop.md).
 set -eo pipefail
 export PATH=$HOME/.nvm/versions/node/v24.19.0/bin:$PATH
-TARGET=linux; OFFICE=1
+TARGET=linux; OFFICE=0
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) TARGET=win32 ;; esac
 while [ $# -gt 0 ]; do
   case $1 in
     --target) TARGET=$2; shift 2 ;;
     --target=*) TARGET=${1#--target=}; shift ;;
-    --without-office) OFFICE=0; shift ;;
-    *) echo "usage: $0 [--target linux|win32] [--without-office]" >&2; exit 2 ;;
+    --with-office) OFFICE=1; shift ;;
+    *) echo "usage: $0 [--target linux|win32] [--with-office]" >&2; exit 2 ;;
   esac
 done
 case $TARGET in linux|win32) ;; *) echo "unknown target: $TARGET (linux or win32)" >&2; exit 2 ;; esac
@@ -76,7 +77,7 @@ printf '{"name":"agentry-dsh","private":true,"dependencies":{"@deepseek-ai/dsh":
 (cd "$OUT/dsh" && npm install "${NPM_TARGET[@]}" --omit=dev --no-audit --no-fund >/dev/null)
 if [ "$OFFICE" = 0 ]; then
   rm -rf "$OUT"/dsh/node_modules/@deepseek-ai/libreoffice-kit-*
-  echo "Office runtime left out (--without-office)"
+  echo "Office runtime left out (default; --with-office ships it)"
 fi
 
 echo "API and chat packages ..."
