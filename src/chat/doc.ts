@@ -1,10 +1,38 @@
 /**
- * Documents (`kind: 'doc'` apps): the HTML is a body fragment (headings, paragraphs, lists, quotes, code, links, tables).
+ * Documents (`kind: 'doc'` apps), stored as Univer documents. `docHtml` gives any of their forms as a body fragment.
  * Pure helpers for a blank document, a standalone page to download or publish, and Markdown. Browser only
  * (`docToMarkdown` reads the HTML with `DOMParser`).
  */
+import { marked } from 'marked'
+import { univerDocToHtml, type UniverDocData } from './doc-univer'
 
 /** What a new document holds. */
+/**
+ * A document's content as HTML, for showing it outside the editor. It is stored as a Univer document (JSON); the agent's
+ * `show_app` call holds Markdown; calls from before that hold HTML.
+ */
+export function docHtml(content: string): string {
+  const text = content.trimStart()
+  if (text === '' || text.startsWith('<')) return content
+  if (text.startsWith('{')) {
+    const data = univerDocOf(text)
+    // Cut off (still arriving) JSON shows as nothing rather than as text.
+    return data === null ? '' : univerDocToHtml(data)
+  }
+  return marked.parse(content, { async: false })
+}
+
+/** The stored Univer document, or null for Markdown, HTML or unreadable text. */
+export function univerDocOf(content: string): UniverDocData | null {
+  if (!content.trimStart().startsWith('{')) return null
+  try {
+    const value = JSON.parse(content) as Partial<UniverDocData>
+    return typeof value.body?.dataStream === 'string' ? value as UniverDocData : null
+  } catch {
+    return null
+  }
+}
+
 export const blankDoc = (): string => '<p></p>'
 
 const escapeHtml = (text: string): string => text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;')

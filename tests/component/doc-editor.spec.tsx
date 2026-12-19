@@ -10,7 +10,7 @@ import type { LiveCall, MessageView } from '@/chat/reducer'
 import { PreviewPanelProvider } from '@/preview/store'
 import { ApiError, api } from '@/api/client'
 import { CanvasView } from '@/ui/preview/CanvasView'
-import { DocEditor } from '@/ui/preview/DocEditor'
+import { TiptapDocEditor as DocEditor } from '@/ui/preview/TiptapDocEditor'
 
 // ProseMirror measures text with ranges, which jsdom does not lay out.
 Range.prototype.getBoundingClientRect = () => new DOMRect()
@@ -25,6 +25,12 @@ const typeInto = async (text: string) => {
   // ProseMirror watches the page for changes to its text.
   await act(async () => { node.textContent = text; await new Promise((r) => setTimeout(r, 20)) })
 }
+
+// Univer needs a real browser: these tests are about saving, which the plain editor does the same way.
+vi.mock('@/ui/preview/DocEditor', async () => {
+  const { TiptapDocEditor, SAVE_DELAY_MS } = await import('@/ui/preview/TiptapDocEditor')
+  return { DocEditor: TiptapDocEditor, SAVE_DELAY_MS }
+})
 
 describe('DocEditor', () => {
   it('shows the HTML it is given', async () => {
