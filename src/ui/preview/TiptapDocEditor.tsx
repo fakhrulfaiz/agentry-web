@@ -1,7 +1,8 @@
 'use client'
 
 /**
- * The document canvas: a Tiptap editor with a slim toolbar and autosave. It shows what the agent writes as it arrives
+ * The document canvas while the agent writes, when the document may not be changed, and for a document Univer cannot
+ * hold exactly (`DocEditor` picks): a Tiptap editor with a slim toolbar and autosave. It shows what the agent writes as it arrives
  * (`live`, read-only), and a person edits and the text saves itself (`onSave`, about a second and a half after the last
  * key). Tiptap parses the HTML into its own schema, so anything outside headings, text, lists, quotes, code, links and
  * tables is dropped: that is what keeps model- and person-written HTML safe to show here.
@@ -59,7 +60,7 @@ const BLOCKS = [
 type Status = 'saved' | 'saving' | 'unsaved' | 'failed'
 const STATUS_WORDS: Record<Status, string> = { saved: 'Saved', saving: 'Saving…', unsaved: 'Unsaved', failed: 'Not saved' }
 
-export function DocEditor({ html, live, editable, onSave, onStatus, readRef }: {
+export function TiptapDocEditor({ html, live, editable, onSave, onStatus, readRef }: {
   /** The text to show: the newest version (while `live`, what has arrived so far). */
   html: string
   /** The agent is writing it: read-only. */
