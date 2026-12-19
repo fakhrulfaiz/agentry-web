@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
 import type { Bot, OAIAgentSession, OAIListResponse, OAIProject, Room } from '@/api/types'
 import { groupSessions } from '@/ui/shell/group'
+import { withFeatures } from '../helpers/features'
 import { bridgeFetch, startMockApi, type MockApi } from '../helpers/mock-api-flow'
 
 const nav = vi.hoisted(() => ({ pathname: '/', push: vi.fn() }))
@@ -917,6 +918,22 @@ describe('Bots mode', () => {
     await user.click(within(contacts).getByRole('link', { name: /Ada/ }))
     expect(nav.push).toHaveBeenCalledWith('/bots/bot_ada')
     expect(apiMock.createRoom).not.toHaveBeenCalled()
+  })
+
+  it('with bots off has no Bot mode switch, no roster and no /bots links', async () => {
+    nav.pathname = '/bots'
+    const { container } = render(withFeatures({ bots: false })(<Sidebar identity={IDENTITY} />))
+    await screen.findByRole('button', { name: 'Collapse sidebar' })
+    expect(screen.queryByRole('radiogroup', { name: 'Chat or Bot mode' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Search bots' })).not.toBeInTheDocument()
+    expect(container.querySelector('a[href^="/bots"]')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Agents' })).toBeInTheDocument()
+    expect(apiMock.listBots).not.toHaveBeenCalled()
+  })
+
+  it('with bots on shows the Bot mode switch', async () => {
+    render(withFeatures({ bots: true })(<Sidebar identity={IDENTITY} />))
+    expect(await screen.findByRole('radiogroup', { name: 'Chat or Bot mode' })).toBeInTheDocument()
   })
 
   it('hides the floating Ask Agentry launcher and shortcut in the Bots area', () => {

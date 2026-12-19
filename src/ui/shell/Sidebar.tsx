@@ -34,6 +34,7 @@ import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
 import type { OAIAgentSession, OAIProject } from '@/api/types'
 import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
 import { BotIcon } from '@/ui/icons/BotIcon'
+import { useFeature } from './features'
 import { BotSidebarRoster } from '@/ui/bots/BotSidebarRoster'
 import { sessionTitle } from './group'
 import { askAgentryStore } from './ask-agentry-store'
@@ -149,7 +150,8 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   const router = useRouter()
   const currentId = sessionIdFrom(pathname)
   // Bots is a mode of the same shell, carried entirely by the URL prefix.
-  const isBots = (pathname ?? '').startsWith('/bots')
+  const botsOn = useFeature('bots')
+  const isBots = botsOn && (pathname ?? '').startsWith('/bots')
   // The switch moves on the click; the address only changes once the other mode's page has loaded.
   const [, startModeSwitch] = useTransition()
   const [shownMode, setShownMode] = useOptimistic(isBots ? 'bot' : 'chat')
@@ -612,18 +614,20 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
                 icon={<Icon icon={AgentryMark} color="accent" />}
               />
               <StackItem size="fill" />
-              <SegmentedControl
-                value={shownMode}
-                onChange={(value) => startModeSwitch(() => {
-                  setShownMode(value === 'bot' ? 'bot' : 'chat')
-                  router.push(value === 'bot' ? '/bots' : '/')
-                })}
-                label="Chat or Bot mode"
-                size="sm"
-              >
-                <SegmentedControlItem value="chat" label="Chat" isLabelHidden icon={<Icon icon={ChatBubbleLeftIcon} size="sm" />} />
-                <SegmentedControlItem value="bot" label="Bot" isLabelHidden icon={<Icon icon={BotIcon} size="sm" />} />
-              </SegmentedControl>
+              {botsOn ? (
+                <SegmentedControl
+                  value={shownMode}
+                  onChange={(value) => startModeSwitch(() => {
+                    setShownMode(value === 'bot' ? 'bot' : 'chat')
+                    router.push(value === 'bot' ? '/bots' : '/')
+                  })}
+                  label="Chat or Bot mode"
+                  size="sm"
+                >
+                  <SegmentedControlItem value="chat" label="Chat" isLabelHidden icon={<Icon icon={ChatBubbleLeftIcon} size="sm" />} />
+                  <SegmentedControlItem value="bot" label="Bot" isLabelHidden icon={<Icon icon={BotIcon} size="sm" />} />
+                </SegmentedControl>
+              ) : null}
             </HStack>
           )
         }
