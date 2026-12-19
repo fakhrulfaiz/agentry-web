@@ -25,3 +25,25 @@ test('a child exits within seconds when the shell that started it is killed', { 
   assert.equal(alive(child), false)
   assert.equal(alive(grandchild), false)
 })
+
+test('a process the child forks does not wait for the start-up line or exit without it', async () => {
+  // The test stands for the shell: it starts the child, which forks a helper that inherits the guard and its environment.
+  const { stdout } = await new Promise((resolve) => {
+    const child = spawn(process.execPath, ['--import', guard, '-e', `
+      const { spawn } = require('node:child_process')
+      const helper = spawn(process.execPath, process.execArgv.concat(['-e', "setTimeout(() => { console.log('helper-alive'); process.exit(0) }, 1500)"]), { stdio: ['ignore', 'pipe', 'pipe'] })
+      helper.stdout.on('data', (d) => process.stdout.write(d))
+      helper.stderr.on('data', (d) => process.stdout.write(d))
+      helper.on('exit', (c) => { console.log('helper-exit ' + c); process.exit(0) })
+    `], { env: { AGENTRY_STDIN_CONFIG: '1', AGENTRY_PARENT_PID: String(process.pid) }, stdio: ['pipe', 'pipe', 'pipe'] })
+    let out = ''
+    child.stdout.on('data', (d) => { out += d })
+    child.stderr.on('data', (d) => { out += d })
+    child.stdin.write(`${JSON.stringify({ token: 'x'.repeat(32), attach: [] })}\n`)
+    setTimeout(() => child.kill(), 8000).unref()
+    child.on('close', () => resolve({ stdout: out }))
+  })
+  assert.match(stdout, /helper-alive/)
+  assert.match(stdout, /helper-exit 0/)
+  assert.doesNotMatch(stdout, /stdin closed/)
+})

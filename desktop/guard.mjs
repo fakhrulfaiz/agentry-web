@@ -25,7 +25,9 @@ if (Number.isInteger(parent) && parent > 1) {
   timer.unref()
 }
 
-if (process.env.AGENTRY_STDIN_CONFIG === '1') {
+// Only the child the shell started has the start-up line on stdin. A process that child forks (node-pty's console
+// helper on Windows inherits `--import` and this environment) has none, and must not exit for lack of it.
+if (process.env.AGENTRY_STDIN_CONFIG === '1' && (!Number.isInteger(parent) || process.ppid === parent)) {
   try {
     const config = await readConfigLine(process.stdin)
     if (typeof config.token !== 'string' || config.token.length < 16) throw new Error('bad start-up settings')
