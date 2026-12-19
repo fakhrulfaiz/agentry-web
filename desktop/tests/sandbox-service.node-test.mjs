@@ -120,5 +120,7 @@ test('hostEnv carries the real home and PATH (and the Windows data folders), and
   assert.deepEqual(hostEnv('linux', { home: '/h', userData: '/u', system: { PATH: '/a' } }), { AGENTRY_HOST_HOME: '/h', AGENTRY_APP_DATA_DIR: '/u', AGENTRY_HOST_PATH: '/a' })
   assert.deepEqual(hostEnv('win32', { home: 'C:\\Users\\U', userData: 'C:\\D', system: { Path: 'C:\\x', APPDATA: 'C:\\R', LOCALAPPDATA: 'C:\\L' } }),
     { AGENTRY_HOST_HOME: 'C:\\Users\\U', AGENTRY_APP_DATA_DIR: 'C:\\D', AGENTRY_HOST_PATH: 'C:\\x', AGENTRY_HOST_APPDATA: 'C:\\R', AGENTRY_HOST_LOCALAPPDATA: 'C:\\L' })
+  const withSystem = hostEnv('win32', { home: 'C:\\U', userData: 'C:\\D', system: { SystemDrive: 'C:', ProgramFiles: 'C:\\PF', DEEPSEEK_API_KEY: 'leak' } })
+  assert.deepEqual(JSON.parse(withSystem.AGENTRY_HOST_SYSTEM), { SystemDrive: 'C:', ProgramFiles: 'C:\\PF' })
   assert.ok(BLANKED_NAMES.includes('AGENTRY_SANDBOX_URL') && BLANKED_NAMES.includes('AGENTRY_SANDBOX_KEY'))
 })

@@ -58,6 +58,10 @@ export function hostEnv(platform, { home, userData, system = process.env }) {
   const path = system.PATH ?? system.Path
   if (path) env.AGENTRY_HOST_PATH = path
   if (platform === 'win32') {
+    // The values a Windows program needs to start (SystemDrive, ProgramFiles, PSModulePath ...); the API passes on only these names.
+    const names = ['SystemDrive', 'SystemRoot', 'windir', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'USERNAME', 'USERDOMAIN', 'USERDOMAIN_ROAMINGPROFILE', 'COMPUTERNAME', 'LOGONSERVER', 'HOMEDRIVE', 'HOMEPATH', 'ALLUSERSPROFILE', 'PUBLIC', 'PSModulePath', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'ProgramData', 'CommonProgramFiles', 'CommonProgramFiles(x86)', 'CommonProgramW6432', 'OS', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'PROCESSOR_IDENTIFIER', 'PROCESSOR_LEVEL', 'PROCESSOR_REVISION', 'DriverData']
+    const session = Object.fromEntries(names.filter((n) => system[n]).map((n) => [n, system[n]]))
+    if (Object.keys(session).length) env.AGENTRY_HOST_SYSTEM = JSON.stringify(session)
     if (system.APPDATA) env.AGENTRY_HOST_APPDATA = system.APPDATA
     if (system.LOCALAPPDATA) env.AGENTRY_HOST_LOCALAPPDATA = system.LOCALAPPDATA
   }
