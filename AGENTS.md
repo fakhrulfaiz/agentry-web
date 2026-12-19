@@ -14,7 +14,7 @@ Built (details in CHANGELOG.md): F1 shell, sign-in and chat; F1.1 chat fidelity 
 
 - Three repos, released in this order: `~/code/agentry-sandbox` (service and the helper image `agentry-dsh-runtime:<dsh version>`), `~/code/dsh-agents-api` (DSH plugin pinned to `dsh-v0.3.0-rc.4`), then this web app. The browser talks only to this app's BFF; the BFF talks to the API; only the API talks to the sandbox service.
 - Connectors: the catalog page lists connected apps first, curated MCP servers, and Composio apps collapsed and searchable behind one Connect dialog (`docs/superpowers/specs/2026-12-19-connector-catalog-design.md`).
-- Optional features (planned, not built here yet): the API can switch `bots` off (`GET /agents/features`, `AGENTRY_FEATURES_DISABLE`); this app will hide bot navigation when it is off, and "bots only" is a navigation mode on the same full backend (`docs/superpowers/specs/2026-12-19-modular-features-design.md`, plan `docs/superpowers/plans/2026-12-19-modular-features-web.md`; needs the API's `/agents/features`).
+- Optional features (built 2026-12-19): the API can switch `bots` off (`GET /agents/features`, `AGENTRY_FEATURES_DISABLE`). `app/(app)/layout.tsx` reads it per request (`src/server/features.ts`, `loadFeatures()`; an older API, an error or a malformed body means everything on) and hands it to `Shell` in a context; components ask `useFeature('bots')` (`src/ui/shell/features.tsx`; pure parts in `src/features/parse.ts`). With bots off the Sidebar has no Bot mode switch or roster, `app/(app)/bots/layout.tsx` answers 404 for every bot page, `/overview` goes to `/`, and Vault, Usage limits, Memory, Published, Kanban and the Agents page (Evolve to bot) do not load bots. "Bots only" stays a navigation mode on the same full backend. Spec `docs/superpowers/specs/2026-12-19-modular-features-design.md`, plan `docs/superpowers/plans/2026-12-19-modular-features-web.md`. Tests: `pnpm test:no-bots` runs Vitest with `MOCK_FEATURES_DISABLE=bots` (the mock API reports bots off and the feature context defaults to off, `tests/stubs/features-off.tsx`); bot-only specs use `skipIf(BOTS_OFF_RUN)` from `tests/helpers/features.tsx`; `withFeatures({ bots })(ui)` renders with a chosen list.
 - Deploy notes: set `AGENTRY_TRUSTED_HOSTS` on the API for every name that reaches it; recreate sandboxes built from an older helper image.
 
 ## Rules
@@ -24,6 +24,8 @@ Built (details in CHANGELOG.md): F1 shell, sign-in and chat; F1.1 chat fidelity 
 - Update `CHANGELOG.md` with every behavior change (dated bullet).
 
 ## Agents and bots stay loosely coupled (user's decision 2026-12-04)
+
+Enforced since 2026-12-19 by `tests/unit/no-bot-imports.spec.ts`: no file outside `src/ui/bots` and `app/(app)/bots` imports `@/ui/bots`, except the allow-list in that test (now only `Sidebar.tsx`, for the roster it shows when bots is on). Bot-only code that other pages need moved out or gets passed in: `EvolutionDialog` is `src/ui/agents/EvolutionDialog.tsx`, `ChatKanban` is `src/ui/kanban/ChatKanban.tsx`, and the Overview lives in `src/ui/bots/overview`.
 
 Agentry has both agents and bots, and both are current focus. They may need to be separated later (no need to now), so do not tie them together:
 - Anything both use (components, types, helpers, API seams such as approvals) is generic: no bot names, no imports from `src/ui/bots` or bot modules.
@@ -66,6 +68,7 @@ Agentry has both agents and bots, and both are current focus. They may need to b
 
 Generic, reused pieces. New generic UI goes in `src/ui/shared/` with a one-line doc comment saying what it is; add it here.
 
+- `src/ui/shell/features.tsx`: `FeaturesProvider` + `useFeature('bots')`, which optional parts of Agentry the API has on (default all on); use it instead of importing bot modules to hide or gate bot UI (2026-12-19).
 - `src/ui/shared/CapabilitiesBlock.tsx`: tool groups as rows (help, token cost, Loaded / Off, "from preset" / "changed", Reset to preset); `src/ui/shared/PresetCards.tsx`: preset cards to start from; `src/ui/agents/CapabilitiesPanel.tsx` adds the preset picker and Save as preset for agents and bots, `src/agents/capabilities.ts` the mode maths (2026-12-06).
 - `src/ui/chat/CanvasSplit.tsx`: a canvas with its chat beside it or full screen (divider that drags shut into full screen, Ask chat button opening an `AskDock`, `CanvasLayoutToggle`); the draft page and Create chats both use it (2026-12-17).
 - `src/ui/shared/AskDock.tsx`: a composer floating over a page that is the main surface, with a `header` (last reply or starter chips) and `status` shown while work runs; it closes when the person clicks the content and stays mounted, the caller shows the button that reopens it; give it a `Composer` with `slim tucked` (2026-12-17). `src/ui/chat/ReplyPeek.tsx` is the newest reply for its header, one line unfolding to Markdown.

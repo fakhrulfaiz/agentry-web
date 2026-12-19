@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '@/api/types'
-import { withFeatures } from '../helpers/features'
+import { BOTS_OFF_RUN, withFeatures } from '../helpers/features'
 
 const nav = vi.hoisted(() => ({ push: vi.fn() }))
 const agents = vi.hoisted(() => ([{
@@ -63,6 +63,7 @@ async function openDialog() {
 }
 
 describe('Evolve to bot', () => {
+  const onlyWithBots = it.skipIf(BOTS_OFF_RUN)
   it('is not offered when bots is off', async () => {
     const user = userEvent.setup()
     render(withFeatures({ bots: false })(<AgentsPage />))
@@ -72,7 +73,7 @@ describe('Evolve to bot', () => {
     expect(screen.queryByRole('menuitem', { name: 'Evolve to bot' })).not.toBeInTheDocument()
   })
 
-  it('shows one plain list of optional steps under a concise title and summary', async () => {
+  onlyWithBots('shows one plain list of optional steps under a concise title and summary', async () => {
     const { dialog } = await openDialog()
     expect(dialog).toHaveAccessibleName('Make a bot from Ada')
     for (const label of [
@@ -85,7 +86,7 @@ describe('Evolve to bot', () => {
     expect(screen.queryByRole('heading', { name: 'Always copied' })).not.toBeInTheDocument()
   })
 
-  it('creates the bot copy, seeds the maker chat with the chosen step and source id, and leaves the agent untouched', async () => {
+  onlyWithBots('creates the bot copy, seeds the maker chat with the chosen step and source id, and leaves the agent untouched', async () => {
     const { user } = await openDialog()
     await user.click(screen.getByRole('checkbox', { name: 'Seed memory' }))
     await user.click(screen.getByRole('button', { name: 'Make bot' }))

@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-19: Bots can be switched off on the API (`AGENTRY_FEATURES_DISABLE=bots`). The app then has no Bot mode switch, roster or bot links, `/bots/...` answers 404 (`/overview` goes to the new chat page), and Vault, Usage limits, Memory, Published, Kanban and the Agents page (no Evolve to bot) do not ask for bots. An older API, an error or an unreadable answer keeps everything on.
+- 2026-12-19: Shared pages no longer import bot modules (`Evolve to bot` dialog, the chat Kanban and the Overview moved; a test keeps it that way). `pnpm test:no-bots` runs the unit and component specs with bots reported off.
+
 ## 0.7.0 - 2026-12-19
 
 - 2026-12-19: This web version expects Agentry API 0.7.0 (released first); the connector catalog uses the existing MCP registry.

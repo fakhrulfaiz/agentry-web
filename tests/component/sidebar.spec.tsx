@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
 import type { Bot, OAIAgentSession, OAIListResponse, OAIProject, Room } from '@/api/types'
 import { groupSessions } from '@/ui/shell/group'
-import { withFeatures } from '../helpers/features'
+import { BOTS_OFF_RUN, withFeatures } from '../helpers/features'
 import { bridgeFetch, startMockApi, type MockApi } from '../helpers/mock-api-flow'
 
 const nav = vi.hoisted(() => ({ pathname: '/', push: vi.fn() }))
@@ -414,7 +414,7 @@ describe('Sidebar', () => {
     expect(await screen.findByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
   })
 
-  it('puts the collapse button before the Agentry wordmark and the mode switch after it', async () => {
+  it.skipIf(BOTS_OFF_RUN)('puts the collapse button before the Agentry wordmark and the mode switch after it', async () => {
     apiMock.listSessions.mockResolvedValue(page([]))
     render(<Sidebar identity={IDENTITY} />)
     const collapse = await screen.findByRole('button', { name: 'Collapse sidebar' })
@@ -827,7 +827,7 @@ describe('Shell', () => {
   })
 })
 
-describe('Bots mode', () => {
+describe.skipIf(BOTS_OFF_RUN)('Bots mode', () => {
   const botContacts: Bot[] = [{
     id: 'bot_ada', bot_id: 'bot_ada', object: 'bot', source_agent_id: null,
     name: 'Ada', description: null, handle: 'ada', greeting: null, social_prompt: null,

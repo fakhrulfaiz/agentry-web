@@ -33,6 +33,8 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+import { BOTS_OFF_RUN } from '../helpers/features'
+
 describe('Settings → Usage overview', () => {
   it('shows the total, each model with its share, and a breakdown by bot on request', async () => {
     apiMock.getUsage.mockImplementation(async (q: { group: string }) => {
@@ -55,7 +57,7 @@ describe('Settings → Usage overview', () => {
 })
 
 describe('Settings → Usage limits', () => {
-  it('saves the limits it shows', async () => {
+  it.skipIf(BOTS_OFF_RUN)('saves the limits it shows', async () => {
     apiMock.getUsageLimits.mockResolvedValue({ daily_usd: null, monthly_usd: 50, per_bot: {}, per_agent: {}, warn_at: 0.8 })
     apiMock.listBots.mockResolvedValue({ data: [{ id: 'bot_ada', name: 'Ada' }] })
     apiMock.listAgents.mockResolvedValue({ data: [] })

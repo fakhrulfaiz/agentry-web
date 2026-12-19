@@ -1191,6 +1191,11 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (id) getSession(id)
     return send(res, 200, { object: 'list', data: id ? MOCK_COMMANDS : [] })
   }
+  if (parts.length === 2 && b === 'features' && method === 'GET') {
+    // `MOCK_FEATURES_DISABLE=bots` (comma list) reports those features off, like an API started with bots disabled.
+    const off = new Set((process.env.MOCK_FEATURES_DISABLE ?? '').split(',').map((x) => x.trim()).filter(Boolean))
+    return send(res, 200, { object: 'agentry.features', data: { bots: { enabled: !off.has('bots') } } })
+  }
   if (parts.length === 2 && b === 'tools' && method === 'GET') return send(res, 200, { object: 'list', data: [], first_id: null, last_id: null, has_more: false })
   if (b === 'projects') {
     if (parts.length === 2) {
