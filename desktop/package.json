@@ -1,0 +1,20 @@
+{
+  "name": "agentry-desktop",
+  "productName": "Agentry",
+  "version": "0.7.0",
+  "private": true,
+  "description": "Agentry desktop app: the local API host and web server in a tray app",
+  "author": "fakhrulfaiz <fakhrulfaiz2003@gmail.com>",
+  "license": "MIT",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron . --dev",
+    "test": "node --test tests/*.node-test.mjs",
+    "build": "electron-builder --config electron-builder.config.mjs"
+  },
+  "devDependencies": {
+    "electron": "44.11.5",
+    "electron-builder": "26.18.0"
+  }
+}
