@@ -305,7 +305,7 @@ function CodeFields({ node, set, rows }: { node: WorkflowNode; set(name: string,
   return (
     <>
       <Selector label="Language" value={String(node.fields.language ?? 'python')} onChange={(v) => set('language', v ?? 'python')} options={[{ value: 'python', label: 'Python' }, { value: 'javascript', label: 'JavaScript' }]} />
-      <Selector label="Sandbox" value={sandboxId} placeholder="Choose a sandbox" onChange={(v) => set('sandboxId', v ?? '')} options={withChosen(sandboxes, sandboxId, 'Missing sandbox')} />
+      <Selector label="Sandbox" value={sandboxId} placeholder="Choose a sandbox" onChange={(v) => set('sandboxId', v ?? '')} options={withChosen([{ value: 'throwaway', label: 'Throwaway (no internet)' }, ...sandboxes], sandboxId, 'Missing sandbox')} />
       <TextArea label="Code" description="Input is on stdin; steps.json holds earlier results. Printed text is the output." rows={rows} value={String(node.fields.code ?? '')} onChange={(v) => set('code', v)} />
     </>
   )
