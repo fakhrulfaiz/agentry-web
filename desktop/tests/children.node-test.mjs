@@ -1,0 +1,126 @@
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync, existsSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { startAgentry } from '../children.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const root = mkdtempSync(join(tmpdir(), 'agentry-children-'))
+const out = join(root, 'out')
+const apiPackage = join(root, 'api-pkg')
+const webDir = join(root, 'web')
+const fakeApi = join(root, 'fake-api.mjs')
+
+before(() => {
+  mkdirSync(out, { recursive: true })
+  mkdirSync(join(apiPackage, 'profiles'), { recursive: true })
+  writeFileSync(join(apiPackage, 'profiles', 'local.patch.yml'), '- id: agents-api\n')
+  mkdirSync(webDir, { recursive: true })
+  writeFileSync(fakeApi, `
+import http from 'node:http'
+import { writeFileSync } from 'node:fs'
+const port = Number(process.argv[process.argv.indexOf('--port') + 1])
+writeFileSync(${JSON.stringify(out)} + '/api.json', JSON.stringify({ env: process.env, argv: process.argv.slice(2) }))
+http.createServer((req, res) => { res.end('ok') }).listen(port, '127.0.0.1')
+`)
+  writeFileSync(join(webDir, 'server.mjs'), `
+import http from 'node:http'
+import { writeFileSync } from 'node:fs'
+const port = Number(process.argv[process.argv.indexOf('-p') + 1])
+let apiAnswered = false
+try { apiAnswered = (await fetch(process.env.AGENTRY_API_URL + '/health')).ok } catch {}
+writeFileSync(${JSON.stringify(out)} + '/web.json', JSON.stringify({ env: process.env, argv: process.argv.slice(2), apiAnswered }))
+http.createServer((req, res) => { res.end('ok') }).listen(port, '127.0.0.1')
+`)
+})
+after(() => rmSync(root, { recursive: true, force: true }))
+
+const paths = () => ({
+  source: 'checkouts', guard: join(here, '..', 'guard.mjs'),
+  dsh: { args: [fakeApi] }, apiPackage, webDir, webArgs: [], webStandalone: true,
+})
+const read = (name) => JSON.parse(readFileSync(join(out, name), 'utf8'))
+
+async function run(userData, extra = {}) {
+  process.env.DEEPSEEK_API_KEY = 'shell-model-key'
+  process.env.DATABASE_URL = 'postgres://shell'
+  process.env.AGENTRY_API_URL = 'http://shell.invalid'
+  const states = []
+  const handle = await startAgentry({ resources: root, userData, onState: (s) => states.push(s), ...extra }, { paths: paths() })
+  await handle.ready
+  return { handle, states }
+}
+
+test('the API starts first and the web server only after the API health answers', async () => {
+  const { handle } = await run(join(root, 'u1'))
+  try {
+    assert.equal(read('web.json').apiAnswered, true)
+    assert.deepEqual(handle.state(), { api: 'up', web: 'up' })
+  } finally { await handle.stop() }
+})
+
+test('the web child gets the API address, apikey mode, a long session secret and a free port', async () => {
+  const { handle } = await run(join(root, 'u2'))
+  try {
+    const { env, argv } = read('web.json')
+    assert.equal(env.AGENTRY_API_URL, handle.apiUrl)
+    assert.equal(env.AGENTRY_WEB_AUTH, 'apikey')
+    assert.ok(Buffer.from(env.AGENTRY_WEB_SESSION_SECRET, 'hex').length >= 32)
+    assert.equal(`http://127.0.0.1:${argv[argv.indexOf('-p') + 1]}`, handle.webUrl)
+    assert.ok(Number(new URL(handle.webUrl).port) > 0)
+  } finally { await handle.stop() }
+})
+
+test('the API child gets its database file under userData and public webhooks off', async () => {
+  const userData = join(root, 'u3')
+  const { handle } = await run(userData)
+  try {
+    const { env } = read('api.json')
+    assert.equal(env.AGENTRY_DATABASE_FILE, join(userData, 'data', 'agentry.db'))
+    assert.equal(env.AGENTRY_PUBLIC_WEBHOOKS, '0')
+    assert.equal(env.ELECTRON_RUN_AS_NODE, '1')
+    assert.match(env.AGENTRY_LOCAL_KEY_HASH, /^sha256:[0-9a-f]{64}$/)
+    assert.equal(env.AGENTRY_FEATURES_DISABLE, undefined)
+    assert.ok(existsSync(join(userData, 'dsh', 'profiles', 'agents', 'cordis.patch.yml')))
+  } finally { await handle.stop() }
+})
+
+test('the same key is returned after a restart of the shell', async () => {
+  const userData = join(root, 'u4')
+  const first = await run(userData)
+  const key = first.handle.key
+  await first.handle.stop()
+  const second = await run(userData)
+  try {
+    assert.equal(second.handle.key, key)
+    assert.match(key, /^agk_[A-Za-z0-9_-]{43}$/)
+    assert.equal(statSync(join(userData, 'data', 'local-key')).mode & 0o777, 0o600)
+  } finally { await second.handle.stop() }
+})
+
+test('neither child sees the parent environment, and the model key goes only to the API', async () => {
+  const { handle } = await run(join(root, 'u5'), { modelKey: 'the-model-key' })
+  try {
+    const api = read('api.json').env
+    const web = read('web.json').env
+    assert.equal(api.DEEPSEEK_API_KEY, 'the-model-key')
+    assert.equal(web.DEEPSEEK_API_KEY, '')
+    assert.equal(api.DATABASE_URL, undefined)
+    assert.equal(web.DATABASE_URL, undefined)
+    assert.equal(api.AGENTRY_DATABASE_URL, '')
+    assert.notEqual(web.AGENTRY_API_URL, 'http://shell.invalid')
+    for (const env of [api, web]) {
+      assert.equal(JSON.stringify(env).includes('shell-model-key'), false)
+      assert.equal(JSON.stringify(env).includes('shell.invalid'), false)
+    }
+  } finally { await handle.stop() }
+})
+
+test('a disabled feature reaches the API as AGENTRY_FEATURES_DISABLE', async () => {
+  const { handle } = await run(join(root, 'u6'), { features: [] })
+  try {
+    assert.equal(read('api.json').env.AGENTRY_FEATURES_DISABLE, 'bots')
+  } finally { await handle.stop() }
+})

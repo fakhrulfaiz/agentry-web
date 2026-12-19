@@ -1,0 +1,183 @@
+// Starts Agentry's two children on this machine, the way scripts/local-launch.sh does (SQLite mode):
+//   1. the DSH host running the "agents" profile with the Agentry local patch (the API), then
+//   2. the Next.js server (apikey mode), once the API answers.
+// Both run on Electron's own Node (ELECTRON_RUN_AS_NODE=1), on free loopback ports, with an environment built from
+// an allow-list (env.mjs). Nothing is read from the shell's environment or from any .env file.
+import { createHash, randomBytes } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync, copyFileSync, readlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import { BLANKED_NAMES, baseEnv, childEnv } from './env.mjs'
+import { freePort } from './ports.mjs'
+import { resolvePaths } from './paths.mjs'
+import { supervise as realSupervise } from './supervisor.mjs'
+
+const KEY_PATTERN = /^agk_[A-Za-z0-9_-]{43}$/
+export const KNOWN_FEATURES = ['bots']
+
+/** The sign-in key: made once, kept in `<dir>/local-key` (0600); same format and hash as the API's ensureLocalKey. */
+export function ensureLocalKey(dir) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const file = join(dir, 'local-key')
+  let key
+  try {
+    const existing = readFileSync(file, 'utf8').trim()
+    if (KEY_PATTERN.test(existing)) {
+      chmodSync(file, 0o600)
+      key = existing
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  if (!key) {
+    key = `agk_${randomBytes(32).toString('base64url')}`
+    const partial = `${file}.${process.pid}.tmp`
+    writeFileSync(partial, `${key}\n`, { mode: 0o600 })
+    renameSync(partial, file)
+  }
+  return { key, hash: `sha256:${createHash('sha256').update(key).digest('hex')}` }
+}
+
+/** A value that survives restarts: the secrets store when given, else a 0600 file in `dir`. */
+function persistent(secrets, dir, name, make) {
+  if (secrets) {
+    let value = secrets.get(name)
+    if (!value) { value = make(); secrets.set(name, value) }
+    return value
+  }
+  const file = join(dir, name)
+  try { return readFileSync(file, 'utf8').trim() } catch { /* first run */ }
+  const value = make()
+  writeFileSync(file, `${value}\n`, { mode: 0o600 })
+  return value
+}
+
+function linkProfile(profileDir, apiPackage, patchFile) {
+  const link = join(profileDir, 'node_modules', '@agentry', 'api')
+  mkdirSync(join(profileDir, 'node_modules', '@agentry'), { recursive: true })
+  let current
+  try { current = readlinkSync(link) } catch { /* none yet */ }
+  if (current !== apiPackage) {
+    rmSync(link, { recursive: true, force: true })
+    symlinkSync(apiPackage, link, process.platform === 'win32' ? 'junction' : 'dir')
+  }
+  writeFileSync(join(profileDir, 'package.json'), JSON.stringify({
+    name: 'dsh-profile-agents', private: true,
+    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@agentry/api'], patchReload: 'off' } },
+  }, null, 2))
+  writeFileSync(join(profileDir, 'cordis.yml'), '[]\n')
+  copyFileSync(patchFile, join(profileDir, 'cordis.patch.yml'))
+}
+
+/**
+ * @typedef {{ api: string, web: string }} AppState
+ * @param {{ resources: string, userData: string, dev?: boolean, features?: string[], modelKey?: string,
+ *   secrets?: { get(name: string): string | undefined, set(name: string, value: string): void },
+ *   checkouts?: object, runtime?: string, onState?: (state: AppState) => void }} opts
+ * @param {{ supervise?: typeof realSupervise, paths?: ReturnType<typeof resolvePaths> }} [deps]
+ * @returns {Promise<{ webUrl: string, apiUrl: string, key: string, ready: Promise<void>, pids(): { api?: number, web?: number },
+ *   state(): AppState, update(change: { features?: string[], modelKey?: string }): Promise<void>, stop(): Promise<void> }>}
+ */
+export async function startAgentry(opts, deps = {}) {
+  const supervise = deps.supervise ?? realSupervise
+  const paths = deps.paths ?? resolvePaths({ resources: opts.resources, dev: opts.dev })
+  const { userData } = opts
+  const runtime = opts.runtime ?? process.execPath
+  const dataDir = join(userData, 'data')
+  const home = join(userData, 'home')
+  const dshHome = join(userData, 'dsh')
+  const dshRoot = paths.dsh.root ?? join(userData, 'dsh-root') // no .env in it unless a checkout is used in development
+  for (const dir of [dataDir, home, dshHome, dshRoot, join(userData, 'logs'), join(userData, 'web-data')]) mkdirSync(dir, { recursive: true, mode: 0o700 })
+  for (const dir of ['uploads', 'learning', 'office', 'workspaces']) mkdirSync(join(userData, dir), { recursive: true })
+
+  const patch = join(paths.apiPackage, 'profiles', 'local.patch.yml')
+  if (!existsSync(patch)) throw new Error(`The API package has no profiles/local.patch.yml (${paths.apiPackage})`)
+  linkProfile(join(dshHome, 'profiles', 'agents'), paths.apiPackage, patch)
+
+  const { key, hash } = ensureLocalKey(dataDir)
+  const secretsKey = persistent(opts.secrets, dataDir, 'secrets-key', () => randomBytes(32).toString('hex'))
+  const sessionSecret = persistent(opts.secrets, dataDir, 'session-secret', () => randomBytes(32).toString('hex'))
+  const [apiPort, webPort] = [await freePort(), await freePort()]
+  const apiUrl = `http://127.0.0.1:${apiPort}`
+  const webUrl = `http://127.0.0.1:${webPort}`
+
+  const common = { ...baseEnv(process.platform), HOME: home, ELECTRON_RUN_AS_NODE: '1', AGENTRY_PARENT_PID: String(process.pid), AGENTRY_GUARD_GROUP: '1' }
+  if (process.platform === 'win32') common.USERPROFILE = home
+  const apiEnv = (features, modelKey) => {
+    const disabled = KNOWN_FEATURES.filter((f) => !features.includes(f))
+    return childEnv({
+      ...common,
+      DSH_HOME: dshHome, DSH_ROOT: dshRoot,
+      AGENTRY_DATABASE_FILE: join(dataDir, 'agentry.db'),
+      AGENTRY_LOCAL_KEY_HASH: hash,
+      AGENTRY_SECRETS_KEY: secretsKey,
+      AGENTRY_UPLOADS_DIR: join(userData, 'uploads'),
+      AGENTRY_SELF_LEARNING_DIR: join(userData, 'learning'),
+      AGENTRY_OFFICE_RUNTIME: join(userData, 'office', 'primary-runtime'),
+      AGENTRY_WORKSPACES: join(userData, 'workspaces'),
+      AGENTRY_PUBLIC_WEBHOOKS: '0',
+      ...(disabled.length ? { AGENTRY_FEATURES_DISABLE: disabled.join(',') } : {}),
+      ...(modelKey ? { DEEPSEEK_API_KEY: modelKey } : {}),
+    }, BLANKED_NAMES)
+  }
+  const webEnv = childEnv({
+    ...common,
+    NODE_ENV: 'production',
+    HOSTNAME: '127.0.0.1', PORT: String(webPort),
+    AGENTRY_WEB_AUTH: 'apikey',
+    AGENTRY_API_URL: apiUrl,
+    AGENTRY_WEB_SESSION_SECRET: sessionSecret,
+    AGENTRY_WEB_DATA_DIR: join(userData, 'web-data'),
+    ...(paths.webStandalone ? { AGENTRY_WEB_STANDALONE_SERVER: '1' } : {}),
+  }, BLANKED_NAMES)
+
+  let features = opts.features ?? ['bots']
+  let modelKey = opts.modelKey
+  const state = { api: 'starting', web: 'waiting' }
+  const emit = () => opts.onState?.({ ...state })
+  let webSup = null
+  let stopped = false
+  let apiUp
+  const apiFirstUp = new Promise((resolve) => { apiUp = resolve })
+
+  const startWeb = () => {
+    if (stopped || webSup) return
+    webSup = supervise({
+      name: 'web', command: runtime, cwd: paths.webDir,
+      args: ['--import', paths.guard, join(paths.webDir, 'server.mjs'), ...paths.webArgs, '-p', String(webPort), '-H', '127.0.0.1'],
+      env: webEnv, healthUrl: `${webUrl}/login`, healthAny: true, logFile: join(userData, 'logs', 'web.log'),
+      onState: (s) => { state.web = s; emit() },
+    })
+  }
+
+  const apiSup = supervise({
+    name: 'api', command: runtime, cwd: paths.dsh.cwd ?? dshRoot,
+    args: ['--import', paths.guard, ...paths.dsh.args, '--profile', 'agents', '--no-open', '--host', '127.0.0.1', '--port', String(apiPort)],
+    env: apiEnv(features, modelKey), healthUrl: `${apiUrl}/health`, logFile: join(userData, 'logs', 'api.log'),
+    onState: (s) => {
+      state.api = s
+      emit()
+      if (s === 'up') { apiUp(); startWeb() }
+    },
+  })
+
+  const ready = (async () => {
+    await apiFirstUp
+    // Wait for the web server to answer as well.
+    while (!stopped && state.web !== 'up') await new Promise((r) => setTimeout(r, 100))
+  })()
+
+  return {
+    webUrl, apiUrl, key, ready,
+    pids: () => ({ api: apiSup.pid(), web: webSup?.pid() }),
+    state: () => ({ ...state }),
+    async update(change) {
+      if (change.features) features = change.features
+      if ('modelKey' in change) modelKey = change.modelKey
+      await apiSup.restart({ env: apiEnv(features, modelKey) })
+    },
+    async stop() {
+      stopped = true
+      await Promise.all([apiSup.stop(), webSup?.stop()])
+    },
+  }
+}

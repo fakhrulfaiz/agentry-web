@@ -45,7 +45,7 @@ function openLog(file) {
  *   healthUrl?: string, healthAny?: boolean, healthTimeoutMs?: number, logFile?: string,
  *   onState?: (state: SupervisorState, info: { attempt: number, nextInMs?: number, pid?: number }) => void }} spec
  * @param {{ spawn?: typeof nodeSpawn, probe?: (url: string, any: boolean) => Promise<boolean> }} [deps]
- * @returns {{ stop(): Promise<void>, state(): SupervisorState, pid(): number | undefined, restart(): Promise<void> }}
+ * @returns {{ stop(): Promise<void>, state(): SupervisorState, pid(): number | undefined, restart(patch?: object): Promise<void> }}
  */
 export function supervise(spec, deps = {}) {
   const spawn = deps.spawn ?? nodeSpawn
@@ -148,8 +148,9 @@ export function supervise(spec, deps = {}) {
       await end()
     },
     /** Ends the child and starts a fresh one at once (a settings change), without counting as a crash. */
-    async restart() {
+    async restart(patch) {
       if (stopped) return
+      if (patch) Object.assign(spec, patch)
       stopped = true
       await end()
       stopped = false
