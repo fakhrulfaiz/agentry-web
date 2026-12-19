@@ -118,3 +118,21 @@
 
 - [ ] **Step 1:** `AGENTS.md` (web): a "Desktop app" section (layout of `desktop/`, how to run `desktop:dev`, the env-scrubbing rule, never read `.env`), `docs/backlog.md` (mark Stage 2, list Stage 3 and 4 items and the unverified Windows/macOS targets), `CHANGELOG.md` dated bullet, a short `docs/desktop.md` user note (install, tray, start at login, where data lives, how to reset).
 - [ ] **Step 2: Run** `pnpm typecheck && pnpm exec vitest run` (web unaffected) and `node --test desktop/tests/`. **Step 3: Commit:** `docs: desktop app`.
+
+### Task 7: Connections (Local plus hosted servers; added 2026-12-19, run after Tasks 1 to 6)
+
+User decision: the desktop app is local first, and can also connect to a hosted Agentry by API URL and key; Local stays local, the active connection can be switched, and the window then loads everything from that server.
+
+**Files:**
+- Create: `desktop/connections.mjs`, `desktop/switcher` (tray submenu plus a small switcher page for add/edit/remove), `desktop/tests/connections.node-test.mjs`
+- Modify: `desktop/children.mjs` (the web child takes the active API url and key; switching restarts only the web child), `desktop/tray.mjs`, `desktop/main.mjs`, `desktop/secrets.mjs` (server keys live there)
+- Docs: `docs/desktop.md`, `AGENTS.md`, `docs/backlog.md`, `CHANGELOG.md`
+
+**Interfaces:**
+- Produces: `type Connection = { id: string; name: string; kind: 'local' | 'server'; url?: string }` (keys are never in this object; `secrets.get('connection:<id>')`); `export function createConnections(deps: { dir: string; secrets; fetch }): { list(): Connection[]; add(input: { name: string; url: string; key: string }): Promise<Connection>; remove(id): void; active(): Connection; setActive(id): void }` (`add` probes `GET <url>/health` and `GET <url>/v1/agents/features` with the key and refuses on failure; the local connection cannot be removed; non-loopback `http://` urls are refused).
+
+- [ ] **Step 1: Write failing tests:** `Local is always present and cannot be removed`, `add refuses an unreachable url, a wrong key (401) and a non-HTTPS non-loopback url`, `the key is stored in secrets and never in connections.json`, `switching restarts only the web child and leaves the API host running`, `after switching the web child talks to the chosen api url with that connection's key`, `each connection keeps its own web session (a separate session cookie name or data dir)`, `a server whose API version is older than the web app shows a mismatch warning in the switcher state`.
+- [ ] **Step 2: Run → FAIL. Step 3: Implement** the store (`connections.json` in userData plus keys in the keychain), the tray submenu "Server: <name>" (radio list plus Add server and Manage), the add/manage page (name, URL, key, Test, errors only), and the web child restart. Keycloak servers are out of scope: an `add` that finds the server needs browser sign-in says so in an error. **Step 4: Run → PASS** plus `node --test desktop/tests/`. **Step 5: Commit:** `feat: desktop connections, Local plus hosted servers`.
+
+Review focus for Task 7: a wrong or revoked server key shows a clear "key rejected" state and switching back to Local always works; the local host keeps polling bots while a server is active; a server that goes offline does not freeze the window.
+
