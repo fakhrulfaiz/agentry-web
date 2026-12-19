@@ -1,38 +1,39 @@
 'use client'
 
 /**
- * The Plugins page body: Connectors and Skills as top-level tabs. The tab is
- * in the URL (`?tab=connectors|skills`) so a link can open either one; both
- * panels are server-rendered by the route and only the chosen one is shown.
+ * The Plugins page body: Tools (everything an agent can call), the places tools
+ * come from (Connectors, MCP servers), Skills and Connect agents. The tab is in
+ * the URL (`?tab=`) so a link can open any of them.
  */
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useSectionHref } from '@/ui/shell/section-href'
-import { useRouter } from 'next/navigation'
-import { type ReactNode, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import type { ReactNode } from 'react'
 import { pluginsTabOf, type PluginsTab } from './tab'
 import { Entrance } from '@/ui/shared/Entrance'
 
 
-export function PluginsPage({ tab, connectors, skills, appTools, connectAgents }: { tab: PluginsTab; connectors: ReactNode; skills: ReactNode; appTools: ReactNode; connectAgents?: ReactNode }) {
-  const router = useRouter()
+export function PluginsPage({ tab, connectors, mcp, tools, skills, connectAgents }: { tab: PluginsTab; connectors: ReactNode; mcp: ReactNode; tools: ReactNode; skills: ReactNode; connectAgents?: ReactNode }) {
   const href = useSectionHref()
-  const [current, setCurrent] = useState<PluginsTab>(tab)
+  const params = useSearchParams()
+  // Every panel is already here, so switching only changes the address: a router navigation would re-render the page on the server.
+  const current = params === null ? tab : pluginsTabOf(params.get('tab') ?? undefined)
   const choose = (value: string) => {
-    const next = pluginsTabOf(value)
-    setCurrent(next)
-    router.replace(href(`/plugins?tab=${next}`))
+    window.history.replaceState(null, '', href(`/plugins?tab=${pluginsTabOf(value)}`))
   }
+  const panel = current === 'connectors' ? connectors : current === 'mcp' ? mcp : current === 'tools' ? tools : current === 'skills' ? skills : connectAgents ?? connectors
   return (
     <VStack gap={5}>
       <TabList value={current} onChange={choose} hasDivider aria-label="Plugins">
+        <Tab value="tools" label="Tools" />
         <Tab value="connectors" label="Connectors" />
+        <Tab value="mcp" label="MCP servers" />
         <Tab value="skills" label="Skills" />
-        <Tab value="app-tools" label="App tools" />
         {connectAgents !== undefined && <Tab value="connect-agents" label="Connect agents" />}
       </TabList>
       <Entrance key={current}>
-        {current === 'connectors' ? connectors : current === 'skills' ? skills : current === 'app-tools' ? appTools : connectAgents ?? connectors}
+        {panel}
       </Entrance>
     </VStack>
   )
