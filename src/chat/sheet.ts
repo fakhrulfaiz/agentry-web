@@ -5,10 +5,12 @@
  *
  * `{"sheets":[{"name":"Sheet1","cells":{"A1":"Item","B1":"Price","B2":3.5,"B3":"=SUM(B2:B2)"},"colWidths":{"A":160},"frozenRows":1,"bold":["A1:B1"]}]}`
  */
+import { extrasFromUniver, extrasOf, extrasToUniver, parseExtras, type SheetExtras } from './sheet-extras'
+import { compactStyles, fromUniverStyle, parseStyles, stylesByCell, toUniverStyle, type CellStyle, type StyleEntry } from './sheet-style'
 
 export type CellValue = string | number | boolean
 
-export interface Sheet {
+export interface Sheet extends SheetExtras {
   name: string
   /** A1 reference to value; a string starting with `=` is a formula. Empty cells are absent. */
   cells: Record<string, CellValue>
@@ -17,6 +19,10 @@ export interface Sheet {
   frozenRows?: number
   /** Ranges (`A1:B1`) or single cells (`A1`) set in bold. */
   bold?: string[]
+  /** Fill, text colour, borders and the rest of the cell formatting (`sheet-style.ts`). */
+  styles?: StyleEntry[]
+  /** Merged ranges (`A1:C1`). */
+  merged?: string[]
   /** Charts drawn from ranges of this sheet (the Charts view); at most `MAX_CHARTS`. */
   charts?: Chart[]
 }
@@ -27,7 +33,9 @@ export type ChartType = (typeof CHART_TYPES)[number]
  * `range` (`A1:C6`): its first row holds the series names, its first column the labels, every other column is one series
  * (a pie uses the first series only).
  */
-export interface Chart { type: ChartType; title: string; range: string }
+/** Where a chart floats over the cells, in grid pixels; absent until a person moves it. */
+export interface ChartPos { x: number; y: number; w: number; h: number }
+export interface Chart { type: ChartType; title: string; range: string; pos?: ChartPos }
 export const MAX_CHARTS = 6
 export const MAX_CHART_TITLE = 80
 
@@ -73,7 +81,7 @@ export function parseRef(ref: string): { row: number; col: number } | null {
 
 export const refOf = (row: number, col: number): string => `${columnLetters(col)}${String(row + 1)}`
 
-function parseRange(range: string): { r1: number; c1: number; r2: number; c2: number } | null {
+export function parseRange(range: string): { r1: number; c1: number; r2: number; c2: number } | null {
   const [a, b = a, extra] = range.split(':')
   if (a === undefined || extra !== undefined) return null
   const from = parseRef(a)
@@ -129,6 +137,13 @@ export function parseWorkbook(json: string): ParsedWorkbook {
       if (!Array.isArray(raw.bold) || raw.bold.some((r) => typeof r !== 'string' || parseRange(r) === null)) return { ok: false, error: `Sheet ${name}: bold must be a list of ranges like A1:B1.` }
       if (raw.bold.length > 0) sheet.bold = (raw.bold as string[]).map((r) => r.toUpperCase())
     }
+    Object.assign(sheet, parseExtras(raw))
+    const styles = parseStyles(raw.styles)
+    if (styles.length > 0) sheet.styles = styles
+    if (Array.isArray(raw.merged)) {
+      const merged = (raw.merged as unknown[]).flatMap((r) => (typeof r === 'string' && r.includes(':') && parseRange(r) !== null ? [r.toUpperCase()] : []))
+      if (merged.length > 0) sheet.merged = merged
+    }
     if (raw.charts !== undefined) {
       const charts = parseCharts(raw.charts, name)
       if (typeof charts === 'string') return { ok: false, error: charts }
@@ -151,7 +166,9 @@ function parseCharts(raw: unknown, sheet: string): Chart[] | string {
     if (typeof c.title !== 'string') return `${at}: title must be text.`
     if (c.title.length > MAX_CHART_TITLE) return `${at}: title is longer than ${String(MAX_CHART_TITLE)} characters.`
     if (typeof c.range !== 'string' || !c.range.includes(':') || parseRange(c.range) === null) return `${at}: range must be a range like A1:C6 inside ${String(MAX_ROWS)} rows and ${String(MAX_COLS)} columns.`
-    out.push({ type: c.type as ChartType, title: c.title, range: c.range.toUpperCase() })
+    const pos = c.pos as ChartPos | undefined
+    if (pos !== undefined && (!isObject(pos) || ![pos.x, pos.y, pos.w, pos.h].every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0))) return `${at}: pos must be {x, y, w, h} in pixels.`
+    out.push({ type: c.type as ChartType, title: c.title, range: c.range.toUpperCase(), ...(pos ? { pos } : {}) })
   }
   return out
 }
@@ -161,7 +178,8 @@ export function stringifyWorkbook(workbook: Workbook): string {
   const sheets = workbook.sheets.map((s) => {
     const cells: Record<string, CellValue> = {}
     for (const ref of Object.keys(s.cells).sort(compareRefs)) cells[ref] = s.cells[ref]!
-    return { name: s.name, cells, ...(s.colWidths ? { colWidths: s.colWidths } : {}), ...(s.frozenRows ? { frozenRows: s.frozenRows } : {}), ...(s.bold?.length ? { bold: s.bold } : {}), ...(s.charts?.length ? { charts: s.charts.map((c) => ({ type: c.type, title: c.title, range: c.range })) } : {}) }
+    const styles = compactStyles(stylesByCell(s.styles ?? []))
+    return { name: s.name, cells, ...extrasOf(s), ...(styles.length > 0 ? { styles } : {}), ...(s.merged?.length ? { merged: [...s.merged].sort() } : {}), ...(s.colWidths ? { colWidths: s.colWidths } : {}), ...(s.frozenRows ? { frozenRows: s.frozenRows } : {}), ...(s.bold?.length ? { bold: s.bold } : {}), ...(s.charts?.length ? { charts: s.charts.map((c) => ({ type: c.type, title: c.title, range: c.range, ...(c.pos ? { pos: c.pos } : {}) })) } : {}) }
   })
   return JSON.stringify({ sheets })
 }
@@ -187,14 +205,16 @@ const BOOLEAN_TYPE = 3
 const COLUMN_DEFAULT = 88
 
 /** The part of Univer's `IWorkbookData` this code reads and writes (typed here so tests need no Univer). */
-export interface UniverCell { v?: string | number | boolean | null; t?: number | null; f?: string | null; s?: unknown; p?: { body?: { dataStream?: string } } | null }
+export interface UniverCell { v?: string | number | boolean | null; t?: number | null; f?: string | null; s?: unknown; p?: { body?: { dataStream?: string; customRanges?: Array<{ rangeType?: number; properties?: { url?: unknown } }> } } | null }
 export interface UniverSheet {
   id: string
   name: string
   rowCount?: number
   columnCount?: number
   cellData?: Record<string, Record<string, UniverCell | undefined> | undefined>
-  columnData?: Record<string, { w?: number } | undefined>
+  columnData?: Record<string, { w?: number; hd?: number } | undefined>
+  rowData?: Record<string, { h?: number; ia?: number; hd?: number } | undefined>
+  mergeData?: Array<{ startRow: number; startColumn: number; endRow: number; endColumn: number }>
   freeze?: { xSplit: number; ySplit: number; startRow: number; startColumn: number }
   defaultColumnWidth?: number
 }
@@ -203,7 +223,8 @@ export interface UniverWorkbook {
   name: string
   appVersion: string
   locale: string
-  styles: Record<string, { bl?: number } | null | undefined>
+  styles: Record<string, object | null | undefined>
+  resources?: Array<{ name: string; data: string }>
   sheetOrder: string[]
   sheets: Record<string, UniverSheet>
 }
@@ -214,6 +235,7 @@ const BOLD_STYLE = 'bold'
 export function toUniver(workbook: Workbook, id = 'workbook'): UniverWorkbook {
   const sheets: Record<string, UniverSheet> = {}
   const order: string[] = []
+  const plugins: Record<string, Record<string, unknown>> = {}
   workbook.sheets.forEach((sheet, i) => {
     const sheetId = `sheet-${String(i + 1)}`
     order.push(sheetId)
@@ -242,6 +264,17 @@ export function toUniver(workbook: Workbook, id = 'workbook'): UniverWorkbook {
         }
       }
     }
+    for (const [ref, style] of stylesByCell(sheet.styles ?? [])) {
+      const at = parseRef(ref)!
+      const cell = ((cellData[String(at.row)] ??= {})[String(at.col)] ??= {})
+      cell.s = { ...toUniverStyle(style), ...(cell.s === BOLD_STYLE ? { bl: 1 } : {}) }
+      maxRow = Math.max(maxRow, at.row)
+      maxCol = Math.max(maxCol, at.col)
+    }
+    const mergeData = (sheet.merged ?? []).flatMap((range) => {
+      const r = parseRange(range)
+      return r === null ? [] : [{ startRow: r.r1, startColumn: r.c1, endRow: r.r2, endColumn: r.c2 }]
+    })
     const columnData: Record<string, { w: number }> = {}
     for (const [letters, w] of Object.entries(sheet.colWidths ?? {})) columnData[String(columnIndex(letters))] = { w }
     const ySplit = sheet.frozenRows ?? 0
@@ -252,10 +285,13 @@ export function toUniver(workbook: Workbook, id = 'workbook'): UniverWorkbook {
       columnCount: Math.min(MAX_COLS, Math.max(26, maxCol + 6)),
       cellData,
       columnData,
+      mergeData,
       freeze: { xSplit: 0, ySplit, startRow: ySplit, startColumn: 0 },
     }
+    for (const [name, data] of Object.entries(extrasToUniver(sheet, sheets[sheetId]!, id))) (plugins[name] ??= {})[sheetId] = data
   })
-  return { id, name: 'Spreadsheet', appVersion: '', locale: 'enUS', styles: { [BOLD_STYLE]: { bl: 1 } }, sheetOrder: order, sheets }
+  const resources = Object.entries(plugins).map(([name, data]) => ({ name, data: JSON.stringify(data) }))
+  return { id, name: 'Spreadsheet', appVersion: '', locale: 'enUS', styles: { [BOLD_STYLE]: { bl: 1 } }, ...(resources.length > 0 ? { resources } : {}), sheetOrder: order, sheets }
 }
 
 function textOf(cell: UniverCell): CellValue | undefined {
@@ -293,12 +329,12 @@ export function boldRanges(cells: Array<{ row: number; col: number }>): string[]
 }
 
 function isBold(styles: UniverWorkbook['styles'], s: unknown): boolean {
-  const style = typeof s === 'string' ? styles[s] : (s as { bl?: number } | null | undefined)
+  const style = (typeof s === 'string' ? styles[s] : s) as { bl?: number } | null | undefined
   return style?.bl === 1
 }
 
 /** The workbook from Univer's data (a snapshot of the editor). Formula cells keep their text, never the computed value. */
-export function fromUniver(data: Pick<UniverWorkbook, 'styles' | 'sheetOrder'> & { sheets: Record<string, UniverSheet> }): Workbook {
+export function fromUniver(data: Pick<UniverWorkbook, 'styles' | 'sheetOrder' | 'resources'> & { sheets: Record<string, UniverSheet> }): Workbook {
   const sheets: Sheet[] = []
   const used = new Set<string>()
   for (const id of data.sheetOrder) {
@@ -309,11 +345,14 @@ export function fromUniver(data: Pick<UniverWorkbook, 'styles' | 'sheetOrder'> &
     used.add(name)
     const cells: Record<string, CellValue> = {}
     const bold: Array<{ row: number; col: number }> = []
+    const styled = new Map<string, CellStyle>()
     for (const [r, rowData] of Object.entries(src.cellData ?? {})) {
       for (const [c, cell] of Object.entries(rowData ?? {})) {
         const row = Number(r)
         const col = Number(c)
         if (cell === undefined || row >= MAX_ROWS || col >= MAX_COLS) continue
+        const style = fromUniverStyle(typeof cell.s === 'string' ? data.styles[cell.s] : cell.s)
+        if (Object.keys(style).length > 0) styled.set(refOf(row, col), style)
         const value = textOf(cell)
         if (value !== undefined) {
           cells[refOf(row, col)] = value
@@ -321,7 +360,9 @@ export function fromUniver(data: Pick<UniverWorkbook, 'styles' | 'sheetOrder'> &
         }
       }
     }
-    const sheet: Sheet = { name, cells }
+    const sheet: Sheet = { name, cells, ...extrasFromUniver(src, data.resources) }
+    if (styled.size > 0) sheet.styles = compactStyles(styled)
+    if (src.mergeData?.length) sheet.merged = src.mergeData.map((m) => rangeText(m.startRow, m.startColumn, m.endRow, m.endColumn)).sort()
     const widths: Record<string, number> = {}
     for (const [c, col] of Object.entries(src.columnData ?? {})) {
       const w = col?.w
@@ -448,4 +489,62 @@ export function chartData(sheet: Sheet, values: ComputedValues | undefined, char
 /** `A1:C6` for a selection (a single cell stays `A1`); both ends are cells inside the limits. */
 export function rangeText(r1: number, c1: number, r2: number, c2: number): string {
   return `${refOf(Math.min(r1, r2), Math.min(c1, c2))}:${refOf(Math.max(r1, r2), Math.max(c1, c2))}`
+}
+
+/** A delta between two workbooks (per sheet): only what changed. */
+export interface SheetPatch {
+  name: string
+  set: Record<string, CellValue>
+  clear: string[]
+  bold?: string[]
+  styles?: StyleEntry[]
+  merged?: string[]
+  colWidths?: Record<string, number>
+  frozenRows?: number
+  charts?: Chart[]
+}
+export interface WorkbookPatch { sheets: SheetPatch[] }
+
+/** Computes a patch that turns `before` into `after` (by sheet name/index). */
+export function diffWorkbook(before: Workbook, after: Workbook): WorkbookPatch {
+  return { sheets: after.sheets.map((a, i) => {
+    const b = before.sheets[i]?.name === a.name ? before.sheets[i] : before.sheets.find((s) => s.name === a.name)
+    const set: Record<string, CellValue> = {}
+    const clear: string[] = []
+    const bc = b?.cells ?? {}
+    for (const [ref, v] of Object.entries(a.cells)) { if (bc[ref] !== v) set[ref] = v }
+    for (const ref of Object.keys(bc)) { if (!(ref in a.cells)) clear.push(ref) }
+    const patch: SheetPatch = { name: a.name, set, clear }
+    if (JSON.stringify(a.bold ?? []) !== JSON.stringify(b?.bold ?? [])) patch.bold = a.bold ?? []
+    if (JSON.stringify(a.styles ?? []) !== JSON.stringify(b?.styles ?? [])) patch.styles = a.styles ?? []
+    if (JSON.stringify(a.merged ?? []) !== JSON.stringify(b?.merged ?? [])) patch.merged = a.merged ?? []
+    if (JSON.stringify(a.colWidths ?? {}) !== JSON.stringify(b?.colWidths ?? {})) patch.colWidths = a.colWidths ?? {}
+    if (a.frozenRows !== b?.frozenRows) patch.frozenRows = a.frozenRows
+    if (JSON.stringify(a.charts ?? []) !== JSON.stringify(b?.charts ?? [])) patch.charts = a.charts ?? []
+    return patch
+  }) }
+}
+
+/** Applies a patch to a workbook (returns a new workbook). */
+export function applyWorkbookPatch(before: Workbook, patch: WorkbookPatch): Workbook {
+  return { sheets: patch.sheets.map((p, i) => {
+    const base = before.sheets[i]?.name === p.name ? before.sheets[i] : before.sheets.find((s) => s.name === p.name)
+    const cells: Record<string, CellValue> = { ...(base?.cells ?? {}) }
+    for (const ref of p.clear) delete cells[ref]
+    for (const [ref, v] of Object.entries(p.set)) cells[ref] = v
+    const sheet: Sheet = { name: p.name, cells }
+    const bold = p.bold !== undefined ? p.bold : base?.bold
+    const styles = p.styles !== undefined ? p.styles : base?.styles
+    const merged = p.merged !== undefined ? p.merged : base?.merged
+    const colWidths = p.colWidths !== undefined ? p.colWidths : base?.colWidths
+    const frozenRows = p.frozenRows !== undefined ? p.frozenRows : base?.frozenRows
+    const charts = p.charts !== undefined ? p.charts : base?.charts
+    if (bold?.length) sheet.bold = bold
+    if (styles?.length) sheet.styles = styles
+    if (merged?.length) sheet.merged = merged
+    if (colWidths && Object.keys(colWidths).length > 0) sheet.colWidths = colWidths
+    if (frozenRows) sheet.frozenRows = frozenRows
+    if (charts?.length) sheet.charts = charts
+    return sheet
+  }) }
 }

@@ -30,7 +30,7 @@ const full = new Intl.NumberFormat('en', { maximumFractionDigits: 6 })
 const tooltipStyle = { background: 'var(--color-background-popover)', border: '1px solid var(--color-border)', borderRadius: 8, fontSize: 12, color: 'var(--color-text-primary)', boxShadow: 'none' }
 const legendText = (value: string) => <span style={{ color: TEXT, fontSize: 12 }}>{value}</span>
 
-export function ChartPlot({ type, data, height = 240 }: { type: ChartType; data: ChartData; height?: number }) {
+export function ChartPlot({ type, data, height = 240 }: { type: ChartType; data: ChartData; height?: number | `${number}%` }) {
   const dark = useIsDark()
   const color = (i: number) => SERIES[Math.min(i, MAX_SERIES - 1)]![dark ? 1 : 0]
   const series = data.series.slice(0, MAX_SERIES)

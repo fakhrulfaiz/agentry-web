@@ -49,7 +49,7 @@ describe('import', () => {
   it('cuts rows and columns past the limits and says so', () => {
     const rows = Array.from({ length: 2005 }, (_, i) => `${String(i)},1`).join('\n')
     const r = importCsv(rows)
-    expect(r.notices.join(' ')).toMatch(/first 2000 rows/u)
+    expect(r.full?.rows).toBe(2004)
     expect(r.workbook.sheets[0]!.cells.A2001).toBeUndefined()
   })
 

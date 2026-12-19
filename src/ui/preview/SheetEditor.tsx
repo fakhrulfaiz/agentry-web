@@ -6,11 +6,15 @@
  * (`onSave`); a change is a difference from what was loaded or last saved, so opening a sheet never saves it. While the
  * agent writes, the canvas shows "Building" instead of this editor (see `CanvasView`).
  */
+import { WorkingVeil } from '@/ui/shared/WorkingVeil'
 import { Banner } from '@astryxdesign/core/Banner'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
-import { parseWorkbook, stringifyWorkbook, type Chart, type ComputedValues, type Workbook } from '@/chat/sheet'
-import { sheetActionLabel, type SheetAction } from '@/chat/sheet-actions'
+import { type CellValue, parseWorkbook, stringifyWorkbook, type Chart, type ComputedValues, type Workbook, chartData } from '@/chat/sheet'
+import { cellsSelection, clearCanvasSelection, setCanvasSelection } from '@/chat/canvas-selection'
+import { cellKey, cellsWritten, changedCells, nextBlock, type LiveCell } from '@/chat/sheet-live'
+import { createPortal } from 'react-dom'
+import { FloatingChartBox } from './FloatingChartBox'
 import { AddChartDialog } from './AddChartDialog'
 import { SheetCharts } from './SheetCharts'
 import type { SheetHandle } from './univer-host'
@@ -19,6 +23,10 @@ import type { SheetHandle } from './univer-host'
 export const SHEET_SAVE_DELAY_MS = 1500
 /** Univer fires many small commands for one edit (formulas recalculating); they are read together. */
 const SETTLE_MS = 150
+/** How long a block stays selected before it is filled, and filled before the next is selected. */
+const PLAY_TICK_MS = 140
+/** Above this many changed cells the finished sheet goes in at once: filling it cell by cell would take far too long. */
+const PLAY_MAX_CELLS = 300
 
 /** `ok: false` carries why, and `latest` (the newest JSON) when the sheet changed elsewhere. */
 export type SheetSaveResult = { ok: true } | { ok: false; message: string; latest?: string }
@@ -31,8 +39,6 @@ export interface SheetControl {
   openAddChart: () => void
   /** Puts a whole other workbook (an imported file) in the grid; it saves like any edit. */
   replaceWorkbook: (workbook: Workbook) => void
-  /** Plays live sheet actions (selection/fill) for real-time generation. */
-  playActions: (actions: SheetAction[]) => Promise<void>
 }
 
 /** Which of the two views of a sheet is shown; the grid stays mounted under Charts. */
@@ -49,17 +55,19 @@ const styles = stylex.create({
 export type SheetStatus = 'saved' | 'saving' | 'unsaved' | 'failed'
 export const SHEET_STATUS_WORDS: Record<SheetStatus, string> = { saved: 'Saved', saving: 'Saving…', unsaved: 'Unsaved', failed: 'Not saved' }
 
-export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onActionProgress, view = 'sheet', onView, onChartCount }: {
+export function SheetEditor({ html, liveHtml, editable, onSave, controlRef, onStatus, onFilling, view = 'sheet', onView, onChartCount }: {
   /** The JSON workbook to show (the newest version). */
   html: string
+  /** The workbook still being written: its cells are played in as they arrive. */
+  liveHtml?: string
+  /** Told which sheet and range are being filled, and null when done. */
+  onFilling?: (where: string | null) => void
   /** A person may change it (an older version or a missing connection may not be). */
   editable: boolean
   onSave: (json: string) => Promise<SheetSaveResult>
   controlRef?: MutableRefObject<SheetControl | null>
   /** Told whenever saving moves on (so the canvas header can show it); `null` while the sheet cannot be edited. */
   onStatus?: (status: SheetStatus | null) => void
-  /** Reports the current live action label while playing generated sheet actions. */
-  onActionProgress?: (label: string | null) => void
   view?: SheetView
   /** Asks for a view (adding a chart shows Charts). */
   onView?: (view: SheetView) => void
@@ -71,8 +79,6 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onAc
   const handle = useRef<SheetHandle | null>(null)
   const onStatusRef = useRef(onStatus)
   onStatusRef.current = onStatus
-  const onActionProgressRef = useRef(onActionProgress)
-  onActionProgressRef.current = onActionProgress
   const [ready, setReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [status, setStatus] = useState<SheetStatus>('saved')
@@ -89,35 +95,6 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onAc
   const onSaveRef = useRef(onSave)
   onSaveRef.current = onSave
   const flushRef = useRef<() => Promise<void>>(async () => undefined)
-  const playActions = async (actions: SheetAction[]): Promise<void> => {
-    const h = handle.current
-    if (!h) return
-    for (const action of actions) {
-      onActionProgressRef.current?.(sheetActionLabel(action))
-      if (action.type === 'select') {
-        h.select(action.sheet, action.range)
-        await new Promise((r) => setTimeout(r, 60))
-      } else if (action.type === 'set') {
-        h.select(action.sheet, action.cell)
-        h.setValues(action.sheet, action.cell, [[action.value]])
-        await new Promise((r) => setTimeout(r, 40))
-      } else if (action.type === 'fill') {
-        h.select(action.sheet, action.range)
-        for (let i = 0; i < action.values.length; i++) {
-          const row = action.values[i]!
-          const col = action.range.match(/[A-Z]+/i)?.[0] ?? 'A'
-          const startRow = Number(action.range.match(/(\d+)/)?.[1] ?? '1')
-          h.setValues(action.sheet, `${col}${startRow + i}`, [row])
-          await new Promise((r) => setTimeout(r, 40))
-        }
-      } else if (action.type === 'progress') {
-        await new Promise((r) => setTimeout(r, 30))
-      } else if (action.type === 'done') {
-        break
-      }
-    }
-    onActionProgressRef.current?.(null)
-  }
   /** The first workbook to show: later text comes through the effect below. */
   const first = useRef(parsed.ok ? parsed.workbook : null)
   /** Charts by sheet name: Univer knows nothing of them, so they are merged into every snapshot. */
@@ -135,9 +112,110 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onAc
   }
   const countCharts = () => onCountRef.current?.(Object.values(charts.current).reduce((n, l) => n + l.length, 0))
 
+  // Live filling: the cells waiting to be written, what the grid holds, and the workbook to end on.
+  const queue = useRef(new Map<string, LiveCell>())
+  const shownCells = useRef(new Map<string, CellValue | null>())
+  const timer = useRef<number | undefined>(undefined)
+  const goal = useRef<Workbook | null>(null)
+  const playing = useRef(false)
+  const liveRef = useRef(liveHtml !== undefined)
+  liveRef.current = liveHtml !== undefined
+
+  const listed = (wb: Workbook): LiveCell[] => wb.sheets.flatMap((s) => Object.entries(s.cells).map(([ref, value]) => ({ sheet: s.name, ref, value })))
+
+  /** Ends on the finished workbook, reloading the grid only if it still differs in something that cannot be written in. */
+  const finish = () => {
+    const h = handle.current
+    const wb = goal.current
+    if (h === null || wb === null || liveRef.current) return
+    goal.current = null
+    h.dress(wb)
+    // Cells are written in as they play; formatting other than bold only comes with a reload of the grid.
+    const same = (a: Workbook) => stringifyWorkbook({ sheets: a.sheets.map((s) => { const { charts: _charts, colWidths: _widths, bold: _bold, ...rest } = s; return rest }) })
+    if (same(h.snapshot()) !== same(wb)) h.setWorkbook(wb)
+    charts.current = chartsOf(wb)
+    countCharts()
+    setRev((n) => n + 1)
+    window.clearTimeout(settleTimer.current)
+    lastJson.current = baseline.current = stringifyWorkbook(read())
+    playing.current = false
+    h.setEditable(canEditRef.current)
+  }
+
+  /** The block selected and waiting to be filled. */
+  const selected = useRef<ReturnType<typeof nextBlock>>(null)
+  const onFillingRef = useRef(onFilling)
+  onFillingRef.current = onFilling
+
+  const fill = (h: SheetHandle, block: NonNullable<ReturnType<typeof nextBlock>>) => {
+    for (const cell of block.cells) {
+      queue.current.delete(cellKey(cell))
+      shownCells.current.set(cellKey(cell), cell.value)
+    }
+    h.write(block.sheet, block.cells)
+  }
+
+  // One tick selects a block, the next fills it. A long queue fills several blocks a tick, so it never lags far behind.
+  const step = () => {
+    timer.current = undefined
+    const h = handle.current
+    if (h === null) return
+    const block = selected.current
+    if (block !== null) {
+      selected.current = null
+      fill(h, block)
+      for (let extra = Math.floor(queue.current.size / 60); extra > 0; extra--) {
+        const more = nextBlock(queue.current.values())
+        if (more === null) break
+        h.select(more.sheet, more.range)
+        fill(h, more)
+      }
+    } else {
+      selected.current = nextBlock(queue.current.values())
+      if (selected.current !== null) {
+        h.select(selected.current.sheet, selected.current.range)
+        onFillingRef.current?.(`${selected.current.sheet} ${selected.current.range}`)
+      }
+    }
+    if (selected.current !== null || queue.current.size > 0) timer.current = window.setTimeout(step, PLAY_TICK_MS)
+    else {
+      onFillingRef.current?.(null)
+      finish()
+    }
+  }
+
+  /** Queues the cells that differ from the grid; saving waits until the finished workbook is in. */
+  const play = (cells: LiveCell[]) => {
+    const h = handle.current
+    if (h === null) return
+    if (!playing.current) {
+      playing.current = true
+      shownCells.current = new Map(listed(h.snapshot()).map((c) => [cellKey(c), c.value]))
+      h.setEditable(true)
+    }
+    for (const cell of changedCells(cells, shownCells.current)) queue.current.set(cellKey(cell), cell)
+    if (queue.current.size > PLAY_MAX_CELLS && !liveRef.current) {
+      window.clearTimeout(timer.current)
+      timer.current = undefined
+      selected.current = null
+      queue.current.clear()
+      onFillingRef.current?.(null)
+      finish()
+      return
+    }
+    if (timer.current === undefined) timer.current = window.setTimeout(step, PLAY_TICK_MS)
+  }
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  useEffect(() => {
+    if (ready && liveHtml !== undefined) play(cellsWritten(liveHtml))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, liveHtml])
+
   const settle = () => {
     const h = handle.current
-    if (h === null || !canEditRef.current) return
+    if (h === null || !canEditRef.current || playing.current) return
     setRev((n) => n + 1)
     const now = stringifyWorkbook(read())
     if (now === baseline.current) return
@@ -188,6 +266,9 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onAc
     import('./univer-host').then(({ mountSheet }) => gone ? null : mountSheet(el, start, canEditRef.current, () => {
       window.clearTimeout(settleTimer.current)
       settleTimer.current = window.setTimeout(() => settleRef.current(), SETTLE_MS)
+    }, (selected) => {
+      // Live filling moves the selection itself.
+      if (!playing.current && !gone) setCanvasSelection(selected === null ? null : cellsSelection(selected.sheet, selected.range))
     })).then((h) => {
       if (h === null) return
       if (gone) { h.dispose(); return }
@@ -206,7 +287,6 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onAc
             window.clearTimeout(settleTimer.current)
             settleRef.current()
           },
-          playActions,
         }
       }
       countCharts()
@@ -214,6 +294,7 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onAc
     }).catch(() => { if (!gone) setLoadError('Could not load the spreadsheet editor.') })
     return () => {
       gone = true
+      clearCanvasSelection()
       window.clearTimeout(saveTimer.current)
       window.clearTimeout(settleTimer.current)
       if (mounted !== null) {
@@ -229,7 +310,7 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onAc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(() => { handle.current?.setEditable(editable) }, [editable, ready])
+  useEffect(() => { handle.current?.setEditable(editable || playing.current) }, [editable, ready])
 
   useEffect(() => { onStatusRef.current?.(editable && parsed.ok ? status : null) }, [status, editable, parsed.ok])
   useEffect(() => () => onStatusRef.current?.(null), [])
@@ -239,12 +320,13 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onAc
     const h = handle.current
     if (!ready || h === null || !parsed.ok || dirty.current || saving.current) return
     const next = stringifyWorkbook(parsed.workbook)
-    if (next === baseline.current) return
-    h.setWorkbook(parsed.workbook)
-    charts.current = chartsOf(parsed.workbook)
-    countCharts()
-    setRev((n) => n + 1)
-    lastJson.current = baseline.current = stringifyWorkbook(read())
+    if (next === baseline.current && !playing.current) return
+    // A newer version is filled in cell by cell too: what it adds, changes and clears.
+    const cells = listed(parsed.workbook)
+    const kept = new Set(cells.map(cellKey))
+    const cleared = listed(h.snapshot()).filter((c) => !kept.has(cellKey(c))).map((c) => ({ ...c, value: null }))
+    goal.current = parsed.workbook
+    play([...cells, ...cleared])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, parsed])
 
@@ -253,6 +335,49 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onAc
     countCharts()
     settleRef.current()
   }
+  // Charts also float over the cells: the grid places the boxes, and each is drawn from here.
+  const [chartNodes, setChartNodes] = useState<Record<string, HTMLElement>>({})
+  const floating = useMemo(() => {
+    if (!ready || handle.current === null) return []
+    const workbook = read()
+    const values = handle.current.values()
+    const seen = new Map<string, number>()
+    return workbook.sheets.flatMap((sheet) => (sheet.charts ?? []).map((chart, index) => {
+      const id = `${sheet.name}|${chart.type}|${chart.range}|${chart.title}`
+      const n = seen.get(id) ?? 0
+      seen.set(id, n + 1)
+      return { key: `${id}|${String(n)}`, sheet: sheet.name, index, chart, data: chartData(sheet, values, chart) }
+    }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, rev])
+  const floatingRef = useRef(floating)
+  floatingRef.current = floating
+  useEffect(() => {
+    const h = handle.current
+    if (!ready || h === null) return
+    const find = (key: string) => floatingRef.current.find((c) => c.key === key)
+    h.charts(floating.map((c) => ({ key: c.key, sheet: c.sheet, ...(c.chart.pos ? { pos: c.chart.pos } : {}) })), {
+      mount: (key, el) => setChartNodes((now) => {
+        if ((now[key] ?? null) === el) return now
+        const next = { ...now }
+        if (el === null) delete next[key]
+        else next[key] = el
+        return next
+      }),
+      moved: (key, pos) => {
+        const at = find(key)
+        if (!at || !canEditRef.current) return
+        changeCharts({ ...charts.current, [at.sheet]: (charts.current[at.sheet] ?? []).map((c, i) => (i === at.index ? { ...c, pos } : c)) })
+      },
+      deleted: (key) => {
+        const at = find(key)
+        if (!at || !canEditRef.current) return
+        changeCharts({ ...charts.current, [at.sheet]: (charts.current[at.sheet] ?? []).filter((_, i) => i !== at.index) })
+      },
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, floating])
+
   const shownData = useMemo(() => {
     if (view !== 'charts' || !ready || handle.current === null) return null
     return { workbook: read(), values: handle.current.values() }
@@ -267,6 +392,8 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onAc
       {parsed.ok && (
         <div {...stylex.props(styles.grid)}>
           <div ref={container} {...stylex.props(styles.fill, view === 'charts' && styles.hidden)} aria-label="Spreadsheet" aria-hidden={view === 'charts'} />
+          {!ready && loadError === null && <OpeningSheet workbook={parsed.workbook} />}
+          {floating.map((c) => (chartNodes[c.key] ? createPortal(<FloatingChartBox title={c.chart.title} type={c.chart.type} data={c.data} />, chartNodes[c.key]!, c.key) : null))}
           {view === 'charts' && shownData !== null && (
             <SheetCharts
               workbook={shownData.workbook}
@@ -290,6 +417,37 @@ export function SheetEditor({ html, editable, onSave, controlRef, onStatus, onAc
           onViewRef.current?.('charts')
         }}
       />
+    </div>
+  )
+}
+
+const previewStyles = stylex.create({
+  box: { position: 'absolute', inset: 0, overflow: 'hidden' },
+  table: { borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 12 },
+  cell: {
+    inlineSize: 110, blockSize: 24, paddingInline: 4, overflow: 'hidden', whiteSpace: 'nowrap',
+    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)',
+  },
+})
+
+/** While the grid starts: the first cells as a plain table, blurred, so the sheet never looks gone. */
+function OpeningSheet({ workbook }: { workbook: Workbook }) {
+  const cells = workbook.sheets[0]?.cells ?? {}
+  return (
+    <div {...stylex.props(previewStyles.box)} aria-hidden>
+      <table {...stylex.props(previewStyles.table)}>
+        <tbody>
+          {Array.from({ length: 30 }, (_, row) => (
+            <tr key={row}>
+              {Array.from({ length: 12 }, (_, col) => {
+                const value = cells[`${String.fromCharCode(65 + col)}${String(row + 1)}`]
+                return <td key={col} {...stylex.props(previewStyles.cell)}>{value === undefined ? '' : String(value)}</td>
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <WorkingVeil kind="veil" phrases={['Opening the sheet…']} />
     </div>
   )
 }

@@ -3,14 +3,30 @@
  * not fit the limits of `parseWorkbook` is cut and listed in `notices`; a file that cannot be read throws `ImportError`.
  * Formulas keep their text, widths, bold and frozen rows carry over, dates become `YYYY-MM-DD` text.
  */
+import { compactStyles, fromExcelStyle, type CellStyle } from './sheet-style'
 import { boldRanges, columnLetters, MAX_BYTES, MAX_COLS, MAX_ROWS, MAX_SHEETS, refOf, stringifyWorkbook, type CellValue, type Sheet, type Workbook } from './sheet'
 
 export class ImportError extends Error {}
 
-export interface Imported { workbook: Workbook; notices: string[] }
+/** The whole of a file with more rows than a sheet holds: kept beside the sheet for the agent to compute on. */
+export interface FullFile { name: string; rows: number; csv: string }
 
-/** Biggest file read at all (the result is cut to 256 KB of JSON). */
-const MAX_FILE_BYTES = 8 * 1024 * 1024
+export interface Imported { workbook: Workbook; notices: string[]; full?: FullFile }
+
+/** Biggest file read at all. */
+const MAX_FILE_BYTES = 64 * 1024 * 1024
+
+const csvField = (value: CellValue | undefined): string => {
+  const text = value === undefined ? '' : String(value)
+  return /[",\r\n]/u.test(text) ? `"${text.replace(/"/gu, '""')}"` : text
+}
+
+/** What to say about a sheet that shows less than its file. */
+export function shownOf(workbook: Workbook, rows: number): string {
+  const refs = Object.keys(workbook.sheets[0]?.cells ?? {})
+  const shown = Math.max(0, refs.reduce((max, ref) => Math.max(max, Number(/\d+/u.exec(ref)![0])), 0) - 1)
+  return `${shown.toLocaleString('en-US')} of ${rows.toLocaleString('en-US')} rows`
+}
 
 /** Rows of values from CSV text: quotes, doubled quotes, commas or semicolons or tabs, CRLF. */
 export function parseCsv(text: string): string[][] {
@@ -47,8 +63,11 @@ function fit(workbook: Workbook, notices: string[]): Workbook {
     const big = sheets.reduce((a, b) => (Object.keys(b.cells).length > Object.keys(a.cells).length ? b : a))
     const refs = Object.keys(big.cells)
     if (refs.length === 0) break
-    const last = Math.max(...refs.map(rowOf))
-    for (const ref of refs) if (rowOf(ref) === last) delete big.cells[ref]
+    const last = refs.reduce((max, ref) => Math.max(max, rowOf(ref)), 0)
+    // In steps of about what is over, so a long file is not measured once a row.
+    const over = stringifyWorkbook({ sheets }).length - MAX_BYTES
+    const drop = Math.max(1, Math.floor(last * Math.min(0.5, over / stringifyWorkbook({ sheets }).length)))
+    for (const ref of refs) if (rowOf(ref) > last - drop) delete big.cells[ref]
     cut = true
   }
   if (cut) notices.push('The file is larger than a spreadsheet here can be, so the last rows were left out.')
@@ -70,10 +89,13 @@ export function importCsv(text: string, name = 'Sheet1'): Imported {
       cells[refOf(r, c)] = raw.trim() !== '' && Number.isFinite(n) && !/^0\d/u.test(raw.trim()) ? n : raw
     })
   })
-  if (rowsCut) notices.push(`Only the first ${String(MAX_ROWS)} rows were kept.`)
   if (colsCut) notices.push(`Only the first ${String(MAX_COLS)} columns were kept.`)
   const sheet: Sheet = { name: name.trim() === '' ? 'Sheet1' : name.slice(0, 31), cells }
-  return { workbook: fit({ sheets: [sheet] }, notices), notices }
+  const cut: string[] = []
+  const workbook = fit({ sheets: [sheet] }, cut)
+  if (!rowsCut && cut.length === 0) return { workbook, notices }
+  const full = { name: sheet.name, rows: Math.max(0, rows.length - 1), csv: rows.map((fields) => fields.map(csvField).join(',')).join('\n') }
+  return { workbook, notices, full }
 }
 
 /** A cell's value from exceljs: its formula as text, dates as text, rich text joined, errors skipped. */
@@ -113,10 +135,13 @@ export async function importXlsx(bytes: ArrayBuffer): Promise<Imported> {
     used.add(name)
     const cells: Record<string, CellValue> = {}
     const bold: Array<{ row: number; col: number }> = []
+    const styled = new Map<string, CellStyle>()
     ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
       if (rowNumber > MAX_ROWS) { rowsCut = true; return }
       row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
         if (colNumber > MAX_COLS) { colsCut = true; return }
+        const style = fromExcelStyle(cell as never)
+        if (Object.keys(style).length > 0) styled.set(refOf(rowNumber - 1, colNumber - 1), style)
         const value = valueOf(cell.value)
         if (value === undefined) return
         cells[refOf(rowNumber - 1, colNumber - 1)] = value
@@ -124,6 +149,9 @@ export async function importXlsx(bytes: ArrayBuffer): Promise<Imported> {
       })
     })
     const sheet: Sheet = { name, cells }
+    if (styled.size > 0) sheet.styles = compactStyles(styled)
+    const merged = ((ws.model as { merges?: string[] }).merges ?? [])
+    if (merged.length > 0) sheet.merged = [...merged].sort()
     const widths: Record<string, number> = {}
     for (let c = 1; c <= Math.min(MAX_COLS, ws.columnCount); c++) {
       const w = ws.getColumn(c).width
@@ -136,9 +164,23 @@ export async function importXlsx(bytes: ArrayBuffer): Promise<Imported> {
     sheets.push(sheet)
   }
   if (sheets.length === 0) throw new ImportError('This file has no sheets.')
-  if (rowsCut) notices.push(`Only the first ${String(MAX_ROWS)} rows of a sheet were kept.`)
   if (colsCut) notices.push(`Only the first ${String(MAX_COLS)} columns of a sheet were kept.`)
-  return { workbook: fit({ sheets }, notices), notices }
+  const cut: string[] = []
+  const workbook = fit({ sheets }, cut)
+  if (!rowsCut && cut.length === 0) return { workbook, notices }
+  // The first worksheet, whole.
+  const first = book.worksheets[0]!
+  const lines: string[] = []
+  first.eachRow({ includeEmpty: false }, (row) => {
+    const fields: string[] = []
+    row.eachCell({ includeEmpty: true }, (cell, col) => {
+      const v = valueOf(cell.value)
+      fields[col - 1] = csvField(typeof v === 'string' && v.startsWith('=') ? valueOf((cell.value as { result?: unknown }).result) : v)
+    })
+    lines.push(Array.from(fields, (field) => field ?? '').join(','))
+  })
+  const full = { name: first.name, rows: Math.max(0, lines.length - 1), csv: lines.join('\n') }
+  return { workbook, notices, full }
 }
 
 /** Reads an .xlsx or .csv file the person picked. */

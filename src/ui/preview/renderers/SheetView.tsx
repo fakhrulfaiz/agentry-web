@@ -7,9 +7,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { useEffect, useState } from 'react'
 import { fileUrl } from '@/preview/use-file-bytes'
-
-const ROW_CAP = 2000
-const COL_CAP = 50
+import { parseRef, type Workbook } from '@/chat/sheet'
 
 interface SheetData {
   name: string
@@ -30,47 +28,30 @@ type State =
   | { status: 'missing' }
   | { status: 'error' }
 
-function cellText(value: unknown): string {
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value)
-  if (value instanceof Date) return value.toISOString()
-  if (typeof value === 'object') {
-    const v = value as Record<string, unknown>
-    if ('text' in v && typeof v.text === 'string') return v.text
-    if ('result' in v && v.result !== null && v.result !== undefined) return cellText(v.result)
-    if ('richText' in v && Array.isArray(v.richText)) return v.richText.map((p) => (typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : '')).join('')
-    if ('hyperlink' in v && typeof v.text === 'string') return v.text
-    if ('error' in v && typeof v.error === 'string') return v.error
-  }
-  try { return String(value) } catch { return '' }
-}
-
-async function parseWorkbook(bytes: ArrayBuffer): Promise<WorkbookData> {
-  const ExcelJS = await import('exceljs')
-  const wb = new ExcelJS.Workbook()
-  await wb.xlsx.load(bytes)
-  let truncatedRows = false
-  let truncatedCols = false
-  const sheets: SheetData[] = []
-  for (const ws of wb.worksheets) {
-    const totalRows = ws.rowCount
-    let totalCols = 0
-    ws.eachRow({ includeEmpty: false }, (row) => { totalCols = Math.max(totalCols, row.cellCount) })
-    if (totalRows > ROW_CAP) truncatedRows = true
-    if (totalCols > COL_CAP) truncatedCols = true
-    const rowLimit = Math.min(totalRows, ROW_CAP)
-    const colLimit = Math.min(totalCols, COL_CAP)
-    const rows: string[][] = []
-    for (let r = 1; r <= rowLimit; r++) {
-      const row = ws.getRow(r)
-      const out: string[] = []
-      for (let c = 1; c <= colLimit; c++) out.push(cellText(row.getCell(c).value))
-      rows.push(out)
+function toData(workbook: Workbook, locked: string | null): WorkbookData {
+  const sheets: SheetData[] = workbook.sheets.map((sheet, i) => {
+    let maxRow = -1
+    let maxCol = -1
+    for (const ref of Object.keys(sheet.cells)) {
+      const at = parseRef(ref)
+      if (at === null) continue
+      if (at.row > maxRow) maxRow = at.row
+      if (at.col > maxCol) maxCol = at.col
     }
-    sheets.push({ name: ws.name || `Sheet ${sheets.length + 1}`, rows, totalRows, totalCols })
-  }
+    const totalRows = maxRow + 1
+    const totalCols = maxCol + 1
+    const rows: string[][] = Array.from({ length: totalRows }, () => Array.from({ length: totalCols }, () => ''))
+    for (const [ref, value] of Object.entries(sheet.cells)) {
+      const at = parseRef(ref)
+      if (at === null) continue
+      const row = rows[at.row]
+      if (!row) continue
+      row[at.col] = String(value)
+    }
+    return { name: sheet.name || `Sheet ${i + 1}`, rows, totalRows, totalCols }
+  })
   if (sheets.length === 0) sheets.push({ name: 'Sheet 1', rows: [], totalRows: 0, totalCols: 0 })
-  return { sheets, truncatedRows, truncatedCols }
+  return { sheets, truncatedRows: locked !== null, truncatedCols: false }
 }
 
 export function SheetView({ sessionId, path, reloadKey, onMissing, onRetry }: {
@@ -84,11 +65,12 @@ export function SheetView({ sessionId, path, reloadKey, onMissing, onRetry }: {
     setState({ status: 'loading' })
     setSheetIndex(0)
     ;(async () => {
-      const res = await fetch(fileUrl(sessionId, path), { signal: controller.signal })
+      const url = `/api/agentry/agents/sessions/${encodeURIComponent(sessionId)}/sheet?${new URLSearchParams({ path }).toString()}`
+      const res = await fetch(url, { signal: controller.signal, credentials: 'same-origin' })
       if (res.status === 404) return setState({ status: 'missing' })
       if (!res.ok) throw new Error(String(res.status))
-      const data = await parseWorkbook(await res.arrayBuffer())
-      if (!controller.signal.aborted) setState({ status: 'ok', data })
+      const data = await res.json() as { workbook: Workbook; locked: string | null }
+      if (!controller.signal.aborted) setState({ status: 'ok', data: toData(data.workbook, data.locked ?? null) })
     })().catch(() => {
       if (!controller.signal.aborted) setState({ status: 'error' })
     })
@@ -111,7 +93,7 @@ export function SheetView({ sessionId, path, reloadKey, onMissing, onRetry }: {
   const { sheets, truncatedRows, truncatedCols } = state.data
   const sheet = sheets[Math.min(sheetIndex, sheets.length - 1)]!
   const truncation = truncatedRows || truncatedCols
-    ? `Showing the first ${ROW_CAP} rows and ${COL_CAP} columns. Download for the full workbook.`
+    ? 'Showing the first rows of this spreadsheet. Download for the full workbook.'
     : null
 
   return (

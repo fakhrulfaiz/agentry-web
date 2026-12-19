@@ -15,7 +15,7 @@ import { SheetEditor } from '@/ui/preview/SheetEditor'
 
 // Univer needs a real canvas and layout: the module that loads it is replaced by a small stand-in.
 const host = vi.hoisted(() => {
-  const state = { workbook: null as Workbook | null, onChange: (() => undefined) as () => void, editable: true, mounts: 0, disposed: 0, set: [] as Workbook[] }
+  const state = { workbook: null as Workbook | null, onChange: (() => undefined) as () => void, editable: true, mounts: 0, disposed: 0, set: [] as Workbook[], selected: [] as string[] }
   return { state }
 })
 vi.mock('@/ui/preview/univer-host', () => ({
@@ -28,6 +28,17 @@ vi.mock('@/ui/preview/univer-host', () => ({
       snapshot: () => structuredClone(host.state.workbook!),
       values: () => ({ Sheet1: { B3: 7 } }),
       setEditable: (v: boolean) => { host.state.editable = v },
+      select: (name: string, range: string) => {
+        host.state.selected.push(`${name} ${range}`)
+        if (!host.state.workbook!.sheets.some((s) => s.name === name)) host.state.workbook!.sheets.push({ name, cells: {} })
+      },
+      write: (name: string, cells: { ref: string; value: string | number | null }[]) => {
+        const sheet = host.state.workbook!.sheets.find((s) => s.name === name)!
+        for (const { ref, value } of cells) { if (value === null) delete sheet.cells[ref]; else sheet.cells[ref] = value }
+        host.state.onChange()
+      },
+      charts: () => {},
+      dress: () => undefined,
       setWorkbook: (w: Workbook) => { host.state.workbook = structuredClone(w); host.state.set.push(w) },
       dispose: () => { host.state.disposed += 1 },
     }
@@ -44,8 +55,8 @@ const type = (ref: string, value: string | number) => {
   act(() => host.state.onChange())
 }
 
-beforeEach(() => { Object.assign(host.state, { workbook: null, mounts: 0, disposed: 0, set: [], editable: true }) })
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+beforeEach(() => { Object.assign(host.state, { workbook: null, mounts: 0, disposed: 0, set: [], selected: [], editable: true }) })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('SheetEditor', () => {
   it('loads Univer with the workbook it is given', async () => {
@@ -99,8 +110,11 @@ describe('SheetEditor', () => {
     expect(host.state.editable).toBe(false)
     type('A9', 'ignored')
     rerender(<SheetEditor html={sheetJson({ A1: 'Newer' })} editable={false} onSave={onSave} />)
-    await waitFor(() => expect(host.state.set).toHaveLength(1))
-    expect(host.state.workbook!.sheets[0]!.cells).toEqual({ A1: 'Newer' })
+    // Filled into the grid already open: the range is selected, then written, with no reload.
+    await waitFor(() => expect(host.state.workbook!.sheets[0]!.cells).toEqual({ A1: 'Newer' }))
+    expect(host.state.selected).toEqual(['Sheet1 A1:B1', 'Sheet1 A9:A9'])
+    expect(host.state.set).toHaveLength(0)
+    expect(host.state.mounts).toBe(1)
     await act(async () => { await new Promise((r) => setTimeout(r, 1800)) })
     expect(onSave).not.toHaveBeenCalled()
   })
@@ -168,12 +182,14 @@ describe('a spreadsheet in the canvas', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
-  it('shows Building while the agent writes, without starting Univer', async () => {
+  it('keeps the grid while the agent writes and fills the finished cells into it', async () => {
     vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [] })
-    const live: LiveCall = { callId: 'c1', name: 'show_app', broken: false, args: '{"title":"Budget","kind":"sheet","app_id":"app_1","html":"{\\"sheets\\":[{\\"name\\":\\"Sheet1\\",\\"cel' }
+    const live: LiveCall = { callId: 'c1', name: 'show_app', broken: false, args: '{"title":"Budget","kind":"sheet","app_id":"app_1","html":"{\\"sheets\\":[{\\"name\\":\\"Sales\\",\\"cells\\":{\\"A1\\":\\"Month\\",\\"B1\\":\\"Uni' }
     render(view([], [live], 'canvas:c1'))
-    expect(await screen.findByTestId('app-building')).toHaveTextContent('Building Budget')
-    expect(host.state.mounts).toBe(0)
+    await waitFor(() => expect(host.state.workbook?.sheets.at(-1)).toEqual({ name: 'Sales', cells: { A1: 'Month' } }))
+    expect(screen.getByTestId('canvas-writing')).toHaveTextContent('Writing')
+    expect(screen.queryByTestId('app-building')).toBeNull()
+    expect(host.state.mounts).toBe(1)
   })
 
   it('reloads the newest copy when the save finds the sheet changed', async () => {
@@ -228,6 +244,10 @@ describe('a spreadsheet in the canvas', () => {
     quiet()
     vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [stored(sheetJson(), 20, true)] })
     const save = vi.spyOn(api, 'saveSessionApp').mockResolvedValue(stored(sheetJson(), 30, true))
+    document.head.innerHTML = '<meta name="agentry-csrf" content="t">'
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('stock.csv')
+      ? Response.json({ workbook: { sheets: [{ name: 'stock', cells: { A1: 'Name', B1: 'Qty', A2: 'Tea', B2: 2 } }] }, locked: null, notices: [], editable: true })
+      : Response.json({ error: 'This is not a spreadsheet.' }, { status: 422 })))
     render(view())
     await waitFor(() => expect(host.state.mounts).toBe(1))
     const input = screen.getByTestId('sheet-import-input')
