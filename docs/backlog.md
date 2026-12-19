@@ -163,3 +163,17 @@ Specs and plans: `docs/superpowers/specs/2026-12-19-modular-features-design.md`,
 - DECIDED 2026-12-19 (user): bots are always part of the local edition (the `bots` switch stays for server deployments). So the local edition needs: a bot computer that is not the sandbox service (T1 OS sandbox plus the host browser by default, a container or remote sandbox as an option), channels that work without a public webhook (check whether Telegram can poll instead; the channels' own Postgres pool `src/channels/runtime.ts:309` must move to the store: DONE 2026-12-19, state adapter on SQLite and Telegram polling, API Stage 1), and bot rooms/replays on SQLite (not covered by the SQLite contract suite yet).
 - [ ] **Local desktop edition (XL, staged):** Stage 0 loopback launcher DONE 2026-12-19; Stage 1 SQLite store plus local sign-in plus local profile DONE on API branch `feat/local-edition-stage1` 2026-12-19 (not merged; `scripts/local-launch.sh` runs with no Docker, `--postgres` keeps the old way; still open: bot rooms and replays on SQLite are not in the contract suite, the web app's Settings has no local-edition hiding of unavailable channels yet, `available: false` in the channel catalog is unused by the UI); Stage 2 Electron shell, Stage 3 local runners (terminals, browser, coding tools), Stage 4 signing and updates. Open questions are at the end of `docs/local-desktop-agentry.md`.
 - [x] **SQLite store spike (M), DONE 2026-12-19 (became the real store in Stage 1):** a SQLite `Store` over `node:sqlite` against the existing in-memory contract test; compare with embedded Postgres.
+
+## From the OpenMausBot desktop and bot comparison (2026-12-19)
+
+Full list with file references: `docs/research/2026-12-19-openmausbot-ports.md`. Rule (user, 2026-12-19): a capability goes in the API (or web) so server and desktop both get it; the desktop shell only holds what the OS forces (tray, start at login, keychain, notifications, microphone, device access).
+
+- [ ] Install backup and restore (dated config copies, import with a safety copy and schedules paused). M.
+- [ ] Always-on home: keep awake on power, login item, battery rule (shell). S. (Stage 2 covers login item and tray.)
+- [ ] Missed-run handling for schedules after sleep (occurrence ledger, one catch-up); verify first what DSH already does. S-M.
+- [ ] Read-and-draft fence for unattended mail/calendar runs (security). M.
+- [ ] App-event triggers collected by long-poll (no inbound webhook), fits local. M-L.
+- [ ] Per-turn workspace checkpoints and undo through a shadow git repo for T0 bots that edit real folders. M-L.
+- [ ] Bot-box rule: a bot's shell sees an empty private data folder and cannot reach the local API as owner; goes into Stage 3 acceptance tests. S.
+- [ ] Small: `agentry://` chat links, silent-engine and repeat-call notices, doctor/self-check (M). Later: read-aloud voice, lending the laptop to a hosted server (backlog 16, copy its consent model), skill-save card, `agentry` CLI, PWA, Tailscale share. Skip: meeting notes, live calls, phone relay and native apps, saved-steps replay, team/org/Slack/announcement features.
+
