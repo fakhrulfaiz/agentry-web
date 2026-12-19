@@ -1,0 +1,90 @@
+// The one window. It shows a status page while Agentry starts, then the web app at the loopback address, and an
+// overlay over the app while a child restarts (never a blank page). Navigation stays on the app's own origin;
+// other links open in the system browser.
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const OVERLAY = (text) => `(() => {
+  let el = document.getElementById('agentry-reconnect')
+  if (!el) {
+    el = document.createElement('div')
+    el.id = 'agentry-reconnect'
+    el.setAttribute('role', 'status')
+    el.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;font:600 15px system-ui,sans-serif'
+    document.documentElement.appendChild(el)
+  }
+  el.textContent = ${JSON.stringify(text)}
+})()`
+const REMOVE_OVERLAY = "document.getElementById('agentry-reconnect')?.remove()"
+
+/**
+ * @param {{ BrowserWindow: any, shell: any, webUrl: string, preload?: string, pagesDir: string, icon?: string,
+ *   onClose(event: any): void, show?: boolean }} deps
+ */
+export function createWindowController(deps) {
+  const origin = new URL(deps.webUrl).origin
+  let win = null
+  let mode = 'status' // status | welcome | app
+  let state = { api: 'starting', web: 'waiting' }
+  const pageUrl = (name) => pathToFileURL(join(deps.pagesDir, name)).href
+
+  const allUp = () => state.api === 'up' && state.web === 'up'
+  const isOurPage = (url) => url.startsWith('file://')
+
+  function render() {
+    if (!win || win.isDestroyed()) return
+    const wc = win.webContents
+    if (mode === 'app') {
+      if (allUp()) wc.executeJavaScript(REMOVE_OVERLAY).catch(() => {})
+      else wc.executeJavaScript(OVERLAY(state.api === 'failed' || state.web === 'failed' ? 'Cannot start' : 'Reconnecting')).catch(() => {})
+    } else if (mode === 'status') {
+      if (allUp()) { mode = 'app'; wc.loadURL(deps.webUrl).catch(() => {}) }
+      else wc.executeJavaScript(`window.__setState?.(${JSON.stringify(state)})`).catch(() => {})
+    }
+  }
+
+  function create() {
+    win = new deps.BrowserWindow({
+      width: 1280, height: 860, minWidth: 720, minHeight: 520, show: deps.show !== false, title: 'Agentry',
+      icon: deps.icon,
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: deps.preload, spellcheck: false },
+    })
+    win.setMenuBarVisibility(false)
+    const wc = win.webContents
+    win.on('close', deps.onClose)
+    win.on('closed', () => { win = null })
+    wc.setWindowOpenHandler(({ url }) => {
+      if (/^https?:/.test(url)) deps.shell.openExternal(url)
+      return { action: 'deny' }
+    })
+    const guard = (event, url) => {
+      if (isOurPage(url) || new URL(url).origin === origin) return
+      event.preventDefault()
+      if (/^https?:/.test(url)) deps.shell.openExternal(url)
+    }
+    wc.on('will-navigate', guard)
+    wc.on('will-redirect', guard)
+    wc.on('did-finish-load', render)
+    wc.on('did-fail-load', (_e, _code, _desc, url, isMainFrame) => {
+      if (!isMainFrame || isOurPage(url)) return
+      // The web server is not answering: show the status page and come back when it does.
+      mode = 'status'
+      wc.loadFile(join(deps.pagesDir, 'status.html')).catch(() => {})
+    })
+    if (mode === 'welcome') wc.loadFile(join(deps.pagesDir, '..', 'firstrun', 'index.html'))
+    else if (allUp()) { mode = 'app'; wc.loadURL(deps.webUrl).catch(() => {}) }
+    else { mode = 'status'; wc.loadFile(join(deps.pagesDir, 'status.html')) }
+    return win
+  }
+
+  return {
+    get: () => (win && !win.isDestroyed() ? win : null),
+    create,
+    setState(next) { state = next; render() },
+    /** Shows the first-run page instead of the app. */
+    showWelcome() { mode = 'welcome'; if (win) win.webContents.loadFile(join(deps.pagesDir, '..', 'firstrun', 'index.html')) },
+    /** Leaves the first-run page for the status page or the app. */
+    leaveWelcome() { mode = 'status'; if (win) win.webContents.loadFile(join(deps.pagesDir, 'status.html')) },
+    pageUrl,
+  }
+}

@@ -9,10 +9,10 @@ import { join } from 'node:path'
 import { BLANKED_NAMES, baseEnv, childEnv } from './env.mjs'
 import { freePort } from './ports.mjs'
 import { resolvePaths } from './paths.mjs'
+import { KNOWN_FEATURES } from './settings.mjs'
 import { supervise as realSupervise } from './supervisor.mjs'
 
 const KEY_PATTERN = /^agk_[A-Za-z0-9_-]{43}$/
-export const KNOWN_FEATURES = ['bots']
 
 /** The sign-in key: made once, kept in `<dir>/local-key` (0600); same format and hash as the API's ensureLocalKey. */
 export function ensureLocalKey(dir) {

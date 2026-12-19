@@ -1,0 +1,30 @@
+// The person's choices, in `<userData>/settings.json` (never the shell environment). Missing file = first run.
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+export const KNOWN_FEATURES = ['bots']
+const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false }
+
+/** @returns {{ features: string[], autostart: boolean, setupDone: boolean, firstRun: boolean }} */
+export function loadSettings(dir) {
+  const file = join(dir, 'settings.json')
+  if (!existsSync(file)) return { ...DEFAULTS, firstRun: true }
+  let raw = {}
+  try { raw = JSON.parse(readFileSync(file, 'utf8')) } catch { /* unreadable: defaults */ }
+  return {
+    features: Array.isArray(raw.features) ? raw.features.filter((f) => KNOWN_FEATURES.includes(f)) : DEFAULTS.features,
+    autostart: typeof raw.autostart === 'boolean' ? raw.autostart : DEFAULTS.autostart,
+    setupDone: raw.setupDone === true,
+    firstRun: false,
+  }
+}
+
+export function saveSettings(dir, settings) {
+  mkdirSync(dir, { recursive: true })
+  const { firstRun: _firstRun, ...stored } = settings
+  const file = join(dir, 'settings.json')
+  const partial = `${file}.${process.pid}.tmp`
+  writeFileSync(partial, `${JSON.stringify(stored, null, 2)}\n`, { mode: 0o600 })
+  renameSync(partial, file)
+  try { chmodSync(file, 0o600) } catch { /* not supported */ }
+}
