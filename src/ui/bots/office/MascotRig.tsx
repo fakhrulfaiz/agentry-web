@@ -77,6 +77,7 @@ export function MascotRig({ look, animRef, isCalling = false, isActive = false }
   const bodyRef = useRef<THREE.Group>(null)
   const faceRef = useRef<THREE.Group>(null)
   const eyesRef = useRef<THREE.Mesh>(null)
+  const marksRef = useRef<THREE.Mesh>(null)
   const feetRef = useRef<THREE.Group>(null)
   // Each character moves on its own beat.
   const offset = useRef(Math.random() * 10)
@@ -145,6 +146,23 @@ export function MascotRig({ look, animRef, isCalling = false, isActive = false }
       face.position.x = (Math.sin(t * 0.41) * Math.sin(t * 0.93) * 2.2) * drift
       face.position.y = (Math.sin(t * 0.53 + 1.3) * 0.9) * drift + perk.current * 0.6
     }
+    // Each face has its own small gesture every ten seconds or so: a short move, then a long rest.
+    const marks = marksRef.current
+    if (marks && !moving) {
+      const phase = ((t * 0.1) % 1)
+      const env = phase < 0.14 ? Math.sin((phase / 0.14) * Math.PI) : 0
+      const name = ({ focused: 'thoughtful', sleepy: 'calm', playful: 'wink' } as Record<string, string>)[look.face] ?? look.face
+      marks.scale.set(1, 1, 1)
+      marks.position.set(0, 0, 0)
+      marks.rotation.z = 0
+      if (eyesRef.current) eyesRef.current.rotation.z = 0
+      if (name === 'friendly') marks.scale.set(1 + env * 0.16, 1 + env * 0.3, 1)
+      else if (name === 'calm') { marks.scale.set(1 + env * 0.1, 1 + env * 0.25, 1); marks.position.y = -env * 0.5 }
+      else if (name === 'curious') { marks.position.y = env * 0.8; if (eyesRef.current) eyesRef.current.rotation.z = env * 0.09 }
+      else if (name === 'wink') marks.rotation.z = env * 0.12
+      else if (name === 'surprised') marks.scale.set(1 + env * 0.4, 1 + env * 0.3, 1)
+      else if (name === 'thoughtful' && face) { face.position.x += env * 1.4; face.position.y += env * 0.9 }
+    }
     // A blink every few seconds; every third one comes twice.
     const cycle = t % 4.3
     const twice = Math.floor(t / 4.3) % 3 === 0 && cycle > 0.3 && cycle < 0.42
@@ -167,7 +185,7 @@ export function MascotRig({ look, animRef, isCalling = false, isActive = false }
                 <planeGeometry args={[size, size]} />
                 <meshBasicMaterial map={face.eyes} transparent depthWrite={false} toneMapped={false} />
               </mesh>
-              <mesh>
+              <mesh ref={marksRef}>
                 <planeGeometry args={[size, size]} />
                 <meshBasicMaterial map={face.marks} transparent depthWrite={false} toneMapped={false} />
               </mesh>

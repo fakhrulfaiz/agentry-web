@@ -75,6 +75,18 @@ const breathe = stylex.keyframes({
   '100%': { transform: 'scale(1, 1)' },
 })
 
+// One small gesture per face, made now and then (a short move, then a long rest), so the six do not all feel alike.
+const widen = stylex.keyframes({ '0%, 14%, 100%': { transform: 'scale(1, 1)' }, '7%': { transform: 'scale(1.18, 1.35)' } })
+const sigh = stylex.keyframes({ '0%, 30%, 100%': { transform: 'translateY(0) scale(1, 1)' }, '15%': { transform: 'translateY(0.7px) scale(1.12, 1.3)' } })
+const browUp = stylex.keyframes({ '0%, 14%, 100%': { transform: 'translateY(0)' }, '7%': { transform: 'translateY(-1px)' } })
+const cheeky = stylex.keyframes({ '0%, 14%, 100%': { transform: 'rotate(0deg) scale(1, 1)' }, '7%': { transform: 'rotate(-7deg) scale(1.1, 1.2)' } })
+const gasp = stylex.keyframes({ '0%, 12%, 100%': { transform: 'scale(1, 1)' }, '5%': { transform: 'scale(1.45, 1.35)' }, '9%': { transform: 'scale(0.9, 0.95)' } })
+const glance = stylex.keyframes({
+  '0%, 40%, 100%': { transform: 'translate(0, 0)' },
+  '10%, 30%': { transform: 'translate(1.3px, -0.9px)' },
+})
+const tilt = stylex.keyframes({ '0%, 20%, 100%': { transform: 'rotate(0deg)' }, '8%, 14%': { transform: 'rotate(-5deg)' } })
+
 const styles = stylex.create({
   frame: { display: 'inline-grid', placeItems: 'center', flexShrink: 0 },
   svg: { overflow: 'visible' },
@@ -93,10 +105,21 @@ const styles = stylex.create({
     animationTimingFunction: 'cubic-bezier(.25,1.2,.4,1), ease-in-out',
     animationIterationCount: '1, infinite',
   },
+  gesture: { transformBox: 'fill-box', transformOrigin: 'center', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' },
+  gFriendly: { animationName: widen },
+  gCalm: { animationName: sigh },
+  gCurious: { animationName: browUp },
+  gWink: { animationName: cheeky },
+  gSurprised: { animationName: gasp },
+  gThoughtful: { animationName: glance },
+  gTilt: { animationName: tilt },
   eye: { transformBox: 'fill-box', transformOrigin: 'center' },
   blinking: { animationName: blink, animationIterationCount: 'infinite' },
   gaze: { transitionProperty: 'transform', transitionDuration: '120ms', transitionTimingFunction: 'ease-out' },
 })
+
+const MARK_GESTURE = { friendly: styles.gFriendly, calm: styles.gCalm, curious: styles.gCurious, wink: styles.gWink, surprised: styles.gSurprised } as const
+const EYE_GESTURE = { thoughtful: styles.gThoughtful, curious: styles.gTilt } as const
 
 /** The element whose hover wakes the mascot: the row, link or button around it, or the mascot itself. */
 function hoverHost(el: HTMLElement): HTMLElement {
@@ -156,6 +179,10 @@ export function BotAvatar({
     }
   }, [moves])
 
+  // Its gesture comes every nine to fourteen seconds, from its own point in the cycle.
+  // Names stored before the faces were renamed.
+  const kind = ({ focused: 'thoughtful', sleepy: 'calm', playful: 'wink' } as Record<string, string>)[face] ?? face
+  const rhythm = { animationDuration: `${(9 + beat * 5).toFixed(1)}s`, animationDelay: `-${(beat * 14).toFixed(1)}s` }
   const hue = HUES[color]
   const { d, face: [fx, fy, fs] } = BODIES[body] ?? BODIES.orb
   const shape = <path d={d} />
@@ -196,6 +223,7 @@ export function BotAvatar({
           </g>
           <g transform={`translate(${fx} ${fy}) scale(${(fs * 1.22).toFixed(3)})`}>
             <g ref={gazeRef} {...stylex.props(moves && styles.gaze)}>
+              <g {...stylex.props(styles.gesture, moves && EYE_GESTURE[kind as keyof typeof EYE_GESTURE])} style={moves ? rhythm : undefined}>
               <g
                 fill="white"
                 {...stylex.props(styles.eye, moves && styles.blinking)}
@@ -205,7 +233,15 @@ export function BotAvatar({
                   ? <ellipse key={i} cx={eye.x} cy={eye.y} rx={eye.rx} ry={eye.ry} />
                   : <path key={i} d={eye.d} fill="none" stroke="white" strokeWidth="1.9" strokeLinecap="round" />)}
               </g>
-              <g fill="none" stroke="white" strokeWidth="1.7" strokeLinecap="round">
+              </g>
+              <g
+                fill="none"
+                stroke="white"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                {...stylex.props(styles.gesture, moves && MARK_GESTURE[kind as keyof typeof MARK_GESTURE])}
+                style={moves ? rhythm : undefined}
+              >
                 {marks.map((mark) => <path key={mark.d} d={mark.d} {...(mark.filled ? { fill: 'white', stroke: 'none' } : {})} />)}
               </g>
             </g>

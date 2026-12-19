@@ -429,16 +429,9 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                       isOpen={avatarOpen}
                       onOpenChange={setAvatarOpen}
                         label="Bot mascot"
-                      width={340}
+                      width={360}
                       content={
                         <VStack gap={3}>
-                          <HStack gap={2} vAlign="center">
-                            <BotAvatar {...avatar} size="lg" />
-                            <VStack gap={0}>
-                              <Text weight="semibold">{bot.name}</Text>
-                              <Text type="supporting" color="secondary">Your bot’s look</Text>
-                            </VStack>
-                          </HStack>
                           <BotMascotPicker
                             body={avatar.body}
                             face={avatar.face}
