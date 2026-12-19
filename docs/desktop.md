@@ -5,10 +5,24 @@ One app that runs Agentry on this computer: the Agentry API (local profile, SQLi
 ## Install and run
 
 - Linux: run the `Agentry-<version>.AppImage` (make it executable first), or `desktop/dist/linux-unpacked/agentry`.
-- Windows and macOS: the installers are configured in `desktop/electron-builder.config.mjs` but have not been built or tested yet.
-- Build it yourself: `cd desktop && npm install && node node_modules/electron/install.js`, then `pnpm desktop:build` (assembles `desktop/resources/`, then packs; needs network on the first run).
+- Windows: the NSIS installer is built by `.github/workflows/desktop.yml` (marked incomplete, see Windows below); the unpacked app has been run and smoke-tested, the installer has not been run. macOS: configured only, never built.
+- Build it yourself: `cd desktop && npm install && node node_modules/electron/install.js`, then `pnpm desktop:build` (assembles `desktop/resources/`, then packs; needs network on the first run). `scripts/desktop-assemble.sh --target win32` assembles for Windows; `--with-office` ships the Office runtime (below).
 
 First launch asks for the model key once (Set up later skips it; the tray item Model key opens the page again), then for the workspace folder (Skip keeps the default).
+
+## Windows
+
+Verified 2026-12-20 by running the unpacked app (`electron-builder --win --dir`, built from WSL) from one temporary Windows folder through WSL interop, with a scrubbed environment, no model key and no channels: both servers start (cold, 21 s with Defender scanning the fresh tree; 6 s warm), `/health` and `/v1/agents/features` answer with the key, a wrong key gets 401, a request without the launch capability gets 403, killing the API process tree (`taskkill /T /F`) is recovered in about 5 to 6 s, and the graceful Quit leaves no process behind. Idle memory is about 500 MB in total: the Electron shell and its helpers about 300 MB, the API host about 200 MB.
+
+- Runtime: on Windows the API host runs on a shipped, pinned `resources/node/node.exe` (Node 24.22.3, downloaded by the assemble script from nodejs.org and checked against the published `SHASUMS256.txt`; a mismatch stops the build). Reason: DSH's Windows sandbox runner (restricted token) fails for console programs when the host runs under the GUI-subsystem `electron.exe`; under `node.exe` `whoami`, `cmd` and `powershell` run inside it and a write outside the workspace is denied. The web server stays on Electron's own Node. Node's `--import` flag gets a file URL (a `C:\...` path is refused).
+- The sandbox is partial by design: a write-restricted token and a Low-integrity label confine writes; reads are not confined, hard links alias, and the network is open. Workspace ACEs stay on the workspace folder after use.
+- Processes: Node children die with their parent on Windows (job object), so nothing is left behind if the app is killed. Stopping a child there is an immediate terminate; the API host gets no chance to flush (SQLite WAL survives a hard kill).
+- Build: the installer is built on a Windows runner by `.github/workflows/desktop.yml` (manual run or a `desktop-v*` tag; unsigned; artifacts only). Building the NSIS installer from Linux needs Wine and is not the release path. The web server's `node_modules` is flattened (no links) for Windows by `scripts/desktop-flatten-modules.mjs`.
+- Not yet checked: the installer itself, SmartScreen (unsigned), a real window, tray and Start at login, the keychain, a path with spaces, a long install path or a non-ASCII user name, terminals (`node-pty` install scripts are blocked), a real agent turn.
+
+## Office previews
+
+The desktop app does not ship the LibreOffice runtime (190 to 250 MB; `--with-office` adds it). Without it `.xlsx` opens in the sheet viewer and `.docx` as text (converted in the browser); `.pptx`, `.ppt` and `.doc` previews show "Preview is not available for this file here" with a Download button. Sheets, documents and slides made by Agentry itself open in their own editors. The API answers 503 `render_unavailable` for the Office-to-PDF route; the server Docker image is unchanged.
 
 ## Workspace folder
 
