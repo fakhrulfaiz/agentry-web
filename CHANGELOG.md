@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-19
+
+- 2026-12-19: This web version expects Agentry API 0.7.0 (released first); the connector catalog uses the existing MCP registry.
 - 2026-12-19: Plugins → Connectors is one directory for every way to connect an app: **Connected** first (Composio accounts and MCP servers), then **MCP servers** (Context7, Stripe, Linear, Neon, Notion, each checked against the vendor's own documentation), then **More apps through Composio** (about 12, **Show all** for the rest). One search covers all of them. **Connect** on an app that has both ways asks Composio or MCP (Composio preselected); an MCP key goes to the Vault. A connected card has a menu (Manage tools, Reconnect, Disconnect) and shows **Needs attention** with the reason when its last test failed. Without a Composio key the directory still lists the MCP servers and asks for the key. The category chips are gone.
 - 2026-12-17: Switching tabs on the Plugins page no longer flickers (it re-rendered the page on the server and remounted the tab bar on every click).
 - 2026-12-17: Fixed adding an MCP server with a key on Plugins → MCP servers ("name must use capital letters…"); a paste with several servers now says so instead of saving only the first.
