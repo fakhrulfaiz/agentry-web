@@ -3,10 +3,12 @@ import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { standaloneHtml } from '@/chat/deck'
 import { replacedApps } from '@/chat/mini-app'
 import type { MessageView } from '@/chat/reducer'
 import { Message } from '@/ui/chat/Message'
 import { ReplacedApps } from '@/ui/chat/AppCard'
+import { AppFrame } from '@/ui/shared/AppFrame'
 
 afterEach(cleanup)
 
@@ -62,5 +64,25 @@ describe('mini app card', () => {
     render(<Message view={call('b', { args: { title: 'x' } })} answer={noAnswer} />)
     expect(screen.queryByTestId('app-card')).toBeNull()
     expect(screen.getByText('show_app')).toBeInTheDocument()
+  })
+})
+
+describe('slides and live frames', () => {
+  it('saves a deck as a file that holds the slides and the slide runtime', () => {
+    const file = standaloneHtml({ kind: 'slides', html: '<section class="slide">One</section>' })
+    expect(file).toMatch(/^<!doctype html>/)
+    expect(file).toContain('<section class="slide">One</section>')
+    expect(file).toContain("querySelectorAll('section.slide')")
+    expect(standaloneHtml({ kind: 'page', html: '<p>hi</p>' })).toBe('<p>hi</p>')
+  })
+
+  it('opens a live frame once, then sends only the new text', () => {
+    const { rerender } = render(<AppFrame title="Deck" kind="slides" live html="<section>" />)
+    const frame = screen.getByTitle('Deck') as HTMLIFrameElement
+    const post = vi.spyOn(frame.contentWindow!, 'postMessage')
+    fireEvent(window, new MessageEvent('message', { data: { type: 'ready' }, source: frame.contentWindow }))
+    rerender(<AppFrame title="Deck" kind="slides" live html="<section>a</section>" />)
+    expect(screen.getByTitle('Deck')).toBe(frame)
+    expect(post.mock.calls.map((c) => { const m = c[0] as { type: string; text?: string }; return [m.type, m.text] })).toEqual([['open', undefined], ['chunk', '<section>'], ['chunk', 'a</section>']])
   })
 })

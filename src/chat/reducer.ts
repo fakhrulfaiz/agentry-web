@@ -57,6 +57,11 @@
  * shown done (or failed, when the turn failed), so it never keeps spinning; an
  * output that arrives later still fills it in.
  *
+ * Live calls: `tool_call.delta` events (live only) collect the arguments of a
+ * call being written in `liveCalls`, not in `items` (the text before the call
+ * arrives later and must stay above it). The call's item, or the turn's end,
+ * removes it. A gap in the offsets marks it `broken`: no more text is taken.
+ *
  * Required actions: durable status frames own `function_call` and
  * `environment_connection` actions. Approval and question actions only ever
  * travel on ephemeral frames (backend Task 6, provisional), so only an
@@ -66,6 +71,7 @@
  */
 import type { AutoAllowed, ConnectRequest, OAIOutputImagePart } from '@/api/types'
 import type { UserFile } from './attachments'
+import { delegationAsk } from './delegation'
 import type {
   OAIRequiredAction,
   OAISessionEvent,
@@ -73,6 +79,11 @@ import type {
   OAISessionStatusEvent,
   OAIJob,
   OAISubagent,
+  CodingFailure,
+  CodingRunStatus,
+  RunUsage,
+  PlanWindow,
+  ChangedFile,
   OAITurn,
   SessionStatus,
   StoredSessionItem,
@@ -103,10 +114,30 @@ export type MessageView =
     /** Unix seconds. */
     startedAt?: number
     endedAt?: number
+    /** Coding runs: the run's own status word, why it did not complete, usage, plan windows and changed files. */
+    runStatus?: CodingRunStatus
+    failure?: CodingFailure | null
+    usage?: RunUsage | null
+    plan?: PlanWindow[]
+    changes?: ChangedFile[]
+    /** The task as given, when the call or a direct send carries it (cards of `delegate` and coding runs show its first line). */
+    titled?: boolean
+    /** The run was sent straight to the tool with `@`: no call of the model started it. */
+    direct?: boolean
   }
   | { kind: 'action'; id: string; action: OAIRequiredAction }
   | { kind: 'command'; id: string; name: string; args?: string; ok: boolean; text?: string }
   | { kind: 'notice'; id: string; level: 'failed' | 'interrupted' | 'cancelled'; message: string }
+
+/** A tool call whose arguments are still being written by the model. */
+export interface LiveCall {
+  callId: string
+  name: string
+  /** The raw JSON argument text so far. */
+  args: string
+  /** A piece was missed: the text cannot be trusted past `args`. */
+  broken: boolean
+}
 
 /** A skill or note the agent proposed (or saved) after a turn: live only, shown once under the reply. */
 export interface LearningNotice {
@@ -122,6 +153,7 @@ export interface ConversationState {
   sessionId: string
   status: SessionStatus
   items: MessageView[]
+  liveCalls: LiveCall[]
   lastEventId: string | null
   seen: ReadonlySet<string>
   /** View id → turn id, for chronological insertion. */
@@ -158,7 +190,7 @@ export interface SubagentActivity {
 export const LOCAL_PREFIX = 'local:'
 
 export function initialState(sessionId: string): ConversationState {
-  return { sessionId, status: 'idle', items: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], subagents: [], jobs: [], learning: [], autoAllowed: new Map() }
+  return { sessionId, status: 'idle', items: [], liveCalls: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], subagents: [], jobs: [], learning: [], autoAllowed: new Map() }
 }
 
 /**
@@ -177,7 +209,8 @@ export function applyItems(s: ConversationState, items: StoredSessionItem[]): Co
 export function applyTurns(s: ConversationState, turns: OAITurn[]): ConversationState {
   let next = s
   for (const turn of turns) next = upsertTurn(next, turn)
-  return next
+  // A run sent straight to a tool sits by the time of the turns; their times are known now.
+  return next.subagents.some((r) => r.subagent.direct === true) ? inLogOrder(next, next.log) : next
 }
 
 const TERMINAL_TURN = new Set<OAITurn['status']>(['completed', 'failed', 'cancelled'])
@@ -213,10 +246,11 @@ export function applySubagents(s: ConversationState, children: SubagentActivity[
   let next: ConversationState = { ...s, subagents: children }
   for (const { subagent, turns } of children) {
     const last = turns.at(-1)
-    const status = last?.status ?? (subagent.status === 'closed' ? 'completed' : 'queued')
+    const status = runStatusOf(subagent) ?? last?.status ?? (subagent.status === 'closed' ? 'completed' : 'queued')
     const terminal = status === 'completed' || status === 'failed' || status === 'cancelled'
     const endedAt = terminal ? (last?.completed_at ?? subagent.closed_at ?? undefined) : undefined
     next = placeSubagentView(next, subagent.id, {
+      ...(subagent.task === undefined ? {} : { task: subagent.task }),
       status,
       startedAt: turns[0]?.started_at ?? turns[0]?.created_at ?? subagent.created_at,
       endedAt: endedAt ?? undefined,
@@ -225,9 +259,14 @@ export function applySubagents(s: ConversationState, children: SubagentActivity[
       name: subagent.name,
       provider: subagent.provider,
       transcriptId: subagent.transcript_id,
+      extra: runExtras(subagent),
     })
+    // A run the user sent with `@` shows their message right before its card, once, whatever the order the reads came in.
+    if (subagent.direct === true && subagent.task !== undefined) {
+      next = place(next, { kind: 'user', id: directUserId(subagent.id), text: `@${subagent.name ?? subagent.provider ?? 'tool'} ${subagent.task}` }, undefined)
+    }
   }
-  return actionsLast(next)
+  return actionsLast(inLogOrder(next, next.log))
 }
 
 /**
@@ -245,11 +284,25 @@ function inLogOrder(s: ConversationState, items: StoredSessionItem[]): Conversat
     if (item.turn_id) turnEnd.set(item.turn_id, i)
   })
   let anchor = -1
+  // A run the user sent straight to a tool has no log item: it sits after the last item of the turns made before it.
+  // Several in one place keep their own order, each message with its card.
+  const spawnOf = (id: string) => s.items.find((v) => v.kind === 'tool' && typeof v.output === 'string' && v.output.includes(id))
+  const directs = s.subagents
+    .map((r) => r.subagent)
+    .filter((a) => a.direct === true || (a.run_status !== undefined && spawnOf(a.id) === undefined))
+    .sort((a, b) => a.created_at - b.created_at)
+  const turnMade = new Map(s.turns.map((t) => [t.id, t.created_at]))
+  const afterLog = (created: number): number => items.reduce((last, item, i) => (item.turn_id && (turnMade.get(item.turn_id) ?? Infinity) <= created ? i : last), -1)
+  const directKey = new Map(directs.map((a, rank) => [a.id, afterLog(a.created_at) + (rank + 1) * 1e-5]))
   const keyed = s.items.map((view, index) => {
     let key = order.get(view.id)
+    if (key === undefined && view.kind === 'user' && view.id.startsWith('direct:')) {
+      key = directKey.get(view.id.slice('direct:'.length))
+    }
+    if (key === undefined && view.kind === 'subagent' && directKey.has(view.subagentId)) key = directKey.get(view.subagentId)! + 1e-6
     if (key === undefined && view.kind === 'subagent') {
       // Right after the call that started it.
-      const spawn = s.items.find((v) => v.kind === 'tool' && typeof v.output === 'string' && v.output.includes(view.subagentId))
+      const spawn = spawnOf(view.subagentId)
       const at = spawn ? order.get(spawn.id) : undefined
       if (at !== undefined) key = at + 1e-6
     }
@@ -424,6 +477,8 @@ function reduce(s: ConversationState, event: OAISessionEvent, ephemeral: boolean
     case 'agent.session.learning.proposed':
       if (s.learning.some((n) => n.id === event.event_id)) return s
       return { ...s, learning: [...s.learning, { id: event.event_id, agentId: event.agent_id, kind: event.kind, name: event.name, preview: event.preview, status: event.status }] }
+    case 'agent.session.tool_call.delta':
+      return applyCallDelta(s, event)
     case 'agent.session.approval.auto':
       return applyAutoAllowed(s, event.call_id, event.decided_by)
     case 'agent.session.turn.output_text.delta': {
@@ -442,6 +497,15 @@ function reduce(s: ConversationState, event: OAISessionEvent, ephemeral: boolean
     default:
       return s
   }
+}
+
+function applyCallDelta(s: ConversationState, e: Extract<OAISessionEvent, { type: 'agent.session.tool_call.delta' }>): ConversationState {
+  if (s.items.some((v) => v.kind === 'tool' && v.callId === e.call_id)) return s
+  const index = s.liveCalls.findIndex((c) => c.callId === e.call_id)
+  const current = index === -1 ? { callId: e.call_id, name: e.name, args: '', broken: false } : s.liveCalls[index]!
+  if (current.broken) return s
+  const call = e.offset === current.args.length ? { ...current, args: current.args + e.delta } : { ...current, broken: true }
+  return { ...s, liveCalls: index === -1 ? [...s.liveCalls, call] : s.liveCalls.with(index, call) }
 }
 
 function actionKey(action: OAIRequiredAction): string {
@@ -478,6 +542,7 @@ function applyTurnEnd(s: ConversationState, turn: OAITurn): ConversationState {
   const recorded = upsertTurn(s, turn)
   let next: ConversationState = {
     ...recorded,
+    liveCalls: [],
     openTurn: s.openTurn === turn.id ? null : s.openTurn,
     items: recorded.items.map((v) => ((v.kind === 'assistant' || v.kind === 'reasoning') && v.streaming ? { ...v, streaming: false } : v)),
   }
@@ -507,6 +572,30 @@ function placeSubagent(s: ConversationState, turn: OAITurn): ConversationState {
 
 const SUBAGENT_NAME = 'Subagent'
 
+/** The view id of the user message a direct run starts with. */
+const directUserId = (subagentId: string): string => `direct:${subagentId}`
+
+/** A coding run's own status word as the card's status; helpers without one keep their turn's. */
+function runStatusOf(subagent: OAISubagent): string | undefined {
+  switch (subagent.run_status) {
+    case 'running': return 'in_progress'
+    case 'completed': return 'completed'
+    case 'failed': case 'interrupted': return 'failed'
+    case 'cancelled': return 'cancelled'
+    default: return undefined
+  }
+}
+
+function runExtras(subagent: OAISubagent): Pick<SubagentView, 'runStatus' | 'failure' | 'usage' | 'plan' | 'changes'> {
+  return {
+    ...(subagent.run_status === undefined ? {} : { runStatus: subagent.run_status }),
+    ...(subagent.failure === undefined ? {} : { failure: subagent.failure }),
+    ...(subagent.usage === undefined ? {} : { usage: subagent.usage }),
+    ...(subagent.plan === undefined ? {} : { plan: subagent.plan }),
+    ...(subagent.changes === undefined ? {} : { changes: subagent.changes }),
+  }
+}
+
 /**
  * Upserts the card of `subagentId`. A new card goes right after the call that
  * started it (its output names the child), else at the end of the open turn.
@@ -518,6 +607,8 @@ function placeSubagentView(
     name?: string | undefined
     provider?: string | undefined
     transcriptId?: string | undefined
+    extra?: Pick<SubagentView, 'runStatus' | 'failure' | 'usage' | 'plan' | 'changes'>
+    task?: string | undefined
   },
 ): ConversationState {
   const id = `subagent:${subagentId}`
@@ -529,9 +620,14 @@ function placeSubagentView(
   const args = spawn && spawn.args && typeof spawn.args === 'object' ? (spawn.args as Record<string, unknown>) : undefined
   const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
   // `delegate_to_agent` (a saved agent) names it by `agent` ("Echo helper (Yours)") and asks with `task`.
-  const delegated = text(args?.agent)?.replace(/\s*\((?:Yours|Built in)[^)]*\)\s*$/u, '')
+  // `delegate` names who by `to` ("Reviewer (Yours)", "helper", "claude-code") and asks with `task`.
+  const ask = delegationAsk(args)
+  const delegated = ask.name !== undefined && text(args?.description) === undefined ? ask.name : undefined
   const name = update.name ?? text(args?.description) ?? delegated ?? previous?.name ?? SUBAGENT_NAME
-  const prompt = text(args?.prompt) ?? text(args?.task) ?? previous?.prompt
+  const prompt = update.task ?? text(args?.prompt) ?? text(args?.task) ?? previous?.prompt
+  // Cards of `delegate` and of coding runs show the task's first line; old helper cards stay as they were.
+  const titled = previous?.titled === true || update.provider !== undefined || update.extra?.runStatus !== undefined || spawn?.name === 'delegate'
+  const direct = update.task !== undefined ? s.subagents.find((r) => r.subagent.id === subagentId)?.subagent.direct === true : previous?.direct
   const model = update.model ?? previous?.model ?? text(args?.model)
   const provider = update.provider ?? previous?.provider ?? text(args?.provider)
   const transcriptId = update.transcriptId ?? previous?.transcriptId
@@ -548,6 +644,13 @@ function placeSubagentView(
     status: update.status,
     startedAt: update.startedAt ?? (current?.kind === 'subagent' ? current.startedAt : undefined),
     endedAt: update.endedAt,
+    ...(previous?.runStatus === undefined ? {} : { runStatus: previous.runStatus, failure: previous.failure ?? null }),
+    ...(previous?.usage === undefined ? {} : { usage: previous.usage }),
+    ...(previous?.plan === undefined ? {} : { plan: previous.plan }),
+    ...(previous?.changes === undefined ? {} : { changes: previous.changes }),
+    ...update.extra,
+    ...(titled ? { titled } : {}),
+    ...(direct ? { direct } : {}),
   }
   if (current || !spawn) return place(s, view, s.turnOf.get(id) ?? (spawn && s.turnOf.get(spawn.id)) ?? s.openTurn ?? undefined)
   const at = s.items.indexOf(spawn) + 1
@@ -690,6 +793,8 @@ function placeTool(s: ConversationState, next: ToolView, turn: string | undefine
   const current = find(s.items, next.id)
   const by = (current?.kind === 'tool' ? current.autoAllowed : undefined) ?? s.autoAllowed.get(next.callId)
   const view = by === undefined ? next : { ...next, autoAllowed: by }
+  // The saved call replaces the one being written.
+  if (s.liveCalls.some((c) => c.callId === next.callId)) s = { ...s, liveCalls: s.liveCalls.filter((c) => c.callId !== next.callId) }
   if (current?.kind === 'tool' && current.status !== 'running') {
     return place(s, { ...view, status: current.status, ...withOutput(current.output ?? view.output) }, turn)
   }

@@ -1,6 +1,7 @@
 'use client'
 
 /** "Computer for this chat": use the bot's, a sandbox you choose, or this server, for this one chat. */
+import { Banner } from '@astryxdesign/core/Banner'
 import { Selector } from '@astryxdesign/core/Selector'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
@@ -9,8 +10,13 @@ import { goToLogin } from '@/chat/use-conversation'
 import { canChatIn, environmentName } from '@/ui/sandboxes/format'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { announceBotRosterChanged } from './bot-roster-events'
+import { SHARED_WARNING } from './computer'
 
-type Choice = 'bot' | 'sandbox' | 'server'
+type Choice = 'bot' | 'shared' | 'sandbox' | 'server'
+
+/** The dialog's choice for a chat's saved override. */
+const choiceOf = (current: Room['computer']): Choice => current == null ? 'bot' : current.kind
+
 
 export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: {
   room: Room
@@ -20,14 +26,14 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
   onError(message: string): void
 }) {
   const current = room.computer ?? null
-  const [choice, setChoice] = useState<Choice>(current === null ? 'bot' : current.kind === 'sandbox' ? 'sandbox' : 'server')
+  const [choice, setChoice] = useState<Choice>(choiceOf(current))
   const [environmentId, setEnvironmentId] = useState(current?.environment_id ?? '')
   const [sandboxes, setSandboxes] = useState<SandboxEnvironment[] | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!isOpen) return
-    setChoice(current === null ? 'bot' : current.kind === 'sandbox' ? 'sandbox' : 'server')
+    setChoice(choiceOf(current))
     setEnvironmentId(current?.environment_id ?? '')
     let alive = true
     Promise.resolve()
@@ -42,7 +48,7 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
     if (choice === 'sandbox' && environmentId === '') return onError('Pick a sandbox for this chat.')
     setSaving(true)
     try {
-      await api.setRoomComputer(room.id, choice === 'bot' ? null : choice === 'server' ? { kind: 'server' } : { kind: 'sandbox', environment_id: environmentId })
+      await api.setRoomComputer(room.id, choice === 'bot' ? null : choice === 'sandbox' ? { kind: 'sandbox', environment_id: environmentId } : { kind: choice })
       announceBotRosterChanged()
       onSaved()
       onClose()
@@ -66,13 +72,15 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
       <Selector
         label="Computer for this chat"
         value={choice}
-        onChange={(value) => setChoice(value === 'sandbox' || value === 'server' ? value : 'bot')}
+        onChange={(value) => setChoice(value === 'shared' || value === 'sandbox' || value === 'server' ? value : 'bot')}
         options={[
           { value: 'bot', label: 'Use the bot’s computer' },
+          { value: 'shared', label: 'Shared computer' },
           { value: 'sandbox', label: 'A sandbox you choose' },
           { value: 'server', label: 'This server, no sandbox' },
         ]}
       />
+      {choice === 'shared' && <Banner status="warning" title={SHARED_WARNING} />}
       {choice === 'sandbox' && (
         <Selector
           label="Sandbox"

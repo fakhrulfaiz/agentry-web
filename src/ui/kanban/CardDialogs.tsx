@@ -6,55 +6,113 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useState } from 'react'
-import type { KanbanCard, OAIAgent } from '@/api/types'
+import { useEffect, useRef, useState } from 'react'
+import type { KanbanCard, KanbanCoding, OAIAgent, SandboxEnvironment } from '@/api/types'
+import type { CodingTool } from '@/coding/tools'
+import { assigneeOptions, suggestedSummary, toolOfValue } from '@/kanban/coding'
 import type { DragAction } from '@/kanban/columns'
+import { environmentName } from '@/ui/sandboxes/format'
 import { FormDialog } from '@/ui/shared/FormDialog'
 
 const NONE = ''
 
-/** Options for an agent picker, with an empty "Unassigned" first. */
-export function agentOptions(agents: readonly OAIAgent[]): { value: string; label: string }[] {
-  return [{ value: NONE, label: 'Unassigned' }, ...agents.map(a => ({ value: a.id, label: a.name ?? a.id }))]
+/** What a card gets from the Assignee field: an agent, or a coding tool with its sandbox, or nobody. */
+export function assigneeOf(value: string, sandbox: string): { assignee: string | null; coding: KanbanCoding | null } {
+  const tool = toolOfValue(value)
+  if (tool !== null) return { assignee: null, coding: { tool, environment_id: sandbox } }
+  return { assignee: value === NONE ? null : value, coding: null }
 }
 
-export function NewCardDialog({ isOpen, agents, isAssigneeRequired = false, onClose, onCreate }: {
-  isOpen: boolean
+/** Whether the Assignee field is complete: a coding tool needs its sandbox. */
+export function assigneeComplete(value: string, sandbox: string): boolean {
+  return toolOfValue(value) === null || sandbox !== NONE
+}
+
+/** Assignee (agents, then coding tools) and, for a tool, the Sandbox it runs in. */
+export function AssigneeFields({ agents, tools, sandboxes, value, sandbox, onChange }: {
   agents: readonly OAIAgent[]
+  /** Empty where coding tools are not offered (Bot mode's board). */
+  tools: readonly CodingTool[]
+  sandboxes: readonly SandboxEnvironment[]
+  value: string
+  sandbox: string
+  onChange(next: { value: string; sandbox: string }): void
+}) {
+  const tool = toolOfValue(value)
+  return (
+    <>
+      <Selector label="Assignee" value={value} onChange={next => onChange({ value: next ?? NONE, sandbox })} options={assigneeOptions(agents, tools, value)} />
+      {tool !== null && (
+        <Selector
+          label="Sandbox"
+          placeholder="Pick a sandbox"
+          value={sandbox === NONE ? undefined : sandbox}
+          onChange={next => onChange({ value, sandbox: next ?? NONE })}
+          options={[
+            ...sandboxes.map(env => ({ value: env.id, label: environmentName(env) })),
+            ...(sandbox !== NONE && !sandboxes.some(env => env.id === sandbox) ? [{ value: sandbox, label: 'Removed sandbox' }] : []),
+          ]}
+        />
+      )}
+    </>
+  )
+}
+
+export function NewCardDialog({ isOpen, assignee: initialAssignee = NONE, agents, tools = [], sandboxes = [], isAssigneeRequired = false, onClose, onCreate }: {
+  isOpen: boolean
+  /** The Assignee choice the form opens with (an agent id); nobody when left out. */
+  assignee?: string
+  agents: readonly OAIAgent[]
+  /** Coding tools to give the card to; leave out where they are not offered. */
+  tools?: readonly CodingTool[]
+  sandboxes?: readonly SandboxEnvironment[]
   /** The board holds only assigned cards, so a new one needs an assignee. */
   isAssigneeRequired?: boolean
   onClose(): void
-  onCreate(input: { title: string; body: string; assignee: string | null; status: 'triage' | 'todo' | 'ready' }): Promise<boolean>
+  onCreate(input: { title: string; body: string; assignee: string | null; coding: KanbanCoding | null; status: 'triage' | 'todo' | 'ready' }): Promise<boolean>
 }) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
-  const [assignee, setAssignee] = useState(NONE)
+  const [assignee, setAssignee] = useState(initialAssignee)
+  // Opened for a given assignee (a bot's "Give a card"), the choice starts there whatever was picked before.
+  // A later plain New card does not keep that bot.
+  const wasGiven = useRef(initialAssignee !== NONE)
+  useEffect(() => {
+    if (!isOpen) return
+    if (initialAssignee !== NONE) setAssignee(initialAssignee)
+    else if (wasGiven.current) setAssignee(NONE)
+    wasGiven.current = initialAssignee !== NONE
+  }, [isOpen, initialAssignee])
+  const [sandbox, setSandbox] = useState(NONE)
   const [status, setStatus] = useState<'triage' | 'todo' | 'ready'>('todo')
+  const complete = assigneeComplete(assignee, sandbox)
+  // A coding card is Ready only once it has its sandbox.
+  const readyOff = !complete
   const [busy, setBusy] = useState(false)
   const submit = async () => {
     setBusy(true)
-    const ok = await onCreate({ title: title.trim(), body, assignee: assignee === NONE ? null : assignee, status })
+    const ok = await onCreate({ title: title.trim(), body, ...assigneeOf(assignee, sandbox), status })
     setBusy(false)
-    if (ok) { setTitle(''); setBody(''); setAssignee(NONE); setStatus('todo'); onClose() }
+    if (ok) { setTitle(''); setBody(''); setAssignee(NONE); setSandbox(NONE); setStatus('todo'); onClose() }
   }
   return (
     <FormDialog
       isOpen={isOpen}
       onClose={onClose}
       title="New card"
-      action={{ label: 'Create', variant: 'primary', isLoading: busy, isDisabled: title.trim() === '' || (isAssigneeRequired && assignee === NONE) }}
+      action={{ label: 'Create', variant: 'primary', isLoading: busy, isDisabled: title.trim() === '' || (isAssigneeRequired && assignee === NONE) || !complete || (status === 'ready' && readyOff) }}
       isBusy={busy}
       onSubmit={event => { event.preventDefault(); void submit() }}
     >
       <VStack gap={3}>
         <TextInput label="Title" value={title} onChange={setTitle} />
         <TextArea label="Details" value={body} onChange={setBody} rows={4} />
-        <Selector label="Agent" value={assignee} onChange={value => setAssignee(value ?? NONE)} options={agentOptions(agents)} />
+        <AssigneeFields agents={agents} tools={tools} sandboxes={sandboxes} value={assignee} sandbox={sandbox} onChange={next => { setAssignee(next.value); setSandbox(next.sandbox); if (!assigneeComplete(next.value, next.sandbox) && status === 'ready') setStatus('todo') }} />
         <Selector
           label="Start in"
           value={status}
           onChange={value => value !== null && setStatus(value as typeof status)}
-          options={[{ value: 'todo', label: 'To do' }, { value: 'ready', label: 'Ready' }, { value: 'triage', label: 'Triage' }]}
+          options={[{ value: 'todo', label: 'To do' }, { value: 'ready', label: 'Ready', disabled: readyOff, ...(readyOff ? { description: 'Pick a sandbox first' } : {}) }, { value: 'triage', label: 'Triage' }]}
         />
       </VStack>
     </FormDialog>
@@ -84,7 +142,8 @@ export function MoveDialog({ card, move, ...rest }: Pick<MoveFormProps, 'onClose
 }
 
 function MoveForm({ card, needs, onClose, onSubmit }: MoveFormProps) {
-  const [text, setText] = useState('')
+  // Done starts with the last answer's first paragraph (coding cards); the owner edits it.
+  const [text, setText] = useState(needs === 'summary' ? suggestedSummary(card) : '')
   const [busy, setBusy] = useState(false)
   const copy = NEEDS[needs]
   const at = needs === 'time' ? Math.floor(new Date(text).getTime() / 1000) : 0

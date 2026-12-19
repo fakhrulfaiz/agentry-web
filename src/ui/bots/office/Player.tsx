@@ -13,34 +13,30 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Group } from 'three'
 import { PERSON_RADIUS, resolveStaticColliders, type StaticCollider } from './colliders'
-import { SCALE, WORLD_H, WORLD_W, toWorld } from './layout'
+import { SCALE, WORLD_H, WORLD_W, frontZ, toWorld } from './layout'
 import { isTypingTarget } from './keys'
 import { officeRoute, visitRoute } from './routing'
+import { MASCOT_SCALE } from './BotAvatar'
 import { MascotRig, type AnimRequest, type MascotLook } from './MascotRig'
 import type { BotSimState } from './sim'
 
-/**
- * Where walk mode drops the avatar: just inside the HQ's south doorway,
- * deep enough that the chase camera behind it (z + CAMERA_BEHIND) stays
- * inside the south wall instead of clipping through it.
- */
 const PLAYER_LOOK: MascotLook = { body: 'tile', face: 'friendly', color: 'amber' }
 
 /** How close (world units) you must stand to talk to a bot; wide enough to reach across a desk. */
 const TALK_REACH = 1.9
 
-export const PLAYER_SPAWN: [number, number] = [0, WORLD_H / 2 - 4.5]
-/** The chase camera looks at the avatar's chest, not its feet. */
-export const PLAYER_LOOK_Y = 1.15
-/** Initial chase-camera offset behind the avatar when walk mode engages. */
-const CAMERA_BEHIND = 3.2
-const CAMERA_HEIGHT = 2.6
+export const PLAYER_SPAWN: [number, number] = [toWorld(830, 480)[0], toWorld(830, 480)[2]]
+/** The chase camera looks a little above the avatar's head, so the avatar sits low in the view and the room shows ahead. */
+export const PLAYER_LOOK_Y = 2.6
+/** Initial chase-camera offset behind the avatar when walk mode engages: far and low, looking towards the horizon. */
+const CAMERA_BEHIND = 12.5
+const CAMERA_HEIGHT = 4
 
 const WALK_SPEED = 2.1
 const RUN_SPEED = 4.6
 const TURN_RATE = 14
 const ROOM_HALF_W = WORLD_W / 2 - 0.45
-const ROOM_HALF_D = WORLD_H / 2 - 0.45
+const ROOM_NORTH = -WORLD_H / 2 + 0.45
 
 
 /** The subset of OrbitControls the follow-camera needs. */
@@ -58,8 +54,11 @@ export function Player({
   visit,
   goto,
   youRef,
+  depth,
   label = 'You',
 }: {
+  /** The room's depth, canvas units. */
+  depth: number
   /** Fixed things you can use with E, in canvas space (the server racks). */
   places: ReadonlyArray<{ id: string; name: string; x: number; y: number; onSelect(): void }>
   /** Walk to this bot; a new `seq` starts a new walk. */
@@ -78,6 +77,8 @@ export function Player({
   const camera = useThree((s) => s.camera)
   const groupRef = useRef<Group>(null)
   const animRef = useRef<AnimRequest>({ clip: 'idle' })
+  const depthRef = useRef(depth)
+  depthRef.current = depth
   const collidersRef = useRef(colliders)
   collidersRef.current = colliders
   const botsRefLocal = botsRef
@@ -126,6 +127,10 @@ export function Player({
       return [x, z]
     })
   }, [goto])
+  // The room shrank: a walk to beyond the new front wall would never arrive.
+  useEffect(() => {
+    if (pathRef.current.some(([, z]) => z > frontZ(depth) - 0.45)) pathRef.current = []
+  }, [depth])
   const nearbyRef = useRef(nearby)
   nearbyRef.current = nearby
 
@@ -237,7 +242,7 @@ export function Player({
     }
     // Interior-only world: stay inside the room shell.
     p.x = Math.min(ROOM_HALF_W, Math.max(-ROOM_HALF_W, p.x))
-    p.z = Math.min(ROOM_HALF_D, Math.max(-ROOM_HALF_D, p.z))
+    p.z = Math.min(frontZ(depthRef.current) - 0.45, Math.max(ROOM_NORTH, p.z))
     s.x = p.x
     s.z = p.z
 
@@ -287,17 +292,19 @@ export function Player({
 
   return (
     <group ref={groupRef} position={[PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1]]} rotation={[0, Math.PI, 0]}>
-      <MascotRig look={PLAYER_LOOK} animRef={animRef} />
-      {/* No distanceFactor: the chase camera sits ~3m away, where a
+      <group scale={MASCOT_SCALE}>
+        <MascotRig look={PLAYER_LOOK} animRef={animRef} />
+      </group>
+      {/* No distanceFactor: the chase camera is close, where a
           distance-scaled label would balloon to fill the screen. */}
-      <Html center position={[0, 1.5, 0]} style={{ pointerEvents: 'none' }}>
+      <Html center position={[0, 2, 0]} style={{ pointerEvents: 'none' }}>
         <div style={{ fontSize: 11, fontFamily: 'Inter, sans-serif', color: '#ffd666', background: 'rgba(8,12,20,0.85)', padding: '2px 7px', borderRadius: 6, whiteSpace: 'nowrap' }}>
           {label}
         </div>
       </Html>
       {nearby && (
-        <Html center position={[0, 1.95, 0]} style={{ pointerEvents: 'none' }}>
-          <div role="status" style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', color: '#223', background: '#fff', padding: '4px 10px', borderRadius: 8, whiteSpace: 'nowrap', border: '1px solid rgba(0,0,0,0.12)' }}>
+        <Html center position={[0, 2.5, 0]} style={{ pointerEvents: 'none' }}>
+          <div role="status" style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', color: 'var(--color-text-primary)', background: 'var(--color-background-surface)', padding: '4px 10px', borderRadius: 8, whiteSpace: 'nowrap', border: '1px solid var(--color-border)' }}>
             <b>E</b> · {nearbyPlace ? 'Open' : 'Chat with'} {nearby.name}
             {Boolean(nearby.screen) && <> &nbsp; <b>V</b> · Computer</>}
           </div>

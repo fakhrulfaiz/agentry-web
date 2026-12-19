@@ -79,6 +79,8 @@ describe('isAllowed', () => {
     ['POST', `/agents/sessions/${ID}/commands/compact`],
     ['GET', `/agents/sessions/${ID}/artifacts`],
     ['GET', `/agents/sessions/${ID}/deliverables`],
+    ['GET', `/agents/sessions/${ID}/apps`],
+    ['PUT', `/agents/sessions/${ID}/apps/app_01HZX-abc`],
     ['GET', '/agents/schedules'],
     ['POST', '/agents/schedules'],
     ['GET', `/agents/schedules/${SCHEDULE}`],
@@ -89,6 +91,8 @@ describe('isAllowed', () => {
     ['POST', `/agents/schedules/${SCHEDULE}/run`],
     ['GET', `/agents/schedules/${SCHEDULE}/runs`],
     ['GET', '/agents/skills/installed'],
+    ['GET', '/agents/environments/env_1/skills'],
+    ['GET', '/agents/environments/env_1/skills/hello'],
     ['GET', '/agents/skills/view/create-agent'],
     ['POST', '/agents/skills'],
     ['POST', '/agents/skills/import'],
@@ -99,6 +103,12 @@ describe('isAllowed', () => {
     ['POST', `/agents/skills/${SKILL}/update`],
   ])('allows %s %s', (method, path) => {
     expect(isAllowed(method, path)).toBe(true)
+  })
+
+  it('keeps sandbox skills read-only and traversal out', () => {
+    expect(isAllowed('POST', '/agents/environments/env_1/skills')).toBe(false)
+    expect(isAllowed('DELETE', '/agents/environments/env_1/skills/hello')).toBe(false)
+    expect(isAllowed('GET', '/agents/environments/env_1/skills/..')).toBe(false)
   })
 
   it('accepts a lowercase method and a trailing slash', () => {
@@ -353,6 +363,7 @@ describe('bot and room routes', () => {
     expect(isAllowed('GET', '/agents/notifications/test')).toBe(false)
     expect(isAllowed('GET', '/agents/published')).toBe(true)
     expect(isAllowed('DELETE', '/agents/published/site_1')).toBe(true)
+    expect(isAllowed('GET', '/agents/published/destinations')).toBe(true)
     expect(isAllowed('POST', '/agents/published')).toBe(false)
     expect(isAllowed('GET', '/agents/bots/bot_1/replays')).toBe(true)
     expect(isAllowed('GET', '/agents/bots/bot_1/replays/rp_1/video')).toBe(true)

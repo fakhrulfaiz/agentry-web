@@ -23,6 +23,7 @@ import {
   GlobeAltIcon,
   ListBulletIcon,
   UserGroupIcon,
+  WindowIcon,
   PhotoIcon,
   PlusIcon,
   CommandLineIcon,
@@ -55,7 +56,12 @@ import { isLiveJob, parseJobViewKey } from '@/chat/jobs'
 import { ChangesTab, DiffView, officeKind } from './ChangesPanel'
 import { parseDiffKey } from '@/preview/diff'
 import { FileTree } from './FileTree'
+import { CanvasView, isCanvasViewKey } from './CanvasView'
 import { RendererBody } from './renderers'
+import { useOpenFile } from '@/chat/open-file'
+import { isSheetFile } from '@/chat/sheet-file'
+import { FileCanvas, opensInCanvas } from './FileCanvas'
+import { Button } from '@astryxdesign/core/Button'
 
 const SLIDE_MS = '220ms'
 
@@ -217,9 +223,10 @@ function formatBytes(n?: number): string {
 }
 
 function FileView({
-  sessionId, path, size, tree, reloadKey, onMissing,
-}: { sessionId: string; path: string; size?: number; tree: TreeNode[]; reloadKey: number; onMissing(): void }) {
+  sessionId, path, size, tree, reloadKey, onMissing, onOpenCanvas,
+}: { sessionId: string; path: string; size?: number; tree: TreeNode[]; reloadKey: number; onMissing(): void; onOpenCanvas?: (path: string) => void }) {
   const { state, actions } = usePreviewPanel()
+  useOpenFile(state.open && opensInCanvas(path) ? path : null)
   const choices = useMemo(() => renderersFor(basename(path)), [path])
   const [chosen, setChosen] = useState<RendererId | null>(null)
   const [runScripts, setRunScripts] = useState(false)
@@ -266,6 +273,7 @@ function FileView({
               <ToggleButton value="code" label={codeId === 'docx' ? 'Text' : 'Code'} />
             </ToggleButtonGroup>
           )}
+          {onOpenCanvas && opensInCanvas(path) && <Button label="Open in canvas" size="sm" variant="secondary" onClick={() => onOpenCanvas(path)} />}
           <IconButton label={copied ? 'Copied' : 'Copy'} tooltip={copied ? 'Copied' : 'Copy'} variant="ghost" size="sm" icon={<Icon icon={copied ? CheckIcon : ClipboardDocumentIcon} size="sm" />} onClick={() => void copy()} />
           <IconButton label="Download" tooltip="Download" variant="ghost" size="sm" href={fileUrl(sessionId, path, true)} icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} />
           <IconButton label="Files" tooltip="Files" variant="ghost" size="sm" icon={<Icon icon={FolderIcon} size="sm" />} onClick={actions.toggleTree} />
@@ -279,7 +287,9 @@ function FileView({
           </div>
         )}
         <div {...stylex.props(styles.content)}>
-          <RendererBody id={id} sessionId={sessionId} path={path} reloadKey={reloadKey + retry} wrap runScripts={runScripts} onMissing={onMissing} onRetry={() => setRetry((k) => k + 1)} />
+          {isSheetFile(path) && chosen === null
+            ? <FileCanvas key={path} sessionId={sessionId} path={path} reloadKey={reloadKey} />
+            : <RendererBody id={id} sessionId={sessionId} path={path} reloadKey={reloadKey + retry} wrap runScripts={runScripts} onMissing={onMissing} onRetry={() => setRetry((k) => k + 1)} />}
         </div>
       </div>
     </>
@@ -367,6 +377,7 @@ function viewIcon(key: string): IconType {
   if (parseJobViewKey(key) !== null) return CommandLineIcon
   if (key === 'plan') return ListBulletIcon
   if (key === 'changes') return PencilSquareIcon
+  if (isCanvasViewKey(key)) return WindowIcon
   if (key.startsWith('diff:')) return DocumentMagnifyingGlassIcon
   if (key === BROWSER_VIEW) return GlobeAltIcon
   if (key === PREVIEW_VIEW) return ComputerDesktopIcon
@@ -387,7 +398,7 @@ function Tab({
   )
 }
 
-export function PreviewPanel({ sessionId, idle, environmentId }: { sessionId: string; idle: boolean; environmentId?: string }) {
+export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: { sessionId: string; idle: boolean; environmentId?: string; onOpenCanvas?: (path: string) => void }) {
   const { state, actions } = usePreviewPanel()
   const [entries, setEntries] = useState<{ path: string; size?: number }[]>([])
   const [reloadKey, setReloadKey] = useState(0)
@@ -494,15 +505,15 @@ export function PreviewPanel({ sessionId, idle, environmentId }: { sessionId: st
         {state.active === 'start' ? (
           <StartPage canTerminal={environmentId !== undefined} fileCount={entries.length} />
         ) : activeView ? (
-          <div {...stylex.props(styles.filesPage, (activeView.key === BROWSER_VIEW || activeView.key === PREVIEW_VIEW) && styles.fillPage)}>
-            {activeView.key === 'changes' ? <ChangesTab sessionId={sessionId} /> : parseDiffKey(activeView.key) ? <DiffView sessionId={sessionId} {...parseDiffKey(activeView.key)!} /> : activeView.key === 'tasks' ? <TasksTab /> : activeView.key === 'plan' ? <PlanTab /> : activeView.key === BROWSER_VIEW ? <BrowserTab sessionId={sessionId} /> : activeView.key === PREVIEW_VIEW && environmentId !== undefined ? <PortPreview environmentId={environmentId} /> : parseJobViewKey(activeView.key) !== null ? <JobTab key={activeView.key} sessionId={sessionId} jobId={parseJobViewKey(activeView.key)!} /> : <SubagentTab subagentId={activeView.key.slice(4)} />}
+          <div {...stylex.props(styles.filesPage, (activeView.key === BROWSER_VIEW || activeView.key === PREVIEW_VIEW || isCanvasViewKey(activeView.key)) && styles.fillPage)}>
+            {isCanvasViewKey(activeView.key) ? <CanvasView key={activeView.key} viewKey={activeView.key} /> : activeView.key === 'changes' ? <ChangesTab sessionId={sessionId} /> : parseDiffKey(activeView.key) ? <DiffView sessionId={sessionId} {...parseDiffKey(activeView.key)!} /> : activeView.key === 'tasks' ? <TasksTab /> : activeView.key === 'plan' ? <PlanTab /> : activeView.key === BROWSER_VIEW ? <BrowserTab sessionId={sessionId} /> : activeView.key === PREVIEW_VIEW && environmentId !== undefined ? <PortPreview environmentId={environmentId} /> : parseJobViewKey(activeView.key) !== null ? <JobTab key={activeView.key} sessionId={sessionId} jobId={parseJobViewKey(activeView.key)!} /> : <SubagentTab subagentId={activeView.key.slice(4)} />}
           </div>
         ) : onTerminal ? null : showingFiles ? (
           <div {...stylex.props(styles.filesPage)}>
             {tree.length === 0 ? <EmptyState title="No files yet" headingLevel={2} /> : <FileTree tree={tree} onOpen={actions.openFile} />}
           </div>
         ) : (
-          <FileView sessionId={sessionId} path={state.active} size={entries.find((e) => e.path === state.active)?.size} tree={tree} reloadKey={reloadKey} onMissing={load} />
+          <FileView sessionId={sessionId} path={state.active} size={entries.find((e) => e.path === state.active)?.size} tree={tree} reloadKey={reloadKey} onMissing={load} {...(onOpenCanvas ? { onOpenCanvas } : {})} />
         )}
         {environmentId !== undefined && state.terminals.map((t) => (
           // Every terminal stays mounted so its shell survives switching tabs; closing the tab closes the shell.

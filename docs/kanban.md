@@ -50,6 +50,12 @@ Create one card per item (translate a page into three languages, summarise ten c
 
 The agent calls `kanban_block` with a reason and the card moves to Blocked, showing the reason. Open it, answer in a comment (the next run reads your comments), then press Ready. The dispatcher starts the agent again with your answer in its first message.
 
+## Coding cards
+
+Choose a coding tool (Claude Code, Codex) as the Assignee instead of an agent, and pick the Sandbox it runs in; Ready needs the sandbox. The tool runs directly with the card's title, details, finished parents and your comments; no model is called. It runs when the sandbox is free, until then the card says "Waiting for <sandbox>". An answer puts the card in Review (never Done by itself); a plan limit, sign-out or Stop blocks it with the reason. Coding cards are on the Chat board only.
+
+In Review or Blocked the drawer shows the Result and changed files; write what should change and press **Send back**: the next run continues the same session with only the new comments. **Done** starts with the answer's first paragraph as the summary. Send back works for agents' cards too (a new chat with the comments).
+
 ## Review
 
 If the agent's chat ends without finishing or blocking the card, it lands in Review. Open the chat from the run list to see what happened. Press Done (with a summary) if it is good, or Ready, with a comment saying what to change, to send it back.
@@ -59,6 +65,12 @@ If the agent's chat ends without finishing or blocking the card, it lands in Rev
 - **Blocked with "failed 3 times":** starting or running the chat failed three times in a row; the last error is in the reason. Fix the cause (for example the agent's sandbox) and press Ready.
 - **Blocked with "agent_missing":** the assigned agent was deleted. Pick another agent and press Ready.
 - **A card stuck In progress after the API restarted:** the API puts it back to Ready on startup.
+
+## In the Office
+
+A running card whose chat asks you something or wants an approval says **Needs you**, with **Answer** to open that chat; in Bot mode the bot also needs you in the Office, the Inbox and the Overview. It stays under In progress and goes on once you answer.
+
+The Office (Bot mode) draws your bots' cards on a wall: To do (triage, to do, scheduled), Ready, In progress, Blocked, Review and Done, five cards per column and the full count in the header. Click a card to open its drawer; click the rest of the wall, the Kanban button in the bar or the Review tray for the Kanban panel (cards by column, New card, Open board). A bot that starts a card walks to the wall, takes it and carries it to its desk; it carries a card that goes to Review to the Review tray; one that goes anywhere else (Done, Blocked, To do) goes back to the wall. The wall changes when the bot gets there (a card stays in Ready until the bot takes it, and In progress until the bot brings it back), even if the work took only seconds; only the scene waits. A card already running when you open the Office is simply in the bot's hands; with reduced motion nobody walks. "Give a card" in a bot's chat opens New card with that bot chosen.
 
 ## Notes
 

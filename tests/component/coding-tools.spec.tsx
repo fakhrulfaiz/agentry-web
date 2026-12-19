@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import '../helpers/dom'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { isAllowed } from '@/server/allowlist'
+import { planLine } from '@/coding/tools'
+import { Composer } from '@/ui/chat/Composer'
+import { leadingCodingMention, type CodingMentionTool } from '@/ui/chat/coding-mention'
+import { CodingTools } from '@/ui/settings/CodingTools'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+const tool = (over: Record<string, unknown> = {}) => ({ id: 'codex', name: 'Codex', signed_in: false, sign_in: 'device', updated_at: null, model: null, plan: [], plan_seen_at: null, ...over })
+const list = (data: unknown[]) => ({ object: 'list', data, preferred: null, secrets_enabled: true })
+
+describe('Codex sign-in', () => {
+  it('shows the code to type and finishes by itself', async () => {
+    const user = userEvent.setup()
+    let polls = 0
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url, 'http://x').pathname.replace('/api/agentry/agents/coding-tools', '')
+      calls.push(`${init?.method ?? 'GET'} ${path}`)
+      if (path === '' && (init?.method ?? 'GET') === 'GET') return Response.json(list([tool({ signed_in: polls >= 2, updated_at: polls >= 2 ? 1_795_000_000 : null })]))
+      if (path === '/codex/sign-in') return Response.json({ id: 'f1', url: 'https://auth.example/device', user_code: 'ABCD-EFGH' })
+      if (path === '/codex/sign-in/complete') {
+        polls += 1
+        return polls < 2 ? Response.json({ pending: true }, { status: 202 }) : Response.json(tool({ signed_in: true, updated_at: 1_795_000_000 }))
+      }
+      return Response.json({ error: { code: 'nope', message: 'nope' } }, { status: 404 })
+    }))
+    render(<CodingTools />)
+    await user.click(await screen.findByRole('button', { name: 'Sign in to Codex' }))
+    expect(await screen.findByTestId('device-code')).toHaveTextContent('ABCD-EFGH')
+    expect(screen.getByRole('link', { name: /Open sign-in page/ })).toHaveAttribute('href', 'https://auth.example/device')
+    expect(screen.getByText('Waiting')).toBeInTheDocument()
+    // No pasted code is asked for, and it ends on its own.
+    expect(screen.queryByLabelText('Paste the code it shows')).toBeNull()
+    await waitFor(() => expect(screen.queryByTestId('device-code')).toBeNull(), { timeout: 8000 })
+    expect(await screen.findByText(/^Signed in/)).toBeInTheDocument()
+    const complete = calls.filter((c) => c === 'POST /codex/sign-in/complete')
+    expect(complete.length).toBeGreaterThanOrEqual(2)
+  }, 15000)
+
+  it('offers a new code when the flow is no longer known', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url, 'http://x').pathname.replace('/api/agentry/agents/coding-tools', '')
+      if (path === '' && (init?.method ?? 'GET') === 'GET') return Response.json(list([tool()]))
+      if (path === '/codex/sign-in') return Response.json({ id: 'f1', url: 'https://auth.example/device', user_code: 'ABCD-EFGH' })
+      return Response.json({ error: { code: 'sign_in_unknown_flow', message: 'That sign-in is not open any more.' } }, { status: 409 })
+    }))
+    render(<CodingTools />)
+    await user.click(await screen.findByRole('button', { name: 'Sign in to Codex' }))
+    expect(await screen.findByRole('button', { name: 'Get a new code' }, { timeout: 6000 })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('not open any more')
+  }, 12000)
+})
+
+describe('plan usage', () => {
+  it('shows no percentage for a window without a share used, and nothing without plan data', () => {
+    expect(planLine([], null)).toBeNull()
+    expect(planLine([{ window: 'weekly', label: 'Weekly', used: null, resets_at: null, status: 'ok' }], 1_795_000_000)).toBeNull()
+    expect(planLine([{ window: 'five_hour', label: '5-hour', used: 0.62, resets_at: null, status: 'ok' }], null)).toBe('5-hour 62%')
+  })
+})
+
+describe('proxy', () => {
+  it('allows the coding-tool routes and no longer the old Claude Code ones', () => {
+    expect(isAllowed('GET', '/agents/coding-tools')).toBe(true)
+    expect(isAllowed('POST', '/agents/coding-tools/codex/sign-in/complete')).toBe(true)
+    expect(isAllowed('DELETE', '/agents/coding-tools/codex/sign-in/abc')).toBe(true)
+    expect(isAllowed('POST', '/agents/sessions/s1/delegations')).toBe(true)
+    expect(isAllowed('POST', '/agents/sessions/s1/subagents/k1/stop')).toBe(true)
+    expect(isAllowed('GET', '/agents/connectors/claude-code')).toBe(false)
+  })
+})
+
+describe('a leading @tool in the composer', () => {
+  const tools: CodingMentionTool[] = [
+    { id: 'codex', name: 'Codex', hasSession: true, model: null },
+    { id: 'claude-code', name: 'Claude Code', hasSession: false, model: 'opus', reason: 'Sign in first' },
+  ]
+  it('only a mention at the very start followed by a task counts, and a bot with the same handle wins', () => {
+    expect(leadingCodingMention('@codex fix the login test', tools)?.task).toBe('fix the login test')
+    expect(leadingCodingMention('@Claude Code fix', tools)).toBeUndefined()
+    expect(leadingCodingMention('please ask @codex to fix it', tools)).toBeUndefined()
+    expect(leadingCodingMention('@codex', tools)).toBeUndefined()
+    expect(leadingCodingMention('@codex fix it', tools, ['@codex'])).toBeUndefined()
+  })
+
+  const input = () => screen.getByRole('combobox', { name: 'Message input' })
+  it('sends it to the delegations call, not as a message, and clears only once it was accepted', async () => {
+    const user = userEvent.setup()
+    const onSend = vi.fn(async () => {})
+    const run = vi.fn(async () => {})
+    render(<Composer onSend={onSend} coding={{ tools, run }} />)
+    await user.click(input())
+    await user.paste('@codex fix the login test')
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix the login test', false))
+    expect(onSend).not.toHaveBeenCalled()
+    await waitFor(() => expect(input()).toHaveTextContent(''))
+  })
+
+  it('keeps the text and says why when the API refuses', async () => {
+    const user = userEvent.setup()
+    const { ApiError } = await import('@/api/client')
+    const run = vi.fn(async () => { throw new ApiError(409, 'sandbox_busy', 'busy') })
+    render(<Composer onSend={vi.fn(async () => {})} coding={{ tools, run }} />)
+    await user.click(input())
+    await user.paste('@codex fix it')
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(run).toHaveBeenCalled())
+    expect((await screen.findAllByText(/still going in this sandbox/)).length).toBeGreaterThan(0)
+    expect(input()).toHaveTextContent('@codex fix it')
+  })
+
+  it('does not send to a tool that cannot be used', async () => {
+    const user = userEvent.setup()
+    const run = vi.fn(async () => {})
+    render(<Composer onSend={vi.fn(async () => {})} coding={{ tools, run }} />)
+    await user.click(input())
+    await user.paste('@claude-code fix it')
+    await user.keyboard('{Enter}')
+    expect((await screen.findAllByText(/Claude Code: Sign in first/)).length).toBeGreaterThan(0)
+    expect(run).not.toHaveBeenCalled()
+  })
+})
+
+describe('Git name and email', () => {
+  const two = [tool({ id: 'codex', signed_in: true, updated_at: 1 }), tool({ id: 'claude-code', name: 'Claude Code', sign_in: 'code', signed_in: true, updated_at: 1 })]
+
+  it('shows Not set with a warning (a missing field counts as null), and saves a name and email', async () => {
+    const user = userEvent.setup()
+    const posts: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') { posts.push(JSON.parse(String(init.body))); return Response.json({ ...list(two), git: { name: 'Ada', email: 'ada@example.com' } }) }
+      return Response.json(list(two))
+    }))
+    render(<CodingTools />)
+    expect(await screen.findByText('Not set')).toBeInTheDocument()
+    expect(screen.getByText(/Commits may carry a tool/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Set' }))
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Ada')
+    await user.type(screen.getByRole('textbox', { name: 'Email' }), 'ada@example.com')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Ada <ada@example.com>')).toBeInTheDocument()
+    expect(posts).toEqual([{ git: { name: 'Ada', email: 'ada@example.com' } }])
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+  })
+
+  it('keeps the dialog and shows the reason when the identity is refused', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? Response.json({ error: { code: 'bad_git_identity', message: 'That email is not valid.' } }, { status: 400 }) : Response.json(list(two))))
+    render(<CodingTools />)
+    await user.click(await screen.findByRole('button', { name: 'Set' }))
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Ada')
+    await user.type(screen.getByRole('textbox', { name: 'Email' }), 'nope')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('That email is not valid.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('nope')
+  })
+
+  it('is shown with one signed-in tool, and before any sign-in, but "Use for coding" waits for two', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(list([two[0]]))))
+    const one = render(<CodingTools />)
+    await screen.findByText('Codex')
+    expect(screen.getByRole('button', { name: 'Set' })).toBeInTheDocument()
+    expect(screen.queryByText('Use for coding')).toBeNull()
+    one.unmount()
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(list([tool()]))))
+    render(<CodingTools />)
+    await screen.findByText('Codex')
+    expect(screen.getByRole('button', { name: 'Set' })).toBeInTheDocument()
+  })
+})

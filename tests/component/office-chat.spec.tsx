@@ -28,4 +28,27 @@ describe('office chat', () => {
     await waitFor(() => expect(sent).toHaveBeenCalledWith('r1', 'send it'))
     expect(onSent).toHaveBeenCalledWith('send it')
   })
+
+  it('gives a card to this bot', async () => {
+    vi.spyOn(api, 'listRoomMessages').mockResolvedValue({ data: [] } as never)
+    vi.spyOn(api, 'listSessions').mockResolvedValue({ data: [] } as never)
+    const onGiveCard = vi.fn()
+    render(<OfficeChat bot={{ id: 'b1', name: 'Ada' } as never} rooms={[]} roomId="r1" onSent={() => {}} onGiveCard={onGiveCard} onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Give a card' }))
+    expect(onGiveCard).toHaveBeenCalledWith('b1')
+  })
+
+  it('shows the question of a Kanban card and starts a new chat', async () => {
+    const lines = vi.spyOn(api, 'listRoomMessages').mockResolvedValue({ data: [] } as never)
+    vi.spyOn(api, 'listSessions').mockResolvedValue({ data: [] } as never)
+    const session = vi.spyOn(api, 'getSession').mockReturnValue(new Promise(() => {}))
+    const created = vi.spyOn(api, 'createRoom').mockResolvedValue({ id: 'r2' } as never)
+    render(<OfficeChat bot={{ id: 'b1', name: 'Ada' } as never} rooms={[]} roomId="r1" card={{ title: 'Research', sessionId: 'sess_card', status: 'running', summary: null }} onSent={() => {}} onClose={() => {}} />)
+    expect(screen.getByText('Kanban card: Research · In progress')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Open card chat' }).getAttribute('href')).toBe('/bots/chat/sess_card')
+    await waitFor(() => expect(session).toHaveBeenCalledWith('sess_card'))
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await waitFor(() => expect(lines).toHaveBeenCalledWith('r2'))
+    expect(created).toHaveBeenCalledWith({ member_bot_ids: ['b1'] })
+  })
 })

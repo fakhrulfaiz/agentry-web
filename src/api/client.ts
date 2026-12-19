@@ -15,9 +15,13 @@ import type {
   BitwardenConnectInput,
   BitwardenItem,
   McpServerInput,
+  McpServerCreateInput,
+  McpServerList,
+  McpServer,
   McpHttpTransport,
   McpStdioTransport,
   McpTestResult,
+  McpCallResult,
   VaultLoginAnswer,
   VaultSecretInput,
   VaultSecretList,
@@ -36,11 +40,21 @@ import type {
   AgentSchedule,
   CreateKanbanCardParams,
   KanbanCard,
+  Workflow,
+  WorkflowDetail,
+  WorkflowGraph,
+  WorkflowListEntry,
+  WorkflowRun,
+  WorkflowRunDetail,
+  WorkflowAppAction,
+  WorkflowStep,
+  WorkflowVersion,
   MoveKanbanCardParams,
+  SendBackKanbanResult,
   UpdateKanbanCardParams,
-  ClaudeCodeStatus,
   OAIJob,
   InstalledSkill,
+  EnvironmentSkill,
   SkillManifest,
   SkillView,
   OAIFileObject,
@@ -48,7 +62,7 @@ import type {
   AgentSkillList,
   CommandRunResponse,
   SessionArtifactList,
-  SessionDeliverableList,
+  CreatedSessionApp, SessionApp, SessionAppList, SessionDeliverableList,
   TurnChangeDiff,
   TurnChanges,
   TurnChangesListEntry,
@@ -75,6 +89,8 @@ import type {
   CreateSessionParams,
   OAIProject,
   AppToolList,
+  AppActionList,
+  AppToolEntry,
   CreateProjectParams,
   UpdateProjectParams,
   ApprovalMode,
@@ -106,7 +122,10 @@ import type {
   ReplayStepList,
   NotificationSettings,
   NotificationSettingsPatch,
+  PublishDestinationList,
   PublishedSiteList,
+  PublishDestination,
+  PublishSiteResult,
   CreateBotParams,
   UpdateBotParams,
   Room,
@@ -121,12 +140,14 @@ import type {
   ChannelConfigList,
   ChannelBindingList,
   ChannelPairCode,
+  ModelKind,
   ModelProviderInput, ModelProviderList
 } from './types'
 import type { BrowserControlGrant, BrowserInputEvent } from '@/chat/browser-input'
 
 export const CSRF_HEADER = 'x-agentry-csrf'
 const AGENTRY = '/api/agentry'
+const workflowPath = (id: string): string => `${AGENTRY}/agents/workflows/${encodeURIComponent(id)}`
 const TITLE_MAX = 80
 const ITEMS_PAGE = 100
 
@@ -307,7 +328,7 @@ export const api = {
   },
 
   /** Starts a session with the first message (and `agent.reasoning.effort` when given); the title (session metadata) comes from that message. */
-  createSession(input: { text: string; model: string; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }): Promise<OAIAgentSession> {
+  createSession(input: { text: string; /** Names the chat when there is no text (a direct coding run starts without a model turn). */ title?: string; model: string; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }): Promise<OAIAgentSession> {
     const body: CreateSessionParams = {
       ...(input.projectId ? { project_id: input.projectId } : {}),
       ...(input.agentId ? { agent_id: input.agentId } : {}),
@@ -315,8 +336,9 @@ export const api = {
       // An environment id, or `new:` / `new:<template id>` for a fresh sandbox that belongs to this chat.
       // `directory` is a starting folder inside an existing environment's workspace (from a Project).
       ...(sessionEnvironment(input.environmentId ?? '') ? { environment: { ...sessionEnvironment(input.environmentId ?? ''), ...(input.directory ? { directory: input.directory } : {}) } } : {}),
-      input: input.files?.length ? [{ role: 'user', content: contentParts(input.text, input.files) }] : input.text,
-      metadata: { title: titleFrom(input.text || input.files?.[0]?.name || '') },
+      // No text and no files: the chat starts idle, without a model turn.
+      ...(input.text === '' && !input.files?.length ? {} : { input: input.files?.length ? [{ role: 'user', content: contentParts(input.text, input.files) }] : input.text }),
+      metadata: { title: titleFrom(input.text || input.title || input.files?.[0]?.name || '') },
     }
     return request('POST', `${AGENTRY}/agents/sessions`, body)
   },
@@ -340,8 +362,10 @@ export const api = {
   uploadFile,
 
   /** Your installed skills, optionally only the library or one agent's. */
-  listInstalledSkills(scope?: 'library' | 'agent', agentId?: string): Promise<InstalledSkill[]> {
-    const params = new URLSearchParams({ ...(scope ? { scope } : {}), ...(agentId ? { agent_id: agentId } : {}) })
+  listInstalledSkills(scope?: 'library' | 'agent' | { scope: 'project'; projectId: string }, agentId?: string): Promise<InstalledSkill[]> {
+    const params = new URLSearchParams(
+      typeof scope === 'object' ? { scope: scope.scope, project_id: scope.projectId } : { ...(scope ? { scope } : {}), ...(agentId ? { agent_id: agentId } : {}) },
+    )
     return request<{ data: InstalledSkill[] }>('GET', `${AGENTRY}/agents/skills/installed${params.size > 0 ? `?${params}` : ''}`).then((r) => r.data)
   },
 
@@ -355,15 +379,31 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/skills/view/${seg(name)}/files/${path.split('/').map(encodeURIComponent).join('/')}`)
   },
 
+  /** The skills in a sandbox's `.agents/skills`; `unavailable` when the sandbox cannot be read. */
+  listEnvironmentSkills(environmentId: string): Promise<{ data: EnvironmentSkill[]; unavailable?: boolean }> {
+    return request('GET', `${AGENTRY}/agents/environments/${seg(environmentId)}/skills`)
+  },
+
+  /** One sandbox skill's files and SKILL.md. */
+  viewEnvironmentSkill(environmentId: string, name: string): Promise<SkillView> {
+    return request('GET', `${AGENTRY}/agents/environments/${seg(environmentId)}/skills/${seg(name)}`)
+  },
+
+  /** One sandbox skill file as text. */
+  readEnvironmentSkillFile(environmentId: string, name: string, path: string): Promise<{ path: string; bytes: number; content: string }> {
+    return request('GET', `${AGENTRY}/agents/environments/${seg(environmentId)}/skills/${seg(name)}/files/${path.split('/').map(encodeURIComponent).join('/')}`)
+  },
+
   getSkill(id: string): Promise<SkillManifest> {
     return request('GET', `${AGENTRY}/agents/skills/${seg(id)}`)
   },
 
   /** Uploads a skill .zip for review. */
-  async uploadSkill(file: File, scope: 'library' | 'agent', agentId?: string): Promise<InstalledSkill> {
+  async uploadSkill(file: File, scope: 'library' | 'agent' | 'project', agentId?: string, projectId?: string): Promise<InstalledSkill> {
     const form = new FormData()
     form.append('scope', scope)
     if (agentId) form.append('agent_id', agentId)
+    if (projectId) form.append('project_id', projectId)
     form.append('file', file, file.name)
     const res = await fetch(`${AGENTRY}/agents/skills`, { method: 'POST', body: form, headers: { accept: 'application/json', [CSRF_HEADER]: csrfToken() }, credentials: 'same-origin' })
     if (!res.ok) throw await toError(res)
@@ -371,15 +411,15 @@ export const api = {
   },
 
   /** Writes a one-file skill; it is active at once. */
-  createSkill(input: { name: string; description: string; body: string; scope: 'library' | 'agent'; agentId?: string }): Promise<InstalledSkill> {
-    const { agentId, ...rest } = input
-    return request('POST', `${AGENTRY}/agents/skills`, { ...rest, ...(agentId ? { agent_id: agentId } : {}) })
+  createSkill(input: { name: string; description: string; body: string; scope: 'library' | 'agent' | 'project'; agentId?: string; projectId?: string }): Promise<InstalledSkill> {
+    const { agentId, projectId, ...rest } = input
+    return request('POST', `${AGENTRY}/agents/skills`, { ...rest, ...(agentId ? { agent_id: agentId } : {}), ...(projectId ? { project_id: projectId } : {}) })
   },
 
   /** Imports a public GitHub folder for review. */
-  importSkill(input: { repo: string; path: string; ref?: string; scope: 'library' | 'agent'; agentId?: string }): Promise<InstalledSkill> {
-    const { agentId, ref, ...rest } = input
-    return request('POST', `${AGENTRY}/agents/skills/import`, { ...rest, ...(ref ? { ref } : {}), ...(agentId ? { agent_id: agentId } : {}) })
+  importSkill(input: { repo: string; path: string; ref?: string; scope: 'library' | 'agent' | 'project'; agentId?: string; projectId?: string }): Promise<InstalledSkill> {
+    const { agentId, projectId, ref, ...rest } = input
+    return request('POST', `${AGENTRY}/agents/skills/import`, { ...rest, ...(ref ? { ref } : {}), ...(agentId ? { agent_id: agentId } : {}), ...(projectId ? { project_id: projectId } : {}) })
   },
 
   activateSkill(id: string): Promise<InstalledSkill> {
@@ -516,7 +556,7 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/model-providers`)
   },
 
-  saveModelProvider(id: string, input: ModelProviderInput & { models: string[] }): Promise<void> {
+  saveModelProvider(id: string, input: ModelProviderInput & { models: string[]; kinds?: Record<string, ModelKind> }): Promise<void> {
     return request('POST', `${AGENTRY}/agents/model-providers/${seg(id)}`, input)
   },
 
@@ -531,8 +571,8 @@ export const api = {
   },
 
   /** Offered models: the configured list, the providers' chosen models, then those of the user's saved agents. */
-  async models(): Promise<string[]> {
-    const body = await request<{ models: string[] }>('GET', '/api/models')
+  async models(kinds?: ModelKind[]): Promise<string[]> {
+    const body = await request<{ models: string[] }>('GET', kinds === undefined ? '/api/models' : `/api/models?kinds=${kinds.join(',')}`)
     return body.models
   },
 
@@ -554,6 +594,59 @@ export const api = {
   /** Files the agent delivered with `present` in one chat (`GET /v1/agents/sessions/{id}/deliverables`). */
   listSessionDeliverables(id: string, signal?: AbortSignal): Promise<SessionDeliverableList> {
     return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/deliverables`, undefined, signal)
+  },
+
+  /** The mini apps, slides and web pages made in one chat (`GET /v1/agents/sessions/{id}/apps`). */
+  listSessionApps(id: string, signal?: AbortSignal): Promise<SessionAppList> {
+    return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/apps`, undefined, signal)
+  },
+
+  /** Makes an app by hand (a blank document or spreadsheet) in a chat, with no model turn (`POST /v1/agents/sessions/{id}/apps`). */
+  createSessionApp(id: string, body: { title: string; kind: 'doc' | 'sheet' | 'deck'; html: string }): Promise<CreatedSessionApp> {
+    return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}/apps`, body)
+  },
+
+  /** Saves a person's edit of an app as its newest version; 409 `app_changed` when `baseUpdatedAt` is no longer current. */
+  saveSessionApp(id: string, appId: string, html: string, baseUpdatedAt: number): Promise<SessionApp> {
+    return request('PUT', `${AGENTRY}/agents/sessions/${seg(id)}/apps/${seg(appId)}`, { html, base_updated_at: baseUpdatedAt })
+  },
+
+  /** The file behind a sheet that shows only its first rows, or null. */
+  sheetData(id: string, appId: string, signal?: AbortSignal): Promise<{ data: { name: string; rows: number } | null }> {
+    return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/apps/${seg(appId)}/data`, undefined, signal)
+  },
+
+  /** Keeps the whole of a file too large for a sheet beside that sheet, for the agent to compute on. */
+  async saveSheetData(id: string, appId: string, file: { name: string; rows: number; csv: string }): Promise<void> {
+    const query = new URLSearchParams({ name: file.name, rows: String(file.rows) })
+    const res = await fetch(`${AGENTRY}/agents/sessions/${seg(id)}/apps/${seg(appId)}/data?${query.toString()}`, {
+      method: 'PUT',
+      headers: { accept: 'application/json', 'content-type': 'text/csv', [CSRF_HEADER]: csrfToken() },
+      body: file.csv,
+      credentials: 'same-origin',
+    })
+    if (!res.ok) throw await toError(res)
+  },
+
+  /** Makes a file at the top of a chat's workspace; a taken name gets a number. Returns the name it got. */
+  async createWorkspaceFile(id: string, name: string, bytes: Blob): Promise<string> {
+    const dot = name.lastIndexOf('.')
+    for (let n = 1; ; n++) {
+      const file = n === 1 ? name : dot > 0 ? `${name.slice(0, dot)}-${String(n)}${name.slice(dot)}` : `${name}-${String(n)}`
+      const res = await fetch(`${AGENTRY}/agents/sessions/${seg(id)}/artifacts/${encodeURIComponent(file)}?base=new`, {
+        method: 'PUT',
+        headers: { accept: 'application/json', 'content-type': 'application/octet-stream', [CSRF_HEADER]: csrfToken() },
+        body: bytes,
+        credentials: 'same-origin',
+      })
+      if (res.ok) return file
+      if (res.status !== 409 || n >= 20) throw await toError(res)
+    }
+  },
+
+  /** Puts an app online (`html` is the whole page); 409 `no_host` when the destination is not set up. */
+  publishSessionApp(id: string, appId: string, body: { destination: PublishDestination; name: string; html: string }): Promise<PublishSiteResult> {
+    return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}/apps/${seg(appId)}/publish`, body)
   },
 
   /** Turns of a chat that changed files, newest first. */
@@ -744,10 +837,6 @@ export const api = {
   importAgent(input: { url: string } | { text: string }): Promise<AgentImportResult> {
     return request('POST', `${AGENTRY}/agents/import`, input)
   },
-  /** The caller's Claude Code sign-in status (never the token); `enabled` is false when the deployment has the helper off. */
-  getClaudeCodeStatus(): Promise<ClaudeCodeStatus> {
-    return request('GET', `${AGENTRY}/agents/connectors/claude-code`)
-  },
   /** The built-in Library ("Agentry" source), with each agent's draft. */
   listBuiltinLibrary(): Promise<{ object: 'list'; data: LibraryItem[] }> {
     return request('GET', `${AGENTRY}/agents/library/builtin`)
@@ -903,6 +992,18 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/app-tools`)
   },
 
+  listAppActions(app: string): Promise<AppActionList> {
+    return request('GET', `${AGENTRY}/agents/app-tools/actions?app=${encodeURIComponent(app)}`)
+  },
+
+  createAppTool(app: string, slug: string): Promise<AppToolEntry> {
+    return request('POST', `${AGENTRY}/agents/app-tools`, { app, slug })
+  },
+
+  runAppTool(id: string, args: Record<string, unknown>): Promise<{ ok: true; result: unknown } | { ok: false; error: { message: string } }> {
+    return request('POST', `${AGENTRY}/agents/app-tools/${seg(id)}/run`, { arguments: args })
+  },
+
   deleteAppTool(id: string): Promise<{ id: string; object: 'app_tool.deleted'; deleted: true }> {
     return request('DELETE', `${AGENTRY}/agents/app-tools/${seg(id)}`)
   },
@@ -931,6 +1032,66 @@ export const api = {
   },
 
   /** The board's cards, oldest first; archived ones only with `includeArchived`. */
+  listWorkflows(): Promise<OAIListResponse<WorkflowListEntry>> {
+    return request('GET', `${AGENTRY}/agents/workflows?limit=100`)
+  },
+  createWorkflow(input: { title: string; graph?: WorkflowGraph; published?: boolean }): Promise<Workflow> {
+    return request('POST', `${AGENTRY}/agents/workflows`, input)
+  },
+  getWorkflow(id: string): Promise<WorkflowDetail> {
+    return request('GET', `${workflowPath(id)}`)
+  },
+  /** `publish: false` changes only the draft; omitted, an edit to a published workflow goes live. */
+  saveWorkflow(id: string, input: { title: string; graph: WorkflowGraph; baseRevision: number; publish?: boolean }): Promise<Workflow> {
+    return request('PUT', workflowPath(id), input)
+  },
+  deleteWorkflow(id: string): Promise<unknown> {
+    return request('DELETE', workflowPath(id))
+  },
+  /** Publish the draft as it is (triggers run it) or take the workflow back to a draft. */
+  publishWorkflow(id: string, published: boolean): Promise<WorkflowDetail> {
+    return request('POST', `${workflowPath(id)}/publish`, { published })
+  },
+  pauseWorkflow(id: string, paused: boolean): Promise<WorkflowDetail> {
+    return request('POST', `${workflowPath(id)}/pause`, { paused })
+  },
+  resetWorkflowHook(id: string, nodeId: string): Promise<WorkflowDetail> {
+    return request('POST', `${AGENTRY}/agents/workflows/${seg(id)}/triggers/${seg(nodeId)}/reset-hook`)
+  },
+  listWorkflowVersions(id: string): Promise<OAIListResponse<WorkflowVersion>> {
+    return request('GET', `${workflowPath(id)}/versions`)
+  },
+  restoreWorkflowVersion(id: string, versionId: string): Promise<WorkflowDetail> {
+    return request('POST', `${workflowPath(id)}/versions/${encodeURIComponent(versionId)}/restore`, {})
+  },
+  listWorkflowRuns(id: string): Promise<OAIListResponse<WorkflowRun>> {
+    return request('GET', `${workflowPath(id)}/runs?limit=20`)
+  },
+  startWorkflowRun(id: string, requestId: string, input?: string): Promise<WorkflowRun> {
+    return request('POST', `${workflowPath(id)}/runs`, { requestId, ...(input === undefined || input === '' ? {} : { input }) })
+  },
+  getWorkflowRun(id: string, runId: string): Promise<WorkflowRunDetail> {
+    return request('GET', `${workflowPath(id)}/runs/${encodeURIComponent(runId)}`)
+  },
+  cancelWorkflowRun(id: string, runId: string): Promise<WorkflowRun> {
+    return request('POST', `${workflowPath(id)}/runs/${encodeURIComponent(runId)}/cancel`, {})
+  },
+  retryWorkflowStep(id: string, runId: string, stepId: string): Promise<WorkflowRunDetail> {
+    return request('POST', `${workflowPath(id)}/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}/retry`, {})
+  },
+  decideWorkflowStep(id: string, runId: string, stepId: string, approved: boolean): Promise<WorkflowRunDetail> {
+    return request('POST', `${workflowPath(id)}/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}/decision`, { approved })
+  },
+  runWorkflowNode(id: string, nodeId: string, requestId: string, input?: string, results?: Record<string, string>): Promise<WorkflowStep> {
+    return request('POST', `${workflowPath(id)}/steps/${encodeURIComponent(nodeId)}/run`, { requestId, ...(input === undefined ? {} : { input }), ...(results === undefined ? {} : { results }) })
+  },
+  searchWorkflowActions(app: string, query: string): Promise<OAIListResponse<WorkflowAppAction>> {
+    return request('GET', `${AGENTRY}/agents/workflows/actions?app=${encodeURIComponent(app)}&q=${encodeURIComponent(query)}`)
+  },
+  getWorkflowStep(id: string, stepId: string): Promise<WorkflowStep> {
+    return request('GET', `${workflowPath(id)}/steps/${encodeURIComponent(stepId)}`)
+  },
+
   listKanbanCards(includeArchived = false): Promise<OAIListResponse<KanbanCard>> {
     return request('GET', `${AGENTRY}/agents/kanban/cards${includeArchived ? '?include_archived=true' : ''}`)
   },
@@ -947,6 +1108,11 @@ export const api = {
   /** Moves a card; `changed` holds it and any children it promoted or demoted. */
   moveKanbanCard(id: string, input: MoveKanbanCardParams): Promise<{ card: KanbanCard; changed: KanbanCard[] }> {
     return request('POST', `${AGENTRY}/agents/kanban/cards/${seg(id)}/move`, input)
+  },
+
+  /** Sends a card in Review or Blocked back with a comment; the next run continues. 409 `stale_revision` and `not_waiting`. */
+  sendBackKanbanCard(id: string, input: { text: string; revision: number }): Promise<SendBackKanbanResult> {
+    return request('POST', `${AGENTRY}/agents/kanban/cards/${seg(id)}/send-back`, input)
   },
 
   commentKanbanCard(id: string, text: string): Promise<KanbanCard> {
@@ -1136,6 +1302,28 @@ export const api = {
   testMcpServer(transport: McpHttpTransport | McpStdioTransport, agentId?: string): Promise<McpTestResult> {
     return request('POST', `${AGENTRY}/agents/mcp_servers/test`, { transport, ...(agentId ? { agent_id: agentId } : {}) })
   },
+  // Registry MCP servers (owner-level). Add to an agent by id via agent.mcp_servers.
+  listMcpServers(): Promise<McpServerList> {
+    return request('GET', `${AGENTRY}/agents/mcp_servers`)
+  },
+  createMcpServer(input: McpServerCreateInput): Promise<McpServer> {
+    return request('POST', `${AGENTRY}/agents/mcp_servers`, input)
+  },
+  getMcpServer(id: string): Promise<McpServer> {
+    return request('GET', `${AGENTRY}/agents/mcp_servers/${seg(id)}`)
+  },
+  updateMcpServer(id: string, patch: Partial<McpServerCreateInput>): Promise<McpServer> {
+    return request('POST', `${AGENTRY}/agents/mcp_servers/${seg(id)}`, patch)
+  },
+  deleteMcpServer(id: string): Promise<{ id: string; deleted: boolean }> {
+    return request('DELETE', `${AGENTRY}/agents/mcp_servers/${seg(id)}`)
+  },
+  testMcpServerById(id: string, agentId?: string): Promise<McpTestResult & { server: McpServer }> {
+    return request('POST', `${AGENTRY}/agents/mcp_servers/${seg(id)}/test`, agentId ? { agent_id: agentId } : {})
+  },
+  callMcpServerTool(id: string, input: { tool: string; arguments?: Record<string, unknown>; agent_id?: string }): Promise<McpCallResult> {
+    return request('POST', `${AGENTRY}/agents/mcp_servers/${seg(id)}/call`, input)
+  },
   async deleteVaultSecret(name: string): Promise<void> {
     await request('DELETE', `${AGENTRY}/agents/vault/secrets/${seg(name)}`)
   },
@@ -1182,6 +1370,11 @@ export const api = {
 
   listPublished(): Promise<PublishedSiteList> {
     return request('GET', `${AGENTRY}/agents/published`)
+  },
+
+  /** The destinations the canvas Publish route accepts for this owner now. */
+  publishDestinations(): Promise<PublishDestinationList> {
+    return request('GET', `${AGENTRY}/agents/published/destinations`)
   },
 
   async unpublish(id: string): Promise<void> {
@@ -1274,7 +1467,7 @@ export const api = {
     return request('POST', `${AGENTRY}/agents/environments/${seg(environmentId)}/ports/6081/control`, { action })
   },
 
-  setRoomComputer(id: string, computer: { kind: 'sandbox' | 'server'; environment_id?: string | null } | null): Promise<Room> {
+  setRoomComputer(id: string, computer: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null } | null): Promise<Room> {
     return request('POST', `${AGENTRY}/rooms/${seg(id)}`, { computer })
   },
 
@@ -1324,7 +1517,7 @@ interface WireToolGroup {
   id: string
   label: string
   summary: string
-  tools: Array<{ name: string; tokens: number | null }>
+  tools: Array<{ name: string; tokens: number | null; description?: string | null; parameters?: Record<string, unknown> | null }>
   tokens: number
   defaults: ToolGroupInfo['defaults']
   locked?: boolean
@@ -1344,7 +1537,7 @@ interface WirePreset {
 }
 
 function toToolGroup(g: WireToolGroup): ToolGroupInfo {
-  return { name: g.id, title: g.label, description: g.summary, tools: g.tools.map((t) => ({ name: t.name, tokens: t.tokens ?? 0 })), tokens: g.tokens, defaults: g.defaults, ...(g.locked ? { locked: true } : {}) }
+  return { name: g.id, title: g.label, description: g.summary, tools: g.tools.map((t) => ({ name: t.name, tokens: t.tokens ?? 0, description: t.description ?? null, parameters: t.parameters ?? null })), tokens: g.tokens, defaults: g.defaults, ...(g.locked ? { locked: true } : {}) }
 }
 
 function toPreset(p: WirePreset): AgentPreset {

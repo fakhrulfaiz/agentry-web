@@ -2,8 +2,9 @@
 
 /**
  * The Artifacts page: "Make something new" tiles that open a seeded new chat,
- * then a grid of the files the agent created in the user's chats. A card opens
- * the preview dialog.
+ * then a grid of what the agent made in the user's chats (delivered files, and
+ * the slides, websites and mini apps shown with `show_app`), filtered by kind.
+ * A card opens its chat with the file or app beside it.
  */
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -15,9 +16,9 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { Timestamp } from "@astryxdesign/core/Timestamp";
-import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
+  ChartBarSquareIcon,
   CodeBracketIcon,
   DocumentIcon,
   DocumentTextIcon,
@@ -25,6 +26,8 @@ import {
   RectangleStackIcon,
   TableCellsIcon,
   FilmIcon,
+  GlobeAltIcon,
+  Squares2X2Icon,
 } from "@heroicons/react/24/outline";
 import * as stylex from "@stylexjs/stylex";
 import { useRouter } from "next/navigation";
@@ -38,10 +41,13 @@ import {
 } from "react";
 import { usePageScope, useChatHref } from "@/ui/shared/page-scope";
 import { SourcePicker } from "@/ui/shared/SourcePicker";
+import { AppThumb } from "@/ui/shared/AppThumb";
+import { FilterChips } from "@/ui/shared/FilterChips";
 import { useInBotMode } from "@/ui/shell/section-href";
 import { api, ApiError, isSignedOut } from "@/api/client";
-import type { Artifact } from "@/api/types";
+import type { Artifact, OAIAgentSession, SessionApp, SessionAppList, SessionDeliverableList } from "@/api/types";
 import { deliverableEntries, toArtifact } from "@/artifacts/artifact";
+import { sessionTitle } from "@/ui/shell/group";
 import {
   artifactKind,
   artifactUrl,
@@ -49,6 +55,8 @@ import {
   type ArtifactKind,
 } from "@/artifacts/kind";
 import { seedHref, type ArtifactSeedId } from "@/artifacts/seed";
+import { displayTitle } from "@/chat/display-title";
+import { createHref, draftHref, isCreateKind } from "@/artifacts/create";
 import { goToLogin } from "@/chat/use-conversation";
 import { useCachedState } from "@/ui/page-cache";
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
@@ -57,8 +65,8 @@ import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 const COLUMN_WIDTH = 880;
 /** Recent chats whose artifacts the page walks; Load more pulls the next page. */
 const SESSIONS_PAGE = 25;
-/** Deliverables requests in flight at once; the rest wait their turn. */
-const DELIVERABLE_CONCURRENCY = 3;
+/** Per-chat requests (deliverables and apps) in flight at once; the rest wait their turn. */
+const REQUEST_CONCURRENCY = 3;
 
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -77,9 +85,11 @@ const tint = (hue: string, percent: number): string =>
   `color-mix(in srgb, ${hue} ${percent}%, transparent)`;
 
 const TILES: {
-  id: ArtifactSeedId;
+  id: ArtifactSeedId | "sheets" | "deck";
   label: string;
   kind: ArtifactKind;
+  /** Overrides the colour of `kind`. */
+  hue?: string;
   icon: IconType;
 }[] = [
   { id: "docs", label: "Docs", kind: "doc", icon: DocumentTextIcon },
@@ -89,8 +99,85 @@ const TILES: {
     kind: "slides",
     icon: PresentationChartBarIcon,
   },
-  { id: "data", label: "Data", kind: "sheet", icon: TableCellsIcon },
+  { id: "deck", label: "Editable slides", kind: "slides", icon: PresentationChartBarIcon },
+  { id: "website", label: "Website", kind: "code", icon: GlobeAltIcon },
+  { id: "sheets", label: "Sheets", kind: "sheet", icon: TableCellsIcon },
+  { id: "data", label: "Data", kind: "other", hue: "#14b8a6", icon: ChartBarSquareIcon },
 ];
+
+type Filter = "all" | "docs" | "slides" | "websites" | "sheets" | "other";
+
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "docs", label: "Docs" },
+  { id: "slides", label: "Slides" },
+  { id: "websites", label: "Websites" },
+  { id: "sheets", label: "Sheets" },
+  { id: "other", label: "Other" },
+];
+
+/** A card of the grid: a delivered file, or an app from a chat. */
+type Item =
+  | { type: "file"; updated_at: string; artifact: Artifact }
+  | { type: "app"; updated_at: string; app: SessionApp; sessionId: string; sessionTitle: string };
+
+function filterOf(item: Item): Exclude<Filter, "all"> {
+  if (item.type === "app") {
+    return item.app.kind === "slides" || item.app.kind === "deck" ? "slides" : item.app.kind === "page" ? "websites" : item.app.kind === "doc" ? "docs" : item.app.kind === "sheet" ? "sheets" : "other";
+  }
+  // Pages, Markdown and CSV are all "code" to the preview, but not to someone looking for them.
+  const name = item.artifact.name.toLowerCase();
+  if (/\.html?$/.test(name)) return "websites";
+  if (name.endsWith(".md")) return "docs";
+  if (name.endsWith(".csv")) return "sheets";
+  const kind = artifactKind(item.artifact);
+  if (kind === "doc" || kind === "pdf") return "docs";
+  if (kind === "slides") return "slides";
+  if (kind === "sheet") return "sheets";
+  return "other";
+}
+
+const APP_STYLE: Record<SessionApp["kind"], { icon: IconType; hue: string }> = {
+  slides: KIND_STYLE.slides,
+  deck: KIND_STYLE.slides,
+  doc: KIND_STYLE.doc,
+  sheet: KIND_STYLE.sheet,
+  page: { icon: GlobeAltIcon, hue: KIND_STYLE.code.hue },
+  app: { icon: Squares2X2Icon, hue: KIND_STYLE.other.hue },
+};
+
+/** Every chat's files and apps; a request that fails (404: no workspace, or nothing there) adds nothing. */
+async function loadItems(sessions: readonly OAIAgentSession[], signal: AbortSignal): Promise<Item[]> {
+  const items: Item[] = [];
+  const requests = sessions.flatMap((session) => [
+    async () => {
+      const list: SessionDeliverableList = await api.listSessionDeliverables(session.id, signal);
+      for (const entry of deliverableEntries(list)) {
+        const artifact = toArtifact(session, entry);
+        items.push({ type: "file", updated_at: artifact.updated_at, artifact });
+      }
+    },
+    async () => {
+      const list: SessionAppList = await api.listSessionApps(session.id, signal);
+      for (const app of list.data) {
+        items.push({ type: "app", updated_at: new Date(app.updated_at * 1000).toISOString(), app, sessionId: session.id, sessionTitle: sessionTitle(session) });
+      }
+    },
+  ]);
+  // At most REQUEST_CONCURRENCY at once, cancelled when the page unmounts: a burst of per-chat calls would otherwise
+  // hold every browser connection and stall sidebar navigation behind them.
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(REQUEST_CONCURRENCY, requests.length) }, async () => {
+      while (next < requests.length && !signal.aborted) {
+        await requests[next++]!().catch(() => undefined);
+      }
+    }),
+  );
+  return items;
+}
+
+const newestFirst = (a: Item, b: Item): number => (a.updated_at < b.updated_at ? 1 : -1);
 
 const styles = stylex.create({
   grid: {
@@ -108,19 +195,24 @@ const styles = stylex.create({
 function Tile({
   tile,
   onPick,
+  isSoon = false,
 }: {
   tile: (typeof TILES)[number];
   onPick: () => void;
+  isSoon?: boolean;
+  /** Making it: the tile waits. */
 }) {
-  const { hue } = KIND_STYLE[tile.kind];
+  const hue = tile.hue ?? KIND_STYLE[tile.kind].hue;
   return (
     <button
       type="button"
       aria-label={tile.label}
+      disabled={isSoon}
       onClick={onPick}
       style={{
         all: "unset",
-        cursor: "pointer",
+        cursor: isSoon ? "default" : "pointer",
+        opacity: isSoon ? 0.5 : 1,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -143,6 +235,7 @@ function Tile({
       <Text type="supporting" weight="medium">
         {tile.label}
       </Text>
+      {isSoon && <Text type="supporting" color="secondary">Coming soon</Text>}
     </button>
   );
 }
@@ -216,13 +309,41 @@ function ArtifactCard({
   );
 }
 
+function AppCard({ item, onOpen }: { item: Extract<Item, { type: "app" }>; onOpen: () => void }) {
+  const { app } = item;
+  const { icon, hue } = APP_STYLE[app.kind];
+  const title = displayTitle(app.kind, app.title, app.html);
+  return (
+    <ClickableCard label={title} onClick={onOpen} width="100%" padding={0}>
+      <VStack>
+        <AppThumb title={title} html={app.html} kind={app.kind} />
+        <HStack gap={2} vAlign="center" padding={3}>
+          <span style={{ color: hue, display: "flex" }}>
+            <Icon icon={icon} size="sm" />
+          </span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <Text weight="medium" maxLines={1}>
+              {title}
+            </Text>
+            <Text type="supporting" color="secondary" maxLines={1}>
+              Updated <Timestamp value={item.updated_at} format="relative" />
+              {item.sessionTitle ? ` · ${item.sessionTitle}` : ""}
+            </Text>
+          </div>
+        </HStack>
+      </VStack>
+    </ClickableCard>
+  );
+}
+
 export function ArtifactsPage() {
   const router = useRouter();
   const scope = usePageScope();
   const inBots = useInBotMode();
   const chatHref = useChatHref();
   const [from, setFrom] = useState("");
-  const [items, setItems] = useCachedState<Artifact[]>(inBots ? "artifacts.bots" : "artifacts");
+  const [items, setItems] = useCachedState<Item[]>(inBots ? "artifacts.bots" : "artifacts");
+  const [filter, setFilter] = useState<Filter>("all");
   const [hasMore, setHasMore] = useState(false);
   const [cursor, setCursor] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
@@ -238,36 +359,11 @@ export function ArtifactsPage() {
             limit: SESSIONS_PAGE,
             ...(after ? { after } : {}),
           });
-      // The backend keeps artifacts per session, so the page walks the recent
-      // sessions; one without a workspace (404) simply contributes nothing.
-      // At most DELIVERABLE_CONCURRENCY requests at once, cancelled when the page
-      // unmounts: a burst of per-session calls would otherwise hold every browser
-      // connection and stall sidebar navigation behind them.
+      // The backend keeps artifacts and apps per session, so the page walks the recent sessions.
       const signal = abortRef.current.signal;
-      const lists: PromiseSettledResult<Awaited<ReturnType<typeof api.listSessionDeliverables>>>[] = [];
-      let next = 0;
-      await Promise.all(
-        Array.from({ length: Math.min(DELIVERABLE_CONCURRENCY, page.data.length) }, async () => {
-          while (next < page.data.length && !signal.aborted) {
-            const index = next++;
-            lists[index] = await api.listSessionDeliverables(page.data[index]!.id, signal).then(
-              (value) => ({ status: "fulfilled" as const, value }),
-              (reason: unknown) => ({ status: "rejected" as const, reason }),
-            );
-          }
-        }),
-      );
+      const rows = await loadItems(page.data, signal);
       if (signal.aborted) return;
-      const rows: Artifact[] = [];
-      page.data.forEach((session, index) => {
-        const result = lists[index];
-        if (result?.status === "fulfilled") {
-          for (const entry of deliverableEntries(result.value))
-            rows.push(toArtifact(session, entry));
-        }
-      });
-      rows.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
-      setItems((rowsPrev) => (rowsPrev && after ? [...rowsPrev, ...rows] : rows));
+      setItems((prev) => (prev && after ? [...prev, ...rows] : rows).sort(newestFirst));
       setHasMore(page.has_more);
       setCursor(page.data.at(-1)?.id);
       setError(null);
@@ -299,6 +395,21 @@ export function ArtifactsPage() {
     void load();
   };
 
+  const open = (item: Item) => {
+    const sessionId = item.type === "file" ? item.artifact.session_id : item.sessionId;
+    if (scope) return router.push(chatHref(sessionId));
+    const query = item.type === "file"
+      ? `file=${encodeURIComponent(item.artifact.path)}`
+      : `app=${encodeURIComponent(item.app.app_id)}`;
+    router.push(`/c/${encodeURIComponent(sessionId)}?${query}`);
+  };
+
+  const chips = FILTERS.map((chip) => ({
+    ...chip,
+    count: (items ?? []).filter((item) => chip.id === "all" || filterOf(item) === chip.id).length,
+  }));
+  const shown = (items ?? []).filter((item) => filter === "all" || filterOf(item) === filter);
+
   const content =
     items === null && error === null ? (
       <div {...stylex.props(styles.grid)} data-testid="artifacts-loading">
@@ -306,22 +417,16 @@ export function ArtifactsPage() {
           <Skeleton key={index} height={200} index={index} />
         ))}
       </div>
-    ) : items && items.length > 0 ? (
+    ) : shown.length > 0 ? (
       <VStack gap={4}>
         <div {...stylex.props(styles.grid)} data-testid="artifacts-grid">
-          {items.map((artifact) => (
-            <ArtifactCard
-              key={artifact.id}
-              artifact={artifact}
-              onOpen={() =>
-                router.push(
-                  scope
-                    ? chatHref(artifact.session_id)
-                    : `/c/${encodeURIComponent(artifact.session_id)}?file=${encodeURIComponent(artifact.path)}`,
-                )
-              }
-            />
-          ))}
+          {shown.map((item) =>
+            item.type === "file" ? (
+              <ArtifactCard key={item.artifact.id} artifact={item.artifact} onOpen={() => open(item)} />
+            ) : (
+              <AppCard key={`${item.sessionId}:${item.app.app_id}`} item={item} onOpen={() => open(item)} />
+            ),
+          )}
         </div>
       </VStack>
     ) : items ? (
@@ -330,7 +435,6 @@ export function ArtifactsPage() {
         title={inBots ? "No files yet." : "No artifacts yet."}
       />
     ) : null;
-
 
   return (
     <div
@@ -345,30 +449,25 @@ export function ArtifactsPage() {
         <PageTitle>
           {inBots ? "Files" : "Artifacts"}
         </PageTitle>
-        <HStack
-          gap={1}
-          vAlign="center"
-          role="group"
-          aria-label="Artifacts view"
-        >
-          <ToggleButton
-            label="All"
-            size="sm"
-            isPressed
-            onPressedChange={() => {}}
-          />
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <FilterChips<Filter> label="Kind" chips={chips} value={filter} onChange={setFilter} />
           <SourcePicker value={from} onChange={setFrom} allLabel="all bots" />
         </HStack>
         {!inBots && <VStack gap={3}>
           <Heading level={2}>
             Make something new
           </Heading>
-          <div {...stylex.props(styles.tiles)}>
+          <div role="group" aria-label="Make something new" {...stylex.props(styles.tiles)}>
             {TILES.map((tile) => (
               <Tile
                 key={tile.id}
                 tile={tile}
-                onPick={() => router.push(seedHref(tile.id))}
+                isSoon={tile.id === "data"}
+                onPick={() =>
+                  tile.id === "docs" || tile.id === "sheets" || tile.id === "deck"
+                    ? router.push(draftHref(tile.id === "docs" ? "doc" : tile.id === "deck" ? "deck" : "sheet"))
+                    : router.push(isCreateKind(tile.id) ? createHref(tile.id) : seedHref(tile.id))
+                }
               />
             ))}
           </div>

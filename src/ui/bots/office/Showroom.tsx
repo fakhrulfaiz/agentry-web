@@ -2,8 +2,9 @@
 
 /** One display stand per published site, newest first; click (or E nearby) to open, copy or unpublish. */
 import { useEffect, useMemo } from 'react'
+import { isDragEnd } from './keys'
 import { canvasTexture, drawSite } from './decor-canvas'
-import { SHOWN_STANDS, standPosition } from './decor-layout'
+import { standPosition } from './decor-layout'
 import { toWorld } from './layout'
 
 export interface OfficeSite {
@@ -26,6 +27,7 @@ function Stand({ site, position }: { site: OfficeSite; position: [number, number
     <group
       position={position}
       onClick={(e) => {
+        if (isDragEnd(e)) return
         e.stopPropagation()
         site.onSelect()
       }}
@@ -60,11 +62,11 @@ function Stand({ site, position }: { site: OfficeSite; position: [number, number
   )
 }
 
-export function Showroom({ sites }: { sites: readonly OfficeSite[] }) {
+export function Showroom({ sites, depth }: { sites: readonly OfficeSite[]; depth: number }) {
   return (
     <>
-      {sites.slice(0, SHOWN_STANDS).map((site, i) => {
-        const { x, y } = standPosition(i)
+      {sites.map((site, i) => {
+        const { x, y } = standPosition(i, depth)
         return <Stand key={site.id} site={site} position={toWorld(x, y)} />
       })}
     </>

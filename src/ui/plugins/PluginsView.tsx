@@ -13,10 +13,11 @@ import { PluginsPage } from '@/ui/plugins/PluginsPage'
 import { SkillsTab } from '@/ui/plugins/SkillsTab'
 import { pluginsTabOf } from '@/ui/plugins/tab'
 import { ConnectorDirectory } from '@/ui/settings/ConnectorDirectory'
-import { AppTools } from '@/ui/settings/AppTools'
-import { ClaudeCodeSignIn } from '@/ui/settings/ClaudeCodeSignIn'
+import { CodingTools } from '@/ui/settings/CodingTools'
 import { LaterAgents } from '@/ui/settings/LaterAgents'
 import { ConnectorsForm } from '@/ui/settings/ConnectorsForm'
+import { McpServersPanel } from '@/ui/plugins/McpServersPanel'
+import { ToolsBrowser } from '@/ui/plugins/ToolsBrowser'
 import { TopBar } from '@/ui/shell/TopBar'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
@@ -43,7 +44,7 @@ export async function PluginsView({ searchParams, title = 'Plugins' }: { searchP
     }
   }
   const owner = cacheOwner(await getSession())
-  const directory = status?.configured && authorization ? await loadDirectory(knownStatus(owner, keyStamp(status), authorization)) : null
+  const directory = status?.configured && authorization ? await loadDirectory(knownStatus(owner, keyStamp(status), authorization)) : <ConnectorDirectory entries={[]} featured={[]} failed={false} composioConfigured={false} />
   const connectors = (
     <VStack gap={5}>
       <ConnectorsForm configured={status?.configured === true} last4={status?.last4 ?? null} disabled={disabled} />
@@ -53,15 +54,12 @@ export async function PluginsView({ searchParams, title = 'Plugins' }: { searchP
   const skills = <SkillsTab />
   const connectAgents = (
     <VStack gap={5}>
-      <ClaudeCodeSignIn />
+      <CodingTools />
       <LaterAgents />
     </VStack>
   )
-  const appTools = (
-    <VStack gap={5}>
-      <AppTools />
-    </VStack>
-  )
+  const mcp = <McpServersPanel />
+  const tools = <ToolsBrowser />
   return (
     <VStack>
       <TopBar />
@@ -70,7 +68,7 @@ export async function PluginsView({ searchParams, title = 'Plugins' }: { searchP
           <PageTitle>
             {title}
           </PageTitle>
-          <PluginsPage tab={tab} connectors={connectors} skills={skills} appTools={appTools} connectAgents={connectAgents} />
+          <PluginsPage tab={tab} connectors={connectors} mcp={mcp} tools={tools} skills={skills} connectAgents={connectAgents} />
         </VStack>
       </div>
     </VStack>

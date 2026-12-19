@@ -51,8 +51,10 @@ export interface AgentSkill {
 export interface InstalledSkill {
   id: string
   object: 'agent.skill'
-  scope: 'library' | 'agent'
+  scope: 'library' | 'agent' | 'project'
   agent_id: string | null
+  /** Set only for a project skill. */
+  project_id?: string | null
   name: string
   description: string
   source: 'upload' | 'github' | 'editor' | 'chat'
@@ -77,36 +79,24 @@ export interface SkillManifest {
 export interface SkillView {
   name: string
   description: string
-  kind: 'builtin' | 'library' | 'private'
+  kind: 'builtin' | 'library' | 'private' | 'project' | 'sandbox'
   id?: string
   files: { path: string; bytes: number }[]
   skill_md: string
+}
+
+/** A skill found in a sandbox's `.agents/skills`, as `GET /v1/agents/environments/{id}/skills` lists it. */
+export interface EnvironmentSkill {
+  name: string
+  description: string
+  has_scripts: boolean
+  files: number
 }
 
 /** Which skills a saved agent uses; absent or null uses every built-in. */
 export interface AgentSkillSelection {
   builtin: string[]
   library: string[]
-}
-
-/** The caller's Claude Code sign-in (`GET /agents/connectors/claude-code`); the token itself is never returned. */
-export interface ClaudeCodeStatus {
-  object: 'connector.claude_code'
-  /** The deployment turned the helper on. */
-  enabled: boolean
-  /** The server can store sign-in tokens. */
-  secrets_enabled: boolean
-  configured: boolean
-  updated_at: number | null
-  /** The id that stands for Claude Code in an agent's `delegation.agent_ids`. */
-  delegate_id: string
-}
-
-/** A started sign-in: Anthropic's page to open, and the id to finish with. */
-export interface ClaudeCodeSignInStart {
-  object: 'connector.claude_code.sign_in'
-  id: string
-  url: string
 }
 
 /** Which saved agents an agent may delegate to. `any` needs no ids; `off` never mounts the tool. */
@@ -196,10 +186,14 @@ export interface OAIAgent {
   /** The preset this agent follows (`general`, an owner preset id) and only the tool-group modes it changes itself. */
   preset?: string | null
   tool_groups?: ToolGroupModes | null
+  /** Ids of the owner's registry MCP servers this agent uses. */
+  mcp_servers?: string[]
   /** When tools ask before running (default `ask`). */
   approval_mode?: ApprovalMode
   /** Keys remembered by Always allow (at most 50). */
   always_allow?: string[]
+  /** Coding goes to a signed-in coding tool; this agent's own file-writing and command tools are removed. */
+  hand_over_coding?: boolean
 }
 
 /** How much a chat, agent or bot asks before acting: `ask`, auto-accept `edits`, or `full` access. */
@@ -299,6 +293,7 @@ export interface AgentLearning {
 
 /** Body for `POST /v1/agents` (and, with every field optional, `POST /v1/agents/{id}`). */
 export interface CreateAgentParams {
+  mcp_servers?: string[]
   model: string
   name?: string | null
   instructions?: string | null
@@ -317,6 +312,8 @@ export interface CreateAgentParams {
   always_allow?: string[]
   preset?: string | null
   tool_groups?: ToolGroupModes | null
+  /** Hand coding to a signed-in coding tool: this agent's own file-writing and command tools are removed. */
+  hand_over_coding?: boolean
 }
 export type UpdateAgentParams = Partial<CreateAgentParams>
 
@@ -353,7 +350,7 @@ export interface ToolGroupInfo {
   name: string
   title: string
   description: string
-  tools: Array<{ name: string; tokens: number }>
+  tools: Array<{ name: string; tokens: number; description?: string | null; parameters?: Record<string, unknown> | null }>
   tokens: number
   defaults: { agent: ToolGroupMode; bot?: ToolGroupMode; builtin?: ToolGroupMode }
   /** Cannot be turned off (Core). */
@@ -530,6 +527,46 @@ export interface OAISubagent {
   provider?: string
   /** CLI session id used by `claude --resume`, when an external helper started one. */
   transcript_id?: string
+  /** Coding runs only: the user sent the task straight to the tool with `@` (no model call started it). */
+  direct?: boolean
+  /** Coding runs only: the full task text. */
+  task?: string
+  /** Coding runs only: the run's own status word (`status` stays `active` or `closed`). */
+  run_status?: CodingRunStatus
+  /** Coding runs only: why the run did not complete; null when it completed, was stopped or still runs. */
+  failure?: CodingFailure | null
+  /** Coding runs only: tokens and the tool's own cost estimate; null when it reported none. */
+  usage?: RunUsage | null
+  /** Coding runs only: plan windows the tool reported during the run. */
+  plan?: PlanWindow[]
+  /** Coding runs only: files the run changed. */
+  changes?: ChangedFile[]
+}
+
+export type CodingRunStatus = 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted'
+export type CodingFailure = 'limit' | 'signed_out' | 'lost_session' | 'timeout' | 'other'
+
+/** One plan window a coding tool reported. `used` is 0 to 1, or null when unknown or already reset. */
+export interface PlanWindow {
+  window: 'five_hour' | 'weekly' | 'other'
+  label: string
+  used: number | null
+  /** Unix seconds. */
+  resets_at: number | null
+  status: 'ok' | 'warning' | 'reached'
+}
+
+export interface RunUsage {
+  input_tokens: number
+  output_tokens: number
+  cached_tokens: number
+  cost_estimate_usd: number | null
+}
+
+export interface ChangedFile {
+  path: string
+  added: number
+  removed: number
 }
 
 /** The newest retained output of a background job (bounded by the route: 16 KiB in the list, 64 KiB for one job). */
@@ -887,12 +924,14 @@ export interface BotProfile {
   record_screen?: boolean
   approval_mode?: ApprovalMode
   always_allow?: string[]
+  /** Coding goes to a signed-in coding tool; the bot's own file-writing and command tools are removed. */
+  hand_over_coding?: boolean
   created_at: number
   updated_at: number
 }
 
 /** What kind of computer a bot works on. */
-export type BotComputerKind = 'own' | 'desktop' | 'sandbox' | 'server'
+export type BotComputerKind = 'shared' | 'own' | 'desktop' | 'sandbox' | 'server'
 
 /** A bot's computer choice; `environment_id` is set once its own computer exists or a sandbox is picked. */
 export interface BotComputerSetting {
@@ -952,6 +991,7 @@ export interface UpdateBotParams {
   record_screen?: boolean
   approval_mode?: ApprovalMode
   always_allow?: string[]
+  hand_over_coding?: boolean
 }
 
 export interface BotList {
@@ -985,7 +1025,7 @@ export interface Room {
   /** True while one turn owns the room; new lines queue instead of running in parallel. */
   busy: boolean
   /** This chat's own computer, or `null`/absent to use the bot's. */
-  computer?: { kind: 'sandbox' | 'server'; environment_id?: string | null } | null
+  computer?: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null } | null
   created_at: string
   updated_at: string
 }
@@ -1080,6 +1120,9 @@ export interface ChannelAdapterStatus {
   can_reply: boolean
   setup_url: string
   setup?: ChannelSetupSchema
+  /** The channel runtime for an enabled adapter; an older API sends neither. */
+  state?: 'off' | 'starting' | 'running' | 'failed'
+  error?: string
 }
 
 export interface ChannelCatalog {
@@ -1142,6 +1185,8 @@ export type OAISessionEvent =
   | { type: 'agent.session.turn.output_text.delta'; event_id: string; item_id: string; output_index: number; content_index: number; session_id: string; turn_id: string; delta: string }
   | { type: 'agent.session.turn.output_text.done'; event_id: string; item_id: string; output_index: number; content_index: number; session_id: string; turn_id: string; text: string }
   | { type: 'error'; event_id: string; session_id?: string; error: { message: string; type?: string; code?: string } }
+  // Live only: a piece of the raw JSON argument text of a `show_app` call still being written; `offset` is the length sent before it.
+  | { type: 'agent.session.tool_call.delta'; event_id: string; session_id: string; call_id: string; name: 'show_app'; offset: number; delta: string }
   // Subagent activity (live only: no SSE id, never replayed; re-read `/subagents` on open and reconnect).
   | { type: 'agent.session.subagent.created'; event_id: string; session_id: string; subagent: OAISubagent }
   | { type: 'agent.session.subagent.updated'; event_id: string; session_id: string; subagent: OAISubagent; turn: OAITurn }
@@ -1185,6 +1230,27 @@ export interface SessionDeliverableEntry {
 export interface SessionDeliverableList {
   object: 'list'
   data: SessionDeliverableEntry[]
+}
+
+/** The latest version of one `show_app` app of a chat (`GET /v1/agents/sessions/{id}/apps`). */
+export interface SessionApp {
+  app_id: string
+  title: string
+  kind: 'app' | 'slides' | 'page' | 'doc' | 'sheet' | 'deck'
+  /** Epoch seconds. */
+  updated_at: number
+  versions: number
+  html: string
+  /** The current version is a person's edit, not the agent's last `show_app` call. */
+  edited?: boolean
+}
+
+/** What `POST /v1/agents/sessions/{id}/apps` answers: the new app without its text. */
+export type CreatedSessionApp = Pick<SessionApp, 'app_id' | 'title' | 'kind' | 'updated_at'>
+
+export interface SessionAppList {
+  object: 'list'
+  data: SessionApp[]
 }
 
 /** One file a turn changed (`GET /v1/agents/sessions/{id}/turns/{turn_id}/changes`). */
@@ -1481,6 +1547,8 @@ export interface SandboxRuntimes {
 
 /** A saved app wrapper tool (made by the Agentry assistant). */
 export interface AppToolEntry {
+  /** The inputs as JSON Schema. */
+  parameters?: Record<string, unknown>
   id: string
   name: string
   app: string
@@ -1497,6 +1565,19 @@ export interface AppToolEntry {
 export interface AppToolList {
   object: 'list'
   data: AppToolEntry[]
+}
+
+/** One action a connector offers (`GET /agents/app-tools/actions`); `write` ones ask before they run. */
+export interface AppAction {
+  slug: string
+  title: string
+  description: string
+  write: boolean
+}
+export interface AppActionList {
+  object: 'list'
+  app: string
+  data: AppAction[]
 }
 
 /** A Vault secret as the API shows it; the value is never returned. */
@@ -1585,10 +1666,35 @@ export interface McpServerInput {
   required?: boolean
 }
 
+export interface McpLastTest { ok: boolean; tools_count: number; error?: { code: string; message: string; header?: string }; at: number }
+export interface McpServerTool { name: string; description: string | null; tokens: number | null; parameters?: Record<string, unknown> }
+export interface McpServerUser { id: string; name: string; kind: 'agent' | 'bot' }
+/** A registry MCP server (owner-level). Transport values are redacted by the API. */
+export interface McpServer {
+  id: string
+  object: 'agent.mcp_server'
+  server_label: string
+  description: string | null
+  transport: McpHttpTransport | McpStdioTransport
+  allowed_tools: string[] | null
+  required: boolean
+  tools: McpServerTool[] | null
+  last_test: McpLastTest | null
+  created_at: number
+  updated_at: number
+  used_by: McpServerUser[]
+}
+export interface McpServerList { object: 'list'; data: McpServer[] }
+export type McpServerCreateInput = McpServerInput & { description?: string }
+
 export type McpTestErrorCode = 'unauthorized' | 'not_found' | 'unreachable' | 'timeout' | 'command_failed' | 'invalid'
 
 export type McpTestResult =
   | { ok: true; tools: { name: string; description?: string }[] }
+  | { ok: false; error: { code: McpTestErrorCode; message: string; header?: string } }
+
+export type McpCallResult =
+  | { ok: true; result: unknown }
   | { ok: false; error: { code: McpTestErrorCode; message: string; header?: string } }
 
 /** Body of `POST /v1/agents/vault/requests/{action_id}`: the values of a login card (`chat` = this chat only). */
@@ -1803,6 +1909,8 @@ export interface PublishedSite {
   created_at: number
   updated_at: number
   session_id: string | null
+  /** The canvas app it was published from; null for sites an agent built. */
+  app_id?: string | null
   agent_id: string | null
   bot_id: string | null
 }
@@ -1810,6 +1918,12 @@ export interface PublishedSite {
 export interface PublishedSiteList {
   object: 'list'
   data: PublishedSite[]
+}
+
+/** Where the owner can publish now (`GET /agents/published/destinations`). */
+export interface PublishDestinationList {
+  object: 'list'
+  data: { id: PublishDestination; ready: true }[]
 }
 
 /** The output of the `publish_site` chat tool. */
@@ -1865,8 +1979,13 @@ export interface ModelProvider {
   base_url: string | null
   api: string | null
   models: string[]
+  /** The models that are not chat models. */
+  model_kinds?: Record<string, ModelKind>
   error: string | null
 }
+
+/** What a model is for: chat unless said otherwise; a decision model only answers a workflow's Decide step. */
+export type ModelKind = 'chat' | 'decision' | 'embedding'
 
 export interface ModelProviderList {
   data: ModelProvider[]
@@ -1900,6 +2019,18 @@ export interface KanbanRun {
   ended_at: number | null
   outcome: 'running' | 'completed' | 'blocked' | 'review' | 'failed' | 'reclaimed'
   summary: string | null
+  /** Coding runs: the coding tool's own run, its sandbox, the files it changed, why it failed, and whether the next run was a send back. */
+  external_run_id?: string
+  coding?: KanbanCoding
+  changes?: ChangedFile[]
+  failure?: 'limit' | 'signed_out' | 'lost_session' | 'timeout' | 'other'
+  sent_back?: true
+}
+
+/** A card given straight to a coding tool, run in a sandbox. Exclusive with `assignee`. */
+export interface KanbanCoding {
+  tool: string
+  environment_id: string
 }
 
 /** A kanban card (`/v1/agents/kanban/cards`). Times are Unix seconds. */
@@ -1911,6 +2042,12 @@ export interface KanbanCard {
   status: KanbanStatus
   /** Saved agent id that runs the card. */
   assignee: string | null
+  /** A coding tool and sandbox instead of an agent; absent on an older API. */
+  coding?: KanbanCoding | null
+  /** The sandbox's name while a Ready coding card waits for it to be free; absent on an older API. */
+  waiting_for?: string | null
+  /** A running card whose chat waits for an approval or an answer; absent on an older API. */
+  needs_you?: boolean
   parents: string[]
   comments: KanbanComment[]
   runs: KanbanRun[]
@@ -1928,6 +2065,7 @@ export interface CreateKanbanCardParams {
   body?: string
   priority?: number
   assignee?: string | null
+  coding?: KanbanCoding | null
   parents?: string[]
   status?: 'triage' | 'todo' | 'ready'
 }
@@ -1938,8 +2076,15 @@ export interface UpdateKanbanCardParams {
   body?: string
   priority?: number
   assignee?: string | null
+  coding?: KanbanCoding | null
   parents?: string[]
   revision: number
+}
+
+/** Answer of `POST /v1/agents/kanban/cards/{id}/send-back`. */
+export interface SendBackKanbanResult {
+  card: KanbanCard
+  changed: KanbanCard[]
 }
 
 /** Body for `POST /v1/agents/kanban/cards/{id}/move`. */
@@ -1950,4 +2095,123 @@ export interface MoveKanbanCardParams {
   reason?: string
   /** Scheduled time, Unix seconds. */
   at?: number
+}
+
+// ----- Workflows (/v1/agents/workflows) -----
+
+export type WorkflowNodeKind = 'trigger' | 'prompt' | 'agent' | 'llm' | 'code' | 'http' | 'set' | 'app' | 'condition' | 'switch' | 'wait' | 'approval' | 'output' | 'text' | 'note' | 'shape'
+export type WorkflowSchedule =
+  | { kind: 'every'; minutes: number }
+  | { kind: 'at'; at: number }
+  | { kind: 'daily'; hour: number; minute: number; tz?: string }
+
+export interface WorkflowNode {
+  id: string
+  kind: WorkflowNodeKind
+  at: { x: number; y: number }
+  size?: { width?: number; height?: number; font?: number }
+  locked?: boolean
+  fields: Record<string, string | number | boolean>
+  schedule?: WorkflowSchedule
+}
+
+export interface WorkflowEdge {
+  id: string
+  from: string
+  to: string
+  type: 'text'
+  branch?: string
+}
+
+export interface WorkflowGraph {
+  nodes: WorkflowNode[]
+  edges: WorkflowEdge[]
+}
+
+export interface Workflow {
+  id: string
+  title: string
+  graph: WorkflowGraph
+  revision: number
+  paused?: true
+  /** What the triggers run: `null` for a draft. */
+  published?: { revision: number; at: number } | null
+  /** The draft differs from what is published. */
+  changed?: boolean
+  format: number
+  created_at: number
+  updated_at: number
+}
+
+export type WorkflowRunStatus = 'running' | 'approval' | 'stopping' | 'done' | 'failed' | 'stopped'
+export type WorkflowStepStatus = 'running' | 'approval' | 'done' | 'failed' | 'stopped' | 'skipped'
+
+export interface WorkflowListEntry {
+  id: string
+  title: string
+  steps: number
+  updated_at: number
+  last_run: { status: WorkflowRunStatus; at: number } | null
+  paused?: true
+  published?: { revision: number; at: number } | null
+  changed?: boolean
+}
+
+export interface WorkflowDetail {
+  workflow: Workflow
+  triggers: Array<{
+    node_id: string
+    type: 'manual' | 'schedule' | 'webhook' | 'message' | 'workflow'
+    next_due_at: number | null
+    /** Webhook triggers: the address that starts the workflow. */
+    hook_url?: string
+  }>
+}
+
+export interface WorkflowRun {
+  id: string
+  workflow_id: string
+  number: number
+  source: 'manual' | 'schedule' | 'webhook' | 'message' | 'workflow'
+  status: WorkflowRunStatus
+  error: string | null
+  started_at: number
+  ended_at: number | null
+}
+
+export interface WorkflowStep {
+  id: string
+  run_id: string | null
+  node_id: string
+  attempt: number
+  session_id: string | null
+  status: WorkflowStepStatus
+  output: string | null
+  branch: string | null
+  /** The branches taken; a decide step can take several. `branch` stays the first. */
+  branches?: string[]
+  /** The text the steps wired into it gave it. */
+  input: string | null
+  error: string | null
+  started_at: number | null
+  ended_at: number | null
+}
+
+/** One action of a connected app, for the `app` step. */
+export interface WorkflowAppAction {
+  slug: string
+  description: string
+  inputs: Array<{ name: string; type: string; required: boolean; description?: string }>
+}
+
+export interface WorkflowRunDetail {
+  run: WorkflowRun
+  steps: WorkflowStep[]
+}
+
+export interface WorkflowVersion {
+  id: string
+  at: number
+  kind: 'auto' | 'manual' | 'restore' | 'run'
+  revision: number
 }

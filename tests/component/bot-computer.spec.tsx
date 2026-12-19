@@ -68,6 +68,30 @@ describe('bot computer', () => {
   })
 })
 
+describe('shared computer', () => {
+  it('is the first choice, warns in one line, and saves as shared', async () => {
+    const user = userEvent.setup()
+    render(<BotDetails bot={BOT} bots={[BOT]} onClose={vi.fn()} onSaved={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: /Computer/ }))
+    const choices = await screen.findAllByRole('checkbox')
+    expect(choices.map((c) => c.getAttribute('aria-label') ?? c.textContent).slice(0, 2)).toEqual(['Shared computer', 'Its own computer'])
+    expect(screen.queryByText('Bots on it can read each other’s files.')).toBeNull()
+    await user.click(screen.getByRole('checkbox', { name: 'Shared computer' }))
+    expect(screen.getByText('Bots on it can read each other’s files.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalled())
+    expect(apiMock.updateBot.mock.calls[0]![1]).toMatchObject({ computer: { kind: 'shared' } })
+  })
+
+  it('the computers page lists the shared computer once, with every bot on it', async () => {
+    const { buildBotScope } = await import('@/ui/bots/use-bot-scope')
+    const rows = ['bot_ada', 'bot_bob'].map((id) => ({ bot_id: id, kind: 'shared' as const, environment_id: 'env_shared', name: 'Shared computer', place: null, state: 'ready' as const }))
+    const scope = buildBotScope([{ id: 'bot_ada', name: 'Ada' }, { id: 'bot_bob', name: 'Bob' }] as never, new Map(), rows.map((r) => r.environment_id), rows)
+    expect([...scope.featuredEnvironmentIds]).toEqual(['env_shared'])
+    expect(scope.environmentUsers?.get('env_shared')).toEqual(['Ada', 'Bob'])
+  })
+})
+
 describe('Watch', () => {
   it('asks for the screen only while it is open and the tab is visible', async () => {
     vi.useFakeTimers()

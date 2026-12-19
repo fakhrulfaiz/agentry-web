@@ -91,16 +91,10 @@ describe('SkillsTab', () => {
     expect(await screen.findByText(/Writer/u)).toBeInTheDocument()
   })
 
-  it('a skill opened from the URL shows SKILL.md, and a script with highlighting', async () => {
-    nav.query = 'tab=skills&skill=haiku'
-    apiMock.viewSkill.mockResolvedValue({ name: 'haiku', description: 'Writes haiku', kind: 'library', files: [{ path: 'SKILL.md', bytes: 40 }, { path: 'scripts/run.sh', bytes: 9 }], skill_md: '---\nname: haiku\n---\nCount the syllables.' })
-    apiMock.readSkillFile.mockResolvedValue({ path: 'scripts/run.sh', bytes: 9, content: 'echo five' })
-    const user = userEvent.setup()
+  it('a built-in card links to the skill page', async () => {
     render(<SkillsTab />)
-    expect(await screen.findByText('Count the syllables.')).toBeInTheDocument()
-    await user.click(screen.getByText('scripts/run.sh'))
-    await waitFor(() => expect(document.body.textContent).toContain('echo five'))
-    expect(apiMock.readSkillFile).toHaveBeenCalledWith('haiku', 'scripts/run.sh')
+    const link = await screen.findByRole('link', { name: /create-agent/u })
+    expect(link.getAttribute('href')).toBe('/plugins/skills/create-agent')
   })
 
   it('the editor creates a skill with the entered fields', async () => {

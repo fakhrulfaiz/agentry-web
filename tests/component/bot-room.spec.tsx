@@ -14,6 +14,7 @@ const apiMock = vi.hoisted(() => ({
   sendRoomMessage: vi.fn(),
   handoffRoom: vi.fn(),
   stopRoom: vi.fn(),
+  subagents: vi.fn(),
 }))
 const live = vi.hoisted(() => ({ sessions: [] as string[], items: [] as unknown[] }))
 const nav = vi.hoisted(() => ({ query: '', push: vi.fn() }))
@@ -91,6 +92,7 @@ beforeEach(() => {
   nav.push.mockReset()
   roster.announce.mockReset()
   apiMock.getRoom.mockResolvedValue(room)
+  apiMock.subagents.mockResolvedValue([])
   apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: MESSAGES })
   apiMock.listBots.mockResolvedValue({ object: 'list', data: BOTS })
   apiMock.listSessions.mockResolvedValue({ object: 'list', data: [{ id: 'sess_room_ada', agent: { model: 'test-model' } }] })
@@ -308,6 +310,20 @@ describe('BotRoom', () => {
     await user.keyboard('ping{Enter}')
     await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping'))
     expect(roster.announce).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('BotRoom with a coding run going', () => {
+  it('keeps the composer usable and the run card last, above it, while the bot is free', async () => {
+    apiMock.subagents.mockResolvedValue([{ id: 'sub_1', object: 'agent.subagent', session_id: 'sess_room_ada', status: 'active', run_status: 'running', provider: 'claude-code', name: 'Claude Code', created_at: 1, task: 'Add a login page' }])
+    const user = userEvent.setup()
+    render(<BotRoom roomId="room_team" />)
+    const card = await screen.findByTestId('subagent-card')
+    const earlier = await screen.findByText('I wrote the release notes.')
+    expect(earlier.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const input = screen.getByRole('combobox', { name: 'Message input' })
+    await user.type(input, 'what is on my calendar?{Enter}')
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'what is on my calendar?'))
   })
 })
 

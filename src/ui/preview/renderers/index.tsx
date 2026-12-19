@@ -78,7 +78,8 @@ function highlightLanguage(path: string): string | null {
   return map[ext] ?? null
 }
 
-function CodeBlock({ text, path, wrap }: { text: string; path: string; wrap: boolean }) {
+/** Source text with highlighting chosen by the file name in `path`. */
+export function CodeBlock({ text, path, wrap }: { text: string; path: string; wrap: boolean }) {
   const [html, setHtml] = useState<string | null>(null)
   useEffect(() => {
     let alive = true

@@ -32,6 +32,8 @@ export interface AgentForm {
   browser: 'auto' | 'on' | 'off'
   subagents: boolean
   maxSubagents: number
+  /** Coding goes to a signed-in coding tool; the agent's own file-writing and command tools are removed. */
+  handOverCoding: boolean
   /** Saved agents this one may delegate to; built-in Agentry is always allowed when subagents are on. */
   delegation: AgentDelegation
   /** Self-learning opt-in; `null` leaves it unset (nothing is sent). */
@@ -53,7 +55,7 @@ export const DESCRIPTION_MAX = 160
 
 export const emptyForm = (model = ''): AgentForm => ({
   name: '', ...defaultAvatar(`new-${String(Date.now())}`), model, effort: 'auto', description: '', instructions: '', allTools: true, tools: [], deniedTools: [],
-  apps: null, skills: null, sendPolicy: 'ask', browser: 'auto', subagents: false, maxSubagents: 3,
+  apps: null, skills: null, sendPolicy: 'ask', browser: 'auto', subagents: true, maxSubagents: 3, handOverCoding: false,
   delegation: { mode: 'any', agent_ids: [] }, learning: null, approvalMode: 'ask', alwaysAllow: [], preset: null, toolGroups: {}, extraMetadata: {},
 })
 
@@ -119,8 +121,10 @@ export function agentToForm(agent: OAIAgent, defaultModel = ''): AgentForm {
     skills: agent.skills ?? null,
     sendPolicy: agent.send_policy === 'auto' ? 'auto' : 'ask',
     browser: agent.browser === true ? 'on' : agent.browser === false ? 'off' : 'auto',
-    subagents: agent.multi_agent?.enabled ?? false,
+    // Unset counts as on (new agents start with subagents on); a saved Off stays off.
+    subagents: agent.multi_agent?.enabled ?? true,
     maxSubagents: Math.min(MAX_SUBAGENTS, Math.max(1, agent.multi_agent?.max_concurrent_subagents ?? 3)),
+    handOverCoding: agent.hand_over_coding === true,
     delegation: normalizeDelegation(agent.delegation),
     learning: agent.learning ? { enabled: agent.learning.enabled === true, memory: agent.learning.memory === true, auto_approve: agent.learning.auto_approve === true } : null,
     approvalMode: approvalModeOf(agent.approval_mode),
@@ -157,5 +161,6 @@ export function formToParams(form: AgentForm, catalog: string[] = []): CreateAge
     always_allow: form.alwaysAllow,
     preset: form.preset,
     tool_groups: form.toolGroups,
+    hand_over_coding: form.handOverCoding,
   }
 }

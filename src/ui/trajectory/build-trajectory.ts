@@ -22,6 +22,7 @@
  * Steps are pending while their turn runs; the last step of a failed or
  * cancelled turn takes that status.
  */
+import { delegationAsk, isDelegation } from '@/chat/delegation'
 import type { OAIItemTiming, OAISubagent, OAITokenUsage, OAITurn, StoredSessionItem, TurnStatus } from '@/api/types'
 
 export type RecordKind = 'user' | 'assistant' | 'tool' | 'subtool'
@@ -91,7 +92,6 @@ export interface SubagentRun {
 
 const TERMINAL = new Set<TurnStatus>(['completed', 'failed', 'cancelled'])
 const PREVIEW_MAX = 120
-const SUBAGENT_TOOL = 'subagent'
 const COMMAND = 'command'
 
 export function firstLine(text: string, max = PREVIEW_MAX): string {
@@ -308,13 +308,13 @@ export function buildTrajectory(turns: OAITurn[], items: StoredSessionItem[], su
 
   // Subagent activity nests under the call that started it ("started subagent <id>").
   for (const record of records) {
-    if (record.kind !== 'tool' || record.name !== SUBAGENT_TOOL || typeof record.output !== 'string') continue
+    if (record.kind !== 'tool' || record.name === undefined || !isDelegation(record.name) || record.name === 'delegate_to_bot' || typeof record.output !== 'string') continue
     const run = subagents.find((r) => (record.output as string).includes(r.subagent.id))
     const args = record.input && typeof record.input === 'object' ? (record.input as Record<string, unknown>) : {}
     const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
-    const description = text(args.description)
+    const description = text(args.description) ?? delegationAsk(args).name
     if (description) record.title = firstLine(description, 80)
-    const prompt = text(args.prompt)
+    const prompt = text(args.prompt) ?? text(args.task)
     if (prompt) record.prompt = prompt
     const model = run?.subagent.model ?? text(args.model)
     if (model) record.model = model

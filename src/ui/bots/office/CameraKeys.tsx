@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { isTypingTarget } from './keys'
-import { toWorld, WORLD_H, WORLD_W } from './layout'
+import { frontZ, toWorld, WORLD_H, WORLD_W } from './layout'
 import type { BotSimState } from './sim'
 
 const TURN = 1.8
@@ -20,9 +20,11 @@ const MAX_POLAR = Math.PI / 2.15
 const CAMERA_CODES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'KeyW', 'KeyA', 'KeyS', 'KeyD'])
 
 /** The part of OrbitControls the keys drive. */
-type Controls = Pick<ComponentRef<typeof OrbitControls>, 'target' | 'enabled' | 'update'>
+type Controls = Pick<ComponentRef<typeof OrbitControls>, 'target' | 'enabled' | 'update' | 'maxDistance'>
 
-export function CameraKeys({ controlsRef, walkMode, visit, focus, botsRef }: {
+export function CameraKeys({ depth, controlsRef, walkMode, visit, focus, botsRef }: {
+  /** The room's depth, canvas units. */
+  depth: number
   controlsRef: RefObject<Controls | null>
   walkMode: boolean
   /** When not walking, the view moves to this bot. */
@@ -90,7 +92,7 @@ export function CameraKeys({ controlsRef, walkMode, visit, focus, botsRef }: {
     orbit.theta += axis('ArrowLeft', 'ArrowRight') * TURN * dt
     orbit.phi = THREE.MathUtils.clamp(orbit.phi + axis('ArrowDown', 'ArrowUp') * TILT * dt, 0.15, MAX_POLAR)
     const closer = axis('Equal', 'Minus') + axis('NumpadAdd', 'NumpadSubtract')
-    orbit.radius = THREE.MathUtils.clamp(orbit.radius * Math.exp(-closer * ZOOM * dt), walkMode ? 2.2 : 4, walkMode ? 11 : 46)
+    orbit.radius = THREE.MathUtils.clamp(orbit.radius * Math.exp(-closer * ZOOM * dt), walkMode ? 2.2 : 4, controls.maxDistance)
     camera.position.setFromSpherical(orbit).add(target)
 
     if (!walkMode) {
@@ -100,7 +102,7 @@ export function CameraKeys({ controlsRef, walkMode, visit, focus, botsRef }: {
       move.multiplyScalar(PAN * dt)
       // Keep the point looked at inside the room.
       move.x = THREE.MathUtils.clamp(target.x + move.x, -WORLD_W / 2, WORLD_W / 2) - target.x
-      move.z = THREE.MathUtils.clamp(target.z + move.z, -WORLD_H / 2, WORLD_H / 2) - target.z
+      move.z = THREE.MathUtils.clamp(target.z + move.z, -WORLD_H / 2, frontZ(depth)) - target.z
       target.add(move)
       camera.position.add(move)
     }

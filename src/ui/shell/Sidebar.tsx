@@ -10,6 +10,7 @@
  * into a drawer.
  */
 import { Button } from '@astryxdesign/core/Button'
+import { WorkflowIcon } from '@/ui/icons/WorkflowIcon'
 import { Divider } from '@astryxdesign/core/Divider'
 import { DropdownMenu, DropdownMenuDivider, DropdownMenuGroup, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu'
 import { StackItem } from '@astryxdesign/core/Layout'
@@ -28,7 +29,7 @@ import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHoriz
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react'
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
 import type { OAIAgentSession, OAIProject } from '@/api/types'
 import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
@@ -36,6 +37,7 @@ import { BotIcon } from '@/ui/icons/BotIcon'
 import { BotSidebarRoster } from '@/ui/bots/BotSidebarRoster'
 import { sessionTitle } from './group'
 import { askAgentryStore } from './ask-agentry-store'
+import { ProjectSkillsDialog } from '@/ui/projects/ProjectSkills'
 import { ArchivedProjectsDialog, DeleteProjectDialog, MoveProjectDialog, ProjectDialog, useSessionMove } from './project-actions'
 import { announceProjects, useProjectChanges } from './project-events'
 import { groupSessionsForSidebar, type SidebarSection } from './project-groups'
@@ -148,6 +150,9 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   const currentId = sessionIdFrom(pathname)
   // Bots is a mode of the same shell, carried entirely by the URL prefix.
   const isBots = (pathname ?? '').startsWith('/bots')
+  // The switch moves on the click; the address only changes once the other mode's page has loaded.
+  const [, startModeSwitch] = useTransition()
+  const [shownMode, setShownMode] = useOptimistic(isBots ? 'bot' : 'chat')
 
   const [sessions, setSessions] = useState<Session[]>([])
   // Starred chats come from their own filtered query, so ones beyond the loaded pages still show.
@@ -169,6 +174,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   const [deleting, setDeleting] = useState<Session | null>(null)
   const [projectDialog, setProjectDialog] = useState<{ isOpen: boolean; project: OAIProject | null }>({ isOpen: false, project: null })
   const [deletingProject, setDeletingProject] = useState<OAIProject | null>(null)
+  const [skillsProject, setSkillsProject] = useState<OAIProject | null>(null)
   const [moving, setMoving] = useState<Session | null>(null)
   const [archivedOpen, setArchivedOpen] = useState(false)
   // Workspace view options (Group by / Order by / Show), remembered per browser.
@@ -461,6 +467,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           items={[
             { label: 'New chat here', onClick: () => router.push(`/?project=${encodeURIComponent(project.id)}`) },
             { label: 'Rename', onClick: () => setProjectDialog({ isOpen: true, project }) },
+            { label: 'Skills', onClick: () => setSkillsProject(project) },
             { label: project.pinned ? 'Unpin' : 'Pin', onClick: () => changeProject('pin', () => api.updateProject(project.id, { pinned: !project.pinned })) },
             { label: 'Archive', onClick: () => changeProject('archive', () => api.archiveProject(project.id)) },
             { label: 'Delete', variant: 'destructive', onClick: () => setDeletingProject(project) },
@@ -566,10 +573,10 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     </VStack>
   )
 
-  // Pages you open now and then, as icons above the profile. The same five in the same order in both modes,
-  // under Bot mode's own names; the pages you work in stay as named rows at the top.
+  // Pages you open now and then, as icons above the profile; the pages you work in stay as named rows at the top.
+  // Chat and Bot mode differ in the first: Bot mode keeps Kanban as a row and Files here, Chat mode the other way round.
   const dockItems: DockItem[] = [
-    { label: isBots ? 'Files' : 'Artifacts', href: isBots ? '/bots/files' : '/artifacts', icon: RectangleStackIcon },
+    isBots ? { label: 'Files', href: '/bots/files', icon: RectangleStackIcon } : { label: 'Kanban', href: '/kanban', icon: ViewColumnsIcon },
     { label: isBots ? 'Apps' : 'Plugins', href: isBots ? '/bots/apps' : '/plugins', icon: PuzzlePieceIcon },
     { label: isBots ? 'Computers' : 'Sandboxes', href: isBots ? '/bots/computers' : '/sandboxes', icon: ServerStackIcon },
     { label: 'Published', href: isBots ? '/bots/published' : '/published', icon: GlobeAltIcon },
@@ -606,8 +613,11 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
               />
               <StackItem size="fill" />
               <SegmentedControl
-                value={isBots ? 'bot' : 'chat'}
-                onChange={(value) => router.push(value === 'bot' ? '/bots' : '/')}
+                value={shownMode}
+                onChange={(value) => startModeSwitch(() => {
+                  setShownMode(value === 'bot' ? 'bot' : 'chat')
+                  router.push(value === 'bot' ? '/bots' : '/')
+                })}
                 label="Chat or Bot mode"
                 size="sm"
               >
@@ -629,11 +639,18 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
                 isSelected={pathname.startsWith('/scheduled')}
               />
               <SideNavItem
-                label="Kanban"
+                label="Workflows"
                 size="sm"
-                icon={ViewColumnsIcon}
-                href="/kanban"
-                isSelected={pathname.startsWith('/kanban')}
+                icon={WorkflowIcon}
+                href="/workflows"
+                isSelected={pathname.startsWith('/workflows')}
+              />
+              <SideNavItem
+                label="Artifacts"
+                size="sm"
+                icon={RectangleStackIcon}
+                href="/artifacts"
+                isSelected={pathname.startsWith('/artifacts')}
               />
               <SideNavItem
                 label="Agents"
@@ -712,6 +729,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
       <RenameDialog session={renaming} onClose={() => setRenaming(null)} />
       <DeleteDialog session={deleting} onClose={() => setDeleting(null)} onDeleted={removed} />
       <ProjectDialog project={projectDialog.project} isOpen={projectDialog.isOpen} onClose={() => setProjectDialog({ isOpen: false, project: null })} />
+      <ProjectSkillsDialog project={skillsProject} onClose={() => setSkillsProject(null)} />
       <DeleteProjectDialog project={deletingProject} onClose={() => setDeletingProject(null)} />
       <MoveProjectDialog session={moving} projects={projects} onClose={() => setMoving(null)} />
       <ArchivedProjectsDialog isOpen={archivedOpen} onClose={() => setArchivedOpen(false)} />

@@ -25,6 +25,10 @@ Tried locally without Netlify or Vercel? Use an Agentry link with `AGENTRY_PUBLI
 
 You can also just ask in any chat: "Build a one-page site about … and publish it."
 
+## From the canvas
+
+**Publish** in a slide or page's canvas header opens a confirmation: choose where (only hosts you have set up are listed), a name, and **Publish**. Nothing goes online until you press it. The page is uploaded as it is shown (slides as a standalone deck). Afterwards a **Live** chip shows the address with Open and Copy, and the button reads **Update**: publishing again with the same name updates the same address. An Agentry link is offered once a site has been published to one.
+
 ## Change or remove
 
 - **Change** on a site opens the chat that made it. Asking for the same name again updates the same address.

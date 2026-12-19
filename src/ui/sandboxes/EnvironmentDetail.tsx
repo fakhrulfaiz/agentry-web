@@ -45,6 +45,7 @@ import { chosenBrowser, DesktopBrowserDialog } from './DesktopBrowserDialog'
 import { DeleteEnvironmentDialog } from './DeleteEnvironmentDialog'
 import { RenameEnvironmentDialog } from './RenameEnvironmentDialog'
 import { NetworkPanel } from './NetworkPanel'
+import { SandboxSkills } from './SandboxSkills'
 import { SnapshotsPanel } from './SnapshotsPanel'
 import { ago, cardName, statusLine, templateFacts, unavailablePlace } from './overview'
 import { useEnvironmentChats } from './use-environment-chats'
@@ -109,7 +110,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const [renaming, setRenaming] = useState(false)
   const [choosingBrowser, setChoosingBrowser] = useState(false)
   const allowedBrowsers = useAllowedBrowsers(env !== null && isDesktopEnv(env))
-  const [pickedTab, setTab] = useState<'screen' | 'files' | 'terminal' | 'snapshots' | 'network' | 'chats' | null>(null)
+  const [pickedTab, setTab] = useState<'screen' | 'files' | 'skills' | 'terminal' | 'snapshots' | 'network' | 'chats' | null>(null)
   const [snapshotCount, setSnapshotCount] = useState<number | null>(null)
   const [templates, setTemplates] = useState<SandboxTemplate[]>([])
   const [showAllSoftware, setShowAllSoftware] = useState(false)
@@ -300,6 +301,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const tabs = [
     ...(isDesktop ? [{ value: 'screen', label: 'Screen' }] : []),
     { value: 'files', label: 'Files' },
+    ...(env?.provider === 'sandbox' ? [{ value: 'skills', label: 'Skills' }] : []),
     ...(env?.provider === 'sandbox' ? [{ value: 'terminal', label: 'Terminal' }, { value: 'snapshots', label: 'Snapshots' }] : []),
     ...(env?.provider === 'sandbox' ? [{ value: 'network', label: blockedCount > 0 ? `Network (${blockedCount} blocked)` : 'Network' }] : []),
     { value: 'chats', label: 'Chats' },
@@ -517,7 +519,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
                 </TabList>
                 <div role="tabpanel" id="environment-panel" aria-label={tabs.find((t) => t.value === tab)?.label}>
                   <Entrance key={tab}>
-                    {tab === 'terminal' && env?.provider === 'sandbox' ? terminalPanel : tab === 'snapshots' && env?.provider === 'sandbox' ? snapshotsPanel : tab === 'network' && env?.provider === 'sandbox' ? networkPanel : tab === 'chats' ? chatsPanel : tab === 'screen' && isDesktop ? screenPanel : filesPanel}
+                    {tab === 'terminal' && env?.provider === 'sandbox' ? terminalPanel : tab === 'snapshots' && env?.provider === 'sandbox' ? snapshotsPanel : tab === 'network' && env?.provider === 'sandbox' ? networkPanel : tab === 'chats' ? chatsPanel : tab === 'skills' && env?.provider === 'sandbox' ? <SandboxSkills environmentId={environmentId} environmentName={env.name ?? ''} /> : tab === 'screen' && isDesktop ? screenPanel : filesPanel}
                   </Entrance>
                 </div>
               </VStack>

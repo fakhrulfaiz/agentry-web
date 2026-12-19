@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OAIApprovalAction, OAISubagent, OAITurn, StoredSessionItem } from '@/api/types'
 import { applyItems, applySubagents, initialState, type MessageView } from '@/chat/reducer'
+import { CodingRunEntry } from '@/ui/chat/CodingRunLine'
 import { Message } from '@/ui/chat/Message'
 import { formatDuration, MAX_SUBAGENT_DEPTH, SubagentActions, SubagentItems } from '@/ui/chat/SubagentCard'
 import delegation from '../fixtures/live/subagent.json'
@@ -81,6 +82,15 @@ describe('SubagentCard', () => {
     render(<Message view={card(CHILD.turns, { ...CHILD.subagent, provider: 'claude-code', transcript_id: id })} answer={noAnswer} />)
     await user.click(screen.getByRole('button', { name: 'Resume in terminal' }))
     expect(openTerminalMock).toHaveBeenCalledWith(`claude --resume ${id}`)
+  })
+
+  it('resumes a Codex run in its own home, with no credential in the command', async () => {
+    const user = userEvent.setup()
+    const id = '00000000-0000-7000-8000-000000000001'
+    openTerminalMock.mockClear()
+    render(<Message view={card(CHILD.turns, { ...CHILD.subagent, provider: 'codex', transcript_id: id })} answer={noAnswer} />)
+    await user.click(screen.getByRole('button', { name: 'Resume in terminal' }))
+    expect(openTerminalMock).toHaveBeenCalledWith(`CODEX_HOME=~/.agentry/codex codex resume ${id}`)
   })
 
   it('hides resume while the helper runs, and without a Claude Code transcript id', () => {
@@ -186,5 +196,92 @@ describe('SubagentCard', () => {
     expect(formatDuration(0)).toBe('0s')
     expect(formatDuration(17)).toBe('17s')
     expect(formatDuration(125)).toBe('2m 5s')
+  })
+})
+
+describe('coding run cards', () => {
+  const run = (over: Partial<OAISubagent>): OAISubagent => ({ ...CHILD.subagent, provider: 'claude-code', name: 'Claude Code', task: 'Fix the login test\nmore detail', ...over })
+  const cardOf = (subagent: OAISubagent) => {
+    const s = applySubagents(initialState(SID), [{ subagent, turns: [] }])
+    return s.items.find((v): v is Extract<MessageView, { kind: 'subagent' }> => v.kind === 'subagent')!
+  }
+
+  it('shows the tool and the first line of the task, and Stop while running calls the stop route', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async (input) => String(input).endsWith('/stop') ? Response.json(run({ status: 'closed', run_status: 'cancelled' })) : Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    render(<Message view={cardOf(run({ status: 'active', run_status: 'running', closed_at: undefined }))} answer={noAnswer} />)
+    expect(screen.getByTestId('subagent-title')).toHaveTextContent('Fix the login test')
+    expect(screen.queryByText('Working')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(fetchMock.mock.calls.some(([url, init]) => String(url) === `/api/agentry/agents/sessions/${SID}/subagents/${CHILD.subagent.id}/stop` && init?.method === 'POST')).toBe(true)
+  })
+
+  it('a failed run shows its reason with Continue and no Stop; a done run has no Done label', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async (input) => String(input).endsWith('/turns')
+      ? Response.json({ object: 'list', data: [{ id: 't', object: 'agent.session.turn', status: 'failed', created_at: 1, error: { code: 'x', message: 'Claude Code stopped: it timed out.' } }], first_id: null, last_id: null, has_more: false })
+      : Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    const failed = render(<Message view={cardOf(run({ run_status: 'failed', failure: 'timeout' }))} answer={noAnswer} />)
+    expect(await screen.findByText('Claude Code stopped: it timed out.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    const sent = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/delegations'))
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ to: 'claude-code', task: 'Continue where you left off.', continue: CHILD.subagent.id })
+    failed.unmount()
+    render(<Message view={cardOf(run({ run_status: 'completed', changes: [{ path: 'a.ts', added: 42, removed: 8 }] }))} answer={noAnswer} />)
+    expect(screen.queryByText('Done')).toBeNull()
+    expect(screen.getByRole('button', { name: /1 file \+42 −8/ })).toBeInTheDocument()
+  })
+
+  it('a stopped run says Stopped once, with Continue, and does not repeat the tool\'s own last words', async () => {
+    const user = userEvent.setup()
+    const own = { id: 'item_stop', type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Claude Code was stopped.' }], status: 'completed', turn_id: 't1', subagent_id: CHILD.subagent.id } as unknown as StoredSessionItem
+    fetchMock.mockImplementation(async (input) => String(input).includes('/items')
+      ? Response.json({ object: 'list', data: [own], first_id: null, last_id: null, has_more: false })
+      : Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    render(<Message view={cardOf(run({ status: 'closed', run_status: 'cancelled', direct: true }))} answer={noAnswer} />)
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+    expect(screen.getAllByText(/stopped/i).map((el) => el.textContent)).toEqual(['Stopped'])
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/delegations'))).toBe(true)
+  })
+
+  it('Continue on a run the API no longer has says so and offers a new session', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async (input) => String(input).endsWith('/delegations')
+      ? Response.json({ error: { code: 'run_not_found', message: 'No such run.' } }, { status: 404 })
+      : Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    render(<Message view={cardOf(run({ status: 'closed', run_status: 'cancelled', direct: true }))} answer={noAnswer} />)
+    await user.click(await screen.findByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('That run can no longer be continued.')).toBeInTheDocument()
+    fetchMock.mockImplementation(async () => Response.json(run({})))
+    await user.click(screen.getByRole('button', { name: 'New session' }))
+    const sent = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/delegations')).at(-1)
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ to: 'claude-code', task: 'Continue where you left off.', new_session: true })
+  })
+
+  it('in a chat without cards only a completed run is one line; a failed, stopped or interrupted run keeps its card with Continue', async () => {
+    fetchMock.mockImplementation(async () => Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    const done = render(<CodingRunEntry sessionId={SID} run={run({ run_status: 'completed' })} />)
+    expect(screen.getByTestId('coding-run-line')).toBeInTheDocument()
+    done.unmount()
+    for (const over of [{ run_status: 'failed', failure: 'timeout' }, { status: 'closed', run_status: 'cancelled' }, { run_status: 'interrupted' }] as Partial<OAISubagent>[]) {
+      const view = render(<CodingRunEntry sessionId={SID} run={run(over)} />)
+      expect(screen.queryByTestId('coding-run-line')).toBeNull()
+      expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
+  it('a plan limit offers another signed-in tool with the same task as a new session', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async (input) => String(input).endsWith('/coding-tools')
+      ? Response.json({ object: 'list', data: [{ id: 'claude-code', name: 'Claude Code', signed_in: true, sign_in: 'code', updated_at: 1, model: null }, { id: 'codex', name: 'Codex', signed_in: true, sign_in: 'device', updated_at: 1, model: null }], preferred: null, secrets_enabled: true })
+      : Response.json({ object: 'list', data: [], first_id: null, last_id: null, has_more: false }))
+    render(<Message view={cardOf(run({ run_status: 'failed', failure: 'limit', plan: [{ window: 'five_hour', label: '5-hour', used: 1, resets_at: 1_795_000_000, status: 'reached' }] }))} answer={noAnswer} />)
+    expect(await screen.findByText(/Plan limit reached/)).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Try with Codex' }))
+    const sent = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/delegations'))
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ to: 'codex', task: 'Fix the login test\nmore detail', new_session: true })
   })
 })

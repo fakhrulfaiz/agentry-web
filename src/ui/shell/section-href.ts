@@ -7,11 +7,12 @@
 import { usePathname } from 'next/navigation'
 
 /** Bot mode's own words for the pages Chat mode names differently. */
-const BOT_NAMES: Record<string, string> = { artifacts: 'files', plugins: 'apps', sandboxes: 'computers' }
+const BOT_NAMES: Record<string, string> = { artifacts: 'files', plugins: 'apps', sandboxes: 'computers', c: 'chat' }
 
 /**
  * `path` as seen from the mode: `/scheduled/x` becomes `/bots/scheduled/x` in Bot mode, and `/sandboxes/e` becomes
- * `/bots/computers/e` (Files, Apps and Computers are Bot mode's names for Artifacts, Plugins and Sandboxes).
+ * `/bots/computers/e` (Files, Apps and Computers are Bot mode's names for Artifacts, Plugins and Sandboxes), and a
+ * chat `/c/s` becomes `/bots/chat/s`.
  */
 export function sectionHref(path: string, inBots: boolean): string {
   if (!inBots || !path.startsWith('/') || path === '/') return path

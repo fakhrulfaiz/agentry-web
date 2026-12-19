@@ -35,7 +35,16 @@ describe('agent form', () => {
     expect(params.host_tools).toBeNull()
     expect(params.name).toBe('A')
     expect(params.metadata).toEqual({ icon: expect.any(String), color: expect.any(String) })
-    expect(params.multi_agent).toEqual({ enabled: false })
+    // New agents start with subagents on.
+    expect(params.multi_agent).toEqual({ enabled: true, max_concurrent_subagents: 3 })
+  })
+  it('keeps a saved Off off, treats an unset switch as on, and round-trips hand over all coding', () => {
+    expect(agentToForm(agent({ multi_agent: { enabled: false } })).subagents).toBe(false)
+    expect(agentToForm(agent({ multi_agent: null })).subagents).toBe(true)
+    const form = agentToForm(agent({ hand_over_coding: true }))
+    expect(form.handOverCoding).toBe(true)
+    expect(formToParams(form).hand_over_coding).toBe(true)
+    expect(formToParams(agentToForm(agent({}))).hand_over_coding).toBe(false)
   })
 })
 

@@ -33,6 +33,8 @@ export function botRows(input: {
   lastAtByRoomId: Record<string, string>
   routineByBotId: Record<string, string>
   query: string
+  /** What waits for you: a bot with one needs you, also when none of its rooms do (a Kanban card's chat). */
+  needs: readonly { botId?: string }[]
 }): BotRow[] {
   const query = input.query.trim().toLowerCase()
   const rows = input.bots
@@ -45,7 +47,9 @@ export function botRows(input: {
         ?? statuses.find((value) => value !== undefined && value !== 'available')
       // With a room, its own state wins: a stored presence such as "working" or
       // "needs you" can be left behind by a turn or an answered approval card.
-      const status: RoomStatus = roomStatus !== undefined
+      const status: RoomStatus = input.needs.some((need) => need.botId === bot.id)
+        ? 'needs you'
+        : roomStatus !== undefined
         ? roomStatus
         : bot.presence === 'paused' ? 'paused' : 'available'
       return {

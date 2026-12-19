@@ -273,3 +273,33 @@ describe('Composer slash commands', () => {
     expect(onSend).toHaveBeenCalledWith('/compact')
   })
 })
+
+describe('Composer @ coding tools', () => {
+  const tools = [{ id: 'codex', name: 'Codex', hasSession: true, model: null }]
+  it('"New session" picked from the menu does not stick to a later hand-typed mention', async () => {
+    const user = userEvent.setup()
+    const run = vi.fn(async () => {})
+    const onSend = vi.fn(async () => {})
+    render(<Composer onSend={onSend} coding={{ tools, run }} />)
+    const box = screen.getByRole('combobox', { name: 'Message input' })
+    await user.click(box)
+    await user.keyboard('@')
+    await user.click(await screen.findByText(/Codex · New session/))
+    await user.keyboard('{Control>}a{/Control}{Backspace}hello{Enter}')
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    await user.keyboard('@codex fix it{Enter}')
+    await waitFor(() => expect(run).toHaveBeenCalled())
+    expect(run).toHaveBeenCalledWith('codex', 'fix it', false)
+  })
+
+  it('"New session" picked from the menu is sent with the message that follows it', async () => {
+    const user = userEvent.setup()
+    const run = vi.fn(async () => {})
+    render(<Composer onSend={vi.fn(async () => {})} coding={{ tools, run }} />)
+    await user.click(screen.getByRole('combobox', { name: 'Message input' }))
+    await user.keyboard('@')
+    await user.click(await screen.findByText(/Codex · New session/))
+    await user.keyboard('fix it{Enter}')
+    await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix it', true))
+  })
+})

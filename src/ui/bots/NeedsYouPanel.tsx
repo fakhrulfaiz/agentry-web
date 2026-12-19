@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * The Bots inbox: unanswered approvals and questions across all rooms, with a
- * deep link back to the exact room. Answers go through the same session event
+ * The Bots inbox: unanswered approvals and questions across all rooms and bots' Kanban cards, with a
+ * deep link back to the exact chat. Answers go through the same session event
  * path as a card in chat — there is no second approval authority here.
  */
 import { Banner } from '@astryxdesign/core/Banner'
@@ -21,7 +21,7 @@ import { announceBotRosterChanged } from './bot-roster-events'
 import { chatHref } from './room-navigation'
 import { approvalsIn, roomTitle, type RoomApproval } from './room-status'
 
-export type Need = RoomApproval & { roomId: string; roomName: string; botName: string; botId?: string; href: string; /** A question to answer in the chat, not an approval to approve or deny. */ isQuestion?: boolean }
+export type Need = RoomApproval & { roomId: string; roomName: string; botName: string; botId?: string; href: string; /** A question to answer in the chat, not an approval to approve or deny. */ isQuestion?: boolean; /** From a Kanban card's chat, which is no room. */ isCard?: boolean }
 
 export interface NeedsSnapshot {
   rooms: Room[]
@@ -33,6 +33,33 @@ export interface NeedsSnapshot {
   lastAt: Map<string, string>
   /** The last spoken line (yours or the bot's) of each room, for one-line previews. */
   lastText: Map<string, string>
+}
+
+/** A card's chat belongs to no room, so its questions come from the board. An older API or a failed list adds nothing. */
+async function cardNeeds(bots: readonly Bot[]): Promise<Need[]> {
+  try {
+    const cards = (await api.listKanbanCards(false)).data.filter((card) => card.needs_you === true)
+    const found = await Promise.all(
+      cards.map(async (card): Promise<Need[]> => {
+        const bot = bots.find((candidate) => candidate.id === card.assignee)
+        const sessionId = card.runs.at(-1)?.session_id
+        if (bot === undefined || sessionId === undefined || sessionId === '') return []
+        const session = await api.getSession(sessionId)
+        return session.required_actions
+          .filter((action): action is Extract<OAIRequiredAction, { type: 'approval' }> => action.type === 'approval')
+          .map((action) => ({
+            sessionId, actionId: action.id, prompt: action.prompt,
+            roomId: `card:${card.id}`, roomName: card.title, botName: bot.name, botId: bot.id,
+            href: `/bots/chat/${encodeURIComponent(sessionId)}`,
+            isCard: true,
+            ...(action.kind === 'user_question' ? { isQuestion: true } : {}),
+          }))
+      }),
+    )
+    return found.flat()
+  } catch {
+    return []
+  }
 }
 
 /** Reads unanswered cards from the owning sessions; a stored approval line alone is not proof it is still pending. */
@@ -71,7 +98,7 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
       return roomNeeds
     }),
   )
-  const needs: Need[] = perRoom.flat()
+  const needs: Need[] = [...perRoom.flat(), ...(await cardNeeds(bots.data))]
   return {
     rooms: rooms.data,
     bots: bots.data,

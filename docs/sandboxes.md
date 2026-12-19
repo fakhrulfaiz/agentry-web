@@ -172,7 +172,7 @@ Other settings:
 - **Container wall:** no privileged mode, no host folders, no Docker socket, a minimal set of Linux capabilities (no raw sockets, no network admin), and CPU, memory and process limits.
 - **Secrets:** the sandbox never sees the Agentry API key or the sandbox service key. Template variables *are* visible to the agent, so don't put secrets there that you wouldn't hand to it.
 - **Web browser:** Chromium and Playwright MCP live in a separate browser image, not in the standard one. Turn on **Web browser** on an agent's Tools tab and start the chat on the built-in **Web browser** template (or a template whose image is `ghcr.io/fakhrulfaiz/agentry-sandbox-browser:1`); then its sandbox chats can open pages, click, type and take screenshots, inside the sandbox and under its network rules. The chat's side panel has a **Browser** tab showing the page and the latest screenshot. Chats on the server get no browser. Resetting a standard sandbox does not add the browser: create a new one from the browser template instead. The template editor's Software tab also has a **Web browser** image preset.
-- **Skills:** your skills and the built-in ones are copied into the sandbox read-only, at the same paths as on the server, so `/skill-name` works there too.
+- **Skills:** your skills and the built-in ones are copied into the sandbox read-only, at the same paths as on the server, so `/skill-name` works there too. A folder `.agents/skills/<name>/SKILL.md` in the workspace is the sandbox's own skill: it is listed on the sandbox's **Skills** tab, opens on the skill page, and chats that run in that sandbox can use it (Claude Code and Codex runs do not get sandbox skills).
 
 ## Using it from the API
 

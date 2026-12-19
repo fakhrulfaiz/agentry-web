@@ -9,10 +9,12 @@
 <body>
 <script>
 // Loader for a mini app. This page runs in a sandboxed iframe with no allow-same-origin (an opaque origin) and its
-// own strict CSP (see next.config.ts). It waits for ONE render message from its parent, writes the app's HTML
-// into itself, then reports its height. Nothing here talks to the network.
+// own strict CSP (see next.config.ts). It waits for ONE message from its parent: `render` (the whole HTML), or
+// `open` followed by `chunk`s and `close` while the HTML is still being written. It writes that into itself and
+// reports its height. `prefix` (the slide runtime) goes ahead of the app's markup. Nothing here talks to the network.
 (function () {
-  var rendered = false
+  var started = false
+  var writing = false
   var VALUE = /^[#a-zA-Z0-9(),.%\s'"_-]{1,200}$/
   var NAMES = ['--app-bg', '--app-fg', '--app-muted', '--app-border', '--app-accent', '--app-font']
 
@@ -38,12 +40,15 @@
     return '<style>:root{' + decl + scheme + '}body{margin:0;background:var(--app-bg);color:var(--app-fg);font-family:var(--app-font,system-ui,sans-serif)}</style>'
   }
 
-  // The theme goes in before the app's own markup (after <head> when it is a whole document, so the doctype stays first).
-  function withTheme(html, theme) {
-    var style = themeStyle(theme)
+  // The theme (and prefix) go in before the app's own markup (after <head> when it is a whole document, so the doctype
+  // stays first). Slides always get a doctype: without one they would lay out in quirks mode.
+  function withTheme(html, theme, prefix) {
+    var head = themeStyle(theme) + prefix
     var m = /<head[^>]*>/i.exec(html) || /<html[^>]*>/i.exec(html)
-    if (m) return html.slice(0, m.index + m[0].length) + style + html.slice(m.index + m[0].length)
-    return style + html
+    if (m) return html.slice(0, m.index + m[0].length) + head + html.slice(m.index + m[0].length)
+    var doctype = /^\s*<!doctype[^>]*>/i.exec(html)
+    if (doctype) return doctype[0] + head + html.slice(doctype[0].length)
+    return (prefix ? '<!doctype html>' : '') + head + html
   }
 
   function reportHeight() {
@@ -53,22 +58,90 @@
     window.parent.postMessage({ type: 'height', height: height }, '*')
   }
 
-  window.addEventListener('message', function (event) {
-    if (!fromParent(event) || !event.data || typeof event.data !== 'object') return
-    if (event.data.type !== 'render' || rendered || typeof event.data.html !== 'string') return
-    rendered = true
-    var html = withTheme(event.data.html, event.data.theme)
-    document.open()
-    document.write(html)
-    document.close()
-    // document.open() dropped this listener along with the page: listen again, for theme changes only.
-    window.addEventListener('message', function (e) {
-      if (fromParent(e) && e.data && e.data.type === 'theme') { applyTheme(e.data.theme); reportHeight() }
-    })
+  function watchSize() {
     window.addEventListener('load', reportHeight)
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reportHeight).observe(document.documentElement)
     reportHeight()
-  })
+  }
+
+  // Edit mode. The text nodes are numbered exactly as `src/chat/app-edit.ts` numbers them (document order, body only,
+  // whitespace-only skipped, nothing inside script, style, noscript, textarea or title): keep the two in step.
+  var SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEXTAREA: 1, TITLE: 1 }
+  var editNodes = null
+  var editOriginal = null
+
+  function textNodes() {
+    var out = []
+    if (!document.body) return out
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!/\S/.test(node.nodeValue || '')) continue
+      var skipped = false
+      for (var p = node.parentNode; p && p !== document.body; p = p.parentNode) {
+        if (SKIP[p.nodeName]) { skipped = true; break }
+      }
+      if (!skipped) out.push(node)
+    }
+    return out
+  }
+
+  function startEditing() {
+    editNodes = textNodes()
+    editOriginal = editNodes.map(function (n) { return n.nodeValue })
+    editNodes.forEach(function (n) {
+      var parent = n.parentNode
+      if (parent && parent !== document.body && parent !== document.documentElement) parent.setAttribute('contenteditable', 'plaintext-only')
+    })
+  }
+
+  // The text that changed, or `ok: false` when text nodes were removed, split or added (the numbering no longer holds).
+  function collect() {
+    var now = textNodes()
+    var ok = editNodes !== null && now.length === editNodes.length && now.every(function (n, i) { return n === editNodes[i] })
+    var changes = []
+    if (ok) editNodes.forEach(function (n, i) { if (n.nodeValue !== editOriginal[i]) changes.push({ index: i, text: n.nodeValue }) })
+    window.parent.postMessage({ type: 'changes', ok: ok, changes: ok ? changes : [] }, '*')
+  }
+
+  function onMessage(event) {
+    var data = event.data
+    if (!fromParent(event) || !data || typeof data !== 'object') return
+    var prefix = typeof data.prefix === 'string' ? data.prefix : ''
+    if (data.type === 'render' && !started && typeof data.html === 'string') {
+      started = true
+      var html = withTheme(data.html, data.theme, prefix)
+      document.open()
+      document.write(html)
+      document.close()
+      listen()
+      watchSize()
+      if (data.edit === true) startEditing()
+    } else if (data.type === 'collect' && editNodes !== null) {
+      collect()
+    } else if (data.type === 'open' && !started) {
+      started = true
+      writing = true
+      document.open()
+      listen()
+      document.write('<!doctype html>' + themeStyle(data.theme) + prefix)
+      watchSize()
+    } else if (data.type === 'chunk' && writing && typeof data.text === 'string') {
+      document.write(data.text)
+      reportHeight()
+    } else if (data.type === 'close' && writing) {
+      writing = false
+      document.close()
+      reportHeight()
+    } else if (data.type === 'theme' && started) {
+      applyTheme(data.theme)
+      reportHeight()
+    }
+  }
+
+  // document.open() drops every listener along with the old page, so this is added again after it.
+  function listen() { window.addEventListener('message', onMessage) }
+
+  listen()
   window.parent.postMessage({ type: 'ready' }, '*')
 })()
 </script>

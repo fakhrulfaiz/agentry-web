@@ -54,6 +54,7 @@ function Row({ task, now }: { task: TaskRow; now: number }) {
         <StackItem size="fill">
           <VStack gap={0}>
             <Text maxLines={1} weight="medium">{task.name}</Text>
+            {task.title !== undefined && <Text type="supporting" maxLines={1} data-testid="task-title">{task.title}</Text>}
             {meta && <Text type="supporting" color="secondary" maxLines={1} hasTabularNumbers>{meta}</Text>}
           </VStack>
         </StackItem>
@@ -94,7 +95,7 @@ function flowNode(task: TaskRow, now: number, open: () => void): FlowNode {
   const elapsed = task.startedAt !== undefined && end !== undefined ? formatDuration(end - task.startedAt) : null
   return {
     id: task.id,
-    title: task.name,
+    title: task.title === undefined ? task.name : `${task.name} · ${task.title}`,
     status: task.waiting > 0 ? 'needs' : task.status,
     meta: [task.model, elapsed, task.tokens !== undefined ? `${formatTokens(task.tokens)} tokens` : null].filter((x): x is string => Boolean(x)),
     onSelect: open,

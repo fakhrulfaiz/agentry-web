@@ -7,12 +7,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { KanbanCard } from '@/api/types'
 
 const list = vi.fn()
+const sendBack = vi.fn()
 vi.mock('@/api/client', () => ({
-  api: { listKanbanCards: (archived: boolean) => list(archived), listAgents: async () => ({ data: [] }) },
+  api: { listKanbanCards: (archived: boolean) => list(archived), listAgents: async () => ({ data: [] }), sendBackKanbanCard: (id: string, body: unknown) => sendBack(id, body) },
   ApiError: class extends Error {},
   isSignedOut: () => false,
 }))
 
+const { ApiError } = await import('@/api/client')
 const { KanbanBoard } = await import('@/ui/kanban/KanbanBoard')
 const { MoveDialog } = await import('@/ui/kanban/CardDialogs')
 const { useKanban } = await import('@/kanban/use-kanban')
@@ -34,6 +36,13 @@ describe('Kanban board', () => {
     const all = [child, card('Schema', { status: 'done' }), card('Design')]
     render(<KanbanBoard cards={[child]} allCards={all} agents={[]} onOpen={vi.fn()} onMove={vi.fn()} />)
     expect(screen.getByText('2/3 parents')).toBeInTheDocument()
+  })
+
+  it('says a waiting card needs you and links to the question', () => {
+    const run = { id: 'kr_1', session_id: 'sess_card', started_at: 1, ended_at: null, outcome: 'running' as const, summary: null }
+    render(<KanbanBoard cards={[card('Ask', { status: 'running', needs_you: true, runs: [run] }), card('Busy', { status: 'running', runs: [run] })]} agents={[]} onOpen={vi.fn()} onMove={vi.fn()} />)
+    expect(screen.getAllByText('Needs you')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Answer' })).toHaveAttribute('href', '/c/sess_card')
   })
 
   it('starts the move dialog empty for another card', async () => {
@@ -87,5 +96,31 @@ describe('Kanban board', () => {
     render(<KanbanPage hiddenAssignees={new Set(['bot_ada'])} />)
     expect(await screen.findByText('nobody')).toBeInTheDocument()
     expect(screen.queryByText('bot work')).not.toBeInTheDocument()
+  })
+})
+
+describe('Send back', () => {
+  it('posts the text with the card\'s revision and refreshes the board', async () => {
+    list.mockResolvedValue({ data: [card('a', { status: 'review', revision: 3 })] })
+    sendBack.mockResolvedValue({ card: card('a', { status: 'ready', revision: 4 }), changed: [] })
+    const { result } = renderHook(() => useKanban())
+    await act(() => result.current.reload())
+    let ok = false
+    await act(async () => { ok = await result.current.sendBack(result.current.cards![0]!, 'make it blue') })
+    expect(ok).toBe(true)
+    expect(sendBack).toHaveBeenCalledWith('a', { text: 'make it blue', revision: 3 })
+  })
+
+  it('a stale revision says the card changed and reloads it', async () => {
+    list.mockResolvedValue({ data: [card('a', { status: 'review', revision: 5 })] })
+    sendBack.mockRejectedValue(Object.assign(new ApiError(409, 'stale_revision', 'stale'), { code: 'stale_revision' }))
+    const { result } = renderHook(() => useKanban())
+    await act(() => result.current.reload())
+    list.mockClear()
+    let ok = true
+    await act(async () => { ok = await result.current.sendBack(result.current.cards![0]!, 'x') })
+    expect(ok).toBe(false)
+    expect(result.current.actionError).toMatch(/changed/)
+    expect(list).toHaveBeenCalled()
   })
 })

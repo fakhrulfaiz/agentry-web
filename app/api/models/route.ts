@@ -12,7 +12,8 @@ const AGENTS_PAGE = 100
  * Models the composer offers (ruling R4): `AGENTRY_WEB_MODELS` first (its first
  * entry is the default), then the models of the server's providers
  * (Settings → Models), then the distinct `model` of the user's saved agents
- * (`GET /v1/agents`), de-duplicated. When Agentry cannot be reached the
+ * (`GET /v1/agents`), de-duplicated. Only chat models unless `?kinds=` names more
+ * (`chat,decision`). When Agentry cannot be reached the
  * configured list is still returned; with no configured list that is a 502.
  */
 export async function GET(req: Request): Promise<Response> {
@@ -45,6 +46,7 @@ export async function GET(req: Request): Promise<Response> {
 
   // The models chosen in Settings → Models. A server without that route simply adds none.
   let provided: string[] = []
+  let notChat: Record<string, string> = {}
   try {
     const upstream = await fetch(agentryUrl('/agents/model-providers', ''), {
       headers: agentryHeaders(auth.authorization, { accept: 'application/json' }),
@@ -52,13 +54,16 @@ export async function GET(req: Request): Promise<Response> {
       cache: 'no-store',
     })
     if (upstream.ok) {
-      const body = (await upstream.json()) as { data?: Array<{ models?: string[] }> }
+      const body = (await upstream.json()) as { data?: Array<{ models?: string[]; model_kinds?: Record<string, string> }> }
       provided = (body.data ?? []).flatMap((provider) => provider.models ?? [])
+      notChat = Object.assign({}, ...(body.data ?? []).map((provider) => provider.model_kinds ?? {}))
     } else await upstream.body?.cancel()
   } catch (error) {
     if (req.signal.aborted) throw error
   }
 
-  const models = [...new Set([...configured, ...provided, ...saved])]
+  // A model is a chat model unless Settings → Models says otherwise; `?kinds=chat,decision` asks for more.
+  const wanted = new Set((new URL(req.url).searchParams.get('kinds') ?? 'chat').split(',').map((kind) => kind.trim()).filter(Boolean))
+  const models = [...new Set([...configured, ...provided, ...saved])].filter((model) => wanted.has(notChat[model] ?? 'chat'))
   return Response.json({ models }, { headers: { 'cache-control': 'no-store' } })
 }

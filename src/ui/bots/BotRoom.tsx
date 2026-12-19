@@ -7,6 +7,7 @@
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatSystemMessage } from '@astryxdesign/core/Chat'
+import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
@@ -16,7 +17,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, us
 import { useRouter, useSearchParams } from 'next/navigation'
 import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
 import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
-import type { Bot, BotReplay, OAIApprovalAction } from '@/api/types'
+import type { Bot, BotReplay, OAIApprovalAction, OAISubagent } from '@/api/types'
 import { Button } from '@astryxdesign/core/Button'
 import { PlayCircleIcon } from '@heroicons/react/24/outline'
 import { clockText } from '@/preview/replay'
@@ -41,6 +42,8 @@ import { filesFromLine } from '@/chat/room-files'
 import { ApprovalCard } from '@/ui/chat/ApprovalCard'
 import { SignInHandoffContext } from '@/ui/chat/sign-in-handoff'
 import { screenControlRequest } from '@/ui/shared/screen-control-request'
+import { CodingRunEntry } from '@/ui/chat/CodingRunLine'
+import { useCodingMentions } from '@/ui/chat/use-coding-mentions'
 import { botPanel, type OpenReplay } from './panel-store'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
@@ -172,6 +175,17 @@ function TranscriptLine({ line, group, replay, botName, panelSessionId }: {
       <ChatMessage sender="assistant">
         <ChatMessageBubble variant="ghost" width="100%"><PublishCard site={site} /></ChatMessageBubble>
       </ChatMessage>
+    )
+  }
+  // The steps between two things the bot said, one line until opened.
+  if (line.steps !== undefined) {
+    if (line.steps.length === 1) return <Text type="supporting" maxLines={1}>{line.text}</Text>
+    return (
+      <Collapsible chevronPosition="start" defaultIsOpen={false} trigger={<Text type="supporting">{line.text}</Text>}>
+        <VStack gap={1}>
+          {line.steps.map((step, index) => <Text key={index} type="supporting" maxLines={1}>{step}</Text>)}
+        </VStack>
+      </Collapsible>
     )
   }
   if (line.role === 'activity' || line.role === 'approval') {
@@ -396,7 +410,39 @@ export function BotRoom({ roomId }: { roomId: string }) {
     api.listBotReplays(dmBotId).then((list) => { if (live) setReplays(list.data) }, () => { if (live) setReplays([]) })
     return () => { live = false }
   }, [dmBotId, roomBusy])
+  // Coding runs of this chat: the card while one runs, one line above the bot's reply afterwards (kept after a reload).
+  const [runs, setRuns] = useState<OAISubagent[]>([])
+  const linesCount = state.lines.length
+  const anyRunning = runs.some((r) => r.run_status === 'running')
+  useEffect(() => {
+    if (sessionId === null) { setRuns([]); return }
+    let live = true
+    const read = () => api.subagents(sessionId).then((list) => { if (live) setRuns(list.filter((r) => r.provider !== undefined)) }, () => undefined)
+    void read()
+    const timer = anyRunning ? window.setInterval(() => void read(), 3_000) : undefined
+    return () => { live = false; if (timer !== undefined) window.clearInterval(timer) }
+  }, [sessionId, roomBusy, linesCount, anyRunning])
+  // The bot answers while a run goes on, and its result arrives as a new line: look for it sooner than the idle check.
+  useEffect(() => {
+    if (!anyRunning || state.room?.busy !== false) return
+    const timer = window.setInterval(() => void load(), 3_000)
+    return () => window.clearInterval(timer)
+  }, [anyRunning, state.room?.busy, load])
+  const codingMentions = useCodingMentions({
+    sandbox: environmentId !== undefined,
+    runs: runs.map((r) => ({ provider: r.provider ?? '', running: r.run_status === 'running' })),
+    enabled: dmBot !== undefined,
+  })
   const mention = useMemo(() => (dmBot === undefined ? null : mentionTrigger(state.bots, dmBot)), [state.bots, dmBot])
+  // A finished run goes right above the first reply written after it ended; a running one waits at the end.
+  const runsBefore = new Map<number, OAISubagent[]>()
+  const runsAtEnd: OAISubagent[] = []
+  for (const run of [...runs].sort((a, b) => a.created_at - b.created_at)) {
+    const ended = run.closed_at
+    const at = ended === undefined || run.run_status === 'running' ? -1 : lines.findIndex((l) => 'bot_id' in l.author && l.role !== 'activity' && l.created_at !== '' && Date.parse(l.created_at) / 1000 >= ended - 1)
+    if (at === -1) runsAtEnd.push(run)
+    else runsBefore.set(at, [...(runsBefore.get(at) ?? []), run])
+  }
   const greeting = lines.length === 0 ? dmBot?.greeting ?? undefined : undefined
   // Only a bot made from nothing needs to be told its job, and only until the user has said something.
   const isNewBot = dmBot !== undefined && dmBot.source_agent_id === null && !lines.some((line) => line.role === 'user')
@@ -454,8 +500,9 @@ export function BotRoom({ roomId }: { roomId: string }) {
                     onSend={send}
                     isRunning={state.room?.busy === true}
                     density="compact"
+                    slim
                     placeholder={dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
-                    {...(mention === null ? {} : { extraTriggers: [mention] })}
+                    coding={{ tools: codingMentions, botHandles: state.bots.map((bot) => bot.handle), lead: mention }}
                   />
                 </VStack>
               }
@@ -464,6 +511,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
               <ChatMessageList align="bottom" gap={2}>
                 {lines.flatMap((line, index) => {
                   const entries: ReactNode[] = []
+                  for (const run of runsBefore.get(index) ?? []) entries.push(<CodingRunEntry key={`run:${run.id}`} sessionId={sessionId ?? ''} run={run} />)
                   if (dividerBefore[index] === true) {
                     entries.push(
                       <ChatSystemMessage key={`divider:${line.id}`} variant="divider">
@@ -497,6 +545,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
                 {awaitingResponse && (
                   <Thinking label="Bot is thinking…" />
                 )}
+                {/* A running coding run stays last, just above the composer; newer lines are added above it. */}
+                {sessionId !== null && runsAtEnd.map((run) => <CodingRunEntry key={`run:${run.id}`} sessionId={sessionId} run={run} />)}
               </ChatMessageList>
               </ReplacedApps.Provider>
             </ChatLayout>

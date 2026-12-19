@@ -2,7 +2,9 @@
 
 /** The usable things around the office: a simple object each, with a sign carrying its name and one live line. */
 import { useEffect, useMemo } from 'react'
+import { isDragEnd } from './keys'
 import { canvasTexture, drawSign } from './decor-canvas'
+import { useIsDark } from '@/ui/shared/use-is-dark'
 import { toWorld } from './layout'
 import type { StationKind } from './station-spots'
 
@@ -90,7 +92,8 @@ function Body({ kind, alert }: { kind: StationKind; alert: boolean }) {
 
 function Station({ station }: { station: OfficeStation }) {
   const { name, line, alert } = station
-  const texture = useMemo(() => canvasTexture(256, 128, (ctx) => drawSign(ctx, name, line, alert)), [name, line, alert])
+  const dark = useIsDark()
+  const texture = useMemo(() => canvasTexture(256, 128, (ctx) => drawSign(ctx, name, line, alert, dark)), [name, line, alert, dark])
   useEffect(() => () => texture.dispose(), [texture])
   // The shelf sits against the west wall, so its sign hangs a little into the room.
   const offset = station.id === 'skills' ? 0.5 : 0
@@ -98,6 +101,7 @@ function Station({ station }: { station: OfficeStation }) {
     <group
       position={toWorld(station.x, station.y)}
       onClick={(e) => {
+        if (isDragEnd(e)) return
         e.stopPropagation()
         station.onSelect()
       }}
@@ -111,8 +115,8 @@ function Station({ station }: { station: OfficeStation }) {
     >
       <Body kind={station.id} alert={alert} />
       {/* Leaned back so it reads from the usual high view. */}
-      <mesh position={[offset, station.id === 'skills' ? 2.3 : 1.85, 0]} rotation={[-0.35, 0, 0]}>
-        <planeGeometry args={[1.6, 0.8]} />
+      <mesh position={[offset, station.id === 'skills' ? 2.5 : 2.1, 0]} rotation={[-0.35, 0, 0]}>
+        <planeGeometry args={[2.16, 1.08]} />
         <meshBasicMaterial map={texture} toneMapped={false} />
       </mesh>
     </group>

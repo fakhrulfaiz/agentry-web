@@ -4,19 +4,20 @@
  * A bot's computer, in plain words: its own, a desktop, a sandbox you pick (with who else
  * uses it) or this server; and how that computer is right now.
  */
+import { Banner } from '@astryxdesign/core/Banner'
 import { HStack } from '@astryxdesign/core/HStack'
 import { SelectableCard } from '@astryxdesign/core/SelectableCard'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ComputerDesktopIcon, CpuChipIcon, CubeTransparentIcon, ServerIcon } from '@heroicons/react/24/outline'
+import { ComputerDesktopIcon, CpuChipIcon, CubeTransparentIcon, ServerIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import type { Bot, BotComputer, BotComputerKind, SandboxEnvironment } from '@/api/types'
 import { IconTile } from '@/ui/shared/IconTile'
 import { environmentName } from '@/ui/sandboxes/format'
-import { COMPUTER_CHOICES, computerOf, computerStateText } from './computer'
+import { COMPUTER_CHOICES, SHARED_WARNING, computerOf, computerStateText } from './computer'
 
-const ICONS = { own: CpuChipIcon, desktop: ComputerDesktopIcon, sandbox: CubeTransparentIcon, server: ServerIcon } as const
-const HUES = { own: 'blue', desktop: 'violet', sandbox: 'teal', server: 'slate' } as const
+const ICONS = { shared: UserGroupIcon, own: CpuChipIcon, desktop: ComputerDesktopIcon, sandbox: CubeTransparentIcon, server: ServerIcon } as const
+const HUES = { shared: 'amber', own: 'blue', desktop: 'violet', sandbox: 'teal', server: 'slate' } as const
 
 /** The other bots that work in each sandbox, by sandbox id. */
 export function sharersBySandbox(bot: Bot, bots: readonly Bot[]): Map<string, string[]> {
@@ -24,7 +25,7 @@ export function sharersBySandbox(bot: Bot, bots: readonly Bot[]): Map<string, st
   for (const other of bots) {
     if (other.id === bot.id) continue
     const computer = computerOf(other)
-    if (computer.kind !== 'sandbox' || !computer.environment_id) continue
+    if ((computer.kind !== 'sandbox' && computer.kind !== 'shared') || !computer.environment_id) continue
     map.set(computer.environment_id, [...(map.get(computer.environment_id) ?? []), other.name])
   }
   return map
@@ -65,6 +66,7 @@ export function BotComputerSection({ bot, bots, kind, environmentId, onChange, s
           </SelectableCard>
         ))}
       </VStack>
+      {kind === 'shared' && <Banner status="warning" title={SHARED_WARNING} />}
       {kind === 'sandbox' && (
         <Selector
           label="Sandbox"

@@ -1,12 +1,14 @@
 /**
  * The "Make something new" tiles on the Artifacts page. Each opens a new chat
- * (`/?seed=<id>`) whose composer starts with the tile's slash command.
+ * (`/?seed=<id>`) whose composer starts with the tile's slash command or words.
+ * Slides and websites are built in the canvas; PowerPoint is still there by asking.
  */
-export type ArtifactSeedId = 'docs' | 'slides' | 'data'
+export type ArtifactSeedId = 'docs' | 'slides' | 'website' | 'data'
 
 export const ARTIFACT_SEEDS: Record<ArtifactSeedId, string> = {
   docs: '/office-docx ',
-  slides: '/office-pptx ',
+  slides: 'Make slides about ',
+  website: 'Build a website for ',
   data: '/office-xlsx ',
 }
 

@@ -18,8 +18,9 @@ import type { InstalledSkill } from '@/api/types'
 import { SkillEditorDialog, type SkillDraft } from './SkillDialogs'
 
 export interface AddSkillTarget {
-  scope: 'library' | 'agent'
+  scope: 'library' | 'agent' | 'project'
   agentId?: string
+  projectId?: string
 }
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong.')
@@ -42,7 +43,7 @@ export function AddSkillMenu({ target, onStaged, onCreated }: {
     setError(null)
     setBusy(true)
     try {
-      onStaged(await api.uploadSkill(picked, target.scope, target.agentId))
+      onStaged(await api.uploadSkill(picked, target.scope, target.agentId, target.projectId))
     } catch (e) {
       setError(message(e))
     } finally {

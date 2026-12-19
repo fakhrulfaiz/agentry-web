@@ -18,7 +18,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useSectionHref } from '@/ui/shell/section-href'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { AgentSkill, InstalledSkill, LearnedSkill, OAIAgent, SkillManifest } from '@/api/types'
@@ -26,7 +26,6 @@ import { announceSkillsChanged } from '@/skills/skills-store'
 import { CardGrid, EntityCard } from '@/ui/cards/EntityCard'
 import { IconTile } from '@/ui/shared/IconTile'
 import { AddSkillMenu } from './AddSkillMenu'
-import { SkillDetail } from './SkillDetail'
 import { skillVisual } from './skill-visual'
 import { SkillEditorDialog, SkillReviewDialog, type SkillDraft } from './SkillDialogs'
 import { useCachedState } from '@/ui/page-cache'
@@ -45,7 +44,6 @@ const bodyOf = (text: string): string => text.replace(/^---\r?\n[\s\S]*?\r?\n---
 export function SkillsTab() {
   const router = useRouter()
   const href = useSectionHref()
-  const opened = useSearchParams().get('skill')
   const [view, setView] = useState<'builtin' | 'library' | 'learned' | 'discover'>('builtin')
   const [discover, setDiscover] = useState<CatalogEntry[] | null>(null)
   const [discoverError, setDiscoverError] = useState<string | null>(null)
@@ -209,7 +207,7 @@ export function SkillsTab() {
             return (
               <EntityCard
                 key={s.name}
-                href={href(`/plugins?tab=skills&skill=${encodeURIComponent(s.name)}`)}
+                href={href(`/plugins/skills/${encodeURIComponent(s.name)}`)}
                 title={s.name}
                 leading={<IconTile icon={visual.icon} hue={visual.hue} />}
                 trailing={<Token label={s.kind === 'bundled' ? 'Always on' : 'Built-in'} size="sm" />}
@@ -323,7 +321,7 @@ export function SkillsTab() {
                 return (
                   <EntityCard
                     key={s.id}
-                    href={s.status === 'active' ? href(`/plugins?tab=skills&skill=${encodeURIComponent(s.name)}`) : undefined}
+                    href={s.status === 'active' ? href(`/plugins/skills/${encodeURIComponent(s.name)}`) : undefined}
                     title={s.name}
                     leading={<IconTile icon={visual.icon} hue={visual.hue} />}
                     trailing={s.status === 'pending_review' ? <Token label="Pending review" size="sm" color="yellow" /> : <Text type="supporting" color="secondary">{SOURCE[s.source]}</Text>}
@@ -348,7 +346,6 @@ export function SkillsTab() {
         </VStack>
       )}
 
-      <SkillDetail name={opened} description={catalog?.find((c) => c.name === opened)?.description} onClose={() => router.replace(href('/plugins?tab=skills'), { scroll: false })} />
       <SkillReviewDialog manifest={review} onInstall={install} onDiscard={discard} onClose={() => setReview(null)} busy={busy} />
       {editing && <SkillEditorDialog isOpen initial={editing.draft} onSave={(d) => void saveEdit(d)} onClose={() => setEditing(null)} error={editError} busy={busy} />}
       <AlertDialog

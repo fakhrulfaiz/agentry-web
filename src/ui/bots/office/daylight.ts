@@ -1,48 +1,42 @@
-/** The office's light through the day: the day palette dimmed and cooled toward night, by the local hour. */
+/** The office's light: the light theme follows the clock gently (never dim), the dark theme always has its evening look. */
 import * as THREE from 'three'
-import { DAY_PALETTE, type WorldPalette } from './layout'
+import { DARK_PALETTE, LIGHT_PALETTE, type WorldPalette } from './layout'
 
 export interface Daylight {
-  /** 0 (night) to 1 (full day), in tenths so the baked reflections change in a few steps. */
+  /** 0.7 to 1 in light, in tenths so the baked reflections change in a few steps; a fixed 0.5 in dark. */
   level: number
   palette: WorldPalette
-  /** Where the sun is, high at noon and below the horizon at night. */
+  /** Where the sun is, high at noon and low in the evening. */
   sun: [number, number, number]
+  /** The page colour: background and fog. */
   fog: string
 }
 
-const NIGHT_KEY = new THREE.Color('#8fa8ff')
-const NIGHT_FOG = new THREE.Color('#1c2438')
-const DAY_FOG = new THREE.Color('#d6dde5')
-const mix = (night: number, day: number, level: number) => night + (day - night) * level
-const tone = (day: string, night: string, level: number) => new THREE.Color(day).lerp(new THREE.Color(night), 1 - level).getStyle()
+const SHADE = new THREE.Color('#aab3cc')
+const EVENING_KEY = new THREE.Color('#ffd9b0')
+const tone = (color: string, level: number) => new THREE.Color(color).lerp(SHADE, (1 - level) * 0.35).getStyle()
 
 /** Sun height 0..1: up from 6 to 18 o'clock, highest at noon. */
 export function sunHeight(hour: number): number {
   return Math.max(0, Math.sin(((hour - 6) / 12) * Math.PI))
 }
 
-export function daylightAt(hour: number): Daylight {
-  // Never fully dark: the office keeps its lights on.
-  const level = Math.round((0.3 + 0.7 * Math.min(1, sunHeight(hour) * 1.6)) * 10) / 10
-  const day = DAY_PALETTE
+export function daylightAt(hour: number, isDark: boolean): Daylight {
+  if (isDark) return { level: 0.5, palette: DARK_PALETTE, sun: [14, 30, 16], fog: DARK_PALETTE.bg }
+  const level = Math.round((0.7 + 0.3 * Math.min(1, sunHeight(hour) * 1.6)) * 10) / 10
+  const day = LIGHT_PALETTE
   return {
     level,
     palette: {
-      floor: tone(day.floor, '#4a4f5e', level),
-      rug: tone(day.rug, '#3a4660', level),
-      wallNS: tone(day.wallNS, '#4c4f5c', level),
-      wallEW: tone(day.wallEW, '#545766', level),
-      hemiSky: tone(day.hemiSky, '#8fa8ff', level),
-      hemiGround: tone(day.hemiGround, '#3a3f52', level),
-      hemiIntensity: mix(0.3, day.hemiIntensity, level),
-      ambient: mix(0.25, day.ambient, level),
-      directional: mix(0.5, day.directional, level),
-      envIntensity: mix(0.3, day.envIntensity, level),
-      keyColor: new THREE.Color(day.keyColor).lerp(NIGHT_KEY, 1 - level).getStyle(),
+      ...day,
+      floor: tone(day.floor, level),
+      wallNS: tone(day.wallNS, level),
+      wallEW: tone(day.wallEW, level),
+      directional: day.directional * (0.7 + 0.3 * level),
+      keyColor: new THREE.Color(day.keyColor).lerp(EVENING_KEY, (1 - level) * 1.5).getStyle(),
     },
-    sun: [14, 4 + 32 * sunHeight(hour), 16],
-    fog: DAY_FOG.clone().lerp(NIGHT_FOG, 1 - level).getStyle(),
+    sun: [14, 14 + 24 * sunHeight(hour), 16],
+    fog: day.bg,
   }
 }
 

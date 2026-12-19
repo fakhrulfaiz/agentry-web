@@ -72,6 +72,14 @@ export function openView(s: PanelState, key: string, title: string): PanelState 
   return { ...s, open: true, views, active: `view:${key}` }
 }
 
+/** One tab for an app: `from` gives way to `to` (added in the same place when it is not open yet); the active tab follows. */
+export function swapView(s: PanelState, from: string, to: string, title: string): PanelState {
+  if (!s.views.some((v) => v.key === from)) return s
+  const had = s.views.some((v) => v.key === to)
+  const views = had ? s.views.filter((v) => v.key !== from) : s.views.map((v) => (v.key === from ? { key: to, title } : v))
+  return { ...s, views, active: s.active === `view:${from}` ? `view:${to}` : s.active }
+}
+
 export function closeView(s: PanelState, key: string): PanelState {
   return { ...s, views: s.views.filter((v) => v.key !== key), active: s.active === `view:${key}` ? 'start' : s.active }
 }
@@ -105,6 +113,7 @@ export interface PanelActions {
   selectTerminal(key: string): void
   openView(key: string, title: string): void
   closeView(key: string): void
+  swapView(from: string, to: string, title: string): void
   toggleTree(): void
   close(): void
   setWidth(px: number): void
@@ -132,6 +141,7 @@ export function PreviewPanelProvider({ sessionId, children }: { sessionId: strin
       selectTerminal: (key) => setState((s) => selectTerminal(s, key)),
       openView: (key, title) => setState((s) => openView(s, key, title)),
       closeView: (key) => setState((s) => closeView(s, key)),
+      swapView: (from, to, title) => setState((s) => swapView(s, from, to, title)),
       toggleTree: () => setState(toggleTree),
       close: () => setState(closePanel),
       setWidth: (px) =>
@@ -157,7 +167,7 @@ export function usePreviewPanel(): { state: PanelState; actions: PanelActions } 
   return (
     ctx ?? {
       state: initialState(),
-      actions: { openFile: noop, pinTab: noop, closeTab: noop, showFiles: noop, closeFiles: noop, showStart: noop, toggle: noop, openTerminal: noopCommand, closeTerminal: noop, selectTerminal: noop, openView: noop, closeView: noop, toggleTree: noop, close: noop, setWidth: noop },
+      actions: { openFile: noop, pinTab: noop, closeTab: noop, showFiles: noop, closeFiles: noop, showStart: noop, toggle: noop, openTerminal: noopCommand, closeTerminal: noop, selectTerminal: noop, openView: noop, closeView: noop, swapView: noop, toggleTree: noop, close: noop, setWidth: noop },
     }
   )
 }

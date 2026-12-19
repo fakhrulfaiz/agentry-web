@@ -10,6 +10,8 @@
 import { useGLTF } from '@react-three/drei'
 import { memo, useMemo, useState } from 'react'
 import * as THREE from 'three'
+import { useIsDark } from '@/ui/shared/use-is-dark'
+import { isDragEnd } from './keys'
 import { SCALE, toWorld, type FurniturePlacement, type FurnitureType, type Workstation } from './layout'
 
 interface FurnitureDef {
@@ -29,9 +31,9 @@ interface FurnitureDef {
 const FURNITURE_DEFS: Record<FurnitureType, FurnitureDef> = {
   desk: {
     url: '/office/desk.glb',
-    scale: [1.5, 1.5, 1.5],
+    scale: [1.875, 1.875, 1.875],
     tint: '#8b5e32',
-    footprint: [100, 55],
+    footprint: [125, 69],
     castShadow: true,
   },
   // The CEO's executive desk (ceo_desk.glb). Keeps its own material (tint null).
@@ -46,14 +48,14 @@ const FURNITURE_DEFS: Record<FurnitureType, FurnitureDef> = {
   chair: {
     url: '/office/chairDesk.glb',
     scale: [1.2, 1.2, 1.2],
-    tint: '#4a5568',
+    tint: '#19398d',
     footprint: [24, 24],
     castShadow: true,
   },
   couch: {
     url: '/office/loungeSofa.glb',
     scale: [1.8, 1.8, 1.8],
-    tint: '#3d5575',
+    tint: '#6a8dd8',
     footprint: [100, 40],
     castShadow: true,
   },
@@ -92,32 +94,24 @@ const FURNITURE_DEFS: Record<FurnitureType, FurnitureDef> = {
   // Desk monitor (computerScreen.glb), lifted onto the desk surface.
   computer: {
     url: '/office/computerScreen.glb',
-    scale: [1.1, 1.1, 1.1],
+    scale: [1.375, 1.375, 1.375],
     tint: '#363c58',
-    footprint: [30, 20],
+    footprint: [38, 25],
     castShadow: true,
     yOffset: 0.61,
-  },
-  pantry: {
-    url: '/office/pantry.glb',
-    scale: [0.00013, 0.00013, 0.00013],
-    tint: null,
-    footprint: [120, 80],
-    castShadow: true,
-    yOffset: 0.007,
-    placementAnchor: [-122984.47, -41638.51],
   },
 }
 
 /**
  * Clone a loaded GLB scene and rebuild every material as a lit PBR material
  * (many source GLBs ship KHR_materials_unlit, which ignores scene lighting).
- * `tint` lerps the base colour 80% toward it; `null` keeps original colours.
+ * `tint` lerps the base colour `strength` (80%) toward it; `null` keeps original colours.
  */
 function tintedClone(
   scene: THREE.Object3D,
   tint: string | null,
   castShadow: boolean,
+  strength = 0.8,
 ): THREE.Object3D {
   const tintColor = tint ? new THREE.Color(tint) : null
   const template = scene.clone(true)
@@ -145,7 +139,7 @@ function tintedClone(
         metalness: 0.0,
         envMapIntensity: 0.85,
       })
-      if (tintColor) lit.color.lerp(tintColor, 0.8)
+      if (tintColor) lit.color.lerp(tintColor, strength)
       return lit
     })
     mesh.material = Array.isArray(mesh.material) ? nextMats : nextMats[0]
@@ -180,10 +174,11 @@ function GlbItem({
   // Draco (CDN) and Meshopt (WASM) decoders are disabled — our GLBs are
   // uncompressed and fetched same-origin.
   const { scene } = useGLTF(def.url, false, false)
-  const resolvedTint = tint === undefined ? def.tint : tint
+  const dark = useIsDark()
+  const resolvedTint = tint === undefined ? (type === 'desk' ? (dark ? '#8fa0cc' : '#f4f6fb') : def.tint) : tint
   const object = useMemo(
-    () => tintedClone(scene, resolvedTint, def.castShadow),
-    [scene, resolvedTint, def.castShadow],
+    () => tintedClone(scene, resolvedTint, def.castShadow, type === 'chair' ? 1 : 0.8),
+    [scene, resolvedTint, def.castShadow, type],
   )
   const scale = useMemo(
     () =>
@@ -225,7 +220,7 @@ function GlbItem({
 
 // Executive desk treatment: the executive desk (its own material) + dark
 // chair, flanked by potted plants.
-const EXEC_CHAIR_TINT = '#171b24'
+const EXEC_CHAIR_TINT = '#19398d'
 const EXEC_CHAIR_SCALE = 1.22
 // Plant offsets (canvas units from the desk's top-left).
 const EXEC_PLANT_LEFT_DX = -95
@@ -273,24 +268,27 @@ export const FurniturePieces = memo(function FurniturePieces({ pieces }: { piece
 export const Workstations = memo(function Workstations({
   workstations,
   onDeskActivate,
+  onDeskHover,
 }: {
   workstations: Workstation[]
   onDeskActivate?: (agentId: string) => void
+  /** The bot whose desk is under the pointer, or null. */
+  onDeskHover?: (agentId: string | null) => void
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   return (
     <>
       {workstations.map((w) => {
         const [ix, , iz] = toWorld(
-          w.isExecutive ? w.deskX : w.deskX + 50,
-          w.isExecutive ? w.deskY : w.deskY - 15,
+          w.isExecutive ? w.deskX : w.deskX + 62,
+          w.isExecutive ? w.deskY : w.deskY - 19,
         )
         const hovered = hoveredId === w.id
         return (
           <group
             key={w.id}
             onClick={(e) => {
-              if (!onDeskActivate) return
+              if (!onDeskActivate || isDragEnd(e)) return
               e.stopPropagation()
               onDeskActivate(w.agentId)
             }}
@@ -298,10 +296,12 @@ export const Workstations = memo(function Workstations({
               if (!onDeskActivate) return
               e.stopPropagation()
               setHoveredId(w.id)
+              onDeskHover?.(w.agentId)
               document.body.style.cursor = 'pointer'
             }}
             onPointerOut={() => {
               setHoveredId((cur) => (cur === w.id ? null : cur))
+              onDeskHover?.(null)
               document.body.style.cursor = 'auto'
             }}
           >
@@ -310,7 +310,7 @@ export const Workstations = memo(function Workstations({
             ) : (
               <group>
                 <GlbItem type="desk" x={w.deskX} y={w.deskY} facingDeg={w.deskFacingDeg} />
-                <GlbItem type="computer" x={w.deskX + 20} y={w.deskY - 40} facingDeg={180} yOffset={0.58} />
+                <GlbItem type="computer" x={w.deskX + 25} y={w.deskY - 50} facingDeg={180} yOffset={0.72} />
                 <GlbItem type="chair" x={w.chairX} y={w.chairY} facingDeg={w.chairFacingDeg} />
               </group>
             )}

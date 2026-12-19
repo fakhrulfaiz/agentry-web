@@ -2,9 +2,11 @@
 
 /**
  * Talk to a bot without leaving the office: the latest lines of its chat, its
- * approval and question cards, and a box to type in. Esc closes it.
+ * approval and question cards, its Kanban card's work (each card has its own chat), New chat, and a box to type in. Esc closes it.
  */
 import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { HStack } from '@astryxdesign/core/HStack'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -13,8 +15,9 @@ import * as stylex from '@stylexjs/stylex'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { Bot, Room, RoomMessage } from '@/api/types'
+import type { Bot, KanbanStatus, Room, RoomMessage } from '@/api/types'
 import { goToLogin, useConversation } from '@/chat/use-conversation'
+import { STATUS_LABEL } from '@/kanban/columns'
 import { ApprovalCard } from '@/ui/chat/ApprovalCard'
 import { Markdown } from '@/ui/chat/Markdown'
 import { QuestionCard } from '@/ui/chat/QuestionCard'
@@ -49,12 +52,16 @@ function LiveAsks({ sessionId, botName }: { sessionId: string; botName: string }
   )
 }
 
-export function OfficeChat({ bot, rooms, roomId: preferredRoomId, onSent, onClose }: {
+export function OfficeChat({ bot, rooms, roomId: preferredRoomId, card, onSent, onGiveCard, onClose }: {
   bot: Bot
   rooms: readonly Room[]
   /** The chat that needs you or is being worked on; else the bot's latest. */
   roomId: string | null
+  /** The Kanban card it is on, else the last one it ran: a card has its own chat, so it is shown apart. */
+  card?: { title: string; sessionId: string; status: KanbanStatus; summary: string | null }
   onSent(text: string): void
+  /** Open a new Kanban card for this bot. */
+  onGiveCard?(botId: string): void
   onClose(): void
 }) {
   const [roomId, setRoomId] = useState<string | null>(null)
@@ -108,6 +115,19 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, onSent, onClos
     end.current?.scrollIntoView?.({ block: 'nearest' })
   }, [lastId])
 
+  const startChat = async () => {
+    setError(null)
+    try {
+      const room = await api.createRoom({ member_bot_ids: [bot.id] })
+      setLines(null)
+      setSessionId(null)
+      setRoomId(room.id)
+      announceBotRosterChanged()
+    } catch (err) {
+      fail(err, 'Could not start a chat.')
+    }
+  }
+
   const send = async () => {
     const line = text.trim()
     if (line === '' || roomId === null || sending) return
@@ -131,7 +151,13 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, onSent, onClos
     <OfficePanel
       label={`Chat with ${bot.name}`}
       title={bot.name}
-      extra={<Link href={chatHref(bot.id, undefined, roomId ?? undefined)}>Full chat</Link>}
+      extra={
+        <HStack gap={2} vAlign="center">
+          <Button label="New chat" size="sm" variant="secondary" onClick={() => void startChat()} />
+          {onGiveCard && <Button label="Give a card" size="sm" variant="secondary" onClick={() => onGiveCard(bot.id)} />}
+          <Link href={chatHref(bot.id, undefined, roomId ?? undefined)}>Full chat</Link>
+        </HStack>
+      }
       onClose={onClose}
     >
       <div {...stylex.props(styles.lines)}>
@@ -144,6 +170,14 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, onSent, onClos
             </VStack>
           ))}
           {sessionId !== null && <LiveAsks key={sessionId} sessionId={sessionId} botName={bot.name} />}
+          {card !== undefined && (
+            <VStack gap={2}>
+              <Text type="supporting" color="secondary">Kanban card: {card.title} · {STATUS_LABEL[card.status]}</Text>
+              {card.summary !== null && <Markdown text={card.summary} />}
+              {card.status === 'running' && <LiveAsks key={card.sessionId} sessionId={card.sessionId} botName={bot.name} />}
+              <Link href={`/bots/chat/${card.sessionId}`}>Open card chat</Link>
+            </VStack>
+          )}
           <div ref={end} />
         </VStack>
       </div>

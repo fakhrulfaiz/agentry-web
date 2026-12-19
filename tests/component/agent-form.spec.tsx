@@ -129,7 +129,7 @@ describe('AgentForm', () => {
     await waitFor(() => expect(apiMock.createAgent).toHaveBeenCalled())
     expect(apiMock.createAgent).toHaveBeenCalledWith({
       model: 'm1', name: 'Reviewer', description: 'Reviews pull requests', delegation: { mode: 'any', agent_ids: [] },
-      instructions: '', metadata: { icon: expect.any(String), color: expect.any(String) }, host_tools: null, multi_agent: { enabled: false }, reasoning: null, apps: null, skills: null, send_policy: 'ask', browser: null, approval_mode: 'ask', always_allow: [], preset: null, tool_groups: {},
+      instructions: '', metadata: { icon: expect.any(String), color: expect.any(String) }, host_tools: null, multi_agent: { enabled: true, max_concurrent_subagents: 3 }, hand_over_coding: false, reasoning: null, apps: null, skills: null, send_policy: 'ask', browser: null, approval_mode: 'ask', always_allow: [], preset: null, tool_groups: {},
     })
     expect(nav.push).toHaveBeenCalledWith('/agents')
   })
@@ -203,7 +203,8 @@ describe('AgentForm description and delegation', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: [] })))
     render(<AgentForm agentId="agent_1" />)
     await userEvent.click(await screen.findByRole('tab', { name: /^Subagents/ }))
-    await userEvent.click(screen.getByRole('switch', { name: /Let this agent delegate to subagents/ }))
+    // New agents start with subagents on, so the delegation controls are already there.
+    expect(await screen.findByRole('switch', { name: /Let this agent delegate to subagents/ })).toBeChecked()
     await userEvent.click(await screen.findByRole('radio', { name: 'Choose' }))
     const reviewer = await screen.findByRole('checkbox', { name: 'Reviewer (Yours)' })
     expect(reviewer).toBeChecked()
@@ -228,7 +229,8 @@ describe('AgentForm description and delegation', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: [] })))
     render(<AgentForm agentId="agent_1" />)
     await userEvent.click(await screen.findByRole('tab', { name: /^Subagents/ }))
-    await userEvent.click(screen.getByRole('switch', { name: /Let this agent delegate to subagents/ }))
+    // New agents start with subagents on, so the delegation controls are already there.
+    expect(await screen.findByRole('switch', { name: /Let this agent delegate to subagents/ })).toBeChecked()
     await userEvent.click(await screen.findByRole('radio', { name: 'Choose' }))
     expect(await screen.findByText('Planner (Library: Agentry)')).toBeInTheDocument()
     expect(await screen.findByText('Security reviewer (Library: ECC)')).toBeInTheDocument()
@@ -241,7 +243,8 @@ describe('AgentForm description and delegation', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: [] })))
     render(<AgentForm agentId="agent_1" />)
     await userEvent.click(await screen.findByRole('tab', { name: /^Subagents/ }))
-    await userEvent.click(screen.getByRole('switch', { name: /Let this agent delegate to subagents/ }))
+    // New agents start with subagents on, so the delegation controls are already there.
+    expect(await screen.findByRole('switch', { name: /Let this agent delegate to subagents/ })).toBeChecked()
     await userEvent.click(await screen.findByRole('radio', { name: 'Choose' }))
     expect(await screen.findByRole('checkbox', { name: 'Reviewer (Yours)' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: 'Off' }))

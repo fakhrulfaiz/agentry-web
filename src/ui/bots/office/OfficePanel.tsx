@@ -6,7 +6,7 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Text } from '@astryxdesign/core/Text'
 import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 
 const styles = stylex.create({
   panel: {
@@ -25,6 +25,7 @@ const styles = stylex.create({
     backgroundColor: colorVars['--color-background-surface'],
     // Above the 3D name tags.
     zIndex: 100000000,
+    outlineStyle: 'none',
   },
 })
 
@@ -37,8 +38,13 @@ export function OfficePanel({ label, title, extra, onClose, children }: {
   onClose(): void
   children: ReactNode
 }) {
+  // Focus comes in on opening (unless a field took it), so Esc closes it and Tab goes through it.
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus({ preventScroll: true })
+  }, [])
   return (
-    <aside aria-label={label} onKeyDown={(e) => { if (e.key === 'Escape') onClose() }} {...stylex.props(styles.panel)}>
+    <aside ref={ref} tabIndex={-1} aria-label={label} onKeyDown={(e) => { if (e.key === 'Escape') onClose() }} {...stylex.props(styles.panel)}>
       <HStack gap={2} vAlign="center" hAlign="between">
         <Text weight="semibold">{title}</Text>
         <HStack gap={2} vAlign="center">

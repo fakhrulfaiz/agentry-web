@@ -4,7 +4,11 @@
  * The empty state at `/`: a large composer with the model picker. The first
  * send creates the session (its title comes from the message) and opens it.
  */
+import { Banner } from '@astryxdesign/core/Banner'
 import { Center } from '@astryxdesign/core/Center'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { ArrowUpTrayIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
 import { VStack } from '@astryxdesign/core/VStack'
 import { Text } from '@astryxdesign/core/Text'
 import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
@@ -15,6 +19,8 @@ import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
 import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgent, OAIProject, SandboxEnvironment, SandboxProvider, SandboxTemplate } from '@/api/types'
 import { seedText } from '@/artifacts/seed'
+import { isCreateKind, isDraftKind } from '@/artifacts/create'
+import { FALLBACK_TITLE, contentTitle, createDraftPromoter } from '@/artifacts/draft'
 import { descriptionOf } from '@/agents/form'
 import { chooseEffort, chooseModel, type AppCommandHandlers } from '@/commands/app-commands'
 import { promptText } from '@/connectors/catalog'
@@ -22,16 +28,32 @@ import { scheduleSeedText } from '@/schedule/seed'
 import { useSkillCommands } from '@/skills/skills-store'
 import { setPendingFirst } from '@/chat/pending-first'
 import { clearDraft, peekDraft } from '@/chat/draft'
+import { clearCanvasSelection, useCanvasSelection } from '@/chat/canvas-selection'
 import { goToLogin } from '@/chat/use-conversation'
 import { Wordmark } from '@/ui/brand/Wordmark'
 import { ErrorBanner, isUnavailable } from '@/ui/errors/ErrorBanner'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Button } from '@astryxdesign/core/Button'
+import type { SessionApp } from '@/api/types'
+import { seedCanvas } from '@/chat/canvas-seed'
+import { parseWorkbook } from '@/chat/sheet'
+import { writeSheetFile } from '@/chat/sheet-file'
+import type { DraftFile } from '@/ui/chat/DraftCanvas'
+import { CanvasLayoutToggle, CanvasSplit, useCanvasLayout } from './CanvasSplit'
+import { PromptChips } from '@/ui/shared/PromptChips'
 import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
 import { SESSIONS_CHANGED } from '@/ui/shell/session-actions'
 import { TopBar } from '@/ui/shell/TopBar'
 import type { UserFile } from '@/chat/attachments'
 import { Message } from './Message'
+import { DraftCanvas } from './DraftCanvas'
+import { CanvasProgressCard } from './CanvasProgressCard'
+import { CreateForm, CREATE_EFFORT } from './CreateForm'
 import { RecentFiles } from './RecentFiles'
 import { Thinking } from './Thinking'
+import { codingTools } from '@/coding/tools'
+import { useCodingMentions } from './use-coding-mentions'
 import { Composer, ContextMenus, type ComposerSettings, type EffortChoice } from './Composer'
 import { canChatIn, environmentMenuLabel, NEW_SANDBOX, templateSummary } from '@/ui/sandboxes/format'
 import { pickModel, readModelCookie } from './model-cookie'
@@ -39,7 +61,19 @@ import { pickModel, readModelCookie } from './model-cookie'
 const styles = stylex.create({
   page: { blockSize: '100%', minBlockSize: 0 },
   chat: { flexGrow: 1, minBlockSize: 0 },
+  draftStage: { flexGrow: 1, minBlockSize: 0, display: 'flex', flexDirection: 'column' },
+  draftChat: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, padding: 12, gap: 12 },
+  draftIntro: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'safe center', gap: 12, flexGrow: 1, minBlockSize: 0, overflowY: 'auto', textAlign: 'center' },
 })
+
+/** Starter chips of a draft; one ending in a space is for the person to finish. */
+const DRAFT_HEADINGS = { sheet: 'What spreadsheet do you need?', doc: 'What are we writing?', deck: 'What are the slides about?' } as const
+
+const DRAFT_PROMPTS = {
+  doc: ['Draft a proposal for ', 'Write meeting notes for ', 'Make a how-to guide for '],
+  sheet: ['Make a monthly budget', 'Build a project tracker', 'Fill in demo data with a chart'],
+  deck: ['Make 5 slides about ', 'Turn my notes into slides: ', 'Make a project update deck'],
+}
 
 type Failure = { message: string; unavailable: boolean; limit?: boolean; retry: () => void }
 
@@ -53,6 +87,11 @@ function NewChatInner() {
   // `?prompt=` (Connectors page Connect) prefills sanitized, length-limited text; the user still presses send.
   const prompt = params.get('prompt')
   const fresh = params.get('fresh')
+  // `?create=slides|website` (Artifacts tiles) shows the create form instead of the greeting and composer.
+  const createParam = params.get('create')
+  const [createKind, setCreateKind] = useState(() => (isCreateKind(createParam) ? createParam : null))
+  // `?create=doc|sheet` (the Docs and Sheets tiles) opens a draft: the editor on blank content, nothing stored until the first real edit or message.
+  const draftKind = isDraftKind(createParam) ? createParam : null
   // `?environment=` (an environment's "New chat here") preselects it in the environment menu.
   const [wantedEnvironment] = useState(() => params.get('environment'))
   // `?project=` (a Project's "New chat here") files the chat under the Project and inherits its defaults.
@@ -63,10 +102,10 @@ function NewChatInner() {
   useEffect(clearDraft, [])
   useEffect(() => {
     // Clean the URL so presets don't linger; the outer wrapper ignores this cleanup navigation.
-    if (seed !== null || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null) {
+    if (seed !== null || (createParam !== null && draftKind === null) || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null) {
       router.replace('/', { scroll: false })
     }
-  }, [seed, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, router])
+  }, [seed, createParam, draftKind, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, router])
   const commands = useSkillCommands()
   const [models, setModels] = useState<string[] | null>(null)
   const [model, setModel] = useState('')
@@ -193,24 +232,119 @@ function NewChatInner() {
     }
   }, [agents, agentsLoaded, environmentsLoaded, project, usableEnvironments, wantedAgent, wantedEnvironment])
 
-  async function start(text: string, files?: UserFile[]) {
+  /** `firstEffort` sets this first message's reasoning effort without touching the composer's choice (the create form asks for a quick first result). */
+  async function start(text: string, files?: UserFile[], firstEffort?: Exclude<EffortChoice, 'auto'>, fromCreate = false) {
+    const sent = firstEffort ?? effort
     setPending({ text, ...(files?.length ? { files } : {}) })
     try {
-      const session = await api.createSession({ text, model, files, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
+      const session = await api.createSession({ text, model, files, ...(sent === 'auto' ? {} : { effort: sent }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
       setPendingFirst(session.id, {
         text,
         ...(files?.length ? { files } : {}),
         startLabel: environmentId?.startsWith(NEW_SANDBOX) ? 'Starting a sandbox…' : 'Starting the chat…',
       })
       window.dispatchEvent(new Event(SESSIONS_CHANGED))
-      router.push(`/c/${encodeURIComponent(session.id)}`)
+      router.push(`/c/${encodeURIComponent(session.id)}${fromCreate ? '?focus=canvas' : ''}`)
     } catch (error) {
       setPending(null)
+      // A failed create gives its message back in the composer.
+      setCreateKind(null)
       setRestore((r) => ({ text, n: (r?.n ?? 0) + 1 }))
       if (isSignedOut(error)) goToLogin()
       else setFailure({ message: error instanceof ApiError ? error.message : 'Could not start the chat.', unavailable: isUnavailable(error), limit: isUsageLimit(error), retry: () => setFailure(null) })
       throw error
     }
+  }
+
+  // A draft becomes a chat on its first real action; the promoter makes sure that happens once.
+  const promoter = useRef(createDraftPromoter({
+    createSession: (input) => api.createSession(input as Parameters<typeof api.createSession>[0]),
+    createSessionApp: (id, body) => api.createSessionApp(id, body),
+    deleteSession: (id) => api.deleteSession(id),
+  }))
+  const readDraft = useRef<(() => string) | null>(null)
+  const draftFile = useRef<DraftFile | null>(null)
+  const draftOpened = useRef(false)
+  const [draftError, setDraftError] = useState<string | null>(null)
+  const [draftComposerOpen, setDraftComposerOpen] = useState(false)
+  // What a starter chip put in the floating composer; the one beside the canvas has `restore`.
+  const [askRestore, setAskRestore] = useState<{ text: string; n: number } | null>(null)
+  const [canvasLayout, setCanvasLayout] = useCanvasLayout()
+  const importDraft = useRef<(() => void) | null>(null)
+  const [draftSending, setDraftSending] = useState(false)
+  /** Stores the draft (and sends `message` as the first turn), then opens the chat with the document beside it. Resolves false while there is nothing to name the chat after. */
+  async function promoteDraft(message?: string, files?: UserFile[], current?: string): Promise<boolean> {
+    if (draftKind === null) return false
+    setDraftError(null)
+    if (message !== undefined) setDraftSending(true)
+    try {
+      const content = current ?? readDraft.current?.() ?? ''
+      const sessionOptions = { model, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }
+      if (draftFile.current !== null) return await promoteFile(draftFile.current, sessionOptions, message, files)
+      const result = await promoter.current.promote({ kind: draftKind, content, ...(message === undefined ? {} : { message }), sessionOptions })
+      if (result === null) return false
+      // The chat's page is a new page: it draws the canvas from this until the API answers.
+      seedCanvas({ app_id: result.appId, title: contentTitle(draftKind, content) ?? FALLBACK_TITLE[draftKind], kind: draftKind, html: content, updated_at: 0, edited: true } as SessionApp)
+      if (draftOpened.current) return true
+      // The chat was made without a turn, so the message starts it now, once the document is in it.
+      if (message !== undefined) {
+        await api.sendMessage(result.sessionId, message, {}, files)
+        setPendingFirst(result.sessionId, { text: message, ...(files?.length ? { files } : {}), startLabel: 'Starting the chat…' })
+      }
+      draftOpened.current = true
+      window.dispatchEvent(new Event(SESSIONS_CHANGED))
+      router.replace(`/c/${encodeURIComponent(result.sessionId)}?app=${encodeURIComponent(result.appId)}&focus=canvas`)
+      return true
+    } catch (error) {
+      if (isSignedOut(error)) goToLogin()
+      else setDraftError(error instanceof ApiError ? error.message : 'Could not start the chat.')
+      // A failed send gives its message back in the composer; the draft stays as it was.
+      if (message !== undefined) setRestore((r) => ({ text: message, n: (r?.n ?? 0) + 1 }))
+      throw error
+    } finally {
+      if (message !== undefined) setDraftSending(false)
+    }
+  }
+
+  /** A draft opened from a file needs nothing stored: the file goes into the new chat's workspace and opens there. */
+  async function promoteFile(held: DraftFile, sessionOptions: object, message?: string, files?: UserFile[]): Promise<boolean> {
+    if (draftOpened.current) return true
+    let bytes: Blob = held.file
+    let name = held.file.name.replace(/[/\\]/gu, '_').replace(/^\.+/u, '') || 'sheet.csv'
+    const content = held.edited ? parseWorkbook(readDraft.current?.() ?? '') : null
+    if (content?.ok) bytes = new Blob([await writeSheetFile(name, content.workbook)])
+    const session = await api.createSession({ text: '', title: message ?? name, ...sessionOptions } as Parameters<typeof api.createSession>[0])
+    try {
+      name = await api.createWorkspaceFile(session.id, name, bytes)
+      if (message !== undefined) {
+        const text = `${message}\n\n> Open file: ${name}`
+        await api.sendMessage(session.id, text, {}, files)
+        setPendingFirst(session.id, { text, ...(files?.length ? { files } : {}), startLabel: 'Starting the chat…' })
+      }
+    } catch (error) {
+      // Nothing started: the empty chat goes away and the draft stays.
+      await api.deleteSession(session.id).catch(() => undefined)
+      throw error
+    }
+    draftOpened.current = true
+    window.dispatchEvent(new Event(SESSIONS_CHANGED))
+    router.replace(`/c/${encodeURIComponent(session.id)}?file=${encodeURIComponent(name)}&focus=canvas`)
+    return true
+  }
+
+  // Coding tools need a sandbox: the chat is made first, empty (no model turn), then the run starts in it.
+  const codingMentions = useCodingMentions({ sandbox: environmentId !== '', runs: [] })
+  async function startCoding(toolId: string, task: string, newSession: boolean) {
+    const session = await api.createSession({ text: '', title: task, model, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
+    try {
+      await codingTools.run(session.id, { to: toolId, task, newSession })
+    } catch (error) {
+      // Nothing started: the empty chat goes away and the text stays in the composer.
+      await api.deleteSession(session.id).catch(() => undefined)
+      throw error
+    }
+    window.dispatchEvent(new Event(SESSIONS_CHANGED))
+    router.push(`/c/${encodeURIComponent(session.id)}`)
   }
 
   const appHandlers = useMemo<AppCommandHandlers>(
@@ -234,19 +368,30 @@ function NewChatInner() {
     [model, models, effort],
   )
   const noModels = models !== null && models.length === 0 && !failure
+  const selection = useCanvasSelection()
   const settings: ComposerSettings = { models, model, onModelChange: setModel, effort, onEffortChange: setEffort, agents: agents.map((a) => ({ id: a.id, name: a.name ?? '', ...(a.built_in ? { builtIn: true, description: descriptionOf(a) } : {}) })), agentId, onAgentChange: setAgentId, environments, environmentId, onEnvironmentChange: setEnvironmentId, environmentLoading: !environmentsLoaded || freshLoading }
-  const composer = (
+  const composerFor = (floating: boolean) => {
+    const filled = floating ? askRestore : restore
+    return (
     <VStack gap={2}>
       <Composer
-      onSend={start}
-      autoFocus
+      quote={draftKind === null || selection === null ? null : { label: selection.label, text: selection.quote, onRemove: clearCanvasSelection }}
+      onSend={draftKind === null ? start : async (text, files) => { await promoteDraft(text, files) }}
+      coding={{ tools: codingMentions, run: startCoding }}
+      // A draft opens on its blank content, which keeps the focus.
+      autoFocus={draftKind === null}
+      {...(draftKind === null ? { density: pending ? 'balanced' as const : 'spacious' as const } : {
+        slim: true,
+        tucked: floating,
+        // Who runs the chat and where is chosen before it exists, so it sits with Attach on the row under the input.
+        extraActions: <ContextMenus settings={settings} />,
+      })}
       isDisabled={!model}
       commands={commands}
       appHandlers={appHandlers}
-      density={pending ? 'balanced' : 'spacious'}
-      key={restore?.n ?? 0}
-      initialValue={restore?.text ?? initialValue}
-      placeholder="How can Agentry help today?"
+      key={filled?.n ?? 0}
+      initialValue={filled?.text ?? initialValue}
+      placeholder={draftKind === null ? 'How can Agentry help today?' : draftKind === 'doc' ? 'Ask Agentry to write it' : draftKind === 'deck' ? 'Ask Agentry to make the slides' : 'Ask Agentry to fill it in'}
       status={
         failure && !failure.unavailable && !failure.limit
           ? { type: 'error', message: failure.message }
@@ -257,16 +402,46 @@ function NewChatInner() {
       settings={settings}
       />
       {/* Who runs the chat and where: under the input, so a long sandbox name does not crowd it. */}
-      {!pending && <ContextMenus settings={settings} />}
+      {!pending && draftKind === null && <ContextMenus settings={settings} />}
       {!pending && directory && <Text type="supporting">in /workspace/{directory}</Text>}
     </VStack>
-  )
+    )
+  }
+  const composer = composerFor(false)
   return (
     <VStack xstyle={styles.page}>
       <TopBar />
       {failure?.limit && <UsageLimitBanner message={failure.message} />}
       {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={failure.retry} />}
-      {pending ? (
+      {draftKind !== null ? (
+        <div {...stylex.props(styles.draftStage)} data-testid="new-chat-draft">
+          {draftError !== null && <Banner status="error" title={draftError} />}
+          <CanvasSplit
+            // A failure or a missing model is told in the composer, and both layouts show it.
+            layout={canvasLayout}
+            onLayoutChange={setCanvasLayout}
+            chat={
+              <div {...stylex.props(styles.draftChat)}>
+                <div {...stylex.props(styles.draftIntro)}>
+                  <Heading level={2}>{DRAFT_HEADINGS[draftKind]}</Heading>
+                  {DRAFT_PROMPTS[draftKind].map((text) => (
+                    <Button key={text} label={text.trim()} size="sm" variant="secondary" onClick={() => setRestore((r) => ({ text, n: (r?.n ?? 0) + 1 }))} />
+                  ))}
+                  {draftKind === 'sheet' && <Button label="Import a spreadsheet" size="sm" variant="ghost" icon={<Icon icon={ArrowUpTrayIcon} size="sm" />} onClick={() => importDraft.current?.()} />}
+                </div>
+                {draftSending && <CanvasProgressCard label="Starting the chat…" live />}
+                {composer}
+              </div>
+            }
+            canvas={<DraftCanvas kind={draftKind} readRef={readDraft} fileRef={draftFile} importRef={importDraft} showImport={canvasLayout === 'full'} end={<CanvasLayoutToggle layout={canvasLayout} onChange={setCanvasLayout} />} />}
+            ask={composerFor(true)}
+            open={draftComposerOpen}
+            onOpenChange={setDraftComposerOpen}
+            status={draftSending ? <CanvasProgressCard label="Starting the chat…" live /> : undefined}
+            askHeader={<HStack hAlign="center" paddingBlock={1}><PromptChips label="Starter prompts" prompts={DRAFT_PROMPTS[draftKind]} onPick={(text) => { setAskRestore((r) => ({ text, n: (r?.n ?? 0) + 1 })) }} /></HStack>}
+          />
+        </div>
+      ) : pending ? (
         // Like an open chat from the first send: the message on top, the composer docked at the bottom.
         <VStack xstyle={styles.chat} data-testid="new-chat-pending">
           <ChatLayout xstyle={styles.chat} density="spacious" composer={composer}>
@@ -280,11 +455,19 @@ function NewChatInner() {
       ) : (
         <Center axis="both" padding={6} paddingBlockStart={10} minHeight="85%" data-testid="new-chat-start">
           <VStack gap={6} width="100%" maxWidth={760} hAlign="stretch">
-            <Center>
-              <Wordmark size="lg" />
-            </Center>
-            {composer}
-            <RecentFiles />
+            {createKind ? (
+              <Center>
+                <CreateForm kind={createKind} onCreate={(text) => void start(text, undefined, CREATE_EFFORT, true).catch(() => undefined)} />
+              </Center>
+            ) : (
+              <>
+                <Center>
+                  <Wordmark size="lg" />
+                </Center>
+                {composer}
+                <RecentFiles />
+              </>
+            )}
           </VStack>
         </Center>
       )}
@@ -299,9 +482,10 @@ function actionKeyFrom(params: { get(name: string): string | null }): string | n
   const environment = params.get('environment')
   const project = params.get('project')
   const fresh = params.get('fresh')
+  const create = params.get('create')
   const agent = params.get('agent')
-  if (seed || schedule || prompt || environment || project || agent) {
-    return `preset:${seed ?? ''}|${schedule ?? ''}|${prompt ?? ''}|${environment ?? ''}|${project ?? ''}|${agent ?? ''}`
+  if (seed || create || schedule || prompt || environment || project || agent) {
+    return `preset:${seed ?? ''}|${create ?? ''}|${schedule ?? ''}|${prompt ?? ''}|${environment ?? ''}|${project ?? ''}|${agent ?? ''}`
   }
   if (fresh) return `fresh:${fresh}`
   return null
@@ -312,14 +496,14 @@ export function NewChat() {
   const params = useSearchParams()
   const actionKey = actionKeyFrom(params)
   const lastAction = useRef<string | null>(actionKey)
-  const cleaning = useRef(actionKey !== null)
+  const cleaning = useRef(actionKey !== null && !isDraftKind(params.get('create')))
   const [innerKey, setInnerKey] = useState(0)
 
   useEffect(() => {
     if (actionKey) {
       if (actionKey === lastAction.current) return
       lastAction.current = actionKey
-      cleaning.current = true
+      cleaning.current = !isDraftKind(params.get('create'))
       setInnerKey((k) => k + 1)
       return
     }

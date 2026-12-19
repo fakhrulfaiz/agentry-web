@@ -1,4 +1,4 @@
-/** Pictures the office hangs on its walls, drawn on canvases: bot portraits, the team board and a clock. */
+/** Pictures the office hangs on its walls, drawn on canvases: bot portraits and a clock. */
 import * as THREE from 'three'
 import { HUES } from '@/ui/brand/palette'
 import { BODIES, FACES } from '../mascot-shapes'
@@ -60,46 +60,24 @@ export function drawPortrait(ctx: CanvasRenderingContext2D, name: string, look: 
   ctx.fillText(name, 128, 282, 232)
 }
 
-export interface TeamCounts {
-  working: number
-  waiting: number
-  resting: number
-}
-
-/** The live team board. 640 × 400. */
-export function drawBoard(ctx: CanvasRenderingContext2D, counts: TeamCounts) {
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, 640, 400)
-  ctx.fillStyle = '#19398d'
-  ctx.font = `700 44px ${FONT}`
-  ctx.textAlign = 'left'
-  ctx.fillText('Team now', 40, 72)
-  const rows: Array<[string, number, string]> = [
-    ['Working', counts.working, '#4f8cff'],
-    ['Needs you', counts.waiting, '#ff9f0a'],
-    ['Resting', counts.resting, '#8a93a3'],
-  ]
-  rows.forEach(([label, count, color], i) => {
-    const y = 150 + i * 90
-    ctx.fillStyle = color
-    ctx.beginPath()
-    ctx.arc(56, y - 14, 14, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#2b303b'
-    ctx.font = `500 42px ${FONT}`
-    ctx.textAlign = 'left'
-    ctx.fillText(label, 96, y)
-    ctx.font = `700 60px ${FONT}`
-    ctx.textAlign = 'right'
-    ctx.fillText(String(count), 600, y + 4)
-  })
+/** A department's sign: a plate (white, dark in the dark theme), a bar in its colour and its name. 512 × 160. */
+export function drawAreaSign(ctx: CanvasRenderingContext2D, name: string, hue: string, isDark = false) {
+  ctx.fillStyle = isDark ? '#1f2740' : '#ffffff'
+  ctx.fillRect(0, 0, 512, 160)
+  ctx.fillStyle = hue
+  ctx.fillRect(0, 0, 28, 160)
+  ctx.fillStyle = isDark ? '#e8edfb' : '#1b2130'
+  ctx.font = `700 78px ${FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(name, 276, 84, 450)
 }
 
 /** A wall clock showing `time`. 256 × 256, transparent outside the dial. */
-export function drawClock(ctx: CanvasRenderingContext2D, time: Date) {
+export function drawClock(ctx: CanvasRenderingContext2D, time: Date, isDark = false) {
   ctx.translate(128, 128)
-  ctx.fillStyle = '#ffffff'
-  ctx.strokeStyle = '#2b303b'
+  ctx.fillStyle = isDark ? '#1f2740' : '#ffffff'
+  ctx.strokeStyle = isDark ? '#e8edfb' : '#2b303b'
   ctx.lineWidth = 12
   ctx.beginPath()
   ctx.arc(0, 0, 118, 0, Math.PI * 2)
@@ -117,7 +95,7 @@ export function drawClock(ctx: CanvasRenderingContext2D, time: Date) {
   for (let i = 0; i < 12; i++) {
     ctx.save()
     ctx.rotate((i / 12) * Math.PI * 2)
-    ctx.fillStyle = '#2b303b'
+    ctx.fillStyle = isDark ? '#e8edfb' : '#2b303b'
     ctx.fillRect(-3, -104, 6, 14)
     ctx.restore()
   }
@@ -162,14 +140,14 @@ export function drawSite(ctx: CanvasRenderingContext2D, name: string, host: stri
 }
 
 /** The sign over a station: its name and one live line; amber when it wants a look. 256 × 128. */
-export function drawSign(ctx: CanvasRenderingContext2D, name: string, line: string, alert: boolean) {
-  ctx.fillStyle = alert ? '#fff4d6' : '#ffffff'
+export function drawSign(ctx: CanvasRenderingContext2D, name: string, line: string, alert: boolean, isDark = false) {
+  ctx.fillStyle = isDark ? (alert ? '#4a3a12' : '#1f2740') : alert ? '#fff4d6' : '#ffffff'
   ctx.fillRect(0, 0, 256, 128)
   ctx.textAlign = 'center'
-  ctx.fillStyle = '#1f2430'
+  ctx.fillStyle = isDark ? '#e8edfb' : '#1f2430'
   ctx.font = `700 34px ${FONT}`
   ctx.fillText(name, 128, line ? 56 : 76, 236)
-  ctx.fillStyle = alert ? '#8a5a00' : '#6b7280'
+  ctx.fillStyle = isDark ? (alert ? '#ffd77a' : '#aab6d8') : alert ? '#8a5a00' : '#6b7280'
   ctx.font = `500 26px ${FONT}`
   if (line) ctx.fillText(line, 128, 100, 236)
 }

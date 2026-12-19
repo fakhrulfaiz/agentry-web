@@ -16,7 +16,7 @@ export function inboxSections(roster: Pick<BotRosterState, 'bots' | 'rooms' | 's
   const recent: InboxItem[] = []
   // `botRows` is already ordered newest first.
   for (const row of botRows({ ...roster, query: '' })) {
-    if (row.roomId === null || needing.has(row.roomId)) continue
+    if (row.roomId === null || needing.has(row.roomId) || row.status === 'needs you') continue
     const status = roster.statusByRoomId[row.roomId]
     const item = { bot: row.bot, href: chatHref(row.bot.id), at: row.lastAt, status: row.subtitle }
     if (status === 'working' || status === 'queued') working.push(item)

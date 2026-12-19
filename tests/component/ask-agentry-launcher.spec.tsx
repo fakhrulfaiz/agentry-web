@@ -57,6 +57,19 @@ describe('global Ask Agentry launcher', () => {
     expect(screen.queryByText('AskAgentryPanel stub')).not.toBeInTheDocument()
   })
 
+  it('sits right before a dialog\'s text Close button, never on top of it', async () => {
+    render(
+      <>
+        <dialog open aria-label="Card"><div><button>Close</button></div></dialog>
+        <AskAgentryLauncher />
+      </>,
+    )
+    const close = await screen.findByText('Close')
+    const ask = (await screen.findAllByRole('button', { name: 'Ask Agentry' }))[0]!
+    expect(close.parentElement).toContainElement(ask)
+    expect(ask.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('opens the drawer in place from the floating button', async () => {
     render(<AskAgentryLauncher />)
     await userEvent.click(screen.getByRole('button', { name: 'Ask Agentry' }))

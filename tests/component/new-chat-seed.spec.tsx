@@ -44,13 +44,42 @@ afterEach(() => cleanup())
 describe('New chat prefill from the URL', () => {
   it.each([
     ['docs', '/office-docx'],
-    ['slides', '/office-pptx'],
+    ['slides', 'Make slides about'],
+    ['website', 'Build a website for'],
     ['data', '/office-xlsx'],
   ])('?seed=%s starts the composer with %s and clears the query', async (seed, text) => {
     nav.query = `seed=${seed}`
     render(<NewChat />)
     await waitFor(() => expect(input()).toHaveTextContent(text))
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
+  })
+
+  it('?create=slides shows the form; Create sends the topic, count and style as the first message', async () => {
+    nav.query = 'create=slides'
+    apiMock.createSession.mockResolvedValue({ id: 's1' })
+    render(<NewChat />)
+    const user = userEvent.setup()
+    const create = await screen.findByRole('button', { name: 'Create' })
+    expect(create).toHaveAttribute('aria-disabled', 'true')
+    await user.type(screen.getByRole('textbox', { name: /Topic/ }), 'Cats')
+    await user.click(screen.getByRole('button', { name: '8' }))
+    await user.click(screen.getByRole('button', { name: 'Dark' }))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalled())
+    const text = apiMock.createSession.mock.calls[0][0].text as string
+    expect(text).toMatch(/^Make 8 slides about Cats\. Show them in the canvas\.\nStyle: Dark\. /)
+    expect(apiMock.createSession.mock.calls[0][0].effort).toBe('low')
+  })
+
+  it('a normal composer send keeps the composer effort (none while Auto)', async () => {
+    nav.query = ''
+    apiMock.createSession.mockReset()
+    apiMock.createSession.mockResolvedValue({ id: 's1' })
+    render(<NewChat />)
+    await userEvent.type(input(), 'hello{Enter}')
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalled())
+    expect(apiMock.createSession.mock.calls[0][0]).not.toHaveProperty('effort')
   })
 
   it('?schedule=1 starts the composer with the schedule request and the browser time zone, then clears the query', async () => {

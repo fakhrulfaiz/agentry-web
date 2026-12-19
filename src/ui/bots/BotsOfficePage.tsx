@@ -2,18 +2,24 @@
 
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { HStack } from '@astryxdesign/core/HStack'
-import { Layout } from '@astryxdesign/core/Layout'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Icon } from '@astryxdesign/core/Icon'
 import { Spinner } from '@astryxdesign/core/Spinner'
-import { Text } from '@astryxdesign/core/Text'
+import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { Squares2X2Icon } from '@heroicons/react/24/outline'
+import * as stylex from '@stylexjs/stylex'
 import { VStack } from '@astryxdesign/core/VStack'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { OAIAgent } from '@/api/types'
+import { useKanban } from '@/kanban/use-kanban'
+import { useCardLayer } from '@/ui/kanban/use-card-layer'
 import { environmentName } from '@/ui/sandboxes/format'
 import { screenUrl } from '@/ui/shared/DesktopScreen'
 import { useProblems } from '@/problems/use-problems'
 import { money } from '@/usage/format'
+import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
 import { isTypingTarget } from './office/keys'
 import { SandboxPanel } from './office/SandboxPanel'
 import { SitePanel } from './office/SitePanel'
@@ -24,14 +30,17 @@ import { useOfficeSites } from './office/use-office-sites'
 import { useOfficeSandboxes } from './office/use-office-sandboxes'
 import { OfficeChat } from './office/OfficeChat'
 import { OfficeFinder } from './office/OfficeFinder'
+import { KanbanPanel } from './office/KanbanPanel'
+import { botCard, runningCards, wallColumns } from './office/kanban-wall'
+import { usePacedCards } from './office/use-paced-cards'
 import { OfficeMap } from './office/OfficeMap'
 import { EMPTY_MAP, type MapSnapshot } from './office/office-map'
-import { OfficeTour } from './office/OfficeTour'
+import { OfficeShortcuts } from './office/OfficeShortcuts'
+import { OfficeToolbar } from './office/OfficeToolbar'
+import { useNewBot } from './use-new-bot'
 import { currentSeason } from './office/Seasonal'
 import { useOfficeSound } from './office/use-office-sound'
-import { DESK_CAPACITY } from './office/layout'
-import { SHOWN_RACKS } from './office/racks'
-import { SHOWN_STANDS } from './office/decor-layout'
+import { CANVAS_W, teamRoomDepth } from './office/layout'
 import { statusWords } from './BotStatusMark'
 import { officeActivity } from './office/office-activity'
 import { botPanel } from './panel-store'
@@ -40,8 +49,17 @@ import { botRows } from './bot-rows'
 import { botMascotOf } from './BotAvatar'
 import { BotDock } from './BotDock'
 import { useBotRoster } from './use-bot-roster'
-import { PageTitle } from '@/ui/shared/PageTitle'
 import type { OfficeBot } from './office/BotAvatar'
+
+const styles = stylex.create({
+  // The scene fills the whole slot; the controls float over it.
+  stage: { position: 'relative', flexGrow: 1, minBlockSize: 0, inlineSize: '100%', overflow: 'hidden', backgroundColor: colorVars['--color-background-body'] },
+  loading: { position: 'absolute', insetBlockStart: spacingVars['--spacing-6'], insetInlineStart: spacingVars['--spacing-4'] },
+  // Under the bar, above the 3D name tags.
+  alerts: { position: 'absolute', insetBlockStart: 64, insetInlineStart: spacingVars['--spacing-3'], maxInlineSize: 'min(480px, calc(100% - 24px))', zIndex: 100000000 },
+  empty: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
+  emptyCard: { pointerEvents: 'auto', backgroundColor: colorVars['--color-background-surface'], padding: spacingVars['--spacing-6'], borderRadius: 16 },
+})
 
 const BotsOfficeScene = dynamic(() => import('./office/BotsOfficeScene'), { ssr: false })
 
@@ -80,10 +98,25 @@ export function BotsOfficePage() {
       statusByRoomId: roster.statusByRoomId,
       lastAtByRoomId: roster.lastAtByRoomId,
       routineByBotId: roster.routineByBotId,
+      needs: roster.needs,
       query: '',
     })
     return [...all].sort((a, b) => Number(Boolean(b.bot.crowned)) - Number(Boolean(a.bot.crowned)))
-  }, [roster.bots, roster.rooms, roster.statusByRoomId, roster.lastAtByRoomId, roster.routineByBotId])
+  }, [roster.bots, roster.rooms, roster.statusByRoomId, roster.lastAtByRoomId, roster.routineByBotId, roster.needs])
+
+  // The Kanban wall: only the current bots' cards. A failed list leaves the wall empty and the panel shows why.
+  const board = useKanban()
+  const botIds = useMemo(() => new Set(roster.bots.map((bot) => bot.id)), [roster.bots])
+  const cards = useMemo(() => (board.cards === null ? null : board.cards.filter((c) => c.assignee !== null && botIds.has(c.assignee))), [board.cards, botIds])
+  const botAgents = useMemo(() => roster.bots.map((bot) => ({ id: bot.id, name: bot.name }) as OAIAgent), [roster.bots])
+  const cardLayer = useCardLayer({ board, cards: cards ?? [], agents: botAgents, isAssigneeRequired: true })
+  // The wall, tray and desks change when a bot gets there; the walks, the panel and the drawer follow the board.
+  const reducedMotion = usePrefersReducedMotion()
+  const [paced, onCardStop] = usePacedCards(cards, !reducedMotion)
+  const cardByBotId = useMemo(() => runningCards(paced ?? []), [paced])
+  const hueOf = useMemo(() => new Map(roster.bots.map((bot) => [bot.id, botMascotOf(bot).color] as const)), [roster.bots])
+  const wall = useMemo(() => wallColumns(paced ?? [], (id) => hueOf.get(id) ?? null), [paced, hueOf])
+  const reviewCount = wall.find((column) => column.id === 'review')?.count ?? 0
 
   const { refresh } = roster
   useEffect(() => {
@@ -94,7 +127,7 @@ export function BotsOfficePage() {
   }, [refresh])
 
   /** The one panel open over the office. */
-  const [panel, setPanel] = useState<{ kind: 'chat' | 'sandbox' | 'site'; id: string } | { kind: 'station'; id: StationKind } | { kind: 'find' } | null>(null)
+  const [panel, setPanel] = useState<{ kind: 'chat' | 'sandbox' | 'site'; id: string } | { kind: 'station'; id: StationKind } | { kind: 'find' } | { kind: 'shortcuts' } | { kind: 'kanban'; focus?: 'review' } | null>(null)
   const mapRef = useRef<MapSnapshot>(EMPTY_MAP)
   const [spot, setSpot] = useState<{ x: number; y: number; seq: number } | null>(null)
   const [isSoundOn, setIsSoundOn] = useState(false)
@@ -104,7 +137,8 @@ export function BotsOfficePage() {
   const spend = useOfficeSpend()
   const { problems, refresh: refreshProblems } = useProblems()
   const [visit, setVisit] = useState<{ botId: string; seq: number } | null>(null)
-  const [quiet, setQuiet] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const { addBot, busy: isAddingBot } = useNewBot()
   const sandboxes = useOfficeSandboxes()
   const [summoned, setSummoned] = useState<Record<string, { text: string; at: number }>>({})
   useEffect(() => {
@@ -113,8 +147,8 @@ export function BotsOfficePage() {
     const timer = setTimeout(() => setSummoned({}), newest + SUMMON_MS - Date.now())
     return () => clearTimeout(timer)
   }, [summoned])
-  // A bot you just messaged heads to its computer at once, before the roster says so.
-  const officeRows = rows.map((row) => (summoned[row.bot.id] && row.status === 'available' ? { ...row, status: 'working' as const } : row))
+  // A bot you just messaged, or one on a Kanban card (its own chat may be quiet), is at its desk too.
+  const officeRows = rows.map((row) => ((summoned[row.bot.id] || cardByBotId.has(row.bot.id)) && row.status === 'available' ? { ...row, status: 'working' as const } : row))
 
   const activity = officeActivity({
     rows: officeRows,
@@ -123,6 +157,7 @@ export function BotsOfficePage() {
     lastTextByRoomId: roster.lastTextByRoomId,
     needs: roster.needs,
     computers: roster.computers,
+    cardByBotId,
   })
 
   const bots: OfficeBot[] = officeRows.map((row) => {
@@ -132,6 +167,7 @@ export function BotsOfficePage() {
     name: row.bot.name,
     status: row.status,
     isCeo: Boolean(row.bot.crowned),
+    departmentId: row.bot.department_id ?? null,
     look: botMascotOf(row.bot),
       onSelect: () => setPanel({ kind: 'chat', id: row.bot.id }),
       bubble: summoned[row.bot.id] && !now.isCalling ? summoned[row.bot.id]!.text.slice(0, 60) : now.bubble,
@@ -155,22 +191,35 @@ export function BotsOfficePage() {
 
   useOfficeSound(isSoundOn, bots.filter((bot) => bot.status === 'working' || bot.status === 'queued').length)
 
-  // N goes to the next bot that is waiting for you.
+  // N, or the button in the bar, goes to the next bot that is waiting for you.
   const waiting = officeRows.filter((row) => row.status === 'needs you').map((row) => row.bot.id).join('|')
+  const nextWaiting = useCallback(() => {
+    const ids = waiting ? waiting.split('|') : []
+    if (ids.length === 0) {
+      setNotice('Nobody needs you')
+      return
+    }
+    const next = ids[(ids.indexOf(visit?.botId ?? '') + 1) % ids.length]!
+    setVisit((last) => ({ botId: next, seq: (last?.seq ?? 0) + 1 }))
+    // Walking, you press E on arrival; otherwise the chat opens straight away.
+    if (!walkMode) setPanel({ kind: 'chat', id: next })
+  }, [waiting, walkMode, visit])
+  const nextWaitingRef = useRef(nextWaiting)
+  nextWaitingRef.current = nextWaiting
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code !== 'KeyN' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return
-      const ids = waiting ? waiting.split('|') : []
-      setQuiet(ids.length === 0)
-      if (ids.length === 0) return
       e.preventDefault()
-      setVisit((last) => ({ botId: ids[(ids.indexOf(last?.botId ?? '') + 1) % ids.length]!, seq: (last?.seq ?? 0) + 1 }))
-      // Walking, you press E on arrival; otherwise the chat opens straight away.
-      if (!walkMode) setPanel({ kind: 'chat', id: ids[(ids.indexOf(visit?.botId ?? '') + 1) % ids.length]! })
+      nextWaitingRef.current()
     }
     window.addEventListener('keydown', down)
     return () => window.removeEventListener('keydown', down)
-  }, [waiting, walkMode, visit])
+  }, [])
+  useEffect(() => {
+    if (notice === null) return
+    const timer = setTimeout(() => setNotice(null), 3000)
+    return () => clearTimeout(timer)
+  }, [notice])
 
   const racks = sandboxes.list.map((env) => ({
     id: env.id,
@@ -186,12 +235,7 @@ export function BotsOfficePage() {
     isNew: Date.now() / 1000 - site.updated_at < NEW_SECONDS,
     onSelect: () => setPanel({ kind: 'site', id: site.id }),
   }))
-  const employees = rows.filter((row) => !row.bot.crowned).length
-  const overflow = [
-    employees > DESK_CAPACITY ? `${employees - DESK_CAPACITY} bots work from the lounge (${DESK_CAPACITY} desks)` : '',
-    racks.length > SHOWN_RACKS ? `${racks.length - SHOWN_RACKS} servers are not shown` : '',
-    stands.length > SHOWN_STANDS ? `${stands.length - SHOWN_STANDS} sites are not shown` : '',
-  ].filter(Boolean)
+  const depth = teamRoomDepth(bots, roster.departments, racks.length, stands.length)
   const waitingCount = roster.needs.length + problems.length
   const stations = STATIONS.map((station) => ({
     id: station.kind,
@@ -207,99 +251,114 @@ export function BotsOfficePage() {
 
   const chatRow = panel?.kind === 'chat' ? officeRows.find((row) => row.bot.id === panel.id) : undefined
   const chatRoomId = chatRow
-    ? (roster.needs.find((need) => need.botId === chatRow.bot.id)?.roomId
+    ? (roster.needs.find((need) => need.botId === chatRow.bot.id && !need.isCard)?.roomId
       ?? botChats(chatRow.bot.id, roster.rooms).find((room) => roster.statusByRoomId[room.id] !== 'available')?.id
       ?? null)
     : null
+  const chatCard = chatRow && botCard(cards ?? [], chatRow.bot.id)
 
   return (
-    <BotDock scrollContent>
-      <Layout height="auto" padding={4} contentWidth={1100}>
-        <VStack gap={4} paddingBlock={10} paddingInline={4}>
-          <HStack gap={3} vAlign="center" wrap="wrap">
-            <VStack gap={1}>
-              <PageTitle>Office</PageTitle>
-              <Text color="secondary">Your bots in one room. Click a bot, or walk up and press E, to chat.</Text>
-            </VStack>
-            <div style={{ flex: 1 }} />
-            <Button
-              label={walkMode ? 'Exit walk' : 'Walk in office'}
-              variant={walkMode ? 'secondary' : 'primary'}
-              onClick={() => setWalkMode((w) => !w)}
+    <BotDock>
+      <div {...stylex.props(styles.stage)}>
+        {!roster.loaded ? (
+          <div {...stylex.props(styles.loading)}><Spinner size="sm" label="Loading your bots…" /></div>
+        ) : (
+          <>
+            <BotsOfficeScene depth={depth} cards={cards} onCardStop={onCardStop} wall={wall} reviewCount={reviewCount} onOpenCard={cardLayer.open} onOpenKanban={() => setPanel({ kind: 'kanban' })} onOpenReview={() => setPanel({ kind: 'kanban', focus: 'review' })} bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
+            {walkMode && <OfficeMap depth={depth} racks={racks.length} snapshotRef={mapRef} onPick={(x, y) => setSpot((last) => ({ x: Math.min(CANVAS_W - 40, Math.max(40, x)), y: Math.min(depth - 60, Math.max(60, y)), seq: (last?.seq ?? 0) + 1 }))} />}
+            <OfficeToolbar
+              isWalking={walkMode}
+              onWalkChange={setWalkMode}
+              onFind={() => setPanel({ kind: 'find' })}
+              isSoundOn={isSoundOn}
+              onSoundChange={setIsSoundOn}
+              onShortcuts={() => setPanel({ kind: 'shortcuts' })}
+              onKanban={() => setPanel({ kind: 'kanban' })}
+              needsCount={officeRows.filter((row) => row.status === 'needs you').length}
+              onNeeds={nextWaiting}
+              notice={notice}
             />
-            <Button label="Find" variant="secondary" onClick={() => setPanel({ kind: 'find' })} />
-            <Button label={isSoundOn ? 'Sound on' : 'Sound off'} variant="secondary" onClick={() => setIsSoundOn((on) => !on)} />
-            <Button label="All bots" variant="secondary" onClick={() => router.push('/bots')} />
-          </HStack>
-          <Text type="supporting" color="secondary">
-            Arrows turn the camera · + − zoom · WASD {walkMode ? 'walk or click the floor · Shift runs · E use · V computer' : 'move the view'} · N who needs you
-            {quiet && !waiting && ' · Nobody needs you'}
-          </Text>
-          {overflow.length > 0 && <Text type="supporting" color="secondary">{overflow.join(' · ')}. Find lists all of them.</Text>}
-          {roster.error && <Banner status="error" title={roster.error} />}
-          {!roster.loaded ? <Spinner size="sm" label="Loading your bots…" /> : (
-            <>
-              <div style={{ position: 'relative', width: '100%', height: 'min(74vh, 760px)', minHeight: 440, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--color-border-secondary, #dfe3ea)' }}>
-                <BotsOfficeScene bots={bots} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
-                <OfficeMap snapshotRef={mapRef} onPick={(x, y) => setSpot((last) => ({ x: Math.min(1760, Math.max(40, x)), y: Math.min(1700, Math.max(140, y)), seq: (last?.seq ?? 0) + 1 }))} />
-                <OfficeTour />
-                {panel?.kind === 'find' && (
-                  <OfficeFinder
-                    bots={officeRows.map((row) => ({ id: row.bot.id, name: row.bot.name, state: statusWords(row.status), onPick: () => { setVisit((last) => ({ botId: row.bot.id, seq: (last?.seq ?? 0) + 1 })); close() } }))}
-                    servers={racks.map((rack) => ({ id: rack.id, name: rack.name, state: '', onPick: rack.onSelect }))}
-                    sites={stands.map((stand) => ({ id: stand.id, name: stand.name, state: stand.host, onPick: stand.onSelect }))}
-                    onClose={close}
-                  />
-                )}
-                {openSandbox && (
-                  <SandboxPanel
-                    key={openSandbox.id}
-                    environment={openSandbox}
-                    onChanged={sandboxes.replace}
-                    onClose={close}
-                  />
-                )}
-                {openSite && (
-                  <SitePanel
-                    key={openSite.id}
-                    site={openSite}
-                    publisher={roster.bots.find((bot) => bot.id === openSite.bot_id)?.name}
-                    onRemoved={sites.remove}
-                    onClose={close}
-                  />
-                )}
-                {panel?.kind === 'station' && (
-                  <StationPanel
-                    key={panel.id}
-                    kind={panel.id}
-                    data={{
-                      bots: roster.bots,
-                      needs: roster.needs.flatMap((need) => (need.botId ? [{ botId: need.botId, name: roster.bots.find((bot) => bot.id === need.botId)?.name ?? 'A bot', summary: need.prompt }] : [])),
-                      problems,
-                      onOpenChat: (botId) => setPanel({ kind: 'chat', id: botId }),
-                      onProblemsChanged: () => void refreshProblems(),
-                    }}
-                    onClose={close}
-                  />
-                )}
-                {chatRow && (
-                  <OfficeChat
-                    key={chatRow.bot.id}
-                    bot={chatRow.bot}
-                    rooms={roster.rooms}
-                    roomId={chatRoomId}
-                    onSent={(text) => setSummoned((old) => ({ ...old, [chatRow.bot.id]: { text, at: Date.now() } }))}
-                    onClose={close}
-                  />
-                )}
+            {(roster.error || board.actionError !== null) && (
+              <div {...stylex.props(styles.alerts)}>
+                <VStack gap={2}>
+                  {roster.error && <Banner status="error" title={roster.error} />}
+                  {board.actionError !== null && <Banner status="error" title={board.actionError} endContent={<Button label="Dismiss" size="sm" onClick={board.clearActionError} />} />}
+                </VStack>
               </div>
-              {bots.length === 0 && (
-                <Text color="secondary">No bots yet — create one from the Overview and it will appear in the office.</Text>
-              )}
-            </>
-          )}
-        </VStack>
-      </Layout>
+            )}
+            {bots.length === 0 && !roster.error && (
+              <div {...stylex.props(styles.empty)}>
+                <div {...stylex.props(styles.emptyCard)}>
+                  <EmptyState
+                    icon={<Icon icon={Squares2X2Icon} size="lg" color="secondary" />}
+                    title="No bots yet."
+                    actions={<Button label="New bot" variant="primary" isLoading={isAddingBot} onClick={() => void addBot()} />}
+                  />
+                </div>
+              </div>
+            )}
+            {panel?.kind === 'shortcuts' && <OfficeShortcuts onClose={close} />}
+            {panel?.kind === 'kanban' && (
+              <KanbanPanel
+                cards={cards ?? []}
+                botName={(id) => roster.bots.find((bot) => bot.id === id)?.name ?? 'A bot'}
+                error={board.error}
+                focus={panel.focus}
+                onOpen={cardLayer.open}
+                onNew={() => cardLayer.create()}
+                onClose={close}
+              />
+            )}
+            {cardLayer.layer}
+            {panel?.kind === 'find' && (
+              <OfficeFinder
+                bots={officeRows.map((row) => ({ id: row.bot.id, name: row.bot.name, state: statusWords(row.status), onPick: () => { setVisit((last) => ({ botId: row.bot.id, seq: (last?.seq ?? 0) + 1 })); close() } }))}
+                servers={racks.map((rack) => ({ id: rack.id, name: rack.name, state: '', onPick: rack.onSelect }))}
+                sites={stands.map((stand) => ({ id: stand.id, name: stand.name, state: stand.host, onPick: stand.onSelect }))}
+                onClose={close}
+              />
+            )}
+            {openSandbox && (
+              <SandboxPanel key={openSandbox.id} environment={openSandbox} onChanged={sandboxes.replace} onClose={close} />
+            )}
+            {openSite && (
+              <SitePanel
+                key={openSite.id}
+                site={openSite}
+                publisher={roster.bots.find((bot) => bot.id === openSite.bot_id)?.name}
+                onRemoved={sites.remove}
+                onClose={close}
+              />
+            )}
+            {panel?.kind === 'station' && (
+              <StationPanel
+                key={panel.id}
+                kind={panel.id}
+                data={{
+                  bots: roster.bots,
+                  needs: roster.needs.flatMap((need) => (need.botId ? [{ botId: need.botId, name: roster.bots.find((bot) => bot.id === need.botId)?.name ?? 'A bot', summary: need.prompt }] : [])),
+                  problems,
+                  onOpenChat: (botId) => setPanel({ kind: 'chat', id: botId }),
+                  onProblemsChanged: () => void refreshProblems(),
+                }}
+                onClose={close}
+              />
+            )}
+            {chatRow && (
+              <OfficeChat
+                key={chatRow.bot.id}
+                bot={chatRow.bot}
+                rooms={roster.rooms}
+                roomId={chatRoomId}
+                {...(chatCard ? { card: chatCard } : {})}
+                onGiveCard={cardLayer.create}
+                onSent={(text) => setSummoned((old) => ({ ...old, [chatRow.bot.id]: { text, at: Date.now() } }))}
+                onClose={close}
+              />
+            )}
+          </>
+        )}
+      </div>
     </BotDock>
   )
 }

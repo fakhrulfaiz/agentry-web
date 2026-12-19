@@ -28,6 +28,14 @@ describe('office activity', () => {
     })
   })
 
+  it('names the Kanban card of a bot whose chat is quiet', () => {
+    const quiet = officeActivity({
+      rows: [row('di', 'working')], rooms: [], statusByRoomId: {}, lastTextByRoomId: {}, needs: [], computers: [],
+      cardByBotId: new Map([['di', 'Write the launch post']]),
+    })
+    expect(quiet.get('di')?.bubble).toBe('Write the launch post')
+  })
+
   it('says when an idle bot’s computer is asleep', () => {
     expect(activity.get('cy')).toMatchObject({ bubble: null, screen: null, computerNote: 'Asleep, wakes on the next message' })
   })

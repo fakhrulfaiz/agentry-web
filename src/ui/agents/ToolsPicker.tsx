@@ -9,6 +9,7 @@ import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList'
 import { Grid } from '@astryxdesign/core/Grid'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
+import { List, ListItem } from '@astryxdesign/core/List'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -24,13 +25,19 @@ export function toolTitle(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-export function ToolsPicker({ tools, allTools, value, onChange }: {
+const NONE: readonly string[] = []
+
+export function ToolsPicker({ tools: listed, allTools, value, onChange, handedOver = NONE }: {
+  /** Tools that "Hand over all coding" removes: shown off and marked "Handed over", not offered. */
+  handedOver?: readonly string[]
   tools: HostToolInfo[]
   allTools: boolean
   value: string[]
   onChange(next: { allTools: boolean; tools: string[] }): void
 }) {
   const [query, setQuery] = useState('')
+  const off = useMemo(() => listed.filter((t) => handedOver.includes(t.name)), [listed, handedOver])
+  const tools = useMemo(() => listed.filter((t) => !handedOver.includes(t.name)), [listed, handedOver])
   const names = useMemo(() => tools.map((t) => t.name), [tools])
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -89,6 +96,13 @@ export function ToolsPicker({ tools, allTools, value, onChange }: {
             )}
           </VStack>
         ))}
+      {off.length > 0 && (
+        <List hasDividers density="compact" aria-label="Handed over tools">
+          {off.map((t) => (
+            <ListItem key={t.name} label={toolTitle(t.name)} endContent={<Text type="supporting" color="secondary">Off · Handed over</Text>} />
+          ))}
+        </List>
+      )}
     </VStack>
   )
 }

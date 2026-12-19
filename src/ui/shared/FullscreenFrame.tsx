@@ -33,10 +33,12 @@ const styles = stylex.create({
   },
   fade: { transitionProperty: 'opacity', transitionDuration: '200ms' },
   toolbar: { marginBlockStart: 12 },
+  column: { display: 'flex', flexDirection: 'column', blockSize: '100%', minBlockSize: 0 },
+  grow: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0 },
   hidden: { opacity: 0, pointerEvents: 'none' },
 })
 
-export function FullscreenFrame({ children, bar, lockKeys = false, note, stretch = false }: {
+export function FullscreenFrame({ children, bar, lockKeys = false, note, stretch = false, fill = false, header }: {
   /** A function receives whether the frame is full screen. */
   children: ReactNode | ((full: boolean) => ReactNode)
   /** In full screen, fill the whole monitor (a web page or app) instead of a 16:10 area (a screen). */
@@ -46,6 +48,10 @@ export function FullscreenFrame({ children, bar, lockKeys = false, note, stretch
   lockKeys?: boolean
   /** When given, a toolbar row under the screen shows this text, `bar` and a labelled Full screen button (instead of the corner icon). */
   note?: ReactNode
+  /** Take the parent's height. */
+  fill?: boolean
+  /** Your own row above the content, instead of the corner button; `enter` goes full screen. */
+  header?: (enter: () => void) => ReactNode
 }) {
   const root = useRef<HTMLDivElement>(null)
   const [full, setFull] = useState(false)
@@ -86,9 +92,10 @@ export function FullscreenFrame({ children, bar, lockKeys = false, note, stretch
 
   // Capture phase: a VNC canvas stops mouse events from bubbling, so a plain onMouseMove never sees them.
   return (
-    <div ref={root} onPointerMoveCapture={full ? showBar : undefined} {...stylex.props(styles.root, full && styles.full)}>
-      <div {...stylex.props(styles.root, full && (stretch ? styles.stretch : styles.fit))}>{typeof children === 'function' ? children(full) : children}</div>
-      {!full && note === undefined && (
+    <div ref={root} onPointerMoveCapture={full ? showBar : undefined} {...stylex.props(styles.root, fill && !full && styles.column, full && styles.full)}>
+      {!full && header?.(enter)}
+      <div {...stylex.props(styles.root, fill && styles.grow, full && (stretch ? styles.stretch : styles.fit))}>{typeof children === 'function' ? children(full) : children}</div>
+      {!full && note === undefined && header === undefined && (
         <div {...stylex.props(styles.corner)}>
           <IconButton label="Full screen" tooltip="Full screen" size="sm" variant="secondary" icon={<Icon icon={ArrowsPointingOutIcon} size="sm" />} onClick={enter} />
         </div>

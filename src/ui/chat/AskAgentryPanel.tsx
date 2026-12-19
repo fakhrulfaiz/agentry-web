@@ -291,6 +291,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
           emptyState={opening ? <Spinner size="lg" shade="subtle" label="Loading conversation…" aria-label="Loading conversation" /> : undefined}
           composer={
             <Composer
+              slim
               autoFocus
               onSend={onSend}
               onStop={() => void run(stop).catch(() => {})}

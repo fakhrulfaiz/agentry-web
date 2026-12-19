@@ -6,7 +6,7 @@
  * stroll to a spot in the office and come back. Pure/stepped from the scene's useFrame so it is unit-testable.
  */
 import type { RoomStatus } from '../room-status'
-import { OFFICE_DOOR_X, SCALE, WORLD_W } from './layout'
+import { CANVAS_H, OFFICE_DOOR_X, SCALE, WORLD_W } from './layout'
 import { officeRoute, type CanvasPoint } from './routing'
 
 export type RigAnim = 'idle' | 'walk' | 'run' | 'sit'
@@ -27,11 +27,33 @@ export interface BotSimState {
   path: CanvasPoint[]
   /** Seconds before the bot comes through the entrance (hidden until then). */
   wait: number
-  /** Where a resting bot is strolling to, and how long it still lingers there. */
-  stroll: { spot: BotSeat; linger: number; isErrand?: boolean } | null
+  /** Where a resting bot is strolling to (or an errand goes), and how long it still lingers there. */
+  stroll: { spot: BotSeat; linger: number; isErrand?: boolean; then?: Errand['then']; isDone?: boolean } | null
+  /** A card just picked up or put down at the errand's spot; the scene reads and clears it. */
+  arrived?: CardStop
+  /** Whether the bot holds a Kanban card. */
+  isCarrying: boolean
+  /** Errands waiting for the one under way to finish. */
+  errands: Errand[]
   /** Seconds of sitting left before the next stroll. */
   nextStroll: number
 }
+
+/** Which card, and whether it is picked up or put down. */
+export interface CardStop {
+  then: 'take' | 'drop'
+  cardId: string
+}
+
+/** A place to go for a while; `then` is done on arrival: pick a card up or put it down. */
+export interface Errand {
+  spot: BotSeat
+  linger: number
+  then?: CardStop
+}
+
+/** How long a bot sits with a card that is already done before it brings it back. */
+const DESK_VISIT_S = 3
 
 const spot = (x: number, y: number, lookX: number, lookY: number): BotSeat => ({
   x,
@@ -39,27 +61,25 @@ const spot = (x: number, y: number, lookX: number, lookY: number): BotSeat => ({
   facing: Math.atan2(lookX - x, lookY - y),
 })
 
-/** Places worth getting up for: pantry, couch, plants, windows, the work area. */
+/** Places worth getting up for: the couch, the lounge, the corridor and the board. */
 export const STROLL_SPOTS: readonly BotSeat[] = [
-  spot(1610, 1650, 1720, 1800),
-  spot(1370, 1450, 1370, 1540),
-  spot(1375, 215, 1375, 120),
-  spot(1700, 620, 1800, 620),
-  spot(1435, 780, 1435, 1000),
-  spot(1430, 1050, 1300, 900),
-  spot(1135, 480, 900, 480),
-  spot(620, 185, 620, 400),
-  spot(1690, 700, 1800, 620),
-  spot(620, 800, 620, 960),
+  spot(1510, 1050, 1510, 1130),
+  spot(1750, 1100, 1880, 1020),
+  spot(1645, 290, 1645, 200),
+  spot(1790, 720, 1880, 720),
+  spot(1645, 760, 1645, 600),
+  spot(700, 450, 700, 550),
+  spot(1000, 450, 1000, 550),
+  spot(1300, 450, 1300, 550),
+  spot(660, 150, 660, 30),
+  spot(960, 150, 960, 30),
 ]
 
 /** At most this many bots are up and about at once. */
 export const MAX_STROLLERS = 2
 
-/** Just inside the south entrance. */
-export const ENTRANCE: CanvasPoint = { x: (OFFICE_DOOR_X + WORLD_W / 2) / SCALE, y: 1730 }
-
-const LOBBY_Y = 1420
+/** Just inside the south entrance of a room `depth` deep. */
+export const entranceAt = (depth: number): CanvasPoint => ({ x: (OFFICE_DOOR_X + WORLD_W / 2) / SCALE, y: depth - 60 })
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)
 
@@ -70,15 +90,16 @@ export function goalKeyFor(status: RoomStatus, isCeo: boolean): BotGoal {
 }
 
 /** A bot at its seat, or with `enterAfter` seconds, waiting to walk in. */
-export function createBotSim(id: string, seat: BotSeat, goal: BotGoal, enterAfter?: number): BotSimState {
-  const base = { id, goal, seat, stroll: null, nextStroll: between(3, 15) }
+export function createBotSim(id: string, seat: BotSeat, goal: BotGoal, enterAfter?: number, isCarrying = false, depth = CANVAS_H): BotSimState {
+  const base = { id, goal, seat, stroll: null, nextStroll: between(3, 15), isCarrying, errands: [] }
   if (enterAfter === undefined) {
     return { ...base, x: seat.x, y: seat.y, facing: seat.facing, anim: 'sit', path: [], wait: 0 }
   }
   // Walk up past the couch before cutting across the rest room.
-  const lobby = { x: ENTRANCE.x, y: LOBBY_Y }
-  const path = goal === 'desk' ? officeRoute(ENTRANCE, seat, true) : [lobby, ...officeRoute(lobby, seat)]
-  return { ...base, ...ENTRANCE, facing: Math.PI, anim: 'walk', path, wait: enterAfter }
+  const entrance = entranceAt(depth)
+  const lobby = { x: entrance.x, y: depth - 160 }
+  const path = goal === 'desk' ? officeRoute(entrance, seat) : [lobby, ...officeRoute(lobby, seat)]
+  return { ...base, ...entrance, facing: Math.PI, anim: 'walk', path, wait: enterAfter }
 }
 
 const TURN_RATE = 10
@@ -96,16 +117,31 @@ function dampAngle(current: number, target: number, dt: number): number {
   return current + diff * Math.min(1, TURN_RATE * dt)
 }
 
-/** Send a bot somewhere for a while, whatever it is doing; it goes back to its seat afterwards. */
-export function sendOnErrand(state: BotSimState, spot: BotSeat, linger = 6): void {
+/** Reduced motion: the bot is simply at its seat, with no walk. */
+export function settleBotSim(state: BotSimState, seat: BotSeat, goal: BotGoal): void {
+  Object.assign(state, { x: seat.x, y: seat.y, facing: seat.facing, seat, goal, anim: 'sit', path: [], wait: 0, stroll: null, errands: [] })
+}
+
+/** Starts an errand now: walk to its spot from wherever the bot is. */
+function beginErrand(state: BotSimState, errand: Errand): void {
   state.wait = 0
-  state.stroll = { spot, linger, isErrand: true }
-  state.path = officeRoute({ x: state.x, y: state.y }, spot)
+  state.stroll = { spot: errand.spot, linger: errand.linger, isErrand: true, then: errand.then }
+  state.path = officeRoute({ x: state.x, y: state.y }, errand.spot)
+}
+
+/**
+ * Send a bot somewhere for a while, whatever it is doing; it goes back to its seat afterwards. An errand
+ * already under way finishes first, and this one follows it. `then` is done on arrival.
+ */
+export function sendOnErrand(state: BotSimState, spot: BotSeat, linger = 6, then?: Errand['then']): void {
+  const errand: Errand = { spot, linger, then }
+  if (state.stroll?.isErrand) state.errands.push(errand)
+  else beginErrand(state, errand)
 }
 
 /**
  * Point the bot at `seat` (re-routing when the seat changes) and advance it
- * one step. `others` are the other bots' canvas positions for soft
+ * one step. `others` are the bots' canvas positions (this one's own is skipped) for soft
  * separation so walkers sidestep instead of overlapping. With `canStroll` a
  * resting bot may get up for a while.
  */
@@ -129,22 +165,36 @@ export function stepBotSim(
     // An errand finishes first; the walk home then ends at the new seat.
     if (!state.stroll?.isErrand) {
       state.stroll = null
-      state.path = officeRoute({ x: state.x, y: state.y }, seat, goal === 'desk')
+      state.path = officeRoute({ x: state.x, y: state.y }, seat)
     }
   }
 
   if (state.path.length === 0) {
     if (state.stroll) {
-      state.stroll.linger -= step
-      if (state.stroll.linger <= 0) {
+      if (state.stroll.then && !state.stroll.isDone) {
+        state.stroll.isDone = true
+        state.isCarrying = state.stroll.then.then === 'take'
+        state.arrived = state.stroll.then
+      }
+      const stroll = state.stroll
+      stroll.linger -= step
+      if (stroll.linger <= 0) {
         state.stroll = null
         state.nextStroll = between(12, 35)
-        state.path = officeRoute({ x: state.x, y: state.y }, state.seat)
+        const wasTake = stroll.then?.then === 'take'
+        let next = state.errands.shift()
+        // Already done: work at the desk for a moment before bringing it back.
+        if (wasTake && next?.then?.then === 'drop') {
+          state.errands.unshift(next)
+          next = { spot: state.seat, linger: DESK_VISIT_S }
+        }
+        if (next) beginErrand(state, next)
+        else state.path = officeRoute({ x: state.x, y: state.y }, state.seat)
       }
     } else if (canStroll && state.goal === 'rest') {
       state.nextStroll -= step
       if (state.nextStroll <= 0) {
-        const free = STROLL_SPOTS.filter((s) => others.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > SEPARATION_DIST * 2))
+        const free = STROLL_SPOTS.filter((s) => others.every((o) => o === state || Math.hypot(o.x - s.x, o.y - s.y) > SEPARATION_DIST * 2))
         const target = free[Math.floor(Math.random() * free.length)]
         if (target) {
           state.stroll = { spot: target, linger: between(3, 8) }
@@ -179,6 +229,7 @@ export function stepBotSim(
   const last = state.path.length === 1 ? state.path[0] : undefined
   const arriving = last !== undefined && Math.hypot(last.x - state.x, last.y - state.y) < SEPARATION_DIST
   for (const other of moving && !arriving ? others : []) {
+    if (other === state) continue
     const dx = state.x - other.x
     const dy = state.y - other.y
     const d2 = dx * dx + dy * dy

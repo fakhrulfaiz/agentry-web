@@ -20,12 +20,17 @@ function dm(id: string, botId: string): Room {
 
 function derive(overrides: Partial<Parameters<typeof botRows>[0]> = {}) {
   return botRows({
-    bots: [], rooms: [], statusByRoomId: {}, lastAtByRoomId: {}, routineByBotId: {}, query: '',
+    bots: [], rooms: [], statusByRoomId: {}, lastAtByRoomId: {}, routineByBotId: {}, query: '', needs: [],
     ...overrides,
   })
 }
 
 describe('botRows', () => {
+  it('marks a bot that waits for you outside its rooms, such as on a Kanban card', () => {
+    const rows = derive({ bots: [bot('bot_ada')], needs: [{ botId: 'bot_ada' }] })
+    expect(rows[0]?.status).toBe('needs you')
+  })
+
   it('puts a pending approval above the bot’s routine', () => {
     const rows = derive({
       bots: [bot('bot_ada')], rooms: [dm('dm_ada', 'bot_ada')],

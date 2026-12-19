@@ -3,7 +3,9 @@
 /**
  * Message composer, from astryx's full-featured `ChatComposer` template:
  * input (with the slash-command menu), then a footer row with attach, the
- * model and reasoning-effort menus, and send / stop.
+ * model and reasoning-effort menus, and send / stop. `slim` (a chat under way)
+ * keeps only the input and send in the box and puts the rest, as plain text,
+ * on a row under it.
  *
  * Multi-line; Enter sends, Shift+Enter adds a line. While a turn runs the send
  * button becomes Stop (typing and Enter still send, which steers the running
@@ -39,17 +41,21 @@ import { ChatComposer, ChatComposerDrawer, ChatComposerInput, ChatSendButton, ty
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
+import { StackItem } from '@astryxdesign/core/Layout'
 import * as stylex from '@stylexjs/stylex'
 import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { LightBulbIcon, PaperClipIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { AdjustmentsHorizontalIcon, LightBulbIcon, PaperClipIcon, PlusIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { AgentCommand, ReasoningEffort } from '@/api/types'
 import { APP_COMMANDS, AppCommandError, parseSlashLine, type AppCommandHandlers } from '@/commands/app-commands'
 import type { UserFile } from '@/chat/attachments'
 import { AttachmentCards, useAttachments } from './ComposerAttachments'
 import { focusEditor } from './focus'
+import { directRunProblem } from '@/coding/tools'
+import { codingTrigger, leadingCodingMention, leadingTool, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
 
 /** Efforts offered; `auto` sends none (the agent's default). */
@@ -161,18 +167,28 @@ function environmentOptions(environments: NonNullable<ComposerSettings['environm
 }
 
 /** Right of the footer, beside the send button: the model and its reasoning effort. */
-function ModelMenus({ settings }: { settings: ComposerSettings }) {
+const menuStyles = stylex.create({
+  plain: { minInlineSize: 0, marginInlineStart: 'auto' },
+  // Without chips and icons the row has room for more of the name.
+  plainModel: { maxInlineSize: { default: null, '@media (max-width: 640px)': '46vw' } },
+  // A long model name is cut on phones, so Send stays on screen.
+  model: { flexShrink: 1, minInlineSize: 0, maxInlineSize: { default: null, '@media (max-width: 640px)': '28vw' }, overflow: 'hidden' },
+})
+
+function ModelMenus({ settings, isPlain = false }: { settings: ComposerSettings; isPlain?: boolean }) {
   const { models, model, onModelChange, effort, onEffortChange, efforts, hint } = settings
   // A disabled menu still names its current value.
   const modelOptions = models && models.length > 0 ? models : model ? [model] : []
   return (
     <>
+      <StackItem xstyle={[menuStyles.model, isPlain && menuStyles.plainModel]}>
       <Selector
         label="Model"
         isLabelHidden
         size="sm"
         variant="ghost"
-        options={modelOptions}
+        // The provider prefix is noise on the plain row.
+        options={modelOptions.map((value) => ({ value, label: isPlain ? value.slice(value.lastIndexOf('/') + 1) : value }))}
         value={model}
         onChange={(value) => onModelChange?.(value)}
         isLoading={models === null && onModelChange !== undefined}
@@ -180,12 +196,13 @@ function ModelMenus({ settings }: { settings: ComposerSettings }) {
         disabledMessage={onModelChange ? undefined : hint}
         placeholder="Model"
       />
+      </StackItem>
       <Selector
         label="Reasoning effort"
         isLabelHidden
         size="sm"
         variant="ghost"
-        startIcon={LightBulbIcon}
+        startIcon={isPlain ? undefined : LightBulbIcon}
         options={efforts ? EFFORTS.filter((e) => efforts.includes(e.value)) : EFFORTS}
         value={effort}
         onChange={(value) => onEffortChange?.(value as EffortChoice)}
@@ -202,7 +219,7 @@ export function Composer({
   isRunning = false,
   extraTriggers,
   isDisabled = false,
-  placeholder = 'Message Agentry…',
+  placeholder: placeholderProp,
   settings,
   commands = [],
   dshCommands = [],
@@ -213,6 +230,11 @@ export function Composer({
   autoFocus = false,
   density = 'balanced',
   extraActions,
+  modeControl,
+  slim = false,
+  tucked = false,
+  coding,
+  quote,
 }: {
   /** Resolves when the message was accepted; a rejection keeps the text in the composer. */
   onSend(text: string, files?: UserFile[]): Promise<void>
@@ -239,8 +261,29 @@ export function Composer({
   density?: 'compact' | 'balanced' | 'spacious'
   /** Extra controls after Attach in the footer (the open chat's Helpers button). */
   extraActions?: ReactNode
+  /** How the chat asks before acting; sits with the model in `slim`, else after `extraActions`. */
+  modeControl?: ReactNode
+  /** The layout of a chat under way: input and send in one line, plain controls below. */
+  slim?: boolean
+  /** With `slim`, for a composer floating over content: no box of its own, and the controls wait behind an Options button. */
+  tucked?: boolean
+  /** Something picked elsewhere on the page: a removable chip, added under the next message as `text`. */
+  quote?: { label: string; text: string; onRemove(): void } | null
+  /**
+   * Coding tools in the `@` menu. With `run`, a message that starts with a tool and a task goes straight to it (the text
+   * clears only once the API accepted it; a refusal keeps it). Without `run` (a bot chat) the message is sent as usual
+   * and the API recognises the mention; the menu then offers only the plain entry.
+   */
+  coding?: {
+    tools: CodingMentionTool[]
+    botHandles?: string[]
+    /** The bot picker to merge into the same `@` menu, bots first. */
+    lead?: ChatComposerTrigger | null
+    run?(toolId: string, task: string, newSession: boolean): Promise<void>
+  }
 }) {
   const toast = useToast()
+  const placeholder = placeholderProp ?? (slim ? 'Reply…' : 'Message Agentry…')
   const [value, setValue] = useState(initialValue)
   const [sending, setSending] = useState(false)
   const root = useRef<HTMLDivElement | null>(null)
@@ -248,6 +291,9 @@ export function Composer({
   const attachments = useAttachments()
   const picker = useRef<HTMLInputElement | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  // The tool and whether "New session" was picked from the `@` menu, until the message is sent.
+  const picked = useRef<{ tool: string; newSession: boolean } | null>(null)
 
   // Focus goes to the editor once it is editable (a new chat's waits for the models), never to a button.
   useEffect(() => {
@@ -290,7 +336,11 @@ export function Composer({
     }
   }, [commands, dshCommands, app, onRunCommand, isRunning])
   // Only at the start of the message: a `/` later in the text is just text.
-  const triggerList = [...(slash && (value === '' || value.startsWith('/')) ? [slash] : []), ...(extraTriggers ?? [])]
+  const codingMenu = useMemo(
+    () => (coding === undefined ? null : codingTrigger({ tools: coding.tools, lead: coding.lead ?? null, plain: coding.run === undefined, onPick: (tool, newSession) => { picked.current = { tool: tool.id, newSession } } })),
+    [coding],
+  )
+  const triggerList = [...(codingMenu !== null && (value === '' || !value.startsWith('/')) ? [codingMenu] : []), ...(slash && (value === '' || value.startsWith('/')) ? [slash] : []), ...(extraTriggers ?? [])]
   const triggers = triggerList.length > 0 ? triggerList : undefined
 
   /** Opens the model or effort menu by clicking its trigger. */
@@ -327,8 +377,27 @@ export function Composer({
     setSending(true)
     try {
       const files = attachments.files()
-      if (!(await runSlash(text))) await (files.length > 0 ? onSend(text, files) : onSend(text))
+      const direct = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles)
+      if (direct !== undefined && coding?.run !== undefined) {
+        if (direct.tool.reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${direct.tool.reason}`)
+        if (files.length > 0) throw new AppCommandError('Attachments cannot go to a coding tool. Remove them to send.')
+        const choice = picked.current
+        try {
+          await coding.run(direct.tool.id, direct.task, choice?.tool === direct.tool.id && choice.newSession)
+        } catch (error) {
+          throw error instanceof AppCommandError ? error : new AppCommandError(directRunProblem(error))
+        }
+        picked.current = null
+        setValue('')
+        return
+      }
+      if (!(await runSlash(text))) {
+        const message = quote ? `${text}\n\n${quote.text}` : text
+        await (files.length > 0 ? onSend(message, files) : onSend(message))
+        quote?.onRemove()
+      }
       attachments.clear()
+      picked.current = null
       setValue('')
     } catch (error) {
       if (error instanceof AppCommandError) toast({ type: 'error', body: error.message })
@@ -341,8 +410,24 @@ export function Composer({
   }
   submitRef.current = submit
 
+  const leading = coding?.run === undefined ? undefined : leadingTool(value, coding.tools, coding.botHandles)
+  // While a coding tool leads the message, the model button shows that tool's model.
+  const { onModelChange: _model, onEffortChange: _effort, ...fixedSettings } = settings ?? ({} as ComposerSettings)
+  const toolSettings: ComposerSettings | undefined = settings && leading !== undefined
+    ? { ...fixedSettings, models: [leading.model ?? `${leading.name} default`], model: leading.model ?? `${leading.name} default`, hint: 'Set under Plugins, Connect agents' }
+    : undefined
   const stopShown = isRunning && !sending && !value.trim() && onStop !== undefined
   const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer.types).includes('Files')
+
+  const attach = <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
+  const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} /> : null
+
+  const controls = (
+      <HStack gap={2} hAlign="between" vAlign="center" data-composer-controls="">
+        <HStack gap={1} vAlign="center">{attach}{extraActions}</HStack>
+        <HStack gap={1} vAlign="center" xstyle={menuStyles.plain}>{menus}{modeControl}</HStack>
+      </HStack>
+  )
 
   return (
     <div
@@ -368,6 +453,8 @@ export function Composer({
       }}
       data-dragging={dragging || undefined}
       data-tall={density === 'spacious' || undefined}
+      data-slim={slim || undefined}
+      data-tucked={(slim && tucked) || undefined}
       style={dragging ? { outline: '2px dashed var(--color-accent)', outlineOffset: 2, borderRadius: 16 } : undefined}
     >
     <input
@@ -381,10 +468,20 @@ export function Composer({
         event.target.value = ''
       }}
     />
+    {/* Above the input, so opening them does not move it. */}
+    {slim && tucked && (
+      <div data-composer-options="" data-open={optionsOpen || undefined}>
+        <div>{controls}</div>
+      </div>
+    )}
     <ChatComposer
       ref={root}
       value={value}
-      onChange={setValue}
+      onChange={(next) => {
+        // "New session" belongs to the `@tool` the menu inserted: gone once the text no longer starts with it.
+        if (picked.current !== null && coding !== undefined && leadingTool(next, coding.tools, coding.botHandles)?.id !== picked.current.tool) picked.current = null
+        setValue(next)
+      }}
       onSubmit={(text) => void submit(text)}
       onStop={onStop}
       isStopShown={stopShown}
@@ -393,22 +490,19 @@ export function Composer({
       density={density}
       input={<ChatComposerInput triggers={triggers} maxRows={density === 'spacious' ? 14 : undefined} />}
       drawer={
-        attachments.items.length > 0 ? (
+        attachments.items.length > 0 || quote ? (
           <ChatComposerDrawer>
-            <AttachmentCards attachments={attachments} />
+            {quote && <HStack><Token size="sm" label={quote.label} onRemove={quote.onRemove} /></HStack>}
+            {attachments.items.length > 0 && <AttachmentCards attachments={attachments} />}
           </ChatComposerDrawer>
         ) : undefined
       }
       sendButton={<ChatSendButton isDisabled={attachments.uploading && !stopShown ? true : undefined} />}
-      footerActions={
-        <>
-          <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
-          {extraActions}
-        </>
-      }
-      sendActions={settings ? <ModelMenus settings={settings} /> : undefined}
+      footerActions={slim ? undefined : <>{attach}{extraActions}{modeControl}</>}
+      sendActions={!slim ? menus ?? undefined : tucked ? <Button label="Options" tooltip="Attach, model and permissions" variant="ghost" size="sm" isIconOnly icon={<Icon icon={AdjustmentsHorizontalIcon} />} aria-expanded={optionsOpen} onClick={() => setOptionsOpen(!optionsOpen)} /> : undefined}
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />
+    {slim && !tucked && controls}
     </div>
   )
 }
