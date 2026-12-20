@@ -4,7 +4,7 @@
 // Both run on Electron's own Node (ELECTRON_RUN_AS_NODE=1), on free loopback ports, with an environment built from
 // an allow-list (env.mjs). Nothing is read from the shell's environment or from any .env file.
 import { createHash, randomBytes } from 'node:crypto'
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync, copyFileSync, readlinkSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { HEADER } from './capability.mjs'
 import { homedir, userInfo } from 'node:os'
@@ -74,6 +74,17 @@ export const QUIET_WEB_RUNTIME = `
     printUrl: false
 `
 
+/** The rows of a profile patch this app writes itself; every other row is the person's (a model provider, say, saved by DSH in the same file). */
+const OWN_ROWS = new Set(['agents-api', 'mcp-composio', 'web-runtime'])
+
+/** The rows of `text` that are not ours, as written. A row starts with `- ` in the first column and runs to the next. */
+export function keptRows(text) {
+  return text.split(/^(?=- )/mu).filter((row) => row.startsWith('- ')).filter((row) => {
+    const id = /^(?:- |  )id:[ \t]*["']?([^"'\s#]+)/mu.exec(row)?.[1]
+    return id === undefined || !OWN_ROWS.has(id)
+  }).map((row) => row.trimEnd()).join('\n')
+}
+
 function linkProfile(profileDir, apiPackage, patchFile) {
   const link = join(profileDir, 'node_modules', '@agentry', 'api')
   mkdirSync(join(profileDir, 'node_modules', '@agentry'), { recursive: true })
@@ -88,8 +99,13 @@ function linkProfile(profileDir, apiPackage, patchFile) {
     dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@agentry/api'], patchReload: 'off' } },
   }, null, 2))
   writeFileSync(join(profileDir, 'cordis.yml'), '[]\n')
-  copyFileSync(patchFile, join(profileDir, 'cordis.patch.yml'))
-  appendFileSync(join(profileDir, 'cordis.patch.yml'), QUIET_WEB_RUNTIME)
+  // Ours new on every start (the app may be newer), the rest kept: written beside and moved over, so a crash never loses it.
+  const file = join(profileDir, 'cordis.patch.yml')
+  let kept = ''
+  try { kept = keptRows(readFileSync(file, 'utf8')) } catch (error) { if (error.code !== 'ENOENT') throw error }
+  const partial = `${file}.${process.pid}.tmp`
+  writeFileSync(partial, `${readFileSync(patchFile, 'utf8').trimEnd()}\n${QUIET_WEB_RUNTIME}${kept ? `\n${kept}\n` : ''}`, { mode: 0o600 })
+  renameSync(partial, file)
 }
 
 /**

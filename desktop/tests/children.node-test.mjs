@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync, existsSy
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { startAgentry } from '../children.mjs'
+import { startAgentry, keptRows } from '../children.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = mkdtempSync(join(tmpdir(), 'agentry-children-'))
@@ -173,4 +173,13 @@ test('a shipped node binary runs the API host only; the web child stays on the s
   await new Promise((r) => setTimeout(r, 50))
   await h.stop()
   assert.deepEqual(seen.sort(), [['api', '/shipped/node.exe'], ['web', process.execPath]])
+})
+
+test('a start keeps the rows the person added to the profile and renews only ours', () => {
+  const text = "# a comment\n- id: agents-api\n  config:\n    prefix: '/old'\n    list:\n      - id: inner\n\n- id: web-runtime\n  config:\n    printUrl: false\n- id: llm-pi-ai\n  name: \"@deepseek-ai/dsh-llm-pi-ai\"\n  config:\n    providers:\n      fake:\n        models:\n          - id: agents-api\n- insert:\n    - id: mcp-server-notes\n      name: x\n"
+  const kept = keptRows(text)
+  assert.doesNotMatch(kept, /old|printUrl|comment/)
+  assert.match(kept, /^- id: llm-pi-ai\n {2}name: "@deepseek-ai\/dsh-llm-pi-ai"\n {2}config:\n {4}providers:\n {6}fake:\n {8}models:\n {10}- id: agents-api\n- insert:\n {4}- id: mcp-server-notes\n {6}name: x$/)
+  assert.equal(keptRows(kept), kept)
+  assert.equal(keptRows(''), '')
 })

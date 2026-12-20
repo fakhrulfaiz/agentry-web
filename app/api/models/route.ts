@@ -48,8 +48,8 @@ export async function GET(req: Request): Promise<Response> {
   // The models chosen in Settings → Models. A server without that route simply adds none.
   let provided: ModelOption[] = []
   let notChat: Record<string, string> = {}
-  // The server's own DeepSeek models: they add nothing to the list, but say whether one that is in it has a key.
-  let builtIn: ModelOption[] = []
+  // A model no provider lists goes to the server's own DeepSeek route: without its key such a model cannot run.
+  let unlisted: { available: boolean; reason?: string } = { available: true }
   try {
     const upstream = await fetch(agentryUrl('/agents/model-providers', ''), {
       headers: agentryHeaders(auth.authorization, { accept: 'application/json' }),
@@ -57,8 +57,8 @@ export async function GET(req: Request): Promise<Response> {
       cache: 'no-store',
     })
     if (upstream.ok) {
-      const body = (await upstream.json()) as { data?: Array<{ models?: ModelOption[]; model_kinds?: Record<string, string> }>; built_in_models?: ModelOption[] }
-      builtIn = body.built_in_models ?? []
+      const body = (await upstream.json()) as { data?: Array<{ models?: ModelOption[]; model_kinds?: Record<string, string> }>; default_route?: { available: boolean; reason?: string } }
+      unlisted = body.default_route ?? unlisted
       provided = (body.data ?? []).flatMap((provider) => provider.models ?? [])
       notChat = Object.assign({}, ...(body.data ?? []).map((provider) => provider.model_kinds ?? {}))
     } else await upstream.body?.cancel()
@@ -70,12 +70,12 @@ export async function GET(req: Request): Promise<Response> {
   const wanted = new Set((new URL(req.url).searchParams.get('kinds') ?? 'chat').split(',').map((kind) => kind.trim()).filter(Boolean))
   // A model a provider lists carries that provider's state (a usable listing wins); the configured and saved-agent ones are usable as far as we know.
   const state = new Map<string, ModelOption>()
-  for (const option of [...provided, ...builtIn]) {
+  for (const option of provided) {
     const seen = state.get(option.id)
     if (seen === undefined || (!seen.available && option.available)) state.set(option.id, option)
   }
   const ids = [...new Set([...configured, ...provided.map((option) => option.id), ...saved])]
-  const byId = new Map(ids.map((id) => [id, state.get(id) ?? { id, available: true }]))
+  const byId = new Map(ids.map((id) => [id, state.get(id) ?? (configured.includes(id) ? { id, available: true } : { id, ...unlisted })]))
   const models = [...byId.values()].filter((model) => wanted.has(notChat[model.id] ?? 'chat'))
   return Response.json({ models }, { headers: { 'cache-control': 'no-store' } })
 }

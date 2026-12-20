@@ -145,7 +145,8 @@ export function createBrowserHost(electron, options = {}) {
       let late
       const limit = new Promise((resolve) => { late = setTimeout(() => { wc().stop(); resolve() }, LOAD_MS) })
       try { await Promise.race([wc().loadURL(url), limit]) } catch (error) {
-        // ERR_ABORTED: the page went on to another address by itself, or the address is a file.
+        // ERR_ABORTED: the page went on to another address by itself. A file fails the load just before its download is announced.
+        if (error?.code === 'ERR_FAILED' && !entry.note) await sleep(250)
         if (error?.code !== 'ERR_ABORTED' && error?.errno !== -3 && !entry.note) throw new Error(`Could not open ${url}: ${error?.code ?? error?.message ?? 'it did not answer'}`)
       } finally { clearTimeout(late) }
     }

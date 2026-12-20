@@ -103,11 +103,11 @@ describe('GET /api/models', () => {
     })
   })
 
-  it('marks a saved agent\'s DeepSeek model unusable when the server has no DeepSeek key, without adding models nobody chose', async () => {
+  it('marks a saved agent\'s DeepSeek model unusable when the server has no DeepSeek key', async () => {
     mockState.config = testConfig({ models: [] })
     const reason = 'No API key for DeepSeek'
     vi.stubGlobal('fetch', vi.fn(async (url: string | URL) => (String(url).includes('/model-providers')
-      ? Response.json({ data: [{ models: [{ id: 'mine', available: true }] }], built_in_models: [{ id: 'deepseek-flash', available: false, reason }, { id: 'deepseek-pro', available: false, reason }] })
+      ? Response.json({ data: [{ models: [{ id: 'mine', available: true }] }], default_route: { available: false, reason } })
       : agents('deepseek-flash'))))
     expect(await (await call()).json()).toEqual({ models: [{ id: 'mine', available: true }, { id: 'deepseek-flash', available: false, reason }] })
   })

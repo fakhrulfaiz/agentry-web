@@ -383,7 +383,7 @@ function NewChatInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [model, models, effort],
   )
-  const noModels = models !== null && models.length === 0 && !failure
+  const noModels = models !== null && availableIds(models).length === 0 && !failure
   const selection = useCanvasSelection()
   /** A menu choice; "Choose a folder…" opens the system dialog and works in the folder it returns. */
   const pickEnvironment = (id: string) => {
@@ -427,7 +427,7 @@ function NewChatInner() {
         failure && !failure.unavailable && !failure.limit
           ? { type: 'error', message: failure.message }
           : noModels
-            ? { type: 'warning', message: 'No models are configured.' }
+            ? { type: 'warning', message: models?.find((m) => m.reason)?.reason ?? 'No models are configured.' }
             : undefined
       }
       settings={settings}
