@@ -35,13 +35,13 @@ import {
   MagnifyingGlassIcon,
   Square3Stack3DIcon,
 } from '@heroicons/react/24/outline'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useMemo } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { EnvironmentSnapshot, Me, SandboxEnvironment, SandboxProvider, SandboxRuntimes, SandboxTemplate } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid, EntityCard, Fact } from '@/ui/cards/EntityCard'
 import { IconTile } from '@/ui/shared/IconTile'
-import { environmentName, fieldWords, providerBlurb, providerTitle, templateSummary } from './format'
+import { environmentName, fieldWords, providerBlurb, providerTitle, templateSummary, placesToRun } from './format'
 import { defaultPlace, initialProvider, RunsOnPicker } from './RunsOnPicker'
 import { TemplateDetailsDialog } from './TemplateDetails'
 import { TemplateEditorDialog } from './TemplateEditorDialog'
@@ -76,8 +76,9 @@ const settling = (env: SandboxEnvironment) => env.status === 'pending' || env.sa
 type NewEnvironmentInput = { templateId?: string; provider?: string; name?: string; place?: string; snapshotId?: string }
 
 function NewEnvironmentDialog({
-  isOpen, onClose, templates, providers, snapshots, environments, onCreate,
+  isOpen, onClose, templates, providers: offered, snapshots, environments, onCreate,
 }: { isOpen: boolean; onClose(): void; templates: SandboxTemplate[]; providers: SandboxProvider[]; snapshots: EnvironmentSnapshot[]; environments: SandboxEnvironment[]; onCreate(input: NewEnvironmentInput): void }) {
+  const providers = useMemo(() => placesToRun(offered), [offered])
   const [name, setName] = useState('')
   const [provider, setProvider] = useState('')
   const [place, setPlace] = useState('')
@@ -392,7 +393,7 @@ export function SandboxesPage() {
                     <TextInput label="Search sandboxes" isLabelHidden type="search" size="sm" placeholder="Search sandboxes" startIcon={MagnifyingGlassIcon} value={query} onChange={setQuery} hasClear />
                   </VStack>
                   <HStack gap={1} vAlign="center" role="group" aria-label="Filter sandboxes">
-                    {([['all', 'All'], ['running', 'Running'], ['stopped', 'Stopped'], ['server', 'This server'], ['unavailable', 'Unavailable']] as const).map(([value, label]) => (
+                    {([['all', 'All'], ['running', 'Running'], ['stopped', 'Stopped'], ['server', 'This server'], ['unavailable', 'Unavailable']] as const).filter(([value]) => value !== 'server' || groups.server.length > 0 || listFilter === 'server' || !(providers ?? []).some((p) => p.name === 'host')).map(([value, label]) => (
                       <ToggleButton key={value} label={label} size="sm" isPressed={listFilter === value} onPressedChange={() => setListFilter(value)} />
                     ))}
                   </HStack>

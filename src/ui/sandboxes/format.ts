@@ -101,10 +101,14 @@ export function initialPlace(places: SandboxPlace[] | undefined): string {
   return (usable.find((p) => p.default) ?? usable[0])?.id ?? ''
 }
 
+/** Where a new sandbox can run. With "This computer" offered the server is this computer, so it is not listed twice. */
+export const placesToRun = <T extends { name: string }>(providers: readonly T[]): T[] => (providers.some((p) => p.name === 'host') ? providers.filter((p) => p.name !== 'local') : [...providers])
+
 /** One line on what running there means. */
 export function providerBlurb(name: string): string {
   if (name === 'local') return 'A folder on the Agentry server. Fast to start, uses the software the server already has.'
   if (name === 'sandbox') return 'Its own Linux container with the software you choose. Reaches the internet, never your network.'
+  if (name === 'host') return 'A folder on this computer, with the software it already has.'
   return 'A registered sandbox provider.'
 }
 

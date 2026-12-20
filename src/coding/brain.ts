@@ -23,7 +23,7 @@ export function parseBrainValue(value: string): Brain | undefined {
   return cut < 0 ? { tool: rest } : { tool: rest.slice(0, cut), model: rest.slice(cut + 1) }
 }
 
-type Option = { value: string; label: string; description?: string; isDisabled?: boolean }
+type Option = { value: string; label: string; description?: string; disabled?: boolean }
 type Section = { type: 'section'; title: string; options: Option[] }
 
 /**
@@ -33,7 +33,7 @@ type Section = { type: 'section'; title: string; options: Option[] }
 export function brainSections(harnesses: readonly Harness[], current: Brain | null): Section[] {
   return harnesses.filter((harness) => harness.kind === 'coding').map((harness): Section => {
     const tool = harness.id.replace(/^coding:/u, '')
-    if (!harness.available) return { type: 'section', title: harness.name, options: [{ value: brainValue({ tool }), label: `${harness.name} default`, description: harness.reason ?? 'Not available', isDisabled: true }] }
+    if (!harness.available) return { type: 'section', title: harness.name, options: [{ value: brainValue({ tool }), label: `${harness.name} default`, description: harness.reason ?? 'Not available', disabled: true }] }
     const known = (harness.models ?? []).filter((model) => model.blocked !== true)
     const saved = current?.tool === tool && current.model != null && !known.some((model) => model.id === current.model) ? [{ value: brainValue({ tool, model: current.model }), label: current.model }] : []
     return { type: 'section', title: harness.name, options: [{ value: brainValue({ tool }), label: `${harness.name} default` }, ...saved, ...known.map((model) => ({ value: brainValue({ tool, model: model.id }), label: model.label }))] }

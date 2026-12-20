@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-20: An agent that is not installed or signed in can no longer be picked as a brain (it was listed with the reason but could be chosen). "New sandbox" does not list "This server" beside "This computer": they are the same machine.
 - 2026-12-20: Desktop app: a model provider you add stays after a restart (each start used to rewrite the file it is saved in).
 - 2026-12-20: Every brain shows its logo (Agentry, Claude Code, Codex, Gemini CLI, OpenCode): in the default brain, agent and bot pickers and on the desktop app's setup page.
 - 2026-12-20: Desktop app review. The app's browser: each chat has its own page while a bot's chats share its sign-ins (two chats of one bot used to move each other's page); a page's pop-up question no longer holds the bot's turn; downloads are refused with a note; web pages get no permission (clipboard and notifications were allowed); it no longer names itself Electron; an address that fails is an error instead of the page before it; drop-down lists, key combinations, shadow DOM and same-site frames work; pages nobody used for 10 minutes close and reopen where they were. Take control works on it, as in a sandbox chat.

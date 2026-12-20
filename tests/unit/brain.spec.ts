@@ -13,6 +13,6 @@ describe('brain', () => {
   it('lists a tool default and the models, keeps a saved unknown model, greys a tool that is not ready', () => {
     const [ready, down] = brainSections([harness({ models: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B', blocked: true }] }), harness({ id: 'coding:gemini', name: 'Gemini CLI', available: false, reason: 'Not installed' })], { tool: 'codex', model: 'old' })
     expect(ready!.options.map((option) => option.label)).toEqual(['Codex default', 'old', 'A'])
-    expect(down!.options[0]).toMatchObject({ isDisabled: true, description: 'Not installed' })
+    expect(down!.options[0]).toMatchObject({ disabled: true, description: 'Not installed' })
   })
 })
