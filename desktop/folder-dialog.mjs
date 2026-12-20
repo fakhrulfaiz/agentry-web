@@ -14,7 +14,15 @@ export const isLocalWebPage = (url, webUrl) => {
  * @param {{ ipcMain: any, dialog: { showOpenDialog(...args: any[]): Promise<{ canceled: boolean, filePaths: string[] }> },
  *   window(): any, webUrl(): string, defaultPath(): string | undefined }} deps
  */
-export function registerFolderDialogIpc({ ipcMain, dialog, window, webUrl, defaultPath }) {
+export function registerFolderDialogIpc({ ipcMain, dialog, window, webUrl, defaultPath, actions }) {
+  // Settings in the web app opens the app's own windows by name (a local page asks; only these names do anything).
+  ipcMain.handle('host:action', (event, name) => {
+    if (!isLocalWebPage(event.senderFrame?.url, webUrl())) return { error: 'forbidden' }
+    const run = actions && Object.hasOwn(actions, name) ? actions[name] : undefined
+    if (!run) return { error: 'unknown' }
+    run()
+    return { ok: true }
+  })
   let open = null // one dialog at a time
   ipcMain.handle(CHANNEL_CHOOSE_FOLDER, async (event) => {
     if (!isLocalWebPage(event.senderFrame?.url, webUrl())) return { error: 'forbidden' }

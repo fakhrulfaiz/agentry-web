@@ -10,12 +10,18 @@ import type { SandboxEnvironment } from '@/api/types'
 /** Menu value that asks for the dialog. */
 export const CHOOSE_FOLDER = 'choose-folder:'
 
-interface HostBridge { chooseFolder(): Promise<{ path?: string; canceled?: boolean; error?: string }> }
+interface HostBridge { chooseFolder(): Promise<{ path?: string; canceled?: boolean; error?: string }>; action?(name: DesktopAction): Promise<unknown> }
 
 const bridge = (): HostBridge | undefined => (typeof window === 'undefined' ? undefined : (window as unknown as { agentryHost?: HostBridge }).agentryHost)
 
 /** Whether this page runs inside the desktop app (it gives the page the folder dialog). */
 export const inDesktopApp = (): boolean => bridge() !== undefined
+
+/** What the desktop app can open for the web app's Settings: its servers window, the model key page, the workspace folder. */
+export type DesktopAction = 'servers' | 'model-key' | 'workspace-folder'
+
+/** Asks the desktop app to open one of its own windows (a no-op outside the app). */
+export function desktopAction(name: DesktopAction): void { void bridge()?.action?.(name) }
 
 /** Whether "Choose a folder" is offered: the shell has the dialog and the API lists "This computer" (its `host` provider). */
 export function chooseFolderOffered(environments: readonly Pick<SandboxEnvironment, 'provider'>[] | null | undefined): boolean {

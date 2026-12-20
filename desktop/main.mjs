@@ -270,7 +270,7 @@ function run() {
         },
       },
     })
-    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, defaultPath: () => workspaceRoot ?? undefined })
+    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, actions: { 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
     if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
     // Setup was finished before it had these steps: show only the new ones (what the window shows, the brain).
     else if (settings.setupSeen < SETUP_VERSION) { keyOnly = true; windows.showWelcome({ only: 'new' }) }

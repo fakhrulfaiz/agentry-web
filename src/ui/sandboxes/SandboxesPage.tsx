@@ -59,6 +59,7 @@ import { usePageScope } from '@/ui/shared/page-scope'
 import { useInBotMode } from '@/ui/shell/section-href'
 import { MachinesTab } from './MachinesTab'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
+import { desktopAction, inDesktopApp } from '@/ui/shared/choose-folder'
 
 const COLUMN_WIDTH = 1000
 type View = 'environments' | 'templates' | 'machines'
@@ -367,6 +368,7 @@ export function SandboxesPage() {
               <ToggleButton label="Machines" size="sm" isPressed={view === 'machines'} onPressedChange={() => setView('machines')} />
             </HStack>
           </StackItem>
+          {inDesktopApp() && <Button label="Sandbox service" onClick={() => desktopAction('servers')} />}
           {view === 'environments' && <Button label="New sandbox" variant="primary" onClick={() => setDialog('environment')} />}
           {view === 'templates' && <Button label="New template" variant="primary" onClick={() => setDialog('template')} />}
         </HStack>

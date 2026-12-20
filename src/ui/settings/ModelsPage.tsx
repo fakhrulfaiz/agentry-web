@@ -25,6 +25,7 @@ import type { ModelProvider, ModelProviderList } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { pickModel, readModelCookie, writeModelCookie } from '@/ui/chat/model-cookie'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { DesktopRows } from './DesktopRows'
 import { ModelProviderDialog } from './ModelProviderDialog'
 
 function summary(provider: ModelProvider): string {
@@ -97,6 +98,7 @@ export function ModelsPage() {
         <Heading level={2}>Models</Heading>
         {list?.can_configure === true && <Button label="Add provider" variant="primary" onClick={() => setEditing('new')} />}
       </HStack>
+      <DesktopRows label="This computer" rows={[{ action: 'model-key', title: 'Model key', button: 'Open' }]} />
       {error !== null && <Banner status="error" title="Could not load model providers" description={error} />}
       <Card padding={4}>
         <VStack gap={3}>
