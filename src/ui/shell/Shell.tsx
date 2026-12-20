@@ -26,23 +26,23 @@ function Rail() {
   const pages: Array<Omit<RailItem, 'isCurrent' | 'startsGroup' | 'page'> & { at: string }> = inBots
     ? [
         { id: 'office', label: 'Office', href: '/bots/office', at: '/bots/office', icon: BuildingOffice2Icon },
-        { id: 'routines', label: 'Routines', href: '/bots/scheduled', at: '/bots/scheduled', icon: ClockIcon },
         { id: 'kanban', label: 'Kanban', href: '/bots/kanban', at: '/bots/kanban', icon: ViewColumnsIcon },
+        { id: 'routines', label: 'Routines', href: '/bots/scheduled', at: '/bots/scheduled', icon: ClockIcon },
         { id: 'files', label: 'Files', href: '/bots/files', at: '/bots/files', icon: RectangleStackIcon },
+        { id: 'published', label: 'Published', href: '/bots/published', at: '/bots/published', icon: GlobeAltIcon },
         { id: 'apps', label: 'Apps', href: '/bots/apps', at: '/bots/apps', icon: PuzzlePieceIcon },
         { id: 'computers', label: 'Computers', href: '/bots/computers', at: '/bots/computers', icon: ServerStackIcon },
-        { id: 'published', label: 'Published', href: '/bots/published', at: '/bots/published', icon: GlobeAltIcon },
         { id: 'memory', label: 'Memory', href: '/bots/memory', at: '/bots/memory', icon: BookOpenIcon },
       ]
     : [
-        { id: 'scheduled', label: 'Scheduled', href: '/scheduled', at: '/scheduled', icon: ClockIcon },
-        { id: 'workflows', label: 'Workflows', href: '/workflows', at: '/workflows', icon: WorkflowIcon },
-        { id: 'artifacts', label: 'Artifacts', href: '/artifacts', at: '/artifacts', icon: RectangleStackIcon },
         { id: 'agents', label: 'Agents', href: '/agents', at: '/agents', icon: UserGroupIcon },
         { id: 'kanban', label: 'Kanban', href: '/kanban', at: '/kanban', icon: ViewColumnsIcon },
+        { id: 'workflows', label: 'Workflows', href: '/workflows', at: '/workflows', icon: WorkflowIcon },
+        { id: 'scheduled', label: 'Scheduled', href: '/scheduled', at: '/scheduled', icon: ClockIcon },
+        { id: 'artifacts', label: 'Artifacts', href: '/artifacts', at: '/artifacts', icon: RectangleStackIcon },
+        { id: 'published', label: 'Published', href: '/published', at: '/published', icon: GlobeAltIcon },
         { id: 'plugins', label: 'Plugins', href: '/plugins', at: '/plugins', icon: PuzzlePieceIcon },
         { id: 'sandboxes', label: 'Sandboxes', href: '/sandboxes', at: '/sandboxes', icon: ServerStackIcon },
-        { id: 'published', label: 'Published', href: '/published', at: '/published', icon: GlobeAltIcon },
         { id: 'memory', label: 'Memory', href: '/memory', at: '/memory', icon: BookOpenIcon },
       ]
   const items: RailItem[] = [
