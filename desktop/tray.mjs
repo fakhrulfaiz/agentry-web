@@ -19,6 +19,7 @@ export function trayTemplate(s) {
         { label: 'Manage...', click: () => s.handlers.manageConnections() },
       ],
     },
+    ...(s.ports ? [{ label: `Listening on 127.0.0.1: API ${s.ports.api}, web ${s.ports.web}`, enabled: false }] : []),
     { label: 'Sandbox service...', click: () => s.handlers.manageConnections() },
     { type: 'separator' },
     { label: 'Start at login', type: 'checkbox', checked: s.autostart, click: (item) => s.handlers.autostart(item.checked) },

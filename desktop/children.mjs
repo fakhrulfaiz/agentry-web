@@ -90,7 +90,7 @@ function linkProfile(profileDir, apiPackage, patchFile) {
 }
 
 /**
- * @typedef {{ api: string, web: string }} AppState
+ * @typedef {{ api: string, web: string, apiPort: number, webPort: number }} AppState
  * @param {{ resources: string, userData: string, dev?: boolean, features?: string[], modelKey?: string, workspaceRoot?: string,
  *   sandbox?: () => ({ url: string, key: string } | undefined), hostHome?: string, hostSystem?: Record<string, string | undefined>,
  *   secrets?: { get(name: string): string | undefined, set(name: string, value: string): void },
@@ -170,7 +170,7 @@ export async function startAgentry(opts, deps = {}) {
   let upstreamUrl = apiUrl
   let features = opts.features ?? ['bots']
   let modelKey = opts.modelKey
-  const state = { api: 'starting', web: 'waiting' }
+  const state = { api: 'starting', web: 'waiting', apiPort, webPort }
   const emit = () => opts.onState?.({ ...state })
   let webSup = null
   let stopped = false

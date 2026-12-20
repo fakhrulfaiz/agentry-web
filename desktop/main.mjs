@@ -149,6 +149,7 @@ function run() {
   const trayState = () => ({
     connections: (manager?.connections.list() ?? []).map((c) => ({ id: c.id, name: c.name, active: manager.connections.active().id === c.id, icon: dotIcon(c.color) })),
     tooltip: manager?.tooltip() ?? 'Agentry',
+    ports: handle === null ? undefined : { api: new URL(handle.apiUrl).port, web: new URL(handle.webUrl).port },
     autostart: settings.autostart, features: settings.features, known: KNOWN_FEATURES,
     handlers: {
       open: () => lifecycle.onSecondInstance(),

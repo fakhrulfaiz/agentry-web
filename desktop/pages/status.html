@@ -26,7 +26,7 @@
     const failed = state.api === 'failed' || state.web === 'failed'
     const restarting = state.api === 'restarting' || state.web === 'restarting' || failed
     document.getElementById('line').textContent = failed ? 'Cannot start' : restarting ? 'Reconnecting' : 'Starting'
-    document.getElementById('detail').textContent = `API ${state.api}, web ${state.web}`
+    document.getElementById('detail').textContent = `API ${state.api}, web ${state.web}` + (state.apiPort ? ` · listening on 127.0.0.1 only: API port ${state.apiPort}, web port ${state.webPort}` : '')
   }
 </script>
 </body>
