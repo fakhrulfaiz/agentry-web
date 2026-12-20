@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 const features = vi.hoisted(() => ({ bots: true }))
-vi.mock('@/server/features', () => ({ loadFeatures: async () => ({ bots: features.bots }) }))
+vi.mock('@/server/features', () => ({ loadFeatures: async () => ({ bots: features.bots, chat: true }) }))
 
 const { default: BotsLayout } = await import('../../app/(app)/bots/layout')
 

@@ -153,7 +153,8 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   const currentId = sessionIdFrom(pathname)
   // Bots is a mode of the same shell, carried entirely by the URL prefix.
   const botsOn = useFeature('bots')
-  const isBots = botsOn && (pathname ?? '').startsWith('/bots')
+  const chatOn = useFeature('chat')
+  const isBots = botsOn && ((pathname ?? '').startsWith('/bots') || !chatOn)
   // The switch moves on the click; the address only changes once the other mode's page has loaded.
   const [, startModeSwitch] = useTransition()
   const [shownMode, setShownMode] = useOptimistic(isBots ? 'bot' : 'chat')
@@ -616,7 +617,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
                 icon={<Icon icon={AgentryMark} color="accent" />}
               />
               <StackItem size="fill" />
-              {botsOn ? (
+              {botsOn && chatOn ? (
                 <HStack xstyle={styles.narrowOnly}>
                 <SegmentedControl
                   value={shownMode}

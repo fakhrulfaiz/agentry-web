@@ -22,7 +22,9 @@ const frame = stylex.create({ row: { display: 'flex', width: '100%', height: '10
 function Rail() {
   const pathname = usePathname() ?? '/'
   const botsOn = useFeature('bots')
-  const inBots = botsOn && pathname.startsWith('/bots')
+  const chatOn = useFeature('chat')
+  // Showing only bots keeps the rail on the bots' pages; showing only chats leaves them out.
+  const inBots = botsOn && (pathname.startsWith('/bots') || !chatOn)
   const pages: Array<Omit<RailItem, 'isCurrent' | 'startsGroup' | 'page'> & { at: string }> = inBots
     ? [
         { id: 'office', label: 'Office', href: '/bots/office', at: '/bots/office', icon: BuildingOffice2Icon },
@@ -46,7 +48,7 @@ function Rail() {
         { id: 'memory', label: 'Memory', href: '/memory', at: '/memory', icon: BookOpenIcon },
       ]
   const items: RailItem[] = [
-    { id: 'chats', label: 'Chats', href: '/', icon: ChatBubbleLeftRightIcon, isCurrent: !inBots },
+    ...(chatOn ? [{ id: 'chats', label: 'Chats', href: '/', icon: ChatBubbleLeftRightIcon, isCurrent: !inBots } satisfies RailItem] : []),
     ...(botsOn ? [{ id: 'bots', label: 'Bots', href: '/bots', icon: BotIcon, isCurrent: inBots } satisfies RailItem] : []),
     ...pages.map(({ at, ...page }, index): RailItem => ({ ...page, page: true, isCurrent: pathname.startsWith(at), ...(index === 0 ? { startsGroup: true } : {}) })),
   ]

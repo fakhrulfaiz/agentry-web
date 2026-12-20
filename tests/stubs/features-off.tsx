@@ -11,7 +11,7 @@ export { ALL_FEATURES_ON, parseFeatures }
 export type { FeatureId, Features }
 
 const off = new Set((process.env.MOCK_FEATURES_DISABLE ?? '').split(',').map((x) => x.trim()).filter(Boolean))
-const FeaturesContext = createContext<Features>({ bots: !off.has('bots') })
+const FeaturesContext = createContext<Features>({ bots: !off.has('bots'), chat: true })
 
 export function FeaturesProvider({ features, children }: { features: Features; children: ReactNode }) {
   return <FeaturesContext.Provider value={features}>{children}</FeaturesContext.Provider>
