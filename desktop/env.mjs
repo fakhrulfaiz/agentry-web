@@ -51,11 +51,11 @@ export function baseEnv(platform, system = process.env) {
  * PATH (the API itself runs with a private home), Agentry's data folder (never offered as a folder) and, on
  * Windows, their program-data folders. Given to the API child only; it hands a process it starts an allow-list of these.
  * @param {NodeJS.Platform} platform
- * @param {{ home: string, userData: string, system?: Record<string, string | undefined> }} where
+ * @param {{ home: string, userData: string, system?: Record<string, string | undefined>, path?: string }} where (`path`: the login shell's PATH, when known)
  */
-export function hostEnv(platform, { home, userData, system = process.env }) {
+export function hostEnv(platform, { home, userData, system = process.env, path: shellPath }) {
   const env = { AGENTRY_HOST_HOME: home, AGENTRY_APP_DATA_DIR: userData }
-  const path = system.PATH ?? system.Path
+  const path = shellPath ?? system.PATH ?? system.Path
   if (path) env.AGENTRY_HOST_PATH = path
   if (platform === 'win32') {
     // The values a Windows program needs to start (SystemDrive, ProgramFiles, PSModulePath ...); the API passes on only these names.

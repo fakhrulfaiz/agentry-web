@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { HEADER } from './capability.mjs'
 import { homedir } from 'node:os'
 import { BLANKED_NAMES, baseEnv, childEnv, hostEnv } from './env.mjs'
+import { loginShellPath, mergePaths } from './shell-path.mjs'
 import { fileUrl } from './fileurl.mjs'
 import { freePort } from './ports.mjs'
 import { resolvePaths } from './paths.mjs'
@@ -119,6 +120,7 @@ export async function startAgentry(opts, deps = {}) {
     return JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl], ...(service ? { sandbox: { url: service.url, key: service.key } } : {}) })
   }
   if (process.platform === 'win32') common.USERPROFILE = home
+  const hostPath = opts.hostSystem ? undefined : (() => { const sp = loginShellPath(process.platform); return sp ? mergePaths(sp, process.env.PATH, process.platform === 'win32' ? ';' : ':') : undefined })()
   const apiEnv = (features, modelKey) => {
     const disabled = KNOWN_FEATURES.filter((f) => !features.includes(f))
     return childEnv({
@@ -131,7 +133,7 @@ export async function startAgentry(opts, deps = {}) {
       AGENTRY_SELF_LEARNING_DIR: join(userData, 'learning'),
       AGENTRY_OFFICE_RUNTIME: join(userData, 'office', 'primary-runtime'),
       AGENTRY_WORKSPACES: workspaceRoot,
-      ...hostEnv(process.platform, { home: opts.hostHome ?? homedir(), userData, ...(opts.hostSystem ? { system: opts.hostSystem } : {}) }),
+      ...hostEnv(process.platform, { home: opts.hostHome ?? homedir(), userData, ...(opts.hostSystem ? { system: opts.hostSystem } : {}), ...(hostPath ? { path: hostPath } : {}) }),
       AGENTRY_PUBLIC_WEBHOOKS: '0',
       ...(disabled.length ? { AGENTRY_FEATURES_DISABLE: disabled.join(',') } : {}),
       ...(modelKey ? { DEEPSEEK_API_KEY: modelKey } : {}),
