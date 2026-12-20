@@ -28,6 +28,7 @@ import { FolderPicker } from '@/ui/shared/FolderPicker'
 import { normalizeWorkspaceFolder } from '@/ui/sandboxes/workspace-folder'
 import { announceProjects } from './project-events'
 import { announceSessions, type SessionRef } from './session-actions'
+import { inDesktopApp } from '@/ui/shared/choose-folder'
 
 type MoveSession = SessionRef & { project_id?: string | null }
 
@@ -170,7 +171,7 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
           setEnvironmentId(value ?? '')
         }}
         options={[
-          { value: '', label: 'This server' },
+          { value: '', label: inDesktopApp() ? 'Default folder' : 'This server' },
           ...environments.map((environment) => ({ value: environment.id, label: environment.name || 'Untitled sandbox' })),
           ...(chooseFolderOffered(environments) ? [{ value: CHOOSE_FOLDER, label: chooseFolderEntry.name }] : []),
         ]}

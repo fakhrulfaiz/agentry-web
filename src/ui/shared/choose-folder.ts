@@ -14,6 +14,9 @@ interface HostBridge { chooseFolder(): Promise<{ path?: string; canceled?: boole
 
 const bridge = (): HostBridge | undefined => (typeof window === 'undefined' ? undefined : (window as unknown as { agentryHost?: HostBridge }).agentryHost)
 
+/** Whether this page runs inside the desktop app (it gives the page the folder dialog). */
+export const inDesktopApp = (): boolean => bridge() !== undefined
+
 /** Whether "Choose a folder" is offered: the shell has the dialog and the API lists "This computer" (its `host` provider). */
 export function chooseFolderOffered(environments: readonly Pick<SandboxEnvironment, 'provider'>[] | null | undefined): boolean {
   return bridge() !== undefined && (environments ?? []).some((environment) => environment.provider === 'host')

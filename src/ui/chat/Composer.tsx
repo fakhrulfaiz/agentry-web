@@ -60,6 +60,7 @@ import { directRunProblem } from '@/coding/tools'
 import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
 import { codingTrigger, leadingCodingMention, leadingTool, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
+import { inDesktopApp } from '@/ui/shared/choose-folder'
 
 /** Efforts offered; `auto` sends none (the agent's default). */
 export type EffortChoice = 'auto' | Extract<ReasoningEffort, 'low' | 'medium' | 'high'>
@@ -164,10 +165,11 @@ function environmentOptions(environments: NonNullable<ComposerSettings['environm
   const fresh = environments.filter((e) => e.group === 'new')
   const folder = environments.filter((e) => e.group === 'folder')
   return [
-    { value: '', label: 'This server' },
+    // In the desktop app the server is this computer: the default is the app's own folder, the others are folders you chose.
+    { value: '', label: inDesktopApp() ? 'Default folder' : 'This server' },
     ...(existing.length > 0 ? [{ type: 'section' as const, title: 'Your sandboxes', options: existing.map(option) }] : []),
     ...(fresh.length > 0 ? [{ type: 'section' as const, title: 'New sandbox for this chat', options: fresh.map(option) }] : []),
-    ...(folder.length > 0 ? [{ type: 'section' as const, title: 'This computer', options: folder.map(option) }] : []),
+    ...(folder.length > 0 ? [{ type: 'section' as const, title: inDesktopApp() ? 'Your folders' : 'This computer', options: folder.map(option) }] : []),
   ]
 }
 
