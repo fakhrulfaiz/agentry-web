@@ -255,6 +255,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
     setAwaitingResponse(false)
   }, [])
 
+  const runningRef = useRef(false)
   const load = useCallback(async () => {
     if (loading.current) return
     loading.current = true
@@ -268,7 +269,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
         const answered = messages.data.some((line) => line.role !== 'user' && line.created_at >= since)
         if (answered) settleAwaiting()
         // A failed turn (e.g. insufficient balance) can leave the room idle with no bot reply; stop the wait.
-        else if (room.busy !== true && awaitingStartedAt.current !== null && Date.now() - awaitingStartedAt.current > 8_000) {
+        // A bot whose brain is an agent works in a run, with the room itself idle.
+        else if (room.busy !== true && !runningRef.current && awaitingStartedAt.current !== null && Date.now() - awaitingStartedAt.current > 8_000) {
           settleAwaiting()
           botPanel.open('inbox')
         }
@@ -420,6 +422,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const [runs, setRuns] = useState<OAISubagent[]>([])
   const linesCount = state.lines.length
   const anyRunning = runs.some((r) => r.run_status === 'running')
+  runningRef.current = anyRunning
   useEffect(() => {
     if (sessionId === null) { setRuns([]); return }
     let live = true
