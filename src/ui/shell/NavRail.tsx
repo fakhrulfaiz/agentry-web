@@ -67,8 +67,34 @@ const styles = stylex.create({
     zIndex: 30,
   },
   list: { position: 'relative', display: 'flex', flexDirection: 'column', gap: GAP, margin: 0, padding: 0, listStyle: 'none' },
-  // The selection tile: one element that glides to the selected row (transform only, so it stays smooth).
-  tile: (index: number, breaks: number) => ({
+  // Chats and Bots are one binary switch: a track holding both, with a thumb that slides to the mode you are in.
+  modeTrack: (count: number) => ({
+    position: 'absolute',
+    top: `calc(${spacingVars['--spacing-0-5']} * -1)`,
+    left: `calc(${spacingVars['--spacing-0-5']} * -1)`,
+    width: `calc(${SIZE} + ${spacingVars['--spacing-1']})`,
+    height: `calc(${count} * ${SIZE} + ${count - 1} * ${GAP} + ${spacingVars['--spacing-1']})`,
+    borderRadius: radiusVars['--radius-container'],
+    backgroundColor: colorVars['--color-background-muted'],
+    pointerEvents: 'none',
+  }),
+  modeThumb: (index: number) => ({
+    position: 'absolute',
+    top: spacingVars['--spacing-0-5'],
+    left: spacingVars['--spacing-0-5'],
+    width: SIZE,
+    height: SIZE,
+    borderRadius: radiusVars['--radius-element'],
+    backgroundColor: colorVars['--color-background-card'],
+    boxShadow: shadowVars['--shadow-low'],
+    transform: `translateY(calc(${index} * (${SIZE} + ${GAP})))`,
+    transitionProperty: 'transform',
+    transitionDuration: { default: durationVars['--duration-medium'], '@media (prefers-reduced-motion: reduce)': '0s' },
+    transitionTimingFunction: easeVars['--ease-entrance'],
+    pointerEvents: 'none',
+  }),
+  // The page you are on is a card that glides down the pages (a different look from the mode switch above).
+  tile: (slot: number, breaks: number) => ({
     position: 'absolute',
     top: 0,
     left: 0,
@@ -76,8 +102,12 @@ const styles = stylex.create({
     height: SIZE,
     borderRadius: radiusVars['--radius-element'],
     backgroundColor: colorVars['--color-accent-muted'],
-    transform: `translateY(calc(${index} * (${SIZE} + ${GAP}) + ${breaks} * ${BREAK}))`,
-    transitionProperty: 'transform',
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colorVars['--color-accent'],
+    boxSizing: 'border-box',
+    transform: `translateY(calc(${slot} * (${SIZE} + ${GAP}) + ${breaks} * ${BREAK}))`,
+    transitionProperty: 'transform, opacity',
     transitionDuration: { default: durationVars['--duration-medium'], '@media (prefers-reduced-motion: reduce)': '0s' },
     transitionTimingFunction: easeVars['--ease-entrance'],
     pointerEvents: 'none',
@@ -208,13 +238,17 @@ export function NavRail({ items, pagesKey = '' }: { items: readonly RailItem[]; 
   }, [phase])
   // The switch always follows the address at once; only the page icons wait their turn.
   const display = [...items.filter((item) => item.page !== true), ...shown.filter((item) => item.page === true)]
-  const current = display.findIndex((item) => item.isCurrent)
-  const breaks = display.slice(0, Math.max(current, 0) + 1).filter((item) => item.startsGroup).length
+  const modes = display.filter((item) => item.page !== true)
+  const pages = display.filter((item) => item.page === true)
+  const mode = modes.findIndex((item) => item.isCurrent)
+  const page = pages.findIndex((item) => item.isCurrent)
+  const breaks = pages.some((item) => item.startsGroup) ? 1 : 0
   let step = 0
   return (
     <nav aria-label="Sections" {...stylex.props(styles.rail)}>
       <ul {...stylex.props(styles.list)}>
-        <li aria-hidden="true" {...stylex.props(styles.tile(Math.max(current, 0), breaks), current < 0 && styles.tileHidden)} />
+        {modes.length > 1 && <li aria-hidden="true" {...stylex.props(styles.modeTrack(modes.length))}><span {...stylex.props(styles.modeThumb(Math.max(mode, 0)))} /></li>}
+        {pages.length > 0 && <li aria-hidden="true" {...stylex.props(styles.tile(modes.length + Math.max(page, 0), breaks), page < 0 && styles.tileHidden)} />}
         {display.map((item, index) => <RailLink key={item.id} item={item} index={index} motion={item.page && phase !== 'idle' ? { phase, step: step++ } : null} />)}
       </ul>
     </nav>

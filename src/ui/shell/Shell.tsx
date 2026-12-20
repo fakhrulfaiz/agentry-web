@@ -45,10 +45,9 @@ function Rail() {
         { id: 'published', label: 'Published', href: '/published', at: '/published', icon: GlobeAltIcon },
         { id: 'memory', label: 'Memory', href: '/memory', at: '/memory', icon: BookOpenIcon },
       ]
-  const onPage = pages.some((page) => pathname.startsWith(page.at))
   const items: RailItem[] = [
-    { id: 'chats', label: 'Chats', href: '/', icon: ChatBubbleLeftRightIcon, isCurrent: !inBots && !onPage },
-    ...(botsOn ? [{ id: 'bots', label: 'Bots', href: '/bots', icon: BotIcon, isCurrent: pathname === '/bots' || (inBots && !onPage) } satisfies RailItem] : []),
+    { id: 'chats', label: 'Chats', href: '/', icon: ChatBubbleLeftRightIcon, isCurrent: !inBots },
+    ...(botsOn ? [{ id: 'bots', label: 'Bots', href: '/bots', icon: BotIcon, isCurrent: inBots } satisfies RailItem] : []),
     ...pages.map(({ at, ...page }, index): RailItem => ({ ...page, page: true, isCurrent: pathname.startsWith(at), ...(index === 0 ? { startsGroup: true } : {}) })),
   ]
   return <NavRail items={items} pagesKey={inBots ? 'bots' : 'chats'} />
