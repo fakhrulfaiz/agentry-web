@@ -409,7 +409,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           <Selector
             label="Model"
             startIcon={SparklesIcon}
-            hasSearch
+            hasSearch={models.length + harnessList.reduce((count, entry) => count + (entry.models?.length ?? 0), 0) > 8}
             options={[{ type: 'section' as const, title: 'Agentry', options: modelSelectorOptions(models, savedModel ?? model) }, ...brainSections(harnessList, brain)]}
             value={brain === null ? savedModel ?? model : brainValue(brain)}
             placeholder="Default"
