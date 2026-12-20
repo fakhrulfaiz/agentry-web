@@ -20,16 +20,17 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
-import { EllipsisHorizontalIcon } from '@heroicons/react/24/outline'
+import { EllipsisHorizontalIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import { codingLogo, codingProblem, codingTools, isAcp, planLine, type CodingTool, type CodingToolList, type GitIdentity, type SignInStart } from '@/coding/tools'
+import { checkLine, codingLogo, codingProblem, codingTools, customAgents, isAcp, planLine, type CodingTool, type CodingToolList, type CustomAgent, type GitIdentity, type SignInStart } from '@/coding/tools'
 import { goToLogin } from '@/chat/use-conversation'
 import { AppLogo } from '@/ui/shared/AppLogo'
 import { CopyButton } from '@/ui/shared/CopyButton'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { SECRETS_DISABLED_MESSAGE } from './ConnectorsForm'
+import { CustomAgentDialog } from './CustomAgentDialog'
 
 /** How often a device sign-in asks whether the person has finished, and how long its code is worth waiting for. */
 export const DEVICE_POLL_MS = 2_000
@@ -293,6 +294,46 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
   )
 }
 
+/** A custom ACP agent: its program and last check, with Edit, Check and Remove. */
+function CustomAgentRow({ agent, onEdit, onChange, onRemoved }: { agent: CustomAgent; onEdit(): void; onChange(next: CustomAgent): void; onRemoved(id: string): void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const check = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await customAgents.check(agent.id)
+      onChange({ ...agent, check: { ...result, at: Math.floor(Date.now() / 1000) } })
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setError(codingProblem(e, `Could not check ${agent.name}.`))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const remove = async () => {
+    setError(null)
+    try {
+      await customAgents.remove(agent.id)
+      onRemoved(agent.id)
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setError(codingProblem(e, `Could not remove ${agent.name}.`))
+    }
+  }
+  const state = agent.check === null ? agent.command : `${agent.command} · ${checkLine(agent.check)}`
+  return (
+    <SettingRow
+      media={<AppLogo slug={agent.id} name={agent.name} size={32} />}
+      title={agent.name}
+      description={busy ? `${agent.command} · Checking` : state}
+      control={<DropdownMenu hasChevron={false} renderTrigger={(props) => <IconButton {...props} label={`More for ${agent.name}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />} items={[{ label: 'Edit', onClick: onEdit }, { label: 'Check', onClick: () => void check() }, { label: 'Remove', onClick: () => void remove() }]} alignment="end" />}
+    >
+      {error !== null && <Text type="supporting" role="alert">{error}</Text>}
+    </SettingRow>
+  )
+}
+
 /** The git name and email coding runs commit as: shown with Edit, or "Not set" with Set. */
 function GitIdentityRow({ git, onSaved }: { git: GitIdentity | null; onSaved(list: CodingToolList): void }) {
   const [open, setOpen] = useState(false)
@@ -345,6 +386,16 @@ export function CodingTools() {
   const [list, setList] = useState<CodingToolList | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [preferredError, setPreferredError] = useState<string | null>(null)
+  const [agents, setAgents] = useState<CustomAgent[]>([])
+  const [dialog, setDialog] = useState<{ agent?: CustomAgent } | null>(null)
+
+  // The owner's own agents; an older API without them leaves the list empty.
+  useEffect(() => {
+    void customAgents.list().then((answer) => setAgents(answer.data.filter((a) => Array.isArray(a.env_names)))).catch(() => undefined)
+  }, [])
+  const savedAgent = useCallback((next: CustomAgent) => {
+    setAgents((current) => (current.some((a) => a.id === next.id) ? current.map((a) => (a.id === next.id ? next : a)) : [...current, next]))
+  }, [])
 
   const load = useCallback(async () => {
     try {
@@ -408,7 +459,10 @@ export function CodingTools() {
       )}
       <SettingList label="Coding tools">
         {list.data.map((tool) => <ToolRow key={tool.id} tool={tool} secretsEnabled={list.secrets_enabled} onChange={changed} />)}
+        {agents.map((agent) => <CustomAgentRow key={agent.id} agent={agent} onEdit={() => setDialog({ agent })} onChange={savedAgent} onRemoved={(id) => setAgents((current) => current.filter((a) => a.id !== id))} />)}
       </SettingList>
+      <HStack><Button variant="secondary" size="sm" label="Add agent" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setDialog({})} isDisabled={!list.secrets_enabled} /></HStack>
+      <CustomAgentDialog isOpen={dialog !== null} agent={dialog?.agent} onClose={() => setDialog(null)} onSaved={savedAgent} />
     </VStack>
   )
 }

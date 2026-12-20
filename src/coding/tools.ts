@@ -83,6 +83,95 @@ export const codingTools = {
   stop: (sessionId: string, subagentId: string) => request<OAISubagent>('POST', `${SESSIONS}/${enc(sessionId)}/subagents/${enc(subagentId)}/stop`),
 }
 
+/** A model a harness offers; `blocked` models stay listed with the `reason`. */
+export interface HarnessModel {
+  id: string
+  label: string
+  blocked?: boolean
+  reason?: string
+}
+
+/** How far a model list can be trusted. */
+export type ModelsState = 'confirmed' | 'signedOut' | 'timedOut' | 'failed'
+
+/** What can drive a chat: Agentry's own loop (`api`) or a coding tool (`coding:<tool>`). */
+export interface Harness {
+  id: string
+  name: string
+  kind: 'api' | 'coding'
+  available: boolean
+  reason?: string
+  where: Array<'desktop' | 'sandbox'>
+  models?: HarnessModel[]
+  models_state?: ModelsState
+  efforts?: string[]
+  install?: { command: string }
+  source?: 'preset' | 'custom'
+}
+
+/** What a Check of an ACP agent answered. */
+export interface AgentCheck {
+  ok: boolean
+  name?: string
+  version?: string
+  models?: HarnessModel[]
+  models_state?: ModelsState
+  needs_sign_in?: boolean
+  error?: string
+}
+
+/** The owner's own ACP agent; the API never returns an environment value, only its names. */
+export interface CustomAgent {
+  id: string
+  name: string
+  command: string
+  args: string[]
+  env_names: string[]
+  created_at: number
+  updated_at: number
+  check: (AgentCheck & { at: number }) | null
+}
+
+export interface CustomAgentInput {
+  name: string
+  command: string
+  args: string[]
+  /** A `null` value keeps the stored value of that name. */
+  env: Record<string, string | null>
+}
+
+const AGENTS = '/api/agentry/agents/coding-agents'
+
+export const customAgents = {
+  list: () => request<{ object: 'list'; data: CustomAgent[]; secrets_enabled: boolean }>('GET', AGENTS),
+  create: (input: CustomAgentInput) => request<CustomAgent>('POST', AGENTS, input),
+  update: (id: string, input: CustomAgentInput) => request<CustomAgent>('POST', `${AGENTS}/${enc(id)}`, input),
+  remove: (id: string) => request<{ id: string; deleted: true }>('DELETE', `${AGENTS}/${enc(id)}`),
+  /** Try a saved agent. */
+  check: (id: string) => request<AgentCheck>('POST', `${AGENTS}/${enc(id)}/check`),
+  /** Try an agent that is not saved yet; `id` lets a `null` env value take the stored one. */
+  checkDraft: (input: CustomAgentInput & { id?: string }) => request<AgentCheck>('POST', `${AGENTS}/check`, input),
+}
+
+/** The harness list: Agentry and every coding tool, with where each runs and its models. */
+export const harnesses = {
+  list: () => request<{ object: 'list'; data: Harness[] }>('GET', '/api/agentry/agents/harnesses'),
+}
+
+/** The arguments a person types one per line, as a list (empty lines dropped). */
+export const argsFromText = (text: string): string[] => text.split('\n').map((line) => line.trim()).filter((line) => line !== '')
+
+/** What a Check says in words: ok with its models, needs a sign-in, or its error. */
+export function checkLine(check: AgentCheck): string {
+  if (check.ok) {
+    const who = [check.name, check.version].filter((part) => part !== undefined && part !== '').join(' ')
+    const count = check.models?.length ?? 0
+    return `Works${who === '' ? '' : `: ${who}`}${count === 0 ? '' : ` · ${String(count)} model${count === 1 ? '' : 's'}`}`
+  }
+  if (check.needs_sign_in === true) return check.error ?? 'It needs you to sign in first.'
+  return check.error ?? 'It did not work.'
+}
+
 /** The logo slug AppLogo knows for a tool; tools without a logo get a letter avatar. */
 export function codingLogo(id: string): string {
   return ({ 'claude-code': 'claude', codex: 'openai', gemini: 'gemini' } as Record<string, string>)[id] ?? id
