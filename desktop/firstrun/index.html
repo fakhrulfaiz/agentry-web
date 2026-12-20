@@ -56,6 +56,7 @@
   <div class="cards" id="brainCards" role="radiogroup" aria-label="Brain"></div>
   <div class="error" id="brainError" role="alert"></div>
   <div class="row">
+    <button type="button" id="brainRecheck">Check again</button>
     <button type="button" id="brainSkip">Skip</button>
     <button type="submit" class="primary" id="brainContinue">Continue</button>
   </div>
@@ -147,14 +148,23 @@
   }
   async function showBrains() {
     $('brainForm').hidden = false
+    const keep = choice
     const result = await window.agentryDesktop.brains().catch(() => ({ agents: [] }))
     const first = card(null, 'Agentry', '', false)
-    first.radio.checked = true; first.el.classList.add('on')
+    first.value = null
     const cards = [first.el]
+    const found = [first]
     for (const agent of (result && result.agents) || []) {
-      const c = card(agent.id, agent.name, agent.available ? '' : (agent.install || agent.reason || 'Not available'), !agent.available)
+      // Missing: the reason and the command that installs it, to run in a terminal; then Check again.
+      const words = agent.available ? '' : [agent.reason, agent.install ? 'Install: ' + agent.install : ''].filter(Boolean).join(' · ') || 'Not available'
+      const c = card(agent.id, agent.name, words, !agent.available)
+      c.value = agent.id
+      found.push(c)
       cards.push(c.el)
     }
+    // A pick made before a re-check stays if that agent is still there.
+    const stay = found.find((c) => c.value === keep && !c.radio.disabled) || first
+    stay.radio.checked = true; stay.el.classList.add('on'); choice = stay === first ? null : stay.value
     $('brainCards').replaceChildren(...cards)
   }
   async function saveAndGo(value) {
@@ -164,6 +174,7 @@
     if (result && result.error) { $('brainError').textContent = 'Could not save the brain'; $('brainContinue').disabled = $('brainSkip').disabled = false; return }
     toFolder()
   }
+  $('brainRecheck').addEventListener('click', () => { $('brainRecheck').disabled = true; void showBrains().finally(() => { $('brainRecheck').disabled = false }) })
   $('brainForm').addEventListener('submit', (event) => { event.preventDefault(); void saveAndGo(choice) })
   $('brainSkip').addEventListener('click', () => toFolder())
   const fail = (text) => { $('folderError').textContent = text || '' }
