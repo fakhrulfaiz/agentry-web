@@ -1,0 +1,19 @@
+# Brain: what belongs to Agentry and what belongs to the agent
+
+A brain is who thinks for a chat, agent or bot: Agentry's own loop (a model through the API), or an agent that runs as a program (Claude Code, Codex, Gemini, OpenCode, Hermes, Pi, any ACP agent). The two are kept apart on purpose. The Agentry API stays in the middle in both cases: the browser talks to the web app, the web app to the API, the API stores the chat and, for an agent, starts the program and relays what it does.
+
+| | Agentry's own loop | An agent as the brain |
+|---|---|---|
+| Who thinks | the model you pick (DeepSeek and others) | the agent's own model and login (its subscription or key) |
+| Instructions, persona | Agentry's agent record | the agent's own files (`CLAUDE.md`, `AGENTS.md`) |
+| Tools, presets, apps, connectors | Agentry's tool groups, Apps, connectors | the agent's own tools and MCP set-up (Agentry connectors come later through one facade) |
+| Skills | Agentry skills | the agent's own |
+| Self-learning, "what it remembers" | Agentry's notes and skill proposals, told to new chats | not used; the agent keeps its own memory |
+| Approvals | Agentry's levels (Ask, Auto-accept edits, Full access) | the agent's permission requests become Agentry approvals; the write fence still applies |
+| Routines, delegation to sub-agents | Agentry's | not used for that brain |
+| Chat history, files, workspace folder, Stop, resume | Agentry stores them | Agentry stores them (the run is saved with its steps and changed files) |
+| Name, avatar, profile, status, unread | Agentry | Agentry |
+
+In the UI: a bot's details list the Agentry-only rows (What it remembers, Tools, Apps, Skills) greyed with "Agentry only" while an agent is its brain. Nothing is deleted: switch back and they apply again. Where it is chosen: the Default brain row (Settings, Plugins, Connect agents), the first-run Brain step on the desktop, a bot's Model selector, a chat's Brain selector. A saved agent's form has no brain picker yet (backlog).
+
+Not built yet (backlog): handing Agentry's learned notes to an agent as extra instructions; the Agentry facade that gives an agent the connectors; a saved agent's brain picker; "Follow my default" in the bot picker.

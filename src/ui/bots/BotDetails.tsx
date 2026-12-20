@@ -74,6 +74,9 @@ type BotAgentSettings = {
 /** What every bot does, whatever is stored: learn, remember, and ask before using it. */
 const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 
+/** The sections that belong to Agentry's own loop (its notes, tools, apps and skills): with an agent as the brain they do not apply (`docs/brain.md`). */
+const AGENTRY_ONLY: ReadonlySet<Section> = new Set<Section>(['memory', 'tools', 'apps', 'skills'])
+
 const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', approvals: 'Approvals', replays: 'Replays' }
 
 export function BotDetails({ bot, bots, model, onClose, onSaved }: {
@@ -374,20 +377,25 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   ]
   // Agentry is managed by Agentry: only its behaviour (pause) and what it remembers are open.
   const rows = crowned ? allRows.filter((row) => row.section === 'behaviour') : allRows
-  const rowItem = (row: Row) => (
+  const rowItem = (row: Row) => {
+    // With an agent as the brain these belong to Agentry's own loop, so they stay listed but off.
+    const off = brain !== null && AGENTRY_ONLY.has(row.section)
+    return (
     <ListItem
       key={row.section}
       label={TITLES[row.section]}
+      isDisabled={off}
       startContent={<Icon icon={row.icon} />}
       endContent={
         <HStack gap={1} vAlign="center">
-          {row.value !== undefined && <Text color="secondary">{row.value}</Text>}
+          {(off || row.value !== undefined) && <Text color="secondary">{off ? 'Agentry only' : row.value}</Text>}
           <Icon icon={ChevronRightIcon} size="sm" color="secondary" />
         </HStack>
       }
       onClick={() => openSection(row.section)}
     />
-  )
+    )
+  }
   const editable = section === 'profile' || section === 'behaviour' || section === 'where' || section === 'approvals'
 
   return (
