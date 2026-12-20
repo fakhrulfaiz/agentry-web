@@ -184,6 +184,11 @@ describe('Git name and email', () => {
 })
 
 describe('ACP tools', () => {
+  it('the models route is allowed for a coding tool, POST only', () => {
+    expect(isAllowed('POST', '/agents/coding-tools/opencode/models')).toBe(true)
+    expect(isAllowed('GET', '/agents/coding-tools/opencode/models')).toBe(false)
+  })
+
   const gemini = (over: Record<string, unknown> = {}) => tool({ id: 'gemini', name: 'Gemini CLI', sign_in: 'terminal', protocol: 'acp', installed: true, signed_in: true, ...over })
 
   it('Connect agents shows Installed or Not installed, with no Connect button, and the install command when given', async () => {
@@ -193,7 +198,29 @@ describe('ACP tools', () => {
     expect(screen.getByText('Not installed')).toBeInTheDocument()
     expect(screen.getByText('npm i -g opencode-ai')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull()
-    expect(screen.queryByLabelText('Gemini CLI default model')).toBeNull()
+    // Only the installed tool has a model control, and it is not offered for the missing one.
+    expect(screen.queryByLabelText('OpenCode default model')).toBeNull()
+  })
+
+  it('an installed tool offers its found models and saves the choice; a failed look falls back to a text field', async () => {
+    const user = userEvent.setup()
+    const saved: unknown[] = []
+    let models: unknown = { ok: true, models_state: 'confirmed', models: [{ id: 'opencode/deepseek-v4.1-flash-free', label: 'DeepSeek Flash (free)' }] }
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url, 'http://x').pathname.replace('/api/agentry/agents/coding-tools', '')
+      if (path === '/opencode/models') return Response.json(models)
+      if (path === '/opencode') { saved.push(JSON.parse(String(init?.body))); return Response.json(gemini({ id: 'opencode', name: 'OpenCode', model: 'opencode/deepseek-v4.1-flash-free' })) }
+      return Response.json(list([gemini({ id: 'opencode', name: 'OpenCode' })]))
+    }))
+    const first = render(<CodingTools />)
+    await user.click(await screen.findByRole('combobox', { name: 'OpenCode default model' }))
+    await user.click(await screen.findByRole('option', { name: 'DeepSeek Flash (free)' }))
+    await waitFor(() => expect(saved).toEqual([{ model: 'opencode/deepseek-v4.1-flash-free' }]))
+    first.unmount()
+    models = { ok: false, models: [], models_state: 'failed', error: 'x' }
+    render(<CodingTools />)
+    expect(await screen.findByRole('textbox', { name: 'OpenCode default model' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Refresh OpenCode models' })).toBeInTheDocument()
   })
 
   it('Kanban never offers a missing ACP tool', async () => {

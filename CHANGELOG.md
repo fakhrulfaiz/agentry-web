@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-20: Connect agents: an installed ACP tool (OpenCode, Gemini CLI) now has a default-model selector ("Tool default" plus the models the tool offers, found when the row shows, with a Refresh button), saved like the Claude Code and Codex model. If the models cannot be found it falls back to a text field so an id can still be typed (for example `opencode/deepseek-v4.1-flash-free`). Needs the API's `POST /agents/coding-tools/{tool}/models`.
 - 2026-12-20: Bot mode roster: a "Roster view" menu switches to Compact rows (one line per bot with its status mark; the last message and time move into a tooltip), remembered in this browser; a folded section shows its bot count and a dot when a bot in it is working or needs you.
 - 2026-12-20: Connect agents, Coming later no longer lists Gemini CLI, OpenCode or "Any ACP agent": they work now (Gemini and OpenCode as agents, any other through Add agent).
 - 2026-12-20: A saved agent from "Add agent" can now be run. It is in the composer's `@` menu (type `@` and its name without spaces, for example `@MyAgent`), in the delegation list, and on a This computer chat it runs like Gemini CLI or OpenCode, confined to the chat's folder. Connect agents lists it once, in its own row.

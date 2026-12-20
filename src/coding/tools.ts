@@ -72,6 +72,8 @@ export const codingTools = {
   setPreferred: (preferred: string | null) => request<CodingToolList>('POST', BASE, { preferred }),
   setGit: (git: GitIdentity | null) => request<CodingToolList>('POST', BASE, { git }),
   setModel: (tool: string, model: string | null) => request<CodingTool>('POST', `${BASE}/${enc(tool)}`, { model }),
+  /** The models an installed ACP tool offers (found by starting it once; kept by the API, `refresh` looks again). Never throws for a tool that fails: `ok` is false with `error`. */
+  models: (tool: string, refresh = false) => request<AgentCheck>('POST', `${BASE}/${enc(tool)}/models${refresh ? '?refresh=1' : ''}`),
   startSignIn: (tool: string) => request<SignInStart>('POST', `${BASE}/${enc(tool)}/sign-in`),
   async completeSignIn(tool: string, flow: { id: string; code?: string }): Promise<SignInResult> {
     const answer = await request<CodingTool | { pending: true }>('POST', `${BASE}/${enc(tool)}/sign-in/complete`, flow)

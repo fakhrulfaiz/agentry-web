@@ -20,11 +20,11 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
-import { EllipsisHorizontalIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, EllipsisHorizontalIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import { checkLine, codingLogo, codingProblem, codingTools, customAgents, isAcp, planLine, type CodingTool, type CodingToolList, type CustomAgent, type GitIdentity, type SignInStart } from '@/coding/tools'
+import { checkLine, codingLogo, codingProblem, codingTools, customAgents, isAcp, planLine, type CodingTool, type CodingToolList, type CustomAgent, type HarnessModel, type GitIdentity, type SignInStart } from '@/coding/tools'
 import { goToLogin } from '@/chat/use-conversation'
 import { AppLogo } from '@/ui/shared/AppLogo'
 import { CopyButton } from '@/ui/shared/CopyButton'
@@ -176,6 +176,50 @@ function ModelField({ tool, onSaved, onError }: { tool: CodingTool; onSaved(next
   )
 }
 
+/**
+ * An ACP tool's default model: a selector over the models the tool offers (found when the row shows), with "Tool default".
+ * When they cannot be found the free-text field takes over so an id can still be typed.
+ */
+function AcpModelField({ tool, onSaved, onError }: { tool: CodingTool; onSaved(next: CodingTool): void; onError(message: string | null): void }) {
+  const [models, setModels] = useState<HarnessModel[] | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const look = useCallback(async (refresh: boolean) => {
+    setLoading(true)
+    try {
+      const found = await codingTools.models(tool.id, refresh)
+      setModels(found.ok && Array.isArray(found.models) && found.models.length > 0 ? found.models : null)
+    } catch (error) {
+      if (isSignedOut(error)) return goToLogin()
+      setModels(null)
+    } finally {
+      setLoading(false)
+    }
+  }, [tool.id])
+  useEffect(() => { void look(false) }, [look])
+  const save = async (value: string | null) => {
+    setSaving(true)
+    onError(null)
+    try {
+      onSaved(await codingTools.setModel(tool.id, value === null || value === '' ? null : value))
+    } catch (error) {
+      if (isSignedOut(error)) return goToLogin()
+      onError(codingProblem(error, 'Could not save the model.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+  const refresh = <IconButton label={`Refresh ${tool.name} models`} icon={<Icon icon={ArrowPathIcon} size="sm" />} size="sm" variant="ghost" onClick={() => void look(true)} isDisabled={loading} />
+  if (models === null && !loading) return <HStack gap={1} vAlign="center"><ModelField tool={tool} onSaved={onSaved} onError={onError} />{refresh}</HStack>
+  const options = [{ value: '', label: 'Tool default' }, ...(tool.model !== null && !(models ?? []).some((entry) => entry.id === tool.model) ? [{ value: tool.model, label: tool.model }] : []), ...(models ?? []).map((entry) => ({ value: entry.id, label: entry.label }))]
+  return (
+    <HStack gap={1} vAlign="center">
+      <Selector label={`${tool.name} default model`} isLabelHidden size="sm" variant="secondary" width={220} hasSearch={options.length > 8} isLoading={loading || saving} isDisabled={loading || saving} value={tool.model ?? ''} onChange={(value) => { if (value !== null && value !== (tool.model ?? '')) void save(value) }} options={options} />
+      {refresh}
+    </HStack>
+  )
+}
+
 function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secretsEnabled: boolean; onChange(next: CodingTool): void }) {
   const [flow, setFlow] = useState<Flow | null>(null)
   const [pending, setPending] = useState(false)
@@ -285,7 +329,7 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
       : undefined
 
   return (
-    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in && !acp ? <HStack gap={2} vAlign="center"><ModelField tool={tool} onSaved={onChange} onError={setError} />{control}</HStack> : control}>
+    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in && !acp ? <HStack gap={2} vAlign="center"><ModelField tool={tool} onSaved={onChange} onError={setError} />{control}</HStack> : acp && tool.installed === true ? <AcpModelField tool={tool} onSaved={onChange} onError={setError} /> : control}>
       {acp && tool.installed !== true && tool.install_command !== undefined && <HStack gap={2} vAlign="center"><Text type="supporting" xstyle={styles.code}>{tool.install_command}</Text><CopyButton text={tool.install_command} label="Copy install command" /></HStack>}
       {!tool.signed_in && !secretsEnabled && !terminal && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
       {flow !== null && <SignInSteps tool={tool} flow={flow} pending={pending} onFinish={(code) => void finish(code)} onCancel={cancel} onRestart={restart} />}

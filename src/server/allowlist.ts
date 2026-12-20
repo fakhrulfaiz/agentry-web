@@ -230,6 +230,7 @@ const RULES: readonly Rule[] = [
   // Coding tools (Claude Code, Codex, ...): list, preferred tool, default model, sign-in (the token stays in the API), sign out.
   { methods: ['GET', 'POST'], segments: ['agents', 'coding-tools'] },
   { methods: ['POST', 'DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL] },
+  { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'models'] },
   { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in'] },
   { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in', 'complete'] },
   { methods: ['DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in', SIGN_IN] },
