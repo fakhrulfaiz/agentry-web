@@ -36,6 +36,8 @@
  * command runs its handler, anything else (skills included) is a message.
  * A refused command (`AppCommandError`) is shown as a notice and the text stays.
  */
+import { modelSelectorOptions } from '@/api/model-options'
+import type { ModelOption } from '@/api/types'
 import { Button } from '@astryxdesign/core/Button'
 import { ChatComposer, ChatComposerDrawer, ChatComposerInput, ChatSendButton, type ChatComposerTrigger } from '@astryxdesign/core/Chat'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -76,7 +78,7 @@ export interface SlashCommand {
 
 export interface ComposerSettings {
   /** Offered models; `null` while loading. */
-  models: string[] | null
+  models: ModelOption[] | null
   model: string
   /** Absent: the menu is disabled with `hint`. */
   onModelChange?(model: string): void
@@ -180,7 +182,7 @@ const menuStyles = stylex.create({
 function ModelMenus({ settings, isPlain = false }: { settings: ComposerSettings; isPlain?: boolean }) {
   const { models, model, onModelChange, effort, onEffortChange, efforts, hint } = settings
   // A disabled menu still names its current value.
-  const modelOptions = models && models.length > 0 ? models : model ? [model] : []
+  const modelOptions = modelSelectorOptions(models ?? [], model, (id) => (isPlain ? id.slice(id.lastIndexOf('/') + 1) : id))
   return (
     <>
       <StackItem xstyle={[menuStyles.model, isPlain && menuStyles.plainModel]}>
@@ -190,7 +192,7 @@ function ModelMenus({ settings, isPlain = false }: { settings: ComposerSettings;
         size="sm"
         variant="ghost"
         // The provider prefix is noise on the plain row.
-        options={modelOptions.map((value) => ({ value, label: isPlain ? value.slice(value.lastIndexOf('/') + 1) : value }))}
+        options={modelOptions}
         value={model}
         onChange={(value) => onModelChange?.(value)}
         isLoading={models === null && onModelChange !== undefined}
@@ -416,7 +418,7 @@ export function Composer({
   // While a coding tool leads the message, the model button shows that tool's model.
   const { onModelChange: _model, onEffortChange: _effort, ...fixedSettings } = settings ?? ({} as ComposerSettings)
   const toolSettings: ComposerSettings | undefined = settings && leading !== undefined
-    ? { ...fixedSettings, models: [leading.model ?? `${leading.name} default`], model: leading.model ?? `${leading.name} default`, hint: 'Set under Plugins, Connect agents' }
+    ? { ...fixedSettings, models: [{ id: leading.model ?? `${leading.name} default`, available: true }], model: leading.model ?? `${leading.name} default`, hint: 'Set under Plugins, Connect agents' }
     : undefined
   const stopShown = isRunning && !sending && !value.trim() && onStop !== undefined
   const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer.types).includes('Files')

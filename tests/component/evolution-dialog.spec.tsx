@@ -44,7 +44,7 @@ beforeEach(() => {
   for (const fn of Object.values(apiMock)) fn.mockReset()
   agents.splice(0, agents.length, { id: 'agent_ada', name: 'Ada', model: 'm1', instructions: 'Sort the mail', description: 'Keeps your inbox tidy' })
   apiMock.listAgents.mockImplementation(async () => ({ data: [...agents] }))
-  apiMock.models.mockResolvedValue(['m1'])
+  apiMock.models.mockResolvedValue([{ id: 'm1', available: true }])
   apiMock.createBot.mockResolvedValue(BOT)
   apiMock.createSession.mockResolvedValue({ id: 'sess_maker' })
   apiMock.listSkills.mockResolvedValue({ data: [] })

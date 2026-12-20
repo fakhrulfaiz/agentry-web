@@ -142,6 +142,7 @@ import type {
   ChannelBindingList,
   ChannelPairCode,
   ModelKind,
+  ModelOption,
   ModelProviderInput, ModelProviderList
 } from './types'
 import type { BrowserControlGrant, BrowserInputEvent } from '@/chat/browser-input'
@@ -584,8 +585,8 @@ export const api = {
   },
 
   /** Offered models: the configured list, the providers' chosen models, then those of the user's saved agents. */
-  async models(kinds?: ModelKind[]): Promise<string[]> {
-    const body = await request<{ models: string[] }>('GET', kinds === undefined ? '/api/models' : `/api/models?kinds=${kinds.join(',')}`)
+  async models(kinds?: ModelKind[]): Promise<ModelOption[]> {
+    const body = await request<{ models: ModelOption[] }>('GET', kinds === undefined ? '/api/models' : `/api/models?kinds=${kinds.join(',')}`)
     return body.models
   },
 

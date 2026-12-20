@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-20: Model pickers (composer, new chat, agent and bot settings, default model, workflow steps) keep models of providers without a key or in error visible but disabled, with the reason beneath; `/api/models` now returns `{ models: [{ id, available, reason? }] }`. Needs the API change of the same date.
 - 2026-12-20: Settings → General has a read-only Features list showing whether bots are on; the e2e bot page tests skip when the suite runs with `MOCK_FEATURES_DISABLE=bots` (18 passed, 2 skipped by design).
 - 2026-12-20: Desktop app: new icon set from the Board mark (three columns and one amber card) replacing the placeholder disc: app icon 1024 px, tray icon (blue) and macOS template icon (black). The logo concepts and their notes are in `docs/design/logo-concepts/`. The sidebar and new-chat mark and the browser tab icon (`app/icon.svg`) use the same mark; the columns follow the accent colour (deep blue in light mode, lighter blue in dark), the card stays amber.
 - 2026-12-20: Desktop app: the API child now gets the PATH of the person's own login shell (read once at start with a 3 s limit, merged ahead of the app's short PATH), so tools in `~/.local/bin`, nvm or cargo are found when the app is started from a menu or dock. Nothing changes on Windows or when the shell does not answer.

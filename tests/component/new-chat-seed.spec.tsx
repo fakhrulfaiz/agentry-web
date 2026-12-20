@@ -36,7 +36,7 @@ beforeEach(() => {
   nav.replace.mockReset()
   pendingFirst.setPendingFirst.mockReset()
   apiMock.getProject.mockReset()
-  apiMock.models.mockResolvedValue(['m1'])
+  apiMock.models.mockResolvedValue([{ id: 'm1', available: true }])
   for (const list of [apiMock.listAgents, apiMock.listSandboxEnvironments, apiMock.listSandboxProviders, apiMock.listSandboxTemplates]) list.mockResolvedValue({ object: 'list', data: [], has_more: false })
 })
 afterEach(() => cleanup())
@@ -253,7 +253,7 @@ describe('New chat project preset', () => {
 
   beforeEach(() => {
     nav.query = 'project=proj_1'
-    apiMock.models.mockResolvedValue(['m-default', 'm-saved'])
+    apiMock.models.mockResolvedValue([{ id: 'm-default', available: true }, { id: 'm-saved', available: true }])
     apiMock.listAgents.mockResolvedValue(page([
       agent('agent_1', 'Research agent', 'm-saved', 'medium'),
       agent('agent_2', 'Override agent', 'm-default'),
@@ -336,7 +336,7 @@ describe('New chat project preset', () => {
 
   it('creates an unfiled chat when no project preset is present', async () => {
     nav.query = ''
-    apiMock.models.mockResolvedValue(['m-default'])
+    apiMock.models.mockResolvedValue([{ id: 'm-default', available: true }])
     render(<NewChat />)
     await waitFor(() => expect(input()).toBeInTheDocument())
     await send()
@@ -347,7 +347,7 @@ describe('New chat project preset', () => {
 
   it('applies a project preset on an already-mounted / page and clears it for a plain New chat', async () => {
     nav.query = ''
-    apiMock.models.mockResolvedValue(['m-default', 'm-saved'])
+    apiMock.models.mockResolvedValue([{ id: 'm-default', available: true }, { id: 'm-saved', available: true }])
     const view = render(<NewChat />)
     await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
     expect(selection().environment).toHaveTextContent('This server')
@@ -374,7 +374,7 @@ describe('New chat project preset', () => {
 
   it('keeps a plain / page on defaults after reload-style mount', async () => {
     nav.query = ''
-    apiMock.models.mockResolvedValue(['m-default', 'm-saved'])
+    apiMock.models.mockResolvedValue([{ id: 'm-default', available: true }, { id: 'm-saved', available: true }])
     render(<NewChat />)
     await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
     expect(selection().environment).toHaveTextContent('This server')

@@ -101,7 +101,7 @@ describe('Composer focus', () => {
 
 describe('Composer footer and header', () => {
   const live = (over: Partial<ComposerSettings> = {}): ComposerSettings => ({
-    models: ['mock-model', 'mock-large'],
+    models: [{ id: 'mock-model', available: true }, { id: 'mock-large', available: true }],
     model: 'mock-model',
     onModelChange: vi.fn(),
     effort: 'auto',
@@ -205,7 +205,7 @@ describe('Composer footer and header', () => {
   })
 
   it('the attach button sits in the footer row, after the input and before the model menu', () => {
-    const settings: ComposerSettings = { models: ['m1'], model: 'm1', onModelChange: vi.fn(), effort: 'auto', onEffortChange: vi.fn() }
+    const settings: ComposerSettings = { models: [{ id: 'm1', available: true }], model: 'm1', onModelChange: vi.fn(), effort: 'auto', onEffortChange: vi.fn() }
     render(<Composer onSend={vi.fn(async () => {})} settings={settings} />)
     const attach = screen.getByRole('button', { name: 'Attach files' })
     const input = screen.getByRole('textbox', { name: 'Message input' })
@@ -301,5 +301,15 @@ describe('Composer @ coding tools', () => {
     await user.click(await screen.findByText(/Codex · New session/))
     await user.keyboard('fix it{Enter}')
     await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix it', true))
+  })
+})
+
+describe('Composer model menu with an unavailable model', () => {
+  it('shows it disabled with the reason', async () => {
+    const settings: ComposerSettings = { models: [{ id: 'm1', available: true }, { id: 'm2', available: false, reason: 'No API key for DeepSeek' }], model: 'm1', onModelChange: vi.fn(), effort: 'auto', onEffortChange: vi.fn() }
+    render(<Composer onSend={vi.fn(async () => {})} settings={settings} />)
+    await userEvent.click(screen.getByRole('combobox', { name: 'Model' }))
+    expect(screen.getByText('No API key for DeepSeek')).toBeTruthy()
+    expect(screen.getByRole('option', { name: /m2/ }).getAttribute('aria-disabled')).toBe('true')
   })
 })

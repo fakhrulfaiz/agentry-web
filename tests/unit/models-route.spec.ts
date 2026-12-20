@@ -25,6 +25,7 @@ async function signIn() {
   mockState.store = mockState.store.next()
 }
 
+const ok = (...ids: string[]) => ids.map((id) => ({ id, available: true }))
 const call = (query = '') => GET(new Request(`http://web.test/api/models${query}`))
 const agents = (...models: string[]) =>
   Response.json({ object: 'list', data: models.map((model, i) => ({ id: `a${i}`, object: 'agent', model })), has_more: false })
@@ -43,7 +44,7 @@ describe('GET /api/models', () => {
     fetchMock.mockResolvedValue(agents('m-saved', 'm-other', 'm-saved', 'm-new'))
     const res = await call()
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ models: ['m-default', 'm-other', 'm-saved', 'm-new'] })
+    expect(await res.json()).toEqual({ models: ok('m-default', 'm-other', 'm-saved', 'm-new') })
     const [url, init] = fetchMock.mock.calls[0]
     expect(String(url)).toBe('http://agentry.test/v1/agents?limit=100')
     expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${KEY}`)
@@ -68,7 +69,7 @@ describe('GET /api/models', () => {
 
   it('falls back to the configured list when Agentry fails, and 502 without one', async () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'))
-    expect(await (await call()).json()).toEqual({ models: ['m-default', 'm-other'] })
+    expect(await (await call()).json()).toEqual({ models: ok('m-default', 'm-other') })
 
     mockState.config = testConfig({ models: [] })
     fetchMock.mockResolvedValue(Response.json({ error: {} }, { status: 503 }))
@@ -76,19 +77,29 @@ describe('GET /api/models', () => {
     expect(res.status).toBe(502)
   })
 
+  it('keeps a model of a provider without a key, unavailable, with the reason', async () => {
+    const reason = 'No API key for DeepSeek'
+    fetchMock.mockImplementation(async (url) => (String(url).includes('model-providers')
+      ? Response.json({ data: [{ models: [{ id: 'm-default', available: false, reason }, { id: 'ds', available: false, reason }] }] })
+      : agents('m-saved')))
+    expect(await (await call()).json()).toEqual({ models: [
+      { id: 'm-default', available: false, reason }, { id: 'm-other', available: true }, { id: 'ds', available: false, reason }, { id: 'm-saved', available: true },
+    ] })
+  })
+
   describe('kinds', () => {
     const answer = (url: string) => (url.includes('model-providers')
-      ? Response.json({ data: [{ models: ['m-chat', 'typesafe/jev-1.13'], model_kinds: { 'typesafe/jev-1.13': 'decision' } }] })
+      ? Response.json({ data: [{ models: ok('m-chat', 'typesafe/jev-1.13'), model_kinds: { 'typesafe/jev-1.13': 'decision' } }] })
       : agents('m-saved'))
     beforeEach(() => { fetchMock.mockImplementation(async (url) => answer(String(url))) })
 
     it('offers chat models only unless asked for more', async () => {
-      expect(await (await call()).json()).toEqual({ models: ['m-default', 'm-other', 'm-chat', 'm-saved'] })
+      expect(await (await call()).json()).toEqual({ models: ok('m-default', 'm-other', 'm-chat', 'm-saved') })
     })
 
     it('adds decision models when asked, and leaves chat models out when only they are asked for', async () => {
-      expect((await (await call('?kinds=chat,decision')).json() as { models: string[] }).models).toContain('typesafe/jev-1.13')
-      expect(await (await call('?kinds=decision')).json()).toEqual({ models: ['typesafe/jev-1.13'] })
+      expect((await (await call('?kinds=chat,decision')).json() as { models: Array<{ id: string }> }).models.map((m) => m.id)).toContain('typesafe/jev-1.13')
+      expect(await (await call('?kinds=decision')).json()).toEqual({ models: ok('typesafe/jev-1.13') })
     })
   })
 })

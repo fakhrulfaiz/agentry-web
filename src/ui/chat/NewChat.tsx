@@ -4,6 +4,8 @@
  * The empty state at `/`: a large composer with the model picker. The first
  * send creates the session (its title comes from the message) and opens it.
  */
+import { availableIds, withStored } from '@/api/model-options'
+import type { ModelOption } from '@/api/types'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Center } from '@astryxdesign/core/Center'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -110,7 +112,7 @@ function NewChatInner() {
     }
   }, [seed, createParam, draftKind, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, router])
   const commands = useSkillCommands()
-  const [models, setModels] = useState<string[] | null>(null)
+  const [models, setModels] = useState<ModelOption[] | null>(null)
   const [model, setModel] = useState('')
   const [effort, setEffort] = useState<EffortChoice>('auto')
   // Saved agents for the agent menu; '' is the default agent. A failed load just hides the menu.
@@ -149,7 +151,8 @@ function NewChatInner() {
     try {
       const list = await api.models()
       setModels(list)
-      setModel((current) => (current && list.includes(current) ? current : pickModel(list, readModelCookie())))
+      const ids = availableIds(list)
+      setModel((current) => (current && ids.includes(current) ? current : pickModel(ids, readModelCookie())))
       setFailure(null)
     } catch (error) {
       if (isSignedOut(error)) return goToLogin()
@@ -163,7 +166,7 @@ function NewChatInner() {
   }, [loadModels])
   useEffect(() => {
     // The saved agent's model wins over the cookie default, but only when the model list offers it.
-    if (presetModel && models?.includes(presetModel)) setModel(presetModel)
+    if (presetModel && models && availableIds(models).includes(presetModel)) setModel(presetModel)
   }, [models, presetModel])
   useEffect(() => {
     // A failed list just hides its menu.
@@ -357,7 +360,7 @@ function NewChatInner() {
       clear: () => undefined,
       model: (arg, { openMenu }) => {
         if (!arg) return openMenu('model') ? undefined : `Model: ${model}`
-        setModel(chooseModel(arg, models))
+        setModel(chooseModel(arg, models === null ? null : availableIds(models)))
         return `Model set to ${arg}.`
       },
       effort: (arg, { openMenu }) => {

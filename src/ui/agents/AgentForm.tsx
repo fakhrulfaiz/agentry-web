@@ -7,6 +7,8 @@
  * avatar and takes the agent's colour as it is picked, and the footer says what
  * is still missing before it can be saved. `agentId` absent means a new agent.
  */
+import { availableIds, modelSelectorOptions } from '@/api/model-options'
+import type { ModelOption } from '@/api/types'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Link } from '@astryxdesign/core/Link'
@@ -196,7 +198,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const [presetOpen, setPresetOpen] = useState(false)
   const [tools, setTools] = useState<HostToolInfo[]>([])
   const [apps, setApps] = useState<string[] | null>(null)
-  const [models, setModels] = useState<string[]>([])
+  const [models, setModels] = useState<ModelOption[]>([])
   const isWide = useMediaQuery(SECTION_NAV_QUERY)
   // Wide screens add a Basics section; narrow ones always show those fields above the tabs.
   const [section, setSection] = useState<Section | 'basics'>('basics')
@@ -256,13 +258,14 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           agentId ? api.getAgent(agentId) : Promise.resolve(null),
         ])
         if (!alive) return
-        const defaultModel = modelList[0] ?? ''
+        const modelIds = availableIds(modelList)
+        const defaultModel = modelIds[0] ?? ''
         let base = agent ? agentToForm(agent, defaultModel) : emptyForm(defaultModel)
         setIsBot(agent?.metadata?.kind === 'bot')
         setBuiltIn(agent?.built_in === true)
         setAgentTools(agent?.tools ?? [])
         const held = !agentId && fromDraft ? pendingDraft() : null
-        if (held) base = applyDraft(base, held.draft, toolList.map((t) => t.name), modelList)
+        if (held) base = applyDraft(base, held.draft, toolList.map((t) => t.name), modelIds)
         setDraftInfo(held)
         setModels(modelList)
         setTools(toolList)
@@ -389,7 +392,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
       />
       <HStack gap={3}>
         <StackItem size="fill">
-          <Selector label="Model" options={models.length > 0 ? models : [form.model]} value={form.model} onChange={(model) => set({ model })} />
+          <Selector label="Model" options={modelSelectorOptions(models, form.model)} value={form.model} onChange={(model) => set({ model })} />
         </StackItem>
         <StackItem size="fill">
           <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} />

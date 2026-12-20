@@ -9,7 +9,7 @@ import { ModelProviderDialog } from '@/ui/settings/ModelProviderDialog'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
-const provider: ModelProvider = { id: 'openrouter', name: 'openrouter', custom: false, has_key: true, base_url: null, api: null, models: ['a/chat', 'typesafe/jev-1.13'], model_kinds: { 'typesafe/jev-1.13': 'decision' }, error: null }
+const provider: ModelProvider = { id: 'openrouter', name: 'openrouter', custom: false, has_key: true, base_url: null, api: null, models: [{ id: 'a/chat', available: true }, { id: 'typesafe/jev-1.13', available: true }], model_kinds: { 'typesafe/jev-1.13': 'decision' }, error: null }
 const list: ModelProviderList = { data: [provider], available: [], protocols: [], can_configure: true }
 
 describe('the kind of each model', () => {

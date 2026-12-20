@@ -1970,6 +1970,13 @@ export interface ReplayStepList {
   data: ReplayStep[]
 }
 
+/** One model the pickers list; an unavailable one stays visible, disabled, with the reason. */
+export interface ModelOption {
+  id: string
+  available: boolean
+  reason?: string
+}
+
 /** A model provider the server can call (Settings → Models). */
 export interface ModelProvider {
   id: string
@@ -1978,7 +1985,7 @@ export interface ModelProvider {
   has_key: boolean
   base_url: string | null
   api: string | null
-  models: string[]
+  models: ModelOption[]
   /** The models that are not chat models. */
   model_kinds?: Record<string, ModelKind>
   error: string | null

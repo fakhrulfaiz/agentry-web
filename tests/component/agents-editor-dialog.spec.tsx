@@ -10,7 +10,7 @@ import { AgentsPage } from '@/ui/agents/AgentsPage'
 const { apiMock, nav } = vi.hoisted(() => ({
   apiMock: {
     listAgents: vi.fn(async () => ({ data: [{ id: 'agent_1', name: 'Mailer', model: 'm1', instructions: 'Sort mail', description: 'Keeps your inbox tidy' }] })),
-    models: vi.fn(async () => ['m1']),
+    models: vi.fn(async () => [{ id: 'm1', available: true }]),
     listHostTools: vi.fn(async () => []),
     getAgent: vi.fn(async () => ({ id: 'agent_1', name: 'Mailer', model: 'm1', instructions: 'Sort mail' })),
     listSkills: vi.fn(async () => ({ data: [] })),

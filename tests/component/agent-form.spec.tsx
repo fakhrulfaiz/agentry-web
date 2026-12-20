@@ -10,7 +10,7 @@ import type { LibraryCandidate, LibrarySource } from '@/api/types'
 
 const { apiMock, nav } = vi.hoisted(() => ({
   apiMock: {
-    models: vi.fn(async () => ['m1', 'm2']),
+    models: vi.fn(async () => [{ id: 'm1', available: true }, { id: 'm2', available: true }]),
     listHostTools: vi.fn(async () => [{ name: 'read_file' }, { name: 'grep' }, { name: 'shell' }]),
     createAgent: vi.fn(async () => ({ id: 'agent_9' })),
     updateAgent: vi.fn(),

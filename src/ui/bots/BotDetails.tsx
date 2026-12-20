@@ -6,6 +6,8 @@
  * works are editable; bot capabilities and learning are managed here instead
  * of sending bot owners into the saved-agent editor.
  */
+import { modelSelectorOptions } from '@/api/model-options'
+import type { ModelOption } from '@/api/types'
 import { Banner } from '@astryxdesign/core/Banner'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
@@ -118,7 +120,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const capData = useCapabilityData()
   // The bot's saved model; `model` (the open chat's) only stands in until it loads.
   const [savedModel, setSavedModel] = useState<string | null>(null)
-  const [models, setModels] = useState<string[]>([])
+  const [models, setModels] = useState<ModelOption[]>([])
   const [savingModel, setSavingModel] = useState(false)
   useEffect(() => {
     let alive = true
@@ -384,7 +386,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           <Selector
             label="Model"
             startIcon={SparklesIcon}
-            options={[...new Set([...(savedModel ?? model ? [(savedModel ?? model) as string] : []), ...models])]}
+            options={modelSelectorOptions(models, savedModel ?? model)}
             value={savedModel ?? model}
             placeholder="Default"
             onChange={(value) => { if (value) changeModel(value) }}

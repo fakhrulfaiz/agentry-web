@@ -5,6 +5,7 @@
  * steps and creates the bot copy; the maker agent owns the rest of the work
  * through its own tools and the usual approval cards.
  */
+import { availableIds } from '@/api/model-options'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
@@ -58,7 +59,7 @@ export function EvolutionDialog({ agent, isOpen, onClose }: { agent: OAIAgent | 
         `Optional steps to consider: ${steps.length > 0 ? steps.join(', ') : 'none'}.`,
         'Read the source with agent_get, propose a short plan and wait for my yes before using any bot tool. Never change the source agent.',
       ].join(' ')
-      const session = await api.createSession({ agentId: MAKER_AGENT_ID, model: models[0] ?? '', text })
+      const session = await api.createSession({ agentId: MAKER_AGENT_ID, model: availableIds(models)[0] ?? '', text })
       setPendingFirst(session.id, { text, startLabel: 'Starting maker…' })
       window.dispatchEvent(new Event(SESSIONS_CHANGED))
       onClose()

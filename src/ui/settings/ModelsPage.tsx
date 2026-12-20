@@ -4,6 +4,8 @@
  * Settings → Models: the providers this server can call (OpenRouter, Anthropic, a custom endpoint, …) and which of
  * their models the picker offers. Keys go up when saved and are never read back.
  */
+import { availableIds, modelSelectorOptions } from '@/api/model-options'
+import type { ModelOption } from '@/api/types'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -38,7 +40,7 @@ export function ModelsPage() {
   const [busy, setBusy] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
-  const [models, setModels] = useState<string[] | null>(null)
+  const [models, setModels] = useState<ModelOption[] | null>(null)
   const [defaultModel, setDefaultModel] = useState('')
   const [modelError, setModelError] = useState<string | null>(null)
 
@@ -57,7 +59,7 @@ export function ModelsPage() {
       next => {
         if (!live) return
         setModels(next)
-        setDefaultModel(pickModel(next, readModelCookie()))
+        setDefaultModel(pickModel(availableIds(next), readModelCookie()))
         setModelError(null)
       },
       e => {
@@ -101,7 +103,7 @@ export function ModelsPage() {
           <Heading level={3}>Default model</Heading>
           <Selector
             label="Default model"
-            options={models ?? []}
+            options={modelSelectorOptions(models ?? [], defaultModel || null)}
             value={defaultModel}
             onChange={changeDefault}
             isLoading={models === null}

@@ -37,7 +37,7 @@ export function ModelProviderDialog({ provider, list, onClose, onSaved }: {
   const [apiKey, setApiKey] = useState('')
   const [baseUrl, setBaseUrl] = useState(provider?.base_url ?? '')
   const [protocol, setProtocol] = useState(provider?.api ?? list.protocols[0] ?? '')
-  const [chosen, setChosen] = useState<string[]>(provider?.models ?? [])
+  const [chosen, setChosen] = useState<string[]>(provider?.models.map((model) => model.id) ?? [])
   const [kinds, setKinds] = useState<Record<string, ModelKind>>(provider?.model_kinds ?? {})
   const [offered, setOffered] = useState<string[]>([])
   const [query, setQuery] = useState('')

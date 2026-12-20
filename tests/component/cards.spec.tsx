@@ -404,7 +404,7 @@ describe('Conversation', () => {
         if (url === '/api/agentry/agents/sessions/sess_chip') return Response.json(session)
         if (url.includes('/items')) return list(live.items)
         if (url.includes('/turns')) return list(live.turns)
-        if (url.includes('/models')) return Response.json([])
+        if (url.includes('/models')) return Response.json({ models: [] })
         return list([])
       }),
     )

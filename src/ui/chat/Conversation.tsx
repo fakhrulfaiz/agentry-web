@@ -20,6 +20,8 @@
  * (409 `session_setting_not_live`) keeps the draft, shows Agentry's message and
  * puts the menus back.
  */
+import { availableIds, withStored } from '@/api/model-options'
+import type { ModelOption } from '@/api/types'
 import { ChangesCard, changesPlacement } from './ChangesCard'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -187,7 +189,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const commands = useSkillCommands(sessionId)
   const dshCommands = useCommandList(sessionId)
   const [renaming, setRenaming] = useState<SessionRef | null>(null)
-  const [models, setModels] = useState<string[] | null>(null)
+  const [models, setModels] = useState<ModelOption[] | null>(null)
   const settings = useChatSettings(session)
   const [missing, setMissing] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
@@ -328,9 +330,8 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const codingMentions = useCodingMentions({ sandbox: sandboxEnvironmentProp(session?.environment).environmentId !== undefined, runs: codingRuns })
   const runCoding = useCallback((toolId: string, task: string, newSession: boolean) => codingTools.run(sessionId, { to: toolId, task, newSession }).then(() => undefined), [sessionId])
   const modelOptions = useMemo(() => {
-    const stored = session?.agent.model
     if (models === null) return null
-    return stored && !models.includes(stored) ? [stored, ...models] : models
+    return withStored(models, session?.agent.model)
   }, [models, session?.agent.model])
 
   /** Runs an action; a failure becomes the banner (503) or the inline message. */
@@ -398,7 +399,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
       clear: () => router.push('/'),
       model: (arg, { openMenu }) => {
         if (!arg) return openMenu('model') ? undefined : `Model: ${settings.model}`
-        setModel(chooseModel(arg, modelOptions))
+        setModel(chooseModel(arg, modelOptions === null ? null : availableIds(modelOptions)))
         return `Model set to ${arg}. It applies from your next message.`
       },
       effort: (arg, { openMenu }) => {

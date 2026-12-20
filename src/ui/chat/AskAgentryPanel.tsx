@@ -5,6 +5,8 @@
  * hook and the same message/composer primitives as a full chat, but never
  * navigates: the first send creates a session and reports its id upward.
  */
+import { availableIds, withStored } from '@/api/model-options'
+import type { ModelOption } from '@/api/types'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
@@ -68,7 +70,7 @@ export function AskAgentryPanel({ sessionId, onSessionCreated, onNewChat = () =>
 
 /** The first send, before a session exists: create one with the built-in agent and hand it to the drawer. */
 function HelperStart({ onSessionCreated }: { onSessionCreated(id: string): void }) {
-  const [models, setModels] = useState<string[] | null>(null)
+  const [models, setModels] = useState<ModelOption[] | null>(null)
   const [model, setModel] = useState('')
   const [effort, setEffort] = useState<EffortChoice>('auto')
   const [pending, setPending] = useState<string | null>(null)
@@ -82,7 +84,8 @@ function HelperStart({ onSessionCreated }: { onSessionCreated(id: string): void 
       (list) => {
         if (!live) return
         setModels(list)
-        setModel((current) => (current && list.includes(current) ? current : list[0] ?? ''))
+        const ids = availableIds(list)
+        setModel((current) => (current && ids.includes(current) ? current : ids[0] ?? ''))
         setFailure(null)
       },
       (error: unknown) => {
@@ -116,7 +119,7 @@ function HelperStart({ onSessionCreated }: { onSessionCreated(id: string): void 
   const appHandlers = useMemo<AppCommandHandlers>(() => ({
     model: (arg, { openMenu }) => {
       if (!arg) return openMenu('model') ? undefined : `Model: ${model}`
-      setModel(chooseModel(arg, models))
+      setModel(chooseModel(arg, models === null ? null : availableIds(models)))
       return `Model set to ${arg}.`
     },
     effort: (arg, { openMenu }) => {
@@ -172,7 +175,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
   // Turns the user opened (steps are folded by default, like the full chat's compact mode).
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [session, setSession] = useState<OAIAgentSession | null>(null)
-  const [models, setModels] = useState<string[] | null>(null)
+  const [models, setModels] = useState<ModelOption[] | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const settings = useChatSettings(session)
   const commands = useSkillCommands(sessionId)
@@ -198,8 +201,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
 
   const modelOptions = useMemo(() => {
     if (models === null) return null
-    const stored = session?.agent.model
-    return stored && !models.includes(stored) ? [stored, ...models] : models
+    return withStored(models, session?.agent.model)
   }, [models, session?.agent.model])
 
   async function run(call: () => Promise<void>) {
@@ -229,7 +231,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
     clear: () => onNewChat(),
     model: (arg, { openMenu }) => {
       if (!arg) return openMenu('model') ? undefined : `Model: ${settings.model}`
-      settings.setModel(chooseModel(arg, modelOptions))
+      settings.setModel(chooseModel(arg, modelOptions === null ? null : availableIds(modelOptions)))
       return `Model set to ${arg}. It applies from your next message.`
     },
     effort: (arg, { openMenu }) => {
