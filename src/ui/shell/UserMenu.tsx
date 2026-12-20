@@ -2,10 +2,14 @@
 
 import { Avatar } from '@astryxdesign/core/Avatar'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { api } from '@/api/client'
 import { settingsHref } from '@/ui/settings/settings-index'
+
+// The name sits at the start of the row, in line with the lists above it.
+const styles = stylex.create({ profile: { justifyContent: 'flex-start' } })
 
 /** The browser-safe identity the guarded layout passes down (`publicIdentity`). */
 export interface ShellIdentity {
@@ -36,6 +40,7 @@ export function UserMenu({ identity }: { identity: ShellIdentity }) {
         label: identity.displayName,
         variant: 'ghost',
         width: '100%',
+        xstyle: styles.profile,
         icon: <Avatar name={identity.displayName} size="xsm" tooltip={false} />,
         isLoading: signingOut,
       }}

@@ -46,19 +46,32 @@ export function tokenCheck(token) {
   }
 }
 
-/** Makes every `http.Server` in this process refuse requests and upgrades without the token. Returns an undo function. */
-export function installGate(http, token) {
-  const ok = tokenCheck(token)
+/**
+ * Whether a request came in under a name this computer is shared by (`tailscale serve` passes the caller's Host on). Another
+ * computer cannot have the launch token; it reaches only the API's own paths, and those check its own key.
+ */
+export function sharedRequest(req, hosts) {
+  if (hosts.length === 0) return false
+  const host = String(req.headers.host ?? '').toLowerCase().replace(/:\d+$/u, '')
+  const path = String(req.url ?? '').split('?')[0]
+  return hosts.includes(host) && (path.startsWith('/v1/') || path === '/health') && !/(?:^|\/)\.{1,2}(?:\/|$)|%2e|%2f|\\/iu.test(path)
+}
+
+/** Makes every `http.Server` in this process refuse requests and upgrades without the token, except under a shared name. Returns an undo function. */
+export function installGate(http, token, { shared = [] } = {}) {
+  const check = tokenCheck(token)
+  const names = shared.map((name) => String(name).toLowerCase())
+  const ok = (req) => check(req.headers) || sharedRequest(req, names)
   const original = http.Server.prototype.emit
   http.Server.prototype.emit = function gated(event, a, b, ...rest) {
     if (event === 'request' || event === 'checkContinue' || event === 'checkExpectation') {
-      if (!ok(a.headers)) {
+      if (!ok(a)) {
         b.writeHead(403, { 'content-type': 'text/plain', connection: 'close' })
         b.end('Forbidden')
         return true
       }
     } else if (event === 'upgrade' || event === 'connect') {
-      if (!ok(a.headers)) {
+      if (!ok(a)) {
         b.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
         return true
       }

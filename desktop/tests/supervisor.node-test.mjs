@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { createServer } from 'node:net'
@@ -96,4 +97,17 @@ test('freePort returns a bindable loopback port', async () => {
   await new Promise((resolve, reject) => {
     const s = createServer().once('error', reject).listen(port, '127.0.0.1', () => s.close(resolve))
   })
+})
+
+test('two settings changes close together both count, and a quit during a restart leaves nothing running', async () => {
+  const args = (mark) => ['-e', `/*${mark}*/setTimeout(() => {}, 60000)`]
+  const spawned = []
+  const sup = supervise({ name: 'x', command: process.execPath, args: args('0'), env: {}, cwd: process.cwd() }, { spawn: (command, list, options) => { spawned.push(list[1]); return spawn(command, list, options) } })
+  await Promise.all([sup.restart({ args: args('A') }), sup.restart({ env: { SECOND: '1' } })])
+  assert.ok(sup.pid())
+  assert.match(spawned.at(-1), /A/)
+  const pid = sup.pid()
+  await Promise.all([sup.restart({}), sup.stop()])
+  assert.equal(sup.pid(), undefined)
+  assert.throws(() => process.kill(pid, 0))
 })

@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { PassThrough } from 'node:stream'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { HEADER, attachToken, installGate, readConfigLine, tokenCheck } from '../capability.mjs'
+import { HEADER, attachToken, installGate, readConfigLine, sharedRequest, tokenCheck } from '../capability.mjs'
 
 const guard = join(dirname(fileURLToPath(import.meta.url)), '..', 'guard.mjs')
 const TOKEN = 'launch-token-0123456789abcdef'
@@ -98,4 +98,21 @@ test('the guard exits when stdin closes without settings', async () => {
   child.stdin.end()
   const code = await new Promise((resolve) => child.on('exit', resolve))
   assert.equal(code, 1)
+})
+
+test('another computer gets in under the shared name only, and only to the API paths', async () => {
+  const undo = installGate(http, TOKEN, { shared: ['Box.ts.net'] })
+  const server = http.createServer((req, res) => res.end('ok'))
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const ask = (path, host) => new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port: server.address().port, path, headers: { host } }, (res) => { res.resume(); resolve(res.statusCode) }).on('error', reject))
+  try {
+    assert.equal(await ask('/v1/agents/devices/redeem', 'box.ts.net'), 200)
+    assert.equal(await ask('/v1/agents/server', 'box.ts.net:443'), 200)
+    assert.equal(await ask('/health', 'box.ts.net'), 200)
+    for (const path of ['/', '/api/settings', '/v1/../api', '/v1/%2e%2e/api', '/v1']) assert.equal(await ask(path, 'box.ts.net'), 403, path)
+    assert.equal(await ask('/v1/agents/server', '127.0.0.1'), 403)
+    assert.equal(await ask('/v1/agents/server', 'other.ts.net'), 403)
+  } finally { undo(); server.close() }
+  // With nothing shared the gate is as strict as before.
+  assert.equal(sharedRequest({ headers: { host: 'box.ts.net' }, url: '/v1/agents/server' }, []), false)
 })

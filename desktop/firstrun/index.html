@@ -5,35 +5,68 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Agentry</title>
 <style>
-  :root { color-scheme: light dark; font-family: Inter, system-ui, sans-serif; }
-  body { margin: 0; height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
-  form { width: min(420px, 90vw); display: grid; gap: 12px; }
-  h1 { font-size: 1.5rem; margin: 0 0 4px; font-weight: 600; }
-  label { font-size: 13px; opacity: 0.8; }
-  input[type=password], select { padding: 10px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: Field; color: FieldText; font: inherit; }
-  .row { display: flex; gap: 8px; justify-content: flex-end; }
-  button { padding: 9px 16px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: transparent; color: inherit; font: inherit; cursor: pointer; }
-  button.primary { background: #19398d; border-color: #19398d; color: #fff; }
+  :root { color-scheme: light dark; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --page: light-dark(#f3f5fb, #050505); --card: light-dark(#ffffff, #0f0f0f); --text: light-dark(#010101, #fafafa); --quiet: light-dark(#454545, #a1a1a1);
+    --line: light-dark(#e3e3e3, #282828); --accent: light-dark(#19398d, #6a8dd8); --on-accent: light-dark(#f3f5f9, #0a0a0a); --bad: light-dark(#9b0033, #e08a96);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1); }
+  * { box-sizing: border-box; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mark { color: var(--accent); width: 32px; height: 32px; display: block; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; background: var(--page); color: var(--text); font-size: 14px; }
+  main { width: min(460px, 100%); display: grid; gap: 20px; animation: arrive 420ms var(--ease) backwards; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; }
+  .brand .mark { width: 24px; height: 24px; }
+  .dots { display: flex; gap: 6px; }
+  .dots span { width: 8px; height: 8px; border-radius: 99px; background: var(--line); transition: width 320ms var(--ease), background-color 200ms ease; }
+  .dots span.done { background: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .dots span.on { width: 24px; background: var(--accent); }
+  form { display: grid; gap: 12px; padding: 28px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(10 20 50 / 0.05), 0 12px 32px -16px rgb(10 20 50 / 0.22); animation: step 340ms var(--ease) backwards; }
+  h1 { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 4px; font-weight: 600; }
+  label:not(.card):not(.force) { font-weight: 500; margin-bottom: -6px; }
+  input[type=password], select, .path { width: 100%; min-height: 42px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--page); color: inherit; font: inherit; transition: border-color 140ms ease; }
+  select { appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 5px 5px; background-position: right 19px center, right 14px center; background-repeat: no-repeat; }
+  option { background: var(--card); color: var(--text); }
+  input[type=password]:hover, select:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  input[type=password]:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+  input[type=radio], input[type=checkbox] { accent-color: var(--accent); margin: 0; width: 16px; height: 16px; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 4px; }
+  .row .start { margin-right: auto; }
+  button { min-height: 38px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-weight: 500; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, transform 140ms var(--ease); }
+  button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  button:active:not(:disabled) { transform: scale(0.98); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+  button.quiet { border-color: transparent; color: var(--quiet); }
   button:disabled { opacity: 0.5; cursor: default; }
-  .error { color: #c0392b; font-size: 13px; min-height: 1.2em; }
+  .error { color: var(--bad); font-size: 13px; }
+  .error:empty { display: none; }
   .force { display: none; font-size: 13px; gap: 8px; align-items: center; }
   .force.show { display: flex; }
   [hidden] { display: none !important; }
-  .cards { display: grid; gap: 8px; }
-  .card { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; padding: 10px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; }
-  .card:hover:not(.off) { border-color: #19398d; }
-  .card.on { border-color: #19398d; background: color-mix(in srgb, #19398d 10%, transparent); }
-  .card.off { opacity: 0.55; cursor: default; }
-  .card .name { font-weight: 600; font-size: 14px; }
-  .card .why { grid-column: 2; font-size: 12px; opacity: 0.7; overflow-wrap: anywhere; }
-  .card code { font-family: 'JetBrains Mono', ui-monospace, monospace; }
-  @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
-  .path { padding: 10px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }
+  .cards { display: grid; gap: 8px; max-height: min(46vh, 380px); overflow-y: auto; margin: -3px; padding: 3px; }
+  .card { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; animation: step 300ms var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
+  .card:hover:not(.off) { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+  .card.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .card.off { color: var(--quiet); cursor: default; }
+  .card .name { font-weight: 500; }
+  .card .why { grid-column: 2; font-size: 12px; color: var(--quiet); overflow-wrap: anywhere; }
+  .ghost { height: 45px; border-radius: 10px; background: var(--line); animation: breathe 1.2s ease-in-out infinite alternate; }
+  .path { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes step { from { opacity: 0; transform: translateX(12px); } }
+  @keyframes breathe { from { opacity: 0.35; } to { opacity: 0.8; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
+<main>
+<header>
+  <div class="brand"><svg class="mark" viewBox="64 64 384 384" aria-hidden="true"><rect x="64" y="176" width="112" height="272" rx="32" fill="currentColor"/><rect x="200" y="64" width="112" height="384" rx="32" fill="currentColor"/><rect x="336" y="256" width="112" height="192" rx="32" fill="currentColor"/><rect x="336" y="96" width="112" height="112" rx="32" fill="#f2b54b"/></svg>Agentry</div>
+  <div class="dots" id="dots" aria-hidden="true"></div>
+</header>
 <form id="form">
-  <h1>Agentry</h1>
+  <h1>Connect a model</h1>
   <label for="provider">Model provider</label>
   <select id="provider"><option value="">DeepSeek</option></select>
   <label for="key">Model key</label>
@@ -42,13 +75,13 @@
   <label class="force" id="force"><input type="checkbox" id="forceBox"> Store without keychain protection</label>
   <div class="error" id="error" role="alert"></div>
   <div class="row">
-    <button type="button" id="later">Set up later</button>
+    <button type="button" class="quiet" id="later">Set up later</button>
     <button type="button" id="find" hidden>Find models</button>
     <button type="submit" class="primary" id="save">Save</button>
   </div>
 </form>
 <form id="uiForm" hidden>
-  <h1>Show</h1>
+  <h1>What to show</h1>
   <div class="cards" id="uiCards" role="radiogroup" aria-label="Show"></div>
   <div class="error" id="uiError" role="alert"></div>
   <div class="row">
@@ -60,8 +93,8 @@
   <div class="cards" id="brainCards" role="radiogroup" aria-label="Brain"></div>
   <div class="error" id="brainError" role="alert"></div>
   <div class="row">
-    <button type="button" id="brainRecheck">Check again</button>
-    <button type="button" id="brainSkip">Skip</button>
+    <button type="button" class="quiet start" id="brainRecheck">Check again</button>
+    <button type="button" class="quiet" id="brainSkip">Skip</button>
     <button type="submit" class="primary" id="brainContinue">Continue</button>
   </div>
 </form>
@@ -70,13 +103,20 @@
   <div class="path" id="folderPath"></div>
   <div class="error" id="folderError" role="alert"></div>
   <div class="row">
-    <button type="button" id="choose">Choose folder</button>
-    <button type="button" id="skip">Skip</button>
+    <button type="button" class="start" id="choose">Choose folder</button>
+    <button type="button" class="quiet" id="skip">Skip</button>
     <button type="submit" class="primary" id="continue">Continue</button>
   </div>
 </form>
+</main>
 <script>
   const $ = (id) => document.getElementById(id)
+  // Where setup is: one dot per step it will show (none when only one step shows).
+  const only = new URLSearchParams(location.search).get('only')
+  const steps = only === 'key' ? [] : only === 'new' ? ['uiForm', 'brainForm'] : ['form', 'uiForm', 'brainForm', 'folderForm']
+  function at(id) { $('dots').replaceChildren(...(steps.length > 1 ? steps : []).map((step, i) => { const dot = document.createElement('span'); dot.className = step === id ? 'on' : i < steps.indexOf(id) ? 'done' : ''; return dot })) }
+  at('form')
+  const arrange = (cards) => { cards.forEach((el, i) => el.style.setProperty('--i', Math.min(i, 8))); return cards }
   const messages = { empty: 'Enter a key', weak: 'No system keychain was found', failed: 'Could not save the key', forbidden: 'Could not save the key' }
   // Any provider the API can talk to; DeepSeek (the first, empty value) keeps the one-key path.
   const other = () => $('provider').value !== ''
@@ -89,7 +129,7 @@
   }).catch(() => {})
   $('provider').addEventListener('change', () => {
     chosenModels.clear(); $('modelCards').replaceChildren(); $('modelCards').hidden = true; $('error').textContent = ''
-    $('find').hidden = !other(); $('save').hidden = false; $('save').textContent = other() ? 'Save' : 'Save'
+    $('find').hidden = !other(); $('save').hidden = false; $('save').disabled = false
   })
   $('find').addEventListener('click', async () => {
     $('error').textContent = ''; $('find').disabled = true
@@ -104,7 +144,7 @@
       const name = document.createElement('span'); name.className = 'name'; name.textContent = m
       el.append(box, name); return el
     })
-    $('modelCards').replaceChildren(...cards); $('modelCards').hidden = false
+    $('modelCards').replaceChildren(...arrange(cards)); $('modelCards').hidden = false
     if (!cards.length) $('error').textContent = 'No models found for this key'
   })
   $('form').addEventListener('submit', async (event) => {
@@ -142,7 +182,7 @@
   // Step 2: what the window shows. The API keeps everything either way; this only picks the pages and lists.
   let scope = 'both'
   function showUi() {
-    $('uiForm').hidden = false
+    $('uiForm').hidden = false; at('uiForm')
     const rows = [['both', 'Chats, agents and bots', ''], ['chat', 'Chats and agents', 'No bots in the sidebar'], ['bots', 'Bots', 'Opens on the bots']]
     $('uiCards').replaceChildren(...rows.map(([value, name, why]) => {
       const el = document.createElement('label')
@@ -168,7 +208,7 @@
   function toFolder() {
     if (params.get('only') === 'new') { window.agentryDesktop.finish(null); return }
     $('brainForm').hidden = true
-    $('folderForm').hidden = false
+    $('folderForm').hidden = false; at('folderForm')
     show()
   }
 
@@ -186,8 +226,11 @@
     return { el, radio }
   }
   async function showBrains() {
-    $('brainForm').hidden = false
+    $('brainForm').hidden = false; at('brainForm')
     const keep = choice
+    // Looking for the agents takes a moment: their places show first, and nothing can be saved yet.
+    $('brainContinue').disabled = true
+    if (!$('brainCards').children.length) $('brainCards').replaceChildren(...[0, 1, 2, 3].map(() => { const el = document.createElement('div'); el.className = 'ghost'; return el }))
     const result = await window.agentryDesktop.brains().catch(() => ({ agents: [] }))
     const first = card(null, 'Agentry', '', false)
     first.value = null
@@ -204,7 +247,8 @@
     // A pick made before a re-check stays if that agent is still there.
     const stay = found.find((c) => c.value === keep && !c.radio.disabled) || first
     stay.radio.checked = true; stay.el.classList.add('on'); choice = stay === first ? null : stay.value
-    $('brainCards').replaceChildren(...cards)
+    $('brainCards').replaceChildren(...arrange(cards))
+    $('brainContinue').disabled = false
   }
   async function saveAndGo(value) {
     $('brainError').textContent = ''

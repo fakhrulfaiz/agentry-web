@@ -9,7 +9,7 @@ import { Link } from '@astryxdesign/core/Link'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
-import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { ArrowsPointingInIcon, ArrowsPointingOutIcon, GlobeAltIcon, LockClosedIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import type { BrowserControl } from '@/chat/browser-input'
@@ -37,7 +37,9 @@ const styles = stylex.create({
     minWidth: 0,
     flexGrow: 1,
     overflow: 'hidden',
-    borderRadius: radiusVars['--radius-container'],
+    paddingInline: spacingVars['--spacing-3'],
+    paddingBlock: spacingVars['--spacing-1'],
+    borderRadius: radiusVars['--radius-full'],
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: colorVars['--color-border'],

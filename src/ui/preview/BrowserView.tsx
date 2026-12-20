@@ -21,6 +21,7 @@ import { usePanelConversation } from '@/chat/panel-data'
 import { useBrowserLive, type BrowserIdleReason } from '@/chat/use-browser-live'
 import { useBrowserControl, type ControlEndReason } from '@/chat/browser-input'
 import { usePreviewPanel } from '@/preview/store'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { parseAddress } from './browser-address'
 import { BrowserHistory } from './BrowserHistory'
 import { BrowserToolbar } from './BrowserToolbar'
@@ -57,7 +58,9 @@ export function BrowserTab({ sessionId = null }: { sessionId?: string | null }) 
   const [expanded, setExpanded] = useState(false)
   const live = useBrowserLive(sessionId)
   const { control, take, handBack, send } = useBrowserControl(sessionId, live.control)
-  const blocked = live.status === 'idle' ? CANNOT_BROWSE[live.reason] : undefined
+  const inApp = useInDesktopApp()
+  // In the desktop app a chat browses on This computer; a sandbox is not needed.
+  const blocked = live.status !== 'idle' ? undefined : inApp && live.reason === 'not_sandbox' ? { title: 'This chat has no browser', description: 'Start a chat on This computer to let the agent browse.' } : CANNOT_BROWSE[live.reason]
   if (browser.calls === 0 && live.status !== 'live') {
     if (blocked) return <EmptyState title={blocked.title} description={blocked.description} headingLevel={2} />
     return <EmptyState title="No browsing yet" headingLevel={2} />

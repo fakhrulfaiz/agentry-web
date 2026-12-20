@@ -13,7 +13,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import { CopyButton } from '@/ui/shared/CopyButton'
-import { desktopCall, inDesktopApp } from '@/ui/shared/choose-folder'
+import { desktopCall, useInDesktopApp } from '@/ui/shared/choose-folder'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
 interface ShareState { on: boolean; tailscale: { state: string }; address?: string }
@@ -29,7 +29,7 @@ const PROBLEM: Record<string, string> = {
 }
 
 export function SharePanel() {
-  const [inApp, setInApp] = useState(false)
+  const inApp = useInDesktopApp()
   const [share, setShare] = useState<ShareState | null>(null)
   const [devices, setDevices] = useState<Device[]>([])
   const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null)
@@ -41,8 +41,10 @@ export function SharePanel() {
     if (state && 'tailscale' in state) setShare(state)
     setDevices(await api.listDevices().catch(() => []))
   }, [])
-  useEffect(() => { const here = inDesktopApp(); setInApp(here); if (here) void load() }, [load])
+  useEffect(() => { if (inApp) void load() }, [inApp, load])
   if (!inApp || share === null) return null
+
+  const blocked = share.tailscale.state === 'ok' ? undefined : PROBLEM[share.tailscale.state]
 
   async function toggle(on: boolean) {
     setBusy(true); setProblem(null)
@@ -52,22 +54,23 @@ export function SharePanel() {
     setBusy(false)
   }
   async function add() {
-    setBusy(true)
-    setCode(await api.createPairingCode().catch(() => null))
+    setBusy(true); setProblem(null)
+    const made = await api.createPairingCode().catch(() => null)
+    setCode(made)
+    if (made === null) setProblem('Could not make a code.')
     setBusy(false)
   }
   const until = code === null ? '' : new Date(code.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
   return (
     <VStack gap={3}>
-      {(problem !== null || (!share.on && share.tailscale.state !== 'ok')) && (
-        <Banner status="warning" title={problem ?? PROBLEM[share.tailscale.state] ?? ''} />
-      )}
+      {(problem !== null || (share.on && blocked !== undefined)) && <Banner status="warning" title={problem ?? blocked ?? ''} />}
       <SettingList label="Other computers">
         <SettingRow
           title="Let my other computers connect"
-          control={<Switch label="Let my other computers connect" isLabelHidden value={share.on} isDisabled={busy} onChange={(value) => void toggle(value)} />}
+          control={<Switch label="Let my other computers connect" isLabelHidden value={share.on} isDisabled={busy || (!share.on && blocked !== undefined)} onChange={(value) => void toggle(value)} />}
         >
+          {!share.on && blocked !== undefined && <Text type="supporting" color="secondary">{blocked}</Text>}
           {share.on && share.address !== undefined && (
             <HStack gap={2} vAlign="center"><Text type="supporting" color="secondary">{share.address}</Text><CopyButton text={share.address} label="Copy address" /></HStack>
           )}
@@ -86,7 +89,7 @@ export function SharePanel() {
           <SettingRow
             key={device.id}
             title={device.name}
-            control={<Button label="Sign out" size="sm" onClick={() => void api.deleteDevice(device.id).then(load)} />}
+            control={<Button label="Sign out" size="sm" onClick={() => void api.deleteDevice(device.id).catch(() => setProblem(`Could not sign out ${device.name}.`)).then(load)} />}
           />
         ))}
       </SettingList>

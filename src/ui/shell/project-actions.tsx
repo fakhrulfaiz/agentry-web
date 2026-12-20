@@ -28,7 +28,7 @@ import { FolderPicker } from '@/ui/shared/FolderPicker'
 import { normalizeWorkspaceFolder } from '@/ui/sandboxes/workspace-folder'
 import { announceProjects } from './project-events'
 import { announceSessions, type SessionRef } from './session-actions'
-import { inDesktopApp } from '@/ui/shared/choose-folder'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
 
 type MoveSession = SessionRef & { project_id?: string | null }
 
@@ -60,6 +60,7 @@ export function useSessionMove(): (session: MoveSession, projectId: string | nul
 
 /** Create (`project` is null) or edit a Project's name, defaults and pinned flag. */
 export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProject | null; isOpen: boolean; onClose(): void }) {
+  const inApp = useInDesktopApp()
   const [name, setName] = useState('')
   const [agentId, setAgentId] = useState('')
   const [environmentId, setEnvironmentId] = useState('')
@@ -171,7 +172,7 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
           setEnvironmentId(value ?? '')
         }}
         options={[
-          { value: '', label: inDesktopApp() ? 'Default folder' : 'This server' },
+          { value: '', label: inApp ? 'Default folder' : 'This server' },
           ...environments.map((environment) => ({ value: environment.id, label: environment.name || 'Untitled sandbox' })),
           ...(chooseFolderOffered(environments) ? [{ value: CHOOSE_FOLDER, label: chooseFolderEntry.name }] : []),
         ]}

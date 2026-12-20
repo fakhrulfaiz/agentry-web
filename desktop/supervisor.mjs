@@ -55,6 +55,8 @@ export function supervise(spec, deps = {}) {
   let state = 'starting'
   let child = null
   let stopped = false
+  let closed = false // stop() was called: nothing starts again
+  let turn = Promise.resolve() // restarts, one at a time
   let attempt = 0
   let upSince = null
   let timer = null
@@ -150,19 +152,27 @@ export function supervise(spec, deps = {}) {
     state: () => state,
     pid: () => child?.pid,
     async stop() {
+      closed = true
       stopped = true
+      await turn
       await end()
     },
-    /** Ends the child and starts a fresh one at once (a settings change), without counting as a crash. */
-    async restart(patch) {
-      if (stopped) return
+    /** Ends the child and starts a fresh one at once (a settings change), without counting as a crash. Changes made close together run one after the other; none is lost. */
+    restart(patch) {
+      if (closed) return Promise.resolve()
       if (patch) Object.assign(spec, patch)
-      stopped = true
-      await end()
-      stopped = false
-      attempt = 0
-      child = null
-      start()
+      const run = async () => {
+        if (closed) return
+        stopped = true
+        await end()
+        if (closed) return
+        stopped = false
+        attempt = 0
+        child = null
+        start()
+      }
+      turn = turn.then(run, run)
+      return turn
     },
   }
 }

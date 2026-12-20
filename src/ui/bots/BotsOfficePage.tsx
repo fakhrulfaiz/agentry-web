@@ -37,6 +37,7 @@ import { OfficeMap } from './office/OfficeMap'
 import { EMPTY_MAP, type MapSnapshot } from './office/office-map'
 import { OfficeShortcuts } from './office/OfficeShortcuts'
 import { OfficeToolbar } from './office/OfficeToolbar'
+import { useCanDraw3d } from './office/use-can-draw-3d'
 import { useNewBot } from './use-new-bot'
 import { currentSeason } from './office/Seasonal'
 import { useOfficeSound } from './office/use-office-sound'
@@ -87,6 +88,7 @@ const RACK_LIGHT = {
 } as const
 
 export function BotsOfficePage() {
+  const canDraw = useCanDraw3d()
   const router = useRouter()
   const roster = useBotRoster()
   const [walkMode, setWalkMode] = useState(false)
@@ -263,7 +265,9 @@ export function BotsOfficePage() {
           <OfficeLoading label="Loading your bots" />
         ) : (
           <>
-            <BotsOfficeScene depth={depth} cards={cards} onCardStop={onCardStop} wall={wall} reviewCount={reviewCount} onOpenCard={cardLayer.open} onOpenKanban={() => setPanel({ kind: 'kanban' })} onOpenReview={() => setPanel({ kind: 'kanban', focus: 'review' })} bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
+            {!canDraw ? (
+              <div {...stylex.props(styles.empty)}><EmptyState title="The Office needs 3D graphics" description="This computer's graphics driver does not offer WebGL." /></div>
+            ) : <BotsOfficeScene depth={depth} cards={cards} onCardStop={onCardStop} wall={wall} reviewCount={reviewCount} onOpenCard={cardLayer.open} onOpenKanban={() => setPanel({ kind: 'kanban' })} onOpenReview={() => setPanel({ kind: 'kanban', focus: 'review' })} bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />}
             {walkMode && <OfficeMap depth={depth} racks={racks.length} snapshotRef={mapRef} onPick={(x, y) => setSpot((last) => ({ x: Math.min(CANVAS_W - 40, Math.max(40, x)), y: Math.min(depth - 60, Math.max(60, y)), seq: (last?.seq ?? 0) + 1 }))} />}
             <OfficeToolbar
               isWalking={walkMode}
@@ -285,7 +289,7 @@ export function BotsOfficePage() {
                 </VStack>
               </div>
             )}
-            {bots.length === 0 && !roster.error && (
+            {canDraw && bots.length === 0 && !roster.error && (
               <div {...stylex.props(styles.empty)}>
                 <div {...stylex.props(styles.emptyCard)}>
                   <EmptyState

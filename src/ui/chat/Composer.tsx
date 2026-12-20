@@ -60,7 +60,7 @@ import { directRunProblem } from '@/coding/tools'
 import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
 import { codingTrigger, leadingCodingMention, leadingTool, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
-import { inDesktopApp } from '@/ui/shared/choose-folder'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
 
 /** Efforts offered; `auto` sends none (the agent's default). */
 export type EffortChoice = 'auto' | Extract<ReasoningEffort, 'low' | 'medium' | 'high'>
@@ -111,6 +111,7 @@ export interface ComposerSettings {
  * change handler; the environment menu stays available while its list loads.
  */
 export function ContextMenus({ settings }: { settings: ComposerSettings }) {
+  const inApp = useInDesktopApp()
   const { agents, agentId = '', onAgentChange, environments, environmentId = '', onEnvironmentChange, environmentLoading } = settings
   const hasAgents = agents && agents.length > 0 && onAgentChange
   // The baseline "Default workspace" is always selectable, even before the lists arrive.
@@ -143,7 +144,7 @@ export function ContextMenus({ settings }: { settings: ComposerSettings }) {
           variant="ghost"
           startIcon={ServerStackIcon}
           containerXstyle={contextStyles.menu}
-          options={environmentOptions(environments)}
+          options={environmentOptions(environments, inApp)}
           value={environmentId}
           onChange={onEnvironmentChange}
           isLoading={environmentLoading}
@@ -159,17 +160,17 @@ const contextStyles = stylex.create({
 })
 
 /** The environment menu: this server, existing environments, then fresh sandboxes for this chat. */
-function environmentOptions(environments: NonNullable<ComposerSettings['environments']>) {
+function environmentOptions(environments: NonNullable<ComposerSettings['environments']>, inApp: boolean) {
   const option = (e: (typeof environments)[number]) => ({ value: e.id, label: e.name, ...(e.description ? { description: e.description } : {}) })
   const existing = environments.filter((e) => e.group === undefined)
   const fresh = environments.filter((e) => e.group === 'new')
   const folder = environments.filter((e) => e.group === 'folder')
   return [
     // In the desktop app the server is this computer: the default is the app's own folder, the others are folders you chose.
-    { value: '', label: inDesktopApp() ? 'Default folder' : 'This server' },
+    { value: '', label: inApp ? 'Default folder' : 'This server' },
     ...(existing.length > 0 ? [{ type: 'section' as const, title: 'Your sandboxes', options: existing.map(option) }] : []),
     ...(fresh.length > 0 ? [{ type: 'section' as const, title: 'New sandbox for this chat', options: fresh.map(option) }] : []),
-    ...(folder.length > 0 ? [{ type: 'section' as const, title: inDesktopApp() ? 'Your folders' : 'This computer', options: folder.map(option) }] : []),
+    ...(folder.length > 0 ? [{ type: 'section' as const, title: inApp ? 'Your folders' : 'This computer', options: folder.map(option) }] : []),
   ]
 }
 

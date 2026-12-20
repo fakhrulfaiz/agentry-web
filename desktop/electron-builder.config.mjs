@@ -35,6 +35,6 @@ export default {
   linux: { target: ['dir', 'AppImage', 'rpm'], artifactName: 'Agentry-${version}.${ext}', category: 'Utility', icon: 'assets/icons', executableName: 'agentry', syncDesktopName: true },
   win: { target: ['nsis'], icon: 'assets/icon.png' },
   mac: { target: ['dmg'], category: 'public.app-category.productivity', icon: 'assets/icon.png' },
-  nsis: { oneClick: true, perMachine: false },
+  nsis: { oneClick: true, perMachine: false, artifactName: 'Agentry-Setup-${version}.${ext}' },
   npmRebuild: false,
 }

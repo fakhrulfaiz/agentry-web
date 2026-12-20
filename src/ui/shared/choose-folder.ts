@@ -4,6 +4,7 @@
  * checks (a drive, the home folder, a system folder or Agentry's own data folder answer 422 with a reason). Choosing in
  * the dialog is the person's approval of a new folder. Generic: no bot imports.
  */
+import { useSyncExternalStore } from 'react'
 import { api, ApiError } from '@/api/client'
 import type { SandboxEnvironment } from '@/api/types'
 
@@ -16,6 +17,10 @@ const bridge = (): HostBridge | undefined => (typeof window === 'undefined' ? un
 
 /** Whether this page runs inside the desktop app (it gives the page the folder dialog). */
 export const inDesktopApp = (): boolean => bridge() !== undefined
+
+const never = () => () => {}
+/** The same for rendering: the server does not know the app, so the first paint says no and the page follows at once (no mismatch). */
+export const useInDesktopApp = (): boolean => useSyncExternalStore(never, inDesktopApp, () => false)
 
 /** What the desktop app can open for the web app's Settings: its servers window, the model key page, the workspace folder. */
 export type DesktopAction = 'servers' | 'model-key' | 'workspace-folder'

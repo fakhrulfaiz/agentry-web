@@ -7,7 +7,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync, copyFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { HEADER } from './capability.mjs'
-import { homedir } from 'node:os'
+import { homedir, userInfo } from 'node:os'
 import { BLANKED_NAMES, baseEnv, childEnv, hostEnv } from './env.mjs'
 import { loginShellPath, mergePaths } from './shell-path.mjs'
 import { fileUrl } from './fileurl.mjs'
@@ -15,6 +15,9 @@ import { freePort } from './ports.mjs'
 import { resolvePaths } from './paths.mjs'
 import { KNOWN_FEATURES } from './settings.mjs'
 import { supervise as realSupervise } from './supervisor.mjs'
+
+/** The name shown in the sidebar: whose computer this is. */
+const userName = () => { try { return userInfo().username } catch { return '' } }
 
 const KEY_PATTERN = /^agk_[A-Za-z0-9_-]{43}$/
 
@@ -130,11 +133,13 @@ export async function startAgentry(opts, deps = {}) {
   const launchToken = randomBytes(32).toString('hex')
   const probeHeaders = { [HEADER]: launchToken }
   const stdinLine = () => JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl] })
+  // Names other computers reach the API by (this computer's Tailscale name while sharing is on): DSH answers 403 to any other Host.
+  let trustedHosts = opts.trustedHosts ?? []
   // The sandbox service (address and key) travels on the API child's line only; guard.mjs sets it in that process.
   let sandbox = opts.sandbox
   const apiStdinLine = () => {
     const service = sandbox?.()
-    return JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl], ...(service ? { sandbox: { url: service.url, key: service.key } } : {}), ...(opts.browser ? { browser: opts.browser } : {}) })
+    return JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl], ...(service ? { sandbox: { url: service.url, key: service.key } } : {}), ...(opts.browser ? { browser: opts.browser } : {}), ...(trustedHosts.length ? { shared: trustedHosts } : {}) })
   }
   if (process.platform === 'win32') common.USERPROFILE = home
   const hostPath = opts.hostSystem ? undefined : (() => { const sp = loginShellPath(process.platform); return sp ? mergePaths(sp, process.env.PATH, process.platform === 'win32' ? ';' : ':') : undefined })()
@@ -166,6 +171,7 @@ export async function startAgentry(opts, deps = {}) {
     AGENTRY_API_URL: upstream,
     AGENTRY_WEB_SESSION_SECRET: sessionSecret,
     AGENTRY_WEB_DATA_DIR: join(userData, 'web-data'),
+    ...(userName() ? { AGENTRY_WEB_USER_NAME: userName() } : {}),
     ...(ui !== 'both' ? { AGENTRY_WEB_UI: ui } : {}),
     ...(paths.webStandalone ? { AGENTRY_WEB_STANDALONE_SERVER: '1' } : {}),
   }, BLANKED_NAMES)
@@ -191,8 +197,6 @@ export async function startAgentry(opts, deps = {}) {
     })
   }
 
-  // Names other computers reach the API by (this computer's Tailscale name while sharing is on): DSH answers 403 to any other Host.
-  let trustedHosts = opts.trustedHosts ?? []
   const apiArgs = () => ['--import', fileUrl(paths.guard), ...paths.dsh.args, '--profile', 'agents', '--no-open', '--host', '127.0.0.1', '--port', String(apiPort), ...trustedHosts.flatMap((h) => ['--trusted-host', h])]
 
   const apiSup = supervise({

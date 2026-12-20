@@ -33,7 +33,7 @@ if (isMainThread && process.env.AGENTRY_STDIN_CONFIG === '1' && (!Number.isInteg
   try {
     const config = await readConfigLine(process.stdin)
     if (typeof config.token !== 'string' || config.token.length < 16) throw new Error('bad start-up settings')
-    installGate(http, config.token)
+    installGate(http, config.token, { shared: Array.isArray(config.shared) ? config.shared : [] })
     if (config.sandbox && typeof config.sandbox.url === 'string' && typeof config.sandbox.key === 'string') {
       // In this process only: the spawn environment (readable by other processes of the user) never held them.
       process.env.AGENTRY_SANDBOX_URL = config.sandbox.url
