@@ -15,7 +15,7 @@ const rise = stylex.keyframes({ from: { opacity: 0, transform: 'translateY(6px)'
 const styles = stylex.create({
   enter: {
     animationName: rise,
-    animationDuration: '280ms',
+    animationDuration: '220ms',
     animationTimingFunction: EASE,
     animationFillMode: 'backwards',
     '@media (prefers-reduced-motion: reduce)': { animationName: 'none' },
@@ -24,8 +24,8 @@ const styles = stylex.create({
   delay: (ms: number) => ({ animationDelay: `${ms}ms` }),
 })
 
-/** The sections of a panel arrive one after another (80 ms apart, 320 ms at most) after the panel itself has settled. */
-const delayFor = (index: number): number => 120 + Math.min(index * 80, 320)
+/** The sections follow the panel in closely (40 ms apart, 120 ms at most): a whole panel is there within about a third of a second. */
+const delayFor = (index: number): number => Math.min(index * 40, 120)
 
 /** A titled group of rows in a section panel; `index` is its place in the panel and sets when it arrives. */
 export function PanelSection({ title, index, endContent, children }: { title: string; index: number; endContent?: ReactNode; children: ReactNode }) {

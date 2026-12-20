@@ -6,8 +6,8 @@ import type { PanelKind } from './panel-kind'
 
 /** Exponential ease-out: arrives fast, settles slowly. */
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
-const OPEN_MS = 320
-const CLOSE_MS = 220
+const OPEN_MS = 250
+const CLOSE_MS = 180
 const NO_MOTION = '@media (prefers-reduced-motion: reduce)'
 
 const settleIn = stylex.keyframes({

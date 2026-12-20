@@ -28,16 +28,16 @@ export function AgentsPanel({ identity }: { identity: ShellIdentity }) {
     return () => { alive = false }
   }, [pathname])
   return (
-    <SectionPanel title="Agents" identity={identity} action={<Link href="/agents/new"><IconButton label="New agent" tooltip="New agent" variant="ghost" icon={<Icon icon={PlusIcon} />} /></Link>}>
+    <SectionPanel title="Agents" identity={identity} action={<IconButton label="New agent" tooltip="New agent" variant="ghost" href="/agents/new" as={Link} icon={<Icon icon={PlusIcon} />} />}>
       <PanelSection title="Agents" index={0}>
         <PanelRow label="Yours" icon={UserGroupIcon} isSelected={pathname === '/agents' && tab === 'yours'} end={agents === null ? undefined : agents.length} onClick={() => show('yours')} />
         <PanelRow label="Library" icon={BookOpenIcon} isSelected={pathname === '/agents' && tab === 'library'} onClick={() => show('library')} />
       </PanelSection>
-      <PanelSection title="Your agents" index={1}>
-        {(agents ?? []).map((agent) => (
+      {agents !== null && agents.length > 0 && <PanelSection title="Your agents" index={1}>
+        {agents.map((agent) => (
           <PanelRow key={agent.id} label={agent.name ?? 'Untitled agent'} icon={<AgentAvatar avatar={avatarOf(agent)} />} href={`/agents/${encodeURIComponent(agent.id)}`} isSelected={pathname === `/agents/${agent.id}`} />
         ))}
-      </PanelSection>
+      </PanelSection>}
     </SectionPanel>
   )
 }

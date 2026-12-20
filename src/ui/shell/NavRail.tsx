@@ -6,7 +6,7 @@
  * its glyph (the target never moves) and, once the pointer settles, a label slides out. Hidden below 768px, where the
  * sidebar is a drawer with its own switch.
  */
-import { colorVars, durationVars, easeVars, radiusVars, shadowVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { colorVars, durationVars, easeVars, radiusVars, shadowVars, spacingVars, textSizeVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react'
@@ -169,7 +169,7 @@ const styles = stylex.create({
     backgroundColor: colorVars['--color-background-popover'],
     color: colorVars['--color-text-primary'],
     boxShadow: shadowVars['--shadow-med'],
-    fontSize: 13,
+    fontSize: textSizeVars['--font-size-sm'],
     whiteSpace: 'nowrap',
     pointerEvents: 'none',
     opacity: 0,

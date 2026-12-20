@@ -15,7 +15,7 @@
   body { margin: 0; padding: 32px; display: grid; justify-content: center; background: var(--page); color: var(--text); font-size: 14px; }
   main { width: min(640px, 92vw); display: grid; gap: 16px; }
   h1 { font-size: 1.5rem; margin: 0; font-weight: 600; }
-  h2 { font-size: 1rem; margin: 8px 0 0; font-weight: 600; }
+  h2 { font-size: 1rem; margin: 16px 0 0; font-weight: 600; }
   .rows { display: grid; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
   .row { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--line); }
   .row:first-child { border-top: 0; }
@@ -26,7 +26,17 @@
   .sub { font-size: 12px; opacity: 0.65; overflow-wrap: anywhere; }
   .bad { color: var(--bad); opacity: 1; }
   input { padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; }
-  form { display: grid; gap: 8px; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  form { display: grid; gap: 12px; }
+  label { display: grid; gap: 6px; font-weight: 500; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pair input { width: 100%; min-width: 0; min-height: 40px; font-weight: 400; }
+  input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+  ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  button.danger { color: var(--bad); border-color: currentColor; }
+  .error:empty, .line:empty { display: none; }
+  @media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   .actions { display: flex; gap: 8px; justify-content: flex-end; }
   button { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -41,23 +51,29 @@
 </head>
 <body>
 <main>
-  <h1>Servers</h1>
+  <header><h1>Servers</h1><button type="button" id="done">Done</button></header>
   <div class="line" id="bots"></div>
   <div class="error" id="top" role="alert"></div>
   <div class="rows" id="rows"></div>
   <h2>Add a server</h2>
   <form id="add">
-    <input id="name" placeholder="Name" autocomplete="off" spellcheck="false">
-    <input id="url" placeholder="Address" autocomplete="off" spellcheck="false">
-    <input id="key" type="password" placeholder="Key" autocomplete="off" spellcheck="false">
-    <input id="code" placeholder="Or the code the other computer shows" autocomplete="off" spellcheck="false">
+    <div class="pair">
+      <label>Name<input id="name" autocomplete="off" spellcheck="false"></label>
+      <label>Address<input id="url" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="pair">
+      <label>Key<input id="key" type="password" autocomplete="off" spellcheck="false"></label>
+      <label>Or the code it shows<input id="code" autocomplete="off" spellcheck="false"></label>
+    </div>
     <div class="error" id="addError" role="alert"></div>
-    <div class="actions"><button type="button" id="done">Done</button><button type="submit" class="primary" id="addBtn">Add</button></div>
+    <div class="actions"><button type="submit" class="primary" id="addBtn">Add</button></div>
   </form>
   <h2>Sandbox service</h2>
   <form id="sbx">
-    <input id="sbxUrl" placeholder="Address" autocomplete="off" spellcheck="false">
-    <input id="sbxKey" type="password" placeholder="Key" autocomplete="off" spellcheck="false">
+    <div class="pair">
+      <label>Address<input id="sbxUrl" autocomplete="off" spellcheck="false"></label>
+      <label>Key<input id="sbxKey" type="password" autocomplete="off" spellcheck="false"></label>
+    </div>
     <div class="error" id="sbxError" role="alert"></div>
     <div class="actions"><button type="button" id="sbxOff">Disconnect</button><button type="submit" class="primary" id="sbxBtn">Test and connect</button></div>
   </form>
@@ -67,6 +83,17 @@
   const api = window.agentryConnections
   const $ = (id) => document.getElementById(id)
   const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); for (const k of kids) n.append(k); return n }
+  // Removing forgets the saved key: the first click asks, the second does it, leaving the button takes the question back.
+  function removeButton(c) {
+    const button = el('button', {}, 'Remove')
+    const calm = () => { button.textContent = 'Remove'; button.classList.remove('danger') }
+    button.onclick = async () => {
+      if (!button.classList.contains('danger')) { button.textContent = 'Forget it?'; button.classList.add('danger'); return }
+      await api.remove(c.id); load()
+    }
+    button.onblur = button.onmouseleave = calm
+    return button
+  }
   async function load() {
     const { connections, failed } = await api.state()
     const rows = $('rows'); rows.replaceChildren()
@@ -76,11 +103,11 @@
         : c.state === 'blocked' ? c.message
         : c.state === 'transient' ? (c.cantReach ? "Can't reach" : 'Reconnecting')
         : c.notice === 'needs-update' ? 'The server needs updating' : c.behind ? 'Older than this app' : c.active ? 'Active' : ''
-      const sub = el('div', { className: `sub${c.state === 'blocked' || failed[c.id] ? ' bad' : ''}` }, [c.host, failed[c.id] || status].filter(Boolean).join('  -  '))
+      const sub = el('div', { className: `sub${c.state === 'blocked' || failed[c.id] ? ' bad' : ''}` }, [c.host, failed[c.id] || status].filter(Boolean).join(' · '))
       const info = el('div', { className: 'grow' }, el('div', { className: 'name' }, c.name), sub)
       const row = el('div', { className: `row${c.active ? ' active' : ''}` }, dot, info)
       if (!c.active) row.append(el('button', { onclick: () => api.select(c.id).then(load) }, c.id in failed ? 'Try again' : 'Switch'))
-      if (c.kind === 'server') row.append(el('button', { onclick: async () => { await api.remove(c.id); load() } }, 'Remove'))
+      if (c.kind === 'server') row.append(removeButton(c))
       if (c.state === 'blocked' && c.reason === 'key-rejected') {
         const key = el('input', { type: 'password', placeholder: 'New key', autocomplete: 'off' })
         const err = el('div', { className: 'error' })
@@ -99,13 +126,13 @@
     const r = await api.add({ name: $('name').value, url: $('url').value, key: $('key').value, code: $('code').value })
     $('addBtn').disabled = false
     if (r.error) { $('addError').textContent = r.message || 'Could not add the server'; return }
-    $('name').value = $('url').value = $('key').value = ''
+    $('name').value = $('url').value = $('key').value = $('code').value = ''
     load()
   })
   async function loadSandbox() {
     const s = await api.sandbox.state()
     $('sbxUrl').value = s.url || ''
-    $('sbxKey').placeholder = s.hasKey ? 'Key (saved)' : 'Key'
+    $('sbxKey').placeholder = s.hasKey ? 'Saved' : ''
     $('sbxOff').hidden = !s.url
     $('sbxError').textContent = s.state === 'down' ? s.message : ''
   }

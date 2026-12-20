@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { SandboxEnvironment } from '@/api/types'
+import { environmentLook } from '@/ui/sandboxes/format'
 import type { ShellIdentity } from '../UserMenu'
 import { PanelRow } from './PanelList'
 import { PanelSection, SectionPanel } from './SectionPanel'
@@ -23,7 +24,7 @@ export function SandboxesPanel({ identity }: { identity: ShellIdentity }) {
       <PanelSection title="Environments" index={0}>
         <PanelRow label="Overview" icon={ServerStackIcon} href="/sandboxes" isSelected={pathname === '/sandboxes'} />
         {(environments ?? []).map((environment) => (
-          <PanelRow key={environment.id} label={environment.name || 'Untitled sandbox'} href={`/sandboxes/${encodeURIComponent(environment.id)}`} isSelected={pathname === `/sandboxes/${environment.id}`} end={environment.status} />
+          <PanelRow key={environment.id} label={environment.name || 'Untitled sandbox'} href={`/sandboxes/${encodeURIComponent(environment.id)}`} isSelected={pathname === `/sandboxes/${environment.id}`} end={environmentLook(environment).text} />
         ))}
       </PanelSection>
     </SectionPanel>
