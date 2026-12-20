@@ -38,6 +38,8 @@ import { createSecrets } from './secrets.mjs'
 import { KNOWN_FEATURES, SETUP_VERSION, UI_SCOPES, loadSettings, saveSettings } from './settings.mjs'
 import { createTray } from './tray.mjs'
 import { appMenuTemplate } from './app-menu.mjs'
+import { createBrowserHost } from './browser-host.mjs'
+import { startBrowserServer } from './browser-mcp.mjs'
 import { createSharing } from './sharing.mjs'
 import { DOT_COLORS, createWindowController } from './window.mjs'
 
@@ -71,6 +73,8 @@ function run() {
   let windows = null
   let tray = null
   let shareControl = null
+  let browserHost = null
+  let browserServer = null
   let manager = null
   let guard = null
   const dotIcons = new Map()
@@ -78,7 +82,7 @@ function run() {
   const lifecycle = createLifecycle({
     getWindow: () => windows?.get() ?? null,
     createWindow: () => windows.create(),
-    stopChildren: async () => { manager?.stop(); await handle?.stop() },
+    stopChildren: async () => { manager?.stop(); await handle?.stop(); browserHost?.closeAll(); await browserServer?.close() },
     exit: (code) => app.exit(code),
   })
 
@@ -195,7 +199,9 @@ function run() {
       const sharing = createSharing({ get: () => settings, save: (next) => applySettings(next), handle: () => handle })
       shareControl = sharing
       const trustedHosts = await sharing.startNames()
-      handle = await startAgentry({ trustedHosts, workspaceRoot, resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
+      browserHost = createBrowserHost({ BrowserWindow, session })
+      browserServer = await startBrowserServer(browserHost)
+      handle = await startAgentry({ trustedHosts, browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)

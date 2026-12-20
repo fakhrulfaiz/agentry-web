@@ -39,6 +39,11 @@ if (isMainThread && process.env.AGENTRY_STDIN_CONFIG === '1' && (!Number.isInteg
       process.env.AGENTRY_SANDBOX_URL = config.sandbox.url
       process.env.AGENTRY_SANDBOX_KEY = config.sandbox.key
     }
+    if (config.browser && typeof config.browser.url === 'string' && typeof config.browser.token === 'string') {
+      // The app's own browser (browser-host.mjs): address and token for this process only, as for the sandbox service.
+      process.env.AGENTRY_BROWSER_URL = config.browser.url
+      process.env.AGENTRY_BROWSER_TOKEN = config.browser.token
+    }
     if (Array.isArray(config.attach) && config.attach.length) attachToken({ http, token: config.token, origins: config.attach })
   } catch (error) {
     console.error(`agentry guard: ${error.message}`)
