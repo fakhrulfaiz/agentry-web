@@ -27,3 +27,16 @@ test('saves an agent or null as the default brain and refuses nonsense', async (
   assert.deepEqual(sent.map(([, body]) => body), ['{"default_brain":{"tool":"opencode"}}', '{"default_brain":null}'])
   assert.deepEqual(await saveBrain({ apiUrl: 'http://x', headers: {}, doFetch }, { tool: '' }), { error: 'bad' })
 })
+
+import { listProviders, discoverModels, saveProvider } from '../models.mjs'
+
+test('lists providers, finds the models a key unlocks and saves the picked ones', async () => {
+  const sent = []
+  const doFetch = async (url, init) => { sent.push([url.split('/model-providers')[1], init?.body]); return { ok: true, json: async () => (url.endsWith('discover') ? { data: [{ id: 'gpt-x' }] } : { available: [{ id: 'openai', name: 'OpenAI' }] }) } }
+  const deps = { apiUrl: 'http://x', headers: {}, doFetch }
+  assert.deepEqual(await listProviders(deps), [{ id: 'openai', name: 'OpenAI' }])
+  assert.deepEqual(await discoverModels(deps, 'openai', ' k '), { models: ['gpt-x'] })
+  assert.deepEqual(await saveProvider(deps, 'openai', 'k', ['gpt-x']), { ok: true })
+  assert.deepEqual(sent.slice(1), [['/openai/discover', '{"api_key":"k"}'], ['/openai', '{"api_key":"k","models":["gpt-x"]}']])
+  assert.deepEqual(await saveProvider(deps, 'openai', 'k', []), { error: 'empty' })
+})

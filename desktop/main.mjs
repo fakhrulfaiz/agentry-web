@@ -20,6 +20,7 @@ import { setAutostart } from './autostart.mjs'
 import { startAgentry } from './children.mjs'
 import { needsWelcome, registerFirstRunIpc } from './firstrun.mjs'
 import { listBrains, saveBrain } from './brain.mjs'
+import { listProviders, discoverModels, saveProvider } from './models.mjs'
 import { registerFolderDialogIpc } from './folder-dialog.mjs'
 import { defaultWorkspace, prepareWorkspace, workspaceMessage } from './workspace.mjs'
 import { createLifecycle } from './lifecycle.mjs'
@@ -252,6 +253,7 @@ function run() {
     registerFirstRunIpc({
       ipcMain, secrets,
       ui: { save: async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; applySettings({ ui: scope }); await handle.update({ ui: scope }); return { ok: true } } },
+      models: { list: () => listProviders(apiCall), discover: (id, key) => discoverModels(apiCall, id, key), save: (id, key, chosen) => saveProvider(apiCall, id, key, chosen) },
       brain: { list: () => listBrains(apiCall), save: (brain) => saveBrain(apiCall, brain) }, isOurPage: (url) => url.startsWith('file://'),
       onSaved: async (key) => { applySettings({ setupDone: true }); await handle.update({ modelKey: key }) },
       onLater: () => { applySettings({ setupDone: true }) },

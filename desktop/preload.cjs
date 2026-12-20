@@ -6,6 +6,9 @@ if (location.protocol === 'file:') {
   contextBridge.exposeInMainWorld('agentryDesktop', {
     saveKey: (value, force) => ipcRenderer.invoke('firstrun:save-key', value, force === true),
     later: () => ipcRenderer.invoke('firstrun:later'),
+    providers: () => ipcRenderer.invoke('firstrun:providers'),
+    discover: (id, key) => ipcRenderer.invoke('firstrun:discover', String(id), String(key)),
+    saveProvider: (id, key, models) => ipcRenderer.invoke('firstrun:save-provider', String(id), String(key), Array.isArray(models) ? models.map(String) : []),
     saveUi: (scope) => ipcRenderer.invoke('firstrun:save-ui', String(scope)),
     brains: () => ipcRenderer.invoke('firstrun:brains'),
     saveBrain: (brain) => ipcRenderer.invoke('firstrun:save-brain', brain === null ? null : { tool: String(brain?.tool ?? '') }),

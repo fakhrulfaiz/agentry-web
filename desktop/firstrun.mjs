@@ -5,6 +5,9 @@ export const CHANNEL_SAVE = 'firstrun:save-key'
 export const CHANNEL_LATER = 'firstrun:later'
 export const CHANNEL_BRAINS = 'firstrun:brains'
 export const CHANNEL_SAVE_BRAIN = 'firstrun:save-brain'
+export const CHANNEL_PROVIDERS = 'firstrun:providers'
+export const CHANNEL_DISCOVER = 'firstrun:discover'
+export const CHANNEL_SAVE_PROVIDER = 'firstrun:save-provider'
 export const CHANNEL_SAVE_UI = 'firstrun:save-ui'
 export const CHANNEL_PICK_FOLDER = 'firstrun:pick-folder'
 export const CHANNEL_FINISH = 'firstrun:finish'
@@ -23,7 +26,7 @@ export function needsWelcome(settings, secrets) {
  *   `folder` is the workspace step: `pick` the native folder dialog (run
  *   here, in the main process), `finish` saves the choice (null = the default) and leaves the welcome page.
  */
-export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater, folder, brain, ui }) {
+export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater, folder, brain, ui, models }) {
   // Only the app's own local pages may call these, never the web app's pages.
   const trusted = (event) => isOurPage(event.senderFrame?.url ?? '')
   ipcMain.handle(CHANNEL_SAVE, async (event, value, force) => {
@@ -44,6 +47,16 @@ export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLa
     onLater()
     return { ok: true }
   })
+  if (models) {
+    ipcMain.handle(CHANNEL_PROVIDERS, async (event) => (trusted(event) ? { providers: await models.list() } : { error: 'forbidden' }))
+    ipcMain.handle(CHANNEL_DISCOVER, async (event, id, key) => (trusted(event) ? models.discover(String(id), String(key)) : { error: 'forbidden' }))
+    ipcMain.handle(CHANNEL_SAVE_PROVIDER, async (event, id, key, chosen) => {
+      if (!trusted(event)) return { error: 'forbidden' }
+      const result = await models.save(String(id), String(key), Array.isArray(chosen) ? chosen.map(String) : [])
+      if (result.ok) onLater()
+      return result
+    })
+  }
   if (ui) {
     ipcMain.handle(CHANNEL_SAVE_UI, async (event, value) => {
       if (!trusted(event)) return { error: 'forbidden' }

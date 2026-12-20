@@ -10,7 +10,7 @@
   form { width: min(420px, 90vw); display: grid; gap: 12px; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; font-weight: 600; }
   label { font-size: 13px; opacity: 0.8; }
-  input[type=password] { padding: 10px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: Field; color: FieldText; font: inherit; }
+  input[type=password], select { padding: 10px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: Field; color: FieldText; font: inherit; }
   .row { display: flex; gap: 8px; justify-content: flex-end; }
   button { padding: 9px 16px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: transparent; color: inherit; font: inherit; cursor: pointer; }
   button.primary { background: #19398d; border-color: #19398d; color: #fff; }
@@ -34,12 +34,16 @@
 <body>
 <form id="form">
   <h1>Agentry</h1>
+  <label for="provider">Model provider</label>
+  <select id="provider"><option value="">DeepSeek</option></select>
   <label for="key">Model key</label>
   <input id="key" type="password" autocomplete="off" autofocus spellcheck="false">
+  <div class="cards" id="modelCards" hidden></div>
   <label class="force" id="force"><input type="checkbox" id="forceBox"> Store without keychain protection</label>
   <div class="error" id="error" role="alert"></div>
   <div class="row">
     <button type="button" id="later">Set up later</button>
+    <button type="button" id="find" hidden>Find models</button>
     <button type="submit" class="primary" id="save">Save</button>
   </div>
 </form>
@@ -74,10 +78,45 @@
 <script>
   const $ = (id) => document.getElementById(id)
   const messages = { empty: 'Enter a key', weak: 'No system keychain was found', failed: 'Could not save the key', forbidden: 'Could not save the key' }
+  // Any provider the API can talk to; DeepSeek (the first, empty value) keeps the one-key path.
+  const other = () => $('provider').value !== ''
+  const chosenModels = new Set()
+  window.agentryDesktop.providers().then((r) => {
+    for (const p of (r && r.providers) || []) {
+      if (p.id === 'deepseek') continue
+      const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; $('provider').append(o)
+    }
+  }).catch(() => {})
+  $('provider').addEventListener('change', () => {
+    chosenModels.clear(); $('modelCards').replaceChildren(); $('modelCards').hidden = true; $('error').textContent = ''
+    $('find').hidden = !other(); $('save').hidden = false; $('save').textContent = other() ? 'Save' : 'Save'
+  })
+  $('find').addEventListener('click', async () => {
+    $('error').textContent = ''; $('find').disabled = true
+    const r = await window.agentryDesktop.discover($('provider').value, $('key').value)
+    $('find').disabled = false
+    if (r.error) { $('error').textContent = r.error === 'empty' ? 'Enter a key' : r.error; return }
+    chosenModels.clear()
+    const cards = r.models.map((m, i) => {
+      const el = document.createElement('label'); el.className = 'card'
+      const box = document.createElement('input'); box.type = 'checkbox'
+      box.addEventListener('change', () => { if (box.checked) chosenModels.add(m); else chosenModels.delete(m); el.classList.toggle('on', box.checked) })
+      const name = document.createElement('span'); name.className = 'name'; name.textContent = m
+      el.append(box, name); return el
+    })
+    $('modelCards').replaceChildren(...cards); $('modelCards').hidden = false
+    if (!cards.length) $('error').textContent = 'No models found for this key'
+  })
   $('form').addEventListener('submit', async (event) => {
     event.preventDefault()
     $('save').disabled = true
     $('error').textContent = ''
+    if (other()) {
+      if (!chosenModels.size) { $('error').textContent = 'Find models, then tick the ones to use'; $('save').disabled = false; return }
+      const r = await window.agentryDesktop.saveProvider($('provider').value, $('key').value, [...chosenModels])
+      if (r.error) { $('error').textContent = r.error === 'failed' ? messages.failed : r.error; $('save').disabled = false } else next()
+      return
+    }
     const result = await window.agentryDesktop.saveKey($('key').value, $('forceBox').checked)
     if (result.error) {
       $('error').textContent = messages[result.error] ?? messages.failed
