@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-20: ACP coding tools (Gemini CLI, OpenCode; API on "This computer") appear on Connect agents as Installed or Not installed, with no Connect button, and in the `@` menu and the delegation list only when installed. Direct `@tool task` sends now work on a This computer chat for every coding tool. ACP tools are not offered as Kanban assignees (cards run in a sandbox). Research: `docs/research/2026-12-20-acp-coding-agents.md`, T3 Code notes `docs/research/2026-12-20-t3code-acp-notes.md`.
 - 2026-12-20: Desktop: the app ships about 180 MB less (DSH's browser UI packages, `sherpa-onnx` and other platforms' `node-pty` prebuilds are left out; the smoke test now also runs a terminal), and DSH's login URL with its token is no longer written to `api.log`.
 - 2026-12-20: Model pickers (composer, new chat, agent and bot settings, default model, workflow steps) keep models of providers without a key or in error visible but disabled, with the reason beneath; `/api/models` now returns `{ models: [{ id, available, reason? }] }`. Needs the API change of the same date.
 - 2026-12-20: Settings → General has a read-only Features list showing whether bots are on; the e2e bot page tests skip when the suite runs with `MOCK_FEATURES_DISABLE=bots` (18 passed, 2 skipped by design).

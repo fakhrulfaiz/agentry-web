@@ -1,11 +1,11 @@
 'use client'
 
 /**
- * The coding tools the composer's `@` menu lists, with why one cannot be used right now: signed out, no sandbox, or a
+ * The coding tools the composer's `@` menu lists (an ACP tool that is not installed is left out), with why one cannot be used right now: signed out, no sandbox, or a
  * run still going in this sandbox. Reads the owner's list once; the rest comes from the chat (its sandbox, its runs).
  */
 import { useEffect, useMemo, useState } from 'react'
-import { codingTools, type CodingTool } from '@/coding/tools'
+import { codingTools, isMissingAcp, type CodingTool } from '@/coding/tools'
 import type { CodingMentionTool } from './coding-mention'
 
 export function useCodingMentions(input: {
@@ -30,7 +30,7 @@ export function useCodingMentions(input: {
   const { sandbox, runs } = input
   return useMemo(() => {
     const busy = runs.some((r) => r.running)
-    return tools.map((tool): CodingMentionTool => {
+    return tools.filter((tool) => !isMissingAcp(tool)).map((tool): CodingMentionTool => {
       const reason = !tool.signed_in ? 'Sign in first' : !sandbox ? 'Needs a sandbox' : busy ? 'Busy' : undefined
       return { id: tool.id, name: tool.name, hasSession: runs.some((r) => r.provider === tool.id), model: tool.model, ...(reason === undefined ? {} : { reason }) }
     })

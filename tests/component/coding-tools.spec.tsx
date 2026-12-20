@@ -182,3 +182,28 @@ describe('Git name and email', () => {
     expect(screen.getByRole('button', { name: 'Set' })).toBeInTheDocument()
   })
 })
+
+describe('ACP tools', () => {
+  const gemini = (over: Record<string, unknown> = {}) => tool({ id: 'gemini', name: 'Gemini CLI', sign_in: 'terminal', protocol: 'acp', installed: true, signed_in: true, ...over })
+
+  it('Connect agents shows Installed or Not installed, with no Connect button, and the install command when given', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(list([gemini(), gemini({ id: 'opencode', name: 'OpenCode', installed: false, signed_in: false, install_command: 'npm i -g opencode-ai' })]))))
+    render(<CodingTools />)
+    expect(await screen.findByText('Installed')).toBeInTheDocument()
+    expect(screen.getByText('Not installed')).toBeInTheDocument()
+    expect(screen.getByText('npm i -g opencode-ai')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull()
+    expect(screen.queryByLabelText('Gemini CLI default model')).toBeNull()
+  })
+
+  it('the @ menu leaves out a missing ACP tool; Kanban never offers one', async () => {
+    const { isMissingAcp } = await import('@/coding/tools')
+    const { assigneeOptions } = await import('@/kanban/coding')
+    expect(isMissingAcp(gemini() as never)).toBe(false)
+    expect(isMissingAcp(gemini({ installed: false }) as never)).toBe(true)
+    expect(isMissingAcp(tool() as never)).toBe(false)
+    const options = assigneeOptions([], [tool({ signed_in: true }), gemini()] as never, '')
+    expect(JSON.stringify(options)).toContain('Codex')
+    expect(JSON.stringify(options)).not.toContain('Gemini')
+  })
+})

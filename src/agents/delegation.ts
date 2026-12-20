@@ -33,7 +33,7 @@ export async function loadDelegateCatalog(selfId?: string): Promise<DelegateEntr
     ...(coding?.data ?? []).map((tool) => ({
       id: tool.id,
       label: tool.name,
-      description: tool.signed_in ? 'Signed in' : 'Not signed in',
+      description: tool.protocol === 'acp' ? (tool.installed === true ? 'Installed' : 'Not installed') : tool.signed_in ? 'Signed in' : 'Not signed in',
       selectable: true,
       kind: 'coding-agent' as const,
     })),

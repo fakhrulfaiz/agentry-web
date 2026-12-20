@@ -259,7 +259,7 @@ function RunState({ view, answer }: { view: SubagentView; answer: boolean }) {
     if (!limit) return
     let live = true
     codingTools.list().then(
-      (list) => { if (live) setOthers(list.data.filter((t) => t.signed_in && t.id !== provider).map((t) => ({ id: t.id, name: t.name }))) },
+      (list) => { if (live) setOthers(list.data.filter((t) => t.signed_in && t.protocol !== 'acp' && t.id !== provider).map((t) => ({ id: t.id, name: t.name }))) },
       () => undefined,
     )
     return () => { live = false }

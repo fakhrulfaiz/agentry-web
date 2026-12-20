@@ -24,7 +24,7 @@ import { EllipsisHorizontalIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import { codingLogo, codingProblem, codingTools, planLine, type CodingTool, type CodingToolList, type GitIdentity, type SignInStart } from '@/coding/tools'
+import { codingLogo, codingProblem, codingTools, isAcp, planLine, type CodingTool, type CodingToolList, type GitIdentity, type SignInStart } from '@/coding/tools'
 import { goToLogin } from '@/chat/use-conversation'
 import { AppLogo } from '@/ui/shared/AppLogo'
 import { CopyButton } from '@/ui/shared/CopyButton'
@@ -273,17 +273,19 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
     }
   }
 
+  const acp = isAcp(tool)
   const terminal = tool.sign_in === 'terminal'
-  const state = tool.signed_in ? signedInOn(tool.updated_at) : terminal ? 'Sign in from a sandbox’s Terminal' : 'Not signed in'
+  const state = acp ? (tool.installed === true ? 'Installed' : 'Not installed') : tool.signed_in ? signedInOn(tool.updated_at) : terminal ? 'Sign in from a sandbox’s Terminal' : 'Not signed in'
   const plan = tool.signed_in ? planLine(tool.plan, tool.plan_seen_at) : null
-  const control = tool.signed_in
+  const control = tool.signed_in && !acp
     ? <DropdownMenu hasChevron={false} renderTrigger={(props) => <IconButton {...props} label={`More for ${tool.name}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />} items={[{ label: 'Sign out', onClick: () => void signOut() }]} alignment="end" />
     : flow === null && !terminal
       ? <Button variant="primary" size="sm" label="Sign in" aria-label={`Sign in to ${tool.name}`} onClick={() => void begin()} isLoading={pending} isDisabled={!secretsEnabled} />
       : undefined
 
   return (
-    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in ? <HStack gap={2} vAlign="center"><ModelField tool={tool} onSaved={onChange} onError={setError} />{control}</HStack> : control}>
+    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in && !acp ? <HStack gap={2} vAlign="center"><ModelField tool={tool} onSaved={onChange} onError={setError} />{control}</HStack> : control}>
+      {acp && tool.installed !== true && tool.install_command !== undefined && <HStack gap={2} vAlign="center"><Text type="supporting" xstyle={styles.code}>{tool.install_command}</Text><CopyButton text={tool.install_command} label="Copy install command" /></HStack>}
       {!tool.signed_in && !secretsEnabled && !terminal && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
       {flow !== null && <SignInSteps tool={tool} flow={flow} pending={pending} onFinish={(code) => void finish(code)} onCancel={cancel} onRestart={restart} />}
       {error !== null && <Text type="supporting" role="alert">{error}</Text>}
@@ -367,7 +369,7 @@ export function CodingTools() {
   if (list === null) return <Skeleton height={120} />
   if (list.data.length === 0) return null
 
-  const signedIn = list.data.filter((t) => t.signed_in)
+  const signedIn = list.data.filter((t) => t.signed_in && !isAcp(t))
   const setPreferred = async (id: string | null) => {
     setPreferredError(null)
     try {

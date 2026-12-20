@@ -66,7 +66,7 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
   const count = (id: string) => cards.filter(c => c.assignee === id && c.status !== 'archived').length
   const toolCount = (id: string) => cards.filter(c => c.coding?.tool === id && c.status !== 'archived').length
   // A signed-in tool, or one a card still names.
-  const toolChips = tools.filter(t => t.signed_in || toolCount(t.id) > 0).map(t => ({ id: `${CODING}${t.id}`, label: t.name, count: toolCount(t.id) }))
+  const toolChips = tools.filter(t => t.protocol !== 'acp' && (t.signed_in || toolCount(t.id) > 0)).map(t => ({ id: `${CODING}${t.id}`, label: t.name, count: toolCount(t.id) }))
   const chips = [
     { id: ALL, label: 'All', count: cards.filter(c => c.status !== 'archived').length },
     ...agents.map(a => ({ id: a.id, label: a.name ?? a.id, count: count(a.id) })),

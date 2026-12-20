@@ -5,7 +5,7 @@
  */
 import type { KanbanCard, KanbanCoding, KanbanRun, OAIAgent } from '@/api/types'
 import { plainText as chatPlainText } from '@/chat/plain-text'
-import { changesLine, type CodingTool } from '@/coding/tools'
+import { changesLine, isAcp, type CodingTool } from '@/coding/tools'
 import type { SandboxEnvironment } from '@/api/types'
 import { environmentName } from '@/ui/sandboxes/format'
 
@@ -27,7 +27,8 @@ export function toolOfValue(value: string): string | null {
 /** What the Selector offers: Unassigned, "Agents", then "Coding tools" (signed-in ones; a saved signed-out tool stays, marked). */
 export function assigneeOptions(agents: readonly OAIAgent[], tools: readonly CodingTool[], current: string) {
   const picked = toolOfValue(current)
-  const offered = tools.filter(t => t.signed_in || t.id === picked)
+  // A card runs in a sandbox; an ACP tool runs only on This computer, so it is not offered.
+  const offered = tools.filter(t => !isAcp(t) && (t.signed_in || t.id === picked))
   return [
     { value: UNASSIGNED, label: 'Unassigned' },
     ...(agents.length === 0 ? [] : [{ type: 'section' as const, title: 'Agents', options: agents.map(a => ({ value: a.id, label: a.name ?? a.id })) }]),
