@@ -9,7 +9,7 @@
 import { colorVars, durationVars, easeVars, radiusVars, shadowVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import Link from 'next/link'
-import { useState, type ComponentType, type SVGProps } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react'
 
 export interface RailItem {
   id: string
@@ -20,6 +20,8 @@ export interface RailItem {
   isCurrent: boolean
   /** Starts a new group: a little air above it and a hairline. */
   startsGroup?: boolean
+  /** One of the mode's pages (not the Chats and Bots switch): these leave and arrive together when `pagesKey` changes. */
+  page?: boolean
   /** Runs before the link follows (a section may want its own first page). */
   onClick?(event: React.MouseEvent<HTMLAnchorElement>): void
 }
@@ -28,7 +30,26 @@ const SIZE = spacingVars['--spacing-10']
 const GAP = spacingVars['--spacing-1']
 const BREAK = spacingVars['--spacing-3']
 
+// A page icon arrives rising out of a soft blur and leaves the other way, a touch faster.
+const rise = stylex.keyframes({ from: { opacity: 0, transform: 'translateY(10px) scale(0.9)', filter: 'blur(3px)' }, to: { opacity: 1, transform: 'none', filter: 'blur(0)' } })
+const fall = stylex.keyframes({ from: { opacity: 1, transform: 'none', filter: 'blur(0)' }, to: { opacity: 0, transform: 'translateY(-8px) scale(0.9)', filter: 'blur(3px)' } })
+const LEAVE_MS = 140
+
 const styles = stylex.create({
+  entering: (delay: number) => ({
+    animationName: { default: rise, '@media (prefers-reduced-motion: reduce)': 'none' },
+    animationDuration: durationVars['--duration-medium'],
+    animationTimingFunction: easeVars['--ease-entrance'],
+    animationFillMode: 'backwards',
+    animationDelay: `${delay}ms`,
+  }),
+  leaving: (delay: number) => ({
+    animationName: { default: fall, '@media (prefers-reduced-motion: reduce)': 'none' },
+    animationDuration: `${LEAVE_MS}ms`,
+    animationTimingFunction: easeVars['--ease-exit'],
+    animationFillMode: 'forwards',
+    animationDelay: `${delay}ms`,
+  }),
   rail: {
     display: { default: 'none', '@media (min-width: 768px)': 'flex' },
     flexDirection: 'column',
@@ -137,11 +158,11 @@ const styles = stylex.create({
   labelOnDelayed: { transitionDelay: { default: '280ms', '@media (prefers-reduced-motion: reduce)': '0s' } },
 })
 
-function RailLink({ item, index }: { item: RailItem; index: number }) {
+function RailLink({ item, index, motion }: { item: RailItem; index: number; motion: { phase: 'idle' | 'leaving' | 'entering'; step: number } | null }) {
   const [hot, setHot] = useState(false)
   const [down, setDown] = useState(false)
   return (
-    <li {...stylex.props(styles.item, item.startsGroup && styles.itemBreak)} onMouseEnter={() => setHot(true)} onMouseLeave={() => { setHot(false); setDown(false) }}>
+    <li {...stylex.props(styles.item, item.startsGroup && styles.itemBreak, motion?.phase === 'entering' && styles.entering(Math.min(motion.step * 32, 220)), motion?.phase === 'leaving' && styles.leaving(Math.min(motion.step * 10, 60)))} onMouseEnter={() => setHot(true)} onMouseLeave={() => { setHot(false); setDown(false) }}>
       <Link
         href={item.href}
         aria-label={item.label}
@@ -163,14 +184,38 @@ function RailLink({ item, index }: { item: RailItem; index: number }) {
   )
 }
 
-export function NavRail({ items }: { items: readonly RailItem[] }) {
-  const current = items.findIndex((item) => item.isCurrent)
-  const breaks = items.slice(0, Math.max(current, 0) + 1).filter((item) => item.startsGroup).length
+export function NavRail({ items, pagesKey = '' }: { items: readonly RailItem[]; pagesKey?: string }) {
+  // The page icons belong to a mode. When the mode changes the old set leaves, then the new one arrives, one after the other.
+  const [shown, setShown] = useState(items)
+  const [phase, setPhase] = useState<'idle' | 'leaving' | 'entering'>('idle')
+  const shownKey = useRef(pagesKey)
+  useEffect(() => {
+    if (pagesKey === shownKey.current) { setShown(items); return }
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    setPhase(reduce ? 'idle' : 'leaving')
+    const swap = setTimeout(() => {
+      shownKey.current = pagesKey
+      setShown(items)
+      if (reduce) return
+      setPhase('entering')
+    }, reduce ? 0 : LEAVE_MS + 60)
+    return () => clearTimeout(swap)
+  }, [items, pagesKey])
+  useEffect(() => {
+    if (phase !== 'entering') return
+    const done = setTimeout(() => setPhase('idle'), 600)
+    return () => clearTimeout(done)
+  }, [phase])
+  // The switch always follows the address at once; only the page icons wait their turn.
+  const display = [...items.filter((item) => item.page !== true), ...shown.filter((item) => item.page === true)]
+  const current = display.findIndex((item) => item.isCurrent)
+  const breaks = display.slice(0, Math.max(current, 0) + 1).filter((item) => item.startsGroup).length
+  let step = 0
   return (
     <nav aria-label="Sections" {...stylex.props(styles.rail)}>
       <ul {...stylex.props(styles.list)}>
         <li aria-hidden="true" {...stylex.props(styles.tile(Math.max(current, 0), breaks), current < 0 && styles.tileHidden)} />
-        {items.map((item, index) => <RailLink key={item.id} item={item} index={index} />)}
+        {display.map((item, index) => <RailLink key={item.id} item={item} index={index} motion={item.page && phase !== 'idle' ? { phase, step: step++ } : null} />)}
       </ul>
     </nav>
   )

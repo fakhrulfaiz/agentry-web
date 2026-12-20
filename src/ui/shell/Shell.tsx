@@ -23,7 +23,7 @@ function Rail() {
   const pathname = usePathname() ?? '/'
   const botsOn = useFeature('bots')
   const inBots = botsOn && pathname.startsWith('/bots')
-  const pages: Array<Omit<RailItem, 'isCurrent' | 'startsGroup'> & { at: string }> = inBots
+  const pages: Array<Omit<RailItem, 'isCurrent' | 'startsGroup' | 'page'> & { at: string }> = inBots
     ? [
         { id: 'office', label: 'Office', href: '/bots/office', at: '/bots/office', icon: BuildingOffice2Icon },
         { id: 'routines', label: 'Routines', href: '/bots/scheduled', at: '/bots/scheduled', icon: ClockIcon },
@@ -49,9 +49,9 @@ function Rail() {
   const items: RailItem[] = [
     { id: 'chats', label: 'Chats', href: '/', icon: ChatBubbleLeftRightIcon, isCurrent: !inBots && !onPage },
     ...(botsOn ? [{ id: 'bots', label: 'Bots', href: '/bots', icon: BotIcon, isCurrent: pathname === '/bots' || (inBots && !onPage) } satisfies RailItem] : []),
-    ...pages.map(({ at, ...page }, index): RailItem => ({ ...page, isCurrent: pathname.startsWith(at), ...(index === 0 ? { startsGroup: true } : {}) })),
+    ...pages.map(({ at, ...page }, index): RailItem => ({ ...page, page: true, isCurrent: pathname.startsWith(at), ...(index === 0 ? { startsGroup: true } : {}) })),
   ]
-  return <NavRail items={items} />
+  return <NavRail items={items} pagesKey={inBots ? 'bots' : 'chats'} />
 }
 
 /** The signed-in frame: the sidebar (a drawer below 768px) beside the page. */
