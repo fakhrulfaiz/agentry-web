@@ -12,6 +12,7 @@ import { Switch } from '@astryxdesign/core/Switch'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { useFeature } from '@/ui/shell/features'
 import { readShowSteps, writeShowSteps } from '@/chat/show-steps'
 import type { ShellIdentity } from '@/ui/shell/UserMenu'
 import { parseThemeMode, writeThemeCookie, type ThemeMode } from '@/ui/theme/theme-cookie'
@@ -24,6 +25,7 @@ export function SettingsForm({
   theme: ThemeMode
 }) {
   const router = useRouter()
+  const bots = useFeature('bots')
   const [theme, setTheme] = useState<ThemeMode>(initialTheme)
   const [showSteps, setShowSteps] = useState(false)
   useEffect(() => setShowSteps(readShowSteps()), [])
@@ -68,6 +70,14 @@ export function SettingsForm({
               writeShowSteps(on)
             }}
           />
+        </VStack>
+      </Card>
+      <Card padding={5}>
+        <VStack gap={3}>
+          <Heading level={2}>Features</Heading>
+          <MetadataList>
+            <MetadataListItem label="Bots">{bots ? 'On' : 'Off'}</MetadataListItem>
+          </MetadataList>
         </VStack>
       </Card>
     </VStack>
