@@ -47,9 +47,9 @@
           StrCpy $AgentryLast $R8
           Push $R9
           !insertmacro agentrySay "Unpacking files: $R8%"
+          ; The bar counts to 30000, as NSIS's own does: the window passes that one's position on to it, so the scale must stay.
+          IntOp $R8 $R8 * 300
           SendMessage $AgentryBar 0x0402 $R8 0
-          ; Drawn whole: the bar paints only what was added, over whatever it showed before.
-          System::Call 'user32::InvalidateRect(p $AgentryBar, p 0, i 1)'
           Pop $R9
         ${EndIf}
       ${EndIf}
@@ -68,7 +68,6 @@
       FindWindow $AgentryBanner "#32770" "" $hwndparent
       FindWindow $AgentryBanner "#32770" "" $hwndparent $AgentryBanner
       FindWindow $AgentryBar "msctls_progress32" "" $AgentryBanner
-      SendMessage $AgentryBar 0x0401 0 0x640000
     ${EndIf}
     !insertmacro agentryBarRuns 1
     !insertmacro agentrySay "Closing Agentry"
