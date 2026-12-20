@@ -9,7 +9,7 @@
 # Environment (all optional):
 #   AGENTRY_API_REPO / AGENTRY_WEB_REPO   source checkouts (defaults ~/code/dsh-agents-api and this repo)
 #   AGENTRY_SANDBOX_REPO   the sandbox client the API links (`link:../agentry-sandbox`, default ~/code/agentry-sandbox)
-#   AGENTRY_API_REF   default feat/local-edition-stage3 (until that branch is merged; then develop)
+#   AGENTRY_API_REF   default develop (the local edition is merged there)
 #   AGENTRY_WEB_REF   default develop
 #   DSH_ROOT          DSH checkout the API build links its types from (default ~/code/dsh-pinned); build time only
 #   DSH_VERSION       default 0.3.0-rc.4 (the DSH pin; Electron must stay in DSH's fingerprint table, see desktop/runtime-check.mjs)
@@ -45,7 +45,7 @@ PNPM_OFFLINE=(--offline); [ -n "${CI:-}" ] && PNPM_OFFLINE=() # a CI runner has 
 WEB_REPO=${AGENTRY_WEB_REPO:-$(cd "$(dirname "$0")/.." && pwd)}
 API_REPO=${AGENTRY_API_REPO:-$HOME/code/dsh-agents-api}
 SANDBOX_REPO=${AGENTRY_SANDBOX_REPO:-$HOME/code/agentry-sandbox}
-API_REF=${AGENTRY_API_REF:-feat/local-edition-stage3}
+API_REF=${AGENTRY_API_REF:-develop}
 WEB_REF=${AGENTRY_WEB_REF:-develop}
 DSH_VERSION=${DSH_VERSION:-0.3.0-rc.4}
 CHAT_VERSION=${CHAT_VERSION:-4.45.0}
