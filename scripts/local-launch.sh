@@ -20,6 +20,9 @@
 #                              ref (default develop) with git archive, so the owner's lib/ and .next are untouched
 #   AGENTRY_API_REF / AGENTRY_WEB_REF   git ref to build (default develop)
 #   AGENTRY_FEATURES_DISABLE   passed to the API (e.g. bots)
+#   AGENTRY_CODING_TOOLS       passed to the API (e.g. claude-code,codex,gemini,opencode: coding tools to switch on)
+#   AGENTRY_HOST_HOME / AGENTRY_HOST_PATH   passed to the API: the real home and PATH This computer works with
+#   AGENTRY_LOCAL_WEB_HOST     address the web listens on (default 127.0.0.1; 0.0.0.0 to reach it over Tailscale)
 #   AGENTRY_API_REPO / AGENTRY_WEB_REPO / DSH_ROOT   source checkouts (defaults ~/code/...)
 #   AGENTRY_LOCAL_PG_IMAGE     Postgres image (default postgres:17, must already be local)
 #   AGENTRY_LOCAL_REBUILD=1    rebuild the cached API and web builds
@@ -134,6 +137,8 @@ fi
     AGENTRY_UPLOADS_DIR="$LOCAL_HOME/uploads" AGENTRY_SELF_LEARNING_DIR="$LOCAL_HOME/learning" \
     AGENTRY_OFFICE_RUNTIME="$LOCAL_HOME/office/primary-runtime" AGENTRY_WORKSPACES="$LOCAL_HOME/workspaces" \
     ${AGENTRY_FEATURES_DISABLE:+AGENTRY_FEATURES_DISABLE="$AGENTRY_FEATURES_DISABLE"} \
+    ${AGENTRY_CODING_TOOLS:+AGENTRY_CODING_TOOLS="$AGENTRY_CODING_TOOLS"} \
+    ${AGENTRY_HOST_HOME:+AGENTRY_HOST_HOME="$AGENTRY_HOST_HOME"} ${AGENTRY_HOST_PATH:+AGENTRY_HOST_PATH="$AGENTRY_HOST_PATH"} \
     node_modules/.bin/tsx apps/cli/src/bin.ts --profile agents --no-open --host 127.0.0.1 --port "$API_PORT"
 ) > "$LOCAL_HOME/api.log" 2>&1 &
 PIDS+=($!)
@@ -143,7 +148,7 @@ PIDS+=($!)
   cd "$BUILD/web"
   exec setsid env -i PATH="$PATH" HOME="$H" NODE_ENV=production AGENTRY_WEB_AUTH=apikey \
     AGENTRY_API_URL="http://127.0.0.1:$API_PORT" AGENTRY_WEB_SESSION_SECRET="$(hex 32)" \
-    node server.mjs -p "$WEB_PORT" -H 127.0.0.1
+    node server.mjs -p "$WEB_PORT" -H "${AGENTRY_LOCAL_WEB_HOST:-127.0.0.1}"
 ) > "$LOCAL_HOME/web.log" 2>&1 &
 PIDS+=($!)
 
