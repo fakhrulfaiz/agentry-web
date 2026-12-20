@@ -293,8 +293,9 @@ export function BotRoom({ roomId }: { roomId: string }) {
           const sessions = await api.listSessions({ metadata: { room_id: roomId, bot_id: botId }, limit: 20 })
           // The chat session made for where the bot works now; routine runs have sessions of their own.
           const wanted = bots.data.find((bot) => bot.id === botId)?.environment_id ?? ''
-          const current = sessions.data.find((session) =>
-            session.metadata?.schedule !== 'true' && (session.metadata?.bot_environment_id ?? '') === wanted)
+          const chats = sessions.data.filter((session) => session.metadata?.schedule !== 'true')
+          // A bot with no computer of its own on record works where the server puts it (in the desktop app, this computer): its newest chat session then.
+          const current = chats.find((session) => (session.metadata?.bot_environment_id ?? '') === wanted) ?? (wanted === '' ? chats[0] : undefined)
           // A question or approval still waiting lives in its own session (the bot may have moved computers since):
           // open that one so its card is in the chat, where you answer it.
           const asked = approvalsIn(messages.data).at(-1)

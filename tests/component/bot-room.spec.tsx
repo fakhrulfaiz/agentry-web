@@ -222,6 +222,14 @@ describe('BotRoom', () => {
     await waitFor(() => expect(live.sessions).toContain('sess_room_ada'))
   })
 
+  it('follows a bot with no computer on record to where the server runs it (this computer), never a routine', async () => {
+    const on = (id: string, metadata: Record<string, string>) => ({ id, agent: { model: 'test-model' }, metadata })
+    apiMock.listSessions.mockResolvedValue({ object: 'list', data: [on('sess_routine', { schedule: 'true' }), on('sess_here', { bot_environment_id: 'env_this_computer' })] })
+    render(<BotRoom roomId="room_team" />)
+    await waitFor(() => expect(live.sessions).toContain('sess_here'))
+    expect(live.sessions).not.toContain('sess_routine')
+  })
+
 
 
   it('names a private room after its bot, whose chip opens the details', async () => {
