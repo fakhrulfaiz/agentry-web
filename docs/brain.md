@@ -9,7 +9,8 @@ A brain is who thinks for a chat, agent or bot: Agentry's own loop (a model thro
 | Tools, presets, apps, connectors | Agentry's tool groups, Apps, connectors | the agent's own tools and MCP set-up (Agentry connectors come later through one facade) |
 | Skills | Agentry skills | the agent's own |
 | Self-learning, "what it remembers" | Agentry's notes and skill proposals, told to new chats | Agentry keeps learning notes; a bot hands them to its agent with the first task. The agent's own memory stays its own |
-| Approvals | Agentry's levels (Ask, Auto-accept edits, Full access) | the agent's permission requests become Agentry approvals; the write fence still applies |
+| Approvals | Agentry's levels (Ask, Auto-accept edits, Full access) | the agent's permission requests become Agentry approvals (Claude Code and the ACP agents; Codex works inside its own sandbox and does not ask); the write fence still applies |
+| Browser | the chat's browser | Claude Code on This computer uses the chat's browser (2026-12-21); Codex and the ACP agents do not yet |
 | Routines, delegation to sub-agents | Agentry's | not used for that brain |
 | Chat history, files, workspace folder, Stop, resume | Agentry stores them | Agentry stores them (the run is saved with its steps and changed files) |
 | Name, avatar, profile, status, unread | Agentry | Agentry |

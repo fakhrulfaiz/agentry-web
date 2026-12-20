@@ -259,7 +259,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
 }
 
 /** Rows in the shape of the roster (avatar, a name) while it loads; the lines are staggered so they shimmer in turn. */
-function RosterSkeleton() {
+export function RosterSkeleton() {
   return (
     <VStack gap={2} role="status" aria-label="Loading your bots">
       {[0, 1, 2, 3].map((index) => (

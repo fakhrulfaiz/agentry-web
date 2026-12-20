@@ -345,7 +345,7 @@ export function ArtifactsPage() {
   // Opening the page starts from everything, whatever an earlier visit chose.
   useEffect(() => { setSelection(ARTIFACTS_NO_SELECTION); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // With the section panel beside the page the kinds are listed there; the chips are for a narrow screen.
-  const hasPanel = usePanelVisible() && !inBots;
+  const hasPanel = usePanelVisible();
   const filter = selection.kind;
   const setFilter = (kind: Filter) => setSelection((current) => ({ ...current, kind }));
   const [hasMore, setHasMore] = useState(false);

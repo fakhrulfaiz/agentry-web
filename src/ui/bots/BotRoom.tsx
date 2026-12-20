@@ -43,7 +43,7 @@ import { filesFromLine } from '@/chat/room-files'
 import { ApprovalCard } from '@/ui/chat/ApprovalCard'
 import { SignInHandoffContext } from '@/ui/chat/sign-in-handoff'
 import { screenControlRequest } from '@/ui/shared/screen-control-request'
-import { CodingRunEntry } from '@/ui/chat/CodingRunLine'
+import { BrainWorking, CodingRunEntry, isBrainRun } from '@/ui/chat/CodingRunLine'
 import { useCodingMentions } from '@/ui/chat/use-coding-mentions'
 import { botPanel, type OpenReplay } from './panel-store'
 import { Composer } from '@/ui/chat/Composer'
@@ -442,9 +442,13 @@ export function BotRoom({ roomId }: { roomId: string }) {
   })
   const mention = useMemo(() => (dmBot === undefined ? null : mentionTrigger(state.bots, dmBot)), [state.bots, dmBot])
   // A finished run goes right above the first reply written after it ended; a running one waits at the end.
+  // What the bot's own brain runs is its reply: only work handed to another agent is named. One that failed keeps its card, for the way on.
+  const said = new Set(lines.flatMap((l) => ('bot_id' in l.author ? [] : [l.text.trim()])))
+  const brainRuns = runs.filter((run) => isBrainRun(run, said))
+  const thinking = brainRuns.find((run) => run.run_status === 'running')
   const runsBefore = new Map<number, OAISubagent[]>()
   const runsAtEnd: OAISubagent[] = []
-  for (const run of [...runs].sort((a, b) => a.created_at - b.created_at)) {
+  for (const run of runs.filter((run) => !brainRuns.includes(run) || run.run_status === 'failed').sort((a, b) => a.created_at - b.created_at)) {
     const ended = run.closed_at
     const at = ended === undefined || run.run_status === 'running' ? -1 : lines.findIndex((l) => 'bot_id' in l.author && l.role !== 'activity' && l.created_at !== '' && Date.parse(l.created_at) / 1000 >= ended - 1)
     if (at === -1) runsAtEnd.push(run)
@@ -466,7 +470,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
     <PreviewPanelProvider sessionId={sessionId}>
     <PanelConversationContext.Provider value={sessionId === null ? EMPTY_PANEL : panel}>
     <SessionFilesContext.Provider value={sessionId}>
-    {sessionId !== null && <BrowserAutoOpen key={sessionId} loaded={panelOf === sessionId} />}
+    {sessionId !== null && <BrowserAutoOpen key={sessionId} loaded={panelOf === sessionId} run={runs.find((run) => run.run_status === 'running' && run.used_browser === true)?.id} />}
     <BotDock bot={dmBot} bots={state.bots} model={model} onSaved={(next) => {
       announceBotRosterChanged()
       if (next === null && state.room?.member_bot_ids.length === 1) {
@@ -551,7 +555,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
                 {sessionId !== null && streamBot !== undefined && (
                   <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={onPanel} onActive={onTurnActive} />
                 )}
-                {awaitingResponse && (
+                {thinking !== undefined && sessionId !== null && <BrainWorking key={thinking.id} sessionId={sessionId} run={thinking} />}
+                {awaitingResponse && thinking === undefined && (
                   <Thinking label="Bot is thinking…" />
                 )}
                 {/* A running coding run stays last, just above the composer; newer lines are added above it. */}

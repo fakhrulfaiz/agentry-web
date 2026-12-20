@@ -19,6 +19,7 @@ import { PanelHost } from './panels/PanelHost'
 import { PanelVisibleProvider } from './panels/use-panel-visible'
 import { panelKindOf, type PanelKind } from './panels/panel-kind'
 import { PluginsPanel } from './panels/PluginsPanel'
+import { BotsPanel } from '@/ui/bots/BotsPanel'
 import { SandboxesPanel } from './panels/SandboxesPanel'
 import { ALL_FEATURES_ON, type Features } from '@/features/parse'
 import type { ShellIdentity } from './UserMenu'
@@ -65,14 +66,20 @@ function Rail() {
 
 /** The second panel beside the rail: the section's own list, or nothing on a page that uses the full width. */
 function Panel({ identity }: { identity: ShellIdentity }) {
-  const kind = panelKindOf(usePathname() ?? '/')
+  const botsOn = useFeature('bots')
+  const chatOn = useFeature('chat')
+  const own = panelKindOf(usePathname() ?? '/')
+  // Showing only bots, any other page keeps the bots beside it.
+  const kind = own === 'chats' && botsOn && !chatOn ? 'bots' : own === 'bots' && !botsOn ? 'chats' : own
   const render = (shown: PanelKind) => {
     switch (shown) {
       case 'artifacts': return <ArtifactsPanel identity={identity} />
       case 'agents': return <AgentsPanel identity={identity} />
       case 'sandboxes': return <SandboxesPanel identity={identity} />
       case 'plugins': return <PluginsPanel identity={identity} />
-      default: return <Sidebar identity={identity} />
+      case 'bots': return <BotsPanel identity={identity} />
+      // Kept loaded while another section shows, so it must not become a second bot list there.
+      default: return chatOn ? <Sidebar identity={identity} isChats /> : null
     }
   }
   return <PanelHost kind={kind} render={render} />

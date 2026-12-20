@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-21: Bot mode has its own panel beside the rail (Overview, Inbox, bots by department; `src/ui/bots/BotsPanel.tsx`), and Apps, Computers and Files get the same section panels as Plugins, Sandboxes and Artifacts. Fix: on a wide screen the Apps tabs (Connectors, MCP servers, Skills, Connect agents) could not be reached from Bot mode. Version 0.8.3.
+- 2026-12-21: A bot's panel has its chats with New chat, Connect an agent under its model, reasoning effort, the web browser setting and Subagents, as a saved agent has.
+- 2026-12-21: With an agent as a bot's brain the chat reads as the bot: its current step while it works, then the reply, with no run line; only work handed to another agent is named. The browser opens beside the chat when it browses.
 - 2026-12-21: Fix: on Windows the desktop app could not save a server's key, so Add did nothing and said nothing. The key's file name had a colon, which Windows does not take; names are now plain (`desktop/secrets.mjs`), keys saved under the old name elsewhere are still read. Version 0.8.2.
 - 2026-12-21: Desktop app, Servers and Sandbox service pages: every button says what it is doing (Checking, Connecting, Opening), a missing field is named, a failure always has a message, and a server that was added is marked with "Open it".
 - 2026-12-21: Desktop app: with a server connected, the place shown (This computer or the server) is named above the profile, and switches there (`src/ui/shell/PlaceSwitcher.tsx`). Each place keeps its own chats and bots.

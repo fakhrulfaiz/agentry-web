@@ -2,10 +2,13 @@
 
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { SideNav, SideNavSection } from '@astryxdesign/core/SideNav'
 import { Text } from '@astryxdesign/core/Text'
 import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
+import { SidebarLeftIcon } from '@/ui/brand/Wordmark'
 import { PanelList } from './PanelList'
 import { PlaceSwitcher } from '../PlaceSwitcher'
 import { UserMenu, type ShellIdentity } from '../UserMenu'
@@ -37,21 +40,27 @@ export function PanelSection({ title, index, endContent, children }: { title: st
   )
 }
 
+/** A panel that folds to a strip of icons: `rail` is what the strip shows. */
+export interface PanelFold { isCollapsed: boolean; onChange(next: boolean): void; rail: ReactNode }
+
 /** The frame of every section panel except the chat list: the section's name and a main action on top, the rows, the profile below. */
-export function SectionPanel({ title, action, identity, topContent, children }: { title: string; action?: ReactNode; identity: ShellIdentity; topContent?: ReactNode; children: ReactNode }) {
+export function SectionPanel({ title, action, identity, topContent, fold, children }: { title: string; action?: ReactNode; identity: ShellIdentity; topContent?: ReactNode; fold?: PanelFold; children: ReactNode }) {
+  const folded = fold?.isCollapsed === true
   return (
     <SideNav
-      header={
+      {...(fold === undefined ? {} : { collapsible: { isCollapsed: folded, onCollapsedChange: fold.onChange, hasButton: false } })}
+      header={folded ? <IconButton label="Expand sidebar" tooltip="Expand sidebar" icon={<Icon icon={SidebarLeftIcon} />} variant="ghost" onClick={() => fold?.onChange(false)} /> :
         <HStack gap={2} vAlign="center" width="100%">
+          {fold !== undefined && <IconButton label="Collapse sidebar" tooltip="Collapse sidebar" icon={<Icon icon={SidebarLeftIcon} size="sm" />} variant="ghost" size="sm" onClick={() => fold.onChange(true)} />}
           <Heading level={2}>{title}</Heading>
           <HStack xstyle={styles.fill} />
           {action}
         </HStack>
       }
-      {...(topContent === undefined ? {} : { topContent })}
-      footer={<><PlaceSwitcher /><UserMenu identity={identity} /></>}
+      {...(topContent === undefined || folded ? {} : { topContent })}
+      footer={<>{!folded && <PlaceSwitcher />}<UserMenu identity={identity} /></>}
     >
-      {children}
+      {folded ? fold?.rail : children}
     </SideNav>
   )
 }

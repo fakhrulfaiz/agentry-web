@@ -128,8 +128,11 @@ export function BrowserTab({ sessionId = null }: { sessionId?: string | null }) 
   )
 }
 
-/** Opens the Browser tab when the chat makes a new browser call (not for calls already in the history, which counts once `loaded`). */
-export function BrowserAutoOpen({ loaded }: { loaded: boolean }) {
+/**
+ * Opens the Browser tab when the chat makes a new browser call (not for calls already in the history, which counts once `loaded`),
+ * or when `run`, work going on now outside the chat's own turn, has started to browse.
+ */
+export function BrowserAutoOpen({ loaded, run }: { loaded: boolean; run?: string | undefined }) {
   const { browser } = usePanelConversation()
   const { actions } = usePreviewPanel()
   const seen = useRef<number | null>(null)
@@ -143,5 +146,6 @@ export function BrowserAutoOpen({ loaded }: { loaded: boolean }) {
     if (browser.calls > seen.current) actions.openView(BROWSER_VIEW, BROWSER_TITLE)
     seen.current = browser.calls
   }, [browser.calls, actions, loaded])
+  useEffect(() => { if (run !== undefined) actions.openView(BROWSER_VIEW, BROWSER_TITLE) }, [run, actions])
   return null
 }

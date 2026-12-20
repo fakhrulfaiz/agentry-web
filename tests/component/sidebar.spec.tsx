@@ -940,7 +940,8 @@ describe.skipIf(BOTS_OFF_RUN)('Bots mode', () => {
     nav.pathname = '/bots'
     askAgentryStore.reset()
     render(<Shell identity={IDENTITY} settings={{ theme: 'system', canConfigureChannels: false }}>content</Shell>)
-    expect(screen.queryByRole('button', { name: 'Ask Agentry' })).not.toBeInTheDocument()
+    // The chat list stays loaded, hidden, behind the Bots panel; its own button is not the floating one.
+    expect(screen.queryAllByRole('button', { name: 'Ask Agentry' }).filter((button) => button.closest('[data-testid="panel-host"]') === null)).toEqual([])
     fireEvent.keyDown(window, { key: 'a', ctrlKey: true, shiftKey: true })
     expect(askAgentryStore.get().isOpen).toBe(false)
   })

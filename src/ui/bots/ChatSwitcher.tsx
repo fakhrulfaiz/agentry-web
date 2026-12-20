@@ -33,7 +33,7 @@ const styles = stylex.create({
   scroll: { maxHeight: 340, overflowY: 'auto', minHeight: 0 },
 })
 
-const chatTitle = (chat: Room) => chat.name ?? `Chat · ${CHAT_DATE.format(new Date(chat.created_at))}`
+export const chatTitle = (chat: Room) => chat.name ?? `Chat · ${CHAT_DATE.format(new Date(chat.created_at))}`
 
 const GROUPS = ['Today', 'Yesterday', 'Previous 7 days', 'Older'] as const
 

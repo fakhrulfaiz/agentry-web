@@ -6,13 +6,16 @@ import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { SandboxEnvironment } from '@/api/types'
 import { environmentLook } from '@/ui/sandboxes/format'
+import { useInBotMode, useSectionHref } from '../section-href'
 import type { ShellIdentity } from '../UserMenu'
 import { PanelRow } from './PanelList'
 import { PanelSection, SectionPanel } from './SectionPanel'
 
-/** Sandboxes: the named environments, each with its state. */
+/** Sandboxes (Computers in Bot mode): the named environments, each with its state. */
 export function SandboxesPanel({ identity }: { identity: ShellIdentity }) {
   const pathname = usePathname() ?? ''
+  const href = useSectionHref()
+  const inBots = useInBotMode()
   const [environments, setEnvironments] = useState<SandboxEnvironment[] | null>(null)
   useEffect(() => {
     let alive = true
@@ -20,11 +23,11 @@ export function SandboxesPanel({ identity }: { identity: ShellIdentity }) {
     return () => { alive = false }
   }, [])
   return (
-    <SectionPanel title="Sandboxes" identity={identity}>
+    <SectionPanel title={inBots ? 'Computers' : 'Sandboxes'} identity={identity}>
       <PanelSection title="Environments" index={0}>
-        <PanelRow label="Overview" icon={ServerStackIcon} href="/sandboxes" isSelected={pathname === '/sandboxes'} />
+        <PanelRow label="Overview" icon={ServerStackIcon} href={href('/sandboxes')} isSelected={pathname === href('/sandboxes')} />
         {(environments ?? []).map((environment) => (
-          <PanelRow key={environment.id} label={environment.name || 'Untitled sandbox'} href={`/sandboxes/${encodeURIComponent(environment.id)}`} isSelected={pathname === `/sandboxes/${environment.id}`} end={environmentLook(environment).text} />
+          <PanelRow key={environment.id} label={environment.name || 'Untitled sandbox'} href={href(`/sandboxes/${encodeURIComponent(environment.id)}`)} isSelected={pathname === href(`/sandboxes/${environment.id}`)} end={environmentLook(environment).text} />
         ))}
       </PanelSection>
     </SectionPanel>

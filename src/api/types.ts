@@ -534,6 +534,10 @@ export interface OAISubagent {
   transcript_id?: string
   /** Coding runs only: the user sent the task straight to the tool with `@` (no model call started it). */
   direct?: boolean
+  /** Coding runs only: the agent is the chat's brain, so the run is the reply itself and not work handed over. */
+  brain?: boolean
+  /** Coding runs only: it has used the chat's browser. */
+  used_browser?: boolean
   /** Coding runs only: the full task text. */
   task?: string
   /** Coding runs only: the run's own status word (`status` stays `active` or `closed`). */

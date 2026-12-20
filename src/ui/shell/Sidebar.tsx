@@ -149,14 +149,14 @@ function sessionIdFrom(pathname: string | null): string | null {
   return match ? decodeURIComponent(match[1]) : null
 }
 
-export function Sidebar({ identity }: { identity: ShellIdentity }) {
+export function Sidebar({ identity, isChats = false }: { identity: ShellIdentity; /** The chat list whatever the page: on wide screens Bot mode has a panel of its own. */ isChats?: boolean }) {
   const pathname = usePathname()
   const router = useRouter()
   const currentId = sessionIdFrom(pathname)
   // Bots is a mode of the same shell, carried entirely by the URL prefix.
   const botsOn = useFeature('bots')
   const chatOn = useFeature('chat')
-  const isBots = botsOn && ((pathname ?? '').startsWith('/bots') || !chatOn)
+  const isBots = !isChats && botsOn && ((pathname ?? '').startsWith('/bots') || !chatOn)
   // The Office's 3D scene loads in the background once the browser is idle, so its first visit is quick.
   useEffect(() => (botsOn ? preloadOfficeWhenIdle() : undefined), [botsOn])
   // The switch moves on the click; the address only changes once the other mode's page has loaded.

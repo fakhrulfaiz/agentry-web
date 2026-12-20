@@ -99,6 +99,15 @@ const styles = stylex.create({
     [NO_MOTION]: { transform: 'none' },
   },
   label: { flexGrow: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  // Two lines: a name over a quiet line, with a larger icon beside them.
+  tall: { paddingBlock: spacingVars['--spacing-1'] },
+  iconTall: { width: '2.25rem', height: '2.25rem', marginInlineEnd: spacingVars['--spacing-0-5'] },
+  lines: { flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' },
+  line: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: textSizeVars['--font-size-sm'], fontWeight: fontWeightVars['--font-weight-normal'], color: colorVars['--color-text-secondary'] },
+  // A menu sits over the end of its row (a button cannot hold another); the row keeps room for it.
+  withAction: { display: 'flex', alignItems: 'center' },
+  roomForAction: { flexShrink: 0, paddingInlineEnd: '2.25rem' },
+  action: { position: 'relative', zIndex: 1, flexShrink: 0, width: '2rem', marginInlineStart: '-2.125rem', display: 'flex', justifyContent: 'center' },
   count: { flexShrink: 0, fontVariantNumeric: 'tabular-nums', fontSize: textSizeVars['--font-size-sm'], color: colorVars['--color-text-secondary'] },
   chevron: {
     flexShrink: 0,
@@ -122,6 +131,10 @@ const styles = stylex.create({
 export interface PanelRowProps {
   label: string
   icon?: ComponentType<SVGProps<SVGSVGElement>> | ReactNode
+  /** A quiet second line under the label. */
+  description?: string
+  /** A control of the row's own at its end, such as a menu. */
+  action?: ReactNode
   /** A count or a short state, quiet at the end of the row. */
   end?: ReactNode
   href?: string
@@ -134,7 +147,7 @@ export interface PanelRowProps {
 }
 
 /** One row of a panel: a link (with `href`) or a button, optionally a tree row with `children`. */
-export function PanelRow({ label, icon, end, href, onClick, isSelected = false, isDisabled = false, children, defaultIsOpen = false }: PanelRowProps) {
+export function PanelRow({ label, icon, description, action, end, href, onClick, isSelected = false, isDisabled = false, children, defaultIsOpen = false }: PanelRowProps) {
   const [open, setOpen] = useState(defaultIsOpen)
   const tree = children !== undefined
   // An icon is an element, or a component (a function, or an object such as Heroicons' forwardRef).
@@ -143,26 +156,29 @@ export function PanelRow({ label, icon, end, href, onClick, isSelected = false, 
     <>
       <span {...stylex.props(styles.wash)} aria-hidden="true" />
       <span {...stylex.props(styles.content)}>
-        {glyph !== undefined && glyph !== null && <span {...stylex.props(styles.icon)}>{glyph}</span>}
-        <span {...stylex.props(styles.label)}>{label}</span>
+        {glyph !== undefined && glyph !== null && <span {...stylex.props(styles.icon, description !== undefined && styles.iconTall)}>{glyph}</span>}
+        {description === undefined
+          ? <span {...stylex.props(styles.label)}>{label}</span>
+          : <span {...stylex.props(styles.lines)}><span {...stylex.props(styles.label)}>{label}</span><span {...stylex.props(styles.line)}>{description}</span></span>}
         {end !== undefined && <span {...stylex.props(styles.count)}>{end}</span>}
         {tree && <span {...stylex.props(styles.chevron, open && styles.chevronOpen)} aria-hidden="true"><ChevronRightIcon width="100%" height="100%" /></span>}
       </span>
     </>
   )
   const props = {
-    ...stylex.props(stylex.defaultMarker(), styles.row, isSelected && styles.rowSelected, isDisabled && styles.rowDisabled),
+    ...stylex.props(stylex.defaultMarker(), styles.row, description !== undefined && styles.tall, action !== undefined && styles.roomForAction, isSelected && styles.rowSelected, isDisabled && styles.rowDisabled),
     'data-panel-row': 'true',
     'data-selected': isSelected ? 'true' : 'false',
     ...(isSelected ? { 'aria-current': 'true' as const } : {}),
     ...(tree ? { 'aria-expanded': open } : {}),
   }
   const press = () => { if (tree) setOpen((value) => (isSelected ? !value : true)); onClick?.() }
+  const main = href !== undefined && !tree
+    ? <Link href={href} {...props} onClick={onClick}>{inner}</Link>
+    : <button type="button" {...props} disabled={isDisabled} onClick={press}>{inner}</button>
   return (
     <>
-      {href !== undefined && !tree
-        ? <Link href={href} {...props} onClick={onClick}>{inner}</Link>
-        : <button type="button" {...props} disabled={isDisabled} onClick={press}>{inner}</button>}
+      {action === undefined ? main : <div {...stylex.props(styles.withAction)}>{main}<span {...stylex.props(styles.action)}>{action}</span></div>}
       {tree && (
         <div {...stylex.props(styles.fold, open && styles.foldOpen)} aria-hidden={open ? undefined : true} {...(open ? {} : { inert: true })}>
           <div {...stylex.props(styles.foldInner)}>{children}</div>

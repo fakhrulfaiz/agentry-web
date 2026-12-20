@@ -27,17 +27,21 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { NARROW_QUERY } from '@/ui/shell/SidePanel'
-import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, FilmIcon, IdentificationIcon, LightBulbIcon, ServerStackIcon, ShieldCheckIcon, SparklesIcon, TrashIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftEllipsisIcon, ChatBubbleLeftRightIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, FilmIcon, IdentificationIcon, LightBulbIcon, ServerStackIcon, ShieldCheckIcon, SparklesIcon, TrashIcon, UserGroupIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { brainValue, parseBrainValue, type Brain } from '@/coding/brain'
 import { brainIcon, brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
-import { codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
+import { HANDED_OVER_TOOLS, codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
 import { onModelsChanged } from '@/api/models-changed'
 import type { ApprovalMode, BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo } from '@/agents/form-data'
-import { descriptionError, grantsOf } from '@/agents/form'
+import { agentToForm, delegationError, descriptionError, grantsOf, type AgentForm, type EffortChoice } from '@/agents/form'
+import { EFFORTS } from '@/agents/efforts'
+import { BrowserSetting } from '@/ui/agents/BrowserSetting'
+import { ConnectAgent } from '@/ui/agents/ConnectAgent'
+import { SubagentsSection, type SubagentSettings } from '@/ui/agents/SubagentsSection'
 import { goToLogin } from '@/chat/use-conversation'
 import { LearningSection, pendingCount } from '@/ui/agents/LearningSection'
 import { AppsSection } from '@/ui/agents/AppsSection'
@@ -46,6 +50,7 @@ import { CapabilitiesPanel } from '@/ui/agents/CapabilitiesPanel'
 import { useCapabilityData } from '@/agents/use-capability-data'
 import type { ToolGroupModes } from '@/api/types'
 import { ToolsPicker } from '@/ui/agents/ToolsPicker'
+import { BotChats } from '@/ui/bots/BotChats'
 import { BotRoutines } from '@/ui/bots/BotRoutines'
 import { BotReplays } from '@/ui/bots/BotReplays'
 import { BotAvatar, botMascotOf } from '@/ui/bots/BotAvatar'
@@ -61,7 +66,7 @@ import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 const handleKey = (value: string) => value.trim().replace(/^@/, '').toLowerCase()
 
 /** The handles the bot may address, or null for the owner-wide roster. */
-type Section = 'profile' | 'behaviour' | 'where' | 'routines' | 'memory' | 'tools' | 'apps' | 'skills' | 'approvals' | 'replays'
+type Section = 'chats' | 'subagents' | 'profile' | 'behaviour' | 'where' | 'routines' | 'memory' | 'tools' | 'apps' | 'skills' | 'approvals' | 'replays'
 type BotAgentSettings = {
   allTools: boolean
   tools: string[]
@@ -71,17 +76,18 @@ type BotAgentSettings = {
   skills: AgentSkillSelection | null
   preset: string | null
   toolGroups: ToolGroupModes
-}
+  browser: AgentForm['browser']
+} & SubagentSettings
 
 /** What every bot does, whatever is stored: learn, remember, and ask before using it. */
 const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 
 /** The sections that belong to Agentry's own loop (its notes, tools, apps and skills): with an agent as the brain they do not apply (`docs/brain.md`). */
-const AGENTRY_ONLY: ReadonlySet<Section> = new Set<Section>(['memory', 'tools', 'apps', 'skills'])
+const AGENTRY_ONLY: ReadonlySet<Section> = new Set<Section>(['memory', 'tools', 'apps', 'skills', 'subagents'])
 
 const FOLLOW_DEFAULT = 'brain-default'
 
-const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', approvals: 'Approvals', replays: 'Replays' }
+const TITLES: Record<Section, string> = { chats: 'Chats', profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', subagents: 'Subagents', approvals: 'Approvals', replays: 'Replays' }
 
 export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   bot: Bot
@@ -138,6 +144,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const [defaultBrain, setDefaultBrain] = useState<Brain | null>(null)
   const brain = ownBrain === undefined ? defaultBrain : ownBrain
   const [harnessList, setHarnessList] = useState<Harness[]>([])
+  const readBrains = () => void harnessApi.list().then((list) => setHarnessList(list.data), () => {})
+  const [effort, setEffort] = useState<EffortChoice>('auto')
   useEffect(() => {
     let alive = true
     void harnessApi.list().then((list) => { if (alive) setHarnessList(list.data) }, () => {})
@@ -165,6 +173,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     ]).then(([agent, tools, apps]) => {
       if (!alive) return
       const allow = agent.host_tools?.allow
+      const form = agentToForm(agent)
+      setEffort(form.effort)
       setAgentSettings({
         allTools: !allow || allow.length === 0,
         tools: allow ?? [],
@@ -174,6 +184,11 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         skills: agent.skills ?? null,
         preset: agent.preset ?? null,
         toolGroups: agent.tool_groups ?? {},
+        browser: form.browser,
+        subagents: form.subagents,
+        maxSubagents: form.maxSubagents,
+        delegation: form.delegation,
+        handOverCoding: form.handOverCoding,
       })
       setSavedModel(agent.model)
       setBrain(agent.brain)
@@ -322,6 +337,17 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     }).finally(() => setSavingModel(false))
   }
 
+  function changeEffort(next: EffortChoice) {
+    const before = effort
+    setEffort(next)
+    setError(null)
+    api.updateAgent(bot.id, { reasoning: next === 'auto' ? null : { effort: next } }).catch((err: unknown) => {
+      if (isSignedOut(err)) return goToLogin()
+      setEffort(before)
+      setError(err instanceof ApiError ? err.message : 'Could not change the reasoning effort.')
+    })
+  }
+
   async function saveAgentSettings() {
     if (agentSettings === null) return
     setSaving(true)
@@ -332,6 +358,15 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           host_tools: { allow: agentSettings.allTools ? null : agentSettings.tools, deny: agentSettings.deniedTools },
           preset: agentSettings.preset,
           tool_groups: agentSettings.toolGroups,
+          browser: agentSettings.browser === 'on' ? true : agentSettings.browser === 'off' ? false : null,
+        })
+      } else if (section === 'subagents') {
+        const problem = delegationError(agentSettings.delegation)
+        if (problem !== null) { setError(problem); return }
+        await api.updateAgent(bot.id, {
+          multi_agent: { enabled: agentSettings.subagents, ...(agentSettings.subagents ? { max_concurrent_subagents: agentSettings.maxSubagents } : {}) },
+          delegation: agentSettings.delegation,
+          hand_over_coding: agentSettings.handOverCoding,
         })
       } else if (section === 'apps') {
         await api.updateAgent(bot.id, { apps: agentSettings.apps, send_policy: agentSettings.sendPolicy })
@@ -369,19 +404,21 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
       : learning.notes.length === 0 ? 'Nothing yet' : `${learning.notes.length} notes`
   type Row = { section: Section; icon: typeof ClockIcon; value?: string | undefined }
   const allRows: Row[] = [
+    { section: 'chats', icon: ChatBubbleLeftRightIcon },
     { section: 'profile', icon: IdentificationIcon },
     { section: 'memory', icon: LightBulbIcon, value: memory },
     { section: 'routines', icon: ClockIcon, value: routines === null ? undefined : routines === 0 ? 'None' : String(routines) },
     { section: 'tools', icon: WrenchScrewdriverIcon },
     { section: 'apps', icon: SparklesIcon },
     { section: 'skills', icon: LightBulbIcon },
+    { section: 'subagents', icon: UserGroupIcon, value: agentSettings === null ? undefined : agentSettings.subagents ? `Up to ${String(agentSettings.maxSubagents)}` : 'Off' },
     { section: 'approvals', icon: ShieldCheckIcon, value: APPROVAL_LEVELS.find((l) => l.value === approvalModeOf(bot.approval_mode))?.short },
     { section: 'replays', icon: FilmIcon },
     { section: 'where', icon: ServerStackIcon, value: computerChoices(places).find((choice) => choice.kind === kindHere(computerOf(bot).kind, places))?.title },
     { section: 'behaviour', icon: ChatBubbleLeftEllipsisIcon, value: bot.presence === 'paused' ? 'Paused' : undefined },
   ]
   // Agentry is managed by Agentry: only its behaviour (pause) and what it remembers are open.
-  const rows = crowned ? allRows.filter((row) => row.section === 'behaviour') : allRows
+  const rows = crowned ? allRows.filter((row) => row.section === 'behaviour' || row.section === 'chats') : allRows
   const rowItem = (row: Row) => {
     // With an agent as the brain these belong to Agentry's own loop, so they stay listed but off.
     const off = brain !== null && AGENTRY_ONLY.has(row.section)
@@ -443,6 +480,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
             }}
             isDisabled={savedModel === null || savingModel}
           />
+          <HStack><ConnectAgent onChanged={readBrains} /></HStack>
+          <Selector label="Reasoning effort" options={EFFORTS} value={effort} onChange={(value) => changeEffort(value as EffortChoice)} isDisabled={savedModel === null} />
           {error !== null && <Banner status="error" title={error} />}
           {crowned
             ? <Text type="supporting" color="secondary">Agentry is your main bot and is managed by Agentry. You can chat with it and pause it.</Text>
@@ -596,9 +635,10 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           </VStack>
         </form>
       )}
+      {section === 'chats' && <BotChats botId={bot.id} />}
       {section === 'routines' && <BotRoutines botId={bot.id} />}
       {section === 'replays' && <BotReplays bot={bot} />}
-      {(section === 'tools' || section === 'apps' || section === 'skills') && (
+      {(section === 'tools' || section === 'apps' || section === 'skills' || section === 'subagents') && (
         <VStack gap={3}>
           {error !== null && <Banner status="error" title={error} />}
           {configLoading || agentSettings === null ? <Text type="supporting" color="secondary">Loading settings…</Text> : <>
@@ -611,7 +651,10 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
               onChange={(next) => setAgentSettings((current) => current ? { ...current, ...next } : current)}
               onPresetSaved={capData.reloadPresets}
             />}
+            {section === 'tools' && <BrowserSetting value={agentSettings.browser} onChange={(browser) => setAgentSettings((current) => current ? { ...current, browser } : current)} />}
+            {section === 'subagents' && <SubagentsSection kind="bot" selfId={bot.id} value={agentSettings} onChange={(patch) => setAgentSettings((current) => current ? { ...current, ...patch } : current)} />}
             {section === 'tools' && <ToolsPicker
+              handedOver={agentSettings.handOverCoding ? HANDED_OVER_TOOLS : undefined}
               tools={hostTools}
               allTools={agentSettings.allTools}
               value={agentSettings.tools}

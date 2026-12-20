@@ -8,6 +8,8 @@ const ROOT = join(__dirname, '..', '..')
 const ALLOWED = new Set([
   // Bot mode's roster is the sidebar's body; the import is only rendered when the `bots` feature is on.
   'src/ui/shell/Sidebar.tsx',
+  // Picks Bot mode's own panel beside the rail, as it picks every other section's.
+  'src/ui/shell/Shell.tsx',
 ])
 
 function walk(dir: string, out: string[] = []): string[] {

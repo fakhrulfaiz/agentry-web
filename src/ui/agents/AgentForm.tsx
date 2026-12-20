@@ -21,8 +21,6 @@ import { StackItem } from '@astryxdesign/core/Layout'
 import { Popover } from '@astryxdesign/core/Popover'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Switch } from '@astryxdesign/core/Switch'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
@@ -36,7 +34,7 @@ import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { HostToolInfo, OAIAgent } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo, modelsMemo } from '@/agents/form-data'
-import { agentToForm, delegationError, descriptionError, emptyForm, formToParams, MAX_SUBAGENTS, type AgentForm as FormState, type EffortChoice } from '@/agents/form'
+import { agentToForm, delegationError, descriptionError, emptyForm, formToParams, type AgentForm as FormState, type EffortChoice } from '@/agents/form'
 import { applyDraft, pendingDraft, type PendingDraft } from '@/agents/draft'
 import { useCapabilityData } from '@/agents/use-capability-data'
 import { goToLogin } from '@/chat/use-conversation'
@@ -44,8 +42,10 @@ import { HUES, tint } from '@/ui/brand/palette'
 import { AgentAvatar } from './AgentAvatar'
 import { AppsSection } from './AppsSection'
 import { AvatarPicker } from './AvatarPicker'
-import { DelegationSection } from './DelegationSection'
-import { HandOverCoding } from './HandOverCoding'
+import { EFFORTS } from '@/agents/efforts'
+import { BrowserSetting } from './BrowserSetting'
+import { ConnectAgent } from './ConnectAgent'
+import { SubagentsSection } from './SubagentsSection'
 import { HANDED_OVER_TOOLS, codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
 import { brainValue, parseBrainValue, type Brain } from '@/coding/brain'
 import { brainIcon, brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
@@ -57,13 +57,8 @@ import { CapabilitiesPanel } from './CapabilitiesPanel'
 import { PresetCards } from '@/ui/shared/PresetCards'
 import { Entrance } from '@/ui/shared/Entrance'
 import { ApprovalsSetting } from '@/ui/shared/ApprovalsSetting'
-import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { APPROVAL_LEVELS } from '@/approvals/levels'
 import { SECTION_NAV_QUERY, SectionNav } from '@/ui/shared/SectionNav'
-
-const EFFORTS: { value: EffortChoice; label: string }[] = [
-  { value: 'auto', label: 'Auto' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' },
-]
 
 type Section = 'tools' | 'skills' | 'apps' | 'approvals' | 'subagents' | 'learning'
 
@@ -226,6 +221,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const [agentTools, setAgentTools] = useState<OAIAgent['tools']>([])
   const [pending, setPending] = useState(0)
   const capData = useCapabilityData()
+  const readBrains = () => void harnessApi.list().then((answer) => setHarnessList(Array.isArray(answer?.data) ? answer.data : []), () => undefined)
   const showLearning = learningOn && !isBot
   const sections = showLearning ? SECTIONS : SECTIONS.filter((s) => s.value !== 'learning')
   useEffect(() => {
@@ -431,6 +427,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} />
         </StackItem>
       </HStack>
+      {!isBot && <HStack><ConnectAgent onChanged={readBrains} /></HStack>}
       {!isBot && (form.brain === 'default' ? defaultBrain !== null : form.brain !== null) && (
         <Banner status="info" title="An agent thinks for this one, so its own tools, apps, skills and learning below do not apply." />
       )}
@@ -469,15 +466,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           onChange={(next) => set(next)}
           onPresetSaved={capData.reloadPresets}
         />
-        <SettingList>
-          <SettingRow title="Web browser">
-            <SegmentedControl label="Web browser" value={form.browser} onChange={(browser) => set({ browser: browser as 'auto' | 'on' | 'off' })}>
-              <SegmentedControlItem value="auto" label="Auto (when the sandbox has a browser)" />
-              <SegmentedControlItem value="on" label="On" />
-              <SegmentedControlItem value="off" label="Off" />
-            </SegmentedControl>
-          </SettingRow>
-        </SettingList>
+        <BrowserSetting value={form.browser} onChange={(browser) => set({ browser })} />
         {!isBot && !builtIn && <McpServersSection agentId={agentId} tools={agentTools} onChange={(agent) => setAgentTools(agent.tools)} />}
         <ToolsPicker handedOver={form.handOverCoding ? HANDED_OVER_TOOLS : undefined} tools={tools} allTools={form.allTools} value={form.tools} onChange={(next) => set(next)} />
       </VStack>
@@ -489,35 +478,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
     {capability === 'approvals' && (
       <ApprovalsSetting mode={form.approvalMode} alwaysAllow={form.alwaysAllow} onMode={(approvalMode) => set({ approvalMode })} onAlwaysAllow={(alwaysAllow) => set({ alwaysAllow })} />
     )}
-    {capability === 'subagents' && (
-      <VStack gap={4}>
-        <SettingList>
-          <SettingRow>
-            <Switch
-              label="Let this agent delegate to subagents"
-              value={form.subagents}
-              onChange={(subagents) => set({ subagents })}
-            />
-          </SettingRow>
-        </SettingList>
-        {form.subagents && (
-          <>
-            <SettingList>
-              <SettingRow
-                title="Most at once"
-                control={
-                  <SegmentedControl label="Most subagents at once" size="sm" value={String(form.maxSubagents)} onChange={(n) => set({ maxSubagents: Number(n) })}>
-                    {Array.from({ length: MAX_SUBAGENTS }, (_, i) => String(i + 1)).map((n) => <SegmentedControlItem key={n} value={n} label={n} />)}
-                  </SegmentedControl>
-                }
-              />
-            </SettingList>
-            <DelegationSection value={form.delegation} onChange={(delegation) => set({ delegation })} selfId={agentId} />
-          </>
-        )}
-        <HandOverCoding value={form.handOverCoding} onChange={(handOverCoding) => set({ handOverCoding })} delegationOn={form.subagents && form.delegation.mode !== 'off'} />
-      </VStack>
-    )}
+    {capability === 'subagents' && <SubagentsSection value={form} onChange={set} selfId={agentId} kind={isBot ? 'bot' : 'agent'} />}
     {capability === 'learning' && showLearning && (
       <LearningSection agentId={agentId} value={form.learning ?? NO_LEARNING} onChange={(learning) => set({ learning })} onPending={setPending} />
     )}
