@@ -183,10 +183,10 @@ const menuStyles = stylex.create({
   model: { flexShrink: 1, minInlineSize: 0, maxInlineSize: { default: null, '@media (max-width: 640px)': '28vw' }, overflow: 'hidden' },
 })
 
-function ModelMenus({ settings, isPlain = false }: { settings: ComposerSettings; isPlain?: boolean }) {
+function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { settings: ComposerSettings; isPlain?: boolean; /** Leave out the provider's prefix (the new-chat page has room for it). */ hasShortNames?: boolean }) {
   const { models, model, onModelChange, effort, onEffortChange, efforts, hint } = settings
   // A disabled menu still names its current value.
-  const modelOptions = modelSelectorOptions(models ?? [], model, (id) => (isPlain ? id.slice(id.lastIndexOf('/') + 1) : id))
+  const modelOptions = modelSelectorOptions(models ?? [], model, (id) => (hasShortNames ? id.slice(id.lastIndexOf('/') + 1) : id))
   return (
     <>
       <StackItem xstyle={[menuStyles.model, isPlain && menuStyles.plainModel]}>
@@ -439,7 +439,7 @@ export function Composer({
   const brainMenu = coding?.brain !== undefined && brainChoices.length > 0
     ? <Selector label="Brain" isLabelHidden size="sm" variant="ghost" value={coding.brain.tool !== null && brainChoices.some((tool) => tool.id === coding.brain!.tool) ? coding.brain.tool : ''} onChange={(next) => coding.brain!.onChange(next === null || next === '' ? null : next)} options={[{ value: '', label: 'Agentry' }, ...brainChoices.map((tool) => ({ value: tool.id, label: tool.name }))]} />
     : null
-  const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} /> : null
+  const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} hasShortNames={density !== 'spacious'} /> : null
 
   const controls = (attach || extraActions || brainMenu || menus || modeControl) && (
       <HStack gap={2} hAlign="between" vAlign="center" data-composer-controls="">
@@ -512,7 +512,7 @@ export function Composer({
         ) : undefined
       }
       sendButton={<ChatSendButton isDisabled={attachments.uploading && !stopShown ? true : undefined} />}
-      footerActions={slim ? undefined : <HStack gap={1} vAlign="center" wrap="nowrap">{attach}{extraActions}{modeControl}</HStack>}
+      footerActions={slim ? undefined : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-lead="">{attach}{extraActions}{modeControl}</HStack>}
       sendActions={slim ? undefined : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-tail="">{brainMenu}{menus}</HStack>}
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />

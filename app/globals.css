@@ -153,6 +153,19 @@ body:has([data-testid='ask-dock'], [data-testid='canvas-split']) [data-ask-float
 [data-composer-tail] {
   min-width: 0;
 }
+.astryx-chat-composer :has(> [data-composer-lead]) {
+  flex-shrink: 0;
+}
+/* Only the model's name may be cut; the short words beside it stay whole. */
+[data-composer-tail] > .astryx-field {
+  flex-shrink: 0;
+}
+[data-testid='canvas-chat'] .astryx-chat-composer .astryx-selector {
+  padding-inline: var(--spacing-2);
+}
+[data-testid='canvas-chat'] [data-composer-tail] .astryx-selector > svg:first-child {
+  display: none;
+}
 
 /* A composer floating over a canvas: the dock is its box. */
 [data-tucked] .astryx-chat-composer,
