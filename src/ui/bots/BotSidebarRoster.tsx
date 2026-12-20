@@ -12,7 +12,9 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { SideNavItem } from '@astryxdesign/core/SideNav'
 import { Spinner } from '@astryxdesign/core/Spinner'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
+import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useProblems } from '@/problems/use-problems'
@@ -22,7 +24,9 @@ import type { StyleXStyles } from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { BotAvatar, botMascotOf } from './BotAvatar'
-import { WithStatusMark } from './BotStatusMark'
+import { WithStatusMark, statusVariant, statusWords } from './BotStatusMark'
+import type { RoomStatus } from './room-status'
+import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { liveThumbs } from './live-thumbs'
 import { LiveScreenThumb } from '@/ui/shared/LiveScreenThumb'
 import { IconTile } from '@/ui/shared/IconTile'
@@ -66,10 +70,19 @@ function RosterSection({ section, renderRow, rowFor, onRename, onDelete }: {
   onDelete(): void
 }) {
   const [folded, setFolded] = useFolded(section.id)
+  const statuses = section.bots.map((bot) => rowFor(bot)?.status)
+  const attention: RoomStatus | undefined = statuses.find((v) => v === 'needs you') ?? statuses.find((v) => v === 'working' || v === 'queued')
+  const variant = attention === undefined ? null : statusVariant(attention)
+  const folding = folded ? (
+    <HStack gap={1} vAlign="center">
+      <Text type="supporting" color="secondary">{section.bots.length}</Text>
+      {attention !== undefined && variant !== null && <StatusDot variant={variant} isPulsing label={statusWords(attention)} tooltip={statusWords(attention)} />}
+    </HStack>
+  ) : undefined
   return (
     <VStack gap={0}>
       <HStack gap={1} vAlign="center">
-        <StackItem size="fill"><SectionHeader label={section.label} isOpen={!folded} onToggle={() => setFolded(!folded)} /></StackItem>
+        <StackItem size="fill"><SectionHeader label={section.label} isOpen={!folded} onToggle={() => setFolded(!folded)} trailing={folding} /></StackItem>
         {section.department !== null && (
           <MoreMenu label={`Actions for ${section.label}`} size="sm" alignment="end" items={[
             { label: 'Rename', onClick: onRename },
@@ -95,6 +108,8 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
   const [renaming, setRenaming] = useState<BotDepartment | null | undefined>(undefined)
   const [deleting, setDeleting] = useState<BotDepartment | null>(null)
   const [menuError, setMenuError] = useState<string | null>(null)
+  const [density, setDensity] = useStoredChoice<'comfortable' | 'compact'>('bot-roster-density', 'comfortable', ['comfortable', 'compact'])
+  const isCompact = density === 'compact'
 
   useEffect(() => {
     const reload = () => { void refresh() }
@@ -112,6 +127,19 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
     const time = timeText(row.lastAt)
     const href = chatHref(row.bot.id)
     const thumb = thumbs.get(row.bot.id)
+    if (isCompact) {
+      return (
+        <Tooltip key={row.bot.id} placement="end" content={[row.subtitle, time].filter((part) => part !== undefined && part !== '').join(' · ')}>
+          <ListItem
+            label={<HStack gap={1} vAlign="center"><Text weight="semibold">{row.bot.name}</Text>{row.bot.crowned === true && <Text aria-label="Crowned">👑</Text>}</HStack>}
+            startContent={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} isSelected={pathname === href} /></WithStatusMark>}
+            href={href}
+            isSelected={pathname === href}
+            onClickCapture={(e) => { e.preventDefault(); router.push(href) }}
+          />
+        </Tooltip>
+      )
+    }
     return (
       <ListItem
         key={row.bot.id}
@@ -182,6 +210,11 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
           width="100%"
           value={query}
           onChange={setQuery}
+        />
+        <MoreMenu
+          label="Roster view"
+          size="sm"
+          items={[{ label: isCompact ? 'Comfortable rows' : 'Compact rows', onClick: () => setDensity(isCompact ? 'comfortable' : 'compact') }]}
         />
         <MoreMenu
           label="New"
