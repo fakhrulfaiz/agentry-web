@@ -191,9 +191,13 @@ export async function startAgentry(opts, deps = {}) {
     })
   }
 
+  // Names other computers reach the API by (this computer's Tailscale name while sharing is on): DSH answers 403 to any other Host.
+  let trustedHosts = opts.trustedHosts ?? []
+  const apiArgs = () => ['--import', fileUrl(paths.guard), ...paths.dsh.args, '--profile', 'agents', '--no-open', '--host', '127.0.0.1', '--port', String(apiPort), ...trustedHosts.flatMap((h) => ['--trusted-host', h])]
+
   const apiSup = supervise({
     name: 'api', command: apiRuntime, cwd: paths.dsh.cwd ?? dshRoot,
-    args: ['--import', fileUrl(paths.guard), ...paths.dsh.args, '--profile', 'agents', '--no-open', '--host', '127.0.0.1', '--port', String(apiPort)],
+    args: apiArgs(),
     env: apiEnv(features, modelKey), stdin: apiStdinLine, probeHeaders, healthUrl: `${apiUrl}/health`, logFile: join(userData, 'logs', 'api.log'),
     onState: (s) => {
       state.api = s
@@ -229,6 +233,11 @@ export async function startAgentry(opts, deps = {}) {
         ui = change.ui
         // Only the web server shows or hides parts; the API is untouched.
         if (webSup) await webSup.restart({ env: webEnvFor(upstreamUrl) })
+      }
+      if (change.trustedHosts) {
+        trustedHosts = change.trustedHosts
+        await apiSup.restart({ args: apiArgs() })
+        if (!change.features && !('modelKey' in change) && !change.workspaceRoot) return
       }
       if (!change.features && !('modelKey' in change) && !change.workspaceRoot) return
       if (change.features) features = change.features

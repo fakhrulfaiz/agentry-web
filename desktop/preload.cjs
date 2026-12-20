@@ -42,5 +42,6 @@ if (location.protocol === 'http:' && location.hostname === '127.0.0.1') {
   contextBridge.exposeInMainWorld('agentryHost', {
     chooseFolder: () => ipcRenderer.invoke('host:choose-folder'),
     action: (name) => ipcRenderer.invoke('host:action', String(name)),
+    call: (name, arg) => ipcRenderer.invoke('host:call', String(name), arg),
   })
 }

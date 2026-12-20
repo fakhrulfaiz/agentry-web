@@ -38,6 +38,7 @@ import { createSecrets } from './secrets.mjs'
 import { KNOWN_FEATURES, SETUP_VERSION, UI_SCOPES, loadSettings, saveSettings } from './settings.mjs'
 import { createTray } from './tray.mjs'
 import { appMenuTemplate } from './app-menu.mjs'
+import { createSharing } from './sharing.mjs'
 import { DOT_COLORS, createWindowController } from './window.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -69,6 +70,7 @@ function run() {
   let handle = null
   let windows = null
   let tray = null
+  let shareControl = null
   let manager = null
   let guard = null
   const dotIcons = new Map()
@@ -190,13 +192,18 @@ function run() {
     }
     workspaceRoot = startupWorkspace()
     try {
-      handle = await startAgentry({ workspaceRoot, resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
+      const sharing = createSharing({ get: () => settings, save: (next) => applySettings(next), handle: () => handle })
+      shareControl = sharing
+      const trustedHosts = await sharing.startNames()
+      handle = await startAgentry({ trustedHosts, workspaceRoot, resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)
       else { dialog.showErrorBox('Agentry cannot start', String(error?.message ?? error)); app.exit(1) }
       return
     }
+
+    handle.ready.then(() => shareControl?.restore()).catch(() => {})
 
     if (noWindow) {
       // Windows has no signal a windowless app can be sent, and a GUI-subsystem exe gets no stdin: creating
@@ -270,7 +277,8 @@ function run() {
         },
       },
     })
-    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, actions: { 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
+    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true) },
+      actions: { 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
     if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
     // Setup was finished before it had these steps: show only the new ones (what the window shows, the brain).
     else if (settings.setupSeen < SETUP_VERSION) { keyOnly = true; windows.showWelcome({ only: 'new' }) }
