@@ -20,7 +20,7 @@ export function registerConnectionsIpc({ ipcMain, pageUrl, manager, sandbox }) {
   }
   const text = (v) => (typeof v === 'string' ? v : '')
   ipcMain.handle(CHANNELS.state, guarded(() => manager.state()))
-  ipcMain.handle(CHANNELS.add, guarded((input) => manager.add({ name: text(input?.name), url: text(input?.url), key: text(input?.key) })))
+  ipcMain.handle(CHANNELS.add, guarded((input) => manager.add({ name: text(input?.name), url: text(input?.url), key: text(input?.key), code: text(input?.code) })))
   ipcMain.handle(CHANNELS.rekey, guarded((id, key) => manager.rekey(text(id), text(key))))
   ipcMain.handle(CHANNELS.remove, guarded((id) => manager.remove(text(id))))
   ipcMain.handle(CHANNELS.select, guarded((id) => manager.select(text(id))))

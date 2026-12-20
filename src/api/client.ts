@@ -565,6 +565,21 @@ export const api = {
     return listAll(`${AGENTRY}/agents/sessions/${seg(id)}/subagents/${seg(subagentId)}/items`)
   },
 
+  /** Computers paired with this one (the desktop app's "Let my other computers connect"). */
+  async listDevices(): Promise<Array<{ id: string; name: string; createdAt: string; lastSeenAt: string | null }>> {
+    return (await request<{ data: Array<{ id: string; name: string; createdAt: string; lastSeenAt: string | null }> }>('GET', `${AGENTRY}/agents/devices`)).data
+  },
+
+  /** A one-time code for another computer to pair with. */
+  createPairingCode(): Promise<{ code: string; expiresAt: string }> {
+    return request('POST', `${AGENTRY}/agents/devices/pairing`, {})
+  },
+
+  /** Signs a paired computer out. */
+  deleteDevice(id: string): Promise<void> {
+    return request('DELETE', `${AGENTRY}/agents/devices/${seg(id)}`)
+  },
+
   /** Model providers this server has, and the ones that can be added. */
   listModelProviders(): Promise<ModelProviderList> {
     return request('GET', `${AGENTRY}/agents/model-providers`)

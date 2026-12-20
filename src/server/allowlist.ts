@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'coding-agents', 'harnesses', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'coding-agents', 'harnesses', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features', 'devices'])
 
-type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'coding_agent' | 'workflow' | 'workflow_part' }
+type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'device' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'coding_agent' | 'workflow' | 'workflow_part' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -30,6 +30,7 @@ const SOURCE = { id: 'source' } as const
 const CHANNEL = { id: 'channel' } as const
 const DEPARTMENT = { id: 'department' } as const
 const CHANNEL_PROVIDER = { id: 'channel_provider' } as const
+const DEVICE = { id: 'device' } as const
 const TERMINAL = { id: 'terminal' } as const
 const VAULT_SECRET = { id: 'vault_secret' } as const
 const VAULT_REQUEST = { id: 'vault_request' } as const
@@ -54,6 +55,7 @@ const SOURCE_ID = /^lsrc_[a-f0-9]{32}$/
 const DEPARTMENT_ID = /^dept_[a-f0-9]{32}$/
 const CHANNEL_ID = /^chb_[a-f0-9]{32}$/
 const CHANNEL_PROVIDER_ID = /^[a-z][a-z0-9-]{0,39}$/
+const DEVICE_ID = /^[0-9a-f-]{36}$/
 /** Sandbox snapshot ids. */
 const SNAPSHOT_ID = /^snap_[a-f0-9]{32}$/
 /** Learned note ids. */
@@ -236,6 +238,9 @@ const RULES: readonly Rule[] = [
   { methods: ['DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in', SIGN_IN] },
   // What can drive a chat, and the owner's own ACP agents (add, change, remove, check). Environment values go up and are never returned.
   { methods: ['GET'], segments: ['agents', 'harnesses'] },
+  { methods: ['GET'], segments: ['agents', 'devices'] },
+  { methods: ['POST'], segments: ['agents', 'devices', 'pairing'] },
+  { methods: ['DELETE'], segments: ['agents', 'devices', DEVICE] },
   { methods: ['GET', 'POST'], segments: ['agents', 'coding-agents'] },
   { methods: ['POST'], segments: ['agents', 'coding-agents', 'check'] },
   { methods: ['POST', 'DELETE'], segments: ['agents', 'coding-agents', CODING_AGENT] },
@@ -334,6 +339,7 @@ function matches(rule: Segment, part: string): boolean {
   if (rule.id === 'department') return DEPARTMENT_ID.test(part)
   if (rule.id === 'channel') return CHANNEL_ID.test(part)
   if (rule.id === 'channel_provider') return CHANNEL_PROVIDER_ID.test(part)
+  if (rule.id === 'device') return DEVICE_ID.test(part)
   // `test` is a route, never a machine id.
   if (rule.id === 'machine') return part !== 'test'
   if (rule.id === 'index') return INDEX_SEGMENT.test(part)

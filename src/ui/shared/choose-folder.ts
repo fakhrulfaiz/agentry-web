@@ -10,7 +10,7 @@ import type { SandboxEnvironment } from '@/api/types'
 /** Menu value that asks for the dialog. */
 export const CHOOSE_FOLDER = 'choose-folder:'
 
-interface HostBridge { chooseFolder(): Promise<{ path?: string; canceled?: boolean; error?: string }>; action?(name: DesktopAction): Promise<unknown> }
+interface HostBridge { chooseFolder(): Promise<{ path?: string; canceled?: boolean; error?: string }>; action?(name: DesktopAction): Promise<unknown>; call?(name: string, arg?: unknown): Promise<unknown> }
 
 const bridge = (): HostBridge | undefined => (typeof window === 'undefined' ? undefined : (window as unknown as { agentryHost?: HostBridge }).agentryHost)
 
@@ -22,6 +22,9 @@ export type DesktopAction = 'servers' | 'model-key' | 'workspace-folder'
 
 /** Asks the desktop app to open one of its own windows (a no-op outside the app). */
 export function desktopAction(name: DesktopAction): void { void bridge()?.action?.(name) }
+
+/** Asks the desktop app for something that answers with data (the sharing switch); `undefined` outside the app. */
+export async function desktopCall<T>(name: string, arg?: unknown): Promise<T | undefined> { return (await bridge()?.call?.(name, arg)) as T | undefined }
 
 /** Whether "Choose a folder" is offered: the shell has the dialog and the API lists "This computer" (its `host` provider). */
 export function chooseFolderOffered(environments: readonly Pick<SandboxEnvironment, 'provider'>[] | null | undefined): boolean {

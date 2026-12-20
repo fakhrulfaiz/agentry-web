@@ -5,6 +5,7 @@
  * stored in the `agentry_theme` cookie) and chat display options.
  */
 import { DesktopRows } from './DesktopRows'
+import { SharePanel } from './SharePanel'
 import { Card } from '@astryxdesign/core/Card'
 import { Heading } from '@astryxdesign/core/Heading'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
@@ -81,6 +82,7 @@ export function SettingsForm({
           </MetadataList>
         </VStack>
       </Card>
+      <SharePanel />
       <DesktopRows label="This computer" rows={[{ action: 'workspace-folder', title: 'Workspace folder', button: 'Choose folder' }, { action: 'servers', title: 'Servers and sandbox service', button: 'Open' }]} />
     </VStack>
   )

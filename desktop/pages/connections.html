@@ -42,6 +42,7 @@
     <input id="name" placeholder="Name" autocomplete="off" spellcheck="false">
     <input id="url" placeholder="Address" autocomplete="off" spellcheck="false">
     <input id="key" type="password" placeholder="Key" autocomplete="off" spellcheck="false">
+    <input id="code" placeholder="Or the code the other computer shows" autocomplete="off" spellcheck="false">
     <div class="error" id="addError" role="alert"></div>
     <div class="actions"><button type="button" id="done">Done</button><button type="submit" class="primary" id="addBtn">Add</button></div>
   </form>
@@ -87,7 +88,7 @@
   $('add').addEventListener('submit', async (event) => {
     event.preventDefault()
     $('addBtn').disabled = true; $('addError').textContent = ''
-    const r = await api.add({ name: $('name').value, url: $('url').value, key: $('key').value })
+    const r = await api.add({ name: $('name').value, url: $('url').value, key: $('key').value, code: $('code').value })
     $('addBtn').disabled = false
     if (r.error) { $('addError').textContent = r.message || 'Could not add the server'; return }
     $('name').value = $('url').value = $('key').value = ''

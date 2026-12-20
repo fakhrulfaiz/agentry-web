@@ -120,7 +120,7 @@ test('only the connections page may call the connection calls', async () => {
   assert.deepEqual(calls, [])
   await handlers.get(CHANNELS.add)({ senderFrame: { url: `${page}?x=1` } }, { name: 'n', url: 'u', key: 'k', extra: 1 })
   await handlers.get(CHANNELS.close)({ senderFrame: { url: page } })
-  assert.deepEqual(calls, [['add', { name: 'n', url: 'u', key: 'k' }], 'leave'])
+  assert.deepEqual(calls, [['add', { name: 'n', url: 'u', key: 'k', code: '' }], 'leave'])
 })
 
 test('sessions: our partitions add the capability header and may reach the ports; any other session is blocked; permissions are an allow-list', () => {

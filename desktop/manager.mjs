@@ -2,6 +2,7 @@
 // and the key hand-over. No Electron import here (everything comes in through `deps`), so it is tested directly.
 import { HEADER } from './capability.mjs'
 import { LOCAL_ID, connectionMessage, partitionFor, versionBehind } from './connections.mjs'
+import { redeemCode } from './pairing.mjs'
 import { createMonitor } from './server-status.mjs'
 import { SignInError } from './signin.mjs'
 import { PRECHECK_MS, createSwitcher } from './switcher.mjs'
@@ -123,6 +124,12 @@ export function createManager(deps) {
     focus() { monitor.kick() },
     select: (id) => switcher.select(id),
     async add(input) {
+      // A code instead of a key: this computer asks the host for a key of its own first.
+      if (input.code && !input.key) {
+        const redeemed = await redeemCode({ url: input.url, code: input.code, doFetch, headers: deps.headers?.() ?? {} })
+        if (redeemed.error) return redeemed
+        input = { ...input, key: redeemed.key }
+      }
       const result = await connections.add(input)
       if (result.error) return { error: result.error, message: connectionMessage(result.error) }
       monitor.kick(result.connection.id)
