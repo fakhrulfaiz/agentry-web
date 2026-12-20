@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-20: Desktop: an application menu (on a Mac the menu bar's Agentry menu with Servers and Sandbox on Cmd+, , Model key, Workspace folder, Quit; File on other systems, plus Edit, View, Window), so these no longer depend on the tray icon being visible.
 - 2026-12-20: Desktop: the chat's environment menu says "Default folder" and "Your folders" instead of "This server" and "This computer" (both were the same machine).
 - 2026-12-20: Desktop setup: the first page has a Model provider list with every provider the API supports; for another provider, paste the key, Find models, tick the ones to use.
 - 2026-12-20: Desktop: the Brain list now shows Claude Code, Codex, Gemini CLI and OpenCode (the app never switched them on, so only Agentry was listed). One that is missing shows why and the command that installs it; Check again in setup looks for it after you install it in a terminal.

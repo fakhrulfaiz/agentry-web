@@ -37,6 +37,7 @@ import { startupConnection } from './switcher.mjs'
 import { createSecrets } from './secrets.mjs'
 import { KNOWN_FEATURES, SETUP_VERSION, UI_SCOPES, loadSettings, saveSettings } from './settings.mjs'
 import { createTray } from './tray.mjs'
+import { appMenuTemplate } from './app-menu.mjs'
 import { DOT_COLORS, createWindowController } from './window.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -273,6 +274,10 @@ function run() {
     if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
     // Setup was finished before it had these steps: show only the new ones (what the window shows, the brain).
     else if (settings.setupSeen < SETUP_VERSION) { keyOnly = true; windows.showWelcome({ only: 'new' }) }
+    {
+      const h = trayState().handlers
+      Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate({ platform: process.platform, handlers: { servers: h.manageConnections, modelKey: h.modelKey, workspaceFolder: h.workspaceFolder, quit: h.quit } })))
+    }
     tray = createTray({ Tray, Menu, nativeImage, icon: join(here, 'assets', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png') }, trayState())
     if (!flag('--hidden')) windows.create()
   })
