@@ -32,7 +32,7 @@ export default {
     { from: 'resources/web', to: 'web', filter: ['**/*', '.next/**', '!node_modules/**'] },
     ...nodeResource,
   ],
-  linux: { target: ['dir', 'AppImage'], category: 'Utility', icon: 'assets/icon.png', executableName: 'agentry' },
+  linux: { target: ['dir', 'AppImage', 'rpm'], artifactName: 'Agentry-${version}.${ext}', category: 'Utility', icon: 'assets/icon.png', executableName: 'agentry' },
   win: { target: ['nsis'], icon: 'assets/icon.png' },
   mac: { target: ['dmg'], category: 'public.app-category.productivity', icon: 'assets/icon.png' },
   nsis: { oneClick: true, perMachine: false },

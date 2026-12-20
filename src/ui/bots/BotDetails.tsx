@@ -31,6 +31,8 @@ import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIco
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
+import { brainSections, brainValue, parseBrainValue, type Brain } from '@/coding/brain'
+import { harnesses as harnessApi, type Harness } from '@/coding/tools'
 import { onModelsChanged } from '@/api/models-changed'
 import type { ApprovalMode, BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo } from '@/agents/form-data'
@@ -122,6 +124,14 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const [savedModel, setSavedModel] = useState<string | null>(null)
   const [models, setModels] = useState<ModelOption[]>([])
   const [savingModel, setSavingModel] = useState(false)
+  // The coding tool that is this bot's brain (null: Agentry's own loop) and the tools one can choose.
+  const [brain, setBrain] = useState<Brain | null>(null)
+  const [harnessList, setHarnessList] = useState<Harness[]>([])
+  useEffect(() => {
+    let alive = true
+    void harnessApi.list().then((list) => { if (alive) setHarnessList(list.data) }, () => {})
+    return () => { alive = false }
+  }, [])
   useEffect(() => {
     let alive = true
     const load = () => Promise.resolve().then(() => api.models()).then((list) => { if (alive) setModels(list) }, () => {})
@@ -154,6 +164,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         toolGroups: agent.tool_groups ?? {},
       })
       setSavedModel(agent.model)
+      setBrain(agent.brain ?? null)
       setDescription(agent.description ?? agent.metadata?.description ?? bot.description ?? '')
       setInstructions(agent.instructions ?? '')
       setHostTools(tools)
@@ -274,6 +285,18 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     }).finally(() => setSaving(false))
   }
 
+  function changeBrain(next: Brain | null) {
+    const before = brain
+    setBrain(next)
+    setSavingModel(true)
+    setError(null)
+    api.updateAgent(bot.id, { brain: next }).catch((err: unknown) => {
+      if (isSignedOut(err)) return goToLogin()
+      setBrain(before)
+      setError(err instanceof ApiError ? err.message : 'Could not change the brain.')
+    }).finally(() => setSavingModel(false))
+  }
+
   function changeModel(next: string) {
     const before = savedModel
     if (next === before) return
@@ -386,10 +409,17 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           <Selector
             label="Model"
             startIcon={SparklesIcon}
-            options={modelSelectorOptions(models, savedModel ?? model)}
-            value={savedModel ?? model}
+            hasSearch
+            options={[{ type: 'section' as const, title: 'Agentry', options: modelSelectorOptions(models, savedModel ?? model) }, ...brainSections(harnessList, brain)]}
+            value={brain === null ? savedModel ?? model : brainValue(brain)}
             placeholder="Default"
-            onChange={(value) => { if (value) changeModel(value) }}
+            onChange={(value) => {
+              if (!value) return
+              const chosen = parseBrainValue(value)
+              if (chosen !== undefined) { changeBrain(chosen); return }
+              if (brain !== null) changeBrain(null)
+              changeModel(value)
+            }}
             isDisabled={savedModel === null || savingModel}
           />
           {error !== null && <Banner status="error" title={error} />}

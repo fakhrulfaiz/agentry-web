@@ -194,6 +194,8 @@ export interface OAIAgent {
   always_allow?: string[]
   /** Coding goes to a signed-in coding tool; this agent's own file-writing and command tools are removed. */
   hand_over_coding?: boolean
+  /** The coding tool that is this agent's or bot's brain: every plain message goes to it. Null or absent: Agentry's own loop. */
+  brain?: { tool: string; model?: string | null } | null
 }
 
 /** How much a chat, agent or bot asks before acting: `ask`, auto-accept `edits`, or `full` access. */
@@ -314,6 +316,8 @@ export interface CreateAgentParams {
   tool_groups?: ToolGroupModes | null
   /** Hand coding to a signed-in coding tool: this agent's own file-writing and command tools are removed. */
   hand_over_coding?: boolean
+  /** The coding tool that is this agent's or bot's brain: every plain message goes to it. Null or absent: Agentry's own loop. */
+  brain?: { tool: string; model?: string | null } | null
 }
 export type UpdateAgentParams = Partial<CreateAgentParams>
 
