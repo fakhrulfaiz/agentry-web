@@ -58,7 +58,7 @@ import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
 import { Composer, ContextMenus, type ComposerSettings, type EffortChoice } from './Composer'
 import { useToast } from '@astryxdesign/core/Toast'
-import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered } from '@/ui/shared/choose-folder'
+import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, inDesktopApp } from '@/ui/shared/choose-folder'
 import { canChatIn, environmentMenuLabel, NEW_SANDBOX, templateSummary } from '@/ui/sandboxes/format'
 import { pickModel, readModelCookie } from './model-cookie'
 
@@ -215,6 +215,15 @@ function NewChatInner() {
     // A missing, foreign or archived Project is ignored.
     api.getProject(wantedProject).catch(() => null).then((body) => setProject(body?.status === 'active' ? body : null))
   }, [wantedProject])
+  // In the desktop app a new chat starts on "This computer": a chat with no environment cannot run a coding agent
+  // (a brain) or the browser. A preset (an environment link, a Project) still wins, and the person can pick the default folder.
+  const startedOnComputer = useRef(false)
+  useEffect(() => {
+    if (startedOnComputer.current || !environmentsLoaded || project === undefined) return
+    startedOnComputer.current = true
+    const computer = usableEnvironments.find((e) => e.provider === 'host')
+    if (computer !== undefined && inDesktopApp() && wantedEnvironment === null && wantedProject === null) setEnvironmentId((current) => (current === '' ? computer.id : current))
+  }, [environmentsLoaded, project, usableEnvironments, wantedEnvironment, wantedProject])
   useEffect(() => {
     // Apply presets once every source they read has settled: URL choices first, then the Project's saved choices.
     if (presetsApplied.current || !agentsLoaded || !environmentsLoaded || project === undefined) return

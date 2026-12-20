@@ -47,6 +47,8 @@ export function canChatIn(env: SandboxEnvironment): boolean {
 
 /** The composer's environment menu entry: name, provider and state, e.g. "Data box · sandbox · Stopped". */
 export function environmentMenuLabel(env: SandboxEnvironment): string {
+  // "This computer" is always ready; its name says enough.
+  if (env.provider === 'host') return environmentName(env)
   return `${environmentName(env)} (${providerTitle(env.provider)}, ${environmentLook(env).text.toLowerCase()})`
 }
 
