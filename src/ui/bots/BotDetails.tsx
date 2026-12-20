@@ -77,6 +77,8 @@ const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 /** The sections that belong to Agentry's own loop (its notes, tools, apps and skills): with an agent as the brain they do not apply (`docs/brain.md`). */
 const AGENTRY_ONLY: ReadonlySet<Section> = new Set<Section>(['memory', 'tools', 'apps', 'skills'])
 
+const FOLLOW_DEFAULT = 'brain-default'
+
 const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', approvals: 'Approvals', replays: 'Replays' }
 
 export function BotDetails({ bot, bots, model, onClose, onSaved }: {
@@ -292,9 +294,9 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     }).finally(() => setSaving(false))
   }
 
-  function changeBrain(next: Brain | null) {
+  function changeBrain(next: Brain | null | 'default') {
     const before = ownBrain
-    setBrain(next)
+    setBrain(next === 'default' ? undefined : next)
     setSavingModel(true)
     setError(null)
     api.updateAgent(bot.id, { brain: next }).catch((err: unknown) => {
@@ -422,11 +424,16 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
             label="Model"
             startIcon={SparklesIcon}
             hasSearch={models.length + harnessList.reduce((count, entry) => count + (entry.models?.length ?? 0), 0) > 8}
-            options={[{ type: 'section' as const, title: 'Agentry', options: modelSelectorOptions(models, savedModel ?? model) }, ...brainSections(harnessList, brain)]}
-            value={brain === null ? savedModel ?? model : brainValue(brain)}
+            options={[
+              ...(defaultBrain !== null ? [{ type: 'section' as const, title: 'Default', options: [{ value: FOLLOW_DEFAULT, label: `Follow my default (${harnessList.find((entry) => entry.id === `coding:${defaultBrain.tool}`)?.name ?? defaultBrain.tool})` }] }] : []),
+              { type: 'section' as const, title: 'Agentry', options: modelSelectorOptions(models, savedModel ?? model) },
+              ...brainSections(harnessList, brain),
+            ]}
+            value={ownBrain === undefined && defaultBrain !== null ? FOLLOW_DEFAULT : brain === null ? savedModel ?? model : brainValue(brain)}
             placeholder="Default"
             onChange={(value) => {
               if (!value) return
+              if (value === FOLLOW_DEFAULT) { changeBrain('default'); return }
               const chosen = parseBrainValue(value)
               if (chosen !== undefined) { changeBrain(chosen); return }
               if (brain !== null) changeBrain(null)

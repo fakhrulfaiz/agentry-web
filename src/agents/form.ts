@@ -1,4 +1,5 @@
 /** Agents page logic: saved agent <-> form <-> request body. Client-safe and pure. */
+import type { Brain } from '@/coding/brain'
 import { approvalModeOf } from '@/approvals/levels'
 import { avatarOf, defaultAvatar } from './avatar'
 import type { HueName } from '@/ui/brand/palette'
@@ -34,6 +35,8 @@ export interface AgentForm {
   maxSubagents: number
   /** Coding goes to a signed-in coding tool; the agent's own file-writing and command tools are removed. */
   handOverCoding: boolean
+  /** The agent that thinks for this one: an agent, `null` for Agentry's own loop on purpose, `default` to follow the owner's default brain. */
+  brain: Brain | null | 'default'
   /** Saved agents this one may delegate to; built-in Agentry is always allowed when subagents are on. */
   delegation: AgentDelegation
   /** Self-learning opt-in; `null` leaves it unset (nothing is sent). */
@@ -55,7 +58,7 @@ export const DESCRIPTION_MAX = 160
 
 export const emptyForm = (model = ''): AgentForm => ({
   name: '', ...defaultAvatar(`new-${String(Date.now())}`), model, effort: 'auto', description: '', instructions: '', allTools: true, tools: [], deniedTools: [],
-  apps: null, skills: null, sendPolicy: 'ask', browser: 'auto', subagents: true, maxSubagents: 3, handOverCoding: false,
+  apps: null, skills: null, sendPolicy: 'ask', browser: 'auto', subagents: true, maxSubagents: 3, handOverCoding: false, brain: 'default',
   delegation: { mode: 'any', agent_ids: [] }, learning: null, approvalMode: 'ask', alwaysAllow: [], preset: null, toolGroups: {}, extraMetadata: {},
 })
 
@@ -125,6 +128,7 @@ export function agentToForm(agent: OAIAgent, defaultModel = ''): AgentForm {
     subagents: agent.multi_agent?.enabled ?? true,
     maxSubagents: Math.min(MAX_SUBAGENTS, Math.max(1, agent.multi_agent?.max_concurrent_subagents ?? 3)),
     handOverCoding: agent.hand_over_coding === true,
+    brain: agent.brain === undefined ? 'default' : agent.brain === null ? null : { tool: agent.brain.tool, model: agent.brain.model ?? null },
     delegation: normalizeDelegation(agent.delegation),
     learning: agent.learning ? { enabled: agent.learning.enabled === true, memory: agent.learning.memory === true, auto_approve: agent.learning.auto_approve === true } : null,
     approvalMode: approvalModeOf(agent.approval_mode),
@@ -136,7 +140,7 @@ export function agentToForm(agent: OAIAgent, defaultModel = ''): AgentForm {
 }
 
 /** The request body for create or update. `catalog` is the Host tool list; a mask naming every tool is no mask. */
-export function formToParams(form: AgentForm, catalog: string[] = []): CreateAgentParams {
+export function formToParams(form: AgentForm, catalog: string[] = []): Omit<CreateAgentParams, 'brain'> & { brain?: Brain | null } {
   const everything = catalog.length > 0 && catalog.every((t) => form.tools.includes(t))
   const allow = form.allTools || form.tools.length === 0 || everything ? null : form.tools
   const deny = form.deniedTools.length > 0 ? form.deniedTools : null
@@ -162,5 +166,6 @@ export function formToParams(form: AgentForm, catalog: string[] = []): CreateAge
     preset: form.preset,
     tool_groups: form.toolGroups,
     hand_over_coding: form.handOverCoding,
+    ...(form.brain === 'default' ? {} : { brain: form.brain }),
   }
 }

@@ -194,7 +194,7 @@ export interface OAIAgent {
   always_allow?: string[]
   /** Coding goes to a signed-in coding tool; this agent's own file-writing and command tools are removed. */
   hand_over_coding?: boolean
-  /** The coding tool that is this agent's or bot's brain: every plain message goes to it. Null or absent: Agentry's own loop. */
+  /** The agent that is this agent's or bot's brain: every plain message goes to it. Null: Agentry's own loop on purpose; absent: follows the owner's default brain. */
   brain?: { tool: string; model?: string | null } | null
 }
 
@@ -316,10 +316,11 @@ export interface CreateAgentParams {
   tool_groups?: ToolGroupModes | null
   /** Hand coding to a signed-in coding tool: this agent's own file-writing and command tools are removed. */
   hand_over_coding?: boolean
-  /** The coding tool that is this agent's or bot's brain: every plain message goes to it. Null or absent: Agentry's own loop. */
+  /** The agent that is this agent's or bot's brain: every plain message goes to it. Null: Agentry's own loop on purpose; absent: follows the owner's default brain. */
   brain?: { tool: string; model?: string | null } | null
 }
-export type UpdateAgentParams = Partial<CreateAgentParams>
+/** On update, `brain: 'default'` removes the agent's own choice so it follows the owner's default brain again. */
+export type UpdateAgentParams = Omit<Partial<CreateAgentParams>, 'brain'> & { brain?: { tool: string; model?: string | null } | 'default' | null }
 
 /** A draft agent from `POST /v1/agents/import`: create params whose model may be missing. */
 export type AgentDraft = Omit<CreateAgentParams, 'model'> & { model?: string }

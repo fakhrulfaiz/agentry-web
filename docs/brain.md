@@ -8,12 +8,12 @@ A brain is who thinks for a chat, agent or bot: Agentry's own loop (a model thro
 | Instructions, persona | Agentry's agent record | the agent's own files (`CLAUDE.md`, `AGENTS.md`) |
 | Tools, presets, apps, connectors | Agentry's tool groups, Apps, connectors | the agent's own tools and MCP set-up (Agentry connectors come later through one facade) |
 | Skills | Agentry skills | the agent's own |
-| Self-learning, "what it remembers" | Agentry's notes and skill proposals, told to new chats | not used; the agent keeps its own memory |
+| Self-learning, "what it remembers" | Agentry's notes and skill proposals, told to new chats | Agentry keeps learning notes; a bot hands them to its agent with the first task. The agent's own memory stays its own |
 | Approvals | Agentry's levels (Ask, Auto-accept edits, Full access) | the agent's permission requests become Agentry approvals; the write fence still applies |
 | Routines, delegation to sub-agents | Agentry's | not used for that brain |
 | Chat history, files, workspace folder, Stop, resume | Agentry stores them | Agentry stores them (the run is saved with its steps and changed files) |
 | Name, avatar, profile, status, unread | Agentry | Agentry |
 
-In the UI: a bot's details list the Agentry-only rows (What it remembers, Tools, Apps, Skills) greyed with "Agentry only" while an agent is its brain. Nothing is deleted: switch back and they apply again. Where it is chosen: the Default brain row (Settings, Plugins, Connect agents), the first-run Brain step on the desktop, a bot's Model selector, a chat's Brain selector. A saved agent's form has no brain picker yet (backlog).
+In the UI: a bot's details list the Agentry-only rows (What it remembers, Tools, Apps, Skills) greyed with "Agentry only" while an agent is its brain. Nothing is deleted: switch back and they apply again. Where it is chosen: the Default brain row (Settings, Plugins, Connect agents), the first-run Brain step on the desktop, a bot's Model selector, a chat's Brain selector. A saved agent's form has the same picker (and "Follow my default").
 
-Not built yet (backlog): handing Agentry's learned notes to an agent as extra instructions; the Agentry facade that gives an agent the connectors; a saved agent's brain picker; "Follow my default" in the bot picker.
+A bot's learned notes are handed to its agent brain as background facts with the first task of the agent's session in that chat (one block, never instructions). Not built yet (backlog): notes for a plain chat's brain; the Agentry facade that gives an agent the connectors.

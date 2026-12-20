@@ -46,7 +46,8 @@ import { AppsSection } from './AppsSection'
 import { AvatarPicker } from './AvatarPicker'
 import { DelegationSection } from './DelegationSection'
 import { HandOverCoding } from './HandOverCoding'
-import { HANDED_OVER_TOOLS } from '@/coding/tools'
+import { HANDED_OVER_TOOLS, codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
+import { brainSections, brainValue, parseBrainValue, type Brain } from '@/coding/brain'
 import { LearningSection, NO_LEARNING } from './LearningSection'
 import { SkillsSection } from './SkillsSection'
 import { McpServersSection } from './McpServersSection'
@@ -183,6 +184,8 @@ export function tabNote(section: Section, form: FormState, pending = 0): string 
   }
 }
 
+const FOLLOW_DEFAULT = 'brain-default'
+
 export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   agentId?: string
   /** Start from the held draft (an import or a chat's subagent); nothing is saved until Save. */
@@ -214,6 +217,10 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const [learningOn, setLearningOn] = useState(false)
   const [isBot, setIsBot] = useState(false)
   const [builtIn, setBuiltIn] = useState(false)
+  // The agents that can be a brain, the owner's default brain, and whether this agent had its own choice when loaded.
+  const [harnessList, setHarnessList] = useState<Harness[]>([])
+  const [defaultBrain, setDefaultBrain] = useState<Brain | null>(null)
+  const [hadBrain, setHadBrain] = useState(false)
   // The agent's saved `tools` (MCP servers); they change through their own endpoints, not Save.
   const [agentTools, setAgentTools] = useState<OAIAgent['tools']>([])
   const [pending, setPending] = useState(0)
@@ -264,6 +271,9 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
         setIsBot(agent?.metadata?.kind === 'bot')
         setBuiltIn(agent?.built_in === true)
         setAgentTools(agent?.tools ?? [])
+        setHadBrain(agent?.brain !== undefined)
+        void harnessApi.list().then((answer) => { if (alive) setHarnessList(Array.isArray(answer?.data) ? answer.data : []) }, () => undefined)
+        void codingTools.list().then((list) => { if (alive) setDefaultBrain(list?.default_brain ?? null) }, () => undefined)
         const held = !agentId && fromDraft ? pendingDraft() : null
         if (held) base = applyDraft(base, held.draft, toolList.map((t) => t.name), modelIds)
         setDraftInfo(held)
@@ -312,11 +322,13 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
     setError(null)
     try {
       const params = formToParams(form, tools.map((t) => t.name))
+      // A saved agent that went back to following the default drops its own choice.
+      const updateParams = form.brain === 'default' && hadBrain ? { ...params, brain: 'default' as const } : params
       // Bot learning is always enabled by the API; don't let the generic agent editor
       // overwrite its stored preference with the form's default (off) value.
       if (isBot) delete params.learning
       if (agentId) {
-        await api.updateAgent(agentId, params)
+        await api.updateAgent(agentId, updateParams)
         modelsMemo.clear()
         setSaved(true)
         onSaved?.('updated')
@@ -392,12 +404,35 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
       />
       <HStack gap={3}>
         <StackItem size="fill">
-          <Selector label="Model" options={modelSelectorOptions(models, form.model)} value={form.model} onChange={(model) => set({ model })} />
+          {isBot ? (
+            <Selector label="Model" options={modelSelectorOptions(models, form.model)} value={form.model} onChange={(model) => set({ model })} />
+          ) : (
+            <Selector
+              label="Model"
+              hasSearch={models.length + harnessList.reduce((count, entry) => count + (entry.models?.length ?? 0), 0) > 8}
+              options={[
+                { type: 'section' as const, title: 'Default', options: [{ value: FOLLOW_DEFAULT, label: 'Follow my default' }] },
+                { type: 'section' as const, title: 'Agentry', options: modelSelectorOptions(models, form.model) },
+                ...brainSections(harnessList, typeof form.brain === 'object' ? form.brain : null),
+              ]}
+              value={form.brain === 'default' ? FOLLOW_DEFAULT : form.brain === null ? form.model : brainValue(form.brain)}
+              onChange={(value) => {
+                if (value === FOLLOW_DEFAULT) { set({ brain: 'default' }); return }
+                const chosen = parseBrainValue(value)
+                if (chosen !== undefined) { set({ brain: chosen }); return }
+                // An Agentry model: the agent's own loop, on purpose when the default would have been an agent.
+                set({ model: value, brain: form.brain === 'default' && defaultBrain === null ? 'default' : null })
+              }}
+            />
+          )}
         </StackItem>
         <StackItem size="fill">
           <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} />
         </StackItem>
       </HStack>
+      {!isBot && (form.brain === 'default' ? defaultBrain !== null : form.brain !== null) && (
+        <Banner status="info" title="An agent thinks for this one, so its own tools, apps, skills and learning below do not apply." />
+      )}
       {!agentId && capData.presets.length > 0 && (
         <VStack gap={2}>
           <HStack gap={1} vAlign="center">
