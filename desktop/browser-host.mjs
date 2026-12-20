@@ -105,6 +105,14 @@ export function createBrowserHost(electron, options = {}) {
 
   return {
     page,
+    /** One picture of the bot's page (JPEG, base64) with its address and size; `null` until the bot has opened a page. */
+    async view(id) {
+      const w = pages.get(id)
+      if (!w || w.isDestroyed() || !w.webContents.getURL()) return null
+      const image = await w.webContents.capturePage()
+      const size = image.getSize()
+      return { data: image.toJPEG(70).toString('base64'), url: w.webContents.getURL(), title: w.webContents.getTitle(), width: size.width, height: size.height }
+    },
     /** The window of one bot or chat, for the pane (undefined until the bot has opened a page). */
     window: (id) => pages.get(id),
     /** Ends every page (the app is quitting). */

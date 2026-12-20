@@ -47,3 +47,13 @@ test('a screenshot comes back as an image and a notification gets no reply', asy
     assert.equal((await post(server, 'a', { jsonrpc: '2.0', method: 'notifications/initialized' })).status, 202)
   })
 })
+
+test('the picture route needs the token and answers 204 before a page is open', async () => {
+  const server = await startBrowserServer({ page: () => ({}), view: async (id) => (id === 'open' ? { data: 'AA', url: 'https://a.test/', title: 'A', width: 10, height: 5 } : null) })
+  try {
+    const get = (id, token = server.token) => fetch(`${server.url.replace('/mcp', '/view')}/${id}`, { headers: { authorization: `Bearer ${token}` } })
+    assert.equal((await get('open', 'wrong')).status, 401)
+    assert.equal((await get('none')).status, 204)
+    assert.equal((await (await get('open')).json()).url, 'https://a.test/')
+  } finally { await server.close() }
+})

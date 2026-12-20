@@ -82,7 +82,16 @@ export async function startBrowserServer(host) {
   const server = createServer((req, res) => {
     const given = Buffer.from(String(req.headers.authorization ?? ''))
     const match = /^\/mcp\/([^/?]+)$/.exec(req.url ?? '')
+    const view = /^\/view\/([^/?]+)$/.exec(req.url ?? '')
     if (given.length !== want.length || !timingSafeEqual(given, want)) { res.writeHead(401).end(); return }
+    // The picture of one bot's page for the chat's Browser tab: 204 until it has opened one.
+    if (view && SAFE_ID.test(view[1]) && req.method === 'GET') {
+      Promise.resolve(host.view?.(view[1])).then((frame) => {
+        if (!frame) res.writeHead(204).end()
+        else res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(frame))
+      }, () => res.writeHead(204).end())
+      return
+    }
     if (!match || !SAFE_ID.test(match[1])) { res.writeHead(404).end(); return }
     if (req.method !== 'POST') { res.writeHead(405).end(); return }
     let body = ''
