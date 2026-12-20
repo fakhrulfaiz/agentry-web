@@ -49,3 +49,6 @@ next-env.d.ts
 desktop/node_modules
 desktop/resources
 desktop/dist
+
+# Research reports stay local (user rule): never commit
+/docs/research/
