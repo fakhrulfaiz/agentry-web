@@ -17,12 +17,9 @@ interface Later {
 }
 
 const LATER: readonly Later[] = [
-  { name: 'Gemini CLI', logo: 'gemini', what: "Google's coding agent in the terminal" },
   { name: 'Cursor', logo: 'cursor', what: "Cursor's agent, run from its command line" },
   { name: 'Grok', logo: 'grok', what: "xAI's agent" },
   { name: 'OpenClaw', logo: 'openclaw', what: 'An open-source personal agent' },
-  { name: 'OpenCode', what: 'An open-source coding agent for the terminal' },
-  { name: 'Any ACP agent', what: 'Agents that speak the Agent Client Protocol, such as Hermes' },
   { name: 'Your own agents', what: 'LangGraph or CrewAI agents you run yourself' },
 ]
 
