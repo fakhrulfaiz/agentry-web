@@ -114,6 +114,8 @@ if [ "$TARGET" = win32 ]; then
   # A pnpm tree of links does not run on Windows as copied: make it plain, and swap the Linux sharp binaries for the Windows one.
   SHARP=$(ls "$OUT/web/node_modules/.pnpm" | sed -n 's/^@img+sharp-linux-x64@\(.*\)$/\1/p' | head -1)
   node "$WEB_REPO/scripts/desktop-flatten-modules.mjs" "$OUT/web" --drop '^@img/sharp-(libvips-)?linux'
+  # Turbopack leaves .next/node_modules links into the pnpm store, which this bundle does not ship: a dangling link stops electron-builder.
+  find "$OUT/web/.next" -xtype l -delete
   if [ -n "$SHARP" ]; then
     SH=$BUILD/sharp-win32-$SHARP; rm -rf "$SH"; mkdir -p "$SH"
     printf '{"name":"sharp-win32","private":true,"dependencies":{"sharp":"%s"}}\n' "$SHARP" > "$SH/package.json"
