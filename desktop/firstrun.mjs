@@ -1,8 +1,10 @@
-// First run: ask for the model key once. The key goes to the OS keychain (secrets.mjs) and to the API child only.
+// First run: ask for the model key once, then which brain new chats and bots start with, then the workspace folder. The key goes to the OS keychain (secrets.mjs) and to the API child only.
 import { WeakBackendError } from './secrets.mjs'
 
 export const CHANNEL_SAVE = 'firstrun:save-key'
 export const CHANNEL_LATER = 'firstrun:later'
+export const CHANNEL_BRAINS = 'firstrun:brains'
+export const CHANNEL_SAVE_BRAIN = 'firstrun:save-brain'
 export const CHANNEL_PICK_FOLDER = 'firstrun:pick-folder'
 export const CHANNEL_FINISH = 'firstrun:finish'
 
@@ -14,11 +16,12 @@ export function needsWelcome(settings, secrets) {
 /**
  * @param {{ ipcMain: any, secrets: any, isOurPage(url: string): boolean,
  *   onSaved(key: string): void | Promise<void>, onLater(): void,
+ *   brain?: { list(): Promise<object[]>, save(brain: { tool: string } | null): Promise<object> },
  *   folder?: { pick(): Promise<object>, finish(path: string | null): Promise<object> } }} deps
  *   `folder` is the workspace step: `pick` the native folder dialog (run
  *   here, in the main process), `finish` saves the choice (null = the default) and leaves the welcome page.
  */
-export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater, folder }) {
+export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater, folder, brain }) {
   // Only the app's own local pages may call these, never the web app's pages.
   const trusted = (event) => isOurPage(event.senderFrame?.url ?? '')
   ipcMain.handle(CHANNEL_SAVE, async (event, value, force) => {
@@ -39,6 +42,16 @@ export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLa
     onLater()
     return { ok: true }
   })
+  if (brain) {
+    ipcMain.handle(CHANNEL_BRAINS, async (event) => {
+      if (!trusted(event)) return { error: 'forbidden' }
+      return { agents: await brain.list() }
+    })
+    ipcMain.handle(CHANNEL_SAVE_BRAIN, async (event, value) => {
+      if (!trusted(event)) return { error: 'forbidden' }
+      return brain.save(value === null ? null : { tool: typeof value?.tool === 'string' ? value.tool : '' })
+    })
+  }
   if (folder) {
     ipcMain.handle(CHANNEL_PICK_FOLDER, async (event) => {
       if (!trusted(event)) return { error: 'forbidden' }

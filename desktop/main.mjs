@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { setAutostart } from './autostart.mjs'
 import { startAgentry } from './children.mjs'
 import { needsWelcome, registerFirstRunIpc } from './firstrun.mjs'
+import { listBrains, saveBrain } from './brain.mjs'
 import { registerFolderDialogIpc } from './folder-dialog.mjs'
 import { defaultWorkspace, prepareWorkspace, workspaceMessage } from './workspace.mjs'
 import { createLifecycle } from './lifecycle.mjs'
@@ -246,8 +247,10 @@ function run() {
     app.on('browser-window-focus', () => manager.focus())
     manager.start()
     windows.setState(handle.state())
+    const apiCall = { apiUrl: handle.apiUrl, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } }
     registerFirstRunIpc({
-      ipcMain, secrets, isOurPage: (url) => url.startsWith('file://'),
+      ipcMain, secrets,
+      brain: { list: () => listBrains(apiCall), save: (brain) => saveBrain(apiCall, brain) }, isOurPage: (url) => url.startsWith('file://'),
       onSaved: async (key) => { applySettings({ setupDone: true }); await handle.update({ modelKey: key }) },
       onLater: () => { applySettings({ setupDone: true }) },
       folder: {

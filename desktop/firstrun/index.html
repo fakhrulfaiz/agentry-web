@@ -19,6 +19,15 @@
   .force { display: none; font-size: 13px; gap: 8px; align-items: center; }
   .force.show { display: flex; }
   [hidden] { display: none !important; }
+  .cards { display: grid; gap: 8px; }
+  .card { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; padding: 10px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; }
+  .card:hover:not(.off) { border-color: #19398d; }
+  .card.on { border-color: #19398d; background: color-mix(in srgb, #19398d 10%, transparent); }
+  .card.off { opacity: 0.55; cursor: default; }
+  .card .name { font-weight: 600; font-size: 14px; }
+  .card .why { grid-column: 2; font-size: 12px; opacity: 0.7; overflow-wrap: anywhere; }
+  .card code { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
   .path { padding: 10px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }
 </style>
 </head>
@@ -32,6 +41,15 @@
   <div class="row">
     <button type="button" id="later">Set up later</button>
     <button type="submit" class="primary" id="save">Save</button>
+  </div>
+</form>
+<form id="brainForm" hidden>
+  <h1>Brain</h1>
+  <div class="cards" id="brainCards" role="radiogroup" aria-label="Brain"></div>
+  <div class="error" id="brainError" role="alert"></div>
+  <div class="row">
+    <button type="button" id="brainSkip">Skip</button>
+    <button type="submit" class="primary" id="brainContinue">Continue</button>
   </div>
 </form>
 <form id="folderForm" hidden>
@@ -67,9 +85,48 @@
   function next() {
     if (params.get('only') === 'key') { window.agentryDesktop.finish(null); return }
     $('form').hidden = true
+    showBrains()
+  }
+  function toFolder() {
+    $('brainForm').hidden = true
     $('folderForm').hidden = false
     show()
   }
+
+  // Step 2: the brain new chats and bots start with: Agentry's own loop, or an agent found on this computer.
+  let choice = null
+  const card = (value, name, why, off) => {
+    const el = document.createElement('label')
+    el.className = 'card' + (off ? ' off' : '')
+    const radio = document.createElement('input')
+    radio.type = 'radio'; radio.name = 'brain'; radio.disabled = !!off
+    radio.addEventListener('change', () => { choice = value; for (const c of $('brainCards').children) c.classList.toggle('on', c === el) })
+    const title = document.createElement('span'); title.className = 'name'; title.textContent = name
+    el.append(radio, title)
+    if (why) { const line = document.createElement('span'); line.className = 'why'; line.textContent = why; el.append(line) }
+    return { el, radio }
+  }
+  async function showBrains() {
+    $('brainForm').hidden = false
+    const result = await window.agentryDesktop.brains().catch(() => ({ agents: [] }))
+    const first = card(null, 'Agentry', '', false)
+    first.radio.checked = true; first.el.classList.add('on')
+    const cards = [first.el]
+    for (const agent of (result && result.agents) || []) {
+      const c = card(agent.id, agent.name, agent.available ? '' : (agent.install || agent.reason || 'Not available'), !agent.available)
+      cards.push(c.el)
+    }
+    $('brainCards').replaceChildren(...cards)
+  }
+  async function saveAndGo(value) {
+    $('brainError').textContent = ''
+    $('brainContinue').disabled = $('brainSkip').disabled = true
+    const result = await window.agentryDesktop.saveBrain(value === null ? null : { tool: value })
+    if (result && result.error) { $('brainError').textContent = 'Could not save the brain'; $('brainContinue').disabled = $('brainSkip').disabled = false; return }
+    toFolder()
+  }
+  $('brainForm').addEventListener('submit', (event) => { event.preventDefault(); void saveAndGo(choice) })
+  $('brainSkip').addEventListener('click', () => toFolder())
   const fail = (text) => { $('folderError').textContent = text || '' }
   $('choose').addEventListener('click', async () => {
     fail('')
