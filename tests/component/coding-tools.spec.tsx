@@ -220,6 +220,24 @@ describe('ACP tools', () => {
     expect(onHost.result.current.find((t) => t.id === 'gemini')?.reason).toBeUndefined()
   })
 
+  it('your own agent is in the @ menu by a name without spaces, and Connect agents lists it only once', async () => {
+    const { renderHook, waitFor: wait } = await import('@testing-library/react')
+    const { useCodingMentions } = await import('@/ui/chat/use-coding-mentions')
+    const { codingItems, mentionHandle } = await import('@/ui/chat/coding-mention')
+    const mine = gemini({ id: 'custom:ab12cd34', name: 'My Agent', source: 'custom', command: 'my-agent' })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('/coding-agents')
+      ? Response.json({ object: 'list', data: [{ id: 'ab12cd34', name: 'My Agent', command: 'my-agent', args: [], env_names: [], created_at: 1, updated_at: 1, check: null }], secrets_enabled: true })
+      : String(url).includes('/environments') ? Response.json({ object: 'list', data: [] }) : Response.json(list([mine])))))
+    const menu = renderHook(() => useCodingMentions({ sandbox: true, environmentId: undefined as never, runs: [] }))
+    await wait(() => expect(menu.result.current.find((t) => t.id === 'custom:ab12cd34')).toMatchObject({ name: 'My Agent' }))
+    const found = menu.result.current.find((t) => t.id === 'custom:ab12cd34')!
+    expect(mentionHandle(found)).toBe('MyAgent')
+    expect(leadingCodingMention('@MyAgent fix it', [found])?.tool.id).toBe('custom:ab12cd34')
+    expect(codingItems([found])[0]!.label).toBe('MyAgent')
+    render(<CodingTools />)
+    expect(await screen.findAllByText('My Agent')).toHaveLength(1)
+  })
+
   it('the status banner shows the install command and stays dismissed for that state', async () => {
     const user = userEvent.setup()
     const { ToolStatusBanner } = await import('@/ui/shared/ToolStatusBanner')

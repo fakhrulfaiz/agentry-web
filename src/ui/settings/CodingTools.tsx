@@ -458,7 +458,7 @@ export function CodingTools() {
         </VStack>
       )}
       <SettingList label="Coding tools">
-        {list.data.map((tool) => <ToolRow key={tool.id} tool={tool} secretsEnabled={list.secrets_enabled} onChange={changed} />)}
+        {list.data.filter((tool) => tool.source !== 'custom').map((tool) => <ToolRow key={tool.id} tool={tool} secretsEnabled={list.secrets_enabled} onChange={changed} />)}
         {agents.map((agent) => <CustomAgentRow key={agent.id} agent={agent} onEdit={() => setDialog({ agent })} onChange={savedAgent} onRemoved={(id) => setAgents((current) => current.filter((a) => a.id !== id))} />)}
       </SettingList>
       <HStack><Button variant="secondary" size="sm" label="Add agent" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setDialog({})} isDisabled={!list.secrets_enabled} /></HStack>

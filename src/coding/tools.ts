@@ -31,6 +31,8 @@ export interface CodingTool {
   install_command?: string
   /** ACP tools: the program to run in a terminal to sign in. */
   command?: string
+  /** `custom`: the person's own agent (Add agent), id `custom:<id>`; listed beside the others for `@` and delegation. Absent for the built-in tools. */
+  source?: 'custom'
 }
 
 /** Runs through ACP on This computer; not in a sandbox and not for a Kanban card. */
