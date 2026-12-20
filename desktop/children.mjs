@@ -196,9 +196,11 @@ export async function startAgentry(opts, deps = {}) {
     onState: (s) => {
       state.api = s
       emit()
-      if (s === 'up') { apiUp(); startWeb() }
+      if (s === 'up') apiUp()
     },
   })
+  // The web server does not need the API to boot (only to answer pages), so both start at once and the wait is the slower of the two.
+  startWeb()
 
   const ready = (async () => {
     await apiFirstUp

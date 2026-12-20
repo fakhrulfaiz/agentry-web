@@ -53,10 +53,9 @@ async function run(userData, extra = {}) {
   return { handle, states }
 }
 
-test('the API starts first and the web server only after the API health answers', async () => {
+test('both children start together and ready waits for the API and the web server', async () => {
   const { handle } = await run(join(root, 'u1'))
   try {
-    assert.equal(read('web.json').apiAnswered, true)
     assert.deepEqual(handle.state(), { api: 'up', web: 'up', apiPort: Number(new URL(handle.apiUrl).port), webPort: Number(new URL(handle.webUrl).port) })
   } finally { await handle.stop() }
 })

@@ -11,7 +11,7 @@ import { StackItem } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { SideNavItem } from '@astryxdesign/core/SideNav'
-import { Spinner } from '@astryxdesign/core/Spinner'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
@@ -229,7 +229,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
         />
       </HStack>
       {(addError ?? menuError ?? error) !== null && <Banner status="error" title={addError ?? menuError ?? error ?? ''} />}
-      {!loaded && <Spinner size="sm" label="Loading your bots…" />}
+      {!loaded && <RosterSkeleton />}
       <SideNavItem
         label="Inbox"
         size="sm"
@@ -254,6 +254,20 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
       ))}
       <DepartmentNameDialog isOpen={renaming !== undefined} department={renaming ?? null} onClose={() => setRenaming(undefined)} onDone={() => void refresh()} />
       <DeleteDepartmentDialog department={deleting} botCount={deleting === null ? 0 : bots.filter((bot) => bot.department_id === deleting.id).length} onClose={() => setDeleting(null)} onDone={() => void refresh()} />
+    </VStack>
+  )
+}
+
+/** Rows in the shape of the roster (avatar, a name) while it loads; the lines are staggered so they shimmer in turn. */
+function RosterSkeleton() {
+  return (
+    <VStack gap={2} role="status" aria-label="Loading your bots">
+      {[0, 1, 2, 3].map((index) => (
+        <HStack key={index} gap={2} vAlign="center">
+          <Skeleton width={28} height={28} radius="rounded" index={index} />
+          <Skeleton width={`${String(64 - index * 9)}%`} height={14} index={index} />
+        </HStack>
+      ))}
     </VStack>
   )
 }

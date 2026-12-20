@@ -36,6 +36,7 @@ import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
 import { BotIcon } from '@/ui/icons/BotIcon'
 import { useFeature } from './features'
 import { BotSidebarRoster } from '@/ui/bots/BotSidebarRoster'
+import { preloadOfficeWhenIdle } from '@/ui/bots/office-preload'
 import { sessionTitle } from './group'
 import { askAgentryStore } from './ask-agentry-store'
 import { ProjectSkillsDialog } from '@/ui/projects/ProjectSkills'
@@ -155,6 +156,8 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   const botsOn = useFeature('bots')
   const chatOn = useFeature('chat')
   const isBots = botsOn && ((pathname ?? '').startsWith('/bots') || !chatOn)
+  // The Office's 3D scene loads in the background once the browser is idle, so its first visit is quick.
+  useEffect(() => (botsOn ? preloadOfficeWhenIdle() : undefined), [botsOn])
   // The switch moves on the click; the address only changes once the other mode's page has loaded.
   const [, startModeSwitch] = useTransition()
   const [shownMode, setShownMode] = useOptimistic(isBots ? 'bot' : 'chat')

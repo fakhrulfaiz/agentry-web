@@ -4,11 +4,11 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
-import { Spinner } from '@astryxdesign/core/Spinner'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { Squares2X2Icon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { VStack } from '@astryxdesign/core/VStack'
+import { OfficeLoading } from './office/OfficeLoading'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -54,14 +54,13 @@ import type { OfficeBot } from './office/BotAvatar'
 const styles = stylex.create({
   // The scene fills the whole slot; the controls float over it.
   stage: { position: 'relative', flexGrow: 1, minBlockSize: 0, inlineSize: '100%', overflow: 'hidden', backgroundColor: colorVars['--color-background-body'] },
-  loading: { position: 'absolute', insetBlockStart: spacingVars['--spacing-6'], insetInlineStart: spacingVars['--spacing-4'] },
   // Under the bar, above the 3D name tags.
   alerts: { position: 'absolute', insetBlockStart: 64, insetInlineStart: spacingVars['--spacing-3'], maxInlineSize: 'min(480px, calc(100% - 24px))', zIndex: 100000000 },
   empty: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   emptyCard: { pointerEvents: 'auto', backgroundColor: colorVars['--color-background-surface'], padding: spacingVars['--spacing-6'], borderRadius: 16 },
 })
 
-const BotsOfficeScene = dynamic(() => import('./office/BotsOfficeScene'), { ssr: false })
+const BotsOfficeScene = dynamic(() => import('./office/BotsOfficeScene'), { ssr: false, loading: () => <OfficeLoading label="Setting up the office" /> })
 
 /** How often the office rereads what the bots are doing, while the tab is visible. */
 const REFRESH_MS = 10_000
@@ -261,7 +260,7 @@ export function BotsOfficePage() {
     <BotDock>
       <div {...stylex.props(styles.stage)}>
         {!roster.loaded ? (
-          <div {...stylex.props(styles.loading)}><Spinner size="sm" label="Loading your bots…" /></div>
+          <OfficeLoading label="Loading your bots" />
         ) : (
           <>
             <BotsOfficeScene depth={depth} cards={cards} onCardStop={onCardStop} wall={wall} reviewCount={reviewCount} onOpenCard={cardLayer.open} onOpenKanban={() => setPanel({ kind: 'kanban' })} onOpenReview={() => setPanel({ kind: 'kanban', focus: 'review' })} bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
