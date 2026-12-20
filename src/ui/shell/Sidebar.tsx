@@ -588,7 +588,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   ]
 
   const botTools = (
-    <VStack gap={0.5}>
+    <VStack gap={0.5} xstyle={styles.narrowOnly}>
       <SideNavItem label="Overview" size="sm" icon={Squares2X2Icon} href="/bots" isSelected={pathname === '/bots'} />
       <SideNavItem label="Office" size="sm" icon={BuildingOffice2Icon} href="/bots/office" isSelected={pathname.startsWith('/bots/office')} />
       <SideNavItem label="Routines" size="sm" icon={ClockIcon} href="/bots/scheduled" isSelected={pathname.startsWith('/bots/scheduled')} />
@@ -639,40 +639,19 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           isBots ? botTools : (
             <VStack gap={2}>
               <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
-              <SideNavItem
-                label="Scheduled"
-                size="sm"
-                icon={ClockIcon}
-                href="/scheduled"
-                isSelected={pathname.startsWith('/scheduled')}
-              />
-              <SideNavItem
-                label="Workflows"
-                size="sm"
-                icon={WorkflowIcon}
-                href="/workflows"
-                isSelected={pathname.startsWith('/workflows')}
-              />
-              <SideNavItem
-                label="Artifacts"
-                size="sm"
-                icon={RectangleStackIcon}
-                href="/artifacts"
-                isSelected={pathname.startsWith('/artifacts')}
-              />
-              <SideNavItem
-                label="Agents"
-                size="sm"
-                icon={UserGroupIcon}
-                href="/agents"
-                isSelected={pathname.startsWith('/agents')}
-              />
+              {/* The pages are on the rail from 768px up; the drawer below keeps them here. */}
+              <VStack gap={2} xstyle={styles.narrowOnly}>
+                <SideNavItem label="Scheduled" size="sm" icon={ClockIcon} href="/scheduled" isSelected={pathname.startsWith('/scheduled')} />
+                <SideNavItem label="Workflows" size="sm" icon={WorkflowIcon} href="/workflows" isSelected={pathname.startsWith('/workflows')} />
+                <SideNavItem label="Artifacts" size="sm" icon={RectangleStackIcon} href="/artifacts" isSelected={pathname.startsWith('/artifacts')} />
+                <SideNavItem label="Agents" size="sm" icon={UserGroupIcon} href="/agents" isSelected={pathname.startsWith('/agents')} />
+              </VStack>
             </VStack>
           )
         }
         footer={
           <VStack gap={2}>
-            <SidebarDock items={dockItems} pathname={pathname} isCollapsed={collapsed} />
+            <VStack xstyle={styles.narrowOnly}><SidebarDock items={dockItems} pathname={pathname} isCollapsed={collapsed} /></VStack>
             <UserMenu identity={identity} />
           </VStack>
         }

@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * The narrow icon rail at the far left: one icon per section, the sidebar beside it shows that section's list.
+ * The narrow icon rail at the far left: the Chats and Bots switch, then the pages of the mode you are in. The sidebar beside it keeps the lists.
  * Motion has one authored moment, the selection tile gliding from one icon to the next; hovering an icon lifts only
  * its glyph (the target never moves) and, once the pointer settles, a label slides out. Hidden below 768px, where the
  * sidebar is a drawer with its own switch.
@@ -18,12 +18,15 @@ export interface RailItem {
   icon: ComponentType<SVGProps<SVGSVGElement>>
   /** Where the browser is now, for the selected look. */
   isCurrent: boolean
+  /** Starts a new group: a little air above it and a hairline. */
+  startsGroup?: boolean
   /** Runs before the link follows (a section may want its own first page). */
   onClick?(event: React.MouseEvent<HTMLAnchorElement>): void
 }
 
 const SIZE = spacingVars['--spacing-10']
 const GAP = spacingVars['--spacing-1']
+const BREAK = spacingVars['--spacing-3']
 
 const styles = stylex.create({
   rail: {
@@ -44,7 +47,7 @@ const styles = stylex.create({
   },
   list: { position: 'relative', display: 'flex', flexDirection: 'column', gap: GAP, margin: 0, padding: 0, listStyle: 'none' },
   // The selection tile: one element that glides to the selected row (transform only, so it stays smooth).
-  tile: (index: number) => ({
+  tile: (index: number, breaks: number) => ({
     position: 'absolute',
     top: 0,
     left: 0,
@@ -52,7 +55,7 @@ const styles = stylex.create({
     height: SIZE,
     borderRadius: radiusVars['--radius-element'],
     backgroundColor: colorVars['--color-accent-muted'],
-    transform: `translateY(calc(${index} * (${SIZE} + ${GAP})))`,
+    transform: `translateY(calc(${index} * (${SIZE} + ${GAP}) + ${breaks} * ${BREAK}))`,
     transitionProperty: 'transform',
     transitionDuration: { default: durationVars['--duration-medium'], '@media (prefers-reduced-motion: reduce)': '0s' },
     transitionTimingFunction: easeVars['--ease-entrance'],
@@ -60,6 +63,10 @@ const styles = stylex.create({
   }),
   tileHidden: { opacity: 0 },
   item: { position: 'relative', width: SIZE, height: SIZE },
+  itemBreak: {
+    marginTop: BREAK,
+    '::before': { content: '""', position: 'absolute', top: `calc((${BREAK} + ${GAP}) / -2)`, left: spacingVars['--spacing-2'], right: spacingVars['--spacing-2'], height: 1, backgroundColor: colorVars['--color-border'] },
+  },
   link: {
     position: 'relative',
     display: 'flex',
@@ -134,7 +141,7 @@ function RailLink({ item, index }: { item: RailItem; index: number }) {
   const [hot, setHot] = useState(false)
   const [down, setDown] = useState(false)
   return (
-    <li {...stylex.props(styles.item)} onMouseEnter={() => setHot(true)} onMouseLeave={() => { setHot(false); setDown(false) }}>
+    <li {...stylex.props(styles.item, item.startsGroup && styles.itemBreak)} onMouseEnter={() => setHot(true)} onMouseLeave={() => { setHot(false); setDown(false) }}>
       <Link
         href={item.href}
         aria-label={item.label}
@@ -158,10 +165,11 @@ function RailLink({ item, index }: { item: RailItem; index: number }) {
 
 export function NavRail({ items }: { items: readonly RailItem[] }) {
   const current = items.findIndex((item) => item.isCurrent)
+  const breaks = items.slice(0, Math.max(current, 0) + 1).filter((item) => item.startsGroup).length
   return (
     <nav aria-label="Sections" {...stylex.props(styles.rail)}>
       <ul {...stylex.props(styles.list)}>
-        <li aria-hidden="true" {...stylex.props(styles.tile(Math.max(current, 0)), current < 0 && styles.tileHidden)} />
+        <li aria-hidden="true" {...stylex.props(styles.tile(Math.max(current, 0), breaks), current < 0 && styles.tileHidden)} />
         {items.map((item, index) => <RailLink key={item.id} item={item} index={index} />)}
       </ul>
     </nav>

@@ -1,11 +1,12 @@
 'use client'
 
 import { AppShell } from '@astryxdesign/core/AppShell'
-import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline'
+import { BookOpenIcon, BuildingOffice2Icon, ChatBubbleLeftRightIcon, ClockIcon, GlobeAltIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, UserGroupIcon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
 import { BotIcon } from '@/ui/icons/BotIcon'
+import { WorkflowIcon } from '@/ui/icons/WorkflowIcon'
 import { useSkillsLoader } from '@/skills/skills-store'
 import { AskAgentryLauncher } from './AskAgentryLauncher'
 import { FeaturesProvider, useFeature } from './features'
@@ -17,14 +18,38 @@ import { SettingsDialog, type SettingsDialogProps } from '@/ui/settings/Settings
 
 const frame = stylex.create({ row: { display: 'flex', width: '100%', height: '100dvh', minWidth: 0 }, main: { flexGrow: 1, minWidth: 0, position: 'relative' } })
 
-/** The rail's sections: Chats, and Bots when the API has them on. The section is read from the address, as Bot mode always was. */
+/** The rail: the Chats and Bots switch, then the pages of the mode. The page is read from the address, as Bot mode always was. */
 function Rail() {
   const pathname = usePathname() ?? '/'
   const botsOn = useFeature('bots')
   const inBots = botsOn && pathname.startsWith('/bots')
+  const pages: Array<Omit<RailItem, 'isCurrent' | 'startsGroup'> & { at: string }> = inBots
+    ? [
+        { id: 'office', label: 'Office', href: '/bots/office', at: '/bots/office', icon: BuildingOffice2Icon },
+        { id: 'routines', label: 'Routines', href: '/bots/scheduled', at: '/bots/scheduled', icon: ClockIcon },
+        { id: 'kanban', label: 'Kanban', href: '/bots/kanban', at: '/bots/kanban', icon: ViewColumnsIcon },
+        { id: 'files', label: 'Files', href: '/bots/files', at: '/bots/files', icon: RectangleStackIcon },
+        { id: 'apps', label: 'Apps', href: '/bots/apps', at: '/bots/apps', icon: PuzzlePieceIcon },
+        { id: 'computers', label: 'Computers', href: '/bots/computers', at: '/bots/computers', icon: ServerStackIcon },
+        { id: 'published', label: 'Published', href: '/bots/published', at: '/bots/published', icon: GlobeAltIcon },
+        { id: 'memory', label: 'Memory', href: '/bots/memory', at: '/bots/memory', icon: BookOpenIcon },
+      ]
+    : [
+        { id: 'scheduled', label: 'Scheduled', href: '/scheduled', at: '/scheduled', icon: ClockIcon },
+        { id: 'workflows', label: 'Workflows', href: '/workflows', at: '/workflows', icon: WorkflowIcon },
+        { id: 'artifacts', label: 'Artifacts', href: '/artifacts', at: '/artifacts', icon: RectangleStackIcon },
+        { id: 'agents', label: 'Agents', href: '/agents', at: '/agents', icon: UserGroupIcon },
+        { id: 'kanban', label: 'Kanban', href: '/kanban', at: '/kanban', icon: ViewColumnsIcon },
+        { id: 'plugins', label: 'Plugins', href: '/plugins', at: '/plugins', icon: PuzzlePieceIcon },
+        { id: 'sandboxes', label: 'Sandboxes', href: '/sandboxes', at: '/sandboxes', icon: ServerStackIcon },
+        { id: 'published', label: 'Published', href: '/published', at: '/published', icon: GlobeAltIcon },
+        { id: 'memory', label: 'Memory', href: '/memory', at: '/memory', icon: BookOpenIcon },
+      ]
+  const onPage = pages.some((page) => pathname.startsWith(page.at))
   const items: RailItem[] = [
-    { id: 'chats', label: 'Chats', href: '/', icon: ChatBubbleLeftRightIcon, isCurrent: !inBots },
-    ...(botsOn ? [{ id: 'bots', label: 'Bots', href: '/bots', icon: BotIcon, isCurrent: inBots } satisfies RailItem] : []),
+    { id: 'chats', label: 'Chats', href: '/', icon: ChatBubbleLeftRightIcon, isCurrent: !inBots && !onPage },
+    ...(botsOn ? [{ id: 'bots', label: 'Bots', href: '/bots', icon: BotIcon, isCurrent: pathname === '/bots' || (inBots && !onPage) } satisfies RailItem] : []),
+    ...pages.map(({ at, ...page }, index): RailItem => ({ ...page, isCurrent: pathname.startsWith(at), ...(index === 0 ? { startsGroup: true } : {}) })),
   ]
   return <NavRail items={items} />
 }
