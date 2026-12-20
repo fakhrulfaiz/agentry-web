@@ -59,6 +59,8 @@ import { displayTitle } from "@/chat/display-title";
 import { createHref, draftHref, isCreateKind } from "@/artifacts/create";
 import { goToLogin } from "@/chat/use-conversation";
 import { useCachedState } from "@/ui/page-cache";
+import { ARTIFACTS_NO_SELECTION, ARTIFACT_FILTERS, NO_PROJECT, artifactsFeed, type ArtifactFilter, type ArtifactsFeed, type ArtifactsSelection } from "@/artifacts/panel";
+import { usePanelState } from "@/ui/shell/panels/panel-feed";
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 /** Width of the page column, as on claude.ai. */
@@ -105,21 +107,14 @@ const TILES: {
   { id: "data", label: "Data", kind: "other", hue: "#14b8a6", icon: ChartBarSquareIcon },
 ];
 
-type Filter = "all" | "docs" | "slides" | "websites" | "sheets" | "other";
+type Filter = ArtifactFilter;
 
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "docs", label: "Docs" },
-  { id: "slides", label: "Slides" },
-  { id: "websites", label: "Websites" },
-  { id: "sheets", label: "Sheets" },
-  { id: "other", label: "Other" },
-];
+const FILTERS = ARTIFACT_FILTERS;
 
 /** A card of the grid: a delivered file, or an app from a chat. */
 type Item =
-  | { type: "file"; updated_at: string; artifact: Artifact }
-  | { type: "app"; updated_at: string; app: SessionApp; sessionId: string; sessionTitle: string };
+  | { type: "file"; updated_at: string; artifact: Artifact; projectId: string | null; chatTitle: string }
+  | { type: "app"; updated_at: string; app: SessionApp; sessionId: string; sessionTitle: string; projectId: string | null };
 
 function filterOf(item: Item): Exclude<Filter, "all"> {
   if (item.type === "app") {
@@ -154,13 +149,13 @@ async function loadItems(sessions: readonly OAIAgentSession[], signal: AbortSign
       const list: SessionDeliverableList = await api.listSessionDeliverables(session.id, signal);
       for (const entry of deliverableEntries(list)) {
         const artifact = toArtifact(session, entry);
-        items.push({ type: "file", updated_at: artifact.updated_at, artifact });
+        items.push({ type: "file", updated_at: artifact.updated_at, artifact, projectId: session.project_id ?? null, chatTitle: sessionTitle(session) });
       }
     },
     async () => {
       const list: SessionAppList = await api.listSessionApps(session.id, signal);
       for (const app of list.data) {
-        items.push({ type: "app", updated_at: new Date(app.updated_at * 1000).toISOString(), app, sessionId: session.id, sessionTitle: sessionTitle(session) });
+        items.push({ type: "app", updated_at: new Date(app.updated_at * 1000).toISOString(), app, sessionId: session.id, sessionTitle: sessionTitle(session), projectId: session.project_id ?? null });
       }
     },
   ]);
@@ -343,7 +338,13 @@ export function ArtifactsPage() {
   const chatHref = useChatHref();
   const [from, setFrom] = useState("");
   const [items, setItems] = useCachedState<Item[]>(inBots ? "artifacts.bots" : "artifacts");
-  const [filter, setFilter] = useState<Filter>("all");
+  // The section panel beside the page chooses a project or chat; the kind is chosen here and in the panel.
+  const [selection, setSelection] = usePanelState<ArtifactsSelection>(inBots ? "artifacts.bots.selection" : "artifacts.selection", ARTIFACTS_NO_SELECTION);
+  const [, publishFeed] = usePanelState<ArtifactsFeed | null>(inBots ? "artifacts.bots.feed" : "artifacts.feed", null);
+  // Opening the page starts from everything, whatever an earlier visit chose.
+  useEffect(() => { setSelection(ARTIFACTS_NO_SELECTION); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const filter = selection.kind;
+  const setFilter = (kind: Filter) => setSelection((current) => ({ ...current, kind }));
   const [hasMore, setHasMore] = useState(false);
   const [cursor, setCursor] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
@@ -408,7 +409,15 @@ export function ArtifactsPage() {
     ...chip,
     count: (items ?? []).filter((item) => chip.id === "all" || filterOf(item) === chip.id).length,
   }));
-  const shown = (items ?? []).filter((item) => filter === "all" || filterOf(item) === filter);
+  const chatOf = (item: Item) => (item.type === "file" ? item.artifact.session_id : item.sessionId);
+  const projectMatches = (item: Item) => selection.project === null || (selection.project === NO_PROJECT ? item.projectId === null : item.projectId === selection.project);
+  const shown = (items ?? []).filter((item) => (filter === "all" || filterOf(item) === filter) && projectMatches(item) && (selection.chat === null || chatOf(item) === selection.chat));
+
+  // What the panel lists: counts by kind, project and chat over everything loaded.
+  useEffect(() => {
+    publishFeed(items === null ? null : artifactsFeed(items.map((item) => ({ kind: filterOf(item), projectId: item.projectId, chatId: chatOf(item), chatTitle: item.type === "file" ? item.chatTitle : item.sessionTitle }))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
 
   const content =
     items === null && error === null ? (

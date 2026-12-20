@@ -1,6 +1,7 @@
 'use client'
 
 import { AppShell } from '@astryxdesign/core/AppShell'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { BookOpenIcon, BuildingOffice2Icon, ChatBubbleLeftRightIcon, ClockIcon, GlobeAltIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, UserGroupIcon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname } from 'next/navigation'
@@ -12,6 +13,12 @@ import { AskAgentryLauncher } from './AskAgentryLauncher'
 import { FeaturesProvider, useFeature } from './features'
 import { NavRail, type RailItem } from './NavRail'
 import { Sidebar } from './Sidebar'
+import { AgentsPanel } from './panels/AgentsPanel'
+import { ArtifactsPanel } from './panels/ArtifactsPanel'
+import { PanelHost } from './panels/PanelHost'
+import { panelKindOf, type PanelKind } from './panels/panel-kind'
+import { PluginsPanel } from './panels/PluginsPanel'
+import { SandboxesPanel } from './panels/SandboxesPanel'
 import { ALL_FEATURES_ON, type Features } from '@/features/parse'
 import type { ShellIdentity } from './UserMenu'
 import { SettingsDialog, type SettingsDialogProps } from '@/ui/settings/SettingsDialog'
@@ -55,15 +62,33 @@ function Rail() {
   return <NavRail items={items} pagesKey={inBots ? 'bots' : 'chats'} />
 }
 
-/** The signed-in frame: the sidebar (a drawer below 768px) beside the page. */
+/** The second panel beside the rail: the section's own list, or nothing on a page that uses the full width. */
+function Panel({ identity }: { identity: ShellIdentity }) {
+  const kind = panelKindOf(usePathname() ?? '/')
+  const render = (shown: PanelKind) => {
+    switch (shown) {
+      case 'artifacts': return <ArtifactsPanel identity={identity} />
+      case 'agents': return <AgentsPanel identity={identity} />
+      case 'sandboxes': return <SandboxesPanel identity={identity} />
+      case 'plugins': return <PluginsPanel identity={identity} />
+      default: return <Sidebar identity={identity} />
+    }
+  }
+  return <PanelHost kind={kind} render={render} />
+}
+
+/** The signed-in frame: the rail, the section's panel and the page (the chat sidebar is a drawer below 768px). */
 export function Shell({ identity, settings, features, children }: { identity: ShellIdentity; settings: Omit<SettingsDialogProps, 'identity'>; features?: Features; children: ReactNode }) {
   useSkillsLoader()
+  // Wide screens have the rail and the section panel; the page's own sidebar slot (its top bar and drawer) is for narrow ones.
+  const narrow = useMediaQuery('(width < 768px)')
   return (
     <FeaturesProvider features={features ?? ALL_FEATURES_ON}>
       <div {...stylex.props(frame.row)}>
         <Rail />
+        {!narrow && <Panel identity={identity} />}
         <div {...stylex.props(frame.main)}>
-          <AppShell sideNav={<Sidebar identity={identity} />} variant="elevated" contentPadding={0}>
+          <AppShell key={narrow ? 'narrow' : 'wide'} {...(narrow ? { sideNav: <Sidebar identity={identity} /> } : {})} variant="elevated" contentPadding={0}>
             {children}
           </AppShell>
         </div>
