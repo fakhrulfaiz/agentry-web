@@ -124,3 +124,10 @@ test('hostEnv carries the real home and PATH (and the Windows data folders), and
   assert.deepEqual(JSON.parse(withSystem.AGENTRY_HOST_SYSTEM), { SystemDrive: 'C:', ProgramFiles: 'C:\\PF' })
   assert.ok(BLANKED_NAMES.includes('AGENTRY_SANDBOX_URL') && BLANKED_NAMES.includes('AGENTRY_SANDBOX_KEY'))
 })
+
+test('a key shared by several owners works: the test says whose sandboxes are meant, as the API does', async () => {
+  const strict = async (_url, init) => (init.headers['x-agentry-owner'] === 'local'
+    ? new Response(JSON.stringify({ object: 'limits' }), { status: 200 })
+    : new Response(JSON.stringify({ error: { code: 'owner_required' } }), { status: 400 }))
+  assert.deepEqual(await testSandboxService({ url: 'http://127.0.0.1:3090', key: KEY, fetch: strict }), { ok: true })
+})

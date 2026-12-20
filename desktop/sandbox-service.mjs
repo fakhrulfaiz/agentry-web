@@ -20,6 +20,8 @@ export const SANDBOX_MESSAGES = {
   'not-sandbox': 'That address is not an Agentry sandbox service',
   'server-error': 'The sandbox service answered with an error',
 }
+/** Who the sandboxes belong to: the local edition's one owner, the name the API uses for them. A shared key must say whose they are; a key of one owner's own ignores it. */
+export const SANDBOX_OWNER = 'local'
 export const sandboxMessage = (code) => SANDBOX_MESSAGES[code] ?? SANDBOX_MESSAGES['server-error']
 
 /** @returns {{ url: string } | { error: string }} */
@@ -35,7 +37,7 @@ export function parseSandboxAddress(input) {
 export async function testSandboxService({ url, key, fetch: doFetch = fetch, timeoutMs = 5000 }) {
   let res
   try {
-    res = await doFetch(`${url}/v1/limits`, { headers: { accept: 'application/json', authorization: `Bearer ${key}` }, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) })
+    res = await doFetch(`${url}/v1/limits`, { headers: { accept: 'application/json', authorization: `Bearer ${key}`, 'x-agentry-owner': SANDBOX_OWNER }, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) })
   } catch (error) {
     return { ok: false, error: failureKind(error) }
   }
