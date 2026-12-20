@@ -304,6 +304,20 @@ describe('Composer @ coding tools', () => {
   })
 })
 
+describe('Composer brain', () => {
+  const tools = [{ id: 'codex', name: 'Codex', hasSession: true, model: null }]
+  it('with a coding tool as the brain a plain message goes to it; a slash command stays a command', async () => {
+    const user = userEvent.setup()
+    const run = vi.fn(async () => {})
+    const onSend = vi.fn(async () => {})
+    render(<Composer onSend={onSend} coding={{ tools, run, brain: { tool: 'codex', onChange: vi.fn() } }} />)
+    await user.click(screen.getByRole('combobox', { name: 'Message input' }))
+    await user.keyboard('fix it{Enter}')
+    await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix it', false))
+    expect(onSend).not.toHaveBeenCalled()
+  })
+})
+
 describe('Composer model menu with an unavailable model', () => {
   it('shows it disabled with the reason', async () => {
     const settings: ComposerSettings = { models: [{ id: 'm1', available: true }, { id: 'm2', available: false, reason: 'No API key for DeepSeek' }], model: 'm1', onModelChange: vi.fn(), effort: 'auto', onEffortChange: vi.fn() }

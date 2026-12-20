@@ -285,6 +285,8 @@ export function Composer({
     /** The bot picker to merge into the same `@` menu, bots first. */
     lead?: ChatComposerTrigger | null
     run?(toolId: string, task: string, newSession: boolean): Promise<void>
+    /** The chat's brain: with a tool chosen, a message that names no tool goes to it (a `/` command stays a command). */
+    brain?: { tool: string | null; onChange(tool: string | null): void }
   }
 }) {
   const toast = useToast()
@@ -382,7 +384,8 @@ export function Composer({
     setSending(true)
     try {
       const files = attachments.files()
-      const direct = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles)
+      const brainTool = coding?.brain?.tool == null ? undefined : coding.tools.find((candidate) => candidate.id === coding.brain!.tool)
+      const direct = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles) ?? (brainTool === undefined || text.trimStart().startsWith('/') ? undefined : { tool: brainTool, task: text.trim() })
       if (direct !== undefined && coding?.run !== undefined) {
         if (direct.tool.reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${direct.tool.reason}`)
         if (files.length > 0) throw new AppCommandError('Attachments cannot go to a coding tool. Remove them to send.')
@@ -415,7 +418,8 @@ export function Composer({
   }
   submitRef.current = submit
 
-  const leading = coding?.run === undefined ? undefined : leadingTool(value, coding.tools, coding.botHandles)
+  const brainActive = coding?.run === undefined || coding.brain?.tool == null ? undefined : coding.tools.find((candidate) => candidate.id === coding.brain!.tool && candidate.reason === undefined)
+  const leading = coding?.run === undefined ? undefined : leadingTool(value, coding.tools, coding.botHandles) ?? brainActive
   // While a coding tool leads the message, the model button shows that tool's model.
   const { onModelChange: _model, onEffortChange: _effort, ...fixedSettings } = settings ?? ({} as ComposerSettings)
   const toolSettings: ComposerSettings | undefined = settings && leading !== undefined
@@ -426,12 +430,16 @@ export function Composer({
   const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer.types).includes('Files')
 
   const attach = <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
+  const brainChoices = coding?.run === undefined || coding.brain === undefined ? [] : coding.tools.filter((tool) => tool.reason === undefined)
+  const brainMenu = coding?.brain !== undefined && brainChoices.length > 0
+    ? <Selector label="Brain" isLabelHidden size="sm" variant="ghost" value={coding.brain.tool !== null && brainChoices.some((tool) => tool.id === coding.brain!.tool) ? coding.brain.tool : ''} onChange={(next) => coding.brain!.onChange(next === null || next === '' ? null : next)} options={[{ value: '', label: 'Agentry' }, ...brainChoices.map((tool) => ({ value: tool.id, label: tool.name }))]} />
+    : null
   const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} /> : null
 
   const controls = (
       <HStack gap={2} hAlign="between" vAlign="center" data-composer-controls="">
         <HStack gap={1} vAlign="center">{attach}{extraActions}</HStack>
-        <HStack gap={1} vAlign="center" xstyle={menuStyles.plain}>{menus}{modeControl}</HStack>
+        <HStack gap={1} vAlign="center" xstyle={menuStyles.plain}>{brainMenu}{menus}{modeControl}</HStack>
       </HStack>
   )
 

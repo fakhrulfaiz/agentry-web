@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-20: Brain, first slice: the composer has a Brain selector (Agentry, or a coding tool that is ready: Claude Code, Codex, Gemini CLI, OpenCode, your own agent). With a tool chosen, a plain message goes to it as `@tool message` (continuing the chat's last session; a `/` command stays a command), the model button shows the tool's model, and the chat stays an ordinary Agentry chat, so the agent hears the result with your next switch back. Remembered per chat in this browser; per agent, per bot and a switch with replay come later.
 - 2026-12-20: Connect agents: an installed ACP tool (OpenCode, Gemini CLI) now has a default-model selector ("Tool default" plus the models the tool offers, found when the row shows, with a Refresh button), saved like the Claude Code and Codex model. If the models cannot be found it falls back to a text field so an id can still be typed (for example `opencode/deepseek-v4.1-flash-free`). Needs the API's `POST /agents/coding-tools/{tool}/models`.
 - 2026-12-20: Bot mode roster: a "Roster view" menu switches to Compact rows (one line per bot with its status mark; the last message and time move into a tooltip), remembered in this browser; a folded section shows its bot count and a dot when a bot in it is working or needs you.
 - 2026-12-20: Connect agents, Coming later no longer lists Gemini CLI, OpenCode or "Any ACP agent": they work now (Gemini and OpenCode as agents, any other through Add agent).
