@@ -22,7 +22,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
 import { ArrowPathIcon, EllipsisHorizontalIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ApiError, isSignedOut } from '@/api/client'
+import { api, ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { brainValue, parseBrainValue } from '@/coding/brain'
 import { brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
@@ -483,9 +483,20 @@ function DefaultBrainRow({ list, onSaved }: { list: CodingToolList; onSaved(next
 
 const OWN = 'agentry'
 
+/** Whether bots here can also work in sandboxes (then an agent needs a sign-in for those too). */
+function useHasSandboxes(inApp: boolean): boolean {
+  const [has, setHas] = useState(false)
+  useEffect(() => {
+    if (!inApp) return
+    let alive = true
+    Promise.resolve().then(() => api.listSandboxProviders()).then(({ data }) => { if (alive) setHas(data.some((p) => p.name === 'sandbox' || p.name === 'e2b')) }, () => undefined)
+    return () => { alive = false }
+  }, [inApp])
+  return has
+}
+
 /** The desktop app's own list: each agent on this computer, with Install or Sign in until it can be used. */
-function HostAgents() {
-  const inApp = useInDesktopApp()
+function HostAgents({ inApp }: { inApp: boolean }) {
   const [found, setFound] = useState<Harness[]>([])
   useEffect(() => {
     if (!inApp) return
@@ -507,6 +518,8 @@ function HostAgents() {
 }
 
 export function CodingTools() {
+  const inApp = useInDesktopApp()
+  const hasSandboxes = useHasSandboxes(inApp)
   const [list, setList] = useState<CodingToolList | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [preferredError, setPreferredError] = useState<string | null>(null)
@@ -545,6 +558,8 @@ export function CodingTools() {
   if (list.data.length === 0) return null
 
   const signedIn = list.data.filter((t) => t.signed_in && !isAcp(t))
+  // In the desktop app the agents on this computer have their own list; what is left is the sign-in sandboxes use.
+  const shownTools = list.data.filter((tool) => tool.source !== 'custom' && (!inApp || (hasSandboxes && !isAcp(tool))))
   const setPreferred = async (id: string | null) => {
     setPreferredError(null)
     try {
@@ -582,11 +597,13 @@ export function CodingTools() {
           {preferredError !== null && <Text type="supporting" role="alert">{preferredError}</Text>}
         </VStack>
       )}
-      <HostAgents />
-      <SettingList label="Connected agents">
-        {list.data.filter((tool) => tool.source !== 'custom').map((tool) => <ToolRow key={tool.id} tool={tool} secretsEnabled={list.secrets_enabled} onChange={changed} />)}
+      {inApp && hasSandboxes && <Text weight="medium">On this computer</Text>}
+      <HostAgents inApp={inApp} />
+      {inApp && hasSandboxes && <Text weight="medium">In sandboxes</Text>}
+      {(shownTools.length > 0 || agents.length > 0) && <SettingList label={inApp ? 'In sandboxes' : 'Connected agents'}>
+        {shownTools.map((tool) => <ToolRow key={tool.id} tool={tool} secretsEnabled={list.secrets_enabled} onChange={changed} />)}
         {agents.map((agent) => <CustomAgentRow key={agent.id} agent={agent} onEdit={() => setDialog({ agent })} onChange={savedAgent} onRemoved={(id) => setAgents((current) => current.filter((a) => a.id !== id))} />)}
-      </SettingList>
+      </SettingList>}
       <HStack><Button variant="secondary" size="sm" label="Add agent" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setDialog({})} isDisabled={!list.secrets_enabled} /></HStack>
       <CustomAgentDialog isOpen={dialog !== null} agent={dialog?.agent} onClose={() => setDialog(null)} onSaved={savedAgent} />
     </VStack>

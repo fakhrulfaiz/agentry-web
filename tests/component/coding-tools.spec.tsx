@@ -277,3 +277,29 @@ describe('ACP tools', () => {
     expect(screen.getByText('Gemini CLI needs you to sign in: run gemini in a terminal')).toBeInTheDocument()
   })
 })
+
+describe('agents in the desktop app', () => {
+  const open = (providers: string[]) => {
+    vi.stubGlobal('agentryHost', { chooseFolder: async () => ({}), call: async (name: string, input: { action?: string }) => (name === 'agent' && input.action === 'state' ? { codex: { installed: false, signIn: 'here' } } : undefined) })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const path = new URL(url, 'http://x').pathname
+      if (path.endsWith('/agents/coding-tools')) return Response.json(list([tool({ installed: false, signed_in_here: false })]))
+      if (path.endsWith('/agents/harnesses')) return Response.json({ object: 'list', data: [{ id: 'coding:codex', name: 'Codex', kind: 'coding', available: false, reason: 'Codex is not installed on this computer', where: ['desktop'] }] })
+      if (path.endsWith('/environments/providers')) return Response.json({ object: 'list', data: providers.map((name) => ({ name, capabilities: {} })) })
+      return Response.json({ object: 'list', data: [] })
+    }))
+    render(<CodingTools />)
+  }
+  it('lists an agent once, with Install, while there is no sandbox service', async () => {
+    open(['local', 'host'])
+    expect(await screen.findByRole('button', { name: 'Install Codex' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign in to Codex' })).toBeNull()
+    expect(screen.queryByText('In sandboxes')).toBeNull()
+  })
+  it('tells this computer from sandboxes once a service is connected', async () => {
+    open(['local', 'host', 'sandbox'])
+    expect(await screen.findByRole('button', { name: 'Sign in to Codex' })).toBeInTheDocument()
+    expect(await screen.findByText('On this computer')).toBeInTheDocument()
+    expect(screen.getByText('In sandboxes')).toBeInTheDocument()
+  })
+})

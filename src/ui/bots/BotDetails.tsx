@@ -52,7 +52,8 @@ import { BotAvatar, botMascotOf } from '@/ui/bots/BotAvatar'
 import { BotMascotPicker } from '@/ui/bots/BotMascotPicker'
 import { canChatIn } from '@/ui/sandboxes/format'
 import { BotComputerSection } from '@/ui/bots/BotComputerSection'
-import { botComputerRow, COMPUTER_CHOICES, computerOf } from '@/ui/bots/computer'
+import { botComputerRow, computerChoices, computerOf, kindHere } from '@/ui/bots/computer'
+import { useComputerPlaces } from '@/ui/bots/use-computer-places'
 import { ApprovalsSetting } from '@/ui/shared/ApprovalsSetting'
 import { APPROVAL_LEVELS, approvalModeOf } from '@/approvals/levels'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
@@ -114,6 +115,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const [computerKind, setComputerKind] = useState<BotComputerKind>(() => computerOf(bot).kind)
   const [environmentId, setEnvironmentId] = useState(computerOf(bot).environment_id ?? '')
   const [computerRow, setComputerRow] = useState<BotComputer | undefined>(undefined)
+  const places = useComputerPlaces()
   useEffect(() => {
     // One list call; an older API without it just leaves the state line out.
     let alive = true
@@ -375,7 +377,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     { section: 'skills', icon: LightBulbIcon },
     { section: 'approvals', icon: ShieldCheckIcon, value: APPROVAL_LEVELS.find((l) => l.value === approvalModeOf(bot.approval_mode))?.short },
     { section: 'replays', icon: FilmIcon },
-    { section: 'where', icon: ServerStackIcon, value: COMPUTER_CHOICES.find((choice) => choice.kind === computerOf(bot).kind)?.title },
+    { section: 'where', icon: ServerStackIcon, value: computerChoices(places).find((choice) => choice.kind === kindHere(computerOf(bot).kind, places))?.title },
     { section: 'behaviour', icon: ChatBubbleLeftEllipsisIcon, value: bot.presence === 'paused' ? 'Paused' : undefined },
   ]
   // Agentry is managed by Agentry: only its behaviour (pause) and what it remembers are open.
@@ -582,7 +584,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                 onFolderError={setError}
               />
             )}
-            {section === 'where' && computerKind !== 'server' && (
+            {section === 'where' && kindHere(computerKind, places) !== 'server' && (
               <SettingList label="Screen recording">
                 <SettingRow
                   title="Record its screen while it works"

@@ -66,8 +66,9 @@ export function officeActivity(input: {
           computerNote,
           computer: computer
             ? {
-                title: COMPUTER_TITLE[computer.kind],
-                detail: computer.name ?? computerStateText(computer.kind, computer.state),
+                // This computer is called that, whatever kind the bot was set to.
+                title: computer.name === 'This computer' ? computer.name : COMPUTER_TITLE[computer.kind],
+                detail: computer.name === 'This computer' ? computerStateText(computer.kind, computer.state) : computer.name ?? computerStateText(computer.kind, computer.state),
                 state: computer.state,
                 environmentId: computer.environment_id,
               }

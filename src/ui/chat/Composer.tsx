@@ -512,8 +512,8 @@ export function Composer({
         ) : undefined
       }
       sendButton={<ChatSendButton isDisabled={attachments.uploading && !stopShown ? true : undefined} />}
-      footerActions={slim ? undefined : <>{attach}{extraActions}{modeControl}</>}
-      sendActions={slim ? undefined : <>{brainMenu}{menus}</>}
+      footerActions={slim ? undefined : <HStack gap={1} vAlign="center" wrap="nowrap">{attach}{extraActions}{modeControl}</HStack>}
+      sendActions={slim ? undefined : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-tail="">{brainMenu}{menus}</HStack>}
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />
     {slim && controls}

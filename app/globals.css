@@ -145,6 +145,15 @@ body:has([data-testid='ask-dock'], [data-testid='canvas-split']) [data-ask-float
   display: none;
 }
 
+/* One row in a narrow column too (beside a canvas): a long model name gives way, nothing drops to a second line. */
+.astryx-chat-composer :has(> [data-composer-tail]) {
+  flex-shrink: 1;
+  min-width: 0;
+}
+[data-composer-tail] {
+  min-width: 0;
+}
+
 /* A composer floating over a canvas: the dock is its box. */
 [data-tucked] .astryx-chat-composer,
 [data-tucked] .astryx-chat-composer > div {

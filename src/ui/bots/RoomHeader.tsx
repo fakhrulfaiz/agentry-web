@@ -14,6 +14,7 @@ import { StackItem } from '@astryxdesign/core/Layout'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Text } from '@astryxdesign/core/Text'
 import { ComputerDesktopIcon, InboxIcon } from '@heroicons/react/24/outline'
+import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
 import type { Bot, Room } from '@/api/types'
 import { BotAvatar, botMascotOf } from './BotAvatar'
@@ -25,6 +26,8 @@ import { computerOf } from './computer'
 import { RoomComputerDialog } from './RoomComputerDialog'
 import { botPanel, useBotPanelView } from './panel-store'
 import type { RoomStatus } from './room-status'
+
+const styles = stylex.create({ chat: { flexShrink: 1, minInlineSize: 0, overflow: 'hidden' } })
 
 export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop, isEmpty, onError, onChanged }: {
   room: Room | null
@@ -64,7 +67,7 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
   const onComputer = desktop ? panelView === 'watch' : preview.state.open && preview.state.active === `view:${BROWSER_VIEW}`
 
   return (
-    <HStack gap={2} vAlign="center">
+    <HStack gap={2} vAlign="center" wrap="nowrap">
       {bot === undefined ? <Heading level={1}>{title}</Heading> : (
         <Heading level={1}>
           <Button
@@ -78,8 +81,9 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
           </Button>
         </Heading>
       )}
-      {bot !== undefined && room !== null && <ChatSwitcher botId={bot.id} botName={bot.name} room={room} isEmpty={isEmpty} onError={onError} />}
-      {statusText !== null && <Text type="supporting" color="secondary">{statusText}</Text>}
+      {/* Beside an open panel the chat's name gives way, never the buttons. */}
+      {bot !== undefined && room !== null && <HStack xstyle={styles.chat}><ChatSwitcher botId={bot.id} botName={bot.name} room={room} isEmpty={isEmpty} onError={onError} /></HStack>}
+      {statusText !== null && <Text type="supporting" color="secondary" textWrap="nowrap">{statusText}</Text>}
       <StackItem size="fill" />
       <IconButton
         label="Inbox"

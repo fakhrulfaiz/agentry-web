@@ -20,7 +20,7 @@ export interface ComputerPlaces { here: boolean; sandboxes: boolean }
  * computer and comes first; without a sandbox service the kinds that need one stay listed, off.
  */
 export function computerChoices({ here, sandboxes }: ComputerPlaces): Array<(typeof COMPUTER_CHOICES)[number] & { needsSandbox?: true }> {
-  const mine = COMPUTER_CHOICES.map((choice) => (here && choice.kind === 'server' ? { ...choice, title: 'This computer', blurb: 'Its folder, a terminal and the app’s browser.' } : here && choice.kind === 'sandbox' ? { ...choice, title: sandboxes ? 'A sandbox or folder you choose' : 'A folder you choose', blurb: 'On this computer, or a sandbox.' } : choice))
+  const mine = COMPUTER_CHOICES.map((choice) => (here && choice.kind === 'server' ? { ...choice, title: 'This computer', blurb: 'Its folder, a terminal and the app’s browser.' } : here && choice.kind === 'sandbox' ? { ...choice, title: sandboxes ? 'A sandbox or folder you choose' : 'A folder you choose', blurb: sandboxes ? 'On this computer, or a sandbox.' : 'On this computer.' } : choice))
   const ordered = here ? [...mine.filter((choice) => choice.kind === 'server'), ...mine.filter((choice) => choice.kind === 'sandbox'), ...mine.filter((choice) => choice.kind !== 'server' && choice.kind !== 'sandbox')] : mine
   return ordered.map((choice) => (sandboxes || choice.kind === 'server' || (here && choice.kind === 'sandbox') ? choice : { ...choice, needsSandbox: true as const }))
 }
