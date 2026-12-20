@@ -31,7 +31,8 @@ import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIco
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import { brainSections, brainValue, parseBrainValue, type Brain } from '@/coding/brain'
+import { brainValue, parseBrainValue, type Brain } from '@/coding/brain'
+import { brainIcon, brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
 import { codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
 import { onModelsChanged } from '@/api/models-changed'
 import type { ApprovalMode, BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
@@ -422,12 +423,11 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           </List>
           <Selector
             label="Model"
-            startIcon={SparklesIcon}
             hasSearch={models.length + harnessList.reduce((count, entry) => count + (entry.models?.length ?? 0), 0) > 8}
             options={[
-              ...(defaultBrain !== null ? [{ type: 'section' as const, title: 'Default', options: [{ value: FOLLOW_DEFAULT, label: `Follow my default (${harnessList.find((entry) => entry.id === `coding:${defaultBrain.tool}`)?.name ?? defaultBrain.tool})` }] }] : []),
-              { type: 'section' as const, title: 'Agentry', options: modelSelectorOptions(models, savedModel ?? model) },
-              ...brainSections(harnessList, brain),
+              ...(defaultBrain !== null ? [{ type: 'section' as const, title: 'Default', options: [{ value: FOLLOW_DEFAULT, label: `Follow my default (${harnessList.find((entry) => entry.id === `coding:${defaultBrain.tool}`)?.name ?? defaultBrain.tool})`, icon: brainIcon(defaultBrain) }] }] : []),
+              { type: 'section' as const, title: 'Agentry', options: withAgentryIcon(modelSelectorOptions(models, savedModel ?? model)) },
+              ...brainOptions(harnessList, brain),
             ]}
             value={ownBrain === undefined && defaultBrain !== null ? FOLLOW_DEFAULT : brain === null ? savedModel ?? model : brainValue(brain)}
             placeholder="Default"

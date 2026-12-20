@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src file:">
 <title>Agentry</title>
 <style>
   :root { color-scheme: light dark; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -53,6 +53,12 @@
   .card.off { color: var(--quiet); cursor: default; }
   .card .name { font-weight: 500; }
   .card .why { grid-column: 2; font-size: 12px; color: var(--quiet); overflow-wrap: anywhere; }
+  .card.logo { grid-template-columns: auto auto 1fr; }
+  .card.logo .why { grid-column: 3; }
+  /* Logos are drawn for light pages, so they sit on a white tile in both themes. */
+  .tile { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; background: #fff; border: 1px solid var(--line); color: #19398d; font-size: 13px; font-weight: 600; }
+  .tile img, .tile .mark { width: 18px; height: 18px; color: inherit; }
+  .card.off .tile { opacity: 0.55; }
   .ghost { height: 45px; border-radius: 10px; background: var(--line); animation: breathe 1.2s ease-in-out infinite alternate; }
   .path { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; display: grid; align-items: center; }
   @keyframes step { from { opacity: 0; transform: translateX(12px); } }
@@ -214,6 +220,16 @@
 
   // Step 3: the brain new chats and bots start with: Agentry's own loop, or an agent found on this computer.
   let choice = null
+  // Each brain's own logo: Agentry's mark for its own loop, the agent's where there is one, else its first letter.
+  const LOGOS = { 'claude-code': 'claude', codex: 'openai', gemini: 'gemini', opencode: 'opencode' }
+  function logoOf(id, name) {
+    const tile = document.createElement('span'); tile.className = 'tile'; tile.setAttribute('aria-hidden', 'true')
+    if (id === null) { tile.append(document.querySelector('.brand .mark').cloneNode(true)); return tile }
+    const letter = () => { tile.textContent = name.slice(0, 1) }
+    if (!Object.hasOwn(LOGOS, id)) { letter(); return tile }
+    const img = document.createElement('img'); img.alt = ''; img.onerror = letter; img.src = `../assets/logos/${LOGOS[id]}.svg`
+    tile.append(img); return tile
+  }
   const card = (value, name, why, off) => {
     const el = document.createElement('label')
     el.className = 'card' + (off ? ' off' : '')
@@ -221,7 +237,8 @@
     radio.type = 'radio'; radio.name = 'brain'; radio.disabled = !!off
     radio.addEventListener('change', () => { choice = value; for (const c of $('brainCards').children) c.classList.toggle('on', c === el) })
     const title = document.createElement('span'); title.className = 'name'; title.textContent = name
-    el.append(radio, title)
+    el.classList.add('logo')
+    el.append(radio, logoOf(value, name), title)
     if (why) { const line = document.createElement('span'); line.className = 'why'; line.textContent = why; el.append(line) }
     return { el, radio }
   }

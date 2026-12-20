@@ -24,7 +24,8 @@ import { ArrowPathIcon, EllipsisHorizontalIcon, PlusIcon } from '@heroicons/reac
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import { brainSections, brainValue, parseBrainValue } from '@/coding/brain'
+import { brainValue, parseBrainValue } from '@/coding/brain'
+import { brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
 import { checkLine, codingLogo, codingProblem, codingTools, customAgents, isAcp, planLine, type CodingTool, type CodingToolList, type CustomAgent, type HarnessModel, type Harness, harnesses as harnessApi, type GitIdentity, type SignInStart } from '@/coding/tools'
 import { goToLogin } from '@/chat/use-conversation'
 import { AppLogo } from '@/ui/shared/AppLogo'
@@ -452,7 +453,7 @@ function DefaultBrainRow({ list, onSaved }: { list: CodingToolList; onSaved(next
       setSaving(false)
     }
   }
-  const sections = brainSections(harnessList, current)
+  const sections = brainOptions(harnessList, current)
   return (
     <>
       <SettingRow
@@ -469,7 +470,7 @@ function DefaultBrainRow({ list, onSaved }: { list: CodingToolList; onSaved(next
             hasSearch={sections.reduce((count, section) => count + section.options.length, 0) > 8}
             value={current === null ? OWN : brainValue(current)}
             onChange={(value) => void choose(value)}
-            options={[{ value: OWN, label: 'Agentry' }, ...sections]}
+            options={[...withAgentryIcon([{ value: OWN, label: 'Agentry' }]), ...sections]}
           />
         }
       />

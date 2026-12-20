@@ -47,7 +47,8 @@ import { AvatarPicker } from './AvatarPicker'
 import { DelegationSection } from './DelegationSection'
 import { HandOverCoding } from './HandOverCoding'
 import { HANDED_OVER_TOOLS, codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
-import { brainSections, brainValue, parseBrainValue, type Brain } from '@/coding/brain'
+import { brainValue, parseBrainValue, type Brain } from '@/coding/brain'
+import { brainIcon, brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
 import { LearningSection, NO_LEARNING } from './LearningSection'
 import { SkillsSection } from './SkillsSection'
 import { McpServersSection } from './McpServersSection'
@@ -411,9 +412,9 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
               label="Model"
               hasSearch={models.length + harnessList.reduce((count, entry) => count + (entry.models?.length ?? 0), 0) > 8}
               options={[
-                { type: 'section' as const, title: 'Default', options: [{ value: FOLLOW_DEFAULT, label: 'Follow my default' }] },
-                { type: 'section' as const, title: 'Agentry', options: modelSelectorOptions(models, form.model) },
-                ...brainSections(harnessList, typeof form.brain === 'object' ? form.brain : null),
+                { type: 'section' as const, title: 'Default', options: [{ value: FOLLOW_DEFAULT, label: 'Follow my default', icon: brainIcon(defaultBrain) }] },
+                { type: 'section' as const, title: 'Agentry', options: withAgentryIcon(modelSelectorOptions(models, form.model)) },
+                ...brainOptions(harnessList, typeof form.brain === 'object' ? form.brain : null),
               ]}
               value={form.brain === 'default' ? FOLLOW_DEFAULT : form.brain === null ? form.model : brainValue(form.brain)}
               onChange={(value) => {
