@@ -5,6 +5,7 @@ export const CHANNEL_SAVE = 'firstrun:save-key'
 export const CHANNEL_LATER = 'firstrun:later'
 export const CHANNEL_BRAINS = 'firstrun:brains'
 export const CHANNEL_SAVE_BRAIN = 'firstrun:save-brain'
+export const CHANNEL_SAVE_UI = 'firstrun:save-ui'
 export const CHANNEL_PICK_FOLDER = 'firstrun:pick-folder'
 export const CHANNEL_FINISH = 'firstrun:finish'
 
@@ -16,12 +17,13 @@ export function needsWelcome(settings, secrets) {
 /**
  * @param {{ ipcMain: any, secrets: any, isOurPage(url: string): boolean,
  *   onSaved(key: string): void | Promise<void>, onLater(): void,
+ *   ui?: { save(scope: string): Promise<object> },
  *   brain?: { list(): Promise<object[]>, save(brain: { tool: string } | null): Promise<object> },
  *   folder?: { pick(): Promise<object>, finish(path: string | null): Promise<object> } }} deps
  *   `folder` is the workspace step: `pick` the native folder dialog (run
  *   here, in the main process), `finish` saves the choice (null = the default) and leaves the welcome page.
  */
-export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater, folder, brain }) {
+export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater, folder, brain, ui }) {
   // Only the app's own local pages may call these, never the web app's pages.
   const trusted = (event) => isOurPage(event.senderFrame?.url ?? '')
   ipcMain.handle(CHANNEL_SAVE, async (event, value, force) => {
@@ -42,6 +44,12 @@ export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLa
     onLater()
     return { ok: true }
   })
+  if (ui) {
+    ipcMain.handle(CHANNEL_SAVE_UI, async (event, value) => {
+      if (!trusted(event)) return { error: 'forbidden' }
+      return ui.save(typeof value === 'string' ? value : '')
+    })
+  }
   if (brain) {
     ipcMain.handle(CHANNEL_BRAINS, async (event) => {
       if (!trusted(event)) return { error: 'forbidden' }

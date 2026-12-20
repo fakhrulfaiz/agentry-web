@@ -34,7 +34,7 @@ import { createManager, titleFor } from './manager.mjs'
 import { createSessionGuard } from './sessions.mjs'
 import { startupConnection } from './switcher.mjs'
 import { createSecrets } from './secrets.mjs'
-import { KNOWN_FEATURES, loadSettings, saveSettings } from './settings.mjs'
+import { KNOWN_FEATURES, UI_SCOPES, loadSettings, saveSettings } from './settings.mjs'
 import { createTray } from './tray.mjs'
 import { DOT_COLORS, createWindowController } from './window.mjs'
 
@@ -151,7 +151,7 @@ function run() {
     connections: (manager?.connections.list() ?? []).map((c) => ({ id: c.id, name: c.name, active: manager.connections.active().id === c.id, icon: dotIcon(c.color) })),
     tooltip: manager?.tooltip() ?? 'Agentry',
     ports: handle === null ? undefined : { api: new URL(handle.apiUrl).port, web: new URL(handle.webUrl).port },
-    autostart: settings.autostart, features: settings.features, known: KNOWN_FEATURES,
+    autostart: settings.autostart, features: settings.features, known: KNOWN_FEATURES, ui: settings.ui,
     handlers: {
       open: () => lifecycle.onSecondInstance(),
       modelKey: () => { keyOnly = true; windows?.showWelcome({ only: 'key' }); lifecycle.onSecondInstance() },
@@ -163,6 +163,7 @@ function run() {
         const result = picked.path ? await changeWorkspace(picked.path) : picked
         if (result.error) dialog.showErrorBox('Workspace folder', result.message)
       },
+      ui: async (scope) => { applySettings({ ui: scope }); await handle?.update({ ui: scope }); windows?.get()?.webContents.loadURL(handle.webUrl) },
       autostart: (on) => { applySettings({ autostart: on }); setAutostart(on, process.platform, { app, fs, home: homedir(), exec: process.env.APPIMAGE ?? process.execPath }) },
       feature: async (id, on) => {
         const features = on ? [...new Set([...settings.features, id])] : settings.features.filter((f) => f !== id)
@@ -187,7 +188,7 @@ function run() {
     }
     workspaceRoot = startupWorkspace()
     try {
-      handle = await startAgentry({ workspaceRoot, resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
+      handle = await startAgentry({ workspaceRoot, resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)
@@ -250,6 +251,7 @@ function run() {
     const apiCall = { apiUrl: handle.apiUrl, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } }
     registerFirstRunIpc({
       ipcMain, secrets,
+      ui: { save: async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; applySettings({ ui: scope }); await handle.update({ ui: scope }); return { ok: true } } },
       brain: { list: () => listBrains(apiCall), save: (brain) => saveBrain(apiCall, brain) }, isOurPage: (url) => url.startsWith('file://'),
       onSaved: async (key) => { applySettings({ setupDone: true }); await handle.update({ modelKey: key }) },
       onLater: () => { applySettings({ setupDone: true }) },

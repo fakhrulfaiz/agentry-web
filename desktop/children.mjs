@@ -91,13 +91,13 @@ function linkProfile(profileDir, apiPackage, patchFile) {
 
 /**
  * @typedef {{ api: string, web: string, apiPort: number, webPort: number }} AppState
- * @param {{ resources: string, userData: string, dev?: boolean, features?: string[], modelKey?: string, workspaceRoot?: string,
+ * @param {{ resources: string, userData: string, dev?: boolean, features?: string[], ui?: string, modelKey?: string, workspaceRoot?: string,
  *   sandbox?: () => ({ url: string, key: string } | undefined), hostHome?: string, hostSystem?: Record<string, string | undefined>,
  *   secrets?: { get(name: string): string | undefined, set(name: string, value: string): void },
  *   checkouts?: object, runtime?: string, onState?: (state: AppState) => void }} opts
  * @param {{ supervise?: typeof realSupervise, paths?: ReturnType<typeof resolvePaths> }} [deps]
  * @returns {Promise<{ webUrl: string, apiUrl: string, key: string, ready: Promise<void>, pids(): { api?: number, web?: number },
- *   state(): AppState, update(change: { features?: string[], modelKey?: string, workspaceRoot?: string }): Promise<void>, stop(): Promise<void> }>}
+ *   state(): AppState, update(change: { features?: string[], ui?: string, modelKey?: string, workspaceRoot?: string }): Promise<void>, stop(): Promise<void> }>}
  */
 export async function startAgentry(opts, deps = {}) {
   const supervise = deps.supervise ?? realSupervise
@@ -164,11 +164,13 @@ export async function startAgentry(opts, deps = {}) {
     AGENTRY_API_URL: upstream,
     AGENTRY_WEB_SESSION_SECRET: sessionSecret,
     AGENTRY_WEB_DATA_DIR: join(userData, 'web-data'),
+    ...(ui !== 'both' ? { AGENTRY_WEB_UI: ui } : {}),
     ...(paths.webStandalone ? { AGENTRY_WEB_STANDALONE_SERVER: '1' } : {}),
   }, BLANKED_NAMES)
 
   let upstreamUrl = apiUrl
   let features = opts.features ?? ['bots']
+  let ui = opts.ui ?? 'both'
   let modelKey = opts.modelKey
   const state = { api: 'starting', web: 'waiting', apiPort, webPort }
   const emit = () => opts.onState?.({ ...state })
@@ -219,6 +221,12 @@ export async function startAgentry(opts, deps = {}) {
       await apiSup.restart({ env: apiEnv(features, modelKey) })
     },
     async update(change) {
+      if (change.ui && change.ui !== ui) {
+        ui = change.ui
+        // Only the web server shows or hides parts; the API is untouched.
+        if (webSup) await webSup.restart({ env: webEnvFor(upstreamUrl) })
+      }
+      if (!change.features && !('modelKey' in change) && !change.workspaceRoot) return
       if (change.features) features = change.features
       if ('modelKey' in change) modelKey = change.modelKey
       if (change.workspaceRoot) { workspaceRoot = change.workspaceRoot; mkdirSync(workspaceRoot, { recursive: true }) }

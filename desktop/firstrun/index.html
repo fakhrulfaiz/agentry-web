@@ -43,6 +43,14 @@
     <button type="submit" class="primary" id="save">Save</button>
   </div>
 </form>
+<form id="uiForm" hidden>
+  <h1>Show</h1>
+  <div class="cards" id="uiCards" role="radiogroup" aria-label="Show"></div>
+  <div class="error" id="uiError" role="alert"></div>
+  <div class="row">
+    <button type="submit" class="primary" id="uiContinue">Continue</button>
+  </div>
+</form>
 <form id="brainForm" hidden>
   <h1>Brain</h1>
   <div class="cards" id="brainCards" role="radiogroup" aria-label="Brain"></div>
@@ -85,15 +93,42 @@
   function next() {
     if (params.get('only') === 'key') { window.agentryDesktop.finish(null); return }
     $('form').hidden = true
-    showBrains()
+    showUi()
   }
+
+  // Step 2: what the window shows. The API keeps everything either way; this only picks the pages and lists.
+  let scope = 'both'
+  function showUi() {
+    $('uiForm').hidden = false
+    const rows = [['both', 'Chats, agents and bots', ''], ['chat', 'Chats and agents', 'No bots in the sidebar'], ['bots', 'Bots', 'Opens on the bots']]
+    $('uiCards').replaceChildren(...rows.map(([value, name, why]) => {
+      const el = document.createElement('label')
+      el.className = 'card' + (value === scope ? ' on' : '')
+      const radio = document.createElement('input')
+      radio.type = 'radio'; radio.name = 'ui'; radio.checked = value === scope
+      radio.addEventListener('change', () => { scope = value; for (const c of $('uiCards').children) c.classList.toggle('on', c === el) })
+      const title = document.createElement('span'); title.className = 'name'; title.textContent = name
+      el.append(radio, title)
+      if (why) { const line = document.createElement('span'); line.className = 'why'; line.textContent = why; el.append(line) }
+      return el
+    }))
+  }
+  $('uiForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    $('uiError').textContent = ''
+    $('uiContinue').disabled = true
+    const result = await window.agentryDesktop.saveUi(scope)
+    if (result && result.error) { $('uiError').textContent = 'Could not save'; $('uiContinue').disabled = false; return }
+    $('uiForm').hidden = true
+    showBrains()
+  })
   function toFolder() {
     $('brainForm').hidden = true
     $('folderForm').hidden = false
     show()
   }
 
-  // Step 2: the brain new chats and bots start with: Agentry's own loop, or an agent found on this computer.
+  // Step 3: the brain new chats and bots start with: Agentry's own loop, or an agent found on this computer.
   let choice = null
   const card = (value, name, why, off) => {
     const el = document.createElement('label')

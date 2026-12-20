@@ -24,6 +24,10 @@ export function trayTemplate(s) {
     { type: 'separator' },
     { label: 'Start at login', type: 'checkbox', checked: s.autostart, click: (item) => s.handlers.autostart(item.checked) },
     {
+      label: 'Show',
+      submenu: [['both', 'Chats and bots'], ['chat', 'Chats and agents only'], ['bots', 'Bots only']].map(([id, label]) => ({ label, type: 'radio', checked: (s.ui ?? 'both') === id, click: () => s.handlers.ui(id) })),
+    },
+    {
       label: 'Features',
       submenu: s.known.map((id) => ({
         label: FEATURE_LABELS[id] ?? id, type: 'checkbox', checked: s.features.includes(id),
