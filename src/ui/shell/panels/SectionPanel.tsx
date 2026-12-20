@@ -7,6 +7,7 @@ import { Text } from '@astryxdesign/core/Text'
 import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
 import { PanelList } from './PanelList'
+import { PlaceSwitcher } from '../PlaceSwitcher'
 import { UserMenu, type ShellIdentity } from '../UserMenu'
 
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
@@ -48,7 +49,7 @@ export function SectionPanel({ title, action, identity, topContent, children }: 
         </HStack>
       }
       {...(topContent === undefined ? {} : { topContent })}
-      footer={<UserMenu identity={identity} />}
+      footer={<><PlaceSwitcher /><UserMenu identity={identity} /></>}
     >
       {children}
     </SideNav>

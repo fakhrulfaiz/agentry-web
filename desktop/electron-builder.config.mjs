@@ -23,7 +23,7 @@ export default {
   electronVersion: '44.11.5',
   asar: false,
   directories: { output: 'dist' },
-  files: ['*.mjs', '*.cjs', '!electron-builder.config.mjs', '!installer.nsh', 'pages/**', 'firstrun/**', 'assets/**', 'package.json'],
+  files: ['*.mjs', '*.cjs', '!electron-builder.config.mjs', '!installer.nsh', '!installer-unpack.nsh', 'pages/**', 'firstrun/**', 'assets/**', 'package.json'],
 
   extraResources: [
     { from: 'resources/dsh/node_modules', to: 'dsh/node_modules' },

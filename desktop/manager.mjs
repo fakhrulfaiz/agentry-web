@@ -119,6 +119,8 @@ export function createManager(deps) {
       const suffix = status.state === 'blocked' ? ' (key rejected)' : status.state === 'transient' && status.cantReach ? " (can't reach)" : ''
       return `${titleFor(c)}${suffix}`
     },
+    /** The places this window can show, for the switcher in the app: names and colours, never an address or a key. */
+    places: () => connections.list().map((c) => ({ id: c.id, name: c.name, color: deps.colors[c.color], active: c.id === connections.active().id })),
     start() { if (!started) { started = true; monitor.start() } },
     stop() { monitor.stop() },
     focus() { monitor.kick() },

@@ -4,6 +4,10 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-21: Fix: on Windows the desktop app could not save a server's key, so Add did nothing and said nothing. The key's file name had a colon, which Windows does not take; names are now plain (`desktop/secrets.mjs`), keys saved under the old name elsewhere are still read. Version 0.8.2.
+- 2026-12-21: Desktop app, Servers and Sandbox service pages: every button says what it is doing (Checking, Connecting, Opening), a missing field is named, a failure always has a message, and a server that was added is marked with "Open it".
+- 2026-12-21: Desktop app: with a server connected, the place shown (This computer or the server) is named above the profile, and switches there (`src/ui/shell/PlaceSwitcher.tsx`). Each place keeps its own chats and bots.
+- 2026-12-21: The Windows installer names each step, shows a percentage while it unpacks and keeps its bar moving (`desktop/installer.nsh`, `desktop/installer-unpack.nsh`).
 - 2026-12-20: Fix: the desktop app connects to a sandbox service whose key several owners share (the usual set-up); it answered "not an Agentry sandbox service" to the right address and key. Version 0.8.1.
 - 2026-12-20: Fix: in the desktop app a bot's chat follows its live work (progress, files, browser); it looked for a session on a computer the bot has no record of, so it never found one.
 - 2026-12-20: One composer layout everywhere: attach and permissions on the left, model, effort and Send on the right, inside the box (new chat, open chats, beside and over a sheet, Ask Agentry). The floating composer has no Options button any more. The Office chat uses the real composer, chat bubbles and an icon header. Bot chats no longer offer Attach: a bot takes words only, and the file was dropped without a word.

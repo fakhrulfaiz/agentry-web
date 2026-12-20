@@ -44,6 +44,7 @@ import { ArchivedProjectsDialog, DeleteProjectDialog, MoveProjectDialog, Project
 import { announceProjects, useProjectChanges } from './project-events'
 import { groupSessionsForSidebar, type SidebarSection } from './project-groups'
 import { DeleteDialog, isStarred, RenameDialog, SESSIONS_CHANGED, useSessionChanges, useStarToggle } from './session-actions'
+import { PlaceSwitcher } from './PlaceSwitcher'
 import { UserMenu, type ShellIdentity } from './UserMenu'
 import { SectionHeader } from './SectionHeader'
 import { SidebarDock, type DockItem } from './SidebarDock'
@@ -656,6 +657,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
         footer={
           <VStack gap={2}>
             <VStack xstyle={styles.narrowOnly}><SidebarDock items={dockItems} pathname={pathname} isCollapsed={collapsed} /></VStack>
+            <PlaceSwitcher />
             <UserMenu identity={identity} />
           </VStack>
         }

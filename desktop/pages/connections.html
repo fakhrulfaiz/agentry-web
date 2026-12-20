@@ -37,6 +37,15 @@
   header { display: flex; align-items: center; justify-content: space-between; }
   form { display: grid; gap: 12px; }
   label { display: grid; gap: 6px; font-weight: 500; }
+  /* A button at work keeps its width, says what it does and shows that it is moving. */
+  button.busy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; opacity: 1 !important; cursor: progress; }
+  button.busy::before { content: ''; width: 13px; height: 13px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: turn 0.8s linear infinite; }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  .done { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, #16a34a 45%, var(--line)); background: color-mix(in srgb, #16a34a 9%, var(--card)); font-weight: 500; animation: show 200ms var(--ease); }
+  .done button { margin-left: auto; }
+  .done[hidden] { display: none; }
+  .row.new { animation: fresh 2.4s ease-out; }
+  @keyframes fresh { from { background: color-mix(in srgb, #16a34a 22%, var(--card)); } }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .pair input { width: 100%; min-width: 0; min-height: 40px; font-weight: 400; }
   input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
@@ -44,7 +53,7 @@
   button.danger { color: var(--bad); border-color: currentColor; }
   .error:empty, .line:empty { display: none; }
   @media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } button.busy::before { border-right-color: currentColor; opacity: 0.6; } }
   .actions { display: flex; gap: 8px; justify-content: flex-end; }
   button { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -83,6 +92,7 @@
       <label>Or the code it shows<input id="code" autocomplete="off" spellcheck="false"></label>
     </div>
     <div class="error" id="addError" role="alert"></div>
+    <div class="done" id="addDone" role="status" hidden><span id="addDoneText"></span><button type="button" id="addOpen">Open it</button></div>
     <div class="actions"><button type="submit" class="primary" id="addBtn">Add</button></div>
   </form>
   <div class="line">Bots live on the computer or server where they were made. Do not give one Telegram bot token to two of them.</div>
@@ -97,6 +107,7 @@
       <label>Key<input id="sbxKey" type="password" autocomplete="off" spellcheck="false"></label>
     </div>
     <div class="error" id="sbxError" role="alert"></div>
+    <div class="done" id="sbxDone" role="status" hidden><span>Connected. New bots and chats can use sandboxes now.</span></div>
     <div class="actions"><button type="button" class="start" id="sbxHow">How to run one</button><button type="button" id="sbxOff">Disconnect</button><button type="submit" class="primary" id="sbxBtn">Test and connect</button></div>
   </form>
   </section>
@@ -116,6 +127,14 @@
     button.onblur = button.onmouseleave = calm
     return button
   }
+  /** Runs `work` while its button says so; nothing can go wrong in silence. @returns the answer, or `{ error, message }` */
+  async function during(button, words, work) {
+    if (button.classList.contains('busy')) return { error: 'busy' }
+    const was = button.textContent
+    button.style.minWidth = `${button.offsetWidth}px`; button.textContent = words; button.classList.add('busy'); button.disabled = true; button.setAttribute('aria-busy', 'true')
+    try { return (await work()) || {} } catch { return { error: 'failed' } } finally { button.textContent = was; button.classList.remove('busy'); button.disabled = false; button.removeAttribute('aria-busy') }
+  }
+  let added = null // the server just added, marked once in the list
   async function load() {
     const { connections, failed } = await api.state()
     const rows = $('rows'); rows.replaceChildren()
@@ -128,7 +147,8 @@
       const sub = el('div', { className: `sub${c.state === 'blocked' || failed[c.id] ? ' bad' : ''}` }, [c.host, failed[c.id] || status].filter(Boolean).join(' · '))
       const info = el('div', { className: 'grow' }, el('div', { className: 'name' }, c.name), sub)
       const row = el('div', { className: `row${c.active ? ' active' : ''}` }, dot, info)
-      if (!c.active) row.append(el('button', { onclick: () => api.select(c.id).then(load) }, c.id in failed ? 'Try again' : 'Switch'))
+      if (c.id === added) { row.classList.add('new'); added = null }
+      if (!c.active) row.append(el('button', { onclick: async (event) => { await during(event.currentTarget, 'Opening', () => api.select(c.id)); load() } }, c.id in failed ? 'Try again' : 'Switch'))
       if (c.kind === 'server') row.append(removeButton(c))
       if (c.state === 'blocked' && c.reason === 'key-rejected') {
         const key = el('input', { type: 'password', placeholder: 'New key', autocomplete: 'off' })
@@ -144,13 +164,20 @@
   }
   $('add').addEventListener('submit', async (event) => {
     event.preventDefault()
-    $('addBtn').disabled = true; $('addError').textContent = ''
-    const r = await api.add({ name: $('name').value, url: $('url').value, key: $('key').value, code: $('code').value })
-    $('addBtn').disabled = false
-    if (r.error) { $('addError').textContent = r.message || 'Could not add the server'; return }
+    $('addError').textContent = ''; $('addDone').hidden = true
+    const given = { name: $('name').value.trim(), url: $('url').value.trim(), key: $('key').value.trim(), code: $('code').value.trim() }
+    if (!given.url) { $('addError').textContent = 'Enter the address'; $('url').focus(); return }
+    if (!given.key && !given.code) { $('addError').textContent = 'Enter a key, or the code the other computer shows'; $('key').focus(); return }
+    const r = await during($('addBtn'), 'Checking', () => api.add(given))
+    if (r.error) { if (r.error !== 'busy') $('addError').textContent = r.message || 'Could not add the server. Try again.'; return }
     $('name').value = $('url').value = $('key').value = $('code').value = ''
-    load()
+    added = r.id
+    await load()
+    const name = document.querySelector('.row.new .name'); $('addDoneText').textContent = `${name ? name.textContent : 'The server'} was added`
+    $('addOpen').onclick = async () => { const opened = await during($('addOpen'), 'Opening', () => api.select(r.id)); if (opened.error) $('addError').textContent = opened.message || 'Could not open it. Try Switch in the list.'; load() }
+    $('addDone').hidden = false
   })
+  $('add').addEventListener('input', () => { $('addDone').hidden = true; $('addError').textContent = '' })
   // Two different things, each on its own page: another Agentry to open, and where bots get computers.
   function showTab(view) {
     for (const [tab, panel, name] of [['tabServers', 'servers', 'servers'], ['tabSandbox', 'sandbox', 'sandbox']]) {
@@ -179,14 +206,15 @@
   }
   $('sbx').addEventListener('submit', async (event) => {
     event.preventDefault()
-    $('sbxBtn').disabled = true; $('sbxError').textContent = ''
-    const r = await api.sandbox.connect({ url: $('sbxUrl').value, key: $('sbxKey').value })
-    $('sbxBtn').disabled = false
-    if (r.error) { $('sbxError').textContent = r.message || 'Could not connect'; return }
+    $('sbxError').textContent = ''; $('sbxDone').hidden = true
+    if (!$('sbxUrl').value.trim()) { $('sbxError').textContent = 'Enter the address'; $('sbxUrl').focus(); return }
+    const r = await during($('sbxBtn'), 'Connecting', () => api.sandbox.connect({ url: $('sbxUrl').value, key: $('sbxKey').value }))
+    if (r.error) { if (r.error !== 'busy') $('sbxError').textContent = r.message || 'Could not connect. Try again.'; return }
     $('sbxKey').value = ''
-    loadSandbox()
+    await loadSandbox(); $('sbxDone').hidden = false
   })
-  $('sbxOff').addEventListener('click', async () => { await api.sandbox.disconnect(); loadSandbox() })
+  $('sbx').addEventListener('input', () => { $('sbxDone').hidden = true; $('sbxError').textContent = '' })
+  $('sbxOff').addEventListener('click', async () => { $('sbxDone').hidden = true; await during($('sbxOff'), 'Disconnecting', () => api.sandbox.disconnect()); loadSandbox() })
   $('done').addEventListener('click', () => api.close())
   api.onChange(load)
   load()

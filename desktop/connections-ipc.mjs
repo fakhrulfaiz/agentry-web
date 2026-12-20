@@ -16,7 +16,11 @@ export const isOwnPage = (url, pageUrl) => typeof url === 'string' && url.split(
 export function registerConnectionsIpc({ ipcMain, pageUrl, manager, sandbox }) {
   const guarded = (fn) => async (event, ...args) => {
     if (!isOwnPage(event.senderFrame?.url, pageUrl)) return { error: 'forbidden' }
-    return fn(...args)
+    // A call that breaks is an answer too: the page always has something to say.
+    try { return await fn(...args) } catch (error) {
+      console.error(`connections: ${error?.code ?? error?.name ?? 'error'}`)
+      return { error: 'failed', message: 'Something went wrong on this computer. Try again.' }
+    }
   }
   const text = (v) => (typeof v === 'string' ? v : '')
   ipcMain.handle(CHANNELS.state, guarded(() => manager.state()))

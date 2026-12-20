@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createSecrets, WeakBackendError } from '../secrets.mjs'
@@ -43,4 +43,22 @@ test('with no encryption at all the model key needs force and random keys fall b
   secrets.set('secrets-key', 'abc')
   assert.equal(secrets.get('secrets-key'), 'abc')
   assert.equal(statSync(join(dir, 'secrets-key.plain')).mode & 0o777, 0o600)
+})
+
+test('a server key gets a file name every system takes; one saved under the old name is still read, then replaced', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentry-sec-'))
+  const safeStorage = fakeSafeStorage('gnome_libsecret')
+  writeFileSync(join(dir, 'connection:c1.secret'), safeStorage.encryptString('old-key'))
+  const secrets = createSecrets({ safeStorage, dir, platform: 'linux' })
+  assert.equal(secrets.get('connection:c1'), 'old-key')
+  secrets.set('connection:c1', 'new-key')
+  assert.equal(secrets.get('connection:c1'), 'new-key')
+  assert.deepEqual(readdirSync(dir), ['connection-c1.secret'])
+  for (const name of readdirSync(dir)) assert.match(name, /^[\w.-]+$/)
+  secrets.delete('connection:c1')
+  assert.deepEqual(readdirSync(dir), [])
+  // What the failed tries left on Windows is cleared away.
+  writeFileSync(join(dir, 'connection'), '')
+  createSecrets({ safeStorage, dir, platform: 'win32' })
+  assert.deepEqual(readdirSync(dir), [])
 })

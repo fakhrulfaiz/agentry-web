@@ -301,7 +301,7 @@ function run() {
         },
       },
     })
-    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value) },
+    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true), places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value) },
       actions: { 'servers': () => trayState().handlers.manageConnections(), 'sandbox': () => trayState().handlers.manageSandbox(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
     if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
     // Setup was finished before it had these steps: show only the new ones (what the window shows, the brain).

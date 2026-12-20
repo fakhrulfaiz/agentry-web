@@ -18,7 +18,8 @@ Verified 2026-12-20 by running the unpacked app (`electron-builder --win --dir`,
 - The sandbox is partial by design: a write-restricted token and a Low-integrity label confine writes; reads are not confined, hard links alias, and the network is open. Workspace ACEs stay on the workspace folder after use.
 - Processes: Node children die with their parent on Windows (job object), so nothing is left behind if the app is killed. Stopping a child there is an immediate terminate; the API host gets no chance to flush (SQLite WAL survives a hard kill).
 - Build: the installer is built on a Windows runner by `.github/workflows/desktop.yml` (manual run or a `desktop-v*` tag; unsigned; artifacts only). Building the NSIS installer from Linux needs Wine and is not the release path. The web server's `node_modules` is flattened (no links) for Windows by `scripts/desktop-flatten-modules.mjs`.
-- Not yet checked: the installer itself, SmartScreen (unsigned), a real window, tray and Start at login, the keychain, a path with spaces, a long install path or a non-ASCII user name, a real agent turn. Terminals, the host browser (Edge) and coding tools on This computer were checked on 2026-12-20 (see This computer).
+- Installer window (2026-12-21): `installer.nsh` names the steps and `installer-unpack.nsh` replaces electron-builder's unpacking with one that reports a percentage. Both were run under Wine with a stand-in app (a first install and an upgrade), not yet on Windows.
+- Not yet checked: the installer itself on Windows, SmartScreen (unsigned), a real window, tray and Start at login, the keychain, a path with spaces, a long install path or a non-ASCII user name, a real agent turn. Terminals, the host browser (Edge) and coding tools on This computer were checked on 2026-12-20 (see This computer).
 
 ## This computer (Stage 3)
 
@@ -62,6 +63,8 @@ If the API or the web process stops, it restarts after 1 s, 2 s, 4 s and then ev
 Quit from the tray, then delete the data directory (all chats, agents and keys go with it). To keep the data but start fresh settings, delete only `settings.json` and `secrets/`.
 
 ## Servers (connections)
+
+Each place (This computer, every server) keeps its own chats, bots and files; nothing is copied or mixed. The place shown is named above the profile in the sidebar, where you also switch.
 
 The tray item Server lists This computer and any hosted Agentry servers you added by address and key (Add server... / Manage...). Only the web server restarts when you switch; the local API keeps running (bots and schedules on this computer keep working). The window title, the tray tooltip, a coloured bar along the top of the page and a coloured dot in the list say which one is active. Bots live where they were made: do not give one Telegram bot token to This computer and a server.
 
