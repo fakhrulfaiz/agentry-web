@@ -9,7 +9,7 @@ Web `develop`: `desktop/` (Electron 44.11.5, children on `ELECTRON_RUN_AS_NODE`)
 
 ## Findings
 - `safeStorage.isEncryptionAvailable()` is false under xvfb with no dbus/keyring: encrypting throws. `secrets.mjs` stores the random secrets (secrets key, session secret) in 0600 `.plain` files then, and refuses the model key unless forced.
-- DSH's own web UI starts as a second loopback port with a token (`dsh web: http://127.0.0.1:<port>/?token=...` in `api.log`). Not removed here.
+- DSH's own web UI starts as a second loopback port with a token (`dsh web: http://127.0.0.1:<port>/?token=...` in `api.log`). Not removed here. CORRECTION 2026-12-20: it is not a second port; DSH's web server is the same listener the API is mounted on (one `--port`, 127.0.0.1), so it cannot be switched off, and the launch capability already answers 403 without the token. The URL is no longer printed to `api.log` (`QUIET_WEB_RUNTIME` in `desktop/children.mjs`).
 - A sandboxed preload cannot be ESM: `preload.cjs`, not `preload.mjs`.
 - `files` in electron-builder must list every module (a missed `signin.mjs` crashed the packaged app on import); the config now globs `*.mjs`.
 - The API repo's `pnpm build` needs `DSH_ROOT` (the assemble script sets the pinned checkout for the build only; the runtime DSH root is an empty folder).

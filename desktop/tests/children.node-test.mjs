@@ -83,7 +83,9 @@ test('the API child gets its database file under userData and public webhooks of
     assert.equal(env.ELECTRON_RUN_AS_NODE, '1')
     assert.match(env.AGENTRY_LOCAL_KEY_HASH, /^sha256:[0-9a-f]{64}$/)
     assert.equal(env.AGENTRY_FEATURES_DISABLE, undefined)
-    assert.ok(existsSync(join(userData, 'dsh', 'profiles', 'agents', 'cordis.patch.yml')))
+    const patchText = readFileSync(join(userData, 'dsh', 'profiles', 'agents', 'cordis.patch.yml'), 'utf8')
+    assert.match(patchText, /^- id: agents-api/m)
+    assert.match(patchText, /- id: web-runtime\n  config:[\s\S]*printUrl: false/) // DSH's token URL stays out of api.log
   } finally { await handle.stop() }
 })
 

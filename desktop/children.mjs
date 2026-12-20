@@ -4,7 +4,7 @@
 // Both run on Electron's own Node (ELECTRON_RUN_AS_NODE=1), on free loopback ports, with an environment built from
 // an allow-list (env.mjs). Nothing is read from the shell's environment or from any .env file.
 import { createHash, randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync, copyFileSync, readlinkSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync, copyFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { HEADER } from './capability.mjs'
 import { homedir } from 'node:os'
@@ -55,6 +55,22 @@ function persistent(secrets, dir, name, make) {
   return value
 }
 
+/**
+ * DSH's web-app bundle prints its own login URL (`dsh web: http://127.0.0.1:<port>/?token=...`) into the host's log. The
+ * listener itself cannot go: DSH's web server is the one the API is mounted on (same port, no second one), and the
+ * launch capability (capability.mjs) already refuses every request without it. A patch replaces the row's whole config, so
+ * the row's other values are restated as the bundle has them (dsh-web-app/cordis.patch.yml, `web-runtime`).
+ */
+export const QUIET_WEB_RUNTIME = `
+# Added by the desktop shell: keep DSH's token URL out of api.log.
+- id: web-runtime
+  config:
+    publicUrl: !!js ctx.webStartup.publicUrl
+    surfaceContext: true
+    openBrowser: !!js ctx.webStartup.openBrowser
+    printUrl: false
+`
+
 function linkProfile(profileDir, apiPackage, patchFile) {
   const link = join(profileDir, 'node_modules', '@agentry', 'api')
   mkdirSync(join(profileDir, 'node_modules', '@agentry'), { recursive: true })
@@ -70,6 +86,7 @@ function linkProfile(profileDir, apiPackage, patchFile) {
   }, null, 2))
   writeFileSync(join(profileDir, 'cordis.yml'), '[]\n')
   copyFileSync(patchFile, join(profileDir, 'cordis.patch.yml'))
+  appendFileSync(join(profileDir, 'cordis.patch.yml'), QUIET_WEB_RUNTIME)
 }
 
 /**

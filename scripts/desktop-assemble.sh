@@ -82,6 +82,19 @@ if [ "$OFFICE" = 0 ]; then
   echo "Office runtime left out (default; --with-office ships it)"
 fi
 
+# Trim what DSH does not need at run time here (smoke-tested 2026-12-20: app starts, serves, runs a terminal):
+#   - the browser UI packages (dsh-client-ui-*, dsh-experimental-client-ui-*): DSH's own web UI is built into
+#     dsh-web-frontend/dist; Agentry never shows it
+#   - sherpa-onnx-* (local speech-to-text, used only by the voice-input bundle, which the agents profile does not load)
+#   - node-pty prebuilds of other platforms (node-pty loads prebuilds/<platform>-<arch> only)
+PTY_KEEP=linux-x64; [ "$TARGET" = win32 ] && PTY_KEEP=win32-x64
+DSH_MODULES=$OUT/dsh/node_modules
+rm -rf "$DSH_MODULES"/@deepseek-ai/dsh-client-ui-* "$DSH_MODULES"/@deepseek-ai/dsh-experimental-client-ui-* "$DSH_MODULES"/sherpa-onnx-*
+if [ -d "$DSH_MODULES/node-pty/prebuilds" ]; then
+  (cd "$DSH_MODULES/node-pty/prebuilds" && for d in *; do [ "$d" = "$PTY_KEEP" ] || rm -rf "$d"; done)
+fi
+[ -e "$DSH_MODULES/node-pty/prebuilds/$PTY_KEEP" ] || { echo "node-pty has no prebuild for $PTY_KEEP" >&2; exit 1; }
+
 echo "API and chat packages ..."
 TGZ=$(cd "$BUILD/api" && npm pack --silent --pack-destination "$BUILD" 2>/dev/null | tail -1)
 printf '{"name":"agentry-plugin","private":true,"dependencies":{"@agentry/api":"file:%s","chat":"%s","@chat-adapter/telegram":"%s","@playwright/mcp":"%s"}}\n' \

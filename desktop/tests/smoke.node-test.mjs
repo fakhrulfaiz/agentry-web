@@ -7,7 +7,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -118,6 +118,33 @@ test('the unpacked app serves, recovers and quits clean', { skip, timeout: 600_0
       assert.equal(office.status, 503)
       assert.match(await office.text(), /render_unavailable/)
       assert.equal((await features()).status, 200)
+    }
+
+    // A terminal on This computer: the host's node-pty must load and run a shell (a trimmed DSH closure must keep it).
+    {
+      const auth = { authorization: `Bearer ${key}`, 'content-type': 'application/json' }
+      const folder = join(root, 'terminal-folder') // outside the app's data folder, which the API refuses
+      mkdirSync(folder, { recursive: true })
+      const env = await fetch(`${apiUrl}/v1/agents/environments`, { method: 'POST', headers: auth, body: JSON.stringify({ provider: 'host', workspace_directory: folder, approved: true, name: 'smoke' }) })
+      assert.equal(env.status < 300, true, `environment: ${env.status} ${await env.clone().text()}`)
+      const envId = (await env.json()).id
+      const term = await fetch(`${apiUrl}/v1/agents/environments/${envId}/terminals`, { method: 'POST', headers: auth, body: JSON.stringify({ cols: 80, rows: 24 }) })
+      assert.equal(term.status, 200, `terminal: ${await term.clone().text()}`)
+      const termId = (await term.json()).id
+      const stream = await fetch(`${apiUrl}/v1/agents/environments/${envId}/terminals/${termId}/stream`, { headers: auth })
+      assert.equal(stream.status, 200)
+      await fetch(`${apiUrl}/v1/agents/environments/${envId}/terminals/${termId}/input`, { method: 'POST', headers: auth, body: JSON.stringify({ data: 'echo smoke-$((20+22))\n' }) })
+      const reader = stream.body.getReader()
+      let seen = ''
+      const until = Date.now() + 30_000
+      while (!/smoke-42/.test(seen) && Date.now() < until) {
+        const { value, done } = await Promise.race([reader.read(), sleep(Math.max(1, until - Date.now())).then(() => ({ done: true }))])
+        if (done) break
+        for (const m of Buffer.from(value).toString().matchAll(/data: (\{.*\})/g)) seen += Buffer.from(JSON.parse(m[1]).data ?? '', 'base64').toString()
+      }
+      await reader.cancel().catch(() => {})
+      assert.match(seen, /smoke-42/, 'the shell ran the command')
+      await fetch(`${apiUrl}/v1/agents/environments/${envId}/terminals/${termId}`, { method: 'DELETE', headers: auth })
     }
 
     const idle = Number(process.env.AGENTRY_SMOKE_IDLE_S ?? 0)

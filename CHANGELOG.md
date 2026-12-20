@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-20: Desktop: the app ships about 180 MB less (DSH's browser UI packages, `sherpa-onnx` and other platforms' `node-pty` prebuilds are left out; the smoke test now also runs a terminal), and DSH's login URL with its token is no longer written to `api.log`.
 - 2026-12-20: Model pickers (composer, new chat, agent and bot settings, default model, workflow steps) keep models of providers without a key or in error visible but disabled, with the reason beneath; `/api/models` now returns `{ models: [{ id, available, reason? }] }`. Needs the API change of the same date.
 - 2026-12-20: Settings → General has a read-only Features list showing whether bots are on; the e2e bot page tests skip when the suite runs with `MOCK_FEATURES_DISABLE=bots` (18 passed, 2 skipped by design).
 - 2026-12-20: Desktop app: new icon set from the Board mark (three columns and one amber card) replacing the placeholder disc: app icon 1024 px, tray icon (blue) and macOS template icon (black). The logo concepts and their notes are in `docs/design/logo-concepts/`. The sidebar and new-chat mark and the browser tab icon (`app/icon.svg`) use the same mark; the columns follow the accent colour (deep blue in light mode, lighter blue in dark), the card stays amber.
