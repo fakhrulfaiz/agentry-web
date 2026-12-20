@@ -6,13 +6,14 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import type { SVGProps } from 'react'
 
-/** The Agentry mark: an open "A" over a baseline node. Drawn in `currentColor`; size and color come from `Icon`. */
+/** The Agentry mark: three board columns and one amber card. The columns use `currentColor` (the accent turns light on dark, set by `Icon`); the card is a fixed amber that reads on both. */
 export function AgentryMark(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M4 20 12 4l8 16" />
-      <path d="M7.5 13h9" />
-      <circle cx="12" cy="20" r="1.5" fill="currentColor" stroke="none" />
+    <svg viewBox="64 64 384 384" aria-hidden="true" {...props}>
+      <rect x="64" y="176" width="112" height="272" rx="32" fill="currentColor" />
+      <rect x="200" y="64" width="112" height="384" rx="32" fill="currentColor" />
+      <rect x="336" y="256" width="112" height="192" rx="32" fill="currentColor" />
+      <rect x="336" y="96" width="112" height="112" rx="32" fill="#f2b54b" />
     </svg>
   )
 }
