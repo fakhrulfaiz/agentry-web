@@ -29,6 +29,8 @@ import { brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
 import { checkLine, codingLogo, codingProblem, codingTools, customAgents, isAcp, planLine, type CodingTool, type CodingToolList, type CustomAgent, type HarnessModel, type Harness, harnesses as harnessApi, type GitIdentity, type SignInStart } from '@/coding/tools'
 import { goToLogin } from '@/chat/use-conversation'
 import { AppLogo } from '@/ui/shared/AppLogo'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
+import { HOST_AGENTS_CHANGED, HostAgentSetup } from '@/ui/shared/HostAgentSetup'
 import { CopyButton } from '@/ui/shared/CopyButton'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { SECRETS_DISABLED_MESSAGE } from './ConnectorsForm'
@@ -481,6 +483,29 @@ function DefaultBrainRow({ list, onSaved }: { list: CodingToolList; onSaved(next
 
 const OWN = 'agentry'
 
+/** The desktop app's own list: each agent on this computer, with Install or Sign in until it can be used. */
+function HostAgents() {
+  const inApp = useInDesktopApp()
+  const [found, setFound] = useState<Harness[]>([])
+  useEffect(() => {
+    if (!inApp) return
+    let alive = true
+    const read = () => void harnessApi.list().then((answer) => { if (alive) setFound(answer.data.filter((h) => h.kind === 'coding' && !h.id.includes('custom:'))) }, () => undefined)
+    read()
+    window.addEventListener(HOST_AGENTS_CHANGED, read)
+    return () => { alive = false; window.removeEventListener(HOST_AGENTS_CHANGED, read) }
+  }, [inApp])
+  if (!inApp || found.length === 0) return null
+  return (
+    <SettingList label="On this computer">
+      {found.map((harness) => {
+        const id = harness.id.replace(/^coding:/u, '')
+        return <SettingRow key={id} media={<AppLogo slug={codingLogo(id)} name={harness.name} size={32} />} title={harness.name} description={harness.available ? 'Ready' : harness.reason ?? 'Not available'} control={<HostAgentSetup id={id} name={harness.name} isReady={harness.available} />} />
+      })}
+    </SettingList>
+  )
+}
+
 export function CodingTools() {
   const [list, setList] = useState<CodingToolList | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
@@ -557,6 +582,7 @@ export function CodingTools() {
           {preferredError !== null && <Text type="supporting" role="alert">{preferredError}</Text>}
         </VStack>
       )}
+      <HostAgents />
       <SettingList label="Connected agents">
         {list.data.filter((tool) => tool.source !== 'custom').map((tool) => <ToolRow key={tool.id} tool={tool} secretsEnabled={list.secrets_enabled} onChange={changed} />)}
         {agents.map((agent) => <CustomAgentRow key={agent.id} agent={agent} onEdit={() => setDialog({ agent })} onChange={savedAgent} onRemoved={(id) => setAgents((current) => current.filter((a) => a.id !== id))} />)}

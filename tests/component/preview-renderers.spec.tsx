@@ -30,7 +30,7 @@ describe('RendererBody', () => {
     const onMissing = vi.fn()
     render(<RendererBody {...base} path="gone.md" id="markdown" onMissing={onMissing} />)
     await screen.findByText('File no longer exists.')
-    expect(onMissing).toHaveBeenCalled()
+    await waitFor(() => expect(onMissing).toHaveBeenCalled())
   })
 })
 

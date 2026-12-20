@@ -49,7 +49,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { AdjustmentsHorizontalIcon, LightBulbIcon, PaperClipIcon, PlusIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { LightBulbIcon, PaperClipIcon, PlusIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { AgentCommand, ReasoningEffort } from '@/api/types'
 import { APP_COMMANDS, AppCommandError, parseSlashLine, type AppCommandHandlers } from '@/commands/app-commands'
@@ -241,6 +241,7 @@ export function Composer({
   modeControl,
   slim = false,
   tucked = false,
+  canAttach = true,
   coding,
   quote,
 }: {
@@ -273,8 +274,10 @@ export function Composer({
   modeControl?: ReactNode
   /** The layout of a chat under way: input and send in one line, plain controls below. */
   slim?: boolean
-  /** With `slim`, for a composer floating over content: no box of its own, and the controls wait behind an Options button. */
+  /** For a composer floating over content: no box of its own (what holds it is the box). */
   tucked?: boolean
+  /** Off where what it sends to takes words only (a bot): no Attach, and dropped or pasted files are left alone. */
+  canAttach?: boolean
   /** Something picked elsewhere on the page: a removable chip, added under the next message as `text`. */
   quote?: { label: string; text: string; onRemove(): void } | null
   /**
@@ -301,7 +304,6 @@ export function Composer({
   const attachments = useAttachments()
   const picker = useRef<HTMLInputElement | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [optionsOpen, setOptionsOpen] = useState(false)
   // The tool and whether "New session" was picked from the `@` menu, until the message is sent.
   const picked = useRef<{ tool: string; newSession: boolean } | null>(null)
 
@@ -432,14 +434,14 @@ export function Composer({
   const stopShown = isRunning && !sending && !value.trim() && onStop !== undefined
   const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer.types).includes('Files')
 
-  const attach = <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
+  const attach = canAttach && <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
   const brainChoices = coding?.run === undefined || coding.brain === undefined ? [] : coding.tools.filter((tool) => tool.reason === undefined)
   const brainMenu = coding?.brain !== undefined && brainChoices.length > 0
     ? <Selector label="Brain" isLabelHidden size="sm" variant="ghost" value={coding.brain.tool !== null && brainChoices.some((tool) => tool.id === coding.brain!.tool) ? coding.brain.tool : ''} onChange={(next) => coding.brain!.onChange(next === null || next === '' ? null : next)} options={[{ value: '', label: 'Agentry' }, ...brainChoices.map((tool) => ({ value: tool.id, label: tool.name }))]} />
     : null
   const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} /> : null
 
-  const controls = (
+  const controls = (attach || extraActions || brainMenu || menus || modeControl) && (
       <HStack gap={2} hAlign="between" vAlign="center" data-composer-controls="">
         <HStack gap={1} vAlign="center">{attach}{extraActions}</HStack>
         <HStack gap={1} vAlign="center" xstyle={menuStyles.plain}>{brainMenu}{menus}{modeControl}</HStack>
@@ -449,7 +451,7 @@ export function Composer({
   return (
     <div
       onDragOver={(event) => {
-        if (!hasFiles(event)) return
+        if (!canAttach || !hasFiles(event)) return
         event.preventDefault()
         setDragging(true)
       }}
@@ -457,21 +459,21 @@ export function Composer({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
       }}
       onDrop={(event) => {
-        if (!hasFiles(event)) return
+        if (!canAttach || !hasFiles(event)) return
         event.preventDefault()
         setDragging(false)
         attachments.add(Array.from(event.dataTransfer.files))
       }}
       onPaste={(event) => {
         const files = Array.from(event.clipboardData.files)
-        if (files.length === 0) return
+        if (!canAttach || files.length === 0) return
         event.preventDefault()
         attachments.add(files)
       }}
       data-dragging={dragging || undefined}
       data-tall={density === 'spacious' || undefined}
       data-slim={slim || undefined}
-      data-tucked={(slim && tucked) || undefined}
+      data-tucked={tucked || undefined}
       style={dragging ? { outline: '2px dashed var(--color-accent)', outlineOffset: 2, borderRadius: 16 } : undefined}
     >
     <input
@@ -485,13 +487,7 @@ export function Composer({
         event.target.value = ''
       }}
     />
-    {/* Above the input, so opening them does not move it. */}
-    {slim && tucked && (
-      <div data-composer-options="" data-open={optionsOpen || undefined}>
-        <div>{controls}</div>
-      </div>
-    )}
-    {leading !== undefined && toolNotice !== undefined && <ToolStatusBanner name={leading.name} notice={toolNotice} />}
+    {leading !== undefined && toolNotice !== undefined && <ToolStatusBanner id={leading.id} name={leading.name} notice={toolNotice} />}
     <ChatComposer
       ref={root}
       value={value}
@@ -517,10 +513,10 @@ export function Composer({
       }
       sendButton={<ChatSendButton isDisabled={attachments.uploading && !stopShown ? true : undefined} />}
       footerActions={slim ? undefined : <>{attach}{extraActions}{modeControl}</>}
-      sendActions={!slim ? menus ?? undefined : tucked ? <Button label="Options" tooltip="Attach, model and permissions" variant="ghost" size="sm" isIconOnly icon={<Icon icon={AdjustmentsHorizontalIcon} />} aria-expanded={optionsOpen} onClick={() => setOptionsOpen(!optionsOpen)} /> : undefined}
+      sendActions={slim ? undefined : <>{brainMenu}{menus}</>}
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />
-    {slim && !tucked && controls}
+    {slim && controls}
     </div>
   )
 }

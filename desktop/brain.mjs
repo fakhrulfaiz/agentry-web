@@ -2,9 +2,9 @@
 // the local API with the app's own key (the page itself gets neither the key nor the address).
 
 /** @returns {Promise<Array<{ id: string, name: string, available: boolean, reason?: string, install?: string, models?: Array<{ id: string, label: string }> }>>} empty when the API does not answer */
-export async function listBrains({ apiUrl, headers, doFetch = fetch }) {
+export async function listBrains({ apiUrl, headers, doFetch = fetch }, { refresh = false } = {}) {
   try {
-    const res = await doFetch(`${apiUrl}/v1/agents/harnesses`, { headers, signal: AbortSignal.timeout(20_000) })
+    const res = await doFetch(`${apiUrl}/v1/agents/harnesses${refresh ? '?refresh=1' : ''}`, { headers, signal: AbortSignal.timeout(20_000) })
     if (!res.ok) return []
     const body = await res.json()
     return (Array.isArray(body?.data) ? body.data : [])

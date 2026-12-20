@@ -6,10 +6,13 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
 import { CopyButton } from './CopyButton'
+import { HostAgentSetup, useHostAgent } from './HostAgentSetup'
 
 export type ToolNotice = { state: 'not_installed'; install?: string } | { state: 'sign_in'; command: string }
 
-export function ToolStatusBanner({ name, notice }: { name: string; notice: ToolNotice }) {
+export function ToolStatusBanner({ id, name, notice }: { id?: string; name: string; notice: ToolNotice }) {
+  // In the desktop app it is installed or signed in right here.
+  const here = useHostAgent(id).state !== null
   const [dismissed, setDismissed] = useState<string[]>([])
   const key = `${name}:${notice.state}`
   if (dismissed.includes(key)) return null
@@ -20,8 +23,8 @@ export function ToolStatusBanner({ name, notice }: { name: string; notice: ToolN
       container="card"
       isDismissable
       onDismiss={() => setDismissed((before) => [...before, key])}
-      title={notice.state === 'not_installed' ? `${name} is not installed` : `${name} needs you to sign in: run ${notice.command} in a terminal`}
-      endContent={notice.state === 'not_installed' && command !== undefined ? <HStack gap={1} vAlign="center"><Text type="supporting">{command}</Text><CopyButton text={command} label="Copy install command" /></HStack> : undefined}
+      title={notice.state === 'not_installed' ? `${name} is not installed` : here ? `${name} needs you to sign in` : `${name} needs you to sign in: run ${notice.command} in a terminal`}
+      endContent={here && id !== undefined ? <HostAgentSetup id={id} name={name} isReady={false} /> : notice.state === 'not_installed' && command !== undefined ? <HStack gap={1} vAlign="center"><Text type="supporting">{command}</Text><CopyButton text={command} label="Copy install command" /></HStack> : undefined}
     />
   )
 }

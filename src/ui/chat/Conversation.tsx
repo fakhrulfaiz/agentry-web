@@ -487,7 +487,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   // `floating`: the second composer, the one Ask chat opens over a canvas.
   const composerFor = (floating: boolean) => (
         <Composer
-          slim
+          placeholder="Reply…"
           tucked={floating}
           quote={quote}
           extraActions={<HelpersButton />}

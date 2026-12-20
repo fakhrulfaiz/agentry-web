@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react'
 import type { Bot, Room } from '@/api/types'
 import { BotAvatar, botMascotOf } from './BotAvatar'
 import { usePreviewPanel } from '@/preview/store'
+import { BROWSER_TITLE, BROWSER_VIEW } from '@/ui/preview/BrowserView'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { ChatSwitcher } from './ChatSwitcher'
 import { computerOf } from './computer'
@@ -56,8 +57,11 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
     ...(room !== null && bot !== undefined ? [{ label: 'Computer for this chat', onClick: () => setComputerOpen(true) }] : []),
     { label: 'All bots', href: '/bots' },
   ]
-  // Watch is for a desktop; a chat that picked its own computer is not on the bot's desktop.
-  const watchable = bot !== undefined && computerOf(bot).kind === 'desktop' && (room?.computer ?? null) === null
+  // Its computer, always in the same place: a desktop's screen, else the browser it works in, beside the chat.
+  // A chat that picked its own computer is not on the bot's desktop.
+  const desktop = bot !== undefined && computerOf(bot).kind === 'desktop' && (room?.computer ?? null) === null
+
+  const onComputer = desktop ? panelView === 'watch' : preview.state.open && preview.state.active === `view:${BROWSER_VIEW}`
 
   return (
     <HStack gap={2} vAlign="center">
@@ -85,19 +89,26 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
         icon={<Icon icon={InboxIcon} />}
         onClick={() => botPanel.toggle('inbox')}
       />
-      {watchable && (
+      {bot !== undefined && (
         <IconButton
-          label={panelView === 'watch' ? 'Close watch panel' : 'Watch'}
-          tooltip="Watch its screen"
+          label={onComputer ? 'Close its computer' : 'Its computer'}
+          tooltip={desktop ? 'Its screen' : hasSession ? 'Its browser' : 'Send a message first'}
           size="sm"
           variant="ghost"
-          icon={<Icon icon={ComputerDesktopIcon} />}
-          onClick={() => botPanel.toggle('watch')}
+          aria-pressed={onComputer}
+          isDisabled={!desktop && !hasSession}
+          icon={<Icon icon={ComputerDesktopIcon} color={onComputer ? 'accent' : undefined} />}
+          onClick={() => {
+            if (desktop) return botPanel.toggle('watch')
+            botPanel.close()
+            if (onComputer) preview.actions.close()
+            else preview.actions.openView(BROWSER_VIEW, BROWSER_TITLE)
+          }}
         />
       )}
       <IconButton
         label={preview.state.open ? 'Close workspace panel' : 'Open workspace panel'}
-        tooltip={hasSession ? 'Files and browser' : 'Send a message first'}
+        tooltip={hasSession ? 'Files' : 'Send a message first'}
         size="sm"
         variant="ghost"
         isDisabled={!hasSession}

@@ -23,7 +23,7 @@ export default {
   electronVersion: '44.11.5',
   asar: false,
   directories: { output: 'dist' },
-  files: ['*.mjs', '*.cjs', '!electron-builder.config.mjs', 'pages/**', 'firstrun/**', 'assets/**', 'package.json'],
+  files: ['*.mjs', '*.cjs', '!electron-builder.config.mjs', '!installer.nsh', 'pages/**', 'firstrun/**', 'assets/**', 'package.json'],
 
   extraResources: [
     { from: 'resources/dsh/node_modules', to: 'dsh/node_modules' },
@@ -35,6 +35,6 @@ export default {
   linux: { target: ['dir', 'AppImage', 'rpm'], artifactName: 'Agentry-${version}.${ext}', category: 'Utility', icon: 'assets/icons', executableName: 'agentry', syncDesktopName: true },
   win: { target: ['nsis'], icon: 'assets/icon.png' },
   mac: { target: ['dmg'], category: 'public.app-category.productivity', icon: 'assets/icon.png' },
-  nsis: { oneClick: true, perMachine: false, artifactName: 'Agentry-Setup-${version}.${ext}' },
+  nsis: { include: 'installer.nsh', oneClick: true, perMachine: false, artifactName: 'Agentry-Setup-${version}.${ext}' },
   npmRebuild: false,
 }

@@ -11,7 +11,8 @@ import { goToLogin } from '@/chat/use-conversation'
 import { canChatIn, environmentName } from '@/ui/sandboxes/format'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { announceBotRosterChanged } from './bot-roster-events'
-import { SHARED_WARNING } from './computer'
+import { SHARED_WARNING, computerChoices } from './computer'
+import { useComputerPlaces } from './use-computer-places'
 
 type Choice = 'bot' | 'shared' | 'sandbox' | 'server'
 
@@ -31,6 +32,7 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
   const [environmentId, setEnvironmentId] = useState(current?.environment_id ?? '')
   const [sandboxes, setSandboxes] = useState<SandboxEnvironment[] | null>(null)
   const [saving, setSaving] = useState(false)
+  const places = useComputerPlaces()
 
   useEffect(() => {
     if (!isOpen) return
@@ -76,9 +78,7 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
         onChange={(value) => setChoice(value === 'shared' || value === 'sandbox' || value === 'server' ? value : 'bot')}
         options={[
           { value: 'bot', label: 'Use the bot’s computer' },
-          { value: 'shared', label: 'Shared computer' },
-          { value: 'sandbox', label: 'A sandbox you choose' },
-          { value: 'server', label: 'This server, no sandbox' },
+          ...computerChoices(places).filter((c) => (c.kind === 'shared' || c.kind === 'sandbox' || c.kind === 'server') && !c.needsSandbox).map((c) => ({ value: c.kind, label: c.title })),
         ]}
       />
       {choice === 'shared' && <Banner status="warning" title={SHARED_WARNING} />}

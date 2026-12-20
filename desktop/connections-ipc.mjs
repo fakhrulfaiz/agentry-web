@@ -36,6 +36,7 @@ export function registerConnectionsIpc({ ipcMain, pageUrl, manager, sandbox }) {
       await sandbox.changed()
       return { ok: true }
     }))
+    ipcMain.handle('sandbox:guide', guarded(() => { sandbox.guide?.(); return { ok: true } }))
     ipcMain.handle('sandbox:disconnect', guarded(async () => { sandbox.service.disconnect(); await sandbox.changed(); return { ok: true } }))
   }
   ipcMain.handle(CHANNELS.close, guarded(() => { manager.leave(); return { ok: true } }))

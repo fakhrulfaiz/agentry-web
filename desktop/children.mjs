@@ -158,7 +158,7 @@ export async function startAgentry(opts, deps = {}) {
     return JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl], ...(service ? { sandbox: { url: service.url, key: service.key } } : {}), ...(opts.browser ? { browser: opts.browser } : {}), ...(trustedHosts.length ? { shared: trustedHosts } : {}) })
   }
   if (process.platform === 'win32') common.USERPROFILE = home
-  const hostPath = opts.hostSystem ? undefined : (() => { const sp = loginShellPath(process.platform); return sp ? mergePaths(sp, process.env.PATH, process.platform === 'win32' ? ';' : ':') : undefined })()
+  const hostPath = opts.hostPath ?? (opts.hostSystem ? undefined : (() => { const sp = loginShellPath(process.platform); return sp ? mergePaths(sp, process.env.PATH, process.platform === 'win32' ? ';' : ':') : undefined })())
   const apiEnv = (features, modelKey) => {
     const disabled = KNOWN_FEATURES.filter((f) => !features.includes(f))
     return childEnv({

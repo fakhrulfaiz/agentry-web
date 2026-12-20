@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-20: One composer layout everywhere: attach and permissions on the left, model, effort and Send on the right, inside the box (new chat, open chats, beside and over a sheet, Ask Agentry). The floating composer has no Options button any more. The Office chat uses the real composer, chat bubbles and an icon header. Bot chats no longer offer Attach: a bot takes words only, and the file was dropped without a word.
+- 2026-12-20: A bot's computer is the computer icon at the top right of its chat: its screen on a Desktop sandbox, else its browser beside the chat, which now also opens by itself when the bot starts to browse. A bot's Computer settings list this computer first in the desktop app; kinds that need a sandbox service are off until one is connected.
+- 2026-12-20: Desktop app: agents (Claude Code, Codex, OpenCode, Gemini CLI) install and sign in from a button, in setup, under Connect agents and over the composer; no Node.js or administrator needed (`desktop/agent-setup.mjs`). Servers and the Sandbox service are two pages. The Windows installer ends a running Agentry first, so a new version installs over the old one. Version 0.8.0.
 - 2026-12-20: An agent that is not installed or signed in can no longer be picked as a brain (it was listed with the reason but could be chosen). "New sandbox" does not list "This server" beside "This computer": they are the same machine.
 - 2026-12-20: Desktop app: a model provider you add stays after a restart (each start used to rewrite the file it is saved in).
 - 2026-12-20: Every brain shows its logo (Agentry, Claude Code, Codex, Gemini CLI, OpenCode): in the default brain, agent and bot pickers and on the desktop app's setup page.

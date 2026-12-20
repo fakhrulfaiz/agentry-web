@@ -41,6 +41,11 @@ import { appMenuTemplate } from './app-menu.mjs'
 import { createBrowserHost } from './browser-host.mjs'
 import { startBrowserServer } from './browser-mcp.mjs'
 import { createSharing } from './sharing.mjs'
+import { createAgentSetup, prepareAgentPaths } from './agent-setup.mjs'
+import { agentEnv } from './env.mjs'
+import { findProgram, hostPathOf } from './shell-path.mjs'
+import { nodeBinaryFor } from './paths.mjs'
+import { agentAction } from './firstrun.mjs'
 import { DOT_COLORS, createWindowController } from './window.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -75,6 +80,7 @@ function run() {
   let shareControl = null
   let browserHost = null
   let browserServer = null
+  let agentSetup = null
   let manager = null
   let guard = null
   const dotIcons = new Map()
@@ -82,7 +88,7 @@ function run() {
   const lifecycle = createLifecycle({
     getWindow: () => windows?.get() ?? null,
     createWindow: () => windows.create(),
-    stopChildren: async () => { manager?.stop(); await handle?.stop(); browserHost?.closeAll(); await browserServer?.close() },
+    stopChildren: async () => { manager?.stop(); agentSetup?.stop(); await handle?.stop(); browserHost?.closeAll(); await browserServer?.close() },
     exit: (code) => app.exit(code),
   })
 
@@ -165,6 +171,7 @@ function run() {
       modelKey: () => { keyOnly = true; windows?.showWelcome({ only: 'key' }); lifecycle.onSecondInstance() },
       selectConnection: (id) => { void chooseConnection(id) },
       manageConnections: () => { windows?.showConnections(); lifecycle.onSecondInstance() },
+      manageSandbox: () => { windows?.showConnections('sandbox'); lifecycle.onSecondInstance() },
       workspaceFolder: async () => {
         const picked = await pickFolder()
         if (picked.canceled) return
@@ -201,7 +208,17 @@ function run() {
       const trustedHosts = await sharing.startNames()
       browserHost = createBrowserHost({ BrowserWindow, session })
       browserServer = await startBrowserServer(browserHost)
-      handle = await startAgentry({ trustedHosts, browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
+      const resources = app.isPackaged ? process.resourcesPath : join(here, 'resources')
+      const nodeFile = nodeBinaryFor(resources)
+      const hostPath = hostPathOf(process.platform, prepareAgentPaths({ userData, runtime: process.execPath, ...(nodeFile ? { nodeDir: dirname(nodeFile) } : {}) }))
+      const npmCli = join(resources, 'plugin', 'node_modules', 'npm', 'bin', 'npm-cli.js')
+      agentSetup = createAgentSetup({
+        userData, npm: fs.existsSync(npmCli) ? { command: nodeFile ?? process.execPath, args: [npmCli] } : undefined,
+        env: () => agentEnv(process.platform, { home: homedir(), path: hostPath }), find: (command) => findProgram(command, hostPath),
+        openExternal: (url) => { void shell.openExternal(url) },
+        changed: () => { if (handle) void listBrains({ apiUrl: handle.apiUrl, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } }, { refresh: true }) },
+      })
+      handle = await startAgentry({ trustedHosts, hostPath, browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)
@@ -259,7 +276,7 @@ function run() {
       signIn, appVersion: app.getVersion(), colors: DOT_COLORS,
       onChange: () => { tray?.refresh(trayState()); windows?.get()?.webContents.send('connections:changed') },
     })
-    registerConnectionsIpc({ ipcMain, pageUrl: windows.pageUrl('connections.html'), manager, sandbox: { service: sandboxService, changed: () => handle.updateSandbox() } })
+    registerConnectionsIpc({ ipcMain, pageUrl: windows.pageUrl('connections.html'), manager, sandbox: { service: sandboxService, changed: () => handle.updateSandbox(), guide: () => { void shell.openExternal('https://github.com/fakhrulfaiz/agentry-sandbox/tree/main/docker') } } })
     app.on('browser-window-focus', () => manager.focus())
     manager.start()
     windows.setState(handle.state())
@@ -268,7 +285,8 @@ function run() {
       ipcMain, secrets,
       ui: { save: async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; applySettings({ ui: scope }); await handle.update({ ui: scope }); return { ok: true } } },
       models: { list: () => listProviders(apiCall), discover: (id, key) => discoverModels(apiCall, id, key), save: (id, key, chosen) => saveProvider(apiCall, id, key, chosen) },
-      brain: { list: () => listBrains(apiCall), save: (brain) => saveBrain(apiCall, brain) }, isOurPage: (url) => url.startsWith('file://'),
+      agents: agentSetup,
+      brain: { list: () => listBrains(apiCall, { refresh: true }), save: (brain) => saveBrain(apiCall, brain) }, isOurPage: (url) => url.startsWith('file://'),
       onSaved: async (key) => { applySettings({ setupDone: true }); await handle.update({ modelKey: key }) },
       onLater: () => { applySettings({ setupDone: true }) },
       folder: {
@@ -283,8 +301,8 @@ function run() {
         },
       },
     })
-    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true) },
-      actions: { 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
+    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value) },
+      actions: { 'servers': () => trayState().handlers.manageConnections(), 'sandbox': () => trayState().handlers.manageSandbox(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
     if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
     // Setup was finished before it had these steps: show only the new ones (what the window shows, the brain).
     else if (settings.setupSeen < SETUP_VERSION) { keyOnly = true; windows.showWelcome({ only: 'new' }) }

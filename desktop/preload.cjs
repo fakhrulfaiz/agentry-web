@@ -12,6 +12,7 @@ if (location.protocol === 'file:') {
     saveUi: (scope) => ipcRenderer.invoke('firstrun:save-ui', String(scope)),
     brains: () => ipcRenderer.invoke('firstrun:brains'),
     saveBrain: (brain) => ipcRenderer.invoke('firstrun:save-brain', brain === null ? null : { tool: String(brain?.tool ?? '') }),
+    agent: (action, id, value) => ipcRenderer.invoke('firstrun:agent', String(action), String(id ?? ''), value === undefined ? undefined : String(value)),
     pickFolder: () => ipcRenderer.invoke('firstrun:pick-folder'),
     finish: (path) => ipcRenderer.invoke('firstrun:finish', typeof path === 'string' ? path : null),
   })
@@ -30,6 +31,7 @@ if (location.protocol === 'file:' && location.pathname.endsWith('/pages/connecti
       state: () => ipcRenderer.invoke('sandbox:state'),
       connect: (input) => ipcRenderer.invoke('sandbox:connect', input),
       disconnect: () => ipcRenderer.invoke('sandbox:disconnect'),
+      guide: () => ipcRenderer.invoke('sandbox:guide'),
     },
     onChange: (fn) => ipcRenderer.on('connections:changed', () => fn()),
   })

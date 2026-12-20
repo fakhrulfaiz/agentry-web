@@ -3,7 +3,7 @@ export const FEATURE_LABELS = { bots: 'Bots' }
 
 /**
  * The menu as a plain template (Electron's Menu.buildFromTemplate takes it as is).
- * @param {{ autostart: boolean, features: string[], known: string[], handlers: { open(): void, modelKey(): void, workspaceFolder(): void, selectConnection(id: string): void, manageConnections(): void, autostart(on: boolean): void, feature(id: string, on: boolean): void, quit(): void } }} s
+ * @param {{ autostart: boolean, features: string[], known: string[], handlers: { open(): void, modelKey(): void, workspaceFolder(): void, selectConnection(id: string): void, manageConnections(): void, manageSandbox(): void, autostart(on: boolean): void, feature(id: string, on: boolean): void, quit(): void } }} s
  */
 export function trayTemplate(s) {
   return [
@@ -20,7 +20,7 @@ export function trayTemplate(s) {
       ],
     },
     ...(s.ports ? [{ label: `Listening on 127.0.0.1: API ${s.ports.api}, web ${s.ports.web}`, enabled: false }] : []),
-    { label: 'Sandbox service...', click: () => s.handlers.manageConnections() },
+    { label: 'Sandbox service...', click: () => s.handlers.manageSandbox() },
     { type: 'separator' },
     { label: 'Start at login', type: 'checkbox', checked: s.autostart, click: (item) => s.handlers.autostart(item.checked) },
     {

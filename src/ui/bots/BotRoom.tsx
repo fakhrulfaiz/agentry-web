@@ -30,6 +30,7 @@ import { miniAppFromLine, replacedAppLines } from '@/chat/mini-app'
 import { PreviewPanelProvider } from '@/preview/store'
 import { sandboxEnvironmentId } from '@/ui/chat/environment-chip'
 import { SessionFilesContext } from '@/ui/chat/session-files'
+import { BrowserAutoOpen } from '@/ui/preview/BrowserView'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 import { goToLogin, useConversation } from '@/chat/use-conversation'
 import { AppCard, ReplacedApps } from '@/ui/chat/AppCard'
@@ -68,17 +69,18 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive }: {
   botId: string
   agentName: string
   onLive: (sessionId: string, botId: string, views: readonly MessageView[]) => void
-  onPanel: (panel: PanelConversation) => void
+  /** `loaded`: the history is in, so a browser call after it is a new one. */
+  onPanel: (panel: PanelConversation, loaded: boolean) => void
   /** True once the stream reports the turn (or its approval card), so the generic waiting row can go. */
   onActive: (active: boolean) => void
 }) {
-  const { state, answer } = useConversation(sessionId)
+  const { state, answer, loaded, ready } = useConversation(sessionId)
   const actions = state.items.filter((view): view is Extract<MessageView, { kind: 'action' }> & { action: OAIApprovalAction } =>
     view.kind === 'action' && view.action.type === 'approval',
   )
   // The one stream subscription of this page also feeds the workspace panel.
   const { panel } = usePanelData(agentName, state, answer)
-  useEffect(() => onPanel(panel), [panel, onPanel])
+  useEffect(() => onPanel(panel, loaded && ready), [panel, loaded, ready, onPanel])
   useEffect(() => onLive(sessionId, botId, state.items), [sessionId, botId, state.items, onLive])
   const active = state.status === 'in_progress' || state.status === 'requires_action'
   useEffect(() => onActive(active), [active, onActive])
@@ -230,6 +232,9 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const [model, setModel] = useState<string | undefined>(undefined)
   const [environmentId, setEnvironmentId] = useState<string | undefined>(undefined)
   const [panel, setPanel] = useState<PanelConversation>(EMPTY_PANEL)
+  // The session whose history is in `panel`: only what it does from then on opens its browser.
+  const [panelOf, setPanelOf] = useState<string | null>(null)
+  const onPanel = useCallback((next: PanelConversation, loaded: boolean) => { setPanel(next); setPanelOf(loaded ? sessionId : null) }, [sessionId])
   const [replays, setReplays] = useState<BotReplay[]>([])
   /** The bot the API named in the last send, until a reload changes it. */
   const addressed = useRef<string | null>(null)
@@ -460,6 +465,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
     <PreviewPanelProvider sessionId={sessionId}>
     <PanelConversationContext.Provider value={sessionId === null ? EMPTY_PANEL : panel}>
     <SessionFilesContext.Provider value={sessionId}>
+    {sessionId !== null && <BrowserAutoOpen key={sessionId} loaded={panelOf === sessionId} />}
     <BotDock bot={dmBot} bots={state.bots} model={model} onSaved={(next) => {
       announceBotRosterChanged()
       if (next === null && state.room?.member_bot_ids.length === 1) {
@@ -502,6 +508,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
                     isRunning={state.room?.busy === true}
                     density="compact"
                     slim
+                    canAttach={false}
                     placeholder={dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
                     coding={{ tools: codingMentions, botHandles: state.bots.map((bot) => bot.handle), lead: mention }}
                   />
@@ -541,7 +548,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
                   <StarterCard name={dmBot.name} onPick={(text) => { setStarterClosed(true); void send(text) }} onDismiss={() => setStarterClosed(true)} />
                 )}
                 {sessionId !== null && streamBot !== undefined && (
-                  <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={setPanel} onActive={onTurnActive} />
+                  <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={onPanel} onActive={onTurnActive} />
                 )}
                 {awaitingResponse && (
                   <Thinking label="Bot is thinking…" />

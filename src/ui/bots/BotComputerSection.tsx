@@ -15,7 +15,10 @@ import { ComputerDesktopIcon, CpuChipIcon, CubeTransparentIcon, ServerIcon, User
 import type { Bot, BotComputer, BotComputerKind, SandboxEnvironment } from '@/api/types'
 import { IconTile } from '@/ui/shared/IconTile'
 import { environmentName } from '@/ui/sandboxes/format'
-import { COMPUTER_CHOICES, SHARED_WARNING, computerOf, computerStateText } from './computer'
+import { SHARED_WARNING, computerChoices, computerOf, computerStateText, kindHere } from './computer'
+import { useComputerPlaces } from './use-computer-places'
+import { Button } from '@astryxdesign/core/Button'
+import { desktopAction, useInDesktopApp } from '@/ui/shared/choose-folder'
 
 const ICONS = { shared: UserGroupIcon, own: CpuChipIcon, desktop: ComputerDesktopIcon, sandbox: CubeTransparentIcon, server: ServerIcon } as const
 const HUES = { shared: 'amber', own: 'blue', desktop: 'violet', sandbox: 'teal', server: 'slate' } as const
@@ -32,7 +35,7 @@ export function sharersBySandbox(bot: Bot, bots: readonly Bot[]): Map<string, st
   return map
 }
 
-export function BotComputerSection({ bot, bots, kind, environmentId, onChange, sandboxes, row, onFolderMade, onFolderError }: {
+export function BotComputerSection({ bot, bots, kind: chosenKind, environmentId, onChange, sandboxes, row, onFolderMade, onFolderError }: {
   bot: Bot
   bots: readonly Bot[]
   kind: BotComputerKind
@@ -46,30 +49,36 @@ export function BotComputerSection({ bot, bots, kind, environmentId, onChange, s
   onFolderMade?(environment: SandboxEnvironment): void
   onFolderError?(message: string): void
 }) {
+  const places = useComputerPlaces()
+  const inApp = useInDesktopApp()
+  const kind = kindHere(chosenKind, places)
+  const choices = computerChoices(places)
   const sharers = sharersBySandbox(bot, bots)
   const saved = computerOf(bot)
   const stateLine = row === undefined ? null : computerStateText(row.kind, row.state)
   return (
     <VStack gap={3}>
       <VStack gap={2} role="radiogroup" aria-label="Computer">
-        {COMPUTER_CHOICES.map((choice) => (
+        {choices.map((choice) => (
           <SelectableCard
             key={choice.kind}
             label={choice.title}
             isSelected={kind === choice.kind}
             onChange={(on) => on && onChange({ kind: choice.kind, environmentId })}
+            isDisabled={choice.needsSandbox === true}
             padding={3}
           >
             <HStack gap={3} vAlign="start">
               <IconTile icon={ICONS[choice.kind]} hue={HUES[choice.kind]} size="sm" />
               <VStack gap={0.5}>
                 <Text weight="medium">{choice.title}</Text>
-                <Text type="supporting" color="secondary">{choice.blurb}</Text>
+                <Text type="supporting" color="secondary">{choice.needsSandbox ? 'Needs a sandbox service' : choice.blurb}</Text>
               </VStack>
             </HStack>
           </SelectableCard>
         ))}
       </VStack>
+      {inApp && choices.some((choice) => choice.needsSandbox) && <HStack><Button label="Connect a sandbox service" size="sm" variant="ghost" onClick={() => desktopAction('sandbox')} /></HStack>}
       {kind === 'shared' && <Banner status="warning" title={SHARED_WARNING} />}
       {kind === 'sandbox' && (
         <Selector
@@ -101,7 +110,7 @@ export function BotComputerSection({ bot, bots, kind, environmentId, onChange, s
           ]}
         />
       )}
-      {stateLine !== null && saved.kind === row?.kind && (
+      {stateLine !== null && saved.kind === row?.kind && !(kind === 'server' && places.here) && (
         <HStack gap={2} vAlign="center">
           <Text type="supporting" color="secondary">Now:</Text>
           <Text type="supporting">{stateLine}</Text>

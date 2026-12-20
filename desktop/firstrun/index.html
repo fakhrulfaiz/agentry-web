@@ -46,20 +46,31 @@
   .force { display: none; font-size: 13px; gap: 8px; align-items: center; }
   .force.show { display: flex; }
   [hidden] { display: none !important; }
-  .cards { display: grid; gap: 8px; max-height: min(46vh, 380px); overflow-y: auto; margin: -3px; padding: 3px; }
+  .cards { display: grid; grid-auto-rows: max-content; gap: 8px; max-height: min(46vh, 380px); overflow-y: auto; margin: -3px; padding: 3px; }
   .card { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; }
   .card:hover:not(.off) { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
   .card.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--card)); }
   .card.off { color: var(--quiet); cursor: default; }
   .card .name { font-weight: 500; }
   .card .why { grid-column: 2; font-size: 12px; color: var(--quiet); overflow-wrap: anywhere; }
-  .card.logo { grid-template-columns: auto auto 1fr; }
-  .card.logo .why { grid-column: 3; }
+  .card.logo { grid-template-columns: auto auto 1fr auto; min-height: 54px; }
+  .card.logo .why, .card.logo .more { grid-column: 3 / -1; }
+  .card .act { grid-column: 4; grid-row: 1; min-height: 32px; padding: 5px 12px; font-size: 13px; }
+  .card .now { grid-column: 4; grid-row: 1; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--quiet); }
+  .card .now i { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 0.8s linear infinite; }
+  .card .more { display: grid; gap: 6px; margin-top: 6px; }
+  .card .more div { display: flex; gap: 8px; }
+  .card .more input { flex: 1; min-width: 0; min-height: 34px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--page); color: inherit; font: inherit; font-size: 13px; }
+  .card .more button { flex: none; min-height: 34px; padding: 5px 12px; font-size: 13px; }
+  .card .more button.quiet { padding-inline: 0; margin-right: 12px; min-height: 28px; background: none; }
+  .card .more button.quiet:hover:not(:disabled) { color: var(--accent); background: none; }
+  .card .bad { grid-column: 3 / -1; font-size: 12px; color: var(--bad); }
+  @keyframes turn { to { transform: rotate(1turn); } }
   /* Logos are drawn for light pages, so they sit on a white tile in both themes. */
   .tile { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; background: #fff; border: 1px solid var(--line); color: #19398d; font-size: 13px; font-weight: 600; }
   .tile img, .tile .mark { width: 18px; height: 18px; color: inherit; }
   .card.off .tile { opacity: 0.55; }
-  .ghost { height: 45px; border-radius: 10px; background: var(--line); animation: breathe 1.2s ease-in-out infinite alternate; }
+  .ghost { height: 54px; border-radius: 10px; background: var(--line); animation: breathe 1.2s ease-in-out infinite alternate; }
   .path { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; display: grid; align-items: center; }
   @keyframes step { from { opacity: 0; transform: translateX(12px); } }
   @keyframes breathe { from { opacity: 0.35; } to { opacity: 0.8; } }
@@ -230,42 +241,78 @@
     const img = document.createElement('img'); img.alt = ''; img.onerror = letter; img.src = `../assets/logos/${LOGOS[id]}.svg`
     tile.append(img); return tile
   }
-  const card = (value, name, why, off) => {
-    const el = document.createElement('label')
-    el.className = 'card' + (off ? ' off' : '')
-    const radio = document.createElement('input')
-    radio.type = 'radio'; radio.name = 'brain'; radio.disabled = !!off
-    radio.addEventListener('change', () => { choice = value; for (const c of $('brainCards').children) c.classList.toggle('on', c === el) })
-    const title = document.createElement('span'); title.className = 'name'; title.textContent = name
-    el.classList.add('logo')
-    el.append(radio, logoOf(value, name), title)
-    if (why) { const line = document.createElement('span'); line.className = 'why'; line.textContent = why; el.append(line) }
-    return { el, radio }
+  // What the app can do for each agent here (install it, sign it in), and what it is doing now.
+  const setup = (action, id, value) => window.agentryDesktop.agent(action, id, value)
+  let agents = []   // from the API: id, name, available, reason
+  let doing = {}    // from the app: installed, signIn, doing, link, wantsCode, problem
+  let typing = {}   // a code being typed survives the redraws
+  const make = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text) el.textContent = text; return el }
+  function card(value, name, now, available) {
+    const el = make('label', 'card logo' + (available ? '' : ' off') + (choice === value ? ' on' : ''))
+    const radio = make('input'); radio.type = 'radio'; radio.name = 'brain'; radio.disabled = !available; radio.checked = choice === value
+    radio.addEventListener('change', () => { choice = value; draw() })
+    el.append(radio, logoOf(value, name), make('span', 'name', name))
+    if (!now) return el
+    const button = (label, run, className = 'act') => { const b = make('button', className, label); b.type = 'button'; b.addEventListener('click', async (event) => { event.preventDefault(); b.disabled = true; const r = await run(); if (r && r.message) doing[value].problem = r.message; await follow() }); return b }
+    if (now.doing) {
+      const busy = make('span', 'now'); busy.setAttribute('role', 'status'); busy.append(make('i'), document.createTextNode(now.doing === 'installing' ? 'Installing' : 'Waiting for you to sign in')); el.append(busy)
+      if (now.doing === 'signing-in') {
+        const more = make('div', 'more')
+        if (now.wantsCode) {
+          const line = make('div'); const code = make('input'); code.placeholder = 'Code, if the page shows one'; code.setAttribute('aria-label', 'Code from the sign-in page'); code.value = typing[value] || ''; code.dataset.code = value
+          code.addEventListener('input', () => { typing[value] = code.value }); code.addEventListener('click', (event) => event.preventDefault())
+          line.append(code, button('Use code', async () => { const r = await setup('code', value, code.value); if (r && r.ok) delete typing[value]; else doing[value].problem = 'That does not look like the code.'; return r }, '')); more.append(line)
+        }
+        const line = make('div'); if (now.link) line.append(button('Open the page again', () => setup('open-link', value), 'quiet'))
+        line.append(button('Cancel', () => setup('cancel', value), 'quiet')); more.append(line); el.append(more)
+      }
+    } else if (!now.installed) el.append(button('Install', () => setup('install', value)))
+    else if (!available) el.append(button('Sign in', () => setup('sign-in', value)))
+    if (now.problem) el.append(make('span', 'bad', now.problem))
+    return el
   }
+  function draw() {
+    const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.code : undefined
+    $('brainCards').replaceChildren(card(null, 'Agentry', null, true), ...agents.map((a) => card(a.id, a.name, doing[a.id], a.available)))
+    if (at) { const field = document.querySelector(`[data-code="${at}"]`); if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length) } }
+  }
+  /** Reads what the app is doing until it is done, then looks for the agents again. */
+  let following = false
+  let wake = () => {}
+  async function follow() {
+    // Already watching: look now instead of at the next turn (only the watcher may see that something finished).
+    if (following) { draw(); wake(); return }
+    following = true
+    let was = ''
+    for (;;) {
+      const next = await setup('state').catch(() => ({}))
+      const said = JSON.stringify(next)
+      const finished = Object.keys(next).some((id) => doing[id] && doing[id].doing && !next[id].doing)
+      for (const id of Object.keys(next)) if (!next[id].doing && !next[id].problem && doing[id] && doing[id].problem && !finished) next[id].problem = doing[id].problem
+      doing = next
+      if (finished) {
+        const before = new Set(agents.filter((a) => a.available).map((a) => a.id))
+        await look()
+        // The one just made ready is what the person wants.
+        const ready = agents.find((a) => a.available && !before.has(a.id)); if (ready) choice = ready.id
+      }
+      if (said !== was || finished) draw()
+      was = said
+      if (!Object.values(doing).some((d) => d.doing)) break
+      await new Promise((done) => { wake = done; setTimeout(done, 700) })
+    }
+    following = false
+  }
+  async function look() { const r = await window.agentryDesktop.brains().catch(() => ({})); agents = (r && r.agents) || [] }
   async function showBrains() {
     $('brainForm').hidden = false; at('brainForm')
-    const keep = choice
     // Looking for the agents takes a moment: their places show first, and nothing can be saved yet.
     $('brainContinue').disabled = true
-    if (!$('brainCards').children.length) $('brainCards').replaceChildren(...[0, 1, 2, 3].map(() => { const el = document.createElement('div'); el.className = 'ghost'; return el }))
-    const result = await window.agentryDesktop.brains().catch(() => ({ agents: [] }))
-    const first = card(null, 'Agentry', '', false)
-    first.value = null
-    const cards = [first.el]
-    const found = [first]
-    for (const agent of (result && result.agents) || []) {
-      // Missing: the reason and the command that installs it, to run in a terminal; then Check again.
-      const words = agent.available ? '' : [agent.reason, agent.install ? 'Install: ' + agent.install : ''].filter(Boolean).join(' · ') || 'Not available'
-      const c = card(agent.id, agent.name, words, !agent.available)
-      c.value = agent.id
-      found.push(c)
-      cards.push(c.el)
-    }
-    // A pick made before a re-check stays if that agent is still there.
-    const stay = found.find((c) => c.value === keep && !c.radio.disabled) || first
-    stay.radio.checked = true; stay.el.classList.add('on'); choice = stay === first ? null : stay.value
-    $('brainCards').replaceChildren(...cards)
+    if (!$('brainCards').children.length) $('brainCards').replaceChildren(...[0, 1, 2, 3, 4].map(() => make('div', 'ghost')))
+    await look()
+    if (choice !== null && !agents.some((a) => a.id === choice && a.available)) choice = null
     $('brainContinue').disabled = false
+    await follow(); draw()
   }
   async function saveAndGo(value) {
     $('brainError').textContent = ''

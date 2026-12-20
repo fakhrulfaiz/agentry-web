@@ -370,7 +370,7 @@ export function SandboxesPage() {
               <ToggleButton label="Machines" size="sm" isPressed={view === 'machines'} onPressedChange={() => setView('machines')} />
             </HStack>
           </StackItem>
-          {inApp && <Button label="Sandbox service" onClick={() => desktopAction('servers')} />}
+          {inApp && <Button label="Sandbox service" onClick={() => desktopAction('sandbox')} />}
           {view === 'environments' && <Button label="New sandbox" variant="primary" onClick={() => setDialog('environment')} />}
           {view === 'templates' && <Button label="New template" variant="primary" onClick={() => setDialog('template')} />}
         </HStack>

@@ -12,6 +12,22 @@ export const COMPUTER_CHOICES: { kind: BotComputerKind; title: string; blurb: st
   { kind: 'server', title: 'This server, no sandbox', blurb: 'A folder on the Agentry server.' },
 ]
 
+/** What this install can give a bot: `here` when the API runs on the person's own machine, `sandboxes` when a sandbox service is connected. */
+export interface ComputerPlaces { here: boolean; sandboxes: boolean }
+
+/**
+ * The choices in the order to show them, with why one cannot be picked. On the person's own machine "the server" is this
+ * computer and comes first; without a sandbox service the kinds that need one stay listed, off.
+ */
+export function computerChoices({ here, sandboxes }: ComputerPlaces): Array<(typeof COMPUTER_CHOICES)[number] & { needsSandbox?: true }> {
+  const mine = COMPUTER_CHOICES.map((choice) => (here && choice.kind === 'server' ? { ...choice, title: 'This computer', blurb: 'Its folder, a terminal and the app’s browser.' } : here && choice.kind === 'sandbox' ? { ...choice, title: sandboxes ? 'A sandbox or folder you choose' : 'A folder you choose', blurb: 'On this computer, or a sandbox.' } : choice))
+  const ordered = here ? [...mine.filter((choice) => choice.kind === 'server'), ...mine.filter((choice) => choice.kind === 'sandbox'), ...mine.filter((choice) => choice.kind !== 'server' && choice.kind !== 'sandbox')] : mine
+  return ordered.map((choice) => (sandboxes || choice.kind === 'server' || (here && choice.kind === 'sandbox') ? choice : { ...choice, needsSandbox: true as const }))
+}
+
+/** The kind a bot really has here: without a sandbox service its sandbox kinds run on this computer. */
+export const kindHere = (kind: BotComputerKind, { here, sandboxes }: ComputerPlaces): BotComputerKind => (here && !sandboxes && kind !== 'sandbox' ? 'server' : kind)
+
 /** The bot's computer, read from older APIs too (a sandbox id means a sandbox, none means this server). */
 export function computerOf(bot: Pick<Bot, 'computer' | 'environment_id'>): BotComputerSetting {
   if (bot.computer !== undefined) return bot.computer

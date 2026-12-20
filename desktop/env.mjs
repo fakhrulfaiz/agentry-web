@@ -67,3 +67,15 @@ export function hostEnv(platform, { home, userData, system = process.env, path: 
   }
   return env
 }
+
+/**
+ * What an agent's own program (its installer, its sign-in) runs with: the person's home and PATH and the desktop session's
+ * essentials, nothing of Agentry's. The browser a sign-in opens needs the session values.
+ */
+export function agentEnv(platform, { home, path, system = process.env }) {
+  const names = platform === 'win32'
+    ? ['SystemDrive', 'SystemRoot', 'windir', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'USERNAME', 'USERDOMAIN', 'HOMEDRIVE', 'HOMEPATH', 'ALLUSERSPROFILE', 'PUBLIC', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'ProgramData', 'APPDATA', 'LOCALAPPDATA', 'OS', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE']
+    : ['LANG', 'LC_ALL', 'TMPDIR', 'SHELL', 'USER', 'LOGNAME', 'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR', 'XDG_CURRENT_DESKTOP', 'DBUS_SESSION_BUS_ADDRESS']
+  const env = Object.fromEntries(names.filter((name) => system[name]).map((name) => [name, system[name]]))
+  return { ...env, HOME: home, PATH: path, ...(platform === 'win32' ? { USERPROFILE: home } : { TERM: 'xterm-256color' }) }
+}

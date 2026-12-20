@@ -9,8 +9,23 @@ export const CHANNEL_PROVIDERS = 'firstrun:providers'
 export const CHANNEL_DISCOVER = 'firstrun:discover'
 export const CHANNEL_SAVE_PROVIDER = 'firstrun:save-provider'
 export const CHANNEL_SAVE_UI = 'firstrun:save-ui'
+export const CHANNEL_AGENT = 'firstrun:agent'
 export const CHANNEL_PICK_FOLDER = 'firstrun:pick-folder'
 export const CHANNEL_FINISH = 'firstrun:finish'
+
+/** One call for everything a page may do with an agent (`agent-setup.mjs`); only these names do anything. */
+export function agentAction(agents, action, id, value) {
+  const name = String(id ?? '')
+  switch (action) {
+    case 'state': return agents.state()
+    case 'install': return agents.install(name)
+    case 'sign-in': return agents.signIn(name)
+    case 'open-link': return agents.openLink(name)
+    case 'code': return agents.giveCode(name, typeof value === 'string' ? value : '')
+    case 'cancel': return agents.cancel(name)
+    default: return { error: 'unknown' }
+  }
+}
 
 /** Show the welcome page when there is no model key and the person has not chosen "Set up later". */
 export function needsWelcome(settings, secrets) {
@@ -22,11 +37,12 @@ export function needsWelcome(settings, secrets) {
  *   onSaved(key: string): void | Promise<void>, onLater(): void,
  *   ui?: { save(scope: string): Promise<object> },
  *   brain?: { list(): Promise<object[]>, save(brain: { tool: string } | null): Promise<object> },
+ *   agents?: { state(): object, install(id: string): Promise<object>, signIn(id: string): Promise<object>, openLink(id: string): object, giveCode(id: string, code: string): object, cancel(id: string): object },
  *   folder?: { pick(): Promise<object>, finish(path: string | null): Promise<object> } }} deps
  *   `folder` is the workspace step: `pick` the native folder dialog (run
  *   here, in the main process), `finish` saves the choice (null = the default) and leaves the welcome page.
  */
-export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater, folder, brain, ui, models }) {
+export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater, folder, brain, ui, models, agents }) {
   // Only the app's own local pages may call these, never the web app's pages.
   const trusted = (event) => isOurPage(event.senderFrame?.url ?? '')
   ipcMain.handle(CHANNEL_SAVE, async (event, value, force) => {
@@ -72,6 +88,9 @@ export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLa
       if (!trusted(event)) return { error: 'forbidden' }
       return brain.save(value === null ? null : { tool: typeof value?.tool === 'string' ? value.tool : '' })
     })
+  }
+  if (agents) {
+    ipcMain.handle(CHANNEL_AGENT, (event, action, id, value) => (trusted(event) ? agentAction(agents, action, id, value) : { error: 'forbidden' }))
   }
   if (folder) {
     ipcMain.handle(CHANNEL_PICK_FOLDER, async (event) => {

@@ -221,7 +221,7 @@ function NewChatInner() {
   useEffect(() => {
     if (startedOnComputer.current || !environmentsLoaded || project === undefined) return
     startedOnComputer.current = true
-    const computer = usableEnvironments.find((e) => e.provider === 'host')
+    const computer = usableEnvironments.find((e) => e.id === 'env_this_computer') ?? usableEnvironments.find((e) => e.provider === 'host')
     if (computer !== undefined && inDesktopApp() && wantedEnvironment === null && wantedProject === null) setEnvironmentId((current) => (current === '' ? computer.id : current))
   }, [environmentsLoaded, project, usableEnvironments, wantedEnvironment, wantedProject])
   useEffect(() => {
@@ -411,12 +411,8 @@ function NewChatInner() {
       coding={{ tools: codingMentions, run: startCoding }}
       // A draft opens on its blank content, which keeps the focus.
       autoFocus={draftKind === null}
-      {...(draftKind === null ? { density: pending ? 'balanced' as const : 'spacious' as const } : {
-        slim: true,
-        tucked: floating,
-        // Who runs the chat and where is chosen before it exists, so it sits with Attach on the row under the input.
-        extraActions: <ContextMenus settings={settings} />,
-      })}
+      tucked={floating}
+      density={draftKind === null && !pending ? 'spacious' : 'balanced'}
       isDisabled={!model}
       commands={commands}
       appHandlers={appHandlers}
@@ -433,7 +429,7 @@ function NewChatInner() {
       settings={settings}
       />
       {/* Who runs the chat and where: under the input, so a long sandbox name does not crowd it. */}
-      {!pending && draftKind === null && <ContextMenus settings={settings} />}
+      {!pending && (!floating || canvasLayout === 'full') && <ContextMenus settings={settings} />}
       {!pending && directory && <Text type="supporting">in /workspace/{directory}</Text>}
     </VStack>
     )
@@ -455,9 +451,7 @@ function NewChatInner() {
               <div {...stylex.props(styles.draftChat)}>
                 <div {...stylex.props(styles.draftIntro)}>
                   <Heading level={2}>{DRAFT_HEADINGS[draftKind]}</Heading>
-                  {DRAFT_PROMPTS[draftKind].map((text) => (
-                    <Button key={text} label={text.trim()} size="sm" variant="secondary" onClick={() => setRestore((r) => ({ text, n: (r?.n ?? 0) + 1 }))} />
-                  ))}
+                  <PromptChips label="Starter prompts" hAlign="center" prompts={DRAFT_PROMPTS[draftKind]} onPick={(text) => setRestore((r) => ({ text, n: (r?.n ?? 0) + 1 }))} />
                   {draftKind === 'sheet' && <Button label="Import a spreadsheet" size="sm" variant="ghost" icon={<Icon icon={ArrowUpTrayIcon} size="sm" />} onClick={() => importDraft.current?.()} />}
                 </div>
                 {draftSending && <CanvasProgressCard label="Starting the chat…" live />}

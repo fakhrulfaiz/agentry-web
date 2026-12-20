@@ -16,6 +16,8 @@ export interface CodingTool {
   id: string
   name: string
   signed_in: boolean
+  /** Signed in with the person's own login on this computer (desktop app), for chats that run there. */
+  signed_in_here?: boolean
   sign_in: SignInKind
   updated_at: number | null
   /** The default model; null is the tool's own. */

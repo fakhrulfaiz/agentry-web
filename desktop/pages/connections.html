@@ -26,6 +26,14 @@
   .sub { font-size: 12px; opacity: 0.65; overflow-wrap: anywhere; }
   .bad { color: var(--bad); opacity: 1; }
   input { padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; }
+  section { display: grid; gap: 16px; animation: show 200ms var(--ease); }
+  section[hidden] { display: none; }
+  @keyframes show { from { opacity: 0; transform: translateY(4px); } }
+  .lead { margin: -8px 0 0; color: var(--quiet); max-width: 60ch; }
+  .tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+  .tabs button { border: 0; border-radius: 7px; }
+  .tabs button[aria-selected=true] { background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+  .actions .start { margin-right: auto; }
   header { display: flex; align-items: center; justify-content: space-between; }
   form { display: grid; gap: 12px; }
   label { display: grid; gap: 6px; font-weight: 500; }
@@ -36,7 +44,7 @@
   button.danger { color: var(--bad); border-color: currentColor; }
   .error:empty, .line:empty { display: none; }
   @media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   .actions { display: flex; gap: 8px; justify-content: flex-end; }
   button { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -51,7 +59,16 @@
 </head>
 <body>
 <main>
-  <header><h1>Servers</h1><button type="button" id="done">Done</button></header>
+  <header>
+    <div class="tabs" role="tablist" aria-label="Connections">
+      <button type="button" role="tab" id="tabServers" aria-controls="servers">Servers</button>
+      <button type="button" role="tab" id="tabSandbox" aria-controls="sandbox">Sandbox service</button>
+    </div>
+    <button type="button" id="done">Done</button>
+  </header>
+  <section id="servers" role="tabpanel" aria-labelledby="tabServers">
+  <h1>Servers</h1>
+  <p class="lead">Another Agentry, on a server or your other computer. Its chats and bots open in this window.</p>
   <div class="line" id="bots"></div>
   <div class="error" id="top" role="alert"></div>
   <div class="rows" id="rows"></div>
@@ -68,16 +85,21 @@
     <div class="error" id="addError" role="alert"></div>
     <div class="actions"><button type="submit" class="primary" id="addBtn">Add</button></div>
   </form>
-  <h2>Sandbox service</h2>
+  <div class="line">Bots live on the computer or server where they were made. Do not give one Telegram bot token to two of them.</div>
+  </section>
+  <section id="sandbox" role="tabpanel" aria-labelledby="tabSandbox" hidden>
+  <h1>Sandbox service</h1>
+  <p class="lead">Gives your bots computers of their own, apart from this one. Run it with Docker, then connect it here.</p>
+  <div class="rows"><div class="row"><span class="dot" id="sbxDot"></span><div class="grow"><div class="name" id="sbxState">Not connected</div><div class="sub" id="sbxWhere"></div></div></div></div>
   <form id="sbx">
     <div class="pair">
       <label>Address<input id="sbxUrl" autocomplete="off" spellcheck="false"></label>
       <label>Key<input id="sbxKey" type="password" autocomplete="off" spellcheck="false"></label>
     </div>
     <div class="error" id="sbxError" role="alert"></div>
-    <div class="actions"><button type="button" id="sbxOff">Disconnect</button><button type="submit" class="primary" id="sbxBtn">Test and connect</button></div>
+    <div class="actions"><button type="button" class="start" id="sbxHow">How to run one</button><button type="button" id="sbxOff">Disconnect</button><button type="submit" class="primary" id="sbxBtn">Test and connect</button></div>
   </form>
-  <div class="line">Bots live on the computer or server where they were made. Do not give one Telegram bot token to two of them.</div>
+  </section>
 </main>
 <script>
   const api = window.agentryConnections
@@ -129,12 +151,31 @@
     $('name').value = $('url').value = $('key').value = $('code').value = ''
     load()
   })
+  // Two different things, each on its own page: another Agentry to open, and where bots get computers.
+  function showTab(view) {
+    for (const [tab, panel, name] of [['tabServers', 'servers', 'servers'], ['tabSandbox', 'sandbox', 'sandbox']]) {
+      const on = view === name
+      $(tab).setAttribute('aria-selected', String(on)); $(tab).tabIndex = on ? 0 : -1; $(panel).hidden = !on
+    }
+  }
+  $('tabServers').addEventListener('click', () => showTab('servers'))
+  $('tabSandbox').addEventListener('click', () => showTab('sandbox'))
+  document.querySelector('.tabs').addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    const next = $('servers').hidden ? 'servers' : 'sandbox'; showTab(next); $(next === 'servers' ? 'tabServers' : 'tabSandbox').focus()
+  })
+  showTab(new URLSearchParams(location.search).get('view') === 'sandbox' ? 'sandbox' : 'servers')
+  $('sbxHow').addEventListener('click', () => api.sandbox.guide())
   async function loadSandbox() {
     const s = await api.sandbox.state()
     $('sbxUrl').value = s.url || ''
     $('sbxKey').placeholder = s.hasKey ? 'Saved' : ''
     $('sbxOff').hidden = !s.url
     $('sbxError').textContent = s.state === 'down' ? s.message : ''
+    $('sbxState').textContent = s.state === 'ok' ? 'Connected' : s.state === 'down' ? 'Not answering' : 'Not connected'
+    $('sbxWhere').textContent = s.url || ''
+    $('sbxDot').style.background = s.state === 'ok' ? '#16a34a' : s.state === 'down' ? '#ea580c' : 'var(--quiet)'
+    $('sbxHow').hidden = s.state === 'ok'
   }
   $('sbx').addEventListener('submit', async (event) => {
     event.preventDefault()

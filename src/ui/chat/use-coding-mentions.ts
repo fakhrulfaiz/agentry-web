@@ -5,6 +5,7 @@
  * tool outside This computer, no sandbox, or a run still going in this sandbox. Reads the owner's list once (and, for a chat
  * in an environment, which kind it is); the rest comes from the chat (its environment, its runs).
  */
+import { HOST_AGENTS_CHANGED } from '@/ui/shared/HostAgentSetup'
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '@/api/client'
 import { codingTools, isAcp, type CodingTool } from '@/coding/tools'
@@ -12,8 +13,12 @@ import type { ToolNotice } from '@/ui/shared/ToolStatusBanner'
 import type { CodingMentionTool } from './coding-mention'
 
 /** The banner a tool needs, if any: an ACP tool that is missing, or one whose last run in this chat ended asking for a sign-in. */
-function noticeOf(tool: CodingTool, lastFailure: string | undefined): ToolNotice | undefined {
-  if (!isAcp(tool)) return undefined
+function noticeOf(tool: CodingTool, lastFailure: string | undefined, onHost: boolean | undefined): ToolNotice | undefined {
+  if (!isAcp(tool)) {
+    // On This computer these two run on the person's own login; elsewhere on the one saved in Agentry.
+    if (onHost !== true || tool.signed_in_here === undefined || tool.signed_in_here) return undefined
+    return tool.installed === true ? { state: 'sign_in', command: tool.id === 'claude-code' ? 'claude auth login' : 'codex login' } : { state: 'not_installed' }
+  }
   if (tool.installed !== true) return { state: 'not_installed', ...(tool.install_command === undefined ? {} : { install: tool.install_command }) }
   return lastFailure === 'signed_out' ? { state: 'sign_in', command: tool.command ?? tool.id } : undefined
 }
@@ -34,11 +39,13 @@ export function useCodingMentions(input: {
   useEffect(() => {
     if (!enabled) return
     let live = true
-    codingTools.list().then(
+    const read = () => codingTools.list().then(
       (list) => { if (live) setTools(list.data) },
       () => { if (live) setTools([]) },
     )
-    return () => { live = false }
+    void read()
+    window.addEventListener(HOST_AGENTS_CHANGED, read)
+    return () => { live = false; window.removeEventListener(HOST_AGENTS_CHANGED, read) }
   }, [enabled])
   const wantsEnvironment = enabled && input.environmentId !== undefined && input.environmentId !== ''
   useEffect(() => {
@@ -57,9 +64,9 @@ export function useCodingMentions(input: {
     const onHost = !sandbox ? false : environmentId === undefined || environmentId === '' || hostIds === undefined ? undefined : hostIds.has(environmentId)
     return tools.map((tool): CodingMentionTool => {
       const last = runs.filter((r) => r.provider === tool.id).at(-1)
-      const notice = noticeOf(tool, last?.failure ?? undefined)
+      const notice = noticeOf(tool, last?.failure ?? undefined, onHost)
       const reason = isAcp(tool) && tool.installed !== true ? 'Not installed'
-        : !tool.signed_in ? 'Sign in first'
+        : !(onHost === true && tool.signed_in_here !== undefined ? tool.signed_in_here : tool.signed_in) ? 'Sign in first'
           : isAcp(tool) && (!sandbox || onHost === false) ? 'This computer only'
             : !sandbox ? 'Needs a sandbox' : busy ? 'Busy' : undefined
       return { id: tool.id, name: tool.name, hasSession: last !== undefined, model: tool.model, ...(reason === undefined ? {} : { reason }), ...(notice === undefined ? {} : { notice }) }
