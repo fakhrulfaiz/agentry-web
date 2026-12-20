@@ -6,6 +6,7 @@
  */
 import type { ChatComposerTrigger } from '@astryxdesign/core/Chat'
 import type { SearchableItem } from '@astryxdesign/core/Typeahead'
+import type { ToolNotice } from '@/ui/shared/ToolStatusBanner'
 
 /** One coding tool as the menu needs it. */
 export interface CodingMentionTool {
@@ -13,6 +14,8 @@ export interface CodingMentionTool {
   name: string
   /** Why the tool cannot be used now ("Sign in first", "Needs a sandbox", "Busy"); absent when it can. */
   reason?: string
+  /** Why the tool is not ready, for the banner above the composer (not installed; needs a sign-in). */
+  notice?: ToolNotice
   /** The chat already has a run of this tool, so "Continue last session" is offered. */
   hasSession: boolean
   /** The tool's default model, shown in the composer while the tool leads the message; null is the tool's own. */

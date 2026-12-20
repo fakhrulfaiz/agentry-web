@@ -196,7 +196,7 @@ describe('ACP tools', () => {
     expect(screen.queryByLabelText('Gemini CLI default model')).toBeNull()
   })
 
-  it('the @ menu leaves out a missing ACP tool; Kanban never offers one', async () => {
+  it('Kanban never offers a missing ACP tool', async () => {
     const { isMissingAcp } = await import('@/coding/tools')
     const { assigneeOptions } = await import('@/kanban/coding')
     expect(isMissingAcp(gemini() as never)).toBe(false)
@@ -205,5 +205,30 @@ describe('ACP tools', () => {
     const options = assigneeOptions([], [tool({ signed_in: true }), gemini()] as never, '')
     expect(JSON.stringify(options)).toContain('Codex')
     expect(JSON.stringify(options)).not.toContain('Gemini')
+  })
+  it('the @ menu lists an ACP tool with why it cannot run: missing, or not on This computer', async () => {
+    const { renderHook, waitFor: wait } = await import('@testing-library/react')
+    const { useCodingMentions } = await import('@/ui/chat/use-coding-mentions')
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('/environments')
+      ? Response.json({ object: 'list', data: [{ id: 'env_host', provider: 'host' }, { id: 'env_sbx', provider: 'sandbox' }] })
+      : Response.json(list([gemini(), gemini({ id: 'opencode', name: 'OpenCode', installed: false, install_command: 'npm i -g opencode-ai' })])))))
+    const inSandbox = renderHook(() => useCodingMentions({ sandbox: true, environmentId: 'env_sbx', runs: [] }))
+    await wait(() => expect(inSandbox.result.current.find((t) => t.id === 'gemini')?.reason).toBe('This computer only'))
+    expect(inSandbox.result.current.find((t) => t.id === 'opencode')).toMatchObject({ reason: 'Not installed', notice: { state: 'not_installed', install: 'npm i -g opencode-ai' } })
+    const onHost = renderHook(() => useCodingMentions({ sandbox: true, environmentId: 'env_host', runs: [{ provider: 'gemini', running: false, failure: 'signed_out' }] }))
+    await wait(() => expect(onHost.result.current.find((t) => t.id === 'gemini')?.notice).toEqual({ state: 'sign_in', command: 'gemini' }))
+    expect(onHost.result.current.find((t) => t.id === 'gemini')?.reason).toBeUndefined()
+  })
+
+  it('the status banner shows the install command and stays dismissed for that state', async () => {
+    const user = userEvent.setup()
+    const { ToolStatusBanner } = await import('@/ui/shared/ToolStatusBanner')
+    const { rerender } = render(<ToolStatusBanner name="Gemini CLI" notice={{ state: 'not_installed', install: 'npm i -g x' }} />)
+    expect(screen.getByText('Gemini CLI is not installed')).toBeInTheDocument()
+    expect(screen.getByText('npm i -g x')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /dismiss/i }))
+    expect(screen.queryByText('Gemini CLI is not installed')).toBeNull()
+    rerender(<ToolStatusBanner name="Gemini CLI" notice={{ state: 'sign_in', command: 'gemini' }} />)
+    expect(screen.getByText('Gemini CLI needs you to sign in: run gemini in a terminal')).toBeInTheDocument()
   })
 })

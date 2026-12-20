@@ -340,7 +340,7 @@ function NewChatInner() {
   }
 
   // Coding tools need a sandbox: the chat is made first, empty (no model turn), then the run starts in it.
-  const codingMentions = useCodingMentions({ sandbox: environmentId !== '', runs: [] })
+  const codingMentions = useCodingMentions({ sandbox: environmentId !== '', environmentId, runs: [] })
   async function startCoding(toolId: string, task: string, newSession: boolean) {
     const session = await api.createSession({ text: '', title: task, model, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
     try {

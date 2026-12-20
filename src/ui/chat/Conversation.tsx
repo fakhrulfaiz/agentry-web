@@ -324,10 +324,10 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   }, [])
   // Coding tools in the `@` menu: only in a sandbox chat; a run still going makes the tools Busy.
   const codingRuns = useMemo(
-    () => state.subagents.flatMap((r) => (r.subagent.provider === undefined ? [] : [{ provider: r.subagent.provider, running: r.subagent.run_status === 'running' || (r.subagent.run_status === undefined && r.subagent.status === 'active') }])),
+    () => state.subagents.flatMap((r) => (r.subagent.provider === undefined ? [] : [{ provider: r.subagent.provider, running: r.subagent.run_status === 'running' || (r.subagent.run_status === undefined && r.subagent.status === 'active'), failure: r.subagent.failure ?? null }])),
     [state.subagents],
   )
-  const codingMentions = useCodingMentions({ sandbox: sandboxEnvironmentProp(session?.environment).environmentId !== undefined, runs: codingRuns })
+  const codingMentions = useCodingMentions({ sandbox: sandboxEnvironmentProp(session?.environment).environmentId !== undefined, ...sandboxEnvironmentProp(session?.environment), runs: codingRuns })
   const runCoding = useCallback((toolId: string, task: string, newSession: boolean) => codingTools.run(sessionId, { to: toolId, task, newSession }).then(() => undefined), [sessionId])
   const modelOptions = useMemo(() => {
     if (models === null) return null

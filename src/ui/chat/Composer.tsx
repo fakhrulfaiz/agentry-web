@@ -57,6 +57,7 @@ import type { UserFile } from '@/chat/attachments'
 import { AttachmentCards, useAttachments } from './ComposerAttachments'
 import { focusEditor } from './focus'
 import { directRunProblem } from '@/coding/tools'
+import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
 import { codingTrigger, leadingCodingMention, leadingTool, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
 
@@ -420,6 +421,7 @@ export function Composer({
   const toolSettings: ComposerSettings | undefined = settings && leading !== undefined
     ? { ...fixedSettings, models: [{ id: leading.model ?? `${leading.name} default`, available: true }], model: leading.model ?? `${leading.name} default`, hint: 'Set under Plugins, Connect agents' }
     : undefined
+  const toolNotice = leading?.notice
   const stopShown = isRunning && !sending && !value.trim() && onStop !== undefined
   const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer.types).includes('Files')
 
@@ -478,6 +480,7 @@ export function Composer({
         <div>{controls}</div>
       </div>
     )}
+    {leading !== undefined && toolNotice !== undefined && <ToolStatusBanner name={leading.name} notice={toolNotice} />}
     <ChatComposer
       ref={root}
       value={value}

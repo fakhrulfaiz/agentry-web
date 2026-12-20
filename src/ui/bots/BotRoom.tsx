@@ -430,7 +430,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
   }, [anyRunning, state.room?.busy, load])
   const codingMentions = useCodingMentions({
     sandbox: environmentId !== undefined,
-    runs: runs.map((r) => ({ provider: r.provider ?? '', running: r.run_status === 'running' })),
+    ...(environmentId === undefined ? {} : { environmentId }),
+    runs: runs.map((r) => ({ provider: r.provider ?? '', running: r.run_status === 'running', failure: r.failure ?? null })),
     enabled: dmBot !== undefined,
   })
   const mention = useMemo(() => (dmBot === undefined ? null : mentionTrigger(state.bots, dmBot)), [state.bots, dmBot])

@@ -29,6 +29,8 @@ export interface CodingTool {
   installed?: boolean
   /** ACP tools: the command that installs it, when the API gives one. */
   install_command?: string
+  /** ACP tools: the program to run in a terminal to sign in. */
+  command?: string
 }
 
 /** Runs through ACP on This computer; not in a sandbox and not for a Kanban card. */
