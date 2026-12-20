@@ -1,6 +1,5 @@
 'use client'
 
-import { SideNavItem } from '@astryxdesign/core/SideNav'
 import { ChatBubbleLeftIcon, FolderIcon, InboxIcon, RectangleStackIcon } from '@heroicons/react/24/outline'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
@@ -8,7 +7,8 @@ import type { OAIProject } from '@/api/types'
 import { ARTIFACTS_NO_SELECTION, ARTIFACT_FILTERS, NO_PROJECT, type ArtifactsFeed, type ArtifactsSelection } from '@/artifacts/panel'
 import type { ShellIdentity } from '../UserMenu'
 import { usePanelState } from './panel-feed'
-import { Count, PanelSection, SectionPanel } from './SectionPanel'
+import { PanelRow } from './PanelList'
+import { PanelSection, SectionPanel } from './SectionPanel'
 
 /** Artifacts: what kind, and which project or chat it came from, over what the page loaded. */
 export function ArtifactsPanel({ identity }: { identity: ShellIdentity }) {
@@ -28,26 +28,26 @@ export function ArtifactsPanel({ identity }: { identity: ShellIdentity }) {
   return (
     <SectionPanel title="Artifacts" identity={identity}>
       <PanelSection title="Library" index={0}>
-        <SideNavItem label="Everything" size="sm" icon={RectangleStackIcon} isSelected={selection.project === null && selection.chat === null && selection.kind === 'all'} endContent={<Count value={feed?.total ?? 0} />} onClick={() => setSelection(ARTIFACTS_NO_SELECTION)} />
+        <PanelRow label="Everything" icon={RectangleStackIcon} isSelected={selection.project === null && selection.chat === null && selection.kind === 'all'} end={feed?.total ?? 0} onClick={() => setSelection(ARTIFACTS_NO_SELECTION)} />
         {ARTIFACT_FILTERS.filter((kind) => kind.id !== 'all').map((kind) => (
-          <SideNavItem key={kind.id} label={kind.label} size="sm" isSelected={selection.kind === kind.id} isDisabled={(feed?.kinds[kind.id] ?? 0) === 0 && selection.kind !== kind.id} endContent={<Count value={feed?.kinds[kind.id] ?? 0} />} onClick={() => pick({ kind: kind.id })} />
+          <PanelRow key={kind.id} label={kind.label} isSelected={selection.kind === kind.id} isDisabled={(feed?.kinds[kind.id] ?? 0) === 0 && selection.kind !== kind.id} end={feed?.kinds[kind.id] ?? 0} onClick={() => pick({ kind: kind.id })} />
         ))}
       </PanelSection>
       {(named.length > 0 || loose !== undefined) && (
         <PanelSection title="Projects" index={1}>
           {named.map((project) => (
-            <SideNavItem key={project.id} label={nameOf(project.id!)} size="sm" icon={FolderIcon} collapsible={{ defaultIsCollapsed: selection.project !== project.id }} isSelected={selection.project === project.id && selection.chat === null} endContent={<Count value={project.count} />} onClick={() => pick({ project: project.id, chat: null })}>
+            <PanelRow key={project.id} label={nameOf(project.id!)} icon={FolderIcon} defaultIsOpen={selection.project === project.id} isSelected={selection.project === project.id && selection.chat === null} end={project.count} onClick={() => pick({ project: project.id, chat: null })}>
               {project.chats.map((chat) => (
-                <SideNavItem key={chat.id} label={chat.title} size="sm" icon={ChatBubbleLeftIcon} isSelected={selection.chat === chat.id} endContent={<Count value={chat.count} />} onClick={() => pick({ project: project.id, chat: chat.id })} />
+                <PanelRow key={chat.id} label={chat.title} icon={ChatBubbleLeftIcon} isSelected={selection.chat === chat.id} end={chat.count} onClick={() => pick({ project: project.id, chat: chat.id })} />
               ))}
-            </SideNavItem>
+            </PanelRow>
           ))}
           {loose !== undefined && (
-            <SideNavItem label="Not in a project" size="sm" icon={InboxIcon} collapsible={{ defaultIsCollapsed: selection.project !== NO_PROJECT }} isSelected={selection.project === NO_PROJECT && selection.chat === null} endContent={<Count value={loose.count} />} onClick={() => pick({ project: NO_PROJECT, chat: null })}>
+            <PanelRow label="Not in a project" icon={InboxIcon} defaultIsOpen={selection.project === NO_PROJECT} isSelected={selection.project === NO_PROJECT && selection.chat === null} end={loose.count} onClick={() => pick({ project: NO_PROJECT, chat: null })}>
               {loose.chats.map((chat) => (
-                <SideNavItem key={chat.id} label={chat.title} size="sm" icon={ChatBubbleLeftIcon} isSelected={selection.chat === chat.id} endContent={<Count value={chat.count} />} onClick={() => pick({ project: NO_PROJECT, chat: chat.id })} />
+                <PanelRow key={chat.id} label={chat.title} icon={ChatBubbleLeftIcon} isSelected={selection.chat === chat.id} end={chat.count} onClick={() => pick({ project: NO_PROJECT, chat: chat.id })} />
               ))}
-            </SideNavItem>
+            </PanelRow>
           )}
         </PanelSection>
       )}

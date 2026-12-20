@@ -2,21 +2,25 @@
 
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Icon } from '@astryxdesign/core/Icon'
-import { SideNavItem } from '@astryxdesign/core/SideNav'
-import { PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { BookOpenIcon, PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { OAIAgent } from '@/api/types'
 import { avatarOf } from '@/agents/avatar'
 import { AgentAvatar } from '@/ui/agents/AgentAvatar'
 import type { ShellIdentity } from '../UserMenu'
+import { PanelRow } from './PanelList'
+import { usePanelState } from './panel-feed'
 import { PanelSection, SectionPanel } from './SectionPanel'
 
 /** Agents: the saved agents, each one a click from its editor. */
 export function AgentsPanel({ identity }: { identity: ShellIdentity }) {
   const pathname = usePathname() ?? ''
+  const router = useRouter()
+  const [tab, setTab] = usePanelState<'yours' | 'library'>('agents.tab', 'yours')
+  const show = (next: 'yours' | 'library') => { setTab(next); if (pathname !== '/agents') router.push('/agents') }
   const [agents, setAgents] = useState<OAIAgent[] | null>(null)
   useEffect(() => {
     let alive = true
@@ -24,11 +28,14 @@ export function AgentsPanel({ identity }: { identity: ShellIdentity }) {
     return () => { alive = false }
   }, [pathname])
   return (
-    <SectionPanel title="Agents" identity={identity} action={<Link href="/agents/new"><IconButton label="New agent" tooltip="New agent" size="sm" variant="ghost" icon={<Icon icon={PlusIcon} size="sm" />} /></Link>}>
-      <PanelSection title="All agents" index={0}>
-        <SideNavItem label="Overview" size="sm" icon={UserGroupIcon} href="/agents" isSelected={pathname === '/agents'} />
+    <SectionPanel title="Agents" identity={identity} action={<Link href="/agents/new"><IconButton label="New agent" tooltip="New agent" variant="ghost" icon={<Icon icon={PlusIcon} />} /></Link>}>
+      <PanelSection title="Agents" index={0}>
+        <PanelRow label="Yours" icon={UserGroupIcon} isSelected={pathname === '/agents' && tab === 'yours'} end={agents === null ? undefined : agents.length} onClick={() => show('yours')} />
+        <PanelRow label="Library" icon={BookOpenIcon} isSelected={pathname === '/agents' && tab === 'library'} onClick={() => show('library')} />
+      </PanelSection>
+      <PanelSection title="Your agents" index={1}>
         {(agents ?? []).map((agent) => (
-          <SideNavItem key={agent.id} label={agent.name ?? 'Untitled agent'} size="sm" icon={<AgentAvatar avatar={avatarOf(agent)} size="sm" />} href={`/agents/${encodeURIComponent(agent.id)}`} isSelected={pathname === `/agents/${agent.id}`} />
+          <PanelRow key={agent.id} label={agent.name ?? 'Untitled agent'} icon={<AgentAvatar avatar={avatarOf(agent)} />} href={`/agents/${encodeURIComponent(agent.id)}`} isSelected={pathname === `/agents/${agent.id}`} />
         ))}
       </PanelSection>
     </SectionPanel>

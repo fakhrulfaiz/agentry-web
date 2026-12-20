@@ -4,6 +4,8 @@
  * The Agents page: Yours (cards of the user's saved agents, or the empty state) and Library
  * (built-in and source agents to add), with Import (from a link or pasted text) and New agent.
  */
+import { usePanelState } from '@/ui/shell/panels/panel-feed'
+import { usePanelVisible } from '@/ui/shell/panels/use-panel-visible'
 import { avatarOf } from '@/agents/avatar'
 import { AgentAvatar } from './AgentAvatar'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -82,7 +84,10 @@ export function AgentsPage() {
   const botsOn = useFeature('bots')
   const [evolving, setEvolving] = useState<OAIAgent | null>(null)
   const [view, setView] = useViewMode('agents')
-  const [tab, setTab] = useState<'yours' | 'library'>(() => (params.get('tab') === 'library' ? 'library' : 'yours'))
+  // Yours and Library are listed in the section panel too, so the choice is shared with it.
+  const [tab, setTab] = usePanelState<'yours' | 'library'>('agents.tab', 'yours')
+  const hasPanel = usePanelVisible()
+  useEffect(() => { setTab(params.get('tab') === 'library' ? 'library' : 'yours') }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const openDraft = (draft: PendingDraft) => {
     setPendingDraft(draft)
     go('/agents?new=1&draft=1')
@@ -114,10 +119,12 @@ export function AgentsPage() {
         <PageTitle>Agents</PageTitle>
         {/* Wraps on a phone: the tabs keep one row, the view switch and actions move together to the next. */}
         <HStack gap={3} vAlign="center" wrap="wrap">
-          <TabList value={tab} onChange={(v) => setTab(v === 'library' ? 'library' : 'yours')} size="sm" aria-label="Agent groups">
-            <Tab value="yours" label="Yours" />
-            <Tab value="library" label="Library" />
-          </TabList>
+          {!hasPanel && (
+            <TabList value={tab} onChange={(v) => setTab(v === 'library' ? 'library' : 'yours')} size="sm" aria-label="Agent groups">
+              <Tab value="yours" label="Yours" />
+              <Tab value="library" label="Library" />
+            </TabList>
+          )}
           <StackItem size="fill" />
           <HStack gap={3} vAlign="center">
             <ViewToggle value={view} onChange={setView} />

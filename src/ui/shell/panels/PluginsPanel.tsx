@@ -1,10 +1,10 @@
 'use client'
 
-import { SideNavItem } from '@astryxdesign/core/SideNav'
 import { CommandLineIcon, CpuChipIcon, LightBulbIcon, PuzzlePieceIcon, Squares2X2Icon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { pluginsTabOf, type PluginsTab } from '@/ui/plugins/tab'
 import type { ShellIdentity } from '../UserMenu'
+import { PanelRow } from './PanelList'
 import { PanelSection, SectionPanel } from './SectionPanel'
 
 const TABS: { id: PluginsTab; label: string; icon: typeof PuzzlePieceIcon }[] = [
@@ -25,7 +25,7 @@ export function PluginsPanel({ identity }: { identity: ShellIdentity }) {
     <SectionPanel title="Plugins" identity={identity}>
       <PanelSection title="Plugins" index={0}>
         {TABS.map((entry) => (
-          <SideNavItem key={entry.id} label={entry.label} size="sm" icon={entry.icon} href={entry.id === 'tools' ? '/plugins' : `/plugins?tab=${entry.id}`} isSelected={current === entry.id} />
+          <PanelRow key={entry.id} label={entry.label} icon={entry.icon} href={entry.id === 'tools' ? '/plugins' : `/plugins?tab=${entry.id}`} isSelected={current === entry.id} />
         ))}
       </PanelSection>
     </SectionPanel>

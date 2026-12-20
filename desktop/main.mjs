@@ -34,7 +34,7 @@ import { createManager, titleFor } from './manager.mjs'
 import { createSessionGuard } from './sessions.mjs'
 import { startupConnection } from './switcher.mjs'
 import { createSecrets } from './secrets.mjs'
-import { KNOWN_FEATURES, UI_SCOPES, loadSettings, saveSettings } from './settings.mjs'
+import { KNOWN_FEATURES, SETUP_VERSION, UI_SCOPES, loadSettings, saveSettings } from './settings.mjs'
 import { createTray } from './tray.mjs'
 import { DOT_COLORS, createWindowController } from './window.mjs'
 
@@ -261,6 +261,7 @@ function run() {
           const result = keyOnly ? { ok: true } : await changeWorkspace(value)
           if (result.error) return result
           keyOnly = false
+          applySettings({ setupSeen: SETUP_VERSION })
           windows.leaveWelcome()
           return { ok: true }
         },
@@ -268,6 +269,8 @@ function run() {
     })
     registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, defaultPath: () => workspaceRoot ?? undefined })
     if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
+    // Setup was finished before it had these steps: show only the new ones (what the window shows, the brain).
+    else if (settings.setupSeen < SETUP_VERSION) { keyOnly = true; windows.showWelcome({ only: 'new' }) }
     tray = createTray({ Tray, Menu, nativeImage, icon: join(here, 'assets', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png') }, trayState())
     if (!flag('--hidden')) windows.create()
   })

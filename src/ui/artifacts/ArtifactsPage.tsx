@@ -61,6 +61,7 @@ import { goToLogin } from "@/chat/use-conversation";
 import { useCachedState } from "@/ui/page-cache";
 import { ARTIFACTS_NO_SELECTION, ARTIFACT_FILTERS, NO_PROJECT, artifactsFeed, type ArtifactFilter, type ArtifactsFeed, type ArtifactsSelection } from "@/artifacts/panel";
 import { usePanelState } from "@/ui/shell/panels/panel-feed";
+import { usePanelVisible } from "@/ui/shell/panels/use-panel-visible";
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 /** Width of the page column, as on claude.ai. */
@@ -343,6 +344,8 @@ export function ArtifactsPage() {
   const [, publishFeed] = usePanelState<ArtifactsFeed | null>(inBots ? "artifacts.bots.feed" : "artifacts.feed", null);
   // Opening the page starts from everything, whatever an earlier visit chose.
   useEffect(() => { setSelection(ARTIFACTS_NO_SELECTION); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // With the section panel beside the page the kinds are listed there; the chips are for a narrow screen.
+  const hasPanel = usePanelVisible() && !inBots;
   const filter = selection.kind;
   const setFilter = (kind: Filter) => setSelection((current) => ({ ...current, kind }));
   const [hasMore, setHasMore] = useState(false);
@@ -459,7 +462,7 @@ export function ArtifactsPage() {
           {inBots ? "Files" : "Artifacts"}
         </PageTitle>
         <HStack gap={2} vAlign="center" wrap="wrap">
-          <FilterChips<Filter> label="Kind" chips={chips} value={filter} onChange={setFilter} />
+          {!hasPanel && <FilterChips<Filter> label="Kind" chips={chips} value={filter} onChange={setFilter} />}
           <SourcePicker value={from} onChange={setFrom} allLabel="all bots" />
         </HStack>
         {!inBots && <VStack gap={3}>

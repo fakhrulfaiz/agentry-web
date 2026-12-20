@@ -6,6 +6,7 @@ import { SideNav, SideNavSection } from '@astryxdesign/core/SideNav'
 import { Text } from '@astryxdesign/core/Text'
 import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
+import { PanelList } from './PanelList'
 import { UserMenu, type ShellIdentity } from '../UserMenu'
 
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
@@ -30,7 +31,7 @@ const delayFor = (index: number): number => 120 + Math.min(index * 80, 320)
 export function PanelSection({ title, index, endContent, children }: { title: string; index: number; endContent?: ReactNode; children: ReactNode }) {
   return (
     <SideNavSection title={title} xstyle={[styles.enter, styles.delay(delayFor(index))]} {...(endContent === undefined ? {} : { endContent })}>
-      {children}
+      <PanelList>{children}</PanelList>
     </SideNavSection>
   )
 }

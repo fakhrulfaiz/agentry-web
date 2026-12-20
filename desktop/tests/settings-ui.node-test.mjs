@@ -23,3 +23,12 @@ test('the tray has a Show menu with the current choice checked', () => {
   show.submenu[2].click()
   assert.deepEqual(picked, ['bots'])
 })
+
+test('setup finished before the Show and Brain steps asks for them again, once', async () => {
+  const { SETUP_VERSION } = await import('../settings.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'agentry-seen-'))
+  saveSettings(dir, { ...loadSettings(dir), setupDone: true })
+  assert.ok(loadSettings(dir).setupSeen < SETUP_VERSION)
+  saveSettings(dir, { ...loadSettings(dir), setupSeen: SETUP_VERSION })
+  assert.equal(loadSettings(dir).setupSeen, SETUP_VERSION)
+})

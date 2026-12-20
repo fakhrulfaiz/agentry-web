@@ -5,7 +5,9 @@ import { join } from 'node:path'
 export const KNOWN_FEATURES = ['bots']
 /** What the window shows: both, chats and agents only, or bots only (the API keeps everything either way). */
 export const UI_SCOPES = ['both', 'chat', 'bots']
-const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null, sandboxUrl: null, ui: 'both' }
+/** Bumped when setup gains a step; a person who finished an older setup sees only the steps added since. 2: Show and Brain. */
+export const SETUP_VERSION = 2
+const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null, sandboxUrl: null, ui: 'both', setupSeen: 0 }
 
 /** @returns {{ features: string[], autostart: boolean, setupDone: boolean, workspaceRoot: string | null, firstRun: boolean }} */
 export function loadSettings(dir) {
@@ -18,6 +20,7 @@ export function loadSettings(dir) {
     autostart: typeof raw.autostart === 'boolean' ? raw.autostart : DEFAULTS.autostart,
     setupDone: raw.setupDone === true,
     workspaceRoot: typeof raw.workspaceRoot === 'string' && raw.workspaceRoot.trim() ? raw.workspaceRoot : null,
+    setupSeen: Number.isInteger(raw.setupSeen) ? raw.setupSeen : 0,
     ui: UI_SCOPES.includes(raw.ui) ? raw.ui : DEFAULTS.ui,
     sandboxUrl: typeof raw.sandboxUrl === 'string' && raw.sandboxUrl.trim() ? raw.sandboxUrl : null,
     firstRun: false,

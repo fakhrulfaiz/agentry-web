@@ -16,6 +16,7 @@ import { Sidebar } from './Sidebar'
 import { AgentsPanel } from './panels/AgentsPanel'
 import { ArtifactsPanel } from './panels/ArtifactsPanel'
 import { PanelHost } from './panels/PanelHost'
+import { PanelVisibleProvider } from './panels/use-panel-visible'
 import { panelKindOf, type PanelKind } from './panels/panel-kind'
 import { PluginsPanel } from './panels/PluginsPanel'
 import { SandboxesPanel } from './panels/SandboxesPanel'
@@ -82,15 +83,18 @@ export function Shell({ identity, settings, features, children }: { identity: Sh
   useSkillsLoader()
   // Wide screens have the rail and the section panel; the page's own sidebar slot (its top bar and drawer) is for narrow ones.
   const narrow = useMediaQuery('(width < 768px)')
+  const panelShown = !narrow && panelKindOf(usePathname() ?? '/') !== null
   return (
     <FeaturesProvider features={features ?? ALL_FEATURES_ON}>
       <div {...stylex.props(frame.row)}>
         <Rail />
         {!narrow && <Panel identity={identity} />}
         <div {...stylex.props(frame.main)}>
+          <PanelVisibleProvider visible={panelShown}>
           <AppShell key={narrow ? 'narrow' : 'wide'} {...(narrow ? { sideNav: <Sidebar identity={identity} /> } : {})} variant="elevated" contentPadding={0}>
             {children}
           </AppShell>
+          </PanelVisibleProvider>
         </div>
       </div>
       <AskAgentryLauncher />

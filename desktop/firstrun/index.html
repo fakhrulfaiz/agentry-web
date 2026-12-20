@@ -96,6 +96,9 @@
     showUi()
   }
 
+  // Setup was done before these steps existed: start at them.
+  if (params.get('only') === 'new') queueMicrotask(() => { $('form').hidden = true; showUi() })
+
   // Step 2: what the window shows. The API keeps everything either way; this only picks the pages and lists.
   let scope = 'both'
   function showUi() {
@@ -123,6 +126,7 @@
     showBrains()
   })
   function toFolder() {
+    if (params.get('only') === 'new') { window.agentryDesktop.finish(null); return }
     $('brainForm').hidden = true
     $('folderForm').hidden = false
     show()
