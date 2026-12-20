@@ -388,7 +388,7 @@ export function Composer({
       const direct = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles) ?? (brainTool === undefined || text.trimStart().startsWith('/') ? undefined : { tool: brainTool, task: text.trim() })
       if (direct !== undefined && coding?.run !== undefined) {
         if (direct.tool.reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${direct.tool.reason}`)
-        if (files.length > 0) throw new AppCommandError('Attachments cannot go to a coding tool. Remove them to send.')
+        if (files.length > 0) throw new AppCommandError('Attachments cannot go to a connected agent. Remove them to send.')
         const choice = picked.current
         try {
           await coding.run(direct.tool.id, direct.task, choice?.tool === direct.tool.id && choice.newSession)

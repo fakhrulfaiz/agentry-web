@@ -63,7 +63,7 @@ import { buildTrajectory, type TrajectoryRecord } from '@/ui/trajectory/build-tr
 import { TrajectoryView } from '@/ui/trajectory/TrajectoryView'
 import { useChatSettings, withSettings } from './chat-settings'
 import type { UserFile } from '@/chat/attachments'
-import { useChatBrain } from './use-chat-brain'
+import { useChatBrain, useDefaultBrainTool } from './use-chat-brain'
 import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
 import { Composer } from './Composer'
@@ -329,7 +329,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     [state.subagents],
   )
   const codingMentions = useCodingMentions({ sandbox: sandboxEnvironmentProp(session?.environment).environmentId !== undefined, ...sandboxEnvironmentProp(session?.environment), runs: codingRuns })
-  const [brain, setBrain] = useChatBrain(sessionId)
+  const [brain, setBrain] = useChatBrain(sessionId, useDefaultBrainTool())
   const runCoding = useCallback((toolId: string, task: string, newSession: boolean) => codingTools.run(sessionId, { to: toolId, task, newSession }).then(() => undefined), [sessionId])
   const modelOptions = useMemo(() => {
     if (models === null) return null

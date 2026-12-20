@@ -49,6 +49,8 @@ export interface CodingToolList {
   secrets_enabled: boolean
   /** The name and email runs commit as; null when not set. A missing field (older API) counts as null. */
   git?: GitIdentity | null
+  /** Where a new chat or a bot with no brain of its own thinks; null (or absent on an older API) is Agentry's own loop. */
+  default_brain?: { tool: string; model?: string | null } | null
 }
 
 export interface GitIdentity {
@@ -70,6 +72,7 @@ const enc = encodeURIComponent
 export const codingTools = {
   list: () => request<CodingToolList>('GET', BASE),
   setPreferred: (preferred: string | null) => request<CodingToolList>('POST', BASE, { preferred }),
+  setDefaultBrain: (brain: { tool: string; model?: string | null } | null) => request<CodingToolList>('POST', BASE, { default_brain: brain }),
   setGit: (git: GitIdentity | null) => request<CodingToolList>('POST', BASE, { git }),
   setModel: (tool: string, model: string | null) => request<CodingTool>('POST', `${BASE}/${enc(tool)}`, { model }),
   /** The models an installed ACP tool offers (found by starting it once; kept by the API, `refresh` looks again). Never throws for a tool that fails: `ok` is false with `error`. */
@@ -192,7 +195,7 @@ export function codingProblem(error: unknown, fallback = 'Could not do that. Try
 export function directRunProblem(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === 'sandbox_busy') return 'A coding run is still going in this sandbox.'
-    if (error.code === 'needs_sandbox') return error.message || 'Coding tools need a sandbox or a folder on This computer. Start a chat in one.'
+    if (error.code === 'needs_sandbox') return error.message || 'Agents need a sandbox or a folder on This computer. Start a chat in one.'
     if (error.code === 'not_signed_in') return 'Sign in to that tool first.'
     if (error.code === 'not_installed') return 'That tool is not installed on this computer.'
     if (error.code === 'folder_busy') return 'A coding run is still going in this folder.'

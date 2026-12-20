@@ -92,7 +92,7 @@ export function codingTrigger(input: {
   return {
     character: '@',
     searchSource: { search, bootstrap: () => search('') },
-    menuLabel: lead ? 'Ask a bot or a coding tool' : 'Coding tools',
+    menuLabel: lead ? 'Ask a bot or an agent' : 'Agents',
     emptySearchText: 'No match',
     renderItem: (item: Item) => {
       if (!isCoding(item)) return lead ? lead.renderItem(item) : ''

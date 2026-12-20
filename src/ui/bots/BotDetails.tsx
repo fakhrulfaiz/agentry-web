@@ -32,7 +32,7 @@ import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { brainSections, brainValue, parseBrainValue, type Brain } from '@/coding/brain'
-import { harnesses as harnessApi, type Harness } from '@/coding/tools'
+import { codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
 import { onModelsChanged } from '@/api/models-changed'
 import type { ApprovalMode, BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo } from '@/agents/form-data'
@@ -125,11 +125,15 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const [models, setModels] = useState<ModelOption[]>([])
   const [savingModel, setSavingModel] = useState(false)
   // The coding tool that is this bot's brain (null: Agentry's own loop) and the tools one can choose.
-  const [brain, setBrain] = useState<Brain | null>(null)
+  // The bot's own brain (undefined: none chosen, it follows the owner's default; null: Agentry's own loop on purpose).
+  const [ownBrain, setBrain] = useState<Brain | null | undefined>(undefined)
+  const [defaultBrain, setDefaultBrain] = useState<Brain | null>(null)
+  const brain = ownBrain === undefined ? defaultBrain : ownBrain
   const [harnessList, setHarnessList] = useState<Harness[]>([])
   useEffect(() => {
     let alive = true
     void harnessApi.list().then((list) => { if (alive) setHarnessList(list.data) }, () => {})
+    void codingTools.list().then((list) => { if (alive) setDefaultBrain(list.default_brain ?? null) }, () => {})
     return () => { alive = false }
   }, [])
   useEffect(() => {
@@ -164,7 +168,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         toolGroups: agent.tool_groups ?? {},
       })
       setSavedModel(agent.model)
-      setBrain(agent.brain ?? null)
+      setBrain(agent.brain)
       setDescription(agent.description ?? agent.metadata?.description ?? bot.description ?? '')
       setInstructions(agent.instructions ?? '')
       setHostTools(tools)
@@ -286,7 +290,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   }
 
   function changeBrain(next: Brain | null) {
-    const before = brain
+    const before = ownBrain
     setBrain(next)
     setSavingModel(true)
     setError(null)

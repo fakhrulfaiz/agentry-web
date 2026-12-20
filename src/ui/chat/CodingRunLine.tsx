@@ -19,7 +19,7 @@ export function runSummary(run: OAISubagent): string {
   const files = run.changes?.length ?? 0
   const seconds = run.closed_at !== undefined ? run.closed_at - run.created_at : null
   return [
-    run.name ?? run.provider ?? 'Coding tool',
+    run.name ?? run.provider ?? 'Agent',
     files > 0 ? `${String(files)} file${files === 1 ? '' : 's'}` : null,
     seconds === null ? null : formatDuration(seconds).replace(/ \d+s$/u, ''),
   ].filter(Boolean).join(' · ')

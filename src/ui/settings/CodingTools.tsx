@@ -24,7 +24,8 @@ import { ArrowPathIcon, EllipsisHorizontalIcon, PlusIcon } from '@heroicons/reac
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import { checkLine, codingLogo, codingProblem, codingTools, customAgents, isAcp, planLine, type CodingTool, type CodingToolList, type CustomAgent, type HarnessModel, type GitIdentity, type SignInStart } from '@/coding/tools'
+import { brainSections, brainValue, parseBrainValue } from '@/coding/brain'
+import { checkLine, codingLogo, codingProblem, codingTools, customAgents, isAcp, planLine, type CodingTool, type CodingToolList, type CustomAgent, type HarnessModel, type Harness, harnesses as harnessApi, type GitIdentity, type SignInStart } from '@/coding/tools'
 import { goToLogin } from '@/chat/use-conversation'
 import { AppLogo } from '@/ui/shared/AppLogo'
 import { CopyButton } from '@/ui/shared/CopyButton'
@@ -426,6 +427,59 @@ function GitIdentityRow({ git, onSaved }: { git: GitIdentity | null; onSaved(lis
   )
 }
 
+/** Where a new chat or a bot with no brain of its own thinks: Agentry's own loop or one of the agents, with a model. */
+function DefaultBrainRow({ list, onSaved }: { list: CodingToolList; onSaved(next: CodingToolList): void }) {
+  const [harnessList, setHarnessList] = useState<Harness[]>([])
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    void harnessApi.list().then((answer) => { if (alive) setHarnessList(answer.data) }, () => undefined)
+    return () => { alive = false }
+  }, [list.data.length])
+  const current = list.default_brain ?? null
+  const choose = async (value: string | null) => {
+    if (value === null) return
+    const next = value === OWN ? null : parseBrainValue(value) ?? null
+    setSaving(true)
+    setError(null)
+    try {
+      onSaved(await codingTools.setDefaultBrain(next))
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setError(codingProblem(e, 'Could not change the default brain.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+  const sections = brainSections(harnessList, current)
+  return (
+    <>
+      <SettingRow
+        title="Default brain"
+        control={
+          <Selector
+            label="Default brain"
+            isLabelHidden
+            size="sm"
+            variant="secondary"
+            width={240}
+            isLoading={saving}
+            isDisabled={saving || !list.secrets_enabled}
+            hasSearch={sections.reduce((count, section) => count + section.options.length, 0) > 8}
+            value={current === null ? OWN : brainValue(current)}
+            onChange={(value) => void choose(value)}
+            options={[{ value: OWN, label: 'Agentry' }, ...sections]}
+          />
+        }
+      />
+      {error !== null && <Text type="supporting" role="alert">{error}</Text>}
+    </>
+  )
+}
+
+const OWN = 'agentry'
+
 export function CodingTools() {
   const [list, setList] = useState<CodingToolList | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
@@ -447,7 +501,7 @@ export function CodingTools() {
       setFailed(null)
     } catch (e) {
       if (isSignedOut(e)) return goToLogin()
-      setFailed(e instanceof ApiError ? e.message : 'Could not load the coding tools.')
+      setFailed(e instanceof ApiError ? e.message : 'Could not load the connected agents.')
     }
   }, [])
   useEffect(() => {
@@ -480,6 +534,7 @@ export function CodingTools() {
       {list.data.length > 0 && (
         <VStack gap={2}>
           <SettingList>
+            <DefaultBrainRow list={list} onSaved={setList} />
             {signedIn.length >= 2 && (
               <SettingRow
                 title="Use for coding"
@@ -501,7 +556,7 @@ export function CodingTools() {
           {preferredError !== null && <Text type="supporting" role="alert">{preferredError}</Text>}
         </VStack>
       )}
-      <SettingList label="Coding tools">
+      <SettingList label="Connected agents">
         {list.data.filter((tool) => tool.source !== 'custom').map((tool) => <ToolRow key={tool.id} tool={tool} secretsEnabled={list.secrets_enabled} onChange={changed} />)}
         {agents.map((agent) => <CustomAgentRow key={agent.id} agent={agent} onEdit={() => setDialog({ agent })} onChange={savedAgent} onRemoved={(id) => setAgents((current) => current.filter((a) => a.id !== id))} />)}
       </SettingList>
