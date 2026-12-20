@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-21: In any chat, an agent as its brain reads as the chat itself: the message as written (no `@Claude Code`), its current step while it works, then its reply (`src/ui/chat/BrainReply.tsx`); a run that failed or was stopped keeps its card. The Browser tab opens when it browses. Codex, Gemini CLI and OpenCode now get the chat's browser too (API).
 - 2026-12-21: Bot mode has its own panel beside the rail (Overview, Inbox, bots by department; `src/ui/bots/BotsPanel.tsx`), and Apps, Computers and Files get the same section panels as Plugins, Sandboxes and Artifacts. Fix: on a wide screen the Apps tabs (Connectors, MCP servers, Skills, Connect agents) could not be reached from Bot mode. Version 0.8.3.
 - 2026-12-21: A bot's panel has its chats with New chat, Connect an agent under its model, reasoning effort, the web browser setting and Subagents, as a saved agent has.
 - 2026-12-21: With an agent as a bot's brain the chat reads as the bot: its current step while it works, then the reply, with no run line; only work handed to another agent is named. The browser opens beside the chat when it browses.

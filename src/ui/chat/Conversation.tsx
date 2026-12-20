@@ -659,7 +659,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     <SignInHandoffContext.Provider value={signInHandoff}>
     <PreviewPanelProvider sessionId={session?.id ?? null}>
     <PanelConversationContext.Provider value={panel}>
-    <BrowserAutoOpen loaded={loaded && ready} />
+    <BrowserAutoOpen loaded={loaded && ready} run={state.subagents.find((r) => r.subagent.run_status === 'running' && r.subagent.used_browser === true)?.subagent.id} />
     {session && <CanvasAutoOpen key={session.id} />}
     <SessionFilesContext.Provider value={session?.id ?? null}>
     <HStack gap={0} xstyle={styles.page}>

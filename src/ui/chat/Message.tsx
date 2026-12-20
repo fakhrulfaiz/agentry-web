@@ -21,6 +21,7 @@ import { isPublishSite, publishResultOf } from '@/chat/publish-site'
 import { AppBuilding, ChatApp, ReplacedApps } from './AppCard'
 import { PublishCard } from './PublishCard'
 import { ApprovalCard } from './ApprovalCard'
+import { BrainReply } from './BrainReply'
 import { CommandResult } from './CommandResult'
 import { appLabel } from './ConnectCard'
 import { AppLogo } from '@/ui/shared/AppLogo'
@@ -194,6 +195,14 @@ export function Message({
       )
     }
     case 'subagent':
+      // The chat's brain answers as the chat itself; a run that failed or was stopped keeps its card.
+      if (view.brain === true && view.status !== 'failed' && view.status !== 'cancelled') {
+        return (
+          <AssistantRow anchor={anchor} highlighted={highlighted}>
+            <BrainReply sessionId={view.sessionId} runId={view.subagentId} running={view.status === 'in_progress' || view.status === 'queued'} />
+          </AssistantRow>
+        )
+      }
       return (
         <AssistantRow anchor={anchor} highlighted={highlighted}>
           <SubagentCard view={view} depth={depth} answer={answer} />

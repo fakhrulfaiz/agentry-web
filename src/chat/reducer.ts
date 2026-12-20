@@ -124,6 +124,8 @@ export type MessageView =
     titled?: boolean
     /** The run was sent straight to the tool with `@`: no call of the model started it. */
     direct?: boolean
+    /** The agent is the chat's brain: the run is the chat's own reply, not work handed over. */
+    brain?: boolean
   }
   | { kind: 'action'; id: string; action: OAIRequiredAction }
   | { kind: 'command'; id: string; name: string; args?: string; ok: boolean; text?: string }
@@ -263,7 +265,8 @@ export function applySubagents(s: ConversationState, children: SubagentActivity[
     })
     // A run the user sent with `@` shows their message right before its card, once, whatever the order the reads came in.
     if (subagent.direct === true && subagent.task !== undefined) {
-      next = place(next, { kind: 'user', id: directUserId(subagent.id), text: `@${subagent.name ?? subagent.provider ?? 'tool'} ${subagent.task}` }, undefined)
+      // To the brain the person wrote a plain message, so it reads as one.
+      next = place(next, { kind: 'user', id: directUserId(subagent.id), text: subagent.brain === true ? subagent.task : `@${subagent.name ?? subagent.provider ?? 'tool'} ${subagent.task}` }, undefined)
     }
   }
   return actionsLast(inLogOrder(next, next.log))
@@ -628,6 +631,7 @@ function placeSubagentView(
   // Cards of `delegate` and of coding runs show the task's first line; old helper cards stay as they were.
   const titled = previous?.titled === true || update.provider !== undefined || update.extra?.runStatus !== undefined || spawn?.name === 'delegate'
   const direct = update.task !== undefined ? s.subagents.find((r) => r.subagent.id === subagentId)?.subagent.direct === true : previous?.direct
+  const brain = update.task !== undefined ? s.subagents.find((r) => r.subagent.id === subagentId)?.subagent.brain === true : previous?.brain
   const model = update.model ?? previous?.model ?? text(args?.model)
   const provider = update.provider ?? previous?.provider ?? text(args?.provider)
   const transcriptId = update.transcriptId ?? previous?.transcriptId
@@ -651,6 +655,7 @@ function placeSubagentView(
     ...update.extra,
     ...(titled ? { titled } : {}),
     ...(direct ? { direct } : {}),
+    ...(brain ? { brain } : {}),
   }
   if (current || !spawn) return place(s, view, s.turnOf.get(id) ?? (spawn && s.turnOf.get(spawn.id)) ?? s.openTurn ?? undefined)
   const at = s.items.indexOf(spawn) + 1
