@@ -49,6 +49,8 @@ import { SidebarDock, type DockItem } from './SidebarDock'
 import { DEFAULT_VIEW, groupByEnvironment, orderProjects, orderSessions, readView, writeView, type GroupBy, type OrderBy, type ShowChats, type SidebarView } from './sidebar-view'
 
 const styles = stylex.create({
+  // The rail beside the sidebar switches Chat and Bot from 768px up; the drawer below keeps this switch.
+  narrowOnly: { display: { default: 'flex', '@media (min-width: 768px)': 'none' } },
   // A row's menu takes no space until the row is under the pointer or focused, so titles use the full width.
   rowActions: { display: 'flex', width: 0, overflow: 'hidden', opacity: 0 },
   rowActionsShown: { width: 'auto', overflow: 'visible', opacity: 1 },
@@ -615,6 +617,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
               />
               <StackItem size="fill" />
               {botsOn ? (
+                <HStack xstyle={styles.narrowOnly}>
                 <SegmentedControl
                   value={shownMode}
                   onChange={(value) => startModeSwitch(() => {
@@ -627,6 +630,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
                   <SegmentedControlItem value="chat" label="Chat" isLabelHidden icon={<Icon icon={ChatBubbleLeftIcon} size="sm" />} />
                   <SegmentedControlItem value="bot" label="Bot" isLabelHidden icon={<Icon icon={BotIcon} size="sm" />} />
                 </SegmentedControl>
+                </HStack>
               ) : null}
             </HStack>
           )
