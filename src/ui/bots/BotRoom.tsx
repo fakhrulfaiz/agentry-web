@@ -23,7 +23,7 @@ import { PlayCircleIcon } from '@heroicons/react/24/outline'
 import { clockText } from '@/preview/replay'
 import { matchReplays } from './replay-match'
 import { EMPTY_PANEL, PanelConversationContext, type PanelConversation } from '@/chat/panel-data'
-import { actionRecordLine } from '@/chat/action-record'
+import { ActionRecordLine } from '@/ui/chat/ActionRecordLine'
 import type { MessageView } from '@/chat/reducer'
 import { usePanelData } from '@/chat/use-panel-data'
 import { miniAppFromLine, replacedAppLines } from '@/chat/mini-app'
@@ -209,7 +209,7 @@ function TranscriptLine({ line, group, replay, botName, panelSessionId, queuedNo
     return (
       <ChatSystemMessage>
         {line.role !== 'approval' ? line.text
-          : line.action === undefined ? approvalPrompt(line.text) : actionRecordLine(line.text, line.action)}
+          : <ActionRecordLine prompt={line.action === undefined ? approvalPrompt(line.text) : line.text} action={line.action} />}
       </ChatSystemMessage>
     )
   }
