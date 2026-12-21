@@ -2274,3 +2274,8 @@ export interface ScreenSystemInput {
   allowed: boolean
   writable: boolean
 }
+
+/** One step done on this computer's screen; `at` in milliseconds. */
+export interface ScreenStep { id: number; label: string; status: 'running' | 'done' | 'failed'; at: number }
+/** `GET /agents/screen`; an older API has no `activity`. */
+export interface ScreenState { activity?: ScreenStep[] }

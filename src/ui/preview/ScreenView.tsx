@@ -15,6 +15,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
+import { ScreenActivity } from '@/ui/preview/ScreenActivity'
 import { desktopCall } from '@/ui/shared/choose-folder'
 
 export const SCREEN_VIEW = 'screen'
@@ -29,7 +30,7 @@ const styles = stylex.create({
   tab: { flexGrow: 1, minBlockSize: 0, blockSize: '100%' },
   row: { minWidth: 0 },
   fill: { flexGrow: 1, minWidth: 0 },
-  // A player at the top, as tall as the screen's shape asks; the room below is free.
+  // A player at the top, as tall as the screen's shape asks; the activity list has the room below.
   stage: { flexShrink: 0, inlineSize: '100%', backgroundColor: colorVars['--color-background-muted'], overflow: 'hidden' },
   shape: (ratio: string) => ({ aspectRatio: ratio }),
   frame: { display: 'block', inlineSize: '100%', blockSize: '100%', objectFit: 'contain', userSelect: 'none' },
@@ -77,6 +78,7 @@ export function ScreenView() {
           <img src={shot.image} alt="This computer's screen" draggable={false} {...stylex.props(styles.frame)} />
         )}
       </VStack>
+      <ScreenActivity />
     </VStack>
   )
 }

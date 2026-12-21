@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-21: The Screen view lists what was done on the screen under the picture (newest first: the step's description, running / done / failed, how long ago). Needs the API change of the same day.
 - 2026-12-21: Desktop app on Windows gives your account full control of the workspace folder (once per folder, when it is chosen and at startup), so the sandbox no longer asks to repair permissions on a drive where you only had Modify.
 - 2026-12-21: A Claude Code bot's Tools section warns that Claude Code's own terminal, files and web stay on.
 - 2026-12-21: A bot with Claude Code as its brain on This computer has Tools and Apps open (Claude gets them from the API; needs the API change of the same day). The other greyed rows say "Not with <agent>", and Subagents "<agent>'s own", instead of "Agentry only".

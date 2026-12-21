@@ -9,7 +9,7 @@ import { sessionEnvironment } from '@/ui/sandboxes/format'
 import type { LibraryItem } from '@/agents/library/library'
 import { isImageType, type UserFile } from '@/chat/attachments'
 import type {
-  ScreenApps,
+  ScreenApps, ScreenState,
   ScreenControl,
   ScreenInput,
   ScreenSystemInput,
@@ -1496,6 +1496,11 @@ export const api = {
   },
 
   /** Gives one chat its own computer, or `null` to go back to the bot's. */
+  /** What this computer's screen is doing (the desktop app's API). */
+  getScreenState(): Promise<ScreenState> {
+    return request('GET', `${AGENTRY}/agents/screen`)
+  },
+
   /** The apps this computer's screen was allowed or refused for. */
   listScreenApps(): Promise<ScreenApps> {
     return request('GET', `${AGENTRY}/agents/screen/apps`)

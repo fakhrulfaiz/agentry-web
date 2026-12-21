@@ -16,6 +16,8 @@ describe('features allow-list', () => {
 describe('computer use settings allow-list', () => {
   const id = 'a'.repeat(64)
   it('lets the apps list, revoke and system input through', () => {
+    expect(isAllowed('GET', '/agents/screen')).toBe(true)
+    expect(isAllowed('POST', '/agents/screen')).toBe(false)
     expect(isAllowed('GET', '/agents/screen/apps')).toBe(true)
     expect(isAllowed('DELETE', `/agents/screen/apps/${id}`)).toBe(true)
     expect(isAllowed('GET', '/agents/screen/system-input')).toBe(true)

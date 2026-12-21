@@ -77,6 +77,7 @@ const RULES: readonly Rule[] = [
   // Which optional parts of Agentry (bots) the API has on.
   { methods: ['GET'], segments: ['agents', 'features'] },
   // Computer use settings (desktop app): apps the person allowed or refused, and the real mouse and keyboard.
+  { methods: ['GET'], segments: ['agents', 'screen'] },
   { methods: ['GET'], segments: ['agents', 'screen', 'apps'] },
   { methods: ['DELETE'], segments: ['agents', 'screen', 'apps', SCREEN_APP] },
   { methods: ['GET', 'POST'], segments: ['agents', 'screen', 'system-input'] },
