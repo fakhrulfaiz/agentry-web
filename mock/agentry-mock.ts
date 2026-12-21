@@ -637,6 +637,13 @@ function list<T extends { id: string }>(rows: T[], url: URL): { object: 'list'; 
   return { object: 'list', data, first_id: data[0]?.id ?? null, last_id: data.at(-1)?.id ?? null, has_more: start + limit < rows.length }
 }
 
+/** Computer use settings (desktop app): the apps decided on, and the real mouse and keyboard. */
+const screenApps = new Map([
+  ['a'.repeat(64), { id: 'a'.repeat(64), name: 'Notepad', state: 'allowed', icon: null }],
+  ['b'.repeat(64), { id: 'b'.repeat(64), name: 'Mail', state: 'refused', icon: null }],
+])
+let screenInput = false
+
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = []
   for await (const chunk of req) chunks.push(chunk as Buffer)
@@ -1190,6 +1197,20 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const id = url.searchParams.get('session_id')
     if (id) getSession(id)
     return send(res, 200, { object: 'list', data: id ? MOCK_COMMANDS : [] })
+  }
+  if (b === 'screen') {
+    if (parts[1] === 'apps' && parts.length === 2 && method === 'GET') {
+      return send(res, 200, { object: 'list', available: true, persistent: true, data: [...screenApps.values()] })
+    }
+    if (parts[1] === 'apps' && parts.length === 3 && method === 'DELETE') {
+      screenApps.delete(parts[2])
+      return send(res, 200, { id: parts[2], object: 'agent.screen.app', deleted: true })
+    }
+    if (parts[1] === 'system-input' && parts.length === 2 && method === 'GET') return send(res, 200, { allowed: screenInput, writable: true })
+    if (parts[1] === 'system-input' && parts.length === 2 && method === 'POST') {
+      screenInput = (await readJson(req))['allowed'] === true
+      return send(res, 200, { allowed: screenInput, writable: true })
+    }
   }
   if (parts.length === 2 && b === 'features' && method === 'GET') {
     // `MOCK_FEATURES_DISABLE=bots` (comma list) reports those features off, like an API started with bots disabled.

@@ -293,6 +293,37 @@ describe('QuestionCard', () => {
     expect(answer).toHaveBeenCalledWith('appr_q', { decision: 'answer', payload: { selected: [], custom: 'Green' } })
   })
 
+  it('shows an approval intent as buttons and sends the picked label', async () => {
+    const user = userEvent.setup()
+    const answer = vi.fn(async () => {})
+    const options = ['Allow for this chat', 'Deny', 'Always allow', 'Always deny']
+    const approval: OAIApprovalAction = {
+      ...question,
+      options,
+      questions: [{
+        id: 'cua-app-access', question: 'Allow computer use for Notepad?', options: options.map((label) => ({ label })),
+        intent: { kind: 'approval', approve: 'Allow for this chat', reject: 'Deny', remember: { approve: 'Always allow', reject: 'Always deny' }, subject: { name: 'Notepad' } },
+      }],
+    }
+    render(<Message view={{ kind: 'action', id: 'action:appr_q', action: approval }} answer={answer} />)
+    const names = screen.getAllByRole('button').map((b) => b.textContent)
+    expect(names).toEqual(['Allow for this chat', 'Always allow', 'Deny', 'Always deny'])
+    await user.click(screen.getByRole('button', { name: 'Always deny' }))
+    expect(answer).toHaveBeenCalledWith('appr_q', { decision: 'answer', payload: { selected: ['Always deny'] } })
+  })
+
+  it('shows our own text for the first-use notice', () => {
+    const notice: OAIApprovalAction = {
+      ...question,
+      options: ['Got it'],
+      questions: [{ id: 'cua-first-use', question: 'Computer use', detail: 'DSH words', options: [{ label: 'Got it' }] }],
+    }
+    render(<Message view={{ kind: 'action', id: 'action:appr_q', action: notice }} answer={vi.fn(async () => {})} />)
+    expect(screen.getByText(/Agentry can now use apps on this computer/)).toBeInTheDocument()
+    expect(screen.queryByText('DSH words')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
+  })
+
   it('works with a free-text-only question and Enter submits', async () => {
     const user = userEvent.setup()
     const answer = vi.fn(async () => {})

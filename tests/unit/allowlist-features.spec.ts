@@ -12,3 +12,19 @@ describe('features allow-list', () => {
     expect(isAllowed('DELETE', '/agents/features')).toBe(false)
   })
 })
+
+describe('computer use settings allow-list', () => {
+  const id = 'a'.repeat(64)
+  it('lets the apps list, revoke and system input through', () => {
+    expect(isAllowed('GET', '/agents/screen/apps')).toBe(true)
+    expect(isAllowed('DELETE', `/agents/screen/apps/${id}`)).toBe(true)
+    expect(isAllowed('GET', '/agents/screen/system-input')).toBe(true)
+    expect(isAllowed('POST', '/agents/screen/system-input')).toBe(true)
+  })
+  it('refuses the rest', () => {
+    expect(isAllowed('POST', '/agents/screen/apps')).toBe(false)
+    expect(isAllowed('GET', `/agents/screen/apps/${id}`)).toBe(false)
+    expect(isAllowed('DELETE', '/agents/screen/system-input')).toBe(false)
+    expect(isAllowed('POST', '/agents/screen')).toBe(false)
+  })
+})

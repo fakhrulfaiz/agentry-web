@@ -48,7 +48,7 @@ import { useCodingMentions } from '@/ui/chat/use-coding-mentions'
 import { botPanel, type OpenReplay } from './panel-store'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
-import { QuestionCard, typedAnswer } from '@/ui/chat/QuestionCard'
+import { QuestionCard, isApprovalQuestion, typedAnswer } from '@/ui/chat/QuestionCard'
 import { Thinking } from '@/ui/chat/Thinking'
 import { activityWords } from '@/chat/activity-words'
 import { useStoredChoice } from '@/ui/shared/FilterChips'
@@ -90,7 +90,8 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive, onQu
   useEffect(() => onLive(sessionId, botId, state.items), [sessionId, botId, state.items, onLive])
   const active = state.status === 'in_progress' || state.status === 'requires_action'
   useEffect(() => onActive(active), [active, onActive])
-  const question = actions.find((view) => view.action.kind === 'user_question')?.action
+  // A typed line answers a plain question only: an approval waits for its buttons.
+  const question = actions.some((view) => isApprovalQuestion(view.action)) ? undefined : actions.find((view) => view.action.kind === 'user_question')?.action
   useEffect(() => { onQuestion(question === undefined ? null : { action: question, answer }) }, [question, answer, onQuestion])
   useEffect(() => () => onQuestion(null), [onQuestion])
   return (

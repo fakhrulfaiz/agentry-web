@@ -2236,3 +2236,25 @@ export interface WorkflowVersion {
   revision: number
 }
 export type { FeatureId, Features } from '@/features/parse'
+
+/** One app the person allowed or refused for this computer's screen (DSH's computer use). */
+export interface ScreenApp {
+  id: string
+  name: string
+  state: 'allowed' | 'refused'
+  /** PNG data URL, when the computer gave one. */
+  icon: string | null
+}
+
+/** `GET /agents/screen/apps`; `available` is false when this API has no computer use. */
+export interface ScreenApps {
+  available: boolean
+  persistent: boolean
+  data: ScreenApp[]
+}
+
+/** Whether requests may use the real mouse and keyboard (one setting for the whole computer). */
+export interface ScreenSystemInput {
+  allowed: boolean
+  writable: boolean
+}

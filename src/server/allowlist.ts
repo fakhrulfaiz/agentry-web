@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'coding-agents', 'harnesses', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features', 'devices'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'coding-agents', 'harnesses', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features', 'devices', 'screen'])
 
-type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'device' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'coding_agent' | 'workflow' | 'workflow_part' }
+type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'device' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'coding_agent' | 'workflow' | 'workflow_part' | 'screen_app' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -38,6 +38,7 @@ const MACHINE = { id: 'machine' } as const
 const TURN = { id: 'turn' } as const
 const JOB = { id: 'job' } as const
 const BOT = { id: 'bot' } as const
+const SCREEN_APP = { id: 'screen_app' } as const
 const ROOM = { id: 'room' } as const
 const REPLAY = { id: 'replay' } as const
 const PRESET = { id: 'preset' } as const
@@ -75,6 +76,10 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'tools'] },
   // Which optional parts of Agentry (bots) the API has on.
   { methods: ['GET'], segments: ['agents', 'features'] },
+  // Computer use settings (desktop app): apps the person allowed or refused, and the real mouse and keyboard.
+  { methods: ['GET'], segments: ['agents', 'screen', 'apps'] },
+  { methods: ['DELETE'], segments: ['agents', 'screen', 'apps', SCREEN_APP] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'screen', 'system-input'] },
   // Agent import: a draft from a GitHub/gist link or pasted text; nothing is saved.
   { methods: ['POST'], segments: ['agents', 'import'] },
   // Agent Library sources (label + GitHub folder or gist) and their agent files; adding one goes through import.

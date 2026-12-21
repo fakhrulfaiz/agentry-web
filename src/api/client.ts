@@ -9,8 +9,10 @@ import { sessionEnvironment } from '@/ui/sandboxes/format'
 import type { LibraryItem } from '@/agents/library/library'
 import { isImageType, type UserFile } from '@/chat/attachments'
 import type {
+  ScreenApps,
   ScreenControl,
   ScreenInput,
+  ScreenSystemInput,
   VaultSecret,
   VaultSource,
   BitwardenConnectInput,
@@ -1489,6 +1491,24 @@ export const api = {
   },
 
   /** Gives one chat its own computer, or `null` to go back to the bot's. */
+  /** The apps this computer's screen was allowed or refused for. */
+  listScreenApps(): Promise<ScreenApps> {
+    return request('GET', `${AGENTRY}/agents/screen/apps`)
+  },
+
+  /** Forgets a decision about an app: it is asked about again. */
+  async revokeScreenApp(id: string): Promise<void> {
+    await request('DELETE', `${AGENTRY}/agents/screen/apps/${seg(id)}`)
+  },
+
+  getScreenSystemInput(): Promise<ScreenSystemInput> {
+    return request('GET', `${AGENTRY}/agents/screen/system-input`)
+  },
+
+  setScreenSystemInput(allowed: boolean): Promise<ScreenSystemInput> {
+    return request('POST', `${AGENTRY}/agents/screen/system-input`, { allowed })
+  },
+
   /** One input on a desktop sandbox's screen (a person taking control). */
   sendScreenInput(environmentId: string, input: ScreenInput): Promise<void> {
     return request('POST', `${AGENTRY}/agents/environments/${seg(environmentId)}/ports/6081/input`, input)

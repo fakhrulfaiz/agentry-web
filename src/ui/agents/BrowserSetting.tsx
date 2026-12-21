@@ -5,7 +5,9 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Switch } from '@astryxdesign/core/Switch'
 import type { AgentForm } from '@/agents/form'
 import { useInDesktopApp } from '@/ui/shared/choose-folder'
+import { VStack } from '@astryxdesign/core/VStack'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { ScreenApps } from './ScreenApps'
 
 export function BrowserSetting({ value, onChange }: { value: AgentForm['browser']; onChange(next: AgentForm['browser']): void }) {
   return (
@@ -25,10 +27,13 @@ export function BrowserSetting({ value, onChange }: { value: AgentForm['browser'
 export function ScreenSetting({ value, onChange }: { value: boolean; onChange(next: boolean): void }) {
   if (!useInDesktopApp()) return null
   return (
-    <SettingList>
-      <SettingRow title="This computer's screen">
-        <Switch label="This computer's screen" isLabelHidden value={value} onChange={onChange} />
-      </SettingRow>
-    </SettingList>
+    <VStack gap={3}>
+      <SettingList>
+        <SettingRow title="This computer's screen">
+          <Switch label="This computer's screen" isLabelHidden value={value} onChange={onChange} />
+        </SettingRow>
+      </SettingList>
+      {value && <ScreenApps />}
+    </VStack>
   )
 }

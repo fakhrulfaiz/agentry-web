@@ -1,5 +1,6 @@
 'use client'
 
+import { Avatar } from '@astryxdesign/core/Avatar'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList'
@@ -24,6 +25,33 @@ function questionsOf(action: OAIApprovalAction): AskUserQuestionItem[] {
   if (action.questions && action.questions.length > 0) return action.questions
   return [{ id: action.id, question: action.prompt, options: action.options.map((label) => ({ label })) }]
 }
+
+interface ApprovalView {
+  /** The buttons, in order: approve, always approve, reject, always reject. */
+  labels: string[]
+  approve: string
+  subject: { name: string; icon?: string }
+}
+
+/** The approval a question asks (its intent names the buttons and the subject), or `null` for an ordinary question. */
+function approvalOf(action: OAIApprovalAction): ApprovalView | null {
+  const questions = action.questions ?? []
+  const intent = questions.length === 1 ? questions[0].intent : undefined
+  if (intent?.kind !== 'approval') return null
+  const subject = intent.subject as { name?: unknown; icon?: unknown } | undefined
+  if (typeof intent.approve !== 'string' || typeof intent.reject !== 'string' || typeof subject?.name !== 'string') return null
+  const remember = (intent.remember ?? {}) as { approve?: unknown; reject?: unknown }
+  const labels = [intent.approve, remember.approve, intent.reject, remember.reject].filter((l): l is string => typeof l === 'string')
+  return { labels, approve: intent.approve, subject: { name: subject.name, ...(typeof subject.icon === 'string' ? { icon: subject.icon } : {}) } }
+}
+
+/** Whether a question is an approval: a typed line never answers it. */
+export const isApprovalQuestion = (action: OAIApprovalAction): boolean => (action.questions ?? []).some((q) => q.intent?.kind === 'approval')
+
+/** What Agentry says when computer use is first used (DSH's own text points to a page Agentry does not have). */
+const FIRST_USE_ID = 'cua-first-use'
+const FIRST_USE_TEXT =
+  "Agentry can now use apps on this computer when a bot or agent has This computer's screen on. It asks before using an app; Stop ends what it is doing. Turn it off, or remove apps, in the bot's or agent's Computer section."
 
 const EMPTY: Reply = { selected: [], custom: '' }
 
@@ -50,6 +78,75 @@ export function typedAnswer(action: OAIApprovalAction, text: string): ActionAnsw
  * declines. Focus moves to the first control when it appears.
  */
 export function QuestionCard({
+  action,
+  answer,
+}: {
+  action: OAIApprovalAction
+  answer(actionId: string, a: ActionAnswer): Promise<void>
+}) {
+  const approval = approvalOf(action)
+  if (approval) return <ChoiceCard action={action} answer={answer} labels={approval.labels} approve={approval.approve} subject={approval.subject} />
+  if (action.questions?.length === 1 && action.questions[0].id === FIRST_USE_ID) {
+    const q = action.questions[0]
+    return <ChoiceCard action={action} answer={answer} labels={(q.options ?? []).map((o) => o.label)} approve={q.options?.[0]?.label ?? ''} detail={FIRST_USE_TEXT} />
+  }
+  return <TypedQuestionCard action={action} answer={answer} />
+}
+
+/** A question answered by one button: an approval (with the app's icon and name) or a notice with one option. */
+function ChoiceCard({ action, answer, labels, approve, subject, detail }: {
+  action: OAIApprovalAction
+  answer(actionId: string, a: ActionAnswer): Promise<void>
+  labels: string[]
+  approve: string
+  subject?: { name: string; icon?: string }
+  detail?: string
+}) {
+  const ref = useFocusFirstControl<HTMLElement>()
+  const q = action.questions?.[0]
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function pick(label: string) {
+    if (busy) return
+    setBusy(label)
+    setError(null)
+    try {
+      await answer(action.id, { decision: 'answer', payload: { selected: [label] } })
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not send your answer. Try again.')
+      setBusy(null)
+    }
+  }
+
+  const shown = detail ?? q?.detail
+  return (
+    <Card padding={4} width="100%">
+      <VStack ref={ref} gap={3} role="group" aria-label="Question">
+        <HStack gap={2} vAlign="center">
+          {subject && <Avatar src={subject.icon} name={subject.name} size={24} shape="rounded" tooltip={false} />}
+          <Text type="label" weight="semibold">{q?.question ?? action.prompt}</Text>
+        </HStack>
+        {shown && <Text type="supporting" color="secondary">{shown}</Text>}
+        <HStack gap={2} wrap="wrap">
+          {labels.map((label) => (
+            <Button
+              key={label}
+              label={label}
+              variant={label === approve ? 'primary' : 'ghost'}
+              isDisabled={busy !== null && busy !== label}
+              isLoading={busy === label}
+              onClick={() => void pick(label)}
+            />
+          ))}
+        </HStack>
+        {error && <Text type="supporting" role="alert">{error}</Text>}
+      </VStack>
+    </Card>
+  )
+}
+
+function TypedQuestionCard({
   action,
   answer,
 }: {
