@@ -2,7 +2,9 @@
 
 /** Whether an agent or bot has a web browser. */
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Switch } from '@astryxdesign/core/Switch'
 import type { AgentForm } from '@/agents/form'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
 export function BrowserSetting({ value, onChange }: { value: AgentForm['browser']; onChange(next: AgentForm['browser']): void }) {
@@ -14,6 +16,18 @@ export function BrowserSetting({ value, onChange }: { value: AgentForm['browser'
           <SegmentedControlItem value="on" label="On" />
           <SegmentedControlItem value="off" label="Off" />
         </SegmentedControl>
+      </SettingRow>
+    </SettingList>
+  )
+}
+
+/** Whether an agent or bot may use this computer's screen (desktop app only; each chat still asks first). */
+export function ScreenSetting({ value, onChange }: { value: boolean; onChange(next: boolean): void }) {
+  if (!useInDesktopApp()) return null
+  return (
+    <SettingList>
+      <SettingRow title="This computer's screen">
+        <Switch label="This computer's screen" isLabelHidden value={value} onChange={onChange} />
       </SettingRow>
     </SettingList>
   )

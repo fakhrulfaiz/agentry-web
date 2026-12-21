@@ -39,7 +39,7 @@ import type { ApprovalMode, BotComputer, BotComputerKind, AgentAppGrants, AgentL
 import { connectedAppsMemo, hostToolsMemo } from '@/agents/form-data'
 import { agentToForm, delegationError, descriptionError, grantsOf, type AgentForm, type EffortChoice } from '@/agents/form'
 import { EFFORTS } from '@/agents/efforts'
-import { BrowserSetting } from '@/ui/agents/BrowserSetting'
+import { BrowserSetting, ScreenSetting } from '@/ui/agents/BrowserSetting'
 import { ConnectAgent } from '@/ui/agents/ConnectAgent'
 import { SubagentsSection, type SubagentSettings } from '@/ui/agents/SubagentsSection'
 import { goToLogin } from '@/chat/use-conversation'
@@ -77,6 +77,7 @@ type BotAgentSettings = {
   preset: string | null
   toolGroups: ToolGroupModes
   browser: AgentForm['browser']
+  screen: boolean
 } & SubagentSettings
 
 /** What every bot does, whatever is stored: learn, remember, and ask before using it. */
@@ -185,6 +186,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         preset: agent.preset ?? null,
         toolGroups: agent.tool_groups ?? {},
         browser: form.browser,
+        screen: form.screen,
         subagents: form.subagents,
         maxSubagents: form.maxSubagents,
         delegation: form.delegation,
@@ -359,6 +361,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           preset: agentSettings.preset,
           tool_groups: agentSettings.toolGroups,
           browser: agentSettings.browser === 'on' ? true : agentSettings.browser === 'off' ? false : null,
+          screen: agentSettings.screen,
         })
       } else if (section === 'subagents') {
         const problem = delegationError(agentSettings.delegation)
@@ -652,6 +655,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
               onPresetSaved={capData.reloadPresets}
             />}
             {section === 'tools' && <BrowserSetting value={agentSettings.browser} onChange={(browser) => setAgentSettings((current) => current ? { ...current, browser } : current)} />}
+            {section === 'tools' && <ScreenSetting value={agentSettings.screen} onChange={(screen) => setAgentSettings((current) => current ? { ...current, screen } : current)} />}
             {section === 'subagents' && <SubagentsSection kind="bot" selfId={bot.id} value={agentSettings} onChange={(patch) => setAgentSettings((current) => current ? { ...current, ...patch } : current)} />}
             {section === 'tools' && <ToolsPicker
               handedOver={agentSettings.handOverCoding ? HANDED_OVER_TOOLS : undefined}

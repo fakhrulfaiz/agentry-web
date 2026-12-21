@@ -177,6 +177,8 @@ export interface OAIAgent {
   send_policy?: 'ask' | 'auto' | null
   /** The web browser (sandbox chats only); `true` always, `false` never, absent or `null` auto (when the chat's sandbox has the browser). */
   browser?: boolean | null
+  /** This computer's screen (desktop app, chats on This computer): asked first in each chat. */
+  screen?: boolean | null
   /** Which saved agents this one may delegate to; absent means Any with no ids. */
   delegation?: AgentDelegation | null
   /** Per-agent learning (omitted means all off). */
@@ -307,6 +309,8 @@ export interface CreateAgentParams {
   apps?: AgentAppGrants | null
   send_policy?: 'ask' | 'auto' | null
   browser?: boolean | null
+  /** This computer's screen (desktop app, chats on This computer): asked first in each chat. */
+  screen?: boolean | null
   description?: string | null
   delegation?: AgentDelegation | null
   learning?: AgentLearningSettings | null

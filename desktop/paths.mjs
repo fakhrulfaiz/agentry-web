@@ -56,3 +56,13 @@ export function resolvePaths(opts) {
     webStandalone: false,
   }
 }
+
+/**
+ * The screen helper (cua-driver) the assemble script placed in `resources/cua/`, or undefined when this build has none
+ * (then bots cannot use the screen).
+ * @param {string} resources
+ */
+export function screenDriverFor(resources, platform = process.platform, exists = existsSync) {
+  const file = join(resources, 'cua', platform === 'win32' ? 'cua-driver.exe' : 'cua-driver')
+  return exists(file) ? file : undefined
+}

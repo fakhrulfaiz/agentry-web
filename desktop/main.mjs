@@ -11,7 +11,7 @@
 //   --user-data=   use this data directory (default: Electron's userData, e.g. ~/.config/Agentry)
 //
 // Children never inherit this process's environment (env.mjs) and no .env file is read.
-import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, session, shell } from 'electron'
 import fs from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -44,7 +44,8 @@ import { createSharing } from './sharing.mjs'
 import { createAgentSetup, prepareAgentPaths } from './agent-setup.mjs'
 import { agentEnv } from './env.mjs'
 import { findProgram, hostPathOf } from './shell-path.mjs'
-import { nodeBinaryFor } from './paths.mjs'
+import { nodeBinaryFor, screenDriverFor } from './paths.mjs'
+import { driverEnv, startScreenServer } from './screen-host.mjs'
 import { agentAction } from './firstrun.mjs'
 import { DOT_COLORS, createWindowController } from './window.mjs'
 
@@ -80,6 +81,10 @@ function run() {
   let shareControl = null
   let browserHost = null
   let browserServer = null
+  // This computer's screen for bots (screen-host.mjs); null when this build ships no screen helper.
+  let screenServer = null
+  let screenBusyUntil = 0
+  let screenBusyTimer = null
   let agentSetup = null
   let manager = null
   let guard = null
@@ -88,7 +93,7 @@ function run() {
   const lifecycle = createLifecycle({
     getWindow: () => windows?.get() ?? null,
     createWindow: () => windows.create(),
-    stopChildren: async () => { manager?.stop(); agentSetup?.stop(); await handle?.stop(); browserHost?.closeAll(); await browserServer?.close() },
+    stopChildren: async () => { manager?.stop(); agentSetup?.stop(); await handle?.stop(); browserHost?.closeAll(); await browserServer?.close(); await screenServer?.close() },
     exit: (code) => app.exit(code),
   })
 
@@ -166,6 +171,7 @@ function run() {
     tooltip: manager?.tooltip() ?? 'Agentry',
     ports: handle === null ? undefined : { api: new URL(handle.apiUrl).port, web: new URL(handle.webUrl).port },
     autostart: settings.autostart, features: settings.features, known: KNOWN_FEATURES, ui: settings.ui,
+    screen: screenServer ? { busy: Date.now() < screenBusyUntil, stopped: screenServer.gate.stopped } : undefined,
     handlers: {
       open: () => lifecycle.onSecondInstance(),
       modelKey: () => { keyOnly = true; windows?.showWelcome({ only: 'key' }); lifecycle.onSecondInstance() },
@@ -185,6 +191,7 @@ function run() {
         applySettings({ features })
         await handle?.update({ features })
       },
+      screenStop: (on) => { screenServer?.gate.stop(on); tray?.refresh(trayState()) },
       quit: () => lifecycle.quit(),
     },
   })
@@ -218,7 +225,23 @@ function run() {
         openExternal: (url) => { void shell.openExternal(url) },
         changed: () => { if (handle) void listBrains({ apiUrl: handle.apiUrl, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } }, { refresh: true }) },
       })
-      handle = await startAgentry({ trustedHosts, hostPath, browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
+      const driver = screenDriverFor(resources)
+      if (driver) {
+        // Wayland gives no idle time: then nothing waits for the person to step away (the API still asks first).
+        const idle = process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland' ? () => null : () => powerMonitor.getSystemIdleTime()
+        screenServer = await startScreenServer({
+          binary: driver, env: driverEnv(agentEnv(process.platform, { home: homedir(), path: hostPath })), idleSeconds: idle,
+          log: (line) => { if (line) console.error(`screen: ${line}`) },
+          onActivity: () => {
+            const was = Date.now() < screenBusyUntil
+            screenBusyUntil = Date.now() + 8_000
+            if (!was) tray?.refresh(trayState())
+            clearTimeout(screenBusyTimer)
+            screenBusyTimer = setTimeout(() => tray?.refresh(trayState()), 8_100)
+          },
+        }).catch((error) => { console.error(`screen: ${String(error?.message ?? error)}`); return null })
+      }
+      handle = await startAgentry({ trustedHosts, hostPath, browser: { url: browserServer.url, token: browserServer.token }, ...(screenServer ? { screen: { url: screenServer.url, token: screenServer.token } } : {}), workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)

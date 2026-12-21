@@ -31,6 +31,8 @@ export interface AgentForm {
   sendPolicy: 'ask' | 'auto'
   /** The web browser (Playwright MCP, sandbox chats only): `auto` saves null, `on` true, `off` false. */
   browser: 'auto' | 'on' | 'off'
+  /** This computer's screen (desktop app only); off unless turned on. */
+  screen: boolean
   subagents: boolean
   maxSubagents: number
   /** Coding goes to a signed-in coding tool; the agent's own file-writing and command tools are removed. */
@@ -58,7 +60,7 @@ export const DESCRIPTION_MAX = 160
 
 export const emptyForm = (model = ''): AgentForm => ({
   name: '', ...defaultAvatar(`new-${String(Date.now())}`), model, effort: 'auto', description: '', instructions: '', allTools: true, tools: [], deniedTools: [],
-  apps: null, skills: null, sendPolicy: 'ask', browser: 'auto', subagents: true, maxSubagents: 3, handOverCoding: false, brain: 'default',
+  apps: null, skills: null, sendPolicy: 'ask', browser: 'auto', screen: false, subagents: true, maxSubagents: 3, handOverCoding: false, brain: 'default',
   delegation: { mode: 'any', agent_ids: [] }, learning: null, approvalMode: 'ask', alwaysAllow: [], preset: null, toolGroups: {}, extraMetadata: {},
 })
 
@@ -124,6 +126,7 @@ export function agentToForm(agent: OAIAgent, defaultModel = ''): AgentForm {
     skills: agent.skills ?? null,
     sendPolicy: agent.send_policy === 'auto' ? 'auto' : 'ask',
     browser: agent.browser === true ? 'on' : agent.browser === false ? 'off' : 'auto',
+    screen: agent.screen === true,
     // Unset counts as on (new agents start with subagents on); a saved Off stays off.
     subagents: agent.multi_agent?.enabled ?? true,
     maxSubagents: Math.min(MAX_SUBAGENTS, Math.max(1, agent.multi_agent?.max_concurrent_subagents ?? 3)),
@@ -159,6 +162,7 @@ export function formToParams(form: AgentForm, catalog: string[] = []): Omit<Crea
     skills: form.skills,
     send_policy: form.sendPolicy,
     browser: form.browser === 'on' ? true : form.browser === 'off' ? false : null,
+    screen: form.screen,
     delegation: normalizeDelegation(form.delegation),
     ...(form.learning ? { learning: form.learning } : {}),
     approval_mode: form.approvalMode,

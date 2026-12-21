@@ -16,6 +16,8 @@ import { fileURLToPath } from 'node:url'
 // resources/node/node.exe exists only in a win32 assembly (scripts/desktop-assemble.sh --target win32): the API host runs on it.
 const here = dirname(fileURLToPath(import.meta.url))
 const nodeResource = existsSync(join(here, 'resources', 'node', 'node.exe')) ? [{ from: 'resources/node', to: 'node' }] : []
+// The screen helper (cua-driver) for the target the assembly was made for (screen-host.mjs); absent: no screen.
+const screenResource = existsSync(join(here, 'resources', 'cua')) ? [{ from: 'resources/cua', to: 'cua' }] : []
 
 export default {
   appId: 'dev.agentry.desktop',
@@ -31,6 +33,7 @@ export default {
     { from: 'resources/web/node_modules', to: 'web/node_modules' },
     { from: 'resources/web', to: 'web', filter: ['**/*', '.next/**', '!node_modules/**'] },
     ...nodeResource,
+    ...screenResource,
   ],
   linux: { target: ['dir', 'AppImage', 'rpm'], artifactName: 'Agentry-${version}.${ext}', category: 'Utility', icon: 'assets/icons', executableName: 'agentry', syncDesktopName: true },
   win: { target: ['nsis'], icon: 'assets/icon.png' },

@@ -129,7 +129,7 @@ describe('AgentForm', () => {
     await waitFor(() => expect(apiMock.createAgent).toHaveBeenCalled())
     expect(apiMock.createAgent).toHaveBeenCalledWith({
       model: 'm1', name: 'Reviewer', description: 'Reviews pull requests', delegation: { mode: 'any', agent_ids: [] },
-      instructions: '', metadata: { icon: expect.any(String), color: expect.any(String) }, host_tools: null, multi_agent: { enabled: true, max_concurrent_subagents: 3 }, hand_over_coding: false, reasoning: null, apps: null, skills: null, send_policy: 'ask', browser: null, approval_mode: 'ask', always_allow: [], preset: null, tool_groups: {},
+      instructions: '', metadata: { icon: expect.any(String), color: expect.any(String) }, host_tools: null, multi_agent: { enabled: true, max_concurrent_subagents: 3 }, hand_over_coding: false, reasoning: null, apps: null, skills: null, send_policy: 'ask', browser: null, screen: false, approval_mode: 'ask', always_allow: [], preset: null, tool_groups: {},
     })
     expect(nav.push).toHaveBeenCalledWith('/agents')
   })

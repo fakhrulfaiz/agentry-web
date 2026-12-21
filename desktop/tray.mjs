@@ -21,6 +21,10 @@ export function trayTemplate(s) {
     },
     ...(s.ports ? [{ label: `Listening on 127.0.0.1: API ${s.ports.api}, web ${s.ports.web}`, enabled: false }] : []),
     { label: 'Sandbox service...', click: () => s.handlers.manageSandbox() },
+    ...(s.screen ? [
+      ...(s.screen.busy && !s.screen.stopped ? [{ label: 'A bot is using your screen', enabled: false }] : []),
+      { label: s.screen.stopped ? 'Let bots use the screen again' : 'Stop bots using the screen', click: () => s.handlers.screenStop(!s.screen.stopped) },
+    ] : []),
     { type: 'separator' },
     { label: 'Start at login', type: 'checkbox', checked: s.autostart, click: (item) => s.handlers.autostart(item.checked) },
     {
@@ -45,7 +49,7 @@ export function createTray({ Tray, Menu, nativeImage, icon, template }, s) {
   if (process.platform === 'darwin') image.setTemplateImage(true)
   const tray = new Tray(image)
   const build = (state) => {
-    tray.setToolTip(state.tooltip ?? 'Agentry')
+    tray.setToolTip(state.screen?.busy && !state.screen.stopped ? 'Agentry: a bot is using your screen' : (state.tooltip ?? 'Agentry'))
     tray.setContextMenu(Menu.buildFromTemplate(trayTemplate(state)))
   }
   build(s)

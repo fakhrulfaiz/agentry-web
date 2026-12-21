@@ -43,7 +43,7 @@ import { AgentAvatar } from './AgentAvatar'
 import { AppsSection } from './AppsSection'
 import { AvatarPicker } from './AvatarPicker'
 import { EFFORTS } from '@/agents/efforts'
-import { BrowserSetting } from './BrowserSetting'
+import { BrowserSetting, ScreenSetting } from './BrowserSetting'
 import { ConnectAgent } from './ConnectAgent'
 import { SubagentsSection } from './SubagentsSection'
 import { HANDED_OVER_TOOLS, codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
@@ -467,6 +467,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
           onPresetSaved={capData.reloadPresets}
         />
         <BrowserSetting value={form.browser} onChange={(browser) => set({ browser })} />
+        <ScreenSetting value={form.screen} onChange={(screen) => set({ screen })} />
         {!isBot && !builtIn && <McpServersSection agentId={agentId} tools={agentTools} onChange={(agent) => setAgentTools(agent.tools)} />}
         <ToolsPicker handedOver={form.handOverCoding ? HANDED_OVER_TOOLS : undefined} tools={tools} allTools={form.allTools} value={form.tools} onChange={(next) => set(next)} />
       </VStack>

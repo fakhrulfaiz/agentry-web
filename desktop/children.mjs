@@ -155,7 +155,7 @@ export async function startAgentry(opts, deps = {}) {
   let sandbox = opts.sandbox
   const apiStdinLine = () => {
     const service = sandbox?.()
-    return JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl], ...(service ? { sandbox: { url: service.url, key: service.key } } : {}), ...(opts.browser ? { browser: opts.browser } : {}), ...(trustedHosts.length ? { shared: trustedHosts } : {}) })
+    return JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl], ...(service ? { sandbox: { url: service.url, key: service.key } } : {}), ...(opts.browser ? { browser: opts.browser } : {}), ...(opts.screen ? { screen: opts.screen } : {}), ...(trustedHosts.length ? { shared: trustedHosts } : {}) })
   }
   if (process.platform === 'win32') common.USERPROFILE = home
   const hostPath = opts.hostPath ?? (opts.hostSystem ? undefined : (() => { const sp = loginShellPath(process.platform); return sp ? mergePaths(sp, process.env.PATH, process.platform === 'win32' ? ';' : ':') : undefined })())
