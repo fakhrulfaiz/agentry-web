@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot, Room } from '@/api/types'
 
@@ -91,12 +91,14 @@ describe('Overview', () => {
     expect(screen.getAllByRole('button', { name: /Rex/ }).length).toBeGreaterThan(0)
   })
 
-  it('opens with a status sentence and keeps an idle bot as a quiet row with plain text', async () => {
+  it('with nothing working, shows the bots ready instead of an empty Working now', async () => {
     setup({ needs: false, sessions: [] })
     render(<OverviewPage />)
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Nothing needs you.'))
     expect(screen.queryByRole('list', { name: 'Active bots' })).toBeNull()
-    expect(screen.getByRole('link', { name: /Ada/ })).toHaveAttribute('href', expect.stringContaining('bot_ada'))
+    expect(screen.queryByRole('heading', { name: 'Working now' })).toBeNull()
+    const tiles = screen.getByRole('list', { name: 'Ready bots' })
+    expect(within(tiles).getByRole('link', { name: /Ada/ })).toHaveAttribute('href', expect.stringContaining('bot_ada'))
   })
 
   it('leads with a card for a working bot', async () => {

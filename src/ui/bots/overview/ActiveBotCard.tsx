@@ -109,3 +109,52 @@ export function ActiveBotCard({ href, name, status, avatar, panelAvatar, hue, pa
     </li>
   )
 }
+
+const tileStyles = stylex.create({
+  tile: {
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    margin: 0,
+    listStyle: 'none',
+    minWidth: 0,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colorVars['--color-border'],
+    borderRadius: radiusVars['--radius-container'],
+    backgroundColor: colorVars['--color-background-card'],
+  },
+  mascot: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    inlineSize: 64,
+    blockSize: 64,
+    borderRadius: radiusVars['--radius-container'],
+  },
+  body: { minWidth: 0, flexGrow: 1 },
+})
+
+/** An idle bot on the Overview: its mascot on its own colour, name (the tile's link), its last line and when it last worked. */
+export function ReadyBotTile({ href, name, avatar, hue, line, lastActive }: {
+  href: string
+  name: string
+  avatar: ReactNode
+  hue: HueName
+  line: string
+  lastActive: string
+}) {
+  return (
+    <li {...stylex.props(tileStyles.tile, liftStyles.card)}>
+      <div {...stylex.props(tileStyles.mascot, styles.panelTint(tint(HUES[hue], 14), tint(HUES[hue], 22)))}>{avatar}</div>
+      <VStack gap={0} xstyle={tileStyles.body}>
+        <Link href={href}><span {...stylex.props(styles.stretch)}><Text weight="semibold" maxLines={1}>{name}</Text></span></Link>
+        <Text type="supporting" maxLines={1}>{line !== '' ? line : 'Ready'}</Text>
+        {lastActive !== '' && <Text type="supporting" color="secondary" maxLines={1}>{lastActive}</Text>}
+      </VStack>
+    </li>
+  )
+}

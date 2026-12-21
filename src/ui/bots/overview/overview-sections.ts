@@ -21,19 +21,30 @@ function isToday(ms: number, now: Date): boolean {
   return Number.isFinite(ms) && new Date(ms).toDateString() === now.toDateString()
 }
 
-export function finishedToday(input: {
+type FinishedInput = {
   rooms: readonly Room[]
   bots: readonly Bot[]
   statusByRoomId: Record<string, RoomStatus>
   lastAtByRoomId: Record<string, string>
   now: Date
-}): OverviewChat[] {
+}
+
+export function finishedToday(input: FinishedInput): OverviewChat[] {
+  return finished(input, (ms) => isToday(ms, input.now))
+}
+
+/** The newest finished chats from any day, for a day when none finished yet. */
+export function finishedRecently(input: FinishedInput): OverviewChat[] {
+  return finished(input, (ms) => Number.isFinite(ms))
+}
+
+function finished(input: FinishedInput, keep: (ms: number) => boolean): OverviewChat[] {
   const chats = input.rooms.flatMap((room): OverviewChat[] => {
     const status = input.statusByRoomId[room.id]
     const lastAt = input.lastAtByRoomId[room.id]
     if (lastAt === undefined || room.busy || (status !== 'available' && status !== 'paused')) return []
     const atMs = Date.parse(lastAt)
-    if (!isToday(atMs, input.now)) return []
+    if (!keep(atMs)) return []
     const botId = room.member_bot_ids[0] ?? ''
     const bot = input.bots.find((candidate) => candidate.id === botId)
     return [{ id: room.id, title: roomTitle(room, input.bots), who: bot?.name ?? 'A bot', ...(bot === undefined ? {} : { bot }), href: chatHref(botId, undefined, room.id), atMs }]
@@ -61,4 +72,17 @@ export function lastActiveWords(label: string): string {
   if (label === '') return ''
   if (label === 'now') return 'Active just now'
   return /^\d+[mh]$/.test(label) ? `Last active ${label} ago` : `Last active ${label}`
+}
+
+/** When a routine runs next, short: "Today 8:00 AM", "Tomorrow 8:00 AM", "Mon 8:00 AM", "Dec 30, 8:00 AM". */
+export function nextRunWords(iso: string, now: Date): string {
+  const at = new Date(iso)
+  if (Number.isNaN(at.getTime())) return ''
+  const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(at).replace(/[\u202f\u00a0]/g, ' ')
+  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const days = Math.round((day(at) - day(now)) / 86_400_000)
+  if (days <= 0) return `Today ${time}`
+  if (days === 1) return `Tomorrow ${time}`
+  if (days < 7) return `${new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(at)} ${time}`
+  return `${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(at)}, ${time}`
 }

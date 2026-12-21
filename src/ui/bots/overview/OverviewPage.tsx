@@ -21,7 +21,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { Squares2X2Icon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { plainText } from '@/chat/plain-text'
 import { BotAvatar, botMascotOf } from '@/ui/bots/BotAvatar'
 import type { RoomStatus } from '@/ui/bots/room-status'
@@ -41,10 +41,15 @@ import { botComputerRow } from '@/ui/bots/computer'
 import { useProblems } from '@/problems/use-problems'
 import { ProblemRows } from '@/ui/problems/ProblemRows'
 import { LiveScreenThumb } from '@/ui/shared/LiveScreenThumb'
-import { ActiveBotCard, StateWord } from './ActiveBotCard'
-import { finishedToday, lastActiveWords, statusDetail, statusHeadline, type OverviewChat } from './overview-sections'
+import { ActiveBotCard, ReadyBotTile, StateWord } from './ActiveBotCard'
+import { loadComingUp, type ComingUp } from './coming-up'
+import { finishedRecently, finishedToday, lastActiveWords, nextRunWords, statusDetail, statusHeadline, type OverviewChat } from './overview-sections'
 
 const REFRESH_MS = 10_000
+/** Idle bots shown as tiles while none works; the full list is beside them. */
+const READY_SHOWN = 6
+/** Routine runs listed under Coming up. */
+const COMING_SHOWN = 4
 /** Finished chats shown before "Show all". */
 const FINISHED_SHOWN = 5
 /** Bots in these states lead as cards, in this order; the rest are quiet rows. */
@@ -52,6 +57,7 @@ const ACTIVE_ORDER: RoomStatus[] = ['needs you', 'working', 'queued']
 
 const styles = stylex.create({
   // One card is the hero at full width; two or more sit side by side.
+  tiles: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: 12, margin: 0, padding: 0, listStyle: 'none' },
   cards: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16, margin: 0, padding: 0, listStyle: 'none' },
   columns: {
     display: 'grid',
@@ -125,6 +131,19 @@ export function OverviewPage() {
   const [menuError, setMenuError] = useState<string | null>(null)
   const { addBot, error: addError, busy } = useNewBot()
   const { refresh } = roster
+  // The next routine runs; read when the bots are known, then once a minute.
+  const [comingUp, setComingUp] = useState<ComingUp[]>([])
+  const botIds = roster.bots.map((bot) => bot.id).join(',')
+  const botsRef = useRef(roster.bots)
+  botsRef.current = roster.bots
+  useEffect(() => {
+    if (botIds === '') { setComingUp([]); return }
+    let live = true
+    const read = () => { void loadComingUp(botsRef.current, COMING_SHOWN).then((rows) => { if (live) setComingUp(rows) }) }
+    read()
+    const timer = window.setInterval(read, 60_000)
+    return () => { live = false; window.clearInterval(timer) }
+  }, [botIds])
 
   const load = useCallback(async () => {
     if (document.visibilityState === 'visible') await refresh()
@@ -188,7 +207,22 @@ export function OverviewPage() {
       />
     )
   }
-  const finished = finishedToday({ rooms: roster.rooms, bots: roster.bots, statusByRoomId: roster.statusByRoomId, lastAtByRoomId: roster.lastAtByRoomId, now: now })
+  const finishedInput = { rooms: roster.rooms, bots: roster.bots, statusByRoomId: roster.statusByRoomId, lastAtByRoomId: roster.lastAtByRoomId, now }
+  const finished = finishedToday(finishedInput)
+  // A day with nothing finished yet shows the newest from before instead of nothing.
+  const recent = finished.length === 0 ? finishedRecently(finishedInput).slice(0, FINISHED_SHOWN) : []
+  const ready = [...rows].filter((row) => !ACTIVE_ORDER.includes(row.status)).sort((a, b) => Date.parse(b.lastAt || '0') - Date.parse(a.lastAt || '0')).slice(0, READY_SHOWN)
+  const readyTile = (row: BotRow) => (
+    <ReadyBotTile
+      key={row.bot.id}
+      href={chatHref(row.bot.id)}
+      name={row.bot.name}
+      avatar={<BotAvatar {...botMascotOf(row.bot)} size="lg" label={row.bot.name} />}
+      hue={botMascotOf(row.bot).color}
+      line={lastLine(row)}
+      lastActive={lastActiveWords(relativeTime(row.lastAt, now))}
+    />
+  )
   const shown = showAll ? finished : finished.slice(0, FINISHED_SHOWN)
   const botsWorking = rows.filter((row) => row.status === 'working' || row.status === 'queued').length
   const isEmpty = loaded && roster.bots.length === 0
@@ -262,10 +296,38 @@ export function OverviewPage() {
                   {problems.length > 0 && <ProblemRows problems={problems} label="Problems" hrefFor={(problem) => (problem.bot_id !== null ? chatHref(problem.bot_id, problem.session_id ?? undefined) : problem.session_id !== null ? `/c/${encodeURIComponent(problem.session_id)}` : problem.task_id !== null ? '/bots/scheduled' : null)} onChanged={() => void refreshProblems()} />}
                 </Section>
               )}
-              <Section title="Working now">
-                {active.length === 0 && <Text color="secondary">No bot is working right now.</Text>}
-                {active.length > 0 && <ul aria-label="Active bots" {...stylex.props(styles.cards)}>{active.map((row) => activeCard(row))}</ul>}
-              </Section>
+              {active.length > 0 && (
+                <Section title="Working now">
+                  <ul aria-label="Active bots" {...stylex.props(styles.cards)}>{active.map((row) => activeCard(row))}</ul>
+                </Section>
+              )}
+              {active.length === 0 && ready.length > 0 && (
+                <Section title="Ready">
+                  <ul aria-label="Ready bots" {...stylex.props(styles.tiles)}>{ready.map(readyTile)}</ul>
+                </Section>
+              )}
+              {comingUp.length > 0 && (
+                <Section title="Coming up">
+                  <List aria-label="Coming up" density="compact" hasDividers>
+                    {comingUp.map((run) => (
+                      <Item
+                        key={run.id}
+                        as="li"
+                        href={`/bots/scheduled/${encodeURIComponent(run.id)}`}
+                        {...(run.bot === undefined ? {} : { startContent: <BotAvatar {...botMascotOf(run.bot)} size="sm" label={run.bot.name} /> })}
+                        label={run.title}
+                        labelLines={1}
+                        description={[run.bot?.name, nextRunWords(run.at, now)].filter(Boolean).join(' · ')}
+                      />
+                    ))}
+                  </List>
+                </Section>
+              )}
+              {recent.length > 0 && (
+                <Section title="Recent">
+                  <ChatRows label="Recent" chats={recent} />
+                </Section>
+              )}
               {finished.length > 0 && (
                 <Section title="Finished today">
                   <ChatRows label="Finished today" chats={shown} />
