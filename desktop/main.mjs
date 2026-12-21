@@ -11,7 +11,7 @@
 //   --user-data=   use this data directory (default: Electron's userData, e.g. ~/.config/Agentry)
 //
 // Children never inherit this process's environment (env.mjs) and no .env file is read.
-import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, Tray, desktopCapturer, dialog, ipcMain, nativeImage, powerMonitor, safeStorage, session, shell } from 'electron'
 import fs from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -324,7 +324,16 @@ function run() {
         },
       },
     })
-    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true), places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value), 'ui-state': () => ({ ui: settings.ui ?? 'both' }), 'ui-set': async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; await trayState().handlers.ui(scope); tray?.refresh(trayState()); return { ok: true } } },
+    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true), places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value), 'ui-state': () => ({ ui: settings.ui ?? 'both' }),
+        // This computer's screen for its view beside a bot's chat: one picture of the main screen, only to the app's own local page (checked by origin in folder-dialog.mjs). Wayland asks through a system dialog each time, so there it is not offered.
+        'screen-frame': async () => {
+          if (process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland') return { error: 'unsupported' }
+          const [main] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1600, height: 1000 } })
+          if (!main || main.thumbnail.isEmpty()) return { error: 'none' }
+          const size = main.thumbnail.getSize()
+          return { image: `data:image/jpeg;base64,${main.thumbnail.toJPEG(72).toString('base64')}`, width: size.width, height: size.height, busy: Date.now() < screenBusyUntil, stopped: screenServer?.gate.stopped === true }
+        },
+        'screen-stop': (on) => { screenServer?.gate.stop(on === true); tray?.refresh(trayState()); return { ok: true, stopped: screenServer?.gate.stopped === true } }, 'ui-set': async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; await trayState().handlers.ui(scope); tray?.refresh(trayState()); return { ok: true } } },
       actions: { 'servers': () => trayState().handlers.manageConnections(), 'sandbox': () => trayState().handlers.manageSandbox(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
     if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
     // Setup was finished before it had these steps: show only the new ones (what the window shows, the brain).

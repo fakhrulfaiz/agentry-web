@@ -35,6 +35,7 @@ import {
   ChevronRightIcon,
   FilmIcon,
   ComputerDesktopIcon,
+  PlayCircleIcon,
 } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
@@ -50,6 +51,8 @@ import { usePanelConversation } from '@/chat/panel-data'
 import { todoCount } from '@/chat/todos'
 import { PlanTab, SubagentTab, TasksTab } from './PanelTabs'
 import { BROWSER_TITLE, BROWSER_VIEW, BrowserTab } from './BrowserView'
+import { SCREEN_TITLE, SCREEN_VIEW, ScreenView } from './ScreenView'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { JobTab } from './JobView'
 import { PortPreview, PREVIEW_TITLE, PREVIEW_VIEW } from './PortPreview'
 import { isLiveJob, parseJobViewKey } from '@/chat/jobs'
@@ -338,6 +341,8 @@ const hostOf = (url: string) => {
 
 /** The panel's home: what this chat's workspace holds, each row with its live status. */
 function StartPage({ canTerminal, fileCount }: { canTerminal: boolean; fileCount: number }) {
+  // This computer's screen is only shown in the desktop app.
+  const inApp = useInDesktopApp()
   const { state, actions } = usePreviewPanel()
   const { tasks, todos, browser, jobs } = usePanelConversation()
   const running = tasks.filter((t) => t.status === 'running').length + jobs.filter(isLiveJob).length
@@ -359,7 +364,7 @@ function StartPage({ canTerminal, fileCount }: { canTerminal: boolean; fileCount
           disabled={!canTerminal}
         />
         <StartRow
-          icon={ComputerDesktopIcon}
+          icon={PlayCircleIcon}
           title="Preview"
           description={canTerminal ? undefined : 'Needs a sandbox chat'}
           onOpen={() => actions.openView(PREVIEW_VIEW, PREVIEW_TITLE)}
@@ -371,6 +376,7 @@ function StartPage({ canTerminal, fileCount }: { canTerminal: boolean; fileCount
           status={browser.running ? 'Browsing…' : browser.current ? hostOf(browser.current.url) : undefined}
           onOpen={() => actions.openView(BROWSER_VIEW, BROWSER_TITLE)}
         />
+        {inApp && <StartRow icon={ComputerDesktopIcon} title={SCREEN_TITLE} onOpen={() => actions.openView(SCREEN_VIEW, SCREEN_TITLE)} />}
       </div>
       <div {...stylex.props(styles.startSection)}>
         <span {...stylex.props(styles.startHeading)}><Text type="supporting" weight="medium" color="secondary">This chat</Text></span>
@@ -391,7 +397,8 @@ function viewIcon(key: string): IconType {
   if (isCanvasViewKey(key)) return WindowIcon
   if (key.startsWith('diff:')) return DocumentMagnifyingGlassIcon
   if (key === BROWSER_VIEW) return GlobeAltIcon
-  if (key === PREVIEW_VIEW) return ComputerDesktopIcon
+  if (key === SCREEN_VIEW) return ComputerDesktopIcon
+  if (key === PREVIEW_VIEW) return PlayCircleIcon
   return DocumentIcon
 }
 
@@ -516,8 +523,8 @@ export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: {
         {state.active === 'start' ? (
           <StartPage canTerminal={environmentId !== undefined} fileCount={entries.length} />
         ) : activeView ? (
-          <div {...stylex.props(styles.filesPage, (activeView.key === BROWSER_VIEW || activeView.key === PREVIEW_VIEW || isCanvasViewKey(activeView.key)) && styles.fillPage)}>
-            {isCanvasViewKey(activeView.key) ? <CanvasView key={activeView.key} viewKey={activeView.key} /> : activeView.key === 'changes' ? <ChangesTab sessionId={sessionId} /> : parseDiffKey(activeView.key) ? <DiffView sessionId={sessionId} {...parseDiffKey(activeView.key)!} /> : activeView.key === 'tasks' ? <TasksTab /> : activeView.key === 'plan' ? <PlanTab /> : activeView.key === BROWSER_VIEW ? <BrowserTab sessionId={sessionId} /> : activeView.key === PREVIEW_VIEW && environmentId !== undefined ? <PortPreview environmentId={environmentId} /> : parseJobViewKey(activeView.key) !== null ? <JobTab key={activeView.key} sessionId={sessionId} jobId={parseJobViewKey(activeView.key)!} /> : <SubagentTab subagentId={activeView.key.slice(4)} />}
+          <div {...stylex.props(styles.filesPage, (activeView.key === BROWSER_VIEW || activeView.key === SCREEN_VIEW || activeView.key === PREVIEW_VIEW || isCanvasViewKey(activeView.key)) && styles.fillPage)}>
+            {isCanvasViewKey(activeView.key) ? <CanvasView key={activeView.key} viewKey={activeView.key} /> : activeView.key === 'changes' ? <ChangesTab sessionId={sessionId} /> : parseDiffKey(activeView.key) ? <DiffView sessionId={sessionId} {...parseDiffKey(activeView.key)!} /> : activeView.key === 'tasks' ? <TasksTab /> : activeView.key === 'plan' ? <PlanTab /> : activeView.key === BROWSER_VIEW ? <BrowserTab sessionId={sessionId} /> : activeView.key === SCREEN_VIEW ? <ScreenView /> : activeView.key === PREVIEW_VIEW && environmentId !== undefined ? <PortPreview environmentId={environmentId} /> : parseJobViewKey(activeView.key) !== null ? <JobTab key={activeView.key} sessionId={sessionId} jobId={parseJobViewKey(activeView.key)!} /> : <SubagentTab subagentId={activeView.key.slice(4)} />}
           </div>
         ) : onTerminal ? null : showingFiles ? (
           <div {...stylex.props(styles.filesPage)}>
