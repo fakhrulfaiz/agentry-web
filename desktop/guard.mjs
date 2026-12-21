@@ -44,11 +44,6 @@ if (isMainThread && process.env.AGENTRY_STDIN_CONFIG === '1' && (!Number.isInteg
       process.env.AGENTRY_BROWSER_URL = config.browser.url
       process.env.AGENTRY_BROWSER_TOKEN = config.browser.token
     }
-    if (config.screen && typeof config.screen.url === 'string' && typeof config.screen.token === 'string') {
-      // This computer's screen (screen-host.mjs): as for the browser, in this process only.
-      process.env.AGENTRY_SCREEN_URL = config.screen.url
-      process.env.AGENTRY_SCREEN_TOKEN = config.screen.token
-    }
     if (Array.isArray(config.attach) && config.attach.length) attachToken({ http, token: config.token, origins: config.attach })
   } catch (error) {
     console.error(`agentry guard: ${error.message}`)

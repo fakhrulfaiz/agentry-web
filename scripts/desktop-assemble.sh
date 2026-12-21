@@ -18,9 +18,6 @@
 #   NPM_VERSION   default 11.21.3 (what the app installs agents with, shipped beside the API)
 #   AGENTRY_DESKTOP_BUILD   build cache (default /tmp/agentry-desktop-build)
 #   NODE_WIN_VERSION  the node.exe shipped for Windows (default 24.22.3: DSH's engines are ^24.22.3 || >=26.13.1)
-#   AGENTRY_NO_SCREEN=1   leave out the screen helper (cua-driver, MIT, Cua AI) that lets bots use This computer's screen.
-#                   Otherwise it is downloaded from trycua/cua's GitHub releases at a pinned version and checked against a
-#                   pinned SHA-256 (a mismatch stops the build): 0.45.4 for Windows x64, 0.41.3 for Linux x64.
 #
 # Usage: scripts/desktop-assemble.sh [--target linux|win32] [--with-office]
 #   --target        what the bundles are installed for (default linux, win32 on a Windows shell). win32 installs the DSH
@@ -146,42 +143,6 @@ with zipfile.ZipFile(z) as f, open(dest, 'wb') as out:
     out.write(f.read(member))
 PY
   [ -s "$OUT/node/node.exe" ] || { echo "node.exe missing after extraction" >&2; exit 1; }
-fi
-
-# The screen helper (desktop/screen-host.mjs): only the CLI programs, never the SDK libraries beside them.
-rm -rf "$OUT/cua"
-if [ "${AGENTRY_NO_SCREEN:-0}" != 1 ]; then
-  CC=$BUILD/cua-cache; mkdir -p "$CC" "$OUT/cua"
-  if [ "$TARGET" = win32 ]; then
-    CUA_FILE=cua-driver-rs-0.45.4-windows-x86_64-binary.zip; CUA_URL=https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.45.4/$CUA_FILE
-    CUA_SHA=949927b4cb0519c6fb1377878d67d79a8d6fae7bc56cbed17c7aa26448d82cb5
-  else
-    CUA_FILE=cua-driver-rs-0.41.3-linux-x86_64-binary.tar.gz; CUA_URL=https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.41.3/$CUA_FILE
-    CUA_SHA=a00a7bc4a648adbcbc93bfbf5a058daf71ce8838ee172e33b197aaf649ecee14
-  fi
-  echo "screen helper $CUA_FILE ..."
-  [ -f "$CC/$CUA_FILE" ] || curl -fsSL "$CUA_URL" -o "$CC/$CUA_FILE"
-  GOT=$(sha256sum "$CC/$CUA_FILE" | awk '{print $1}')
-  if [ "$GOT" != "$CUA_SHA" ]; then rm -f "$CC/$CUA_FILE"; echo "screen helper download does not match its pinned SHA-256 (got '$GOT')" >&2; exit 1; fi
-  python3 -I - "$CC/$CUA_FILE" "$OUT/cua" "$TARGET" <<'PY'
-import os, stat, sys, tarfile, zipfile
-archive, dest, target = sys.argv[1:4]
-wanted = ['cua-driver.exe', 'cua-driver-uia.exe', 'cua-cursor-theme.exe'] if target == 'win32' else ['cua-driver', 'cua-cursor-theme']
-def put(name, data):
-    path = os.path.join(dest, name)
-    with open(path, 'wb') as out: out.write(data)
-    os.chmod(path, 0o755)
-if target == 'win32':
-    with zipfile.ZipFile(archive) as z:
-        names = {os.path.basename(n): n for n in z.namelist()}
-        for w in wanted: put(w, z.read(names[w]))
-else:
-    with tarfile.open(archive) as t:
-        members = {os.path.basename(m.name): m for m in t.getmembers() if m.isfile()}
-        for w in wanted: put(w, t.extractfile(members[w]).read())
-PY
-  cp "$WEB_REPO/desktop/third_party/cua-driver/LICENSE.md" "$OUT/cua/LICENSE.md"
-  du -sh "$OUT/cua"
 fi
 
 # No .env anywhere in what ships.
