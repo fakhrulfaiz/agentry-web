@@ -54,17 +54,19 @@ function finished(input: FinishedInput, keep: (ms: number) => boolean): Overview
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
-/** The page's answer, as its headline: what needs you. */
+/** What needs you, when something does: "2 things need you". */
 export function statusHeadline(needs: number): string {
-  return needs > 0 ? `${plural(needs, 'thing needs', 'things need')} you.` : 'Nothing needs you.'
+  return needs > 0 ? `${plural(needs, 'thing needs', 'things need')} you` : 'Nothing needs you'
 }
 
-/** The line under the headline: the day, then what is working and finished (zero parts left out). */
-export function statusDetail(input: { day: string; botsWorking: number; finished: number }): string {
-  const parts = [input.day]
+/** The status line under the title: what needs you, then what is working and finished today (zero parts left out). */
+export function statusDetail(input: { needs: number; botsWorking: number; finished: number }): string {
+  const parts: string[] = []
+  if (input.needs === 0) parts.push('Nothing needs you')
   if (input.botsWorking > 0) parts.push(`${plural(input.botsWorking, 'bot', 'bots')} working`)
   if (input.finished > 0) parts.push(`${input.finished} finished today`)
-  return parts.join(' · ')
+  // After a "2 things need you" lead, the rest follows it.
+  return (input.needs > 0 && parts.length > 0 ? ' · ' : '') + parts.join(' · ')
 }
 
 /** "Last active 3h ago" from a short relative label (see `relativeTime`); empty when there is none. */

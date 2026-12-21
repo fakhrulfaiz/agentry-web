@@ -89,6 +89,15 @@ test('the API child gets its database file under userData and public webhooks of
   } finally { await handle.stop() }
 })
 
+test('the profile reloads its patch live, so a setting the API saves (computer use on) applies without a restart', async () => {
+  const userData = join(root, 'u-reload')
+  const { handle } = await run(userData)
+  try {
+    const manifest = JSON.parse(readFileSync(join(userData, 'dsh', 'profiles', 'agents', 'package.json'), 'utf8'))
+    assert.equal(manifest.dsh.profile.patchReload, 'live')
+  } finally { await handle.stop() }
+})
+
 test('the same key is returned after a restart of the shell', async () => {
   const userData = join(root, 'u4')
   const first = await run(userData)

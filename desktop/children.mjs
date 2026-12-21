@@ -97,9 +97,12 @@ function linkProfile(profileDir, apiPackage, patchFile) {
     rmSync(link, { recursive: true, force: true })
     symlinkSync(apiPackage, link, process.platform === 'win32' ? 'junction' : 'dir')
   }
+  // `live` (DSH's default for custom profiles, and what its own web profile uses): settings saved while the app runs, such as
+  // computer use turned on by the API (src/screen/host-switch.ts there), apply at once. `startup` (and the old 'off') read them
+  // only at the next start.
   writeFileSync(join(profileDir, 'package.json'), JSON.stringify({
     name: 'dsh-profile-agents', private: true,
-    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@agentry/api'], patchReload: 'off' } },
+    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@agentry/api'], patchReload: 'live' } },
   }, null, 2))
   writeFileSync(join(profileDir, 'cordis.yml'), '[]\n')
   // Ours new on every start (the app may be newer), the rest kept: written beside and moved over, so a crash never loses it.

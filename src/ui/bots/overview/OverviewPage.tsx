@@ -18,7 +18,9 @@ import { List } from '@astryxdesign/core/List'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { Squares2X2Icon } from '@heroicons/react/24/outline'
+import { PlusIcon, Squares2X2Icon } from '@heroicons/react/24/outline'
+import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { PageTitle } from '@/ui/shared/PageTitle'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -30,7 +32,6 @@ import { botRows, type BotRow } from '@/ui/bots/bot-rows'
 import { BotMenu } from '@/ui/bots/BotMenu'
 import { groupBots } from '@/ui/bots/bot-sections'
 import { ComputerBadge } from '@/ui/bots/ComputerBadge'
-import { DepartmentNameDialog } from '@/ui/bots/DepartmentDialogs'
 import { useNewBot } from '@/ui/bots/use-new-bot'
 import { readyScreenEnvironment } from '@/ui/bots/live-thumbs'
 import { botPanel } from '@/ui/bots/panel-store'
@@ -67,21 +68,15 @@ const styles = stylex.create({
   },
   // Room under the last row so the floating Ask button never covers it.
   page: { paddingBlockStart: '1rem', paddingBlockEnd: 96 },
-  // The day's answer, a step above page titles but not a display size.
-  headline: { textWrap: 'balance', fontSize: 'var(--font-size-3xl)', fontWeight: 600, letterSpacing: '-0.02em', lineHeight: 1.2 },
+  needs: { color: colorVars['--color-text-warning'] },
 })
 
-/** "Friday, 5 December". */
-function dayWords(now: Date): string {
-  const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(now)
-  const month = new Intl.DateTimeFormat('en-US', { month: 'long' }).format(now)
-  return `${weekday}, ${now.getDate()} ${month}`
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <VStack gap={3} as="section" aria-label={title}>
-      <Heading level={2}>{title}</Heading>
+      {action === undefined
+        ? <Heading level={2}>{title}</Heading>
+        : <HStack gap={2} justify="between" align="center"><Heading level={2}>{title}</Heading>{action}</HStack>}
       {children}
     </VStack>
   )
@@ -127,7 +122,6 @@ export function OverviewPage() {
   const { problems, refresh: refreshProblems } = useProblems()
   const needCount = roster.needs.length + problems.length
   const [showAll, setShowAll] = useState(false)
-  const [naming, setNaming] = useState(false)
   const [menuError, setMenuError] = useState<string | null>(null)
   const { addBot, error: addError, busy } = useNewBot()
   const { refresh } = roster
@@ -256,16 +250,14 @@ export function OverviewPage() {
       <VStack gap={6} width="100%" maxWidth={1120} xstyle={styles.page} aria-busy={!loaded}>
         {!loaded && <LoadingShape />}
         {loaded && !isEmpty && (
-          <HStack gap={3} wrap="wrap" justify="between" align="end">
-            <VStack gap={1}>
-              <Heading level={1} xstyle={styles.headline}>{statusHeadline(needCount)}</Heading>
-              <Text color="secondary">{statusDetail({ day: dayWords(now), botsWorking, finished: finished.length })}</Text>
-            </VStack>
-            <HStack gap={2} wrap="wrap">
-              <Button label="New department" variant="secondary" onClick={() => setNaming(true)} />
-              <Button label="New bot" variant="primary" isLoading={busy} onClick={() => void addBot()} />
-            </HStack>
-          </HStack>
+          <VStack gap={1}>
+            <PageTitle>Overview</PageTitle>
+            {/* One quiet line; it only raises its voice when something needs you. */}
+            <Text color="secondary">
+              {needCount > 0 && <Text weight="semibold" xstyle={styles.needs}>{statusHeadline(needCount)}</Text>}
+              {statusDetail({ needs: needCount, botsWorking, finished: finished.length })}
+            </Text>
+          </VStack>
         )}
         {shownError !== null && (
           <Banner status="error" title={shownError} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />
@@ -337,7 +329,7 @@ export function OverviewPage() {
                 </Section>
               )}
             </VStack>
-            <Section title="Your bots">
+            <Section title="Your bots" action={<Button label="New bot" size="sm" variant="ghost" icon={<PlusIcon />} isLoading={busy} onClick={() => void addBot()} />}>
               {botGroups.map((group) => (
                 <VStack key={group.id} gap={1}>
                   {group.hasHeading && <Heading level={3}>{group.label}</Heading>}
@@ -353,7 +345,6 @@ export function OverviewPage() {
             </Section>
           </div>
         )}
-        <DepartmentNameDialog isOpen={naming} department={null} onClose={() => setNaming(false)} onDone={() => void refresh()} />
       </VStack>
     </Center>
   )
