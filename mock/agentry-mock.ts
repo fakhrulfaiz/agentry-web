@@ -1212,6 +1212,12 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       return send(res, 200, { allowed: screenInput, writable: true })
     }
   }
+  if (b === 'model-providers') {
+    // One custom endpoint; its check answers like an endpoint that reads images but not tools.
+    if (parts.length === 2 && method === 'GET') return send(res, 200, { object: 'list', data: [{ id: 'local', name: 'local', custom: true, has_key: true, base_url: 'http://localhost:1234/v1', api: 'openai-completions', models: [{ id: 'qwen', available: true, images: false }], model_kinds: {}, error: null }], available: [], protocols: ['openai-completions'], can_configure: true })
+    if (parts.length === 4 && parts[3] === 'check' && method === 'POST') return send(res, 200, { object: 'model_check', model: String((await readJson(req))['model']), text: { ok: true }, images: { ok: true }, tools: { ok: false, reason: 'It did not call the tool.' } })
+    if (parts.length === 3 && method === 'POST') return send(res, 200, { object: 'model_provider', id: parts[2], models: [] })
+  }
   if (parts.length === 2 && b === 'features' && method === 'GET') {
     // `MOCK_FEATURES_DISABLE=bots` (comma list) reports those features off, like an API started with bots disabled.
     const off = new Set((process.env.MOCK_FEATURES_DISABLE ?? '').split(',').map((x) => x.trim()).filter(Boolean))

@@ -1988,6 +1988,22 @@ export interface ModelOption {
   id: string
   available: boolean
   reason?: string
+  /** Saved as taking images (a provider's list says so for each model). */
+  images?: boolean
+}
+
+/** One capability found by a model check; `null`: could not be told. */
+export interface ModelCheckResult {
+  ok: boolean | null
+  reason?: string
+}
+
+/** What a model check found: text, images, tool calls. */
+export interface ModelCheck {
+  model: string
+  text: ModelCheckResult
+  images: ModelCheckResult
+  tools: ModelCheckResult
 }
 
 /** A model provider the server can call (Settings → Models). */

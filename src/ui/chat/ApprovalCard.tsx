@@ -18,6 +18,21 @@ import { SignInCard, parseSignIn } from './SignInCard'
 
 const TITLE = { tool_approval: 'Approval needed', sandbox_escalation: 'Permission needed', user_question: 'Question' } as const
 
+/** Internal tool names with a better title. */
+const TOOL_TITLES: Record<string, string> = { use_screen: 'Use your screen' }
+
+/**
+ * A heading for an internal tool name (snake_case, no server prefix) that comes with a prompt; `null` when the name should
+ * show as it is (a server-prefixed or plain one-word name).
+ */
+export function friendlyToolTitle(toolName: string | undefined, prompt: string): string | null {
+  if (toolName === undefined || prompt.trim() === '' || !/^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(toolName)) return null
+  const known = TOOL_TITLES[toolName]
+  if (known !== undefined) return known
+  const words = toolName.replace(/_/g, ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 /** A tool approval or sandbox escalation: Allow / Deny (a secret request gets its own card). Focus moves to the first control. */
 export function ApprovalCard({
   action,
@@ -48,6 +63,7 @@ function AllowDenyCard({
   const ref = useFocusFirstControl<HTMLElement>()
   const [busy, setBusy] = useState<'approve' | 'always' | 'deny' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const title = friendlyToolTitle(action.tool_name, action.prompt)
 
   async function decide(decision: 'approve' | 'deny', remember = false) {
     if (busy) return
@@ -71,9 +87,9 @@ function AllowDenyCard({
       <VStack ref={ref} gap={3} role="group" aria-label={TITLE[action.kind]}>
         <HStack gap={2} vAlign="center" wrap="wrap">
           <Text type="label" weight="semibold">
-            {TITLE[action.kind]}
+            {title ?? TITLE[action.kind]}
           </Text>
-          {action.tool_name && <Code>{action.tool_name}</Code>}
+          {title === null && action.tool_name && <Code>{action.tool_name}</Code>}
         </HStack>
         <Text>{action.prompt}</Text>
         {action.prompt.startsWith('Install skill') && action.prompt.includes('has scripts') && (

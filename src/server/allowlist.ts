@@ -234,6 +234,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'model-providers'] },
   { methods: ['POST', 'DELETE'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER] },
   { methods: ['POST'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER, 'discover'] },
+  { methods: ['POST'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER, 'check'] },
   // Coding tools (Claude Code, Codex, ...): list, preferred tool, default model, sign-in (the token stays in the API), sign out.
   { methods: ['GET', 'POST'], segments: ['agents', 'coding-tools'] },
   { methods: ['POST', 'DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL] },

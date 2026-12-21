@@ -145,7 +145,7 @@ import type {
   ChannelPairCode,
   ModelKind,
   ModelOption,
-  ModelProviderInput, ModelProviderList
+  ModelCheck, ModelProviderInput, ModelProviderList
 } from './types'
 import type { BrowserControlGrant, BrowserInputEvent } from '@/chat/browser-input'
 
@@ -587,12 +587,17 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/model-providers`)
   },
 
-  saveModelProvider(id: string, input: ModelProviderInput & { models: string[]; kinds?: Record<string, ModelKind> }): Promise<void> {
+  saveModelProvider(id: string, input: ModelProviderInput & { models: string[]; kinds?: Record<string, ModelKind>; images?: string[]; no_images?: string[] }): Promise<void> {
     return request('POST', `${AGENTRY}/agents/model-providers/${seg(id)}`, input)
   },
 
   deleteModelProvider(id: string): Promise<void> {
     return request('DELETE', `${AGENTRY}/agents/model-providers/${seg(id)}`)
+  },
+
+  /** Tries a saved model with text, an image and a tool call; one that sees images is saved as such. */
+  checkProviderModel(id: string, model: string): Promise<ModelCheck> {
+    return request('POST', `${AGENTRY}/agents/model-providers/${seg(id)}/check`, { model })
   },
 
   /** Model ids a provider offers. */

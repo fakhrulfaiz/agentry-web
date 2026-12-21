@@ -11,6 +11,7 @@ import { Conversation } from '@/ui/chat/Conversation'
 import { ConnectionPill } from '@/ui/chat/ConnectionPill'
 import { SessionFilesContext } from '@/ui/chat/session-files'
 import { Message } from '@/ui/chat/Message'
+import { friendlyToolTitle } from '@/ui/chat/ApprovalCard'
 import { summarizeArgs } from '@/ui/chat/ToolCard'
 import { ErrorBanner } from '@/ui/errors/ErrorBanner'
 import live from '../fixtures/live/web-search.json'
@@ -225,6 +226,21 @@ describe('views', () => {
 })
 
 describe('ApprovalCard', () => {
+  it('titles an internal tool name in words, and keeps the prompt', () => {
+    const screenAsk = { ...approval, prompt: 'Use your screen in this chat: see your windows', tool_name: 'use_screen' }
+    render(<Message view={{ kind: 'action', id: 'action:appr_1', action: screenAsk }} answer={vi.fn(async () => {})} />)
+    expect(screen.getByText('Use your screen')).toBeInTheDocument()
+    expect(screen.queryByText('use_screen')).toBeNull()
+    expect(screen.getByText('Use your screen in this chat: see your windows')).toBeInTheDocument()
+  })
+
+  it('humanizes an unknown snake_case name and leaves a prefixed one', () => {
+    expect(friendlyToolTitle('delete_files', 'Allow?')).toBe('Delete files')
+    expect(friendlyToolTitle('mcp__github__create_issue', 'Allow?')).toBeNull()
+    expect(friendlyToolTitle('bash', 'Run ls')).toBeNull()
+    expect(friendlyToolTitle('delete_files', '')).toBeNull()
+  })
+
   it('warns about scripts on a skill install', () => {
     const install = { ...approval, prompt: 'Install skill "tidy" (2 files, has scripts): Tidies', tool_name: 'skill_install' }
     render(<Message view={{ kind: 'action', id: 'action:appr_1', action: install }} answer={vi.fn(async () => {})} />)
