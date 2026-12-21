@@ -1,17 +1,21 @@
 'use client'
 
-/** The Browser tab's one-row browser chrome: security, address, state and control. */
+/**
+ * The Browser tab's one-row browser chrome: back, forward and reload, an address field the person can type in (an address
+ * or words to search), the page's state, and control. Typing an address takes control first, so the agent waits; it picks
+ * up from that page when control is handed back.
+ */
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { Link } from '@astryxdesign/core/Link'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Text } from '@astryxdesign/core/Text'
-import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { ArrowsPointingInIcon, ArrowsPointingOutIcon, GlobeAltIcon, LockClosedIcon } from '@heroicons/react/24/outline'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { ArrowLeftIcon, ArrowPathIcon, ArrowRightIcon, ArrowTopRightOnSquareIcon, ArrowsPointingInIcon, ArrowsPointingOutIcon, GlobeAltIcon, LockClosedIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
+import { useState } from 'react'
 import type { BrowserControl } from '@/chat/browser-input'
 import type { BrowserAddress } from './browser-address'
 
@@ -25,6 +29,10 @@ export interface BrowserToolbarProps {
   controlStatus: BrowserControl['status']
   onTake: () => void
   onHandBack: () => void
+  /** Opens what the person typed (an address or words to search). Absent: the field only shows the address. */
+  onNavigate?: (typed: string) => void
+  /** Back, forward and reload of the open page. Absent: no page to move in. */
+  onHistory?: (action: 'back' | 'forward' | 'reload') => void
   /** Opens the live view large. */
   onExpand?: () => void
   /** Closes the large view (shown instead of Expand). */
@@ -33,51 +41,58 @@ export interface BrowserToolbarProps {
 
 const styles = stylex.create({
   row: { minWidth: 0 },
-  field: {
-    minWidth: 0,
-    flexGrow: 1,
-    overflow: 'hidden',
-    paddingInline: spacingVars['--spacing-3'],
-    paddingBlock: spacingVars['--spacing-1'],
-    borderRadius: radiusVars['--radius-full'],
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: colorVars['--color-border'],
-    backgroundColor: colorVars['--color-background-surface'],
-  },
-  host: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  rest: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  field: { flexGrow: 1, minWidth: 0 },
+  // The address reads as a browser's: a pill, not a form field.
+  control: { borderRadius: radiusVars['--radius-full'] },
 })
 
-/** A single fixed-height toolbar; address ellipsizes, controls never wrap. */
-export function BrowserToolbar({ address, title, statusText, isLive, running, controlStatus, onTake, onHandBack, onExpand, onCollapse }: BrowserToolbarProps) {
+const shown = (address: BrowserAddress | null): string => address === null ? '' : address.href ?? address.host
+
+/** A single fixed-height toolbar; the address takes what the buttons leave, controls never wrap. */
+export function BrowserToolbar({ address, title, statusText, isLive, running, controlStatus, onTake, onHandBack, onNavigate, onHistory, onExpand, onCollapse }: BrowserToolbarProps) {
   const hasControl = controlStatus === 'on' || controlStatus === 'taking'
+  // While the person types, the field is theirs; otherwise it follows the page.
+  const [draft, setDraft] = useState<string | null>(null)
+  const go = () => {
+    if (draft === null || draft.trim() === '' || onNavigate === undefined) return
+    onNavigate(draft)
+    setDraft(null)
+  }
   return (
-    <HStack gap={2} vAlign="center" wrap="nowrap" padding={1} data-testid="browser-toolbar" xstyle={styles.row}>
-      <HStack data-testid="browser-address-icon" data-secure={address?.isSecure ? 'true' : 'false'}>
-        <Icon icon={address?.isSecure ? LockClosedIcon : GlobeAltIcon} color="secondary" size="sm" />
+    <HStack gap={1} vAlign="center" wrap="nowrap" padding={1} data-testid="browser-toolbar" xstyle={styles.row}>
+      {onHistory && (
+        <>
+          <IconButton label="Back" tooltip="Back" variant="ghost" size="sm" icon={<Icon icon={ArrowLeftIcon} size="sm" />} onClick={() => onHistory('back')} />
+          <IconButton label="Forward" tooltip="Forward" variant="ghost" size="sm" icon={<Icon icon={ArrowRightIcon} size="sm" />} onClick={() => onHistory('forward')} />
+          <IconButton label="Reload" tooltip="Reload" variant="ghost" size="sm" icon={<Icon icon={ArrowPathIcon} size="sm" />} onClick={() => onHistory('reload')} />
+        </>
+      )}
+      <HStack xstyle={styles.field} data-testid="browser-address" data-secure={address?.isSecure ? 'true' : 'false'}>
+        <TextInput
+          label={title ? `Address of ${title}` : 'Address'}
+          isLabelHidden
+          size="sm"
+          width="100%"
+          type="text"
+          inputMode="url"
+          enterKeyHint="go"
+          autoComplete="off"
+          autoCapitalize="off"
+          hasSpellCheck={false}
+          placeholder={onNavigate ? 'Search or type an address' : 'No page open yet'}
+          isReadOnly={onNavigate === undefined}
+          startIcon={address?.isSecure ? LockClosedIcon : GlobeAltIcon}
+          value={draft ?? shown(address)}
+          onChange={(next) => setDraft(next)}
+          onEnter={go}
+          onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(null); e.currentTarget.blur() } }}
+          controlXstyle={styles.control}
+        />
       </HStack>
-      <HStack
-        gap={1}
-        vAlign="center"
-        wrap="nowrap"
-        data-testid="browser-address"
-        aria-label={title ? `${title}: ${address ? `${address.host}${address.rest}` : 'No page open yet'}` : undefined}
-        xstyle={styles.field}
-      >
-        {address ? (
-          <>
-            <Text weight="semibold" maxLines={1} xstyle={styles.host}>{address.host}</Text>
-            {address.rest && <Text color="secondary" maxLines={1} xstyle={styles.rest}>{address.rest}</Text>}
-          </>
-        ) : (
-          <Text color="secondary" maxLines={1} xstyle={styles.host}>No page open yet</Text>
-        )}
-      </HStack>
-      {address?.href && <Link href={address.href} isExternalLink label="Open this page in a new tab" color="secondary" type="supporting">Open</Link>}
-      <StatusDot variant={isLive ? 'success' : 'neutral'} label={statusText} isPulsing={isLive} />
-      <Text type="supporting" color="secondary" maxLines={1} textWrap="nowrap">{statusText}</Text>
-      {running && <Spinner size="sm" aria-label="The browser is working" />}
+      {address?.href && (
+        <IconButton label="Open this page in a new tab" tooltip="Open in a new tab" variant="ghost" size="sm" href={address.href} target="_blank" rel="noreferrer" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} />
+      )}
+      {running ? <Spinner size="sm" aria-label="The browser is working" /> : <StatusDot variant={isLive ? 'success' : 'neutral'} label={statusText} isPulsing={isLive && !hasControl} />}
       {hasControl ? (
         <Button label="Hand back" size="sm" variant="primary" isDisabled={controlStatus === 'taking'} onClick={onHandBack} />
       ) : isLive ? (

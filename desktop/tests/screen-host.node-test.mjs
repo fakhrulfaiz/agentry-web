@@ -84,3 +84,11 @@ test('the endpoint answers its own token only and runs calls through one driver'
     await server.close()
   }
 })
+
+test('the app browser lets the person navigate only to web addresses and the page history', async () => {
+  const { inputFits } = await import('../browser-host.mjs')
+  assert.equal(inputFits('Page.navigate', { url: 'https://example.com' }), true)
+  assert.equal(inputFits('Page.navigate', { url: 'file:///etc/passwd' }), false)
+  assert.equal(inputFits('Runtime.evaluate', { expression: 'history.back()' }), true)
+  assert.equal(inputFits('Runtime.evaluate', { expression: 'document.cookie' }), false)
+})

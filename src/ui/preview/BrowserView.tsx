@@ -22,7 +22,8 @@ import { useBrowserLive, type BrowserIdleReason } from '@/chat/use-browser-live'
 import { useBrowserControl, type ControlEndReason } from '@/chat/browser-input'
 import { usePreviewPanel } from '@/preview/store'
 import { useInDesktopApp } from '@/ui/shared/choose-folder'
-import { parseAddress } from './browser-address'
+import { api } from '@/api/client'
+import { addressFromInput, parseAddress } from './browser-address'
 import { BrowserHistory } from './BrowserHistory'
 import { BrowserToolbar } from './BrowserToolbar'
 import { BrowserViewport } from './BrowserViewport'
@@ -57,15 +58,31 @@ export function BrowserTab({ sessionId = null }: { sessionId?: string | null }) 
   const { browser } = usePanelConversation()
   const [expanded, setExpanded] = useState(false)
   const live = useBrowserLive(sessionId)
-  const { control, take, handBack, send } = useBrowserControl(sessionId, live.control)
+  const { control, take, handBack, send, drive } = useBrowserControl(sessionId, live.control)
   const inApp = useInDesktopApp()
+  const [opening, setOpening] = useState<{ busy: boolean; error?: string }>({ busy: false })
   // In the desktop app a chat browses on This computer; a sandbox is not needed.
   const blocked = live.status !== 'idle' ? undefined : inApp && live.reason === 'not_sandbox' ? { title: 'This chat has no browser', description: 'Start a chat on This computer to let the agent browse.' } : CANNOT_BROWSE[live.reason]
-  if (browser.calls === 0 && live.status !== 'live') {
+  const isLive = live.status === 'live'
+  // A page is open when the live view shows one; then typing goes to it (with control), else it opens one.
+  const pageOpen = isLive && Boolean(live.frame.url)
+  // On This computer the person can open the first page themselves.
+  const canOpen = inApp && sessionId !== null && blocked === undefined
+  const navigate = (typed: string) => {
+    const url = addressFromInput(typed)
+    if (url === null) return
+    if (pageOpen) { void drive({ type: 'navigate', url }); return }
+    if (sessionId === null) return
+    setOpening({ busy: true })
+    api.openBrowserPage(sessionId, url).then(
+      () => setOpening({ busy: false }),
+      (error: unknown) => setOpening({ busy: false, error: error instanceof Error ? error.message : 'The page could not be opened.' }),
+    )
+  }
+  if (browser.calls === 0 && live.status !== 'live' && !canOpen) {
     if (blocked) return <EmptyState title={blocked.title} description={blocked.description} headingLevel={2} />
     return <EmptyState title="No browsing yet" headingLevel={2} />
   }
-  const isLive = live.status === 'live'
   const current = isLive && live.frame.url ? live.frame : browser.current
   const statusText =
     control.status === 'on' ? 'You have control' :
@@ -78,8 +95,10 @@ export function BrowserTab({ sessionId = null }: { sessionId?: string | null }) 
       title={current?.title}
       statusText={statusText}
       isLive={isLive}
-      running={browser.running}
+      running={browser.running || opening.busy}
       controlStatus={control.status}
+      {...(pageOpen || canOpen ? { onNavigate: navigate } : {})}
+      {...(pageOpen ? { onHistory: (action: 'back' | 'forward' | 'reload') => void drive({ type: 'history', action }) } : {})}
       onTake={() => void take(control.status === 'held')}
       onHandBack={handBack}
       onExpand={onExpand}
@@ -115,6 +134,7 @@ export function BrowserTab({ sessionId = null }: { sessionId?: string | null }) 
       </Dialog>
       <VStack gap={3} xstyle={styles.notes}>
         {blocked && <Text type="supporting" color="secondary">{blocked.title}. {blocked.description}</Text>}
+        {opening.error !== undefined && <Text type="supporting" color="secondary">{opening.error}</Text>}
         {control.status === 'on' && (
           <Text type="supporting" color="secondary">The agent is waiting. Control returns after 5 idle minutes.</Text>
         )}

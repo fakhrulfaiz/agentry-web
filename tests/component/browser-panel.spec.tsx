@@ -52,9 +52,8 @@ describe('Browser panel layout', () => {
     source().emit('frame', { data: 'AAA', url: 'https://e.com/path?q=1', title: 'E', width: 1280, height: 800 })
     const toolbar = screen.getByTestId('browser-toolbar')
     const viewport = screen.getByTestId('browser-viewport')
-    expect(within(toolbar).getByText('e.com')).toBeInTheDocument()
-    expect(within(toolbar).getByText('/path?q=1')).toBeInTheDocument()
-    expect(within(toolbar).getByText('Live')).toBeInTheDocument()
+    expect(within(toolbar).getByRole('textbox')).toHaveValue('https://e.com/path?q=1')
+    expect(within(toolbar).getByLabelText('Live')).toBeInTheDocument()
     expect(within(viewport).getByTestId('browser-frame')).toHaveAttribute('src', 'data:image/jpeg;base64,AAA')
     expect(follows(toolbar, viewport)).toBe(true)
 
@@ -87,15 +86,13 @@ describe('Browser panel layout', () => {
     await user.click(screen.getByRole('button', { name: 'Take control' }))
     const explanation = screen.getByText(/The agent is waiting/)
     expect(follows(screen.getByTestId('browser-viewport'), explanation)).toBe(true)
-    expect(within(screen.getByTestId('browser-toolbar')).getByText('You have control')).toBeInTheDocument()
+    expect(within(screen.getByTestId('browser-toolbar')).getByLabelText('You have control')).toBeInTheDocument()
   })
 
   it('shows the page title as the accessible address label while keeping the URL visible', () => {
     render(<PanelConversationContext.Provider value={panel()}><BrowserTab sessionId="s1" /></PanelConversationContext.Provider>)
     source().emit('frame', { data: 'AAA', url: 'https://e.com/a', title: 'Example page', width: 1280, height: 800 })
-    const address = screen.getByTestId('browser-address')
-    expect(address).toHaveAttribute('aria-label', 'Example page: e.com/a')
-    expect(address).toHaveTextContent('e.com/a')
+    expect(screen.getByRole('textbox', { name: 'Address of Example page' })).toHaveValue('https://e.com/a')
   })
 
   it('keeps Hand back available when the live stream fails while control is held', async () => {

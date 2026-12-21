@@ -54,7 +54,14 @@ const selectIn = (index, values) => `(() => { const e = (globalThis.__refs || []
 const KEYS = { Enter: 'Return', Esc: 'Escape', ArrowDown: 'Down', ArrowUp: 'Up', ArrowLeft: 'Left', ArrowRight: 'Right', ' ': 'Space' }
 
 /** What a page may send through the live view while the person has control: the same few commands as a sandbox browser's. */
-export const INPUT_COMMANDS = new Set(['Input.dispatchMouseEvent', 'Input.dispatchKeyEvent', 'Input.insertText', 'Emulation.setDeviceMetricsOverride', 'Emulation.clearDeviceMetricsOverride'])
+export const INPUT_COMMANDS = new Set(['Input.dispatchMouseEvent', 'Input.dispatchKeyEvent', 'Input.insertText', 'Emulation.setDeviceMetricsOverride', 'Emulation.clearDeviceMetricsOverride', 'Page.navigate', 'Page.reload', 'Runtime.evaluate'])
+
+/** The person's address bar and back, forward and reload: a web address only, and only the page's own history as a script. */
+export function inputFits(method, params) {
+  if (method === 'Page.navigate') return allowedUrl(params?.url)
+  if (method === 'Runtime.evaluate') return params?.expression === 'history.back()' || params?.expression === 'history.forward()'
+  return true
+}
 const MODIFIERS = { control: 'control', ctrl: 'control', shift: 'shift', alt: 'alt', meta: 'meta', controlormeta: process.platform === 'darwin' ? 'meta' : 'control' }
 const WORLD = 1909 // the snapshot's own script world
 const LOAD_MS = 30_000
@@ -242,7 +249,7 @@ export function createBrowserHost(electron, options = {}) {
       const { debugger: link } = entry.win.webContents
       if (!link.isAttached()) link.attach('1.3')
       for (const { method, params } of commands) {
-        if (!INPUT_COMMANDS.has(method)) continue
+        if (!INPUT_COMMANDS.has(method) || !inputFits(method, params)) continue
         if (method === 'Emulation.setDeviceMetricsOverride') entry.size = [params.width, params.height]
         if (method === 'Emulation.clearDeviceMetricsOverride') entry.size = undefined
         await link.sendCommand(method, params ?? {})

@@ -101,6 +101,9 @@ type RoomLine = ReturnType<typeof selectLines>[number]
 const styles = stylex.create({
   // LayoutContent is not a flex column, so the page needs its own height for the composer to dock.
   page: { blockSize: '100%', minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
+  // The room (header and chat) beside the workspace panel; the room takes what the panel leaves.
+  room: { blockSize: '100%', minBlockSize: 0, inlineSize: '100%', minInlineSize: 0 },
+  roomMain: { flexGrow: 1, flexShrink: 1, minInlineSize: 0 },
   column: { flexGrow: 1, blockSize: '100%', minBlockSize: 0, minInlineSize: 0 },
   // ChatLayout needs an explicit bounded box to scroll its transcript and dock the composer.
   chat: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
@@ -482,7 +485,10 @@ export function BotRoom({ roomId }: { roomId: string }) {
       }
       void load()
     }}>
+    {/* The workspace panel runs the full height beside the room, as in an agent's chat: the header spans the chat only. */}
+    <HStack gap={0} xstyle={styles.room}>
     <Layout
+      xstyle={styles.roomMain}
       height="fill"
       header={
         <LayoutHeader padding={3} hasDivider>
@@ -576,18 +582,19 @@ export function BotRoom({ roomId }: { roomId: string }) {
               <Text>The current bot stops working; nothing already queued is lost.</Text>
             </FormDialog>
           </VStack>
-          {sessionId !== null && (
-            <PreviewPanel
-              key={sessionId}
-              sessionId={sessionId}
-              idle={state.room?.busy !== true}
-              {...(environmentId === undefined ? {} : { environmentId })}
-            />
-          )}
           </HStack>
         </LayoutContent>
       }
     />
+    {sessionId !== null && (
+      <PreviewPanel
+        key={sessionId}
+        sessionId={sessionId}
+        idle={state.room?.busy !== true}
+        {...(environmentId === undefined ? {} : { environmentId })}
+      />
+    )}
+    </HStack>
     </BotDock>
     </SessionFilesContext.Provider>
     </PanelConversationContext.Provider>

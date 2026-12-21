@@ -834,6 +834,10 @@ export const api = {
       keepalive: true,
     }).catch(() => undefined)
   },
+  /** The person opens a page in the chat's browser themselves (This computer in the desktop app). */
+  async openBrowserPage(sessionId: string, url: string): Promise<void> {
+    await request('POST', `${AGENTRY}/agents/sessions/${seg(sessionId)}/browser/open`, { url })
+  },
   /** The user's input to the browser while they have control (page CSS pixels, at most 50 events). */
   async browserInput(sessionId: string, controlId: string, events: BrowserInputEvent[]): Promise<void> {
     await request('POST', `${AGENTRY}/agents/sessions/${seg(sessionId)}/browser/input`, { control_id: controlId, events })

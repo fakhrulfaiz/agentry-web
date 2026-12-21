@@ -259,6 +259,7 @@ const RULES: readonly Rule[] = [
   // Browser take-over: take or hand back control, and the user's input while they have it.
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'browser', 'control'] },
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'browser', 'input'] },
+  { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'browser', 'open'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'turns'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'subagents'] },
   // Work sent straight to a coding tool (no model turn), and stopping a helper or coding run.
