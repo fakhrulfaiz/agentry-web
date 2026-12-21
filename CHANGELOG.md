@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-22: The Linux desktop app is also built as a `.deb` (Ubuntu, Debian).
+
 - 2026-12-22: Linux desktop app on Wayland: the screen driver starts in its Wayland mode, and the app ships the driver's GNOME helper (`resources/cua/wayland-helper/install.sh`, run once, then log out and in). Not yet checked on a Wayland desktop.
 - 2026-12-21: In a bot chat, the record of a long approval or question is one line with how it ended ("Allow this operation … · Approved"); click it to read the whole text.
 - 2026-12-21: Linux on Wayland: the Screen view has Show my screen. The system asks which screen to share and it plays live while the view is open (as OpenMausBot does). Only the app's own local page may ask, after a click, without sound.
@@ -552,6 +554,8 @@ First tagged release: the claude.ai-style Agentry frontend (sign-in, chat with l
 - The new-chat environment menu names each environment with its provider and state (`Data box · sandbox · Stopped`) and includes stopped sandboxes, which start on send. The BFF allow-list adds `POST /agents/environments/{id}/start|stop|reset`.
 
 ## Unreleased
+
+- 2026-12-22: The Linux desktop app is also built as a `.deb` (Ubuntu, Debian).
 
 - 2026-11-30: Bot pages layout: the message box docks at the bottom, the room title and header are compact and aligned with the messages, the selected contact is a quiet grey row, room rows line up with bot rows, settings name each field once, and the Bot overview has top spacing.
 

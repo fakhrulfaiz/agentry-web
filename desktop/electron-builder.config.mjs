@@ -35,7 +35,7 @@ export default {
     ...nodeResource,
     ...screenResource,
   ],
-  linux: { target: ['dir', 'AppImage', 'rpm'], artifactName: 'Agentry-${version}.${ext}', category: 'Utility', icon: 'assets/icons', executableName: 'agentry', syncDesktopName: true },
+  linux: { target: ['dir', 'AppImage', 'rpm', 'deb'], artifactName: 'Agentry-${version}.${ext}', category: 'Utility', icon: 'assets/icons', executableName: 'agentry', syncDesktopName: true },
   win: { target: ['nsis'], icon: 'assets/icon.png' },
   mac: { target: ['dmg'], category: 'public.app-category.productivity', icon: 'assets/icon.png' },
   nsis: { include: 'installer.nsh', oneClick: true, perMachine: false, artifactName: 'Agentry-Setup-${version}.${ext}' },
