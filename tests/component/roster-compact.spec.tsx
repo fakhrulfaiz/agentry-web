@@ -43,6 +43,18 @@ describe('roster compact view and folded sections', () => {
     expect(screen.queryAllByRole('button', { name: /^Actions for/ })).toHaveLength(0)
   })
 
+  it('marks the avatar of a bot whose brain is an agent, in every shape of the list', async () => {
+    apiMock.listBots.mockResolvedValue({ object: 'list', data: bots.map((bot, index) => index === 0 ? { ...bot, brain: { tool: 'claude-code' } } : bot) })
+    for (const collapsed of [false, true]) {
+      render(<BotSidebarRoster pathname="/bots" isCollapsed={collapsed} />)
+      expect(await screen.findAllByRole('img', { name: 'Brain: Claude Code' })).toHaveLength(1)
+      cleanup()
+    }
+    window.localStorage.setItem('agentry.choice.bot-roster-density', 'compact')
+    render(<BotSidebarRoster pathname="/bots" isCollapsed={false} />)
+    expect(await screen.findAllByRole('img', { name: 'Brain: Claude Code' })).toHaveLength(1)
+  })
+
   it('shows the count and the working mark on a folded section', async () => {
     window.localStorage.setItem('agentry_bot_folded:bots', '1')
     render(<BotSidebarRoster pathname="/bots" isCollapsed={false} />)

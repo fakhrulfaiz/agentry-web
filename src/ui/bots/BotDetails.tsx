@@ -322,7 +322,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     setBrain(next === 'default' ? undefined : next)
     setSavingModel(true)
     setError(null)
-    api.updateAgent(bot.id, { brain: next }).catch((err: unknown) => {
+    // The list and the chat's header show the brain: have them read the bot again.
+    api.updateAgent(bot.id, { brain: next }).then(() => onSaved(bot), (err: unknown) => {
       if (isSignedOut(err)) return goToLogin()
       setBrain(before)
       setError(err instanceof ApiError ? err.message : 'Could not change the brain.')

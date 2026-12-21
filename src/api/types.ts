@@ -941,6 +941,8 @@ export interface BotProfile {
   hand_over_coding?: boolean
   created_at: number
   updated_at: number
+  /** The agent that is this bot's brain, its own or the owner's default; null: Agentry's own loop. Absent from an older API. */
+  brain?: { tool: string; model?: string | null } | null
 }
 
 /** What kind of computer a bot works on. */

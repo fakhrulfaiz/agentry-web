@@ -18,6 +18,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
 import type { Bot, Room } from '@/api/types'
 import { BotAvatar, botMascotOf } from './BotAvatar'
+import { BrainButton } from './BrainMark'
 import { usePreviewPanel } from '@/preview/store'
 import { BROWSER_TITLE, BROWSER_VIEW } from '@/ui/preview/BrowserView'
 import { SCREEN_TITLE, SCREEN_VIEW } from '@/ui/preview/ScreenView'
@@ -93,6 +94,7 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
           </Button>
         </Heading>
       )}
+      {bot !== undefined && <BrainButton brain={bot.brain} onClick={() => botPanel.toggle('details')} />}
       {/* Beside an open panel the chat's name gives way, never the buttons. */}
       {bot !== undefined && room !== null && <HStack xstyle={styles.chat}><ChatSwitcher botId={bot.id} botName={bot.name} room={room} isEmpty={isEmpty} onError={onError} /></HStack>}
       {statusText !== null && <Text type="supporting" color="secondary" textWrap="nowrap">{statusText}</Text>}

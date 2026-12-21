@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-21: A bot whose brain is an agent (Claude Code, Codex, …) shows the agent's icon on its avatar in the bot list and as a button beside its name in the chat, which opens its details. Needs the API change of the same day.
 - 2026-12-21: A screen step in a chat reads as its description ("Open Notepad"), not the tool's name and program code. An Agentry tool or app used by an agent brain shows its own name, without `mcp__agentry__`.
 - 2026-12-21: The Screen view lists what was done on the screen under the picture (newest first: the step's description, running / done / failed, how long ago). Needs the API change of the same day.
 - 2026-12-21: Desktop app on Windows gives your account full control of the workspace folder (once per folder, when it is chosen and at startup), so the sandbox no longer asks to repair permissions on a drive where you only had Modify.

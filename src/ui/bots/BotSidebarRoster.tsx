@@ -24,6 +24,7 @@ import type { StyleXStyles } from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { BotAvatar, botMascotOf } from './BotAvatar'
+import { WithBrainMark } from './BrainMark'
 import { WithStatusMark, statusVariant, statusWords } from './BotStatusMark'
 import type { RoomStatus } from './room-status'
 import { useStoredChoice } from '@/ui/shared/FilterChips'
@@ -132,7 +133,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
         <Tooltip key={row.bot.id} placement="end" content={[row.subtitle, time].filter((part) => part !== undefined && part !== '').join(' · ')}>
           <ListItem
             label={<HStack gap={1} vAlign="center"><Text weight="semibold">{row.bot.name}</Text>{row.bot.crowned === true && <Text aria-label="Crowned">👑</Text>}</HStack>}
-            startContent={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} isSelected={pathname === href} /></WithStatusMark>}
+            startContent={<WithBrainMark brain={row.bot.brain}><WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} isSelected={pathname === href} /></WithStatusMark></WithBrainMark>}
             href={href}
             isSelected={pathname === href}
             onClickCapture={(e) => { e.preventDefault(); router.push(href) }}
@@ -155,7 +156,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
             />
           </VStack>
         )}
-        startContent={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="md" label={row.bot.name} isSelected={pathname === href} /></WithStatusMark>}
+        startContent={<WithBrainMark brain={row.bot.brain}><WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="md" label={row.bot.name} isSelected={pathname === href} /></WithStatusMark></WithBrainMark>}
         endContent={
           <HStack gap={1} vAlign="center">
             {time !== undefined && <Text type="supporting" color="secondary">{time}</Text>}
@@ -187,7 +188,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
               label={row.bot.name}
               size="sm"
               href={href}
-              icon={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} isSelected={selected} /></WithStatusMark>}
+              icon={<WithBrainMark brain={row.bot.brain}><WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} isSelected={selected} /></WithStatusMark></WithBrainMark>}
               isSelected={selected}
               onClick={(e) => { e.preventDefault(); router.push(href) }}
             />
