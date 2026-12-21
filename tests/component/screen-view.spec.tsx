@@ -56,7 +56,10 @@ describe('This computer\'s screen beside a chat', () => {
 
   it('says so where the screen cannot be shown (Wayland)', async () => {
     calls.answers.set('screen-frame', { error: 'unsupported' })
+    api.getScreenState.mockResolvedValue({ activity: [{ id: 1, label: 'Open Notepad', status: 'done', at: Date.now() }] })
     render(<ScreenView />)
     expect(await screen.findByText('This screen cannot be shown here')).toBeInTheDocument()
+    // The picture is what is missing, not what the bot did.
+    expect(await screen.findByText('Open Notepad')).toBeInTheDocument()
   })
 })

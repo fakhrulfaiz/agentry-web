@@ -53,7 +53,12 @@ export function ScreenView() {
     return () => { alive = false; if (timer !== undefined) window.clearTimeout(timer) }
   }, [])
   if (shot !== null && 'error' in shot) {
-    return <EmptyState title={shot.error === 'unsupported' ? 'This screen cannot be shown here' : 'No screen to show'} headingLevel={2} />
+    return (
+      <VStack gap={2} xstyle={styles.tab}>
+        <EmptyState title={shot.error === 'unsupported' ? 'This screen cannot be shown here' : 'No screen to show'} headingLevel={2} />
+        <ScreenActivity />
+      </VStack>
+    )
   }
   const stopped = shot?.stopped === true
   const status = stopped ? 'Bots are stopped from using it' : shot?.busy === true ? 'A bot is using it' : 'Your screen'
