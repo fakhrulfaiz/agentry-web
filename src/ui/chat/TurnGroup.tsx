@@ -8,7 +8,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { MessageView } from '@/chat/reducer'
 import { browserToolTitle } from '@/chat/browser-tools'
-import { screenToolTitle } from '@/chat/screen-tools'
+import { screenToolTitle, shownToolName } from '@/chat/screen-tools'
 import type { ChatEntry } from './group-turns'
 import { formatDuration } from './group-turns'
 import { summarizeArgs } from './ToolCard'
@@ -38,7 +38,8 @@ export function currentStepLabel(view: MessageView | undefined): string {
     const title = browserToolTitle(view.name, view.args) ?? screenToolTitle(view.name, view.args)
     if (title) return title
     const args = summarizeArgs(view.args)
-    return args ? `${view.name} ${args}` : view.name
+    const name = shownToolName(view.name)
+    return args ? `${name} ${args}` : name
   }
   return 'Working…'
 }

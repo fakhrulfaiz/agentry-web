@@ -12,7 +12,7 @@ import { ConnectCard, ConnectSettingsLink } from "./ConnectCard";
 import { ToolImages } from "./ToolImages";
 import { notConnectedApp } from "@/chat/not-connected";
 import { browserToolTitle, pageOf, recordingCard, shortUrl } from "@/chat/browser-tools";
-import { screenToolTitle } from "@/chat/screen-tools";
+import { screenToolTitle, shownToolName } from "@/chat/screen-tools";
 import { Button } from "@astryxdesign/core/Button";
 import { FilmIcon } from "@heroicons/react/24/outline";
 import { usePreviewPanel } from "@/preview/store";
@@ -124,7 +124,7 @@ export function ToolCard({ view, anchor }: { view: ToolView; /** `data-item-id` 
         calls={[
           {
             key: view.id,
-            name: browserTitle ?? view.name,
+            name: browserTitle ?? shownToolName(view.name),
             status: STATUS[view.status],
             target:
               browserTitle === null

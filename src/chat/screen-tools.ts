@@ -23,3 +23,6 @@ export function screenToolTitle(name: string, args: unknown): string | null {
   if (words !== '') return words
   return tool.startsWith('cua') ? 'Using your screen' : `Screen: ${tool.replaceAll('_', ' ')}`
 }
+
+/** A tool's name as shown: an agent brain reaches Agentry's own tools and apps as `mcp__agentry__<name>`. */
+export const shownToolName = (name: string): string => name.replace(/^mcp__agentry__/u, '')

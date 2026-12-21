@@ -16,6 +16,10 @@ describe('screen steps in a chat', () => {
     expect(screenToolTitle('bash', { command: 'ls' })).toBeNull()
   })
 
+  it('names an Agentry tool an agent brain uses as Agentry itself does', () => {
+    expect(currentStepLabel({ kind: 'tool', name: 'mcp__agentry__GMAIL_FETCH_EMAILS', args: { query: 'from:ana' }, status: 'running' } as never)).toBe('GMAIL_FETCH_EMAILS from:ana')
+  })
+
   it('is what the running line says', () => {
     expect(currentStepLabel({ kind: 'tool', name: 'mcp__screen__cua_run_code', args: { code, description: 'Open Notepad' }, status: 'running' } as never)).toBe('Open Notepad')
   })
