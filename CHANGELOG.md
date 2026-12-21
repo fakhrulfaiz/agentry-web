@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-21: Fix: picking a page in Settings, opening it and closing it waited for the server to send the whole page again (a `router` call with a new query); it now moves through the browser's own history, which Next follows without a request (`showSettings` in `src/ui/settings/settings-index.ts`).
+- 2026-12-21: Desktop app: Settings → General has Show (Chats and bots, Chats and agents only, Bots only), so Bots only can be left from inside the app; before, only the tray menu could.
+- 2026-12-21: Fix: a model provider whose models could not be listed (a failed test, or none found) could not be saved. A model id typed in the dialog's search field is saved with the ticked ones, and the desktop setup page shows a Model id field when Find models finds nothing.
 - 2026-12-21: Claude Code and Codex working in a sandbox can use its browser, on a Desktop the Chromium on the screen, and the Browser tab shows it (API). Version 0.8.4.
 - 2026-12-21: In any chat, an agent as its brain reads as the chat itself: the message as written (no `@Claude Code`), its current step while it works, then its reply (`src/ui/chat/BrainReply.tsx`); a run that failed or was stopped keeps its card. The Browser tab opens when it browses. Codex, Gemini CLI and OpenCode now get the chat's browser too (API).
 - 2026-12-21: Bot mode has its own panel beside the rail (Overview, Inbox, bots by department; `src/ui/bots/BotsPanel.tsx`), and Apps, Computers and Files get the same section panels as Plugins, Sandboxes and Artifacts. Fix: on a wide screen the Apps tabs (Connectors, MCP servers, Skills, Connect agents) could not be reached from Bot mode. Version 0.8.3.

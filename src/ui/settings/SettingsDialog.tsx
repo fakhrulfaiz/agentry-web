@@ -10,7 +10,7 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { XMarkIcon } from '@heroicons/react/24/outline'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import type { ShellIdentity } from '@/ui/shell/UserMenu'
 import type { ThemeMode } from '@/ui/theme/theme-cookie'
 import { ChannelsPage } from './ChannelsPage'
@@ -18,7 +18,7 @@ import { ModelsPage } from './ModelsPage'
 import { NotificationsPage } from './NotificationsPage'
 import { SettingsForm } from './SettingsForm'
 import { SettingsSidebar } from './SettingsSidebar'
-import { SETTINGS_PARAM, settingsHref, settingsPageId, type SettingsPageId } from './settings-index'
+import { SETTINGS_PARAM, settingsPageId, showSettings, type SettingsPageId } from './settings-index'
 import { UsageSettingsPage } from './UsageLimitsPage'
 import { VaultPage } from './VaultPage'
 
@@ -64,13 +64,11 @@ export interface SettingsDialogProps {
 }
 
 export function SettingsDialog({ identity, theme, canConfigureChannels }: SettingsDialogProps) {
-  const router = useRouter()
-  const pathname = usePathname()
   const params = useSearchParams()
   const page = settingsPageId(params.get(SETTINGS_PARAM))
   if (page === null) return null
 
-  const go = (next: SettingsPageId | null) => router.replace(settingsHref(pathname, params.toString(), next), { scroll: false })
+  const go = (next: SettingsPageId | null) => showSettings(next)
 
   return (
     <Dialog isOpen onOpenChange={open => { if (!open) go(null) }} width="min(1040px, 96vw)" maxHeight="94dvh" padding={0} aria-label="Settings">

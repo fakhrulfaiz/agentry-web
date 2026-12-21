@@ -4,7 +4,7 @@
  * Settings: profile (from the BFF's identity), theme (light / dark / system,
  * stored in the `agentry_theme` cookie) and chat display options.
  */
-import { DesktopRows } from './DesktopRows'
+import { DesktopRows, DesktopShowSetting } from './DesktopRows'
 import { SharePanel } from './SharePanel'
 import { Card } from '@astryxdesign/core/Card'
 import { Heading } from '@astryxdesign/core/Heading'
@@ -83,6 +83,7 @@ export function SettingsForm({
         </VStack>
       </Card>
       <SharePanel />
+      <DesktopShowSetting />
       <DesktopRows label="This computer" rows={[{ action: 'workspace-folder', title: 'Workspace folder', button: 'Choose folder' }, { action: 'servers', title: 'Servers and sandbox service', button: 'Open' }]} />
     </VStack>
   )

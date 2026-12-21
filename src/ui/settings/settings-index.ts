@@ -38,6 +38,17 @@ export function settingsHref(pathname: string, search: string, page: SettingsPag
   return text === '' ? pathname : `${pathname}?${text}`
 }
 
+/**
+ * Opens (`push`, so Back closes it), switches or closes (`replace`) the Settings dialog on the page that is open. The
+ * native history call is followed by Next's router (`useSearchParams`) without asking the server for the page again,
+ * which a `router.push` of a new query does: that made every pick wait. Browser only.
+ */
+export function showSettings(page: SettingsPageId | null, mode: 'push' | 'replace' = 'replace'): void {
+  const href = settingsHref(window.location.pathname, window.location.search, page)
+  if (mode === 'push') window.history.pushState(null, '', href)
+  else window.history.replaceState(null, '', href)
+}
+
 /** Pages whose label or a synonym contains the query (case-insensitive); all pages for an empty query. */
 export function filterSettingsPages(query: string, pages: readonly SettingsPage[] = SETTINGS_PAGES): SettingsPage[] {
   const q = query.trim().toLowerCase()

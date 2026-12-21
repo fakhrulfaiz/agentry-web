@@ -25,11 +25,11 @@
   ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
   h1 { text-wrap: balance; font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 4px; font-weight: 600; }
   label:not(.card):not(.force) { font-weight: 500; margin-bottom: -6px; }
-  input[type=password], select, .path { width: 100%; min-height: 42px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; transition: border-color 140ms ease; }
+  input[type=password], input#modelId, select, .path { width: 100%; min-height: 42px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; transition: border-color 140ms ease; }
   select { appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 5px 5px; background-position: right 19px center, right 14px center; background-repeat: no-repeat; }
   option { background: var(--card); color: var(--text); }
-  input[type=password]:hover, select:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
-  input[type=password]:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+  input[type=password]:hover, input#modelId:hover, select:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  input[type=password]:focus, input#modelId:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
   input[type=radio], input[type=checkbox] { accent-color: var(--accent); margin: 0; width: 16px; height: 16px; }
   .row { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 4px; }
   .row .start { margin-right: auto; }
@@ -90,6 +90,8 @@
   <label for="key">Model key</label>
   <input id="key" type="password" autocomplete="off" autofocus spellcheck="false">
   <div class="cards" id="modelCards" hidden></div>
+  <label for="modelId" id="modelIdLabel" hidden>Model id</label>
+  <input id="modelId" type="text" autocomplete="off" spellcheck="false" hidden>
   <label class="force" id="force"><input type="checkbox" id="forceBox"> Store without keychain protection</label>
   <div class="error" id="error" role="alert"></div>
   <div class="row">
@@ -147,12 +149,15 @@
   $('provider').addEventListener('change', () => {
     chosenModels.clear(); $('modelCards').replaceChildren(); $('modelCards').hidden = true; $('error').textContent = ''
     $('find').hidden = !other(); $('save').hidden = false; $('save').disabled = false
+    $('modelId').value = ''; $('modelId').hidden = $('modelIdLabel').hidden = true
   })
   $('find').addEventListener('click', async () => {
     $('error').textContent = ''; $('find').disabled = true
     const r = await window.agentryDesktop.discover($('provider').value, $('key').value)
     $('find').disabled = false
-    if (r.error) { $('error').textContent = r.error === 'empty' ? 'Enter a key' : r.error; return }
+    // When the provider lists nothing (or cannot be reached), a typed model id is the way in.
+    const typeOne = () => { $('modelId').hidden = $('modelIdLabel').hidden = false }
+    if (r.error) { $('error').textContent = r.error === 'empty' ? 'Enter a key' : `${r.error} Type a model id, then Save.`; if (r.error !== 'empty') typeOne(); return }
     chosenModels.clear()
     const cards = r.models.map((m, i) => {
       const el = document.createElement('label'); el.className = 'card'
@@ -162,16 +167,18 @@
       el.append(box, name); return el
     })
     $('modelCards').replaceChildren(...cards); $('modelCards').hidden = false
-    if (!cards.length) $('error').textContent = 'No models found for this key'
+    if (!cards.length) { $('error').textContent = 'No models found for this key. Type a model id, then Save.'; typeOne() }
   })
   $('form').addEventListener('submit', async (event) => {
     event.preventDefault()
     $('save').disabled = true
     $('error').textContent = ''
     if (other()) {
-      if (!chosenModels.size) { $('error').textContent = 'Find models, then tick the ones to use'; $('save').disabled = false; return }
-      const r = await window.agentryDesktop.saveProvider($('provider').value, $('key').value, [...chosenModels])
-      if (r.error) { $('error').textContent = r.error === 'failed' ? messages.failed : r.error; $('save').disabled = false } else next()
+      const typed = $('modelId').hidden ? '' : $('modelId').value.trim()
+      const models = [...new Set([...chosenModels, ...(typed ? [typed] : [])])]
+      if (!models.length) { $('error').textContent = $('modelId').hidden ? 'Find models, then tick the ones to use' : 'Tick a model or type its id'; $('save').disabled = false; return }
+      const r = await window.agentryDesktop.saveProvider($('provider').value, $('key').value, models)
+      if (r.error) { $('error').textContent = r.error === 'failed' ? messages.failed : r.error === 'empty' ? 'Enter a key' : r.error; $('save').disabled = false } else next()
       return
     }
     const result = await window.agentryDesktop.saveKey($('key').value, $('forceBox').checked)

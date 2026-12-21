@@ -3,10 +3,9 @@
 import { Avatar } from '@astryxdesign/core/Avatar'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import * as stylex from '@stylexjs/stylex'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { api } from '@/api/client'
-import { settingsHref } from '@/ui/settings/settings-index'
+import { showSettings } from '@/ui/settings/settings-index'
 
 // The name sits at the start of the row, in line with the lists above it.
 const styles = stylex.create({ profile: { justifyContent: 'flex-start' } })
@@ -31,7 +30,6 @@ export async function signOut(): Promise<void> {
 
 /** Shows who is signed in (owner and roles from the BFF), plus Settings and Sign out. */
 export function UserMenu({ identity }: { identity: ShellIdentity }) {
-  const router = useRouter()
   const [signingOut, setSigningOut] = useState(false)
   const roles = identity.roles.length > 0 ? identity.roles.join(', ') : 'No roles'
   return (
@@ -56,7 +54,7 @@ export function UserMenu({ identity }: { identity: ShellIdentity }) {
           ],
         },
         { type: 'divider' },
-        { label: 'Settings', onClick: () => router.push(settingsHref(window.location.pathname, window.location.search, 'general'), { scroll: false }) },
+        { label: 'Settings', onClick: () => showSettings('general', 'push') },
         {
           label: 'Sign out',
           onClick: () => {

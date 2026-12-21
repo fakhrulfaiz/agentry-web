@@ -71,21 +71,26 @@ export function ModelProviderDialog({ provider, list, onClose, onSaved }: {
     try {
       const found = await api.discoverProviderModels(id, connection)
       setOffered(found)
-      if (found.length === 0) setError('The provider listed no models. Type a model id below.')
+      if (found.length === 0) setError('The provider listed no models. Type a model id below, then Save.')
     } catch (e) {
-      failed(e)
+      if (isSignedOut(e)) return goToLogin()
+      setError(`${e instanceof Error ? e.message : 'The models could not be listed.'} Type a model id below, then Save.`)
     } finally {
       setLoading(false)
     }
   }
 
+  // A model id typed in the search box counts too: when the provider lists none (or the test fails) it is the only way in.
+  const typedId = query.trim()
+  const toSave = typedId !== '' && !chosen.includes(typedId) ? [...chosen, typedId] : chosen
+
   async function save() {
-    if (!ready || chosen.length === 0 || saving) return
+    if (!ready || toSave.length === 0 || saving) return
     if (provider === null && list.data.some(row => row.id === id)) return setError(`"${id}" is already added. Edit it instead.`)
     setSaving(true)
     setError(null)
     try {
-      await api.saveModelProvider(id, { ...connection, models: chosen, kinds: Object.fromEntries(chosen.map(model => [model, kinds[model] ?? 'chat'])) })
+      await api.saveModelProvider(id, { ...connection, models: toSave, kinds: Object.fromEntries(toSave.map(model => [model, kinds[model] ?? 'chat'])) })
       onSaved()
     } catch (e) {
       failed(e)
@@ -96,7 +101,6 @@ export function ModelProviderDialog({ provider, list, onClose, onSaved }: {
   const needle = query.trim().toLowerCase()
   const all = [...new Set([...chosen, ...offered])]
   const matches = all.filter(model => model.toLowerCase().includes(needle))
-  const typed = query.trim()
 
   return (
     <FormDialog
@@ -105,7 +109,7 @@ export function ModelProviderDialog({ provider, list, onClose, onSaved }: {
       title={provider === null ? 'Add provider' : `Edit ${provider.name}`}
       width={520}
       isBusy={saving}
-      action={{ label: 'Save', isLoading: saving, isDisabled: !ready || chosen.length === 0, onClick: save }}
+      action={{ label: 'Save', isLoading: saving, isDisabled: !ready || toSave.length === 0, onClick: save }}
     >
       {error !== null && <Banner status="error" title={error} />}
       {provider === null && (
@@ -150,7 +154,7 @@ export function ModelProviderDialog({ provider, list, onClose, onSaved }: {
             ))}
           </VStack>
           {matches.length > SHOWN && <Text type="supporting" color="secondary">{matches.length - SHOWN} more. Search to narrow.</Text>}
-          {typed !== '' && !all.includes(typed) && <Button label={`Add "${typed}"`} variant="ghost" onClick={() => { setChosen(now => [...now, typed]); setQuery('') }} />}
+          {typedId !== '' && !all.includes(typedId) && <Button label={`Add "${typedId}"`} variant="ghost" onClick={() => { setChosen(now => [...now, typedId]); setQuery('') }} />}
         </>
       )}
     </FormDialog>
