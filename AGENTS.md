@@ -22,6 +22,7 @@ Built (details in CHANGELOG.md): F1 shell, sign-in and chat; F1.1 chat fidelity 
 - Never add `Co-Authored-By` or any AI attribution to commits or PRs. Commit as `fakhrulfaiz <fakhrulfaiz2003@gmail.com>`.
 - Follow the plan's Global Constraints (below).
 - Update `CHANGELOG.md` with every behavior change (dated bullet).
+- **Check DSH before adding anything (user's rule, 2026-12-21).** Before designing or building a feature, search `~/code/dsh-pinned` (`packages/`, `apps/`, `packages/client/*`, `docs/`) and the DSH bundles the profile already loads (`dsh-base`, `dsh-web-app`). If DSH has it, use it and improve on it (wrap, configure, add what it lacks) instead of building a second one; say why if it does not fit. Every design doc has a "Checked in DSH first" section. Example of the cost: 0.8.5 built a cua-driver screen path while DSH's own computer use (`packages/computer-use`, loaded by `dsh-web-app`) was already on in the same host.
 
 ## Agents and bots stay loosely coupled (user's decision 2026-12-04)
 
