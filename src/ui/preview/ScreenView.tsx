@@ -29,7 +29,9 @@ const styles = stylex.create({
   tab: { flexGrow: 1, minBlockSize: 0, blockSize: '100%' },
   row: { minWidth: 0 },
   fill: { flexGrow: 1, minWidth: 0 },
-  stage: { flexGrow: 1, minBlockSize: 0, backgroundColor: colorVars['--color-background-muted'], overflow: 'hidden' },
+  // A player at the top, as tall as the screen's shape asks; the room below is free.
+  stage: { flexShrink: 0, inlineSize: '100%', backgroundColor: colorVars['--color-background-muted'], overflow: 'hidden' },
+  shape: (ratio: string) => ({ aspectRatio: ratio }),
   frame: { display: 'block', inlineSize: '100%', blockSize: '100%', objectFit: 'contain', userSelect: 'none' },
 })
 
@@ -67,7 +69,7 @@ export function ScreenView() {
         <Text type="supporting" color="secondary" maxLines={1} xstyle={styles.fill}>{status}</Text>
         <Button label={stopped ? 'Let bots use it' : 'Stop bots'} size="sm" variant="secondary" isLoading={busy} onClick={toggle} />
       </HStack>
-      <VStack xstyle={styles.stage}>
+      <VStack xstyle={[styles.stage, styles.shape(shot === null ? '16 / 9' : `${String(shot.width)} / ${String(shot.height)}`)]}>
         {shot === null ? (
           <Center padding={0} xstyle={styles.frame}><Text type="supporting" color="secondary">Loading your screen…</Text></Center>
         ) : (
