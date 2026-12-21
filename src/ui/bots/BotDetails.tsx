@@ -290,7 +290,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         setSection(null)
         return
       }
-      await api.updateAgent(bot.id, { name: name.trim(), description: description.trim(), instructions })
+      await api.updateAgent(bot.id, { name: name.trim(), description: description.trim(), instructions, ...(section === 'where' && agentSettings !== null ? { screen: agentSettings.screen } : {}) })
       const saved = await api.updateBot(bot.id, {
         handle: key,
         greeting: greeting.trim() === '' ? null : greeting,
@@ -626,6 +626,10 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                 onFolderError={setError}
               />
             )}
+            {/* This computer's screen works for any brain (an agent too), so it lives with the computer, not under Tools. */}
+            {section === 'where' && places.here && (kindHere(computerKind, places) === 'server' || kindHere(computerKind, places) === 'sandbox') && agentSettings !== null && (
+              <ScreenSetting value={agentSettings.screen} onChange={(screen) => setAgentSettings((current) => current ? { ...current, screen } : current)} />
+            )}
             {section === 'where' && kindHere(computerKind, places) !== 'server' && (
               <SettingList label="Screen recording">
                 <SettingRow
@@ -655,7 +659,6 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
               onPresetSaved={capData.reloadPresets}
             />}
             {section === 'tools' && <BrowserSetting value={agentSettings.browser} onChange={(browser) => setAgentSettings((current) => current ? { ...current, browser } : current)} />}
-            {section === 'tools' && <ScreenSetting value={agentSettings.screen} onChange={(screen) => setAgentSettings((current) => current ? { ...current, screen } : current)} />}
             {section === 'subagents' && <SubagentsSection kind="bot" selfId={bot.id} value={agentSettings} onChange={(patch) => setAgentSettings((current) => current ? { ...current, ...patch } : current)} />}
             {section === 'tools' && <ToolsPicker
               handedOver={agentSettings.handOverCoding ? HANDED_OVER_TOOLS : undefined}
