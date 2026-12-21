@@ -83,8 +83,11 @@ type BotAgentSettings = {
 /** What every bot does, whatever is stored: learn, remember, and ask before using it. */
 const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 
-/** The sections that belong to Agentry's own loop (tools, apps, skills, subagents): with an agent as the brain they do not apply. Its notes do: the agent is handed them (`docs/brain.md`). */
+/** The sections that belong to Agentry's own loop (tools, apps, skills, subagents): off with an agent as the brain, except what it is given (`docs/brain.md`). Its notes always apply. */
 const AGENTRY_ONLY: ReadonlySet<Section> = new Set<Section>(['tools', 'apps', 'skills', 'subagents'])
+
+/** What Claude Code is given over the API's bridge. */
+const BRIDGED: ReadonlySet<Section> = new Set<Section>(['tools', 'apps'])
 
 const FOLLOW_DEFAULT = 'brain-default'
 
@@ -420,11 +423,15 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     { section: 'where', icon: ServerStackIcon, value: computerChoices(places).find((choice) => choice.kind === kindHere(computerOf(bot).kind, places))?.title },
     { section: 'behaviour', icon: ChatBubbleLeftEllipsisIcon, value: bot.presence === 'paused' ? 'Paused' : undefined },
   ]
+  const agentName = brain === null ? '' : harnessList.find((entry) => entry.id === `coding:${brain.tool}`)?.name ?? brain.tool
+  // Claude Code on This computer gets the bot's own tools and apps from the API.
+  const bridged = brain?.tool === 'claude-code' && places.here && kindHere(computerOf(bot).kind, places) === 'server'
   // Agentry is managed by Agentry: only its behaviour (pause) and what it remembers are open.
   const rows = crowned ? allRows.filter((row) => row.section === 'behaviour' || row.section === 'chats') : allRows
   const rowItem = (row: Row) => {
-    // With an agent as the brain these belong to Agentry's own loop, so they stay listed but off.
-    const off = brain !== null && AGENTRY_ONLY.has(row.section)
+    // With an agent as the brain, what it cannot take from Agentry stays listed but off, and says whose it is.
+    const off = brain !== null && AGENTRY_ONLY.has(row.section) && !(bridged && BRIDGED.has(row.section))
+    const offWords = brain === null ? '' : row.section === 'subagents' ? `${agentName}’s own` : `Not with ${agentName}`
     return (
     <ListItem
       key={row.section}
@@ -433,7 +440,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
       startContent={<Icon icon={row.icon} />}
       endContent={
         <HStack gap={1} vAlign="center">
-          {(off || row.value !== undefined) && <Text color="secondary">{off ? 'Agentry only' : row.value}</Text>}
+          {(off || row.value !== undefined) && <Text color="secondary">{off ? offWords : row.value}</Text>}
           <Icon icon={ChevronRightIcon} size="sm" color="secondary" />
         </HStack>
       }

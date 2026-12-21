@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import '../helpers/dom'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Bot } from '@/api/types'
+
+const apiMock = vi.hoisted(() => ({
+  getLearning: vi.fn(), listSandboxEnvironments: vi.fn(), listSessions: vi.fn(), listSchedules: vi.fn(),
+  listBotComputers: vi.fn(), getAgent: vi.fn(), listBotDepartments: vi.fn(), listSandboxProviders: vi.fn(),
+}))
+vi.mock('@/api/client', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/api/client')>()
+  return { ...original, api: { ...original.api, ...apiMock } }
+})
+vi.mock('@/coding/tools', async (importOriginal) => {
+  const original = await importOriginal<Record<string, unknown>>()
+  const data = [{ id: 'coding:claude-code', kind: 'coding', name: 'Claude Code', available: true }, { id: 'coding:codex', kind: 'coding', name: 'Codex', available: true }]
+  return { ...original, harnesses: { list: async () => ({ data }) }, codingTools: { list: async () => ({ data: [], default_brain: null }) } }
+})
+
+const { BotDetails } = await import('@/ui/bots/BotDetails')
+
+const BOT: Bot = {
+  id: 'bot_ada', bot_id: 'bot_ada', object: 'bot', source_agent_id: 'agent_ada', name: 'Ada', description: 'Helps', handle: 'ada',
+  greeting: null, social_prompt: null, color: 'blue', presence: 'available', contact_scope: null, created_at: 1, updated_at: 2,
+  computer: { kind: 'own', environment_id: null },
+}
+
+function open(tool: string) {
+  apiMock.getAgent.mockResolvedValue({ id: 'bot_ada', instructions: '', brain: { tool } })
+  render(<BotDetails bot={BOT} bots={[BOT]} onClose={vi.fn()} onSaved={vi.fn()} />)
+}
+const button = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}`) })
+const row = (title: string) => button(title).closest('li')!
+
+beforeEach(() => {
+  for (const fn of Object.values(apiMock)) fn.mockReset()
+  apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.getLearning.mockResolvedValue({ settings: { enabled: true, memory: true, auto_approve: false }, notes: [], skills: [] })
+  apiMock.listSandboxEnvironments.mockResolvedValue({ data: [] })
+  apiMock.listBotDepartments.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.listBotComputers.mockResolvedValue({ object: 'list', data: [] })
+  apiMock.listSandboxProviders.mockResolvedValue({ object: 'list', data: [{ name: 'host' }] })
+})
+afterEach(() => cleanup())
+
+describe('a bot with an agent as its brain', () => {
+  it('opens Tools and Apps for Claude Code on this computer', async () => {
+    open('claude-code')
+    await waitFor(() => expect(screen.getByText('Not with Claude Code')).toBeInTheDocument())
+    expect(row('Skills')).toHaveTextContent('Not with Claude Code')
+    expect(row('Subagents')).toHaveTextContent('Claude Code’s own')
+    await waitFor(() => expect(row('Tools')).not.toHaveTextContent('Not with'))
+    expect(button('Tools')).toBeEnabled()
+    expect(button('Apps')).toBeEnabled()
+    expect(row('Apps')).not.toHaveTextContent('Not with')
+  })
+
+  it('keeps them off for another agent', async () => {
+    open('codex')
+    await waitFor(() => expect(row('Tools')).toHaveTextContent('Not with Codex'))
+    expect(row('Apps')).toHaveTextContent('Not with Codex')
+  })
+})

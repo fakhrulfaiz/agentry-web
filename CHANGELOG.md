@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-21: A bot with Claude Code as its brain on This computer has Tools and Apps open (Claude gets them from the API; needs the API change of the same day). The other greyed rows say "Not with <agent>", and Subagents "<agent>'s own", instead of "Agentry only".
 - 2026-12-21: The Screen view shows this computer's screen at the top of the panel in the screen's own shape, instead of in the middle of a full-height grey box.
 - 2026-12-21: Fix (0.8.13), desktop app: a bot's screen button works in a chat with no message yet (the panel then holds only Screen), and the screen stays open when the first message creates the chat's session. A bot with an agent as its brain has "What it remembers" open again (its notes are handed to the agent); Tools, Apps, Skills and Subagents stay "Agentry only".
 - 2026-12-21: Model check (0.8.12). In a provider's dialog each saved model has a Check button that tries the endpoint with text, an image and a tool call and shows `Text ✓ · Images ✓ · Tools ✗` with the reason of what failed, and a "Sees images" switch (saved with the provider) so a custom endpoint's model can be given screenshots; a model that passes the image check is saved as seeing images. Needs the API change of the same day (`POST /agents/model-providers/{id}/check`, `images`, `no_images`). Not run against a real custom endpoint.
