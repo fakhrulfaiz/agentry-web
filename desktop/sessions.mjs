@@ -15,13 +15,32 @@ export function applyPermissions(sess) {
   sess.setDevicePermissionHandler?.(() => false)
 }
 
+/**
+ * The Screen view's live picture (Wayland, where one-off pictures are not taken): only our own local page, only after a
+ * click, never with sound. The system still asks the person which screen to share.
+ */
+function applyScreenShare(sess, origin, desktopCapturer) {
+  const ours = (url) => { try { return new URL(url).origin === origin } catch { return false } }
+  // Electron asks for a screen as `media` naming no media type; a camera or microphone names its type and stays refused.
+  sess.setPermissionRequestHandler((_wc, permission, callback, details) =>
+    callback(ALLOWED_PERMISSIONS.has(permission) || (permission === 'media' && details?.mediaTypes?.length === 0 && ours(details.requestingUrl))))
+  sess.setDisplayMediaRequestHandler((request, callback) => {
+    // Electron throws when a refused video request is answered with nothing; a refusal is all it is.
+    const answer = (value) => { try { callback(value) } catch { /* refused */ } }
+    if (!ours(request.securityOrigin) || !request.userGesture || request.audioRequested) return answer({})
+    desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
+      .then(([screen]) => answer(screen ? { video: screen } : {}), () => answer({}))
+  })
+}
+
 const loopbackUrls = (ports) => ports.flatMap((p) => [`http://127.0.0.1:${p}/*`, `ws://127.0.0.1:${p}/*`])
 
 /**
  * @param {{ app: { on(event: string, fn: Function): void }, session: { fromPartition(name: string): any }, ports: number[], token: string }} deps
+ * `share` (`{ partition, desktopCapturer }`) names the one session whose own page may show the screen.
  * `ports` are the local web and API ports. Call `own(partition)` for each connection's session before it is used.
  */
-export function createSessionGuard({ app, session, ports, token }) {
+export function createSessionGuard({ app, session, ports, token, share }) {
   // Any session that is created gets the block first; ours replace it with the allow-and-add-header rules.
   const block = (sess) => {
     sess.webRequest.onBeforeRequest({ urls: loopbackUrls(ports) }, (_details, callback) => callback({ cancel: true }))
@@ -38,6 +57,7 @@ export function createSessionGuard({ app, session, ports, token }) {
       sess.webRequest.onBeforeRequest({ urls: loopbackUrls(ports) }, (_details, callback) => callback({}))
       sess.webRequest.onBeforeSendHeaders({ urls: loopbackUrls([webPort]) }, (details, callback) => callback({ requestHeaders: { ...details.requestHeaders, [HEADER]: token } }))
       applyPermissions(sess)
+      if (share && partition === share.partition) applyScreenShare(sess, `http://127.0.0.1:${webPort}`, share.desktopCapturer)
       return sess
     },
   }

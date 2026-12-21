@@ -54,11 +54,32 @@ describe('This computer\'s screen beside a chat', () => {
     expect(screen.queryByText('Activity')).toBeNull()
   })
 
+  it('on Wayland shows the screen live once the person asks, and stops when the view goes', async () => {
+    calls.answers.set('screen-frame', { error: 'unsupported' })
+    const track = { stop: vi.fn(), addEventListener: vi.fn() }
+    const getDisplayMedia = vi.fn().mockResolvedValue({ getTracks: () => [track] })
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getDisplayMedia } })
+    const view = render(<ScreenView />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Show my screen' }))
+    expect(getDisplayMedia).toHaveBeenCalledWith({ video: true, audio: false })
+    expect(await screen.findByLabelText('This computer\'s screen')).toBeInstanceOf(HTMLVideoElement)
+    view.unmount()
+    expect(track.stop).toHaveBeenCalled()
+  })
+
+  it('says so when the screen is not shared', async () => {
+    calls.answers.set('screen-frame', { error: 'unsupported' })
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getDisplayMedia: vi.fn().mockRejectedValue(new Error('denied')) } })
+    render(<ScreenView />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Show my screen' }))
+    expect(await screen.findByText('The screen was not shared')).toBeInTheDocument()
+  })
+
   it('says so where the screen cannot be shown (Wayland)', async () => {
     calls.answers.set('screen-frame', { error: 'unsupported' })
     api.getScreenState.mockResolvedValue({ activity: [{ id: 1, label: 'Open Notepad', status: 'done', at: Date.now() }] })
     render(<ScreenView />)
-    expect(await screen.findByText('This screen cannot be shown here')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Show my screen' })).toBeInTheDocument()
     // The picture is what is missing, not what the bot did.
     expect(await screen.findByText('Open Notepad')).toBeInTheDocument()
   })

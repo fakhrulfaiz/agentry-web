@@ -265,7 +265,7 @@ function run() {
     // Connections: This computer plus saved servers. The web child points at the active one; the window lives in
     // that connection's own browser session.
     const ports = [Number(new URL(handle.webUrl).port), Number(new URL(handle.apiUrl).port)]
-    guard = createSessionGuard({ app, session, ports, token: handle.launchToken })
+    guard = createSessionGuard({ app, session, ports, token: handle.launchToken, share: process.platform === 'linux' ? { partition: partitionFor(LOCAL_ID), desktopCapturer } : undefined })
     guard.block(session.defaultSession)
     const own = { apiUrl: handle.apiUrl, serverId: undefined }
     fetch(`${handle.apiUrl}/v1/agents/server`, { headers: { [HEADER]: handle.launchToken }, signal: AbortSignal.timeout(60_000) })

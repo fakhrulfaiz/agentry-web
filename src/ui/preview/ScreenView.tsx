@@ -15,6 +15,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
+import { SharedScreen } from '@/ui/preview/SharedScreen'
 import { ScreenActivity } from '@/ui/preview/ScreenActivity'
 import { desktopCall } from '@/ui/shared/choose-folder'
 
@@ -55,7 +56,7 @@ export function ScreenView() {
   if (shot !== null && 'error' in shot) {
     return (
       <VStack gap={2} xstyle={styles.tab}>
-        <EmptyState title={shot.error === 'unsupported' ? 'This screen cannot be shown here' : 'No screen to show'} headingLevel={2} />
+        {shot.error === 'unsupported' ? <SharedScreen /> : <EmptyState title="No screen to show" headingLevel={2} />}
         <ScreenActivity />
       </VStack>
     )
