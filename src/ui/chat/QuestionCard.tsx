@@ -38,6 +38,13 @@ function payloadOf(questions: AskUserQuestionItem[], replies: Record<string, Rep
   return { answers: questions.map((q) => ({ id: q.id, ...one(q) })) }
 }
 
+/** A line typed in the composer while the question waits: the answer to every question it asks. */
+export function typedAnswer(action: OAIApprovalAction, text: string): ActionAnswer {
+  const questions = questionsOf(action)
+  const replies = Object.fromEntries(questions.map((q) => [q.id, { selected: [], custom: text }]))
+  return { decision: 'answer', payload: payloadOf(questions, replies) }
+}
+
 /**
  * A question from the agent: pick an option or type an answer, then Send; Skip
  * declines. Focus moves to the first control when it appears.

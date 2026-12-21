@@ -32,7 +32,7 @@ import type { RoomStatus } from './room-status'
 
 const styles = stylex.create({ chat: { flexShrink: 1, minInlineSize: 0, overflow: 'hidden' } })
 
-export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop, isEmpty, onError, onChanged }: {
+export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop, isEmpty, onError, onChanged, showSteps, onShowSteps }: {
   room: Room | null
   bots: Bot[]
   status: RoomStatus
@@ -44,6 +44,9 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
   onError(message: string): void
   /** The chat itself changed (its computer); read it again. */
   onChanged(): void
+  /** Whether the bot's tool steps show between what it says. */
+  showSteps?: boolean
+  onShowSteps?(next: boolean): void
 }) {
   const [computerOpen, setComputerOpen] = useState(false)
   const preview = usePreviewPanel()
@@ -61,6 +64,7 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
   const items: DropdownMenuOption[] = [
     ...(bot !== undefined ? [{ label: 'Bot settings', onClick: () => botPanel.open('details') }] : []),
     ...(room !== null && bot !== undefined ? [{ label: 'Computer for this chat', onClick: () => setComputerOpen(true) }] : []),
+    ...(onShowSteps !== undefined ? [{ label: showSteps === true ? 'Hide steps' : 'Show steps', onClick: () => onShowSteps(showSteps !== true) }] : []),
     { label: 'All bots', href: '/bots' },
   ]
   // Its computer, always in the same place: a desktop's screen, else the browser it works in, beside the chat.

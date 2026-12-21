@@ -32,7 +32,7 @@ import { sandboxEnvironmentId } from '@/ui/chat/environment-chip'
 import { SessionFilesContext } from '@/ui/chat/session-files'
 import { BrowserAutoOpen } from '@/ui/preview/BrowserView'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
-import { goToLogin, useConversation } from '@/chat/use-conversation'
+import { goToLogin, useConversation, type ActionAnswer } from '@/chat/use-conversation'
 import { AppCard, ReplacedApps } from '@/ui/chat/AppCard'
 import { PublishCard } from '@/ui/chat/PublishCard'
 import { DeliveredFiles } from '@/ui/chat/SessionArtifacts'
@@ -48,9 +48,10 @@ import { useCodingMentions } from '@/ui/chat/use-coding-mentions'
 import { botPanel, type OpenReplay } from './panel-store'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
-import { QuestionCard } from '@/ui/chat/QuestionCard'
+import { QuestionCard, typedAnswer } from '@/ui/chat/QuestionCard'
 import { Thinking } from '@/ui/chat/Thinking'
-import { currentStepLabel } from '@/ui/chat/TurnGroup'
+import { activityWords } from '@/chat/activity-words'
+import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { BotDock } from './BotDock'
 import { announceBotRosterChanged } from './bot-roster-events'
@@ -64,7 +65,10 @@ import { dividerLabel, needsDivider } from './room-time'
 import { approvalPrompt, approvalsIn, roomStatus } from './room-status'
 
 /** Subscribes to only the current responder's session and folds its live items into the transcript. */
-function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive }: {
+/** The bot's open question and how to answer it, while one waits. */
+type OpenQuestion = { action: OAIApprovalAction; answer: (actionId: string, a: ActionAnswer) => Promise<void> }
+
+function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive, onQuestion }: {
   sessionId: string
   botId: string
   agentName: string
@@ -73,6 +77,8 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive }: {
   onPanel: (panel: PanelConversation, loaded: boolean) => void
   /** True once the stream reports the turn (or its approval card), so the generic waiting row can go. */
   onActive: (active: boolean) => void
+  /** The question card now waiting, if any: a line typed meanwhile answers it. */
+  onQuestion: (question: OpenQuestion | null) => void
 }) {
   const { state, answer, loaded, ready } = useConversation(sessionId)
   const actions = state.items.filter((view): view is Extract<MessageView, { kind: 'action' }> & { action: OAIApprovalAction } =>
@@ -84,13 +90,16 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive }: {
   useEffect(() => onLive(sessionId, botId, state.items), [sessionId, botId, state.items, onLive])
   const active = state.status === 'in_progress' || state.status === 'requires_action'
   useEffect(() => onActive(active), [active, onActive])
+  const question = actions.find((view) => view.action.kind === 'user_question')?.action
+  useEffect(() => { onQuestion(question === undefined ? null : { action: question, answer }) }, [question, answer, onQuestion])
+  useEffect(() => () => onQuestion(null), [onQuestion])
   return (
     <SignInHandoffContext.Provider value={openWatchWithControl}>
       {actions.map((view) => view.action.kind === 'user_question'
         ? <QuestionCard key={view.id} action={view.action} answer={answer} />
         : <ApprovalCard key={view.id} action={view.action} answer={answer} ownerName={agentName} />)}
       {state.status === 'in_progress' && actions.length === 0 && (
-        <Thinking label={currentStepLabel(state.items[state.items.length - 1])} />
+        <Thinking label={activityWords(state.items[state.items.length - 1])} />
       )}
     </SignInHandoffContext.Provider>
   )
@@ -138,7 +147,7 @@ function bubbleGroup(lines: readonly RoomLine[], index: number, dividerBefore: r
 /** A sign-in card's Take control: open the Watch panel and take control as soon as its screen shows. */
 const openWatchWithControl = () => { botPanel.open('watch'); screenControlRequest.ask() }
 
-function TranscriptLine({ line, group, replay, botName, panelSessionId }: {
+function TranscriptLine({ line, group, replay, botName, panelSessionId, queuedNote }: {
   line: RoomLine
   group: 'first' | 'middle' | 'last'
   /** The recording of the turn this reply ends, if it has one. */
@@ -146,6 +155,8 @@ function TranscriptLine({ line, group, replay, botName, panelSessionId }: {
   botName?: string | undefined
   /** The chat the workspace panel shows. */
   panelSessionId: string | null
+  /** What a queued line is waiting for. */
+  queuedNote?: string | undefined
 }) {
   // A chat is just you and one bot: names and avatars on every line are noise.
   const fromBot = 'bot_id' in line.author
@@ -207,7 +218,7 @@ function TranscriptLine({ line, group, replay, botName, panelSessionId }: {
     >
       <ChatMessageBubble
         group={group}
-        {...(line.queued === true ? { metadata: 'Queued · waiting for the current turn' } : {})}
+        {...(line.queued === true ? { metadata: queuedNote ?? 'Queued' } : {})}
       >
         <Markdown text={line.text} />
         {replay !== undefined && (
@@ -221,6 +232,9 @@ function TranscriptLine({ line, group, replay, botName, panelSessionId }: {
 export function BotRoom({ roomId }: { roomId: string }) {
   const router = useRouter()
   const [state, dispatch] = useReducer(roomReducer, undefined, initialRoomState)
+  // Tool steps are hidden unless the person asks to see them (remembered in this browser).
+  const [steps, setSteps] = useStoredChoice('bot-chat-steps', 'hidden', ['hidden', 'shown'] as const)
+  const showSteps = steps === 'shown'
   const [confirmStop, setConfirmStop] = useState(false)
   const [limitMessage, setLimitMessage] = useState<string | null>(null)
   const [starterClosed, setStarterClosed] = useState(false)
@@ -354,8 +368,26 @@ export function BotRoom({ roomId }: { roomId: string }) {
     if (active) settleAwaiting()
   }, [settleAwaiting])
 
+  // A line typed while the bot waits on its own question answers it, as a tap would (a line naming
+  // someone with @ is a new request, never an answer).
+  const openQuestion = useRef<OpenQuestion | null>(null)
+  const onQuestion = useCallback((question: OpenQuestion | null) => { openQuestion.current = question }, [])
+
   const send = async (text: string) => {
     setLimitMessage(null)
+    const question = openQuestion.current
+    if (question !== null && !text.trimStart().startsWith('@')) {
+      // A second line sent before the card goes is a new message, not a second answer.
+      openQuestion.current = null
+      try {
+        await question.answer(question.action.id, typedAnswer(question.action, text))
+        await load()
+      } catch (err) {
+        if (isSignedOut(err)) return goToLogin()
+        dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not send your answer.' })
+      }
+      return
+    }
     try {
       const result = await api.sendRoomMessage(roomId, text)
       announceBotRosterChanged()
@@ -397,7 +429,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const responder = activeBot(state)
   const streamBot = state.bots.find((bot) => bot.id === addressed.current) ?? responder
   // While its card is up, the stored question would only repeat it.
-  const lines = selectLines(state).filter((line) => {
+  const lines = selectLines(state, { showSteps }).filter((line) => {
     if (line.role !== 'approval') return true
     const [asked] = approvalsIn([line])
     return asked === undefined || !state.approvals.includes(asked.actionId)
@@ -502,6 +534,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
             isEmpty={!lines.some((line) => line.role === 'user')}
             onError={(message) => dispatch({ type: 'error', message })}
             onChanged={() => void load()}
+            showSteps={showSteps}
+            onShowSteps={(next) => setSteps(next ? 'shown' : 'hidden')}
           />
         </LayoutHeader>
       }
@@ -532,6 +566,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
               <ReplacedApps.Provider value={replacedLines}>
               <ChatMessageList align="bottom" gap={2}>
                 {lines.flatMap((line, index) => {
+                  if (line.queued === true) return []
                   const entries: ReactNode[] = []
                   for (const run of runsBefore.get(index) ?? []) entries.push(<CodingRunEntry key={`run:${run.id}`} sessionId={sessionId ?? ''} run={run} />)
                   if (dividerBefore[index] === true) {
@@ -562,14 +597,24 @@ export function BotRoom({ roomId }: { roomId: string }) {
                   <StarterCard name={dmBot.name} onPick={(text) => { setStarterClosed(true); void send(text) }} onDismiss={() => setStarterClosed(true)} />
                 )}
                 {sessionId !== null && streamBot !== undefined && (
-                  <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={onPanel} onActive={onTurnActive} />
+                  <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={onPanel} onActive={onTurnActive} onQuestion={onQuestion} />
                 )}
                 {thinking !== undefined && sessionId !== null && <BrainWorking key={thinking.id} sessionId={sessionId} run={thinking} />}
                 {awaitingResponse && thinking === undefined && (
-                  <Thinking label="Bot is thinking…" />
+                  <Thinking label="Thinking…" />
                 )}
                 {/* A running coding run stays last, just above the composer; newer lines are added above it. */}
                 {sessionId !== null && runsAtEnd.map((run) => <CodingRunEntry key={`run:${run.id}`} sessionId={sessionId} run={run} />)}
+                {/* Your lines waiting for the bot sit below what it is doing now. */}
+                {lines.flatMap((line, index) => line.queued !== true ? [] : [
+                  <TranscriptLine
+                    key={line.id}
+                    line={line}
+                    group={bubbleGroup(lines, index, dividerBefore)}
+                    panelSessionId={sessionId}
+                    queuedNote={state.approvals.length > 0 ? 'Queued · runs after you answer the card above' : 'Queued · runs when this turn ends'}
+                  />,
+                ])}
               </ChatMessageList>
               </ReplacedApps.Provider>
             </ChatLayout>
