@@ -5,7 +5,7 @@
 import http from 'node:http'
 import { isMainThread } from 'node:worker_threads'
 import { attachToken, installGate, readConfigLine } from './capability.mjs'
-import { CUA_SESSION_NAMES } from './env.mjs'
+import { cuaEnv } from './env.mjs'
 
 const parent = Number(process.env.AGENTRY_PARENT_PID)
 if (Number.isInteger(parent) && parent > 1) {
@@ -48,8 +48,7 @@ if (isMainThread && process.env.AGENTRY_STDIN_CONFIG === '1' && (!Number.isInteg
     if (config.cuaDriver && typeof config.cuaDriver.path === 'string') {
       // The screen helper for DSH's cua-driver adapter (Linux): its path and the desktop session, in this process only.
       process.env.AGENTRY_CUA_DRIVER = config.cuaDriver.path
-      process.env.CUA_DRIVER_RS_TELEMETRY_ENABLED = '0'
-      for (const name of CUA_SESSION_NAMES) if (typeof config.cuaDriver.env?.[name] === 'string') process.env[name] = config.cuaDriver.env[name]
+      Object.assign(process.env, cuaEnv(config.cuaDriver.env))
     }
     if (Array.isArray(config.attach) && config.attach.length) attachToken({ http, token: config.token, origins: config.attach })
   } catch (error) {

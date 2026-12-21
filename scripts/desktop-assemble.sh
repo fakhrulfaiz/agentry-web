@@ -169,6 +169,14 @@ with tarfile.open(archive) as t:
         path = os.path.join(dest, name)
         with open(path, 'wb') as out: out.write(t.extractfile(members[name]).read())
         os.chmod(path, 0o755)
+    # GNOME on Wayland needs the helper extension that comes in the same archive (install.sh, run once by the person).
+    helper = [m for m in t.getmembers() if m.isfile() and 'wayland-helper/' in m.name]
+    if not helper: sys.exit('the screen helper archive has no wayland-helper')
+    for m in helper:
+        path = os.path.join(dest, m.name[m.name.index('wayland-helper/'):])
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb') as out: out.write(t.extractfile(m).read())
+        os.chmod(path, 0o755 if path.endswith('.sh') else 0o644)
 PY
   cp "$WEB_REPO/desktop/third_party/cua-driver/LICENSE.md" "$OUT/cua/LICENSE.md"
   du -sh "$OUT/cua"

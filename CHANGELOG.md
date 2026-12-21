@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-22: Linux desktop app on Wayland: the screen driver starts in its Wayland mode, and the app ships the driver's GNOME helper (`resources/cua/wayland-helper/install.sh`, run once, then log out and in). Not yet checked on a Wayland desktop.
 - 2026-12-21: In a bot chat, the record of a long approval or question is one line with how it ended ("Allow this operation … · Approved"); click it to read the whole text.
 - 2026-12-21: Linux on Wayland: the Screen view has Show my screen. The system asks which screen to share and it plays live while the view is open (as OpenMausBot does). Only the app's own local page may ask, after a click, without sound.
 - 2026-12-21: Where the screen cannot be shown (Linux on Wayland), the Screen view still lists what was done on it.

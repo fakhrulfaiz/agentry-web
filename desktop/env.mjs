@@ -87,3 +87,9 @@ export const CUA_SESSION_NAMES = ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'X
 export function cuaSession(system = process.env) {
   return Object.fromEntries(CUA_SESSION_NAMES.filter((name) => system[name]).map((name) => [name, system[name]]))
 }
+
+/** What the screen driver (Linux) gets: the desktop session, telemetry off, and on Wayland its Wayland mode. */
+export function cuaEnv(session) {
+  const picked = Object.fromEntries(CUA_SESSION_NAMES.flatMap((name) => (typeof session?.[name] === 'string' ? [[name, session[name]]] : [])))
+  return { ...picked, ...(picked.XDG_SESSION_TYPE === 'wayland' ? { CUA_DRIVER_RS_ENABLE_WAYLAND: '1' } : {}), CUA_DRIVER_RS_TELEMETRY_ENABLED: '0' }
+}
