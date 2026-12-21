@@ -56,3 +56,14 @@ export function resolvePaths(opts) {
     webStandalone: false,
   }
 }
+
+/**
+ * The screen helper (cua-driver) the assemble script placed in `resources/cua/`, for DSH's cua-driver adapter in the API
+ * host (Linux only: Windows and macOS use DSH's own providers). `undefined` when this build has none.
+ * @param {string} resources
+ */
+export function screenDriverFor(resources, platform = process.platform, exists = existsSync) {
+  if (platform !== 'linux') return undefined
+  const file = join(resources, 'cua', 'cua-driver')
+  return exists(file) ? file : undefined
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nodeBinaryFor, resolvePaths } from '../paths.mjs'
+import { nodeBinaryFor, resolvePaths, screenDriverFor } from '../paths.mjs'
 
 function resources(withNode) {
   const root = mkdtempSync(join(tmpdir(), 'agentry-paths-'))
@@ -31,4 +31,12 @@ test('linux and macOS never use it, even if the file is there', () => {
 test('win32 without the file: no node binary (Electron-as-node stays)', () => {
   const root = resources(false)
   try { assert.equal(resolvePaths({ resources: root, platform: 'win32' }).nodeBinary, undefined) } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('the screen helper is found only on Linux and only when the build shipped it', () => {
+  const there = () => true
+  assert.equal(screenDriverFor('/r', 'linux', there), '/r/cua/cua-driver')
+  assert.equal(screenDriverFor('/r', 'linux', () => false), undefined)
+  assert.equal(screenDriverFor('/r', 'win32', there), undefined)
+  assert.equal(screenDriverFor('/r', 'darwin', there), undefined)
 })

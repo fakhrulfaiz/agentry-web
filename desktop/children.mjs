@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, sym
 import { join } from 'node:path'
 import { HEADER } from './capability.mjs'
 import { homedir, userInfo } from 'node:os'
-import { BLANKED_NAMES, baseEnv, childEnv, hostEnv } from './env.mjs'
+import { BLANKED_NAMES, baseEnv, childEnv, cuaSession, hostEnv } from './env.mjs'
 import { loginShellPath, mergePaths } from './shell-path.mjs'
 import { fileUrl } from './fileurl.mjs'
 import { freePort } from './ports.mjs'
@@ -75,13 +75,16 @@ export const QUIET_WEB_RUNTIME = `
 `
 
 /** The rows of a profile patch this app writes itself; every other row is the person's (a model provider, say, saved by DSH in the same file). */
-const OWN_ROWS = new Set(['agents-api', 'mcp-composio', 'web-runtime'])
+const OWN_ROWS = new Set(['agents-api', 'mcp-composio', 'web-runtime', 'ui-cua', 'frame-forwarding', 'app-cast', 'cua-animations', 'cua-driver-adapter'])
 
-/** The rows of `text` that are not ours, as written. A row starts with `- ` in the first column and runs to the next. */
+/** The rows of `text` that are not ours, as written. A row starts with `- ` in the first column and runs to the next . */
 export function keptRows(text) {
   return text.split(/^(?=- )/mu).filter((row) => row.startsWith('- ')).filter((row) => {
-    const id = /^(?:- |  )id:[ \t]*["']?([^"'\s#]+)/mu.exec(row)?.[1]
-    return id === undefined || !OWN_ROWS.has(id)
+    // An `insert` row names its entries one level in; any other row has one id of its own.
+    const ids = row.startsWith('- insert:')
+      ? [...row.matchAll(/^ {4}- id:[ \t]*["']?([^"'\s#]+)/gmu)].map((m) => m[1])
+      : [/^(?:- |  )id:[ \t]*["']?([^"'\s#]+)/mu.exec(row)?.[1]]
+    return !ids.some((id) => id !== undefined && OWN_ROWS.has(id))
   }).map((row) => row.trimEnd()).join('\n')
 }
 
@@ -155,7 +158,7 @@ export async function startAgentry(opts, deps = {}) {
   let sandbox = opts.sandbox
   const apiStdinLine = () => {
     const service = sandbox?.()
-    return JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl], ...(service ? { sandbox: { url: service.url, key: service.key } } : {}), ...(opts.browser ? { browser: opts.browser } : {}), ...(trustedHosts.length ? { shared: trustedHosts } : {}) })
+    return JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl], ...(service ? { sandbox: { url: service.url, key: service.key } } : {}), ...(opts.browser ? { browser: opts.browser } : {}), ...(opts.cuaDriver ? { cuaDriver: { path: opts.cuaDriver, env: cuaSession(process.env) } } : {}), ...(trustedHosts.length ? { shared: trustedHosts } : {}) })
   }
   if (process.platform === 'win32') common.USERPROFILE = home
   const hostPath = opts.hostPath ?? (opts.hostSystem ? undefined : (() => { const sp = loginShellPath(process.platform); return sp ? mergePaths(sp, process.env.PATH, process.platform === 'win32' ? ';' : ':') : undefined })())

@@ -44,7 +44,7 @@ import { createSharing } from './sharing.mjs'
 import { createAgentSetup, prepareAgentPaths } from './agent-setup.mjs'
 import { agentEnv } from './env.mjs'
 import { findProgram, hostPathOf } from './shell-path.mjs'
-import { nodeBinaryFor } from './paths.mjs'
+import { nodeBinaryFor, screenDriverFor } from './paths.mjs'
 import { createScreenState } from './screen-state.mjs'
 import { agentAction } from './firstrun.mjs'
 import { DOT_COLORS, createWindowController } from './window.mjs'
@@ -227,7 +227,7 @@ function run() {
         openExternal: (url) => { void shell.openExternal(url) },
         changed: () => { if (handle) void listBrains({ apiUrl: handle.apiUrl, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } }, { refresh: true }) },
       })
-      handle = await startAgentry({ trustedHosts, hostPath, browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
+      handle = await startAgentry({ trustedHosts, hostPath, cuaDriver: screenDriverFor(resources), browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)

@@ -17,6 +17,8 @@
 #   PLAYWRIGHT_MCP_VERSION   default 0.0.80 (the browser tool of This computer, installed beside the API)
 #   NPM_VERSION   default 11.21.3 (what the app installs agents with, shipped beside the API)
 #   AGENTRY_DESKTOP_BUILD   build cache (default /tmp/agentry-desktop-build)
+#   AGENTRY_NO_SCREEN=1   leave out the Linux screen helper (cua-driver 0.41.3, MIT, Cua AI) and DSH's adapter for it. Otherwise the
+#                   helper is downloaded from trycua/cua's GitHub releases and checked against a pinned SHA-256 (a mismatch stops the build).
 #   NODE_WIN_VERSION  the node.exe shipped for Windows (default 24.22.3: DSH's engines are ^24.22.3 || >=26.13.1)
 #
 # Usage: scripts/desktop-assemble.sh [--target linux|win32] [--with-office]
@@ -77,7 +79,10 @@ build_cached web "$WEB_REPO" "$WEB_REF" 'pnpm install --frozen-lockfile ${PNPM_O
 rm -rf "$OUT"; mkdir -p "$OUT/dsh" "$OUT/plugin" "$OUT/web"
 
 echo "DSH $DSH_VERSION ..."
-printf '{"name":"agentry-dsh","private":true,"dependencies":{"@deepseek-ai/dsh":"%s"}}\n' "$DSH_VERSION" > "$OUT/dsh/package.json"
+# Linux: DSH's cua-driver adapter (experimental, not part of the dsh package) is installed beside it, for the screen.
+CUA_ADAPTER=
+if [ "$TARGET" = linux ] && [ "${AGENTRY_NO_SCREEN:-0}" != 1 ]; then CUA_ADAPTER=$(printf ',"@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp":"%s"' "$DSH_VERSION"); fi
+printf '{"name":"agentry-dsh","private":true,"dependencies":{"@deepseek-ai/dsh":"%s"%s}}\n' "$DSH_VERSION" "$CUA_ADAPTER" > "$OUT/dsh/package.json"
 (cd "$OUT/dsh" && npm install "${NPM_TARGET[@]}" --omit=dev --no-audit --no-fund >/dev/null)
 if [ "$OFFICE" = 0 ]; then
   rm -rf "$OUT"/dsh/node_modules/@deepseek-ai/libreoffice-kit-*
@@ -143,6 +148,30 @@ with zipfile.ZipFile(z) as f, open(dest, 'wb') as out:
     out.write(f.read(member))
 PY
   [ -s "$OUT/node/node.exe" ] || { echo "node.exe missing after extraction" >&2; exit 1; }
+fi
+
+# The screen helper for DSH's cua-driver adapter (Linux x64 only: Windows and macOS use DSH's own providers).
+rm -rf "$OUT/cua"
+if [ "$TARGET" = linux ] && [ "${AGENTRY_NO_SCREEN:-0}" != 1 ]; then
+  CC=$BUILD/cua-cache; mkdir -p "$CC" "$OUT/cua"
+  CUA_FILE=cua-driver-rs-0.41.3-linux-x86_64-binary.tar.gz; CUA_URL=https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.41.3/$CUA_FILE
+  CUA_SHA=a00a7bc4a648adbcbc93bfbf5a058daf71ce8838ee172e33b197aaf649ecee14
+  echo "screen helper $CUA_FILE ..."
+  [ -f "$CC/$CUA_FILE" ] || curl -fsSL "$CUA_URL" -o "$CC/$CUA_FILE"
+  GOT=$(sha256sum "$CC/$CUA_FILE" | awk '{print $1}')
+  if [ "$GOT" != "$CUA_SHA" ]; then rm -f "$CC/$CUA_FILE"; echo "screen helper download does not match its pinned SHA-256 (got '$GOT')" >&2; exit 1; fi
+  python3 -I - "$CC/$CUA_FILE" "$OUT/cua" <<'PY'
+import os, sys, tarfile
+archive, dest = sys.argv[1:3]
+with tarfile.open(archive) as t:
+    members = {os.path.basename(m.name): m for m in t.getmembers() if m.isfile()}
+    for name in ['cua-driver', 'cua-cursor-theme']:
+        path = os.path.join(dest, name)
+        with open(path, 'wb') as out: out.write(t.extractfile(members[name]).read())
+        os.chmod(path, 0o755)
+PY
+  cp "$WEB_REPO/desktop/third_party/cua-driver/LICENSE.md" "$OUT/cua/LICENSE.md"
+  du -sh "$OUT/cua"
 fi
 
 # No .env anywhere in what ships.

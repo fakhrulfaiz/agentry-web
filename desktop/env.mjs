@@ -79,3 +79,11 @@ export function agentEnv(platform, { home, path, system = process.env }) {
   const env = Object.fromEntries(names.filter((name) => system[name]).map((name) => [name, system[name]]))
   return { ...env, HOME: home, PATH: path, ...(platform === 'win32' ? { USERPROFILE: home } : { TERM: 'xterm-256color' }) }
 }
+
+/** The names of the desktop session cua-driver needs to see the screen (Linux); the guard sets only these. */
+export const CUA_SESSION_NAMES = ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP', 'DBUS_SESSION_BUS_ADDRESS']
+
+/** Those values from the shell's own environment, for the API child's start-up line. */
+export function cuaSession(system = process.env) {
+  return Object.fromEntries(CUA_SESSION_NAMES.filter((name) => system[name]).map((name) => [name, system[name]]))
+}

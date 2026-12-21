@@ -183,3 +183,8 @@ test('a start keeps the rows the person added to the profile and renews only our
   assert.equal(keptRows(kept), kept)
   assert.equal(keptRows(''), '')
 })
+
+test('the screen rows of the profile patch (the setting DSH saved on one, the adapter insert) are renewed with ours, not kept twice', () => {
+  const text = '- id: ui-cua\n  config:\n    enabled: true\n- insert:\n    - id: cua-driver-adapter\n      name: x\n- insert:\n    - id: mcp-server-notes\n      name: y\n'
+  assert.equal(keptRows(text), '- insert:\n    - id: mcp-server-notes\n      name: y')
+})
