@@ -47,3 +47,33 @@ API: `pnpm typecheck` and vitest for touched specs. Web: `pnpm typecheck`, unit 
 ## Task 6: upstream note
 
 `dsh-agents-api/docs/upstream/2026-12-21-cua-per-agent.md`: the small DSH change wanted (let a host exclude an Agent from computer use, so its tool, guidance and skill are not offered; e.g. a `cuaAccess.excludeAgent(agent)` or honouring `tools.restrict` deny for this provider's per-agent scope), why (tokens per chat, the switch), and the current call-time workaround.
+
+## Round 2 (2026-12-21): Linux and agent brains
+
+The user asked for both now; the round-1 fallbacks (no Linux screen, no screen for brains) are to be replaced.
+
+### Task 7 (API + desktop, Linux host): DSH's cua-driver adapter
+
+- Restore Linux-only cua-driver staging in `scripts/desktop-assemble.sh` and `desktop/electron-builder.config.mjs` from git history (before web commit `e78b285`: pinned 0.41.3, pinned SHA-256; Windows stays without it).
+- The desktop shell passes the shipped binary's path to the API child on its stdin line (`guard.mjs` sets e.g. `AGENTRY_CUA_DRIVER` in that process only, like the old `screen` entry); Linux only, only when the file exists.
+- The API's local profile patch (`profiles/local.patch.yml`) inserts, only when `AGENTRY_CUA_DRIVER` is set and the platform is Linux, `@deepseek-ai/dsh-computer-use` and `@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp` with `command: <that path>`, `args: [mcp]` (its README, "Minimal configuration"). Use `disabled: !!js` expressions; the patch must still load on Windows/macOS and in the server edition.
+- The gate (`src/screen/computer-use.ts`) covers these tools too: every tool whose name starts with `mcp__cua-driver-mcp__`, same rules (switch, Stop, once per chat).
+- Host-wide off (`host-switch.ts`): on Linux, switch the adapter row the same way if DSH allows (settings update or the row's `disabled`); if it cannot be switched live, leave it on and note the token cost.
+- Activity: if the adapter emits no `cua/operation-submit`, mark busy from the gate (each allowed call touches `screenActivity`).
+- No wait-while-you-use-it on Linux (DSH's `inputGap` is Windows only); note it.
+
+### Task 8 (API): computer use for agent brains
+
+- Restore the round-0 plumbing that handed a screen MCP server to coding runs (Claude Code, Codex, ACP) from git history (before API commit `7901668`: `host-target.ts`, `claude-control.ts`, `codex.ts`, `claude-code.ts`, `direct.ts`, `adapter.ts`, `browser-relay.ts`), but behind a new backend:
+  - a per-run relay (`openBrowserRelay` pattern) whose gate asks once per chat through the same `allowedChats` and `use_screen` question as `computer-use.ts` (one question covers the chat's own model and its brain), refuses with the switch off or after Stop, and touches `screenActivity`;
+  - forwarding to a stdio MCP child: Windows/macOS `dsh --profile cua-mcp` (the DSH CLI of this host, run on the API's own runtime: `process.execPath` with `ELECTRON_RUN_AS_NODE=1` when that is Electron; find the CLI entry in the installed `@deepseek-ai/dsh` package or `apps/cli/src/bin.ts` in dev), env `DSH_HOME` (the host's), `DSH_CUA_CONSENT=allow`; Linux: the shipped `cua-driver mcp` directly.
+  - The child starts with the run and ends with it.
+- Only when the brain's agent or bot has `screen: true` and the chat is on This computer.
+- Claude Code's own permission prompt for the relay's tools must not ask a second time (the old code handled this in `claude-control.ts`).
+
+### Task 9: checks and release
+
+- Tests: gate covers `mcp__cua-driver-mcp__*`; the brain relay refuses with the switch off and asks once per chat (shared with the chat's own calls); the profile patch loads with and without `AGENTRY_CUA_DRIVER`.
+- Live on this Linux machine if it has a display (WSLg): run the desktop app in dev (`pnpm desktop:dev`) or at least start the API with `AGENTRY_CUA_DRIVER` set and confirm the adapter mounts (`mcp__cua-driver-mcp__*` tools listed). Report what could not be run.
+- CHANGELOGs, `docs/desktop.md`, `AGENTS.md` Desktop section; version 0.8.10 in web and desktop.
+- Restart `api-dev` and `web-dev` with `hc`.
