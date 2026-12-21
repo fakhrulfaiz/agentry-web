@@ -4,6 +4,7 @@ import '../helpers/dom'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api } from '@/api/client'
 import type { Bot, Room, RoomMessage } from '@/api/types'
 
 const apiMock = vi.hoisted(() => ({
@@ -350,5 +351,23 @@ describe('BotRoom panels', () => {
     await screen.findByText('I shipped the renderer.')
     await user.click(screen.getByRole('button', { name: 'Open workspace panel' }))
     expect(screen.queryByTestId('preview-panel')).not.toBeInTheDocument()
+  })
+})
+
+describe('BotRoom in the desktop app', () => {
+  afterEach(() => { delete (window as unknown as { agentryHost?: unknown }).agentryHost })
+
+  it('opens your screen in a chat with no message yet', async () => {
+    ;(window as unknown as { agentryHost?: unknown }).agentryHost = { chooseFolder: vi.fn(), call: vi.fn(async () => undefined) }
+    const providers = vi.spyOn(api, 'listSandboxProviders').mockResolvedValue({ object: 'list', data: [{ name: 'host' }] } as never)
+    apiMock.getRoom.mockResolvedValue(dmRoom)
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [] })
+    apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
+    render(<BotRoom roomId="room_dm_ada" />)
+    const button = await screen.findByRole('button', { name: 'Its computer' })
+    await waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+    expect(await screen.findByTestId('screen-view')).toBeInTheDocument()
+    providers.mockRestore()
   })
 })

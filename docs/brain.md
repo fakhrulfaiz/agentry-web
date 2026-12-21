@@ -15,6 +15,6 @@ A brain is who thinks for a chat, agent or bot: Agentry's own loop (a model thro
 | Chat history, files, workspace folder, Stop, resume | Agentry stores them | Agentry stores them (the run is saved with its steps and changed files) |
 | Name, avatar, profile, status, unread | Agentry | Agentry |
 
-In the UI: a bot's details list the Agentry-only rows (What it remembers, Tools, Apps, Skills) greyed with "Agentry only" while an agent is its brain. Nothing is deleted: switch back and they apply again. Where it is chosen: the Default brain row (Settings, Plugins, Connect agents), the first-run Brain step on the desktop, a bot's Model selector, a chat's Brain selector. A saved agent's form has the same picker (and "Follow my default").
+In the UI: a bot's details list the Agentry-only rows (Tools, Apps, Skills, Subagents) greyed with "Agentry only" while an agent is its brain. Nothing is deleted: switch back and they apply again. Where it is chosen: the Default brain row (Settings, Plugins, Connect agents), the first-run Brain step on the desktop, a bot's Model selector, a chat's Brain selector. A saved agent's form has the same picker (and "Follow my default").
 
 A bot's learned notes are handed to its agent brain as background facts with the first task of the agent's session in that chat (one block, never instructions). Not built yet (backlog): notes for a plain chat's brain; the Agentry facade that gives an agent the connectors.

@@ -416,11 +416,13 @@ function Tab({
   )
 }
 
-export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: { sessionId: string; idle: boolean; environmentId?: string; onOpenCanvas?: (path: string) => void }) {
+/** `sessionId` is null for a chat with no message yet: only this computer's screen can be shown then. */
+export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: { sessionId: string | null; idle: boolean; environmentId?: string; onOpenCanvas?: (path: string) => void }) {
   const { state, actions } = usePreviewPanel()
   const [entries, setEntries] = useState<{ path: string; size?: number }[]>([])
   const [reloadKey, setReloadKey] = useState(0)
   const load = useCallback(() => {
+    if (sessionId === null) return
     api.listSessionArtifacts(sessionId).then((l) => setEntries(l.data), () => setEntries([]))
   }, [sessionId])
   const wasIdle = useRef(idle)
@@ -436,7 +438,7 @@ export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: {
   activeRef.current = state.active
   const watchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => { clearTimeout(watchTimer.current) }, [])
-  useFileWatch(sessionId, state.open, (paths) => {
+  useFileWatch(sessionId ?? '', state.open && sessionId !== null, (paths) => {
     clearTimeout(watchTimer.current)
     watchTimer.current = setTimeout(() => {
       load()
@@ -503,7 +505,7 @@ export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: {
       <div {...stylex.props(styles.card)}>
         <div {...stylex.props(styles.strip)}>
           <div role="tablist" aria-label="Open tabs" {...stylex.props(styles.tabs)}>
-            <Tab icon={HomeIcon} label="Start" home active={state.active === 'start'} onSelect={actions.showStart} />
+            {sessionId !== null && <Tab icon={HomeIcon} label="Start" home active={state.active === 'start'} onSelect={actions.showStart} />}
             {state.filesOpen && <Tab icon={FolderIcon} label="Files" active={showingFiles} onSelect={actions.showFiles} onClose={actions.closeFiles} />}
             {state.tabs.map((t) => (
               <Tab key={t.path} icon={kindOf(t.path, renderersFor(basename(t.path)).default).icon} label={basename(t.path)} active={state.active === t.path} onSelect={() => actions.openFile(t.path)} onDoubleClick={() => actions.pinTab(t.path)} onClose={() => actions.closeTab(t.path)} />
@@ -512,7 +514,7 @@ export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: {
               <Tab key={t.key} icon={CommandLineIcon} label={t.title} active={state.active === `term:${t.key}`} onSelect={() => actions.selectTerminal(t.key)} onClose={() => actions.closeTerminal(t.key)} />
             ))}
             {state.views.map((v) => (
-              <Tab key={v.key} icon={viewIcon(v.key)} label={v.title} active={state.active === `view:${v.key}`} onSelect={() => actions.openView(v.key, v.title)} onClose={() => actions.closeView(v.key)} />
+              <Tab key={v.key} icon={viewIcon(v.key)} label={v.title} active={state.active === `view:${v.key}`} onSelect={() => actions.openView(v.key, v.title)} onClose={() => { actions.closeView(v.key); if (sessionId === null) actions.close() }} />
             ))}
           </div>
           <div {...stylex.props(styles.stripEnd)}>
@@ -520,7 +522,9 @@ export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: {
             <IconButton label="Close panel" tooltip="Close panel" variant="ghost" size="sm" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={actions.close} />
           </div>
         </div>
-        {state.active === 'start' ? (
+        {sessionId === null ? (
+          activeView?.key === SCREEN_VIEW && <div {...stylex.props(styles.filesPage, styles.fillPage)}><ScreenView /></div>
+        ) : state.active === 'start' ? (
           <StartPage canTerminal={environmentId !== undefined} fileCount={entries.length} />
         ) : activeView ? (
           <div {...stylex.props(styles.filesPage, (activeView.key === BROWSER_VIEW || activeView.key === SCREEN_VIEW || activeView.key === PREVIEW_VIEW || isCanvasViewKey(activeView.key)) && styles.fillPage)}>

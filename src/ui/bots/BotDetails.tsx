@@ -83,8 +83,8 @@ type BotAgentSettings = {
 /** What every bot does, whatever is stored: learn, remember, and ask before using it. */
 const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 
-/** The sections that belong to Agentry's own loop (its notes, tools, apps and skills): with an agent as the brain they do not apply (`docs/brain.md`). */
-const AGENTRY_ONLY: ReadonlySet<Section> = new Set<Section>(['memory', 'tools', 'apps', 'skills', 'subagents'])
+/** The sections that belong to Agentry's own loop (tools, apps, skills, subagents): with an agent as the brain they do not apply. Its notes do: the agent is handed them (`docs/brain.md`). */
+const AGENTRY_ONLY: ReadonlySet<Section> = new Set<Section>(['tools', 'apps', 'skills', 'subagents'])
 
 const FOLLOW_DEFAULT = 'brain-default'
 

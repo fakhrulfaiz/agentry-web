@@ -632,14 +632,12 @@ export function BotRoom({ roomId }: { roomId: string }) {
         </LayoutContent>
       }
     />
-    {sessionId !== null && (
-      <PreviewPanel
-        key={sessionId}
-        sessionId={sessionId}
-        idle={state.room?.busy !== true}
-        {...(environmentId === undefined ? {} : { environmentId })}
-      />
-    )}
+    <PreviewPanel
+      key={sessionId ?? 'new'}
+      sessionId={sessionId}
+      idle={state.room?.busy !== true}
+      {...(environmentId === undefined ? {} : { environmentId })}
+    />
     </HStack>
     </BotDock>
     </SessionFilesContext.Provider>

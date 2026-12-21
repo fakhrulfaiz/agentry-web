@@ -112,7 +112,7 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
           size="sm"
           variant="ghost"
           aria-pressed={onComputer}
-          isDisabled={!desktop && !hasSession}
+          isDisabled={!desktop && !ownScreen && !hasSession}
           icon={<Icon icon={ComputerDesktopIcon} color={onComputer ? 'accent' : undefined} />}
           onClick={() => {
             if (desktop) return botPanel.toggle('watch')
