@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '@/api/types'
 
@@ -56,6 +57,13 @@ describe('a bot with an agent as its brain', () => {
     expect(button('Tools')).toBeEnabled()
     expect(button('Apps')).toBeEnabled()
     expect(row('Apps')).not.toHaveTextContent('Not with')
+  })
+
+  it('warns in Tools that Claude Code keeps its own terminal, files and web', async () => {
+    open('claude-code')
+    await waitFor(() => expect(row('Tools')).not.toHaveTextContent('Not with'))
+    await userEvent.setup().click(button('Tools'))
+    expect(await screen.findByText('Claude Code’s own terminal, files and web stay on')).toBeInTheDocument()
   })
 
   it('keeps them off for another agent', async () => {

@@ -656,6 +656,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         <VStack gap={3}>
           {error !== null && <Banner status="error" title={error} />}
           {configLoading || agentSettings === null ? <Text type="supporting" color="secondary">Loading settings…</Text> : <>
+            {section === 'tools' && bridged && <Banner status="warning" title={`${agentName}’s own terminal, files and web stay on`} />}
             {section === 'tools' && <CapabilitiesPanel
               groups={capData.groups}
               presets={capData.presets}
