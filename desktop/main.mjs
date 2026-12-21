@@ -23,6 +23,7 @@ import { listBrains, saveBrain } from './brain.mjs'
 import { listProviders, discoverModels, saveProvider } from './models.mjs'
 import { registerFolderDialogIpc } from './folder-dialog.mjs'
 import { defaultWorkspace, prepareWorkspace, workspaceMessage } from './workspace.mjs'
+import { grantFolder } from './folder-access.mjs'
 import { createLifecycle } from './lifecycle.mjs'
 import { runtimeProblem } from './runtime-check.mjs'
 import { signIn } from './signin.mjs'
@@ -123,11 +124,20 @@ function run() {
   let workspaceRoot = null
   let keyOnly = false
 
+  /** Once per folder (Windows): see folder-access.mjs. */
+  async function allowOwnFolder(folder) {
+    if (settings.workspaceGranted === folder || !(await grantFolder(folder))) return
+    settings = { ...settings, workspaceGranted: folder }
+    // Before setup is finished nothing is saved: a settings file would end the first run.
+    if (!settings.firstRun) saveSettings(userData, settings)
+  }
+
   /** Saves a new workspace folder (null = the default) and restarts the API on it. */
   async function changeWorkspace(value) {
     const result = prepareWorkspace({ chosen: value ?? defaultRoot(), dataDir: userData })
     if (!result.path) return { error: result.error, message: workspaceMessage(result.error) }
     applySettings({ workspaceRoot: value === null ? null : result.path })
+    void allowOwnFolder(result.path)
     if (result.path !== workspaceRoot) {
       workspaceRoot = result.path
       await handle?.update({ workspaceRoot })
@@ -211,6 +221,7 @@ function run() {
       windows?.setState(state)
     }
     workspaceRoot = startupWorkspace()
+    void allowOwnFolder(workspaceRoot)
     try {
       const sharing = createSharing({ get: () => settings, save: (next) => applySettings(next), handle: () => handle })
       shareControl = sharing
