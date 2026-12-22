@@ -108,21 +108,23 @@ function NewChatInner() {
   const [wantedProject] = useState(() => params.get('project'))
   // `?agent=` (the sidebar's Ask Agentry) preselects that agent in the agent menu.
   const [wantedAgent] = useState(() => params.get('agent'))
+  // `?runs_on=` (an external agent's New chat) starts with that agent as the Brain.
+  const [wantedOutside] = useState(() => params.get('runs_on'))
   const [initialValue] = useState(() => seedText(seed) ?? (schedule === '1' ? scheduleSeedText() : peekDraft() ?? promptText(prompt)))
   useEffect(clearDraft, [])
   useEffect(() => {
     // Clean the URL so presets don't linger; the outer wrapper ignores this cleanup navigation.
-    if (seed !== null || (createParam !== null && draftKind === null) || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null) {
+    if (seed !== null || (createParam !== null && draftKind === null) || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null || wantedOutside !== null) {
       router.replace('/', { scroll: false })
     }
-  }, [seed, createParam, draftKind, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, router])
+  }, [seed, createParam, draftKind, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, wantedOutside, router])
   const commands = useSkillCommands()
   const [models, setModels] = useState<ModelOption[] | null>(null)
   const [model, setModel] = useState('')
   const [effort, setEffort] = useState<EffortChoice>('auto')
   // External agents: the one picked here (null: Agentry's own loop), or undefined to follow the saved
   // agent or the default. What a tile or a link asks for needs Agentry's tools, so those start on Agentry.
-  const [pickedOutside, setPickedOutside] = useState<OutsideBrain | null | undefined>(() => (seed !== null || schedule !== null || prompt !== null ? null : undefined))
+  const [pickedOutside, setPickedOutside] = useState<OutsideBrain | null | undefined>(() => (wantedOutside ? { runs_on: wantedOutside } : seed !== null || schedule !== null || prompt !== null ? null : undefined))
   const harnessList = useHarnesses()
   const defaultBrain = useDefaultBrain()
   // Saved agents for the agent menu; '' is the default agent. A failed load just hides the menu.
@@ -539,8 +541,9 @@ function actionKeyFrom(params: { get(name: string): string | null }): string | n
   const fresh = params.get('fresh')
   const create = params.get('create')
   const agent = params.get('agent')
-  if (seed || create || schedule || prompt || environment || project || agent) {
-    return `preset:${seed ?? ''}|${create ?? ''}|${schedule ?? ''}|${prompt ?? ''}|${environment ?? ''}|${project ?? ''}|${agent ?? ''}`
+  const outside = params.get('runs_on')
+  if (seed || create || schedule || prompt || environment || project || agent || outside) {
+    return `preset:${seed ?? ''}|${create ?? ''}|${schedule ?? ''}|${prompt ?? ''}|${environment ?? ''}|${project ?? ''}|${agent ?? ''}|${outside ?? ''}`
   }
   if (fresh) return `fresh:${fresh}`
   return null

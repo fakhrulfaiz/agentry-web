@@ -110,6 +110,8 @@ export interface Harness {
   name: string
   kind: 'api' | 'coding' | 'agent'
   description?: string
+  /** What an external agent is written with (`langgraph`, `crewai`), when known. */
+  framework?: string
   available: boolean
   reason?: string
   where: Array<'desktop' | 'sandbox'>

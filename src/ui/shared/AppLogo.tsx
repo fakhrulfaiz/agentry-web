@@ -12,7 +12,7 @@ import { useState } from 'react'
 import { logoUrl } from '@/connectors/catalog'
 
 /** Slugs with a saved copy in `public/logos/<slug>.svg`. */
-const SAVED = new Set(['claude', 'codex', 'openai', 'gemini', 'cursor', 'grok', 'openclaw', 'opencode', 'chrome', 'edge', 'brave', 'firefox', 'chromium'])
+const SAVED = new Set(['claude', 'codex', 'openai', 'gemini', 'cursor', 'grok', 'openclaw', 'opencode', 'chrome', 'edge', 'brave', 'firefox', 'chromium', 'langgraph', 'crewai'])
 
 // Logos are drawn for light pages, so they sit on a white tile in both themes.
 const styles = stylex.create({

@@ -1,8 +1,9 @@
 'use client'
 
 /** What can answer a chat, read once and shared for half a minute: for the places that only need an agent's name. */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { memoize } from '@/api/memo'
+import { externalAgents } from '@/agents/external'
 import { modelName } from './brain'
 import { harnesses, type Harness } from './tools'
 
@@ -19,6 +20,21 @@ export function useHarnesses(enabled = true): Harness[] {
     return () => { live = false }
   }, [enabled])
   return list
+}
+
+/** The external agents (`null` until the list is read, none when it cannot be), and a call that reads them again. */
+export function useExternalAgents(): [Harness[] | null, () => void] {
+  const [list, setList] = useState<Harness[] | null>(null)
+  const live = useRef(true)
+  const read = useCallback(() => {
+    harnessesMemo.get().then((data) => { if (live.current) setList(externalAgents(data)) }, () => { if (live.current) setList((now) => now ?? NONE) })
+  }, [])
+  useEffect(() => {
+    live.current = true
+    read()
+    return () => { live.current = false }
+  }, [read])
+  return [list, useCallback(() => { harnessesMemo.clear(); read() }, [read])]
 }
 
 /** Turns a stored model id into words (see `modelName`); an ordinary model keeps its id. */
