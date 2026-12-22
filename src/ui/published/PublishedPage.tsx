@@ -20,7 +20,7 @@ import { Timestamp } from '@astryxdesign/core/Timestamp'
 import { VStack } from '@astryxdesign/core/VStack'
 import { GlobeAltIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { PublishedSite, VaultSecretList } from '@/api/types'
 import { useFeature } from '@/ui/shell/features'
@@ -33,6 +33,7 @@ import { FormDialog } from '@/ui/shared/FormDialog'
 import { useChatHref, usePageScope } from '@/ui/shared/page-scope'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 import { SourcePicker } from '@/ui/shared/SourcePicker'
+import { useCachedState } from '@/ui/page-cache'
 import { PublishHosts } from './PublishHosts'
 import { PublishSite, type SiteBuilders } from './PublishSite'
 
@@ -59,14 +60,15 @@ export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
   const router = useRouter()
   const scope = usePageScope()
   const chatHref = useChatHref()
-  const [vault, setVault] = useState<VaultSecretList | null>(null)
+  const [vault, setVault] = useCachedState<VaultSecretList>('published.vault')
   const loadVault = useCallback(() => {
     // Without the Vault the hosts section stays away; the sites still show.
     api.listVaultSecrets().then(setVault, () => setVault(null))
   }, [])
   useEffect(loadVault, [loadVault])
-  const [sites, setSites] = useState<PublishedSite[] | null>(null)
-  const [names, setNames] = useState<Map<string, string | null>>(new Map())
+  const [sites, setSites] = useCachedState<PublishedSite[]>('published.sites')
+  const [cachedNames, setNames] = useCachedState<Map<string, string | null>>('published.names')
+  const names = useMemo(() => cachedNames ?? new Map<string, string | null>(), [cachedNames])
   const [error, setError] = useState<string | null>(null)
   const [from, setFrom] = useState('')
   const [asking, setAsking] = useState<PublishedSite | null>(null)

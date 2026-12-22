@@ -4,15 +4,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { memoize } from '@/api/memo'
 import { externalAgents } from '@/agents/external'
+import { cached, remember } from '@/ui/page-cache'
 import { modelName } from './brain'
 import { harnesses, type Harness } from './tools'
 
 const NONE: Harness[] = []
-export const harnessesMemo = memoize(async () => (await harnesses.list()).data ?? NONE, 30_000)
+export const harnessesMemo = memoize(async () => remember('harnesses', (await harnesses.list()).data ?? NONE), 30_000)
 
 /** The list; empty until read, on an error, and while `enabled` is false (nothing is asked then). */
 export function useHarnesses(enabled = true): Harness[] {
-  const [list, setList] = useState<Harness[]>(NONE)
+  const [list, setList] = useState<Harness[]>(() => cached<Harness[]>('harnesses') ?? NONE)
   useEffect(() => {
     if (!enabled) return
     let live = true
@@ -24,7 +25,7 @@ export function useHarnesses(enabled = true): Harness[] {
 
 /** The external agents (`null` until the list is read, none when it cannot be), and a call that reads them again. */
 export function useExternalAgents(): [Harness[] | null, () => void] {
-  const [list, setList] = useState<Harness[] | null>(null)
+  const [list, setList] = useState<Harness[] | null>(() => { const last = cached<Harness[]>('harnesses'); return last === undefined ? null : externalAgents(last) })
   const live = useRef(true)
   const read = useCallback(() => {
     harnessesMemo.get().then((data) => { if (live.current) setList(externalAgents(data)) }, () => { if (live.current) setList((now) => now ?? NONE) })

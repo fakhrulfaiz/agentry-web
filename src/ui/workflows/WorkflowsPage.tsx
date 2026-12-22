@@ -24,6 +24,7 @@ import { FormDialog } from '@/ui/shared/FormDialog'
 import { PageTitle } from '@/ui/shared/PageTitle'
 import { STATUS } from '@/ui/workflows/node-look'
 import { explain } from '@/ui/workflows/use-workflow'
+import { useCachedState } from '@/ui/page-cache'
 
 const styles = stylex.create({
   // StyleX cannot read PAGE_PADDING from another file; keep the two alike.
@@ -32,7 +33,7 @@ const styles = stylex.create({
 
 export function WorkflowsPage() {
   const router = useRouter()
-  const [workflows, setWorkflows] = useState<WorkflowListEntry[] | null>(null)
+  const [workflows, setWorkflows] = useCachedState<WorkflowListEntry[]>('workflows')
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<WorkflowListEntry | null>(null)

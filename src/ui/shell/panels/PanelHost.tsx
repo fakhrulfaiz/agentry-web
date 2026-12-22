@@ -1,13 +1,12 @@
 'use client'
 
 import * as stylex from '@stylexjs/stylex'
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { PanelKind } from './panel-kind'
 
 /** Exponential ease-out: arrives fast, settles slowly. */
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
 const OPEN_MS = 250
-const CLOSE_MS = 180
 const NO_MOTION = '@media (prefers-reduced-motion: reduce)'
 
 const settleIn = stylex.keyframes({
@@ -21,32 +20,21 @@ const styles = stylex.create({
     gridTemplateColumns: '0fr',
     flexShrink: 0,
     minWidth: 0,
-    transitionProperty: 'grid-template-columns',
-    transitionDuration: `${CLOSE_MS}ms`,
-    transitionTimingFunction: EASE,
-    [NO_MOTION]: { transitionDuration: '0ms' },
   },
-  frameOpen: { gridTemplateColumns: '1fr', transitionDuration: `${OPEN_MS}ms` },
+  frameOpen: { gridTemplateColumns: '1fr' },
   clip: { minWidth: 0, overflow: 'hidden', position: 'relative', height: '100dvh' },
   layer: { height: '100%', animationDuration: `${OPEN_MS}ms`, animationTimingFunction: EASE, animationFillMode: 'both', animationName: settleIn, [NO_MOTION]: { animationName: 'none' } },
   hidden: { display: 'none' },
 })
 
 /**
- * The second panel beside the rail. It opens and closes by width (the page beside it takes the room), keeps its content at its own
- * width so nothing reflows while it moves, and cross-fades when the section changes. `render` makes the content of a kind.
+ * The second panel beside the rail. It opens and closes at once, in the same frame as the page it belongs to: an
+ * animated width dragged the centred page sideways on every click. Only the panel's own content fades in. `render`
+ * makes the content of a kind.
  */
 export function PanelHost({ kind, render }: { kind: PanelKind | null; render: (kind: PanelKind) => ReactNode }) {
-  // The last kind stays rendered while the panel closes, so its content slides away with the width instead of vanishing.
-  const [shown, setShown] = useState<PanelKind | null>(kind)
-  useEffect(() => {
-    if (kind !== null) { setShown(kind); return undefined }
-    const done = window.setTimeout(() => setShown(null), CLOSE_MS)
-    return () => window.clearTimeout(done)
-  }, [kind])
-
   const open = kind !== null
-  const content = kind ?? shown
+  const content = kind
   return (
     <div {...stylex.props(styles.frame, open && styles.frameOpen)} data-testid="panel-host" data-open={open ? 'true' : 'false'} aria-hidden={open ? undefined : true} {...(open ? {} : { inert: true })}>
       <div {...stylex.props(styles.clip)}>

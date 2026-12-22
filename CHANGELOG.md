@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-23: Pages no longer slide sideways when you change section: the side panel opens and closes at once instead of animating its width.
+- 2026-12-23: A page you have already opened shows its last data at once and refreshes behind it (Workflows, Kanban, Published, Memory, Usage, Plugins tools, Sandboxes, new chat, the Bots pages and bot chats). On a first visit, Bots pages and bot chats show a page outline instead of a spinner at the top.
+- 2026-12-23: "Recent files" on the new-chat page holds its place while it loads, so the composer no longer jumps.
 - 2026-12-22: Agents open on an Overview: a picture of the brain that answers and what it uses (tools, skills, apps, MCP servers, learning, web browser, screen, subagents, the agents it hands work to), with approvals drawn around what asks first. Only what is on and applies to that brain is there. Choosing a part shows its details, Edit goes to its settings, and unsaved changes show at once. A new agent still starts on Basics. On a narrow screen Overview and Settings are two tabs.
 - 2026-12-22: Bot details have the same Overview, with the bot's channels, routines, computer and the bots it can ask.
 - 2026-12-22: An agent's picture that is a little too tall shrinks to fit, and the zoom buttons no longer cover its last step.

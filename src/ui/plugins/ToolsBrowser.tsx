@@ -26,6 +26,7 @@ import type { AppToolEntry, McpServer, ToolGroupInfo } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { fieldsOf, kindWords } from '@/plugins/tool-schema'
 import { FilterChips, type FilterChip } from '@/ui/shared/FilterChips'
+import { useCachedState } from '@/ui/page-cache'
 import { ToolTry, type ToolRun } from './ToolTry'
 
 const WIDE = '@media (min-width: 1024px)'
@@ -200,7 +201,7 @@ type Filter = 'all' | Source
 
 export function ToolsBrowser() {
   const asked = useSearchParams().get('tool')
-  const [data, setData] = useState<Loaded | null>(null)
+  const [data, setData] = useCachedState<Loaded>('plugins.tools')
   const [selected, setSelected] = useState<string | null>(asked)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -214,7 +215,7 @@ export function ToolsBrowser() {
     return () => {
       live = false
     }
-  }, [])
+  }, [setData])
 
   const entries = useMemo(() => (data === null ? [] : entriesOf(data)), [data])
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)

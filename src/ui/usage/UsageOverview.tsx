@@ -28,6 +28,7 @@ import { goToLogin } from '@/chat/use-conversation'
 import { HUES } from '@/ui/brand/palette'
 import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { change, preciseMoney, previousDates, rangeDates, share, tokens, USAGE_RANGES, type UsageRange } from '@/usage/format'
+import { cached as lastLoaded, remember } from '@/ui/page-cache'
 import { DailyChart, dayLabel, type UsageMetric } from './DailyChart'
 
 type Board = 'model' | 'bot' | 'agent' | 'day'
@@ -125,15 +126,21 @@ export function UsageOverview({ onSetPrice }: { onSetPrice?: () => void }) {
     let live = true
     setError(null)
     const dates = rangeDates(range)
+    const key = `usage.${range}`
+    const apply = ([nextDays, nextModels, nextBefore]: [UsageReport, UsageReport, UsageReport | null]) => {
+      setDays(nextDays)
+      setModels(nextModels)
+      setBefore(nextBefore)
+    }
+    const last = lastLoaded<[UsageReport, UsageReport, UsageReport | null]>(key)
+    if (last !== undefined) apply(last)
     Promise.all([
       api.getUsage({ ...dates, group: 'day' }),
       api.getUsage({ ...dates, group: 'model' }),
       api.getUsage({ ...previousDates(range), group: 'day' }).catch(() => null),
-    ]).then(([nextDays, nextModels, nextBefore]) => {
-      if (!live) return
-      setDays(nextDays)
-      setModels(nextModels)
-      setBefore(nextBefore)
+    ]).then((next) => {
+      remember(key, next)
+      if (live) apply(next)
     }, (err) => { if (live) fail(err) })
     return () => { live = false }
   }, [range, fail])

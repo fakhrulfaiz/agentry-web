@@ -6,16 +6,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { isOutside, type Brain, type ToolBrain } from '@/coding/brain'
 import { codingTools } from '@/coding/tools'
+import { cached, remember } from '@/ui/page-cache'
 
 const key = (sessionId: string): string => `agentry.brain.${sessionId}`
 const OWN = 'agentry'
 
 /** The owner's default brain: `undefined` until read, null for Agentry's own loop or when it cannot be read. */
 export function useDefaultBrain(): Brain | null | undefined {
-  const [brain, setBrain] = useState<Brain | null | undefined>(undefined)
+  const [brain, setBrain] = useState<Brain | null | undefined>(() => cached<Brain | null>('brain.default'))
   useEffect(() => {
     let alive = true
-    void codingTools.list().then((list) => { if (alive) setBrain(list?.default_brain ?? null) }, () => { if (alive) setBrain(null) })
+    void codingTools.list().then((list) => { const next = remember('brain.default', list?.default_brain ?? null); if (alive) setBrain(next) }, () => { if (alive) setBrain(null) })
     return () => { alive = false }
   }, [])
   return brain

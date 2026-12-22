@@ -10,6 +10,7 @@ import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, BotComputer, OAIAgentSession } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import type { PageScope } from '@/ui/shared/page-scope'
+import { cached, remember } from '@/ui/page-cache'
 import { chatHref } from './room-navigation'
 
 const SESSIONS_PER_BOT = 100
@@ -51,7 +52,7 @@ export function buildBotScope(bots: readonly Bot[], sessionsByBot: ReadonlyMap<s
 }
 
 export function useBotScope(): BotScopeState {
-  const [scope, setScope] = useState<PageScope | null>(null)
+  const [scope, setScope] = useState<PageScope | null>(() => cached<PageScope>('bots.scope') ?? null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
@@ -63,7 +64,7 @@ export function useBotScope(): BotScopeState {
         const lists = await Promise.all(bots.data.map((bot) => api.listSessions({ metadata: { bot_id: bot.id }, limit: SESSIONS_PER_BOT })))
         const byBot = new Map(bots.data.map((bot, index) => [bot.id, lists[index]?.data ?? []] as const))
         const environments = computers.data.flatMap((row) => (row.environment_id === null ? [] : [row.environment_id]))
-        if (live) setScope(buildBotScope(bots.data, byBot, environments, computers.data))
+        if (live) setScope(remember('bots.scope', buildBotScope(bots.data, byBot, environments, computers.data)))
       } catch (err) {
         if (isSignedOut(err)) return goToLogin()
         if (live) setError(err instanceof ApiError ? err.message : 'Could not load your bots.')

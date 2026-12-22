@@ -7,15 +7,17 @@
  */
 import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { DocumentIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { api } from '@/api/client'
 import { deliverableEntries } from '@/artifacts/artifact'
 import { sessionTitle } from '@/ui/shell/group'
+import { useCachedState } from '@/ui/page-cache'
 
 const CHATS = 6
 const SHOWN = 4
@@ -52,7 +54,7 @@ interface Recent {
 }
 
 export function RecentFiles() {
-  const [items, setItems] = useState<Recent[]>([])
+  const [items, setItems] = useCachedState<Recent[]>('newchat.recent')
   useEffect(() => {
     let alive = true
     ;(async () => {
@@ -78,17 +80,20 @@ export function RecentFiles() {
         return true
       })
       if (alive) setItems(unique.slice(0, SHOWN))
-    })().catch(() => undefined)
+    })().catch(() => { if (alive) setItems((last) => last ?? []) })
     return () => {
       alive = false
     }
-  }, [])
-  if (items.length === 0) return null
+  }, [setItems])
+  if (items?.length === 0) return null
   return (
     <VStack gap={2}>
       <Text type="supporting" color="secondary">Recent files</Text>
       <ul aria-label="Recent files" {...stylex.props(styles.row)}>
-        {items.map((item) => (
+        {items === null && Array.from({ length: 2 }, (_, index) => (
+          <li key={index} aria-hidden="true"><Skeleton height={58} index={index} /></li>
+        ))}
+        {items?.map((item) => (
           <li key={`${item.sessionId}:${item.path}`} {...stylex.props(styles.item)}>
             <Icon icon={DocumentIcon} size="md" color="secondary" />
             <div {...stylex.props(styles.text)}>

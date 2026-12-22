@@ -62,6 +62,7 @@ import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, in
 import { canChatIn, environmentMenuLabel, NEW_SANDBOX, templateSummary } from '@/ui/sandboxes/format'
 import { brainLabel, brainName, brainOf, isOutside, type OutsideBrain } from '@/coding/brain'
 import { useHarnesses } from '@/coding/use-harnesses'
+import { cached, remember } from '@/ui/page-cache'
 import { pickModel, readModelCookie } from './model-cookie'
 import { useDefaultBrain } from './use-chat-brain'
 
@@ -119,8 +120,8 @@ function NewChatInner() {
     }
   }, [seed, createParam, draftKind, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, wantedOutside, router])
   const commands = useSkillCommands()
-  const [models, setModels] = useState<ModelOption[] | null>(null)
-  const [model, setModel] = useState('')
+  const [models, setModels] = useState<ModelOption[] | null>(() => cached<ModelOption[]>('newchat.models') ?? null)
+  const [model, setModel] = useState(() => (models === null ? '' : pickModel(availableIds(models), readModelCookie())))
   const [effort, setEffort] = useState<EffortChoice>('auto')
   // External agents: the one picked here (null: Agentry's own loop), or undefined to follow the saved
   // agent or the default. What a tile or a link asks for needs Agentry's tools, so those start on Agentry.
@@ -128,7 +129,7 @@ function NewChatInner() {
   const harnessList = useHarnesses()
   const defaultBrain = useDefaultBrain()
   // Saved agents for the agent menu; '' is the default agent. A failed load just hides the menu.
-  const [agents, setAgents] = useState<OAIAgent[]>([])
+  const [agents, setAgents] = useState<OAIAgent[]>(() => cached<OAIAgent[]>('newchat.agents') ?? [])
   const [agentId, setAgentId] = useState('')
   const savedAgent = agents.find((a) => a.id === agentId)
   const savedBrain = savedAgent === undefined ? undefined : brainOf(savedAgent)
@@ -152,7 +153,7 @@ function NewChatInner() {
   const [agentsLoaded, setAgentsLoaded] = useState(false)
   const [environmentsLoaded, setEnvironmentsLoaded] = useState(false)
   const [freshLoading, setFreshLoading] = useState(true)
-  const [usableEnvironments, setUsableEnvironments] = useState<SandboxEnvironment[]>([])
+  const [usableEnvironments, setUsableEnvironments] = useState<SandboxEnvironment[]>(() => cached<SandboxEnvironment[]>('newchat.environments') ?? [])
   const [freshEnvironments, setFreshEnvironments] = useState<{ id: string; name: string; group: 'new'; description?: string }[]>([])
   const folderOffered = chooseFolderOffered(usableEnvironments)
   const environments = useMemo(
@@ -179,7 +180,7 @@ function NewChatInner() {
 
   const loadModels = useCallback(async () => {
     try {
-      const list = await api.models()
+      const list = remember('newchat.models', await api.models())
       setModels(list)
       const ids = availableIds(list)
       setModel((current) => (current && ids.includes(current) ? current : pickModel(ids, readModelCookie())))
@@ -204,7 +205,7 @@ function NewChatInner() {
       .then(() => api.listAgents())
       .catch(() => null)
       .then((list) => {
-        if (list) setAgents(list.data)
+        if (list) setAgents(remember('newchat.agents', list.data))
         setAgentsLoaded(true)
       })
   }, [])
@@ -214,7 +215,7 @@ function NewChatInner() {
       .catch(() => null)
       .then((list) => {
         // Running and stopped sandboxes (a stopped one starts on send) and ready local environments.
-        if (list) setUsableEnvironments(list.data.filter(canChatIn))
+        if (list) setUsableEnvironments(remember('newchat.environments', list.data.filter(canChatIn)))
         setEnvironmentsLoaded(true)
       })
   }, [])

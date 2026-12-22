@@ -210,8 +210,9 @@ export function SandboxesPage() {
   const [templates, setTemplates] = useCachedState<SandboxTemplate[]>('sandboxes.templates')
   const [providers, setProviders] = useCachedState<SandboxProvider[]>('sandboxes.providers')
   const [runtimes, setRuntimes] = useCachedState<SandboxRuntimes>('sandboxes.runtimes')
-  const [me, setMe] = useState<Me | null>(null)
-  const [snapshots, setSnapshots] = useState<EnvironmentSnapshot[]>([])
+  const [me, setMe] = useCachedState<Me>('sandboxes.me')
+  const [cachedSnapshots, setSnapshots] = useCachedState<EnvironmentSnapshot[]>('sandboxes.snapshots')
+  const snapshots = cachedSnapshots ?? []
   const [snapNewFrom, setSnapNewFrom] = useState<EnvironmentSnapshot | null>(null)
   const [snapDeleting, setSnapDeleting] = useState<EnvironmentSnapshot | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -336,7 +337,7 @@ export function SandboxesPage() {
     setSnapDeleting(null)
     try {
       await api.deleteEnvironmentSnapshot(snap.id)
-      setSnapshots((cur) => cur.filter((x) => x.id !== snap.id))
+      setSnapshots((cur) => (cur ?? []).filter((x) => x.id !== snap.id))
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
       setError(err instanceof ApiError ? err.message : 'Could not delete the snapshot.')

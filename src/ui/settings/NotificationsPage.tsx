@@ -20,6 +20,7 @@ import type { NotificationKind, NotificationSettings, NotificationSettingsPatch 
 import { goToLogin } from '@/chat/use-conversation'
 import { browserTimeZone } from '@/schedule/form'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { useCachedState } from '@/ui/page-cache'
 
 const KINDS: Array<{ kind: NotificationKind; title: string; description: string }> = [
   { kind: 'needs_you', title: 'Needs you', description: 'Something is waiting for your answer: an approval, a question, a sign-in.' },
@@ -32,7 +33,7 @@ const KINDS: Array<{ kind: NotificationKind; title: string; description: string 
 const DEFAULT_QUIET = { start: '22:00', end: '07:00' }
 
 export function NotificationsPage({ onOpenChannels }: { onOpenChannels(): void }) {
-  const [settings, setSettings] = useState<NotificationSettings | null>(null)
+  const [settings, setSettings] = useCachedState<NotificationSettings>('settings.notifications')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [testing, setTesting] = useState(false)
