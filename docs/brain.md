@@ -15,15 +15,15 @@ A brain is who thinks for a chat, agent or bot: Agentry's own loop (a model thro
 | Chat history, files, workspace folder, Stop, resume | Agentry stores them | Agentry stores them (the run is saved with its steps and changed files) |
 | Name, avatar, profile, status, unread | Agentry | Agentry |
 
-In the UI: a bot's details grey what its agent brain does not get (Tools and Apps unless the bridge applies, Skills: "Not with <agent>"; Subagents: "<agent>'s own"). Nothing is deleted: switch back and they apply again. Where it is chosen: the Default brain row (Settings, Plugins, Connect agents), the first-run Brain step on the desktop, a bot's Model selector, a chat's Brain selector. A saved agent's form has the same picker (and "Follow my default").
+In the UI: a bot's details grey what its agent brain does not get (Tools and Apps unless the bridge applies, Skills: "Not with <agent>"; Subagents: "<agent>'s own"). Nothing is deleted: switch back and they apply again. It is chosen with two pickers side by side (`src/ui/agents/BrainPickers.tsx`): **Brain** (who answers: Agentry, an agent, an external agent; one row each) and **Model** (only what that brain offers, its default first, by name when the brain says it). No Model picker while the default is followed or when the brain offers no choice. Another brain starts on its default model. Models of Claude Code, Codex and the other agents are read from the program itself, without a prompt (`POST /agents/coding-tools/{tool}/models`); when that fails the reason shows and a saved model stays. Where it is chosen: the Default brain row (Settings, Plugins, Connect agents), the first-run Brain step on the desktop, a bot's details, a saved agent's form (both with "Follow my default"), and the composer: a new chat offers Agentry and the external agents, an existing chat Agentry and the agents. A chat with a saved agent uses that agent's brain and model before the default.
 
 A bot's learned notes are handed to its agent brain as background facts with the first task of the agent's session in that chat (one block, never instructions). Not built yet (backlog): notes for a plain chat's brain; the bridge for Codex and ACP agents, and Skills and the built-in tool switches for any agent.
 
-## Your own agents, outside Agentry (2026-12-22)
+## External agents (2026-12-22)
 
 A third kind: an agent you run yourself (LangGraph, CrewAI, …), which the API lists in `GET /agents/harnesses` with `kind: 'agent'`. A chat, bot, saved agent or the default says so with `runs_on` (its id) and `model` (one of its own models, or null), never together with `brain`. `src/coding/brain.ts` holds both kinds as one `Brain`; `brainFields()` gives the update that chooses one and clears the other.
 
 - It brings everything itself: instructions, tools, apps, skills, memory, approvals, reasoning effort and subagents are off ("Not with <agent>"), and files cannot be attached.
 - A chat keeps the agent it started with. A bot can change; its open chat stays with the old one, a new chat takes the change.
-- New chats and bots that chose nothing follow an outside default. A saved agent does not, so its form has no "Follow my default" while the default is one of these. Document, slides and site drafts and links that prefill a message start on Agentry.
+- New chats and bots that chose nothing follow an external default. A saved agent does not, so its form has no "Follow my default" while the default is one of these. Document, slides and site drafts and links that prefill a message start on Agentry.
 - It takes no Kanban cards and no workflow steps.

@@ -31,8 +31,8 @@ import { ChatBubbleLeftEllipsisIcon, ChatBubbleLeftRightIcon, ChevronLeftIcon, C
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import { brainFields, brainName, brainOf, brainValue, isOutside, parseBrainValue, type Brain, type BrainRecord } from '@/coding/brain'
-import { brainIcon, brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
+import { brainFields, brainName, brainOf, isOutside, type Brain, type BrainRecord } from '@/coding/brain'
+import { BrainPickers } from '@/ui/agents/BrainPickers'
 import { HANDED_OVER_TOOLS, codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
 import { onModelsChanged } from '@/api/models-changed'
 import type { ApprovalMode, BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentLearningSettings, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
@@ -86,13 +86,11 @@ const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 /** The sections that belong to Agentry's own loop (tools, apps, skills, subagents): off with an agent as the brain, except what it is given (`docs/brain.md`). Its notes always apply. */
 const AGENTRY_ONLY: ReadonlySet<Section> = new Set<Section>(['tools', 'apps', 'skills', 'subagents'])
 
-/** What does not reach one of your agents outside Agentry: it takes the messages and nothing else. */
+/** What does not reach an external agent: it takes the messages and nothing else. */
 const OUTSIDE_OFF: ReadonlySet<Section> = new Set<Section>([...AGENTRY_ONLY, 'memory', 'approvals'])
 
 /** What Claude Code is given over the API's bridge. */
 const BRIDGED: ReadonlySet<Section> = new Set<Section>(['tools', 'apps'])
-
-const FOLLOW_DEFAULT = 'brain-default'
 
 const TITLES: Record<Section, string> = { chats: 'Chats', profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', subagents: 'Subagents', approvals: 'Approvals', replays: 'Replays' }
 
@@ -100,7 +98,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
   bot: Bot
   bots: Bot[]
   model?: string | undefined
-  /** Which of your agents outside Agentry the open chat runs on (null: none); a chat keeps it when the bot moves. Absent without a chat. */
+  /** Which external agent the open chat runs on (null: none); a chat keeps it when the bot moves. Absent without a chat. */
   chatBrain?: Brain | null | undefined
   onClose(): void
   onSaved(next: Bot | null): void
@@ -322,18 +320,16 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     }).finally(() => setSaving(false))
   }
 
-  /** Reads the brain and the model of Agentry's own loop from the bot's record (beside one of your agents `model` is that agent's own). */
+  /** Reads the brain and the model of Agentry's own loop from the bot's record (beside an external agent `model` is that agent's own). */
   function takeBrain(agent: BrainRecord) {
     setStored({ brain: agent.brain, runs_on: agent.runs_on, model: agent.model })
     setSavedModel(typeof agent.runs_on === 'string' ? null : agent.model ?? null)
   }
 
-  /** `ownModel`: the model of Agentry's own loop to change to in the same request. */
-  function changeBrain(next: Brain | null | 'default', ownModel?: string) {
+  function changeBrain(next: Brain | null | 'default') {
     const before = { stored, savedModel }
-    const fields = { ...brainFields(next, stored, defaultBrain), ...(ownModel === undefined ? {} : { model: ownModel }) }
+    const fields = brainFields(next, stored, defaultBrain)
     setStored(isOutside(next) ? { runs_on: next.runs_on, model: next.model ?? null } : next === 'default' ? {} : { brain: next })
-    if (ownModel !== undefined) setSavedModel(ownModel)
     setSavingModel(true)
     setError(null)
     // The list and the chat's header show the brain: have them read the bot again.
@@ -452,10 +448,9 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     { section: 'behaviour', icon: ChatBubbleLeftEllipsisIcon, value: bot.presence === 'paused' ? 'Paused' : undefined },
   ]
   const agentName = brain === null ? '' : brainName(brain, harnessList)
-  // One of your agents answers: nothing of Agentry's reaches it.
+  // An external agent answers: nothing of Agentry's reaches it.
   const outside = isOutside(brain)
-  const defaultName = defaultBrain === null ? '' : brainName(defaultBrain, harnessList)
-  // The open chat stays where it started when the bot moves to or from one of your agents.
+  // The open chat stays where it started when the bot moves to or from an external agent.
   const movedFrom = chatBrain === undefined || configLoading ? undefined : (isOutside(chatBrain) ? chatBrain.runs_on : null) === (isOutside(brain) ? brain.runs_on : null) ? undefined : chatBrain
   // Claude Code on This computer gets the bot's own tools and apps from the API.
   const bridged = brain !== null && !isOutside(brain) && brain.tool === 'claude-code' && places.here && kindHere(computerOf(bot).kind, places) === 'server'
@@ -503,24 +498,12 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
           <List density="balanced">
             {rows.map(rowItem)}
           </List>
-          <Selector
-            label="Model"
-            hasSearch={models.length + harnessList.reduce((count, entry) => count + (entry.models?.length ?? 0), 0) > 8}
-            options={[
-              ...(defaultBrain !== null ? [{ type: 'section' as const, title: 'Default', options: [{ value: FOLLOW_DEFAULT, label: `Follow my default (${defaultName})`, icon: brainIcon(defaultBrain, defaultName) }] }] : []),
-              { type: 'section' as const, title: 'Agentry', options: withAgentryIcon(modelSelectorOptions(models, savedModel ?? model)) },
-              ...brainOptions(harnessList, brain),
-            ]}
-            value={ownBrain === undefined && defaultBrain !== null ? FOLLOW_DEFAULT : brain === null ? savedModel ?? model : brainValue(brain)}
-            placeholder="Default"
-            onChange={(value) => {
-              if (!value) return
-              if (value === FOLLOW_DEFAULT) { changeBrain('default'); return }
-              const chosen = parseBrainValue(value)
-              if (chosen !== undefined) { changeBrain(chosen); return }
-              if (brain !== null) { changeBrain(null, value); return }
-              changeModel(value)
-            }}
+          <BrainPickers
+            value={ownBrain === undefined ? 'default' : ownBrain}
+            standard={defaultBrain}
+            harnesses={harnessList}
+            own={{ model: savedModel ?? model ?? '', options: modelSelectorOptions(models, savedModel ?? model) }}
+            onChange={(next, ownModel) => { if (ownModel === undefined) changeBrain(next); else changeModel(ownModel) }}
             isLoading={configLoading}
             isDisabled={configLoading || agentSettings === null || savingModel}
           />

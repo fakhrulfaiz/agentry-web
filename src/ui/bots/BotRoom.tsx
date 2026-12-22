@@ -249,7 +249,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const loading = useRef(false)
   const currentSession = useRef<string | null>(null)
   const [model, setModel] = useState<string | undefined>(undefined)
-  // Which of your agents outside Agentry the open session runs on; it stays there when the bot moves. Undefined without a session.
+  // Which external agent the open session runs on; it stays there when the bot moves. Undefined without a session.
   const [chatBrain, setChatBrain] = useState<Brain | null | undefined>(undefined)
   const readSessionAgent = useCallback((agent: OAIAgentSession['agent'] | undefined) => {
     const own = agent === undefined ? undefined : brainOf(agent) ?? null

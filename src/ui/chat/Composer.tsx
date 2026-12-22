@@ -61,9 +61,10 @@ import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
 import { codingTrigger, leadingCodingMention, leadingTool, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
 import { useInDesktopApp } from '@/ui/shared/choose-folder'
-import { brainName, brainValue, isOutside, parseBrainValue, type OutsideBrain } from '@/coding/brain'
+import { brainName, isOutside, type OutsideBrain } from '@/coding/brain'
 import type { Harness } from '@/coding/tools'
-import { brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
+import { BrainPickers } from '@/ui/agents/BrainPickers'
+import { brainIcon } from '@/ui/agents/brain-options'
 
 /** Efforts offered; `auto` sends none (the agent's default). */
 export type EffortChoice = 'auto' | Extract<ReasoningEffort, 'low' | 'medium' | 'high'>
@@ -88,10 +89,10 @@ export interface ComposerSettings {
   /** Absent: the menu is disabled with `hint`. */
   onModelChange?(model: string): void
   /**
-   * Your agents outside Agentry in the model menu: the one that answers (`value`, null: a model of Agentry's own loop) and
-   * the names to show. Without `onChange` they are not offered, only named. Its reasoning effort is its own.
+   * The external agents in the Brain menu: the one that answers (`value`, null: Agentry's own loop) and the names to show.
+   * Without `onChange` they are not offered, only named. Its reasoning effort is its own.
    */
-  outside?: { value: OutsideBrain | null; harnesses: readonly Harness[]; onChange?(brain: OutsideBrain): void }
+  outside?: { value: OutsideBrain | null; harnesses: readonly Harness[]; onChange?(brain: OutsideBrain | null): void }
   effort: EffortChoice
   onEffortChange?(effort: EffortChoice): void
   /** Efforts offered (default: all, Auto first). */
@@ -185,10 +186,8 @@ function environmentOptions(environments: NonNullable<ComposerSettings['environm
 /** Right of the footer, beside the send button: the model and its reasoning effort. */
 const menuStyles = stylex.create({
   plain: { minInlineSize: 0, marginInlineStart: 'auto' },
-  // Without chips and icons the row has room for more of the name.
-  plainModel: { maxInlineSize: { default: null, '@media (max-width: 640px)': '46vw' } },
-  // A long model name is cut on phones, so Send stays on screen.
-  model: { flexShrink: 1, minInlineSize: 0, maxInlineSize: { default: null, '@media (max-width: 640px)': '28vw' }, overflow: 'hidden' },
+  // On phones the light bulb stands for the effort, so the model's name has room beside the brain.
+  effort: { display: { default: 'inline', '@media (max-width: 640px)': 'none' } },
 })
 
 function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { settings: ComposerSettings; isPlain?: boolean; /** Leave out the provider's prefix (the new-chat page has room for it). */ hasShortNames?: boolean }) {
@@ -196,37 +195,22 @@ function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { se
   // A disabled menu still names its current value.
   const ownOptions = modelSelectorOptions(models ?? [], model, (id) => (hasShortNames ? id.slice(id.lastIndexOf('/') + 1) : id))
   const answering = outside?.value ?? null
-  const agentOptions = outside === undefined ? [] : brainOptions(outside.harnesses, answering, 'outside')
-  const modelOptions = [
-    ...(agentOptions.length === 0 ? ownOptions : []),
-    ...(agentOptions.length > 0 && ownOptions.length > 0 ? [{ type: 'section' as const, title: 'Agentry', options: withAgentryIcon(ownOptions) }] : []),
-    ...agentOptions,
-  ]
-  const optionCount = ownOptions.length + agentOptions.reduce((count, section) => count + section.options.length, 0)
   const effortHint = answering === null ? hint : `Not with ${brainName(answering, outside?.harnesses ?? [])}`
   return (
     <>
-      <StackItem xstyle={[menuStyles.model, isPlain && menuStyles.plainModel]}>
-      <Selector
-        label="Model"
-        isLabelHidden
-        size="sm"
-        variant="ghost"
-        // The provider prefix is noise on the plain row.
-        options={modelOptions}
-        value={answering === null ? model : brainValue(answering)}
-        hasSearch={agentOptions.length > 0 && optionCount > 8}
-        onChange={(value) => {
-          const chosen = parseBrainValue(value)
-          if (isOutside(chosen)) outside?.onChange?.(chosen)
-          else onModelChange?.(value)
+      <BrainPickers
+        look="composer"
+        only="external"
+        value={answering}
+        harnesses={outside?.harnesses ?? []}
+        own={{ model, options: ownOptions, isLoading: models === null && onModelChange !== undefined }}
+        onChange={onModelChange === undefined ? undefined : (brain, ownModel) => {
+          if (ownModel !== undefined) onModelChange(ownModel)
+          else if (brain === null || isOutside(brain)) outside?.onChange?.(brain)
         }}
-        isLoading={models === null && answering === null && onModelChange !== undefined}
-        isDisabled={!onModelChange}
-        disabledMessage={onModelChange ? undefined : hint}
-        placeholder="Model"
+        disabledMessage={hint}
+        isRoomy={isPlain}
       />
-      </StackItem>
       <Selector
         label="Reasoning effort"
         isLabelHidden
@@ -236,6 +220,7 @@ function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { se
         options={efforts ? EFFORTS.filter((e) => efforts.includes(e.value)) : EFFORTS}
         value={effort}
         onChange={(value) => onEffortChange?.(value as EffortChoice)}
+        {...(isPlain || outside === undefined ? {} : { renderValue: (option: { label?: string }) => <span {...stylex.props(menuStyles.effort)}>{option.label}</span> })}
         isDisabled={!onEffortChange || answering !== null}
         disabledMessage={onEffortChange && answering === null ? undefined : effortHint}
       />
@@ -313,8 +298,8 @@ export function Composer({
     /** The bot picker to merge into the same `@` menu, bots first. */
     lead?: ChatComposerTrigger | null
     run?(toolId: string, task: string, newSession: boolean): Promise<void>
-    /** The chat's brain: with a tool chosen, a message that names no tool goes to it (a `/` command stays a command). */
-    brain?: { tool: string | null; onChange(tool: string | null): void }
+    /** The chat's brain: with a tool chosen, a message that names no tool goes to it (a `/` command stays a command). `model` is the one chosen with that brain. */
+    brain?: { tool: string | null; model?: string | null; onChange(tool: string | null): void }
   }
 }) {
   const toast = useToast()
@@ -449,17 +434,21 @@ export function Composer({
   const leading = coding?.run === undefined ? undefined : leadingTool(value, coding.tools, coding.botHandles) ?? brainActive
   // While a coding tool leads the message, the model button shows that tool's model.
   const { onModelChange: _model, onEffortChange: _effort, ...fixedSettings } = settings ?? ({} as ComposerSettings)
-  const toolSettings: ComposerSettings | undefined = settings && leading !== undefined
-    ? { ...fixedSettings, models: [{ id: leading.model ?? `${leading.name} default`, available: true }], model: leading.model ?? `${leading.name} default`, hint: 'Set under Plugins, Connect agents' }
+  // A brain that is not ready still names its own model, never one of Agentry's.
+  const shownTool = leading ?? coding?.tools.find((candidate) => candidate.id === coding.brain?.tool)
+  const shownModel = (shownTool?.id === coding?.brain?.tool ? coding?.brain?.model : undefined) ?? shownTool?.model ?? `${shownTool?.name} default`
+  const toolSettings: ComposerSettings | undefined = settings && shownTool !== undefined
+    ? { ...fixedSettings, models: [{ id: shownModel, available: true }], model: shownModel, hint: 'Set under Plugins, Connect agents' }
     : undefined
   const toolNotice = leading?.notice
   const stopShown = isRunning && !sending && !value.trim() && onStop !== undefined
   const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer.types).includes('Files')
 
   const attach = canAttach && <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
-  const brainChoices = coding?.run === undefined || coding.brain === undefined ? [] : coding.tools.filter((tool) => tool.reason === undefined)
+  // The chosen one stays, so the chat can always go back to Agentry.
+  const brainChoices = coding?.run === undefined || coding.brain === undefined ? [] : coding.tools.filter((tool) => tool.reason === undefined || tool.id === coding.brain!.tool)
   const brainMenu = coding?.brain !== undefined && brainChoices.length > 0
-    ? <Selector label="Brain" isLabelHidden size="sm" variant="ghost" value={coding.brain.tool !== null && brainChoices.some((tool) => tool.id === coding.brain!.tool) ? coding.brain.tool : ''} onChange={(next) => coding.brain!.onChange(next === null || next === '' ? null : next)} options={[{ value: '', label: 'Agentry' }, ...brainChoices.map((tool) => ({ value: tool.id, label: tool.name }))]} />
+    ? <Selector label="Brain" isLabelHidden size="sm" variant="ghost" value={coding.brain.tool !== null && brainChoices.some((tool) => tool.id === coding.brain!.tool) ? coding.brain.tool : ''} onChange={(next) => coding.brain!.onChange(next === null || next === '' ? null : next)} options={[{ value: '', label: 'Agentry', icon: brainIcon(null) }, ...brainChoices.map((tool) => ({ value: tool.id, label: tool.name, icon: brainIcon({ tool: tool.id }, tool.name) }))]} />
     : null
   const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} hasShortNames={density !== 'spacious'} /> : null
 

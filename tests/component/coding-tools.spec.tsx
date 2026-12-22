@@ -59,7 +59,7 @@ describe('Codex sign-in', () => {
     render(<CodingTools />)
     await user.click(await screen.findByRole('button', { name: 'Sign in to Codex' }))
     expect(await screen.findByRole('button', { name: 'Get a new code' }, { timeout: 6000 })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('not open any more')
+    expect(screen.getByText(/not open any more/)).toHaveAttribute('role', 'alert')
   }, 12000)
 })
 

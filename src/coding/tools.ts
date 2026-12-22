@@ -78,7 +78,7 @@ export const codingTools = {
   setDefaultBrain: (brain: Brain | null) => request<CodingToolList>('POST', BASE, { default_brain: brain }),
   setGit: (git: GitIdentity | null) => request<CodingToolList>('POST', BASE, { git }),
   setModel: (tool: string, model: string | null) => request<CodingTool>('POST', `${BASE}/${enc(tool)}`, { model }),
-  /** The models an installed ACP tool offers (found by starting it once; kept by the API, `refresh` looks again). Never throws for a tool that fails: `ok` is false with `error`. */
+  /** The models an agent offers (found by starting it once, without a prompt; kept by the API, `refresh` looks again). Never throws for a tool that fails: `ok` is false with `error`. */
   models: (tool: string, refresh = false) => request<AgentCheck>('POST', `${BASE}/${enc(tool)}/models${refresh ? '?refresh=1' : ''}`),
   startSignIn: (tool: string) => request<SignInStart>('POST', `${BASE}/${enc(tool)}/sign-in`),
   async completeSignIn(tool: string, flow: { id: string; code?: string }): Promise<SignInResult> {
@@ -104,7 +104,7 @@ export interface HarnessModel {
 /** How far a model list can be trusted. */
 export type ModelsState = 'confirmed' | 'signedOut' | 'timedOut' | 'failed'
 
-/** What can drive a chat: Agentry's own loop (`api`), a coding tool (`coding:<tool>`) or one of your agents outside Agentry (`agent`; its id is the `runs_on` value). */
+/** What can drive a chat: Agentry's own loop (`api`), a coding tool (`coding:<tool>`) or an external agent, outside Agentry (`agent`; its id is the `runs_on` value). */
 export interface Harness {
   id: string
   name: string
@@ -115,6 +115,8 @@ export interface Harness {
   where: Array<'desktop' | 'sandbox'>
   models?: HarnessModel[]
   models_state?: ModelsState
+  /** The model used when none is chosen, in words, when it is known. */
+  default_model?: string
   efforts?: string[]
   install?: { command: string }
   source?: 'preset' | 'custom'
@@ -127,6 +129,8 @@ export interface AgentCheck {
   version?: string
   models?: HarnessModel[]
   models_state?: ModelsState
+  /** The model used when none is chosen, in words, when it is known. */
+  default_model?: string
   needs_sign_in?: boolean
   error?: string
 }

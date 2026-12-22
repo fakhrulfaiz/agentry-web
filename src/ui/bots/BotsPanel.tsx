@@ -90,7 +90,7 @@ export function BotsPanel({ identity }: { identity: ShellIdentity }) {
         <PanelRow
           label={bot.name}
           {...(density === 'compact' ? {} : { description: row.subtitle })}
-          icon={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(bot)} size={density === 'compact' ? 'sm' : 'md'} label={bot.name} isSelected={here} /></WithStatusMark>}
+          icon={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(bot)} size={density === 'compact' ? 'xs' : 'md'} label={bot.name} isSelected={here} /></WithStatusMark>}
           {...(time === '' ? {} : { end: time })}
           action={<BotMenu bot={bot} departments={departments} onError={setProblem} />}
           isSelected={here}

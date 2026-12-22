@@ -161,7 +161,7 @@ export function AgentsPage() {
               {rows.length === 0 ? (
                 <Text type="supporting" color="secondary" role="status">No agents match your search.</Text>
               ) : (
-                <CardGrid label="Your agents" layout={view === 'list' ? 'compact' : 'grid'}>
+                <CardGrid label="Agentry agents" layout={view === 'list' ? 'compact' : 'grid'}>
                   {rows.map((agent) => {
                     const form = agentToForm(agent)
                     const apps = Object.keys(form.apps ?? {})
@@ -189,7 +189,7 @@ export function AgentsPage() {
                                 onClick={() => go(`/agents?agent=${encodeURIComponent(agent.id)}#learning`)}
                               />
                             )}
-                            <Text type="supporting" color="secondary" maxLines={1}>{own === null ? agent.model && modelName(agent.model, harnessList) : brainLabel(own, harnessList)}</Text>
+                            <Text type="supporting" color="secondary" maxLines={1}>{form.brain === null || form.brain === 'default' ? agent.model && modelName(agent.model, harnessList) : brainLabel(form.brain, harnessList)}</Text>
                             <DropdownMenu
                               renderTrigger={(props) => <IconButton {...props} label={`More for ${agent.name || 'agent'}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />}
                               alignment="end"

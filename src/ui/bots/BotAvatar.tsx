@@ -33,7 +33,7 @@ export const BOT_MASCOT_FACES: readonly { id: BotMascotFace; name: string }[] = 
   { id: 'surprised', name: 'Surprised' },
 ]
 
-const BOX = { sm: 28, md: 40, lg: 56, xl: 88 } as const
+const BOX = { xs: 20, sm: 28, md: 40, lg: 56, xl: 88 } as const
 
 export function botMascotOf(bot: Pick<Bot, 'id' | 'icon' | 'color' | 'mascot_body' | 'mascot_face'>) {
   return {

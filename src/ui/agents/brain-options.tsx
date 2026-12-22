@@ -1,29 +1,22 @@
+import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
-import { brainName, brainSections, isOutside, outsideSections, parseBrainValue, type Brain } from '@/coding/brain'
-import { codingLogo, type Harness } from '@/coding/tools'
-import { Avatar } from '@astryxdesign/core/Avatar'
-import { HStack } from '@astryxdesign/core/HStack'
+import { brainName, isOutside, type Brain } from '@/coding/brain'
+import { codingLogo } from '@/coding/tools'
 import { Icon } from '@astryxdesign/core/Icon'
 import { AgentryMark } from '@/ui/brand/Wordmark'
 import { AppLogo } from '@/ui/shared/AppLogo'
+import { NameTile } from '@/ui/shared/NameTile'
 
-/** A brain's logo for a picker row: the agent's own (one of your agents has none and shows its letters), or Agentry's mark for its own loop (`null`). */
+// As wide as a logo on its white tile, so names line up whatever the brain; lower than it, so a field keeps its height.
+const styles = stylex.create({ slot: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, inlineSize: 22, blockSize: 18 } })
+
+/** A brain's logo for a picker row: the agent's own, a tile with its letter for one without (an external agent, one you added), or Agentry's mark for its own loop (`null`). */
 export function brainIcon(brain: Brain | null, name = ''): ReactNode {
-  if (brain === null) return <Icon icon={AgentryMark} color="accent" size="sm" />
-  if (isOutside(brain)) return <HStack aria-hidden><Avatar name={name || brainName(brain, [])} size={16} tooltip={false} /></HStack>
-  return <AppLogo slug={codingLogo(brain.tool)} name={name || brain.tool} size={16} />
-}
-
-/** Agentry's own models with its mark, so the closed picker shows who runs the loop. */
-export const withAgentryIcon = <T extends object>(options: readonly T[]): Array<T & { icon: ReactNode }> => options.map((option) => ({ ...option, icon: brainIcon(null) }))
-
-/** `brainSections` with each agent's logo on its rows. Generic: used by the default brain, agents and bots; `only: 'outside'` leaves out the coding tools (a new chat). */
-export function brainOptions(harnesses: readonly Harness[], current: Brain | null, only?: 'outside') {
-  return (only === 'outside' ? outsideSections : brainSections)(harnesses, current).map((section) => ({
-    ...section,
-    options: section.options.map((option) => {
-      const brain = parseBrainValue(option.value)
-      return brain === undefined ? option : { ...option, icon: brainIcon(brain, isOutside(brain) ? brainName(brain, harnesses) : section.title) }
-    }),
-  }))
+  return (
+    <span aria-hidden="true" {...stylex.props(styles.slot)}>
+      {brain === null ? <Icon icon={AgentryMark} color="accent" size="sm" />
+        : isOutside(brain) || brain.tool.startsWith('custom:') ? <NameTile name={name || brainName(brain, [])} />
+          : <AppLogo slug={codingLogo(brain.tool)} name={name || brain.tool} size={16} />}
+    </span>
+  )
 }

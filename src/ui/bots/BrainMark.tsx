@@ -12,13 +12,14 @@ import { brainLabel, brainName, isOutside, type Brain } from '@/coding/brain'
 import { codingLogo } from '@/coding/tools'
 import { useHarnesses } from '@/coding/use-harnesses'
 import { brainIcon } from '@/ui/agents/brain-options'
+import { NameTile } from '@/ui/shared/NameTile'
 
 const styles = stylex.create({
   wrap: { position: 'relative', display: 'inline-flex', flexShrink: 0 },
   // The other corner from the status dot; logos are drawn for light pages, so the tile is white in both themes.
   mark: { position: 'absolute', insetBlockEnd: -2, insetInlineStart: -2, width: 14, height: 14, padding: 2, borderRadius: '50%', backgroundColor: 'white', objectFit: 'contain' },
-  // One of your agents has no logo: its letters, the size of a logo tile.
-  letters: { position: 'absolute', insetBlockEnd: -2, insetInlineStart: -2, display: 'inline-flex', borderRadius: '50%', boxShadow: '0 0 0 2px var(--color-background-surface)' },
+  // An external agent has no logo: its letter tile, the size of a logo tile.
+  letters: { position: 'absolute', insetBlockEnd: -2, insetInlineStart: -2, display: 'inline-flex', borderRadius: 5, boxShadow: '0 0 0 2px var(--color-background-surface)' },
 })
 
 export function WithBrainMark({ brain, children }: { brain: Brain | null | undefined; children: ReactNode }) {
@@ -28,7 +29,7 @@ export function WithBrainMark({ brain, children }: { brain: Brain | null | undef
     return (
       <span {...stylex.props(styles.wrap)}>
         {children}
-        <span role="img" aria-label={`Brain: ${brainName(brain, list)}`} {...stylex.props(styles.letters)}>{brainIcon(brain, brainName(brain, list))}</span>
+        <span role="img" aria-label={`Brain: ${brainName(brain, list)}`} {...stylex.props(styles.letters)}><NameTile name={brainName(brain, list)} size={16} /></span>
       </span>
     )
   }

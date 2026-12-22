@@ -65,7 +65,7 @@ import { useChatSettings, withSettings } from './chat-settings'
 import type { UserFile } from '@/chat/attachments'
 import { brainLabel, brainName, brainOf, isOutside } from '@/coding/brain'
 import { useHarnesses } from '@/coding/use-harnesses'
-import { useChatBrain, useDefaultBrainTool } from './use-chat-brain'
+import { useChatBrain, useDefaultToolBrain } from './use-chat-brain'
 import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
 import { Composer } from './Composer'
@@ -250,7 +250,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   }, [sent, state.status, visibleOutput, endedInNotice, closedReason])
   // Same state as the chat, so the trajectory updates live with it.
   const chatBrain = session == null ? null : brainOf(session.agent)
-  // One of your agents outside Agentry answers here: it takes words only, and the chat stays with it.
+  // An external agent answers here: it takes words only, and the chat stays with it.
   const outside = isOutside(chatBrain) ? chatBrain : null
   const harnessList = useHarnesses(outside !== null)
   const model = outside === null ? session?.agent.model : brainLabel(outside, harnessList)
@@ -337,7 +337,11 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     [state.subagents],
   )
   const codingMentions = useCodingMentions({ sandbox: sandboxEnvironmentProp(session?.environment).environmentId !== undefined, ...sandboxEnvironmentProp(session?.environment), runs: codingRuns })
-  const [brain, setBrain] = useChatBrain(sessionId, useDefaultBrainTool())
+  // The chat's own brain (its saved agent's) comes before the owner's default.
+  const defaultTool = useDefaultToolBrain()
+  const ownTool = chatBrain != null && !isOutside(chatBrain) ? chatBrain : null
+  const [brain, setBrain] = useChatBrain(sessionId, (chatBrain === undefined ? defaultTool : ownTool)?.tool ?? null)
+  const brainModel = [ownTool, defaultTool].find((candidate) => candidate?.tool === brain)?.model ?? null
   const runCoding = useCallback((toolId: string, task: string, newSession: boolean) => codingTools.run(sessionId, { to: toolId, task, newSession }).then(() => undefined), [sessionId])
   const modelOptions = useMemo(() => {
     if (models === null) return null
@@ -510,7 +514,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
         }
           onSend={onSend}
           canAttach={outside === null}
-          coding={outside === null ? { tools: codingMentions, run: runCoding, brain: { tool: brain, onChange: setBrain } } : undefined}
+          coding={outside === null ? { tools: codingMentions, run: runCoding, brain: { tool: brain, model: brainModel, onChange: setBrain } } : undefined}
           onStop={onStop}
           isRunning={running}
           autoFocus

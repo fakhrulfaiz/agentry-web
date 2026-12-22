@@ -47,8 +47,8 @@ import { BrowserSetting, ScreenSetting } from './BrowserSetting'
 import { ConnectAgent } from './ConnectAgent'
 import { SubagentsSection } from './SubagentsSection'
 import { HANDED_OVER_TOOLS, codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
-import { brainName, brainValue, isOutside, parseBrainValue, type Brain, type BrainRecord } from '@/coding/brain'
-import { brainIcon, brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
+import { brainName, isOutside, type Brain, type BrainRecord } from '@/coding/brain'
+import { BrainPickers } from '@/ui/agents/BrainPickers'
 import { LearningSection, NO_LEARNING } from './LearningSection'
 import { SkillsSection } from './SkillsSection'
 import { McpServersSection } from './McpServersSection'
@@ -153,7 +153,7 @@ const INTROS: Record<Section, string> = {
 
 /** What blocks saving (`required`) and what is worth doing first. */
 export function readiness(form: FormState): { label: string; ok: boolean; required: boolean }[] {
-  // One of your agents brings its own model, tools and instructions.
+  // An external agent brings its own model, tools and instructions.
   const own = isOutside(form.brain) ? ['Model', 'Tools', 'Instructions'] : []
   return [
     { label: 'Name', ok: form.name.trim() !== '', required: true },
@@ -181,8 +181,6 @@ export function tabNote(section: Section, form: FormState, pending = 0): string 
       return pending > 0 ? `${String(pending)} to review` : form.learning?.enabled ? 'On' : 'Off'
   }
 }
-
-const FOLLOW_DEFAULT = 'brain-default'
 
 export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   agentId?: string
@@ -219,8 +217,8 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const [harnessList, setHarnessList] = useState<Harness[]>([])
   const [defaultBrain, setDefaultBrain] = useState<Brain | null>(null)
   const [storedBrain, setStoredBrain] = useState<BrainRecord>({})
-  // A saved agent does not follow a default that is one of your agents outside Agentry (chats and bots do).
-  const followed = isOutside(defaultBrain) ? null : defaultBrain
+  // A saved agent does not follow a default that is an external agent (chats and bots do).
+  const followed = isOutside(defaultBrain) && !isBot ? null : defaultBrain
   // The agent's saved `tools` (MCP servers); they change through their own endpoints, not Save.
   const [agentTools, setAgentTools] = useState<OAIAgent['tools']>([])
   const [pending, setPending] = useState(0)
@@ -371,7 +369,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const title = form?.name.trim() || (agentId ? 'Untitled agent' : 'New agent')
   const hue = form ? HUES[form.color] : undefined
   const checks = form ? readiness(form) : []
-  // One of your agents outside Agentry answers: nothing of Agentry's reaches it.
+  // An external agent answers: nothing of Agentry's reaches it.
   const outside = form !== null && isOutside(form.brain) ? form.brain : null
   const offWords = outside === null ? undefined : `Not with ${brainName(outside, harnessList)}`
   const noteOf = (s: Section): string => offWords ?? (form ? tabNote(s, form, pending) : '')
@@ -407,34 +405,14 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
         placeholder="Sorts my inbox"
         isRequired
       />
-      <HStack gap={3}>
-        <StackItem size="fill">
-          {isBot && outside === null ? (
-            <Selector label="Model" options={modelSelectorOptions(models, form.model)} value={form.model} onChange={(model) => set({ model })} />
-          ) : (
-            <Selector
-              label="Model"
-              hasSearch={models.length + harnessList.reduce((count, entry) => count + (entry.models?.length ?? 0), 0) > 8}
-              options={[
-                ...(isOutside(defaultBrain) ? [] : [{ type: 'section' as const, title: 'Default', options: [{ value: FOLLOW_DEFAULT, label: 'Follow my default', icon: brainIcon(defaultBrain) }] }]),
-                { type: 'section' as const, title: 'Agentry', options: withAgentryIcon(modelSelectorOptions(models, form.model)) },
-                ...brainOptions(harnessList, typeof form.brain === 'object' ? form.brain : null),
-              ]}
-              value={form.brain === 'default' ? (isOutside(defaultBrain) ? form.model : FOLLOW_DEFAULT) : form.brain === null ? form.model : brainValue(form.brain)}
-              onChange={(value) => {
-                if (value === FOLLOW_DEFAULT) { set({ brain: 'default' }); return }
-                const chosen = parseBrainValue(value)
-                if (chosen !== undefined) { set({ brain: chosen }); return }
-                // An Agentry model: the agent's own loop, on purpose when the default would have been an agent.
-                set({ model: value, brain: form.brain === 'default' && followed === null ? 'default' : null })
-              }}
-            />
-          )}
-        </StackItem>
-        <StackItem size="fill">
-          <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} isDisabled={outside !== null} description={offWords} />
-        </StackItem>
-      </HStack>
+      <BrainPickers
+        value={form.brain}
+        standard={followed}
+        harnesses={harnessList}
+        own={{ model: form.model, options: modelSelectorOptions(models, form.model) }}
+        onChange={(brain, model) => set(model === undefined ? { brain } : { brain, model })}
+      />
+      <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} isDisabled={outside !== null} description={offWords} />
       {!isBot && <HStack><ConnectAgent onChanged={readBrains} /></HStack>}
       {!isBot && outside === null && (form.brain === 'default' ? followed !== null : form.brain !== null) && (
         <Banner status="info" title="An agent thinks for this one, so its own tools, apps, skills and learning below do not apply." />

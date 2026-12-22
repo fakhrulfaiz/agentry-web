@@ -101,7 +101,7 @@ const styles = stylex.create({
   label: { flexGrow: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   // Two lines: a name over a quiet line, with a larger icon beside them.
   tall: { paddingBlock: spacingVars['--spacing-1'] },
-  iconTall: { width: '2.25rem', height: '2.25rem', marginInlineEnd: spacingVars['--spacing-0-5'] },
+  iconTall: { width: '2.5rem', height: '2.5rem', marginInlineEnd: spacingVars['--spacing-0-5'] },
   lines: { flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' },
   line: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: textSizeVars['--font-size-sm'], fontWeight: fontWeightVars['--font-weight-normal'], color: colorVars['--color-text-secondary'] },
   // A menu sits over the end of its row (a button cannot hold another); the row keeps room for it.

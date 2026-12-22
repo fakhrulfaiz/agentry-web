@@ -33,9 +33,9 @@ export function AgentsPanel({ identity }: { identity: ShellIdentity }) {
         <PanelRow label="Yours" icon={UserGroupIcon} isSelected={pathname === '/agents' && tab === 'yours'} end={agents === null ? undefined : agents.length} onClick={() => show('yours')} />
         <PanelRow label="Library" icon={BookOpenIcon} isSelected={pathname === '/agents' && tab === 'library'} onClick={() => show('library')} />
       </PanelSection>
-      {agents !== null && agents.length > 0 && <PanelSection title="Your agents" index={1}>
+      {agents !== null && agents.length > 0 && <PanelSection title="Agentry agents" index={1}>
         {agents.map((agent) => (
-          <PanelRow key={agent.id} label={agent.name ?? 'Untitled agent'} icon={<AgentAvatar avatar={avatarOf(agent)} />} href={`/agents/${encodeURIComponent(agent.id)}`} isSelected={pathname === `/agents/${agent.id}`} />
+          <PanelRow key={agent.id} label={agent.name ?? 'Untitled agent'} icon={<AgentAvatar avatar={avatarOf(agent)} size="xs" />} href={`/agents/${encodeURIComponent(agent.id)}`} isSelected={pathname === `/agents/${agent.id}`} />
         ))}
       </PanelSection>}
     </SectionPanel>

@@ -20,7 +20,7 @@ vi.mock('@/coding/tools', async (importOriginal) => ({
 
 const { NewChat } = await import('@/ui/chat/NewChat')
 const input = () => screen.queryByRole('combobox', { name: 'Message input' }) ?? screen.getByRole('textbox', { name: 'Message input' })
-const model = () => screen.getByRole('combobox', { name: /^Model/ })
+const brain = () => screen.getByRole('combobox', { name: /^Brain/ })
 
 beforeEach(() => {
   apiMock.createSession.mockReset()
@@ -35,20 +35,22 @@ describe('a new chat with an agent outside Agentry', () => {
     standard.brain = null
     render(<NewChat />)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('combobox', { name: /^Model/ }))
-    await user.click(await screen.findByRole('option', { name: 'Echo · fast' }))
+    await user.click(await screen.findByRole('combobox', { name: /^Brain/ }))
+    await user.click(await screen.findByRole('option', { name: 'Echo' }))
+    await user.click(screen.getByRole('combobox', { name: /^Model/ }))
+    await user.click(await screen.findByRole('option', { name: 'fast' }))
     await user.type(input(), 'hello{Enter}')
     await waitFor(() => expect(apiMock.createSession).toHaveBeenCalled())
     expect(apiMock.createSession.mock.calls[0]![0]).toMatchObject({ runsOn: 'dock/echo', model: 'fast' })
   })
 
-  it('shows the default one, and an Agentry model picked instead is what the chat asks for', async () => {
+  it('shows the default one, and Agentry picked instead is what the chat asks for', async () => {
     standard.brain = { runs_on: 'dock/echo', model: null }
     render(<NewChat />)
-    await waitFor(() => expect(model()).toHaveTextContent('Echo'))
+    await waitFor(() => expect(brain()).toHaveTextContent('Echo'))
     const user = userEvent.setup()
-    await user.click(model())
-    await user.click(await screen.findByRole('option', { name: 'm1' }))
+    await user.click(brain())
+    await user.click(await screen.findByRole('option', { name: 'Agentry' }))
     await user.type(input(), 'hello{Enter}')
     await waitFor(() => expect(apiMock.createSession).toHaveBeenCalled())
     expect(apiMock.createSession.mock.calls[0]![0]).toMatchObject({ model: 'm1' })

@@ -1,30 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { brainFields, brainLabel, brainOf, brainSections, brainValue, modelName, parseBrainValue } from '@/coding/brain'
+import { brainFields, brainLabel, brainOf, brainRows, brainValue, modelName, modelRows, parseBrainValue } from '@/coding/brain'
 import type { Harness } from '@/coding/tools'
 
 const harness = (over: Partial<Harness>): Harness => ({ id: 'coding:codex', name: 'Codex', kind: 'coding', available: true, where: ['desktop'], ...over })
 
 describe('brain', () => {
-  it('round-trips a tool with and without a model', () => {
-    expect(parseBrainValue(brainValue({ tool: 'opencode', model: 'opencode/big-pickle' }))).toEqual({ tool: 'opencode', model: 'opencode/big-pickle' })
-    expect(parseBrainValue(brainValue({ tool: 'custom:ab12' }))).toEqual({ tool: 'custom:ab12' })
-    expect(parseBrainValue('gpt-5')).toBeUndefined()
+  it('names a brain in the picker without its model', () => {
+    expect(parseBrainValue(brainValue({ tool: 'custom:ab12', model: 'x' }))).toEqual({ tool: 'custom:ab12' })
+    expect(parseBrainValue(brainValue({ runs_on: 'dock/echo', model: 'fast' }))).toEqual({ runs_on: 'dock/echo' })
+    expect(parseBrainValue('agentry')).toBeUndefined()
   })
-  it('lists a tool default and the models, keeps a saved unknown model, greys a tool that is not ready', () => {
-    const [ready, down] = brainSections([harness({ models: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B', blocked: true }] }), harness({ id: 'coding:gemini', name: 'Gemini CLI', available: false, reason: 'Not installed' })], { tool: 'codex', model: 'old' })
-    expect(ready!.options.map((option) => option.label)).toEqual(['Codex default', 'old', 'A'])
-    expect(down!.options[0]).toMatchObject({ disabled: true, description: 'Not installed' })
+  it('lists the default by name and the models, and keeps a saved one that is gone', () => {
+    const codex = harness({ default_model: 'a', models: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B', blocked: true, reason: 'Ended' }] })
+    expect(modelRows({ tool: 'codex', model: 'old' }, codex, null)).toEqual([{ value: '', label: 'Default (A)' }, { value: 'old', label: 'old' }, { value: 'a', label: 'A' }, { value: 'b', label: 'B', disabled: true, description: 'Ended' }])
+    // What the agent answered when asked, for a list that did not have it.
+    expect(modelRows({ tool: 'codex' }, harness({}), { ok: true, default_model: 'GPT-9', models: [{ id: 'gpt-9', label: 'GPT-9' }] })![0]).toEqual({ value: '', label: 'Default (GPT-9)' })
+  })
+  it('has no model rows for a brain without a choice, but keeps the saved one when the list cannot be read', () => {
+    expect(modelRows({ runs_on: 'dock/form' }, harness({ id: 'dock/form', kind: 'agent', models: [] }), null)).toBeNull()
+    expect(modelRows({ tool: 'codex', model: 'old' }, harness({}), { ok: false })!.map((row) => row.value)).toEqual(['', 'old'])
   })
 
   const echo = harness({ id: 'dock/echo', name: 'Echo', kind: 'agent', models: [{ id: 'fast', label: 'Fast' }] })
-  it('groups your agents outside Agentry, and has no group without any', () => {
-    expect(brainSections([harness({})], null).map((section) => section.title)).toEqual(['Codex'])
+  it('has one row per brain, greys one that is not ready and keeps the chosen one that is gone', () => {
     const down = harness({ id: 'dock/crew', name: 'Crew', kind: 'agent', available: false, reason: 'Crew needs a key' })
-    const [, yours] = brainSections([harness({}), echo, down], { runs_on: 'dock/crew', model: 'big' })
-    expect(yours).toMatchObject({ title: 'Your agents', options: [{ value: 'runs-on:dock/echo', label: 'Echo' }, { label: 'Echo · Fast' }, { value: 'runs-on:dock/crew|big', disabled: true, description: 'Crew needs a key' }] })
-    expect(parseBrainValue(yours!.options[1]!.value)).toEqual({ runs_on: 'dock/echo', model: 'fast' })
-    // The agent is gone: the choice still has a name in the picker.
-    expect(brainSections([], { runs_on: 'dock/echo' })[0]!.options).toEqual([{ value: 'runs-on:dock/echo', label: 'echo', description: 'Not available', disabled: true }])
+    expect(brainRows([harness({ models: [{ id: 'a', label: 'A' }] }), echo, down], { runs_on: 'dock/crew', model: 'big' })).toEqual({
+      agents: [{ value: 'brain:codex', label: 'Codex' }],
+      external: [{ value: 'runs-on:dock/echo', label: 'Echo' }, { value: 'runs-on:dock/crew', label: 'Crew', disabled: true, description: 'Crew needs a key' }],
+    })
+    expect(brainRows([harness({})], { runs_on: 'dock/echo' }).external).toEqual([{ value: 'runs-on:dock/echo', label: 'echo', description: 'Not available', disabled: true }])
   })
   it('names one in words, also from a usage row', () => {
     expect(brainLabel({ runs_on: 'dock/echo', model: 'fast' }, [echo])).toBe('Echo · Fast')

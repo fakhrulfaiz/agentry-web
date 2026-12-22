@@ -17,7 +17,7 @@ vi.mock('@/api/client', async (importOriginal) => {
 vi.mock('@/coding/tools', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>()
   const data = [{ id: 'coding:claude-code', kind: 'coding', name: 'Claude Code', available: true }, { id: 'coding:codex', kind: 'coding', name: 'Codex', available: true }, { id: 'dock/echo', kind: 'agent', name: 'Echo', available: true, models: [{ id: 'fast', label: 'fast' }] }]
-  return { ...original, harnesses: { list: async () => ({ data }) }, codingTools: { list: async () => ({ data: [], default_brain: null }) } }
+  return { ...original, harnesses: { list: async () => ({ data }) }, codingTools: { list: async () => ({ data: [], default_brain: null }), models: async () => ({ ok: true, default_model: 'GPT-9', models: [{ id: 'gpt-9', label: 'GPT-9' }, { id: 'mini', label: 'GPT-9 mini' }] }) } }
 })
 
 const { BotDetails } = await import('@/ui/bots/BotDetails')
@@ -78,10 +78,24 @@ describe('a bot with an agent as its brain', () => {
     render(<BotDetails bot={BOT} bots={[BOT]} onClose={vi.fn()} onSaved={vi.fn()} />)
     for (const title of ['What it remembers', 'Tools', 'Apps', 'Skills', 'Subagents', 'Approvals']) await waitFor(() => expect(row(title)).toHaveTextContent('Not with Echo'))
     const user = userEvent.setup()
-    await user.click(screen.getByRole('combobox', { name: /^Model/ }))
-    await user.click(await screen.findByRole('option', { name: 'Codex default' }))
+    await user.click(screen.getByRole('combobox', { name: /^Brain/ }))
+    await user.click(await screen.findByRole('option', { name: 'Codex' }))
     await waitFor(() => expect(apiMock.updateAgent).toHaveBeenCalled())
-    expect(apiMock.updateAgent.mock.calls[0]![1]).toMatchObject({ runs_on: 'default', brain: { tool: 'codex' } })
+    expect(apiMock.updateAgent.mock.calls[0]![1]).toEqual({ runs_on: 'default', brain: { tool: 'codex' } })
+  })
+})
+
+describe('the two pickers', () => {
+  it('offers the models the brain answers with, and a model change keeps the brain', async () => {
+    apiMock.updateAgent.mockResolvedValue({ id: 'bot_ada', instructions: '', brain: { tool: 'codex', model: 'mini' } })
+    open('codex')
+    const model = await screen.findByRole('combobox', { name: /^Model/ })
+    await waitFor(() => expect(model).toHaveTextContent('Default (GPT-9)'))
+    const user = userEvent.setup()
+    await user.click(model)
+    await user.click(await screen.findByRole('option', { name: 'GPT-9 mini' }))
+    await waitFor(() => expect(apiMock.updateAgent).toHaveBeenCalledWith('bot_ada', { brain: { tool: 'codex', model: 'mini' } }))
+    expect(screen.getByRole('combobox', { name: /^Brain/ })).toHaveTextContent('Codex')
   })
 })
 

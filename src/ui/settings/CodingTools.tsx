@@ -24,9 +24,9 @@ import { ArrowPathIcon, EllipsisHorizontalIcon, PlusIcon } from '@heroicons/reac
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import { brainValue, parseBrainValue } from '@/coding/brain'
+import type { Brain } from '@/coding/brain'
 import { useHarnesses } from '@/coding/use-harnesses'
-import { brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
+import { BrainPickers } from '@/ui/agents/BrainPickers'
 import { checkLine, codingLogo, codingProblem, codingTools, customAgents, isAcp, planLine, type CodingTool, type CodingToolList, type CustomAgent, type HarnessModel, type Harness, harnesses as harnessApi, type GitIdentity, type SignInStart } from '@/coding/tools'
 import { goToLogin } from '@/chat/use-conversation'
 import { AppLogo } from '@/ui/shared/AppLogo'
@@ -182,10 +182,10 @@ function ModelField({ tool, onSaved, onError }: { tool: CodingTool; onSaved(next
 }
 
 /**
- * An ACP tool's default model: a selector over the models the tool offers (found when the row shows), with "Tool default".
+ * An agent's default model: a selector over the models it offers (found when the row shows), its own default first.
  * When they cannot be found the free-text field takes over so an id can still be typed.
  */
-function AcpModelField({ tool, onSaved, onError }: { tool: CodingTool; onSaved(next: CodingTool): void; onError(message: string | null): void }) {
+function ListedModelField({ tool, onSaved, onError }: { tool: CodingTool; onSaved(next: CodingTool): void; onError(message: string | null): void }) {
   const [models, setModels] = useState<HarnessModel[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -216,7 +216,7 @@ function AcpModelField({ tool, onSaved, onError }: { tool: CodingTool; onSaved(n
   }
   const refresh = <IconButton label={`Refresh ${tool.name} models`} icon={<Icon icon={ArrowPathIcon} size="sm" />} size="sm" variant="ghost" onClick={() => void look(true)} isDisabled={loading} />
   if (models === null && !loading) return <HStack gap={1} vAlign="center"><ModelField tool={tool} onSaved={onSaved} onError={onError} />{refresh}</HStack>
-  const options = [{ value: '', label: 'Tool default' }, ...(tool.model !== null && !(models ?? []).some((entry) => entry.id === tool.model) ? [{ value: tool.model, label: tool.model }] : []), ...(models ?? []).map((entry) => ({ value: entry.id, label: entry.label }))]
+  const options = [{ value: '', label: 'Default' }, ...(tool.model !== null && !(models ?? []).some((entry) => entry.id === tool.model) ? [{ value: tool.model, label: tool.model }] : []), ...(models ?? []).map((entry) => ({ value: entry.id, label: entry.label }))]
   return (
     <HStack gap={1} vAlign="center">
       <Selector label={`${tool.name} default model`} isLabelHidden size="sm" variant="secondary" width={220} hasSearch={options.length > 8} isLoading={loading || saving} isDisabled={loading || saving} value={tool.model ?? ''} onChange={(value) => { if (value !== null && value !== (tool.model ?? '')) void save(value) }} options={options} />
@@ -334,7 +334,7 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
       : undefined
 
   return (
-    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in && !acp ? <HStack gap={2} vAlign="center"><ModelField tool={tool} onSaved={onChange} onError={setError} />{control}</HStack> : acp && tool.installed === true ? <AcpModelField tool={tool} onSaved={onChange} onError={setError} /> : control}>
+    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in && !acp ? <HStack gap={2} vAlign="center"><ListedModelField tool={tool} onSaved={onChange} onError={setError} />{control}</HStack> : acp && tool.installed === true ? <ListedModelField tool={tool} onSaved={onChange} onError={setError} /> : control}>
       {acp && tool.installed !== true && tool.install_command !== undefined && <HStack gap={2} vAlign="center"><Text type="supporting" xstyle={styles.code}>{tool.install_command}</Text><CopyButton text={tool.install_command} label="Copy install command" /></HStack>}
       {!tool.signed_in && !secretsEnabled && !terminal && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
       {flow !== null && <SignInSteps tool={tool} flow={flow} pending={pending} onFinish={(code) => void finish(code)} onCancel={cancel} onRestart={restart} />}
@@ -442,9 +442,7 @@ function DefaultBrainRow({ list, onSaved }: { list: CodingToolList; onSaved(next
     return () => { alive = false }
   }, [list.data.length])
   const current = list.default_brain ?? null
-  const choose = async (value: string | null) => {
-    if (value === null) return
-    const next = value === OWN ? null : parseBrainValue(value) ?? null
+  const choose = async (next: Brain | null) => {
     setSaving(true)
     setError(null)
     try {
@@ -456,33 +454,16 @@ function DefaultBrainRow({ list, onSaved }: { list: CodingToolList; onSaved(next
       setSaving(false)
     }
   }
-  const sections = brainOptions(harnessList, current)
   return (
     <>
       <SettingRow
         title="Default brain"
-        control={
-          <Selector
-            label="Default brain"
-            isLabelHidden
-            size="sm"
-            variant="secondary"
-            width={240}
-            isLoading={saving}
-            isDisabled={saving || !list.secrets_enabled}
-            hasSearch={sections.reduce((count, section) => count + section.options.length, 0) > 8}
-            value={current === null ? OWN : brainValue(current)}
-            onChange={(value) => void choose(value)}
-            options={[...withAgentryIcon([{ value: OWN, label: 'Agentry' }]), ...sections]}
-          />
-        }
+        control={<BrainPickers look="setting" value={current} harnesses={harnessList} onChange={(next) => void choose(next === 'default' ? null : next)} isLoading={saving} isDisabled={saving || !list.secrets_enabled} />}
       />
       {error !== null && <Text type="supporting" role="alert">{error}</Text>}
     </>
   )
 }
-
-const OWN = 'agentry'
 
 /** Whether bots here can also work in sandboxes (then an agent needs a sign-in for those too). */
 function useHasSandboxes(inApp: boolean): boolean {
@@ -557,7 +538,7 @@ export function CodingTools() {
 
   if (failed !== null) return <Text type="supporting" role="alert">{failed}</Text>
   if (list === null) return <Skeleton height={120} />
-  // Without any of these agents the default still matters when you have agents that run outside Agentry.
+  // Without any of these agents the default still matters with external agents.
   if (list.data.length === 0) return hasOutside || list.default_brain != null ? <SettingList><DefaultBrainRow list={list} onSaved={setList} /></SettingList> : null
 
   const signedIn = list.data.filter((t) => t.signed_in && !isAcp(t))

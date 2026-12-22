@@ -4,7 +4,7 @@
  * browser ("agentry" on purpose); a chat with no choice follows the owner's default brain.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { isOutside, type Brain } from '@/coding/brain'
+import { isOutside, type Brain, type ToolBrain } from '@/coding/brain'
 import { codingTools } from '@/coding/tools'
 
 const key = (sessionId: string): string => `agentry.brain.${sessionId}`
@@ -21,10 +21,10 @@ export function useDefaultBrain(): Brain | null | undefined {
   return brain
 }
 
-/** The coding tool that is the owner's default brain; null for anything else (an agent outside Agentry is taken by a chat when it is made). */
-export function useDefaultBrainTool(): string | null {
+/** The owner's default brain when it is an agent Agentry runs; null for anything else (an external agent is taken by a chat when it is made). */
+export function useDefaultToolBrain(): ToolBrain | null {
   const brain = useDefaultBrain()
-  return brain == null || isOutside(brain) ? null : brain.tool
+  return brain == null || isOutside(brain) ? null : brain
 }
 
 export function useChatBrain(sessionId: string, fallback: string | null = null): [string | null, (tool: string | null) => void] {

@@ -120,7 +120,7 @@ function NewChatInner() {
   const [models, setModels] = useState<ModelOption[] | null>(null)
   const [model, setModel] = useState('')
   const [effort, setEffort] = useState<EffortChoice>('auto')
-  // Your agents outside Agentry: the one picked here (null: a model of Agentry's own loop), or undefined to follow the saved
+  // External agents: the one picked here (null: Agentry's own loop), or undefined to follow the saved
   // agent or the default. What a tile or a link asks for needs Agentry's tools, so those start on Agentry.
   const [pickedOutside, setPickedOutside] = useState<OutsideBrain | null | undefined>(() => (seed !== null || schedule !== null || prompt !== null ? null : undefined))
   const harnessList = useHarnesses()
@@ -136,8 +136,9 @@ function NewChatInner() {
   const outside = needsAgentry ? null : pickedOutside !== undefined ? pickedOutside : isOutside(following) ? following : null
   const chooseAgent = (id: string) => { setAgentId(id); setPickedOutside(undefined) }
   const chooseModel = (next: string) => { setModel(next); setPickedOutside(null) }
-  const chooseOutside = (brain: OutsideBrain) => {
+  const chooseOutside = (brain: OutsideBrain | null) => {
     setPickedOutside(brain)
+    if (brain === null) return
     // A saved agent's instructions and tools do not reach it, unless it is where that agent runs.
     if (!isOutside(savedBrain) || savedBrain.runs_on !== brain.runs_on) setAgentId('')
   }
@@ -435,7 +436,7 @@ function NewChatInner() {
       <Composer
       quote={draftKind === null || selection === null ? null : { label: selection.label, text: selection.quote, onRemove: clearCanvasSelection }}
       onSend={draftKind === null ? start : async (text, files) => { await promoteDraft(text, files) }}
-      // One of your agents outside Agentry takes words only: no files, no skills, no work handed over.
+      // An external agent takes words only: no files, no skills, no work handed over.
       canAttach={outside === null}
       coding={outside === null ? { tools: codingMentions, run: startCoding } : undefined}
       // A draft opens on its blank content, which keeps the focus.

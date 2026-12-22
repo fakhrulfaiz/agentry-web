@@ -39,7 +39,7 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
   bots: Bot[]
   status: RoomStatus
   queuedCount: number
-  /** Which of your agents outside Agentry this chat runs on (null: none); it stays there when the bot moves. Absent before the first message. */
+  /** Which external agent this chat runs on (null: none); it stays there when the bot moves. Absent before the first message. */
   chatBrain?: Brain | null | undefined
   /** The workspace panel needs a session; there is none before the first message. */
   hasSession: boolean

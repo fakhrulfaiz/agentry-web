@@ -4,10 +4,14 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-22: Bots on the Overview stand on the card itself, without a coloured square behind them.
+- 2026-12-22: Brain and Model are two pickers, side by side, in an agent, a bot, Default brain and a new chat. Brain is who answers (Agentry, Claude Code, Codex, …, external agents), one row each with its logo; Model is only what that brain offers, its default first. Claude Code and Codex list their own models. A brain without a choice has no Model picker, and a saved model that is no longer offered stays. Needs the API change of the same day.
+- 2026-12-22: A chat with a saved agent whose brain is Claude Code, Codex or another agent is answered by it, with the model chosen there (it followed the default brain); the composer names that model.
+- 2026-12-22: Agents that run outside Agentry are "External agents", with a coloured letter tile instead of a tiny circle; the Agents panel's list is "Agentry agents" and its icons fit their rows. Agent cards name the brain that answers.
 - 2026-12-22: The agents' and browsers' own logos replace rough copies (Claude, OpenAI, Cursor, Grok, Chrome, Firefox, …), and Codex has its own (app and desktop app).
 - 2026-12-22: Watching a desktop that is off no longer raises "Failed when connecting: Connection closed (code: 1006)"; the simpler view shows straight away (app and desktop app).
-- 2026-12-22: Your own agents (LangGraph, CrewAI, …) can answer in Agentry. The model menu of a new chat, a bot, an agent and the Default brain has a "Your agents" group with each agent and its models; one that is not ready is greyed with the reason. Chats, bots, agent cards, the trajectory, usage and limits show the agent's name. A chat stays with the agent it started with. What does not reach such an agent (instructions, tools, apps, skills, memory, approvals, reasoning effort, subagents, files) is off with "Not with <agent>", and it is not offered for Kanban cards or workflow steps. Needs the API change of the same day.
-- 2026-12-22: Connect agents shows Default brain also when only your own agents are there, and "Your own agents" left the Coming later list.
+- 2026-12-22: Your own agents (LangGraph, CrewAI, …) can answer in Agentry. The model menu of a new chat, a bot, an agent and the Default brain has an "External agents" group with each agent and its models; one that is not ready is greyed with the reason. Chats, bots, agent cards, the trajectory, usage and limits show the agent's name. A chat stays with the agent it started with. What does not reach such an agent (instructions, tools, apps, skills, memory, approvals, reasoning effort, subagents, files) is off with "Not with <agent>", and it is not offered for Kanban cards or workflow steps. Needs the API change of the same day.
+- 2026-12-22: Connect agents shows Default brain also when only external agents are there, and "Your own agents" left the Coming later list.
 - 2026-12-22: Settings → Usage: the limit meters count UTC days and months, as the limits are applied, and each limit says when it resets in your time.
 - 2026-12-22: Settings → Usage: Limits names the models used this month that have no price (they don't count toward limits), with Set a price.
 - 2026-12-22: Settings → Notifications has a Workflows switch (a workflow's Notify step).
