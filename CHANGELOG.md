@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-22: Watching a desktop that is off no longer raises "Failed when connecting: Connection closed (code: 1006)"; the simpler view shows straight away (app and desktop app).
 - 2026-12-22: Your own agents (LangGraph, CrewAI, …) can answer in Agentry. The model menu of a new chat, a bot, an agent and the Default brain has a "Your agents" group with each agent and its models; one that is not ready is greyed with the reason. Chats, bots, agent cards, the trajectory, usage and limits show the agent's name. A chat stays with the agent it started with. What does not reach such an agent (instructions, tools, apps, skills, memory, approvals, reasoning effort, subagents, files) is off with "Not with <agent>", and it is not offered for Kanban cards or workflow steps. Needs the API change of the same day.
 - 2026-12-22: Connect agents shows Default brain also when only your own agents are there, and "Your own agents" left the Coming later list.
 - 2026-12-22: Settings → Usage: the limit meters count UTC days and months, as the limits are applied, and each limit says when it resets in your time.

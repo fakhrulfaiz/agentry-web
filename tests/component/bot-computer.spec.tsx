@@ -16,22 +16,12 @@ vi.mock('@/api/client', async (importOriginal) => {
   return { ...original, api: { ...original.api, ...apiMock } }
 })
 
-// noVNC never connects here: it reports an unclean close, so Watch falls back to the MJPEG stream.
-vi.mock('@novnc/novnc', () => ({
-  default: class FakeRfb extends EventTarget {
-    viewOnly = true
-    scaleViewport = false
-    clipViewport = false
-    constructor() {
-      super()
-      queueMicrotask(() => this.dispatchEvent(new CustomEvent('disconnect', { detail: { clean: false } })))
-    }
-    disconnect() {}
-    focus() {}
-    clipboardPasteFrom() {}
-  },
-}))
-
+// The live screen never connects here, so Watch falls back to the MJPEG stream.
+class ClosedSocket {
+  onclose: (() => void) | null = null
+  constructor() { queueMicrotask(() => this.onclose?.()) }
+  close() {}
+}
 const { BotDetails } = await import('@/ui/bots/BotDetails')
 const { WatchPanel } = await import('@/ui/bots/WatchPanel')
 
@@ -42,6 +32,7 @@ const BOT: Bot = {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('WebSocket', ClosedSocket)
   for (const fn of Object.values(apiMock)) fn.mockReset()
   apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
   apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [] })
