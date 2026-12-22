@@ -22,20 +22,21 @@ interface McpRow { label: string; where: string; vault: string[] }
 
 const REF = /\{\{vault\.([A-Z][A-Z0-9_]*)\}\}/g
 
+/** Where a server is: its host, or the command that runs it. */
+export function transportWhere(transport: { type?: string; server_url?: string; command?: string }): string {
+  if (transport.type === 'stdio') return `Runs ${transport.command ?? ''}`
+  try { return new URL(transport.server_url ?? '').host } catch { return transport.server_url ?? '' }
+}
+
 /** The `mcp` tools of an agent as rows: label, host or command, and the Vault names they use. */
 export function mcpRows(tools: readonly OAIToolConfig[]): McpRow[] {
   const rows: McpRow[] = []
   for (const tool of tools) {
     if (tool.type !== 'mcp') continue
     const t = (tool.transport ?? {}) as { type?: string; server_url?: string; command?: string; args?: string[]; headers?: Record<string, string>; env?: Record<string, string> }
-    let where = ''
-    if (t.type === 'stdio') where = `Runs ${t.command ?? ''}`
-    else {
-      try { where = new URL(t.server_url ?? '').host } catch { where = t.server_url ?? '' }
-    }
     const names = new Set<string>()
     for (const v of [...Object.values(t.headers ?? {}), ...Object.values(t.env ?? {})]) for (const m of String(v).matchAll(REF)) names.add(m[1])
-    rows.push({ label: String(tool.server_label ?? ''), where, vault: [...names] })
+    rows.push({ label: String(tool.server_label ?? ''), where: transportWhere(t), vault: [...names] })
   }
   return rows
 }

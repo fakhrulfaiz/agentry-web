@@ -53,6 +53,7 @@ describe('AgentsPage editor', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: [] })))
     nav.params = new URLSearchParams('agent=agent_1')
     render(<AgentsPage />)
+    ;(await screen.findByRole('tab', { name: 'Settings' })).click()
     expect(await screen.findByRole('textbox', { name: /Name/ })).toHaveValue('Mailer')
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Mailer' })).toHaveAttribute('href', '/agents?agent=agent_1')

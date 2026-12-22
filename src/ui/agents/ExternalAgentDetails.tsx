@@ -32,11 +32,27 @@ const styles = stylex.create({
   start: { alignItems: 'flex-start' },
 })
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+export function Part({ title, children }: { title: string; children: ReactNode }) {
   return <VStack gap={2}><Heading level={4}>{title}</Heading>{children}</VStack>
 }
 
-const Words = ({ children, isQuote = false }: { children: string; isQuote?: boolean }) => <p {...stylex.props(styles.text, isQuote && styles.quote)} {...(isQuote && children.length > 700 ? { tabIndex: 0 } : {})}>{children}</p>
+/** The top of the details of a chosen node: its name, what it is, and Close. */
+export function DetailsHead({ title, icon, closeLabel = 'Close details', onClose, children }: { title: string; icon?: ReactNode; closeLabel?: string; onClose(): void; children?: ReactNode }) {
+  return (
+    <HStack gap={2} vAlign="start">
+      {icon}
+      <StackItem size="fill">
+        <VStack gap={1}>
+          <Heading level={3} xstyle={styles.title}>{title}</Heading>
+          {children !== undefined && <Text type="supporting" color="secondary">{children}</Text>}
+        </VStack>
+      </StackItem>
+      <IconButton label={closeLabel} tooltip={closeLabel} size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={onClose} />
+    </HStack>
+  )
+}
+
+export const Words = ({ children, isQuote = false }: { children: string; isQuote?: boolean }) => <p {...stylex.props(styles.text, isQuote && styles.quote)} {...(isQuote && children.length > 700 ? { tabIndex: 0 } : {})}>{children}</p>
 const Mono = ({ children }: { children: string }) => <span {...stylex.props(styles.mono)}>{children}</span>
 
 function Tools({ tools }: { tools: readonly InsideTool[] }) {
@@ -108,15 +124,9 @@ export function NodeDetails({ item, picture, onSelect }: { item: PictureNode; pi
   const inner = node?.graph === undefined ? [] : at(node.graph.nodes.filter((one) => one.kind !== 'start' && one.kind !== 'end').map((one) => `${item.path}:${one.id}`))
   return (
     <VStack gap={5}>
-      <HStack gap={2} vAlign="start">
-        <StackItem size="fill">
-          <VStack gap={1}>
-            <Heading level={3} xstyle={styles.title}>{item.title}</Heading>
-            <Text type="supporting" color="secondary">{KIND_WORDS[item.kind]}{item.asks ? ' · Asks a question' : ''}{place === undefined || place === '' ? '' : <>{' · '}<Mono>{place}</Mono></>}</Text>
-          </VStack>
-        </StackItem>
-        <IconButton label="Close details" tooltip="Close details" size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={() => onSelect(null)} />
-      </HStack>
+      <DetailsHead title={item.title} onClose={() => onSelect(null)}>
+        {KIND_WORDS[item.kind]}{item.asks ? ' · Asks a question' : ''}{place === undefined || place === '' ? '' : <>{' · '}<Mono>{place}</Mono></>}
+      </DetailsHead>
       {member !== undefined && <>
         {member.goal !== '' && <Part title="Goal"><Words>{member.goal}</Words></Part>}
         {member.backstory !== '' && <Part title="Backstory"><Words>{member.backstory}</Words></Part>}

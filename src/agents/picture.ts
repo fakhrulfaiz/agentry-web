@@ -4,12 +4,13 @@
  * has its members on the left and their tasks in order on the right. Pure: text widths are estimated, the drawing cuts what
  * is longer. The layout follows Agent dock's own page (MIT, same author).
  */
+import type { MapPart } from './map'
 import type { InsideCrew, InsideGraph, InsideMember, InsideNode, InsideTask } from './external'
 
 export interface PictureNode {
-  /** Names the node in the whole picture: `outer:inner` inside another; `member-0`, `task-0` in a crew. */
+  /** Names the node in the whole picture: `outer:inner` inside another; `member-0`, `task-0` in a crew; a part's id in an agent's own picture. */
   path: string
-  kind: 'start' | 'end' | 'function' | 'tools' | 'graph' | 'chain' | 'step' | 'member' | 'task'
+  kind: 'start' | 'end' | 'function' | 'tools' | 'graph' | 'chain' | 'step' | 'member' | 'task' | 'brain' | 'part'
   title: string
   /** A short second line; empty for none. */
   note: string
@@ -25,6 +26,8 @@ export interface PictureNode {
   node?: InsideNode
   member?: InsideMember
   task?: InsideTask
+  /** Of an agent's own picture (`map-picture.ts`). */
+  part?: MapPart
 }
 
 export interface PictureLine {
@@ -33,7 +36,7 @@ export interface PictureLine {
   from: string
   to: string
   d: string
-  tip: { x: number; y: number; turn: 0 | 90 | 180 } | null
+  tip: { x: number; y: number; turn: 0 | 90 | 180 | 270 } | null
   isMaybe: boolean
   label: string
   at: { x: number; y: number }

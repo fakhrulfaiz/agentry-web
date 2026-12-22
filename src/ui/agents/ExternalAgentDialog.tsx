@@ -42,7 +42,7 @@ const styles = stylex.create({
   waiting: { padding: 32, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 28, flexGrow: 1 },
 })
 
-export function ExternalAgentDialog({ id, entry, onClose, onLookedAgain }: {
+export function ExternalAgentDialog({ id, entry, onClose, onLookedAgain, isOverEditor = false }: {
   /** Its `runs_on` value; null is closed. */
   id: string | null
   /** Its row of the list; undefined until the list is read, or when it is gone. */
@@ -50,17 +50,19 @@ export function ExternalAgentDialog({ id, entry, onClose, onLookedAgain }: {
   onClose(): void
   /** Try again worked: what the list says about the agent may be old. */
   onLookedAgain(): void
+  /** Opened from an agent being edited: no New chat, which would leave the page and the changes. */
+  isOverEditor?: boolean
 }) {
   return (
     <Dialog isOpen={id !== null} onOpenChange={(open) => !open && onClose()} width="min(1180px, 96vw)" maxHeight="94dvh" padding={0} purpose="info" aria-label={entry?.name ?? 'External agent'}>
-      {id !== null && <Opened key={id} id={id} entry={entry} onClose={onClose} onLookedAgain={onLookedAgain} />}
+      {id !== null && <Opened key={id} id={id} entry={entry} onClose={onClose} onLookedAgain={onLookedAgain} isOverEditor={isOverEditor} />}
     </Dialog>
   )
 }
 
 const isNarrow = (): boolean => window.matchMedia?.('(max-width: 899.98px)').matches === true
 
-function Opened({ id, entry, onClose, onLookedAgain }: { id: string; entry: Harness | undefined; onClose(): void; onLookedAgain(): void }) {
+function Opened({ id, entry, onClose, onLookedAgain, isOverEditor }: { id: string; entry: Harness | undefined; onClose(): void; onLookedAgain(): void; isOverEditor: boolean }) {
   const [inside, setInside] = useState<AgentInside | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -127,7 +129,7 @@ function Opened({ id, entry, onClose, onLookedAgain }: { id: string; entry: Harn
         <div {...stylex.props(styles.close)}><IconButton label="Close" icon={<Icon icon={XMarkIcon} />} variant="ghost" size="sm" onClick={onClose} /></div>
         <div {...stylex.props(styles.actions)}>
           {edit !== undefined && <Button label="Edit in Agent dock" variant="ghost" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} href={edit} target="_blank" rel="noopener noreferrer" />}
-          <Button label="New chat" variant="primary" isDisabled={!isReady} href={`/?runs_on=${encodeURIComponent(id)}`} />
+          {!isOverEditor && <Button label="New chat" variant="primary" isDisabled={!isReady} href={`/?runs_on=${encodeURIComponent(id)}`} />}
         </div>
       </div>
       {error !== null ? (

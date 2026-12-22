@@ -30,16 +30,19 @@ import { CheckCircleIcon, ExclamationCircleIcon, XMarkIcon } from '@heroicons/re
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { CreateAgentParams, HostToolInfo, OAIAgent } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo, modelsMemo } from '@/agents/form-data'
 import { agentToForm, delegationError, descriptionError, emptyForm, formToParams, type AgentForm as FormState, type EffortChoice } from '@/agents/form'
+import { describeAgent } from '@/agents/map'
+import { useMapKnown } from '@/agents/use-map-known'
 import { applyDraft, pendingDraft, type PendingDraft } from '@/agents/draft'
 import { useCapabilityData } from '@/agents/use-capability-data'
 import { goToLogin } from '@/chat/use-conversation'
 import { HUES, tint } from '@/ui/brand/palette'
 import { AgentAvatar } from './AgentAvatar'
+import { AgentMapView } from './AgentMapView'
 import { AppsSection } from './AppsSection'
 import { AvatarPicker } from './AvatarPicker'
 import { EFFORTS } from '@/agents/efforts'
@@ -51,16 +54,25 @@ import { brainName, isOutside, type Brain, type BrainRecord } from '@/coding/bra
 import { BrainPickers } from '@/ui/agents/BrainPickers'
 import { LearningSection, NO_LEARNING } from './LearningSection'
 import { SkillsSection } from './SkillsSection'
-import { McpServersSection } from './McpServersSection'
+import { McpServersSection, mcpRows, transportWhere } from './McpServersSection'
 import { ToolsPicker } from './ToolsPicker'
 import { CapabilitiesPanel } from './CapabilitiesPanel'
 import { PresetCards } from '@/ui/shared/PresetCards'
 import { Entrance } from '@/ui/shared/Entrance'
 import { ApprovalsSetting } from '@/ui/shared/ApprovalsSetting'
 import { APPROVAL_LEVELS } from '@/approvals/levels'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
+import { DefinitionRow } from '@/ui/shared/DefinitionRow'
+import { Part, Words } from './ExternalAgentDetails'
 import { SECTION_NAV_QUERY, SectionNav } from '@/ui/shared/SectionNav'
 
 type Section = 'tools' | 'skills' | 'apps' | 'approvals' | 'subagents' | 'learning'
+
+/** The picture of the agent, who it is, then what it may use. */
+type Place = Section | 'overview' | 'basics'
+
+/** The section that changes a part of the picture, when it is not the part's own. */
+const EDIT_AT: Record<string, Place> = { browser: 'tools', screen: 'tools', servers: 'tools' }
 
 const SECTIONS: { value: Section; label: string }[] = [
   { value: 'tools', label: 'Tools' },
@@ -138,6 +150,9 @@ const ui = stylex.create({
   // Field = label + control wrapper; the grid's 1fr row stretches the wrapper, the control fills it, the textarea stretches.
   instructions: { flexGrow: { default: 0, [WIDE]: 1 }, display: 'grid', gridTemplateRows: 'auto 1fr' },
   instructionsControl: { flexGrow: { default: 0, [WIDE]: 1 }, display: 'flex', alignItems: 'stretch' },
+  place: { outlineStyle: 'none' },
+  overview: { display: 'flex', minBlockSize: 0, minInlineSize: 0 },
+  overviewNarrow: { padding: 16 },
   avatarButton: { padding: 0, borderWidth: 0, backgroundColor: 'transparent', cursor: 'pointer', borderRadius: 14, display: 'block', flexShrink: 0 },
 })
 
@@ -182,10 +197,12 @@ export function tabNote(section: Section, form: FormState, pending = 0): string 
   }
 }
 
-export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
+export function AgentForm({ agentId, fromDraft = false, isOver = false, onClose, onSaved }: {
   agentId?: string
   /** Start from the held draft (an import or a chat's subagent); nothing is saved until Save. */
   fromDraft?: boolean
+  /** Opened from another agent's editor: the page's address is not about this one. */
+  isOver?: boolean
   /** Close without saving. Defaults to going back to the Agents page. */
   onClose?: () => void
   /** After a create, save or delete. Without it, create and delete go back to the Agents page. */
@@ -200,8 +217,19 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const [models, setModels] = useState<ModelOption[]>([])
   const isWide = useMediaQuery(SECTION_NAV_QUERY)
   // Wide screens add a Basics section; narrow ones always show those fields above the tabs.
-  const [section, setSection] = useState<Section | 'basics'>('basics')
-  const capability: Section = section === 'basics' ? 'tools' : section
+  // A saved agent opens on its picture.
+  const [section, setSection] = useState<Place>(agentId ? 'overview' : 'basics')
+  const capability: Section = section === 'basics' || section === 'overview' ? 'tools' : section
+  const place = useRef<HTMLElement | null>(null)
+  /** Edit was pressed in the picture: the section it goes to takes the focus. */
+  const [goTo, setGoTo] = useState<Place | null>(null)
+  useEffect(() => {
+    if (goTo === null) return
+    setGoTo(null)
+    const target = isWide || goTo === 'basics' ? place.current : document.getElementById('agent-capability-panel')
+    target?.focus({ preventScroll: true })
+    if (!isWide) target?.scrollIntoView?.({ block: 'start' })
+  }, [goTo, isWide])
   const [error, setError] = useState<string | null>(null)
   const [missing, setMissing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -221,6 +249,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const followed = isOutside(defaultBrain) && !isBot ? null : defaultBrain
   // The agent's saved `tools` (MCP servers); they change through their own endpoints, not Save.
   const [agentTools, setAgentTools] = useState<OAIAgent['tools']>([])
+  const [serverIds, setServerIds] = useState<string[]>([])
   const [pending, setPending] = useState(0)
   const capData = useCapabilityData()
   const readBrains = () => void harnessApi.list().then((answer) => setHarnessList(Array.isArray(answer?.data) ? answer.data : []), () => undefined)
@@ -242,16 +271,36 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   }, [])
   // The Agents page and chat notices open the editor at Learning with `#learning`.
   useEffect(() => {
-    if (showLearning && typeof window !== 'undefined' && window.location.hash === '#learning') setSection('learning')
+    if (!isOver && showLearning && typeof window !== 'undefined' && window.location.hash === '#learning') setSection('learning')
     if (isBot && section === 'learning') setSection('tools')
-  }, [showLearning, isBot, section])
+  }, [showLearning, isBot, section, isOver])
   // Narrow screens put the tabs below the profile fields: bring the Learning tab into view once it renders.
   const formReady = form !== null
   useEffect(() => {
-    if (isWide || !showLearning || !formReady || typeof window === 'undefined' || window.location.hash !== '#learning') return
+    if (isOver || isWide || !showLearning || !formReady || typeof window === 'undefined' || window.location.hash !== '#learning') return
     const frame = window.requestAnimationFrame(() => document.getElementById('agent-capability-panel')?.scrollIntoView({ block: 'start' }))
     return () => window.cancelAnimationFrame(frame)
-  }, [isWide, showLearning, formReady])
+  }, [isOver, isWide, showLearning, formReady])
+
+  const hasScreen = useInDesktopApp()
+  const { names, hasFailed, reload } = useMapKnown(section === 'overview' && form !== null, agentId, serverIds.length > 0)
+  const map = useMemo(() => {
+    if (form === null || names === null || !capData.loaded) return null
+    const brain = form.brain === 'default' ? followed : form.brain
+    const servers = [
+      ...mcpRows(agentTools).map(({ label, where }) => ({ label, where })),
+      ...serverIds.map((id) => {
+        const server = names.registry?.find((one) => one.id === id)
+        return { label: server?.server_label ?? id, where: server === undefined ? '' : transportWhere(server.transport) }
+      }),
+    ]
+    return describeAgent({ ...form, brain, isDefaultBrain: form.brain === 'default' }, { ...names, groups: capData.groups, presets: capData.presets, tools, apps, harnesses: harnessList, servers }, { kind: isBot ? 'bot' : 'agent', selfId: agentId, hasScreen, hasLearning: showLearning })
+  }, [form, names, capData.loaded, capData.groups, capData.presets, followed, agentTools, serverIds, tools, apps, harnessList, isBot, agentId, hasScreen, showLearning])
+  const edit = useCallback((where: string) => {
+    const next = EDIT_AT[where] ?? (where as Place)
+    setSection(next)
+    setGoTo(next)
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -270,6 +319,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
         setIsBot(agent?.metadata?.kind === 'bot')
         setBuiltIn(agent?.built_in === true)
         setAgentTools(agent?.tools ?? [])
+        setServerIds(agent?.mcp_servers ?? [])
         setStoredBrain(agent ?? {})
         void harnessApi.list().then((answer) => { if (alive) setHarnessList(Array.isArray(answer?.data) ? answer.data : []) }, () => undefined)
         void codingTools.list().then((list) => { if (alive) setDefaultBrain(list?.default_brain ?? null) }, () => undefined)
@@ -306,7 +356,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
 
   async function save() {
     if (!form) return
-    const fail = (where: Section | 'basics', message: string) => {
+    const fail = (where: Place, message: string) => {
       setSection(where)
       setError(message)
     }
@@ -439,6 +489,26 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
       />
     </>
   )
+  const preset = capData.presets.find((p) => p.id === form?.preset)?.name
+  const overview = form && (
+    <AgentMapView
+      map={map}
+      label={`What ${title} is made of`}
+      about={
+        <VStack gap={5}>
+          {form.description.trim() !== '' && <Words>{form.description.trim()}</Words>}
+          {preset !== undefined && outside === null && <DefinitionRow label="Preset">{preset}</DefinitionRow>}
+          {outside === null && map?.brain.brain === null && form.instructions.trim() !== '' && <Part title="Instructions"><Words isQuote>{form.instructions.trim()}</Words></Part>}
+        </VStack>
+      }
+      isStacked={!isWide}
+      hasFailed={hasFailed}
+      onRetry={reload}
+      onEdit={edit}
+      harnesses={harnessList}
+      onChanged={reload}
+    />
+  )
   const capabilityBody = form && (offWords !== undefined ? <Text color="secondary">{offWords}</Text> : (
     <Entrance key={capability}>
     <VStack gap={5}>
@@ -514,29 +584,39 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
       ) : isWide ? (
         <div {...stylex.props(ui.split)}>
           <div {...stylex.props(ui.menu)}>
-            <SectionNav<Section | 'basics'>
+            <SectionNav<Place>
               label="Agent sections"
               value={section}
               onChange={setSection}
               sections={[
+                { value: 'overview', label: 'Overview' },
                 { value: 'basics', label: 'Basics', note: basicsNote },
                 ...sections.map((s) => ({ ...s, note: noteOf(s.value), isDisabled: outside !== null, tone: outside === null && s.value === 'learning' && pending > 0 ? ('attention' as const) : undefined })),
               ]}
             />
           </div>
-          {section === 'basics' ? (
-            <section aria-label="Profile" {...stylex.props(ui.basics)}>
+          {section === 'overview' ? (
+            <section aria-label="Overview" {...stylex.props(ui.overview)}>{overview}</section>
+          ) : section === 'basics' ? (
+            <section ref={place} tabIndex={-1} aria-label="Profile" {...stylex.props(ui.basics, ui.place)}>
               {profileFields}
             </section>
           ) : (
-            <section aria-label={sections.find((s) => s.value === section)?.label} {...stylex.props(ui.capabilities)}>
+            <section ref={place} tabIndex={-1} aria-label={sections.find((s) => s.value === section)?.label} {...stylex.props(ui.capabilities, ui.place)}>
               <div {...stylex.props(ui.panel)}><VStack maxWidth={760}>{capabilityBody}</VStack></div>
             </section>
           )}
         </div>
       ) : (
         <div {...stylex.props(ui.body)}>
-          <section aria-label="Profile" {...stylex.props(ui.profile)}>
+          <div {...stylex.props(ui.tabs)}>
+            <TabList value={section === 'overview' ? 'overview' : 'settings'} onChange={(v) => setSection(v === 'overview' ? 'overview' : 'basics')} role="tablist" hasDivider aria-label="Agent">
+              <Tab value="overview" label="Overview" />
+              <Tab value="settings" label="Settings" />
+            </TabList>
+          </div>
+          {section === 'overview' ? <section aria-label="Overview" {...stylex.props(ui.overviewNarrow)}>{overview}</section> : <>
+          <section ref={place} tabIndex={-1} aria-label="Profile" {...stylex.props(ui.profile, ui.place)}>
             {profileFields}
           </section>
 
@@ -554,10 +634,11 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
                 ))}
               </TabList>
             </div>
-            <div {...stylex.props(ui.panel)} role="tabpanel" id="agent-capability-panel" aria-label={sections.find((s) => s.value === capability)?.label}>
+            <div {...stylex.props(ui.panel)} role="tabpanel" id="agent-capability-panel" tabIndex={-1} aria-label={sections.find((s) => s.value === capability)?.label}>
               {capabilityBody}
             </div>
           </section>
+          </>}
         </div>
       )}
 
