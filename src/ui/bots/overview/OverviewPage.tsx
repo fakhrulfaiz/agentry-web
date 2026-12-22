@@ -186,7 +186,6 @@ export function OverviewPage() {
         status={row.status}
         avatar={<BotAvatar {...mascot} size="sm" label={row.bot.name} />}
         panelAvatar={<BotAvatar {...mascot} size="xl" label={row.bot.name} />}
-        hue={mascot.color}
         panelText={withoutScreen(row.bot.id)}
         line={lastLine(row)}
         lastActive={lastActiveWords(relativeTime(row.lastAt, now))}
@@ -212,7 +211,6 @@ export function OverviewPage() {
       href={chatHref(row.bot.id)}
       name={row.bot.name}
       avatar={<BotAvatar {...botMascotOf(row.bot)} size="lg" label={row.bot.name} />}
-      hue={botMascotOf(row.bot).color}
       line={lastLine(row)}
       lastActive={lastActiveWords(relativeTime(row.lastAt, now))}
     />
