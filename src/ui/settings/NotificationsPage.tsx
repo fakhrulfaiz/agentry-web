@@ -2,7 +2,7 @@
 
 /**
  * Settings → Notifications: where Agentry messages you first (each paired channel, with a test message), what it
- * messages you about (four switches), and quiet hours. Each change saves at once.
+ * messages you about (one switch per kind), and quiet hours. Each change saves at once.
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -26,6 +26,7 @@ const KINDS: Array<{ kind: NotificationKind; title: string; description: string 
   { kind: 'problems', title: 'Problems', description: 'A turn failed or stalled, a schedule failed, or a limit was reached.' },
   { kind: 'schedule_done', title: 'Scheduled runs you mark', description: 'A scheduled task you marked "Tell me when it\'s done" has finished.' },
   { kind: 'usage', title: 'Usage warnings', description: 'You are close to a spending limit.' },
+  { kind: 'workflow', title: 'Workflows', description: 'A workflow reached a Notify step.' },
 ]
 
 const DEFAULT_QUIET = { start: '22:00', end: '07:00' }
@@ -107,7 +108,6 @@ export function NotificationsPage({ onOpenChannels }: { onOpenChannels(): void }
                     <SettingRow
                       key={place.binding_id}
                       title={place.label}
-                      description={place.provider}
                       control={
                         <Switch
                           label={`Send messages to ${place.label}`}

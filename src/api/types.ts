@@ -1829,6 +1829,8 @@ export interface UsageRow {
   output_tokens: number
   cached_tokens: number
   turns: number
+  /** Turns that ran while their model had no price. */
+  unpriced_turns?: number
 }
 
 export interface UsageReport {
@@ -1880,7 +1882,7 @@ export interface Problem {
 
 // ---------- Notifications, Published sites, Replays ----------
 
-export type NotificationKind = 'needs_you' | 'problems' | 'schedule_done' | 'usage'
+export type NotificationKind = 'needs_you' | 'problems' | 'schedule_done' | 'usage' | 'workflow'
 
 export interface NotificationDestination {
   binding_id: string

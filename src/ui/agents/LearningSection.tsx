@@ -57,14 +57,16 @@ const messageOf = (err: unknown, fallback: string): string => (err instanceof Ap
 const when = (seconds: number): string => ago(seconds)
 const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`
 
-export function LearningSection({ agentId, value, onChange, onPending, isSettingsHidden = false, layout = 'stack' }: {
+export function LearningSection({ agentId, value, onChange, onPending, hasForcedLearning = false, isSettingsHidden = false, layout = 'stack' }: {
   /** Absent for an agent that is not saved yet: only the switches show. */
   agentId?: string
   value: AgentLearningSettings
   onChange(next: AgentLearningSettings): void
   /** Called with the number of proposals waiting, whenever it is known or changes. */
   onPending?(count: number): void
-  /** For an agent whose learning is not a choice (a bot). */
+  /** For a bot: it always learns and uses it, so only the New skills choice shows. */
+  hasForcedLearning?: boolean
+  /** No settings at all (the crowned bot cannot be changed). */
   isSettingsHidden?: boolean
   /** `page`: the Memory page (two summary cards, then tabs, one card per item). `stack`: everything in one column. */
   layout?: 'stack' | 'page'
@@ -148,21 +150,25 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
     <>
       {!isSettingsHidden && (
         <SettingList>
-          <SettingRow>
-            <Switch
-              label="Learn from chats"
-              value={value.enabled}
-              onChange={(enabled) => set({ enabled })}
-            />
-          </SettingRow>
-          <SettingRow>
-            <Switch
-              label="Use what it learned"
-              value={value.memory}
-              isDisabled={!value.enabled}
-              onChange={(memory) => set({ memory })}
-            />
-          </SettingRow>
+          {!hasForcedLearning && (
+            <>
+              <SettingRow>
+                <Switch
+                  label="Learn from chats"
+                  value={value.enabled}
+                  onChange={(enabled) => set({ enabled })}
+                />
+              </SettingRow>
+              <SettingRow>
+                <Switch
+                  label="Use what it learned"
+                  value={value.memory}
+                  isDisabled={!value.enabled}
+                  onChange={(memory) => set({ memory })}
+                />
+              </SettingRow>
+            </>
+          )}
           <SettingRow
             title="New skills"
             control={

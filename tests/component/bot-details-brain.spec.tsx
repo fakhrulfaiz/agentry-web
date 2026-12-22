@@ -8,7 +8,7 @@ import type { Bot } from '@/api/types'
 
 const apiMock = vi.hoisted(() => ({
   getLearning: vi.fn(), listSandboxEnvironments: vi.fn(), listSessions: vi.fn(), listSchedules: vi.fn(),
-  listBotComputers: vi.fn(), getAgent: vi.fn(), listBotDepartments: vi.fn(), listSandboxProviders: vi.fn(),
+  listBotComputers: vi.fn(), getAgent: vi.fn(), updateAgent: vi.fn(), listBotDepartments: vi.fn(), listSandboxProviders: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
@@ -70,5 +70,18 @@ describe('a bot with an agent as its brain', () => {
     open('codex')
     await waitFor(() => expect(row('Tools')).toHaveTextContent('Not with Codex'))
     expect(row('Apps')).toHaveTextContent('Not with Codex')
+  })
+})
+
+describe('what a bot remembers', () => {
+  it('saves the New skills choice and offers no learning switches', async () => {
+    apiMock.updateAgent.mockResolvedValue({})
+    open('codex')
+    await waitFor(() => expect(row('Tools')).toHaveTextContent('Not with Codex'))
+    const user = userEvent.setup()
+    await user.click(button('What it remembers'))
+    await user.click(await screen.findByRole('radio', { name: 'Approve automatically' }))
+    expect(apiMock.updateAgent).toHaveBeenCalledWith('bot_ada', { learning: { enabled: true, memory: true, auto_approve: true } })
+    expect(screen.queryByRole('switch', { name: 'Learn from chats' })).not.toBeInTheDocument()
   })
 })

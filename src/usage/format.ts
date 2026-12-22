@@ -45,6 +45,20 @@ export function rangeDates(range: UsageRange, now: Date = new Date()): { from: s
   return { from: day(new Date(y, m - 1, 1)), to: day(new Date(y, m, 0)) }
 }
 
+/** Like `rangeDates`, on UTC days and months: the ones the API applies the limits on. */
+export function utcRangeDates(range: 'today' | 'month', now: Date = new Date()): { from: string; to: string } {
+  const to = now.toISOString().slice(0, 10)
+  return { from: range === 'today' ? to : `${to.slice(0, 8)}01`, to }
+}
+
+/** "Resets 8:00 AM": when the daily or monthly limit starts again (the next UTC midnight or month), in local time. */
+export function limitReset(period: 'daily' | 'monthly', now: Date = new Date()): string {
+  const [y, m, d] = [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()]
+  const at = new Date(period === 'daily' ? Date.UTC(y, m, d + 1) : Date.UTC(y, m + 1, 1))
+  const time: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }
+  return `Resets ${at.toLocaleString(undefined, period === 'daily' ? time : { month: 'short', day: 'numeric', ...time })}`
+}
+
 /** The stretch just before a range, the same length, to compare against. */
 export function previousDates(range: UsageRange, now: Date = new Date()): { from: string; to: string } {
   const y = now.getFullYear()

@@ -4,6 +4,14 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-22: Settings → Usage: the limit meters count UTC days and months, as the limits are applied, and each limit says when it resets in your time.
+- 2026-12-22: Settings → Usage: Limits names the models used this month that have no price (they don't count toward limits), with Set a price.
+- 2026-12-22: Settings → Notifications has a Workflows switch (a workflow's Notify step).
+- 2026-12-22: Settings → Notifications no longer repeats the provider under each destination.
+- 2026-12-22: Bots have the New skills choice (Ask me first / Approve automatically) in What it remembers and on the Memory page.
+- 2026-12-22: Bot details: Connect an agent sits below Reasoning effort, and Model and Reasoning effort show loading until the bot's settings arrive.
+- 2026-12-22: Settings → General is laid out like the other settings pages.
+- 2026-12-22: Searching settings for "model" no longer lists General.
 - 2026-12-22: The Linux desktop app is also built as a `.deb` (Ubuntu, Debian).
 
 - 2026-12-22: Linux desktop app on Wayland: the screen driver starts in its Wayland mode, and the app ships the driver's GNOME helper (`resources/cua/wayland-helper/install.sh`, run once, then log out and in). Not yet checked on a Wayland desktop.

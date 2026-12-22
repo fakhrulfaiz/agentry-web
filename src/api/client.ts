@@ -1273,12 +1273,12 @@ export const api = {
   },
 
   // Usage and spending limits.
-  getUsage(q: { from?: string; to?: string; group: UsageGroup }): Promise<UsageReport> {
+  getUsage(q: { from?: string; to?: string; group: UsageGroup; tz?: string }): Promise<UsageReport> {
     const query = new URLSearchParams({ group: q.group })
     if (q.from) query.set('from', q.from)
     if (q.to) query.set('to', q.to)
-    // Days are the browser's local days, so the API buckets in the same zone.
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    // Days are the browser's local days unless the caller asks for another zone (the limits use UTC).
+    const tz = q.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone
     if (tz) query.set('tz', tz)
     return request('GET', `${AGENTRY}/agents/usage?${query}`)
   },

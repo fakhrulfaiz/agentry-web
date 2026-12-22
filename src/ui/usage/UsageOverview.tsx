@@ -238,7 +238,7 @@ export function UsageOverview({ onSetPrice }: { onSetPrice?: () => void }) {
       <VStack gap={1}>
         {unpriced > 0 && (
           <HStack gap={2} vAlign="center" wrap="wrap">
-            <Text type="supporting" color="secondary">{unpriced} {unpriced === 1 ? 'turn uses a model' : 'turns use models'} with no price, so {unpriced === 1 ? 'it is' : 'they are'} counted in tokens only.</Text>
+            <Text type="supporting" color="secondary">{unpriced} {unpriced === 1 ? 'turn' : 'turns'} ran when the model had no price, so {unpriced === 1 ? 'it is' : 'they are'} counted in tokens only.</Text>
             {onSetPrice !== undefined && <Button label="Set a price" size="sm" variant="ghost" onClick={onSetPrice} />}
           </HStack>
         )}

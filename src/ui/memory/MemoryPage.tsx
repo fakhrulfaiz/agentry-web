@@ -21,7 +21,7 @@ import { LearningSection, NO_LEARNING } from '@/ui/agents/LearningSection'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 import { usePageScope } from '@/ui/shared/page-scope'
 
-type Choice = { id: string; kind: 'bot' | 'agent'; name: string; description: string | null; learning: AgentLearningSettings; isBot: boolean }
+type Choice = { id: string; kind: 'bot' | 'agent'; name: string; description: string | null; learning: AgentLearningSettings; isBot: boolean; isCrowned: boolean }
 
 const BOT_LEARNING: AgentLearningSettings = { enabled: true, memory: true, auto_approve: false }
 
@@ -33,6 +33,7 @@ function toChoice(agent: OAIAgent | Bot, kind: 'bot' | 'agent'): Choice {
     description: agent.description ?? null,
     learning: kind === 'bot' ? BOT_LEARNING : ((agent as OAIAgent).learning ?? NO_LEARNING),
     isBot: kind === 'bot',
+    isCrowned: kind === 'bot' && (agent as Bot).crowned === true,
   }
 }
 
@@ -68,8 +69,20 @@ export function MemoryPage() {
   const offered = useMemo(() => (choices === null || inScope === null ? choices : choices.filter((c) => inScope.has(c.id))), [choices, inScope])
   const current = useMemo(() => offered?.find((c) => c.id === selected) ?? offered?.[0] ?? null, [offered, selected])
 
+  // A bot's New skills choice is not in the bot list: read it from its learning settings.
+  const botId = current?.isBot ? current.id : null
+  useEffect(() => {
+    if (botId === null) return
+    let alive = true
+    Promise.resolve().then(() => api.getLearning(botId)).then((value) => {
+      const auto = value.settings?.auto_approve === true
+      if (alive) setChoices((prev) => prev?.map((c) => c.id === botId ? { ...c, learning: { ...BOT_LEARNING, auto_approve: auto } } : c) ?? prev)
+    }, () => {})
+    return () => { alive = false }
+  }, [botId])
+
   async function saveLearning(next: AgentLearningSettings) {
-    if (!current || current.isBot) return
+    if (!current || current.isCrowned) return
     setSaving(true)
     try {
       const updated = await api.updateAgent(current.id, { learning: next })
@@ -125,7 +138,8 @@ export function MemoryPage() {
               setChoices((prev) => prev?.map((c) => c.id === current.id ? { ...c, learning: next } : c) ?? prev)
               void saveLearning(next)
             }}
-            isSettingsHidden={current.isBot}
+            hasForcedLearning={current.isBot}
+            isSettingsHidden={current.isCrowned}
           />
         )}
       </VStack>

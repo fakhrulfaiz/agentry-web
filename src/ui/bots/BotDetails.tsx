@@ -35,7 +35,7 @@ import { brainValue, parseBrainValue, type Brain } from '@/coding/brain'
 import { brainIcon, brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
 import { HANDED_OVER_TOOLS, codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
 import { onModelsChanged } from '@/api/models-changed'
-import type { ApprovalMode, BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
+import type { ApprovalMode, BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentLearningSettings, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo } from '@/agents/form-data'
 import { agentToForm, delegationError, descriptionError, grantsOf, type AgentForm, type EffortChoice } from '@/agents/form'
 import { EFFORTS } from '@/agents/efforts'
@@ -80,7 +80,7 @@ type BotAgentSettings = {
   screen: boolean
 } & SubagentSettings
 
-/** What every bot does, whatever is stored: learn, remember, and ask before using it. */
+/** What every bot does, whatever is stored: learn and remember. Whether new skills need approval is its own choice. */
 const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 
 /** The sections that belong to Agentry's own loop (tools, apps, skills, subagents): off with an agent as the brain, except what it is given (`docs/brain.md`). Its notes always apply. */
@@ -343,6 +343,18 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     }).finally(() => setSavingModel(false))
   }
 
+  function changeLearning(next: AgentLearningSettings) {
+    const apply = (settings: AgentLearningSettings) => setLearning((cur) => cur && { ...cur, settings })
+    const before = learning?.settings ?? BOT_LEARNING
+    apply(next)
+    setError(null)
+    api.updateAgent(bot.id, { learning: next }).catch((err: unknown) => {
+      if (isSignedOut(err)) return goToLogin()
+      apply(before)
+      setError(err instanceof ApiError ? err.message : 'Could not save learning settings.')
+    })
+  }
+
   function changeEffort(next: EffortChoice) {
     const before = effort
     setEffort(next)
@@ -489,10 +501,11 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
               if (brain !== null) changeBrain(null)
               changeModel(value)
             }}
+            isLoading={configLoading}
             isDisabled={savedModel === null || savingModel}
           />
+          <Selector label="Reasoning effort" options={EFFORTS} value={effort} onChange={(value) => changeEffort(value as EffortChoice)} isLoading={configLoading} isDisabled={savedModel === null} />
           <HStack><ConnectAgent onChanged={readBrains} /></HStack>
-          <Selector label="Reasoning effort" options={EFFORTS} value={effort} onChange={(value) => changeEffort(value as EffortChoice)} isDisabled={savedModel === null} />
           {error !== null && <Banner status="error" title={error} />}
           {crowned
             ? <Text type="supporting" color="secondary">Agentry is your main bot and is managed by Agentry. You can chat with it and pause it.</Text>
@@ -509,8 +522,11 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         cancelLabel="Cancel"
       />
       {section === 'memory' && (
-        // A bot always learns, so there are no switches: only what waits for review and what it keeps.
-        <LearningSection agentId={bot.id} value={BOT_LEARNING} onChange={() => {}} isSettingsHidden />
+        // A bot always learns, so there are no switches: only the New skills choice, what waits for review and what it keeps.
+        <VStack gap={3}>
+          {error !== null && <Banner status="error" title={error} />}
+          <LearningSection agentId={bot.id} value={{ ...BOT_LEARNING, auto_approve: learning?.settings?.auto_approve === true }} onChange={changeLearning} hasForcedLearning isSettingsHidden={crowned} />
+        </VStack>
       )}
       {editable && (
         <form onSubmit={save}>
