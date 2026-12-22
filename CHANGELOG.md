@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-22: External agents that are a Python function say Python; they open without a picture.
 - 2026-12-22: The Agents page and its side panel list your external agents under your Agentry agents, each with its LangGraph or CrewAI logo, and why one is not ready. Opening one shows its graph or crew as a picture: choose a step, tool, member or task to read its prompts, tools, code, goal or text; beside it the model, packages and which keys are set or missing (names only). New chat starts with that agent as the Brain; Edit in Agent dock opens its page when this browser can reach it. Needs the API change of the same day and the updated Agent dock plugin; with an older one the list stays and opening an agent says so.
 - 2026-12-22: Bots on the Overview stand on the card itself, without a coloured square behind them.
 - 2026-12-22: Brain and Model are two pickers, side by side, in an agent, a bot, Default brain and a new chat. Brain is who answers (Agentry, Claude Code, Codex, …, external agents), one row each with its logo; Model is only what that brain offers, its default first. Claude Code and Codex list their own models. A brain without a choice has no Model picker, and a saved model that is no longer offered stays. Needs the API change of the same day.

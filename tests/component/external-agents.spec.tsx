@@ -61,6 +61,17 @@ describe('external agents on the Agents page', () => {
     expect(screen.getByRole('link', { name: /Edit in Agent dock/ })).toHaveAttribute('href', inside.page.url)
   })
 
+  it('open without a picture when it has none', async () => {
+    nav.params = new URLSearchParams('external=dock/desk')
+    state.agents = [{ ...desk, framework: 'python' }]
+    state.inside = () => Response.json({ ...inside, graph: undefined })
+    render(<AgentsPage />)
+    expect(await screen.findByText('This agent has no picture.')).toBeInTheDocument()
+    expect(screen.getByText('Python · Ready')).toBeInTheDocument()
+    expect(screen.getByText('DESK_KEY')).toBeInTheDocument()
+    expect(document.querySelector('img[src="/logos/python.svg"]')).toBeNull()
+  })
+
   it('say why one cannot be shown, and look again', async () => {
     nav.params = new URLSearchParams('external=dock/desk')
     state.inside = () => Response.json({ error: { message: 'The service is down' } }, { status: 503 })

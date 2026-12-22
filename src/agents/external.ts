@@ -69,13 +69,14 @@ export async function insideOf(id: string, refresh = false): Promise<AgentInside
 
 export const externalAgents = (harnesses: readonly Harness[]): Harness[] => harnesses.filter((entry) => entry.kind === 'agent')
 
-const FRAMEWORKS: Record<string, string> = { langgraph: 'LangGraph', crewai: 'CrewAI' }
+const FRAMEWORKS: Record<string, string> = { langgraph: 'LangGraph', crewai: 'CrewAI', python: 'Python' }
+const LOGOS = new Set(['langgraph', 'crewai'])
 
 /** What an agent is written with, in words. */
 export const frameworkName = (framework: string): string => FRAMEWORKS[framework] ?? framework
 
 /** The slug of the framework's logo, when Agentry has one. */
-export const frameworkLogo = (framework: string | undefined): string | undefined => (framework !== undefined && Object.hasOwn(FRAMEWORKS, framework) ? framework : undefined)
+export const frameworkLogo = (framework: string | undefined): string | undefined => (framework !== undefined && LOGOS.has(framework) ? framework : undefined)
 
 export const externalHref = (id: string): string => `/agents?external=${encodeURIComponent(id)}`
 
