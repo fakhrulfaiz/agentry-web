@@ -63,6 +63,8 @@ import { buildTrajectory, type TrajectoryRecord } from '@/ui/trajectory/build-tr
 import { TrajectoryView } from '@/ui/trajectory/TrajectoryView'
 import { useChatSettings, withSettings } from './chat-settings'
 import type { UserFile } from '@/chat/attachments'
+import { brainLabel, brainName, brainOf, isOutside } from '@/coding/brain'
+import { useHarnesses } from '@/coding/use-harnesses'
 import { useChatBrain, useDefaultBrainTool } from './use-chat-brain'
 import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
@@ -95,6 +97,8 @@ import { TurnGroup } from './TurnGroup'
 import { hasVisibleOutput, readShowSteps, shouldWaitForOutput, waitingLabel } from '@/chat/show-steps'
 import { readOpenFolds, writeOpenFolds } from '@/chat/open-folds'
 import { usePrefersReducedMotion } from './use-reduced-motion'
+
+const NO_COMMANDS: never[] = []
 
 type View = 'chat' | 'trajectory'
 const VIEWS: ViewOption<View>[] = [
@@ -245,7 +249,11 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     }
   }, [sent, state.status, visibleOutput, endedInNotice, closedReason])
   // Same state as the chat, so the trajectory updates live with it.
-  const model = session?.agent.model
+  const chatBrain = session == null ? null : brainOf(session.agent)
+  // One of your agents outside Agentry answers here: it takes words only, and the chat stays with it.
+  const outside = isOutside(chatBrain) ? chatBrain : null
+  const harnessList = useHarnesses(outside !== null)
+  const model = outside === null ? session?.agent.model : brainLabel(outside, harnessList)
   const trajectory = useMemo(
     () => buildTrajectory(state.turns, state.log, state.subagents, model ? { model } : {}),
     [state.turns, state.log, state.subagents, model],
@@ -333,7 +341,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const runCoding = useCallback((toolId: string, task: string, newSession: boolean) => codingTools.run(sessionId, { to: toolId, task, newSession }).then(() => undefined), [sessionId])
   const modelOptions = useMemo(() => {
     if (models === null) return null
-    return withStored(models, session?.agent.model)
+    return withStored(models, session?.agent.model ?? undefined)
   }, [models, session?.agent.model])
 
   /** Runs an action; a failure becomes the banner (503) or the inline message. */
@@ -388,10 +396,12 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     [runCommand, sessionId],
   )
   const { setModel, setEffort } = settings
+  const runsOn = outside?.runs_on ?? null
+  const ownModel = outside?.model ?? null
   const appHandlers = useMemo<AppCommandHandlers>(() => {
     const startNew = async (arg: string) => {
       if (arg) {
-        const created = await api.createSession({ text: arg, model: settings.model, ...(settings.effort === 'auto' ? {} : { effort: settings.effort }) })
+        const created = await api.createSession({ text: arg, ...(runsOn === null ? { model: settings.model, ...(settings.effort === 'auto' ? {} : { effort: settings.effort }) } : { runsOn, model: ownModel }) })
         window.dispatchEvent(new Event(SESSIONS_CHANGED))
         router.push(`/c/${encodeURIComponent(created.id)}`)
       } else router.push('/')
@@ -399,6 +409,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     return {
       new: startNew,
       clear: () => router.push('/'),
+      ...(runsOn !== null ? {} : {
       model: (arg, { openMenu }) => {
         if (!arg) return openMenu('model') ? undefined : `Model: ${settings.model}`
         setModel(chooseModel(arg, modelOptions === null ? null : availableIds(modelOptions)))
@@ -410,9 +421,10 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
         setEffort(effort)
         return `Reasoning effort set to ${effort}. It applies from your next message.`
       },
+      } satisfies AppCommandHandlers),
       rename: () => setRenaming({ id: sessionId, metadata: session?.metadata }),
     }
-  }, [router, settings.model, settings.effort, setModel, setEffort, modelOptions, sessionId, session?.metadata])
+  }, [router, settings.model, settings.effort, setModel, setEffort, modelOptions, sessionId, session?.metadata, runsOn, ownModel])
   const onStop = useCallback(() => void run(stop).catch(() => {}), [run, stop])
   const { panel: panelData, split, subagentItems, onAnswer } = usePanelData(session?.agent.name ?? undefined, state, answer)
 
@@ -493,19 +505,26 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
           extraActions={<HelpersButton />}
           modeControl={
           <>
-            {session && !blank && <ApprovalLevelChip sessionId={session.id} mode={session.approval_mode} />}
+            {session && !blank && outside === null && <ApprovalLevelChip sessionId={session.id} mode={session.approval_mode} />}
           </>
         }
           onSend={onSend}
-          coding={{ tools: codingMentions, run: runCoding, brain: { tool: brain, onChange: setBrain } }}
+          canAttach={outside === null}
+          coding={outside === null ? { tools: codingMentions, run: runCoding, brain: { tool: brain, onChange: setBrain } } : undefined}
           onStop={onStop}
           isRunning={running}
           autoFocus
-          commands={commands}
+          commands={outside === null ? commands : NO_COMMANDS}
           dshCommands={dshCommands}
           appHandlers={appHandlers}
           onRunCommand={onRunCommand}
-          settings={{
+          settings={outside !== null ? {
+            models: [],
+            model: '',
+            outside: { value: outside, harnesses: harnessList },
+            effort: 'auto',
+            hint: `This chat stays with ${brainName(outside, harnessList)}`,
+          } : {
             models: modelOptions,
             model: settings.model,
             onModelChange: settings.setModel,
@@ -571,7 +590,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                         highlighted={highlight === view.id}
                         answer={onAnswer}
                         onRetry={retryText !== undefined && !running ? () => void onSend(retryText).catch(() => {}) : undefined}
-                        onContinue={view.id === lastItemId && !running ? () => void onSend(CONTINUE_AFTER_RESTART).catch(() => {}) : undefined}
+                        onContinue={view.id === lastItemId && !running && outside === null ? () => void onSend(CONTINUE_AFTER_RESTART).catch(() => {}) : undefined}
                         onSend={running ? undefined : (text) => void onSend(text).catch(() => {})}
                       />
                     )

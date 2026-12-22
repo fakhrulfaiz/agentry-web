@@ -18,3 +18,12 @@ A brain is who thinks for a chat, agent or bot: Agentry's own loop (a model thro
 In the UI: a bot's details grey what its agent brain does not get (Tools and Apps unless the bridge applies, Skills: "Not with <agent>"; Subagents: "<agent>'s own"). Nothing is deleted: switch back and they apply again. Where it is chosen: the Default brain row (Settings, Plugins, Connect agents), the first-run Brain step on the desktop, a bot's Model selector, a chat's Brain selector. A saved agent's form has the same picker (and "Follow my default").
 
 A bot's learned notes are handed to its agent brain as background facts with the first task of the agent's session in that chat (one block, never instructions). Not built yet (backlog): notes for a plain chat's brain; the bridge for Codex and ACP agents, and Skills and the built-in tool switches for any agent.
+
+## Your own agents, outside Agentry (2026-12-22)
+
+A third kind: an agent you run yourself (LangGraph, CrewAI, …), which the API lists in `GET /agents/harnesses` with `kind: 'agent'`. A chat, bot, saved agent or the default says so with `runs_on` (its id) and `model` (one of its own models, or null), never together with `brain`. `src/coding/brain.ts` holds both kinds as one `Brain`; `brainFields()` gives the update that chooses one and clears the other.
+
+- It brings everything itself: instructions, tools, apps, skills, memory, approvals, reasoning effort and subagents are off ("Not with <agent>"), and files cannot be attached.
+- A chat keeps the agent it started with. A bot can change; its open chat stays with the old one, a new chat takes the change.
+- New chats and bots that chose nothing follow an outside default. A saved agent does not, so its form has no "Follow my default" while the default is one of these. Document, slides and site drafts and links that prefill a message start on Agentry.
+- It takes no Kanban cards and no workflow steps.

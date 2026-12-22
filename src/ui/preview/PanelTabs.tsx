@@ -1,6 +1,7 @@
 'use client'
 
 /** The preview panel's Tasks (subagents and background jobs), Plan and subagent tabs; they read the conversation through `PanelConversationContext`. */
+import { useModelName } from '@/coding/use-harnesses'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -44,9 +45,10 @@ export function useNow(live: boolean): number {
 
 function Row({ task, now }: { task: TaskRow; now: number }) {
   const { actions } = usePreviewPanel()
+  const nameOf = useModelName(task.model?.includes('/') === true)
   const end = task.status === 'running' ? now : task.endedAt
   const elapsed = task.startedAt !== undefined && end !== undefined ? formatDuration(end - task.startedAt) : null
-  const meta = [task.model, elapsed, task.tokens !== undefined ? `${task.tokens.toLocaleString('en-US')} tokens` : null].filter(Boolean).join(' · ')
+  const meta = [task.model && nameOf(task.model), elapsed, task.tokens !== undefined ? `${task.tokens.toLocaleString('en-US')} tokens` : null].filter(Boolean).join(' · ')
   return (
     <button type="button" aria-label={`Open ${task.name}`} onClick={() => actions.openView(`sub:${task.id}`, task.name)} {...stylex.props(styles.row)}>
       <HStack gap={2} vAlign="center">
@@ -90,14 +92,14 @@ function JobRow({ job, now }: { job: OAIJob; now: number }) {
   )
 }
 
-function flowNode(task: TaskRow, now: number, open: () => void): FlowNode {
+function flowNode(task: TaskRow, now: number, open: () => void, nameOf: (id: string) => string): FlowNode {
   const end = task.status === 'running' ? now : task.endedAt
   const elapsed = task.startedAt !== undefined && end !== undefined ? formatDuration(end - task.startedAt) : null
   return {
     id: task.id,
     title: task.title === undefined ? task.name : `${task.name} · ${task.title}`,
     status: task.waiting > 0 ? 'needs' : task.status,
-    meta: [task.model, elapsed, task.tokens !== undefined ? `${formatTokens(task.tokens)} tokens` : null].filter((x): x is string => Boolean(x)),
+    meta: [task.model && nameOf(task.model), elapsed, task.tokens !== undefined ? `${formatTokens(task.tokens)} tokens` : null].filter((x): x is string => Boolean(x)),
     onSelect: open,
   }
 }
@@ -114,6 +116,7 @@ export function TasksTab() {
   const { tasks, jobs, agentName } = usePanelConversation()
   const { actions, state } = usePreviewPanel()
   const view = useTasksView()
+  const nameOf = useModelName(tasks.some((t) => t.model?.includes('/') === true))
   const now = useNow(tasks.some((t) => t.status === 'running') || jobs.some(isLiveJob))
   const shown = visibleJobs(jobs, now)
   if (tasks.length === 0 && shown.length === 0) return <EmptyState title="No background tasks" headingLevel={2} />
@@ -129,7 +132,7 @@ export function TasksTab() {
       {flow ? (
         <FlowGraph
           root={{ title: agentName ?? 'Agent', subtitle: 'this chat', icon: WorkflowIcon }}
-          nodes={tasks.map((t) => flowNode(t, now, () => actions.openView(`sub:${t.id}`, t.name)))}
+          nodes={tasks.map((t) => flowNode(t, now, () => actions.openView(`sub:${t.id}`, t.name), nameOf))}
           selectedId={state.active.startsWith('view:sub:') ? state.active.slice(9) : undefined}
         />
       ) : (

@@ -13,6 +13,7 @@
  * expanded and again when its status changes. Cards nest up to
  * `MAX_SUBAGENT_DEPTH`; deeper ones do not expand.
  */
+import { useModelName } from '@/coding/use-harnesses'
 import { Card } from '@astryxdesign/core/Card'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -107,6 +108,7 @@ function Header({ view }: { view: SubagentView }) {
   const elapsed = useElapsed(view, running)
   const duration = elapsed === null ? null : formatDuration(elapsed)
   const coding = view.provider !== undefined
+  const nameOf = useModelName(view.model?.includes('/') === true)
   const title = view.titled === true ? taskTitle(view.prompt) : undefined
   return (
     <HStack gap={2} vAlign="center" xstyle={styles.header}>
@@ -122,7 +124,7 @@ function Header({ view }: { view: SubagentView }) {
       {view.model && (
         <StackItem xstyle={styles.model}>
           <Text type="supporting" maxLines={1} data-testid="subagent-model">
-            {view.model}
+            {nameOf(view.model)}
           </Text>
         </StackItem>
       )}

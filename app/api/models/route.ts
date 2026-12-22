@@ -38,8 +38,9 @@ export async function GET(req: Request): Promise<Response> {
       return signedOut(auth.session)
     }
     if (!upstream.ok) throw new Error(`upstream ${upstream.status}`)
-    const body = (await upstream.json()) as { data?: Array<{ model?: unknown }> }
-    saved = (body.data ?? []).flatMap((agent) => (typeof agent.model === 'string' && agent.model ? [agent.model] : []))
+    const body = (await upstream.json()) as { data?: Array<{ model?: unknown; runs_on?: unknown }> }
+    // The model of an agent that runs outside Agentry is that agent's own.
+    saved = (body.data ?? []).flatMap((agent) => (typeof agent.model === 'string' && agent.model && typeof agent.runs_on !== 'string' ? [agent.model] : []))
   } catch (error) {
     if (req.signal.aborted) throw error
     if (configured.length === 0) return jsonError(502, 'upstream_unavailable')

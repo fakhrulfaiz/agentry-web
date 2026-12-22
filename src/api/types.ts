@@ -164,7 +164,8 @@ export interface OAIAgent {
   instructions: string | null
   /** One-line summary for menus, cards and the delegation catalog; legacy records fall back to metadata/instructions. */
   description?: string
-  model: string
+  /** With `runs_on`, that agent's own model; null is its default. */
+  model: string | null
   metadata: Record<string, string>
   tools: OAIToolConfig[]
   /** Host tool mask: `allow` keeps only these names, `deny` hides these. */
@@ -198,6 +199,8 @@ export interface OAIAgent {
   hand_over_coding?: boolean
   /** The agent that is this agent's or bot's brain: every plain message goes to it. Null: Agentry's own loop on purpose; absent: follows the owner's default brain. */
   brain?: { tool: string; model?: string | null } | null
+  /** The agent outside Agentry that answers (an id from `/agents/harnesses`), never beside `brain`. Null: Agentry's own loop on purpose; absent: not chosen. */
+  runs_on?: string | null
 }
 
 /** How much a chat, agent or bot asks before acting: `ask`, auto-accept `edits`, or `full` access. */
@@ -298,7 +301,8 @@ export interface AgentLearning {
 /** Body for `POST /v1/agents` (and, with every field optional, `POST /v1/agents/{id}`). */
 export interface CreateAgentParams {
   mcp_servers?: string[]
-  model: string
+  /** Null only beside `runs_on`: that agent's own default. */
+  model: string | null
   name?: string | null
   instructions?: string | null
   metadata?: Record<string, string> | null
@@ -322,12 +326,14 @@ export interface CreateAgentParams {
   hand_over_coding?: boolean
   /** The agent that is this agent's or bot's brain: every plain message goes to it. Null: Agentry's own loop on purpose; absent: follows the owner's default brain. */
   brain?: { tool: string; model?: string | null } | null
+  /** The agent outside Agentry that answers, never beside `brain`. */
+  runs_on?: string | null
 }
-/** On update, `brain: 'default'` removes the agent's own choice so it follows the owner's default brain again. */
+/** On update, `'default'` for `brain` or `runs_on` removes the agent's own choice, so it follows the owner's default brain again. */
 export type UpdateAgentParams = Omit<Partial<CreateAgentParams>, 'brain'> & { brain?: { tool: string; model?: string | null } | 'default' | null }
 
 /** A draft agent from `POST /v1/agents/import`: create params whose model may be missing. */
-export type AgentDraft = Omit<CreateAgentParams, 'model'> & { model?: string }
+export type AgentDraft = Omit<CreateAgentParams, 'model'> & { model?: string | null }
 
 /** `POST /v1/agents/import` answer: a draft, or a GitHub folder's agent files to pick from. */
 export type AgentImportResult =
@@ -813,7 +819,8 @@ export type OAIInputEvent =
 
 /** Body for `POST /v1/agents/sessions`. */
 export interface CreateSessionParams {
-  agent?: { model?: string; [key: string]: unknown }
+  /** `runs_on` with that agent's own `model` (null: its default); neither of them follows the owner's default. */
+  agent?: { model?: string | null; runs_on?: string | null; [key: string]: unknown }
   agent_id?: string
   metadata?: Record<string, string> | null
   input?: string | OAIInputMessage[]
@@ -880,7 +887,7 @@ export interface CreateScheduleParams {
   timing: ScheduleTiming
   session_id?: string
   agent_id?: string
-  agent?: { model?: string; reasoning?: { effort?: ReasoningEffort }; instructions?: string }
+  agent?: { model?: string | null; /** Null: Agentry's own loop, for a saved agent that runs outside. */ runs_on?: string | null; reasoning?: { effort?: ReasoningEffort }; instructions?: string }
   /** `EnvironmentConfig`; ignored by the server when `session_id` is set. No UI sets it. */
   environment?: OAIEnvironmentConfig
   notify_on_finish?: boolean
@@ -943,6 +950,9 @@ export interface BotProfile {
   updated_at: number
   /** The agent that is this bot's brain, its own or the owner's default; null: Agentry's own loop. Absent from an older API. */
   brain?: { tool: string; model?: string | null } | null
+  /** The agent outside Agentry that answers for this bot, its own or the owner's default, with `model` as that agent's model. */
+  runs_on?: string | null
+  model?: string | null
 }
 
 /** What kind of computer a bot works on. */

@@ -38,7 +38,7 @@ export function buildBotScope(bots: readonly Bot[], sessionsByBot: ReadonlyMap<s
   for (const [botId, sessions] of sessionsByBot) for (const session of sessions) owner.set(session.id, { botId, session })
   const newestFirst = (a: OAIAgentSession, b: OAIAgentSession) => b.last_active_at - a.last_active_at
   return {
-    sources: [...bots].sort((a, b) => a.name.localeCompare(b.name)).map((bot) => ({ id: bot.id, label: bot.name })),
+    sources: [...bots].sort((a, b) => a.name.localeCompare(b.name)).map((bot) => ({ id: bot.id, label: bot.name, runsOn: bot.runs_on ?? null })),
     sourceOf: (sessionId) => owner.get(sessionId)?.botId,
     sessions: (source) => [...owner.values()].filter((entry) => source === undefined || source === '' || entry.botId === source).map((entry) => entry.session).sort(newestFirst),
     chatHref: (sessionId) => {

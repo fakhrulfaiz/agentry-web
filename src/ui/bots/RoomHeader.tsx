@@ -18,6 +18,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
 import type { Bot, Room } from '@/api/types'
 import { BotAvatar, botMascotOf } from './BotAvatar'
+import { brainOf, isOutside, type Brain } from '@/coding/brain'
 import { BrainButton } from './BrainMark'
 import { usePreviewPanel } from '@/preview/store'
 import { BROWSER_TITLE, BROWSER_VIEW } from '@/ui/preview/BrowserView'
@@ -33,11 +34,13 @@ import type { RoomStatus } from './room-status'
 
 const styles = stylex.create({ chat: { flexShrink: 1, minInlineSize: 0, overflow: 'hidden' } })
 
-export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop, isEmpty, onError, onChanged, showSteps, onShowSteps }: {
+export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSession, onStop, isEmpty, onError, onChanged, showSteps, onShowSteps }: {
   room: Room | null
   bots: Bot[]
   status: RoomStatus
   queuedCount: number
+  /** Which of your agents outside Agentry this chat runs on (null: none); it stays there when the bot moves. Absent before the first message. */
+  chatBrain?: Brain | null | undefined
   /** The workspace panel needs a session; there is none before the first message. */
   hasSession: boolean
   onStop(): void
@@ -57,6 +60,8 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
   useEffect(() => { if (panelView !== null) closeWorkspace() }, [panelView, closeWorkspace])
   const bot = bots.find((candidate) => candidate.id === room?.member_bot_ids[0])
   const title = bot?.name ?? 'Chat'
+  const botBrain = bot === undefined ? null : brainOf(bot)
+  const brain = chatBrain === undefined || (chatBrain === null && !isOutside(botBrain)) ? botBrain : chatBrain
   const statusText = status === 'available' ? null : [
     status,
     queuedCount > 0 && status !== 'queued' ? ' · queued' : '',
@@ -94,7 +99,7 @@ export function RoomHeader({ room, bots, status, queuedCount, hasSession, onStop
           </Button>
         </Heading>
       )}
-      {bot !== undefined && <BrainButton brain={bot.brain} onClick={() => botPanel.toggle('details')} />}
+      {bot !== undefined && <BrainButton brain={brain} onClick={() => botPanel.toggle('details')} />}
       {/* Beside an open panel the chat's name gives way, never the buttons. */}
       {bot !== undefined && room !== null && <HStack xstyle={styles.chat}><ChatSwitcher botId={bot.id} botName={bot.name} room={room} isEmpty={isEmpty} onError={onError} /></HStack>}
       {statusText !== null && <Text type="supporting" color="secondary" textWrap="nowrap">{statusText}</Text>}

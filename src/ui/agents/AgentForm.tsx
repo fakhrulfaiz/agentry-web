@@ -32,7 +32,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { HostToolInfo, OAIAgent } from '@/api/types'
+import type { CreateAgentParams, HostToolInfo, OAIAgent } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo, modelsMemo } from '@/agents/form-data'
 import { agentToForm, delegationError, descriptionError, emptyForm, formToParams, type AgentForm as FormState, type EffortChoice } from '@/agents/form'
 import { applyDraft, pendingDraft, type PendingDraft } from '@/agents/draft'
@@ -47,7 +47,7 @@ import { BrowserSetting, ScreenSetting } from './BrowserSetting'
 import { ConnectAgent } from './ConnectAgent'
 import { SubagentsSection } from './SubagentsSection'
 import { HANDED_OVER_TOOLS, codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
-import { brainValue, parseBrainValue, type Brain } from '@/coding/brain'
+import { brainName, brainValue, isOutside, parseBrainValue, type Brain, type BrainRecord } from '@/coding/brain'
 import { brainIcon, brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
 import { LearningSection, NO_LEARNING } from './LearningSection'
 import { SkillsSection } from './SkillsSection'
@@ -153,13 +153,15 @@ const INTROS: Record<Section, string> = {
 
 /** What blocks saving (`required`) and what is worth doing first. */
 export function readiness(form: FormState): { label: string; ok: boolean; required: boolean }[] {
+  // One of your agents brings its own model, tools and instructions.
+  const own = isOutside(form.brain) ? ['Model', 'Tools', 'Instructions'] : []
   return [
     { label: 'Name', ok: form.name.trim() !== '', required: true },
     { label: 'Description', ok: descriptionError(form.description) === null, required: true },
     { label: 'Model', ok: form.model !== '', required: true },
     { label: 'Tools', ok: form.allTools || form.tools.length > 0, required: true },
     { label: 'Instructions', ok: form.instructions.trim().length >= 20, required: false },
-  ]
+  ].filter((check) => !own.includes(check.label))
 }
 
 /** The short note on a capability tab. */
@@ -213,10 +215,12 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const [learningOn, setLearningOn] = useState(false)
   const [isBot, setIsBot] = useState(false)
   const [builtIn, setBuiltIn] = useState(false)
-  // The agents that can be a brain, the owner's default brain, and whether this agent had its own choice when loaded.
+  // The agents that can be a brain, the owner's default brain, and what this agent has saved about its own.
   const [harnessList, setHarnessList] = useState<Harness[]>([])
   const [defaultBrain, setDefaultBrain] = useState<Brain | null>(null)
-  const [hadBrain, setHadBrain] = useState(false)
+  const [storedBrain, setStoredBrain] = useState<BrainRecord>({})
+  // A saved agent does not follow a default that is one of your agents outside Agentry (chats and bots do).
+  const followed = isOutside(defaultBrain) ? null : defaultBrain
   // The agent's saved `tools` (MCP servers); they change through their own endpoints, not Save.
   const [agentTools, setAgentTools] = useState<OAIAgent['tools']>([])
   const [pending, setPending] = useState(0)
@@ -268,7 +272,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
         setIsBot(agent?.metadata?.kind === 'bot')
         setBuiltIn(agent?.built_in === true)
         setAgentTools(agent?.tools ?? [])
-        setHadBrain(agent?.brain !== undefined)
+        setStoredBrain(agent ?? {})
         void harnessApi.list().then((answer) => { if (alive) setHarnessList(Array.isArray(answer?.data) ? answer.data : []) }, () => undefined)
         void codingTools.list().then((list) => { if (alive) setDefaultBrain(list?.default_brain ?? null) }, () => undefined)
         const held = !agentId && fromDraft ? pendingDraft() : null
@@ -311,26 +315,26 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
     if (!form.name.trim()) return fail('basics', 'Give the agent a name.')
     const descriptionProblem = descriptionError(form.description)
     if (descriptionProblem) return fail('basics', descriptionProblem)
-    if (!form.model) return fail('basics', 'Choose a model.')
-    if (!form.allTools && form.tools.length === 0) return fail('tools', 'Choose at least one tool, or allow every tool.')
+    if (!form.model && !isOutside(form.brain)) return fail('basics', 'Choose a model.')
+    if (!isOutside(form.brain) && !form.allTools && form.tools.length === 0) return fail('tools', 'Choose at least one tool, or allow every tool.')
     const delegationProblem = delegationError(form.delegation)
     if (delegationProblem) return fail('subagents', delegationProblem)
     setSaving(true)
     setError(null)
     try {
-      const params = formToParams(form, tools.map((t) => t.name))
-      // A saved agent that went back to following the default drops its own choice.
-      const updateParams = form.brain === 'default' && hadBrain ? { ...params, brain: 'default' as const } : params
+      const params = formToParams(form, tools.map((t) => t.name), storedBrain)
       // Bot learning is always enabled by the API; don't let the generic agent editor
       // overwrite its stored preference with the form's default (off) value.
       if (isBot) delete params.learning
       if (agentId) {
-        await api.updateAgent(agentId, updateParams)
+        const updated = await api.updateAgent(agentId, params)
+        if (updated?.id === agentId) setStoredBrain(updated)
         modelsMemo.clear()
         setSaved(true)
         onSaved?.('updated')
       } else {
-        await api.createAgent(params)
+        // A new agent has nothing to clear, so its brain is never the update-only 'default'.
+        await api.createAgent(params as CreateAgentParams)
         modelsMemo.clear()
         if (onSaved) onSaved('created')
         else router.push('/agents')
@@ -367,6 +371,10 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
   const title = form?.name.trim() || (agentId ? 'Untitled agent' : 'New agent')
   const hue = form ? HUES[form.color] : undefined
   const checks = form ? readiness(form) : []
+  // One of your agents outside Agentry answers: nothing of Agentry's reaches it.
+  const outside = form !== null && isOutside(form.brain) ? form.brain : null
+  const offWords = outside === null ? undefined : `Not with ${brainName(outside, harnessList)}`
+  const noteOf = (s: Section): string => offWords ?? (form ? tabNote(s, form, pending) : '')
 
   const missingBasics = readiness(form ?? emptyForm('')).filter((c) => !c.ok && ['Name', 'Description', 'Model'].includes(c.label)).length
   const basicsNote = missingBasics > 0 ? `${String(missingBasics)} needed` : ''
@@ -401,37 +409,37 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
       />
       <HStack gap={3}>
         <StackItem size="fill">
-          {isBot ? (
+          {isBot && outside === null ? (
             <Selector label="Model" options={modelSelectorOptions(models, form.model)} value={form.model} onChange={(model) => set({ model })} />
           ) : (
             <Selector
               label="Model"
               hasSearch={models.length + harnessList.reduce((count, entry) => count + (entry.models?.length ?? 0), 0) > 8}
               options={[
-                { type: 'section' as const, title: 'Default', options: [{ value: FOLLOW_DEFAULT, label: 'Follow my default', icon: brainIcon(defaultBrain) }] },
+                ...(isOutside(defaultBrain) ? [] : [{ type: 'section' as const, title: 'Default', options: [{ value: FOLLOW_DEFAULT, label: 'Follow my default', icon: brainIcon(defaultBrain) }] }]),
                 { type: 'section' as const, title: 'Agentry', options: withAgentryIcon(modelSelectorOptions(models, form.model)) },
                 ...brainOptions(harnessList, typeof form.brain === 'object' ? form.brain : null),
               ]}
-              value={form.brain === 'default' ? FOLLOW_DEFAULT : form.brain === null ? form.model : brainValue(form.brain)}
+              value={form.brain === 'default' ? (isOutside(defaultBrain) ? form.model : FOLLOW_DEFAULT) : form.brain === null ? form.model : brainValue(form.brain)}
               onChange={(value) => {
                 if (value === FOLLOW_DEFAULT) { set({ brain: 'default' }); return }
                 const chosen = parseBrainValue(value)
                 if (chosen !== undefined) { set({ brain: chosen }); return }
                 // An Agentry model: the agent's own loop, on purpose when the default would have been an agent.
-                set({ model: value, brain: form.brain === 'default' && defaultBrain === null ? 'default' : null })
+                set({ model: value, brain: form.brain === 'default' && followed === null ? 'default' : null })
               }}
             />
           )}
         </StackItem>
         <StackItem size="fill">
-          <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} />
+          <Selector label="Reasoning effort" options={EFFORTS} value={form.effort} onChange={(v) => set({ effort: v as EffortChoice })} isDisabled={outside !== null} description={offWords} />
         </StackItem>
       </HStack>
       {!isBot && <HStack><ConnectAgent onChanged={readBrains} /></HStack>}
-      {!isBot && (form.brain === 'default' ? defaultBrain !== null : form.brain !== null) && (
+      {!isBot && outside === null && (form.brain === 'default' ? followed !== null : form.brain !== null) && (
         <Banner status="info" title="An agent thinks for this one, so its own tools, apps, skills and learning below do not apply." />
       )}
-      {!agentId && capData.presets.length > 0 && (
+      {!agentId && outside === null && capData.presets.length > 0 && (
         <VStack gap={2}>
           <HStack gap={1} vAlign="center">
             <Text type="supporting" color="secondary">{`Start from: ${capData.presets.find((p) => p.id === form.preset)?.name ?? 'Standard'}`}</Text>
@@ -447,11 +455,13 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
         controlXstyle={ui.instructionsControl}
         value={form.instructions}
         onChange={(instructions) => set({ instructions })}
+        isDisabled={outside !== null}
+        description={offWords}
         placeholder={'You keep my inbox under control.\nEach morning, sort new mail into Reply, Read later and Ignore, then draft replies for the first group.'}
       />
     </>
   )
-  const capabilityBody = form && (
+  const capabilityBody = form && (offWords !== undefined ? <Text color="secondary">{offWords}</Text> : (
     <Entrance key={capability}>
     <VStack gap={5}>
     <Text type="supporting" color="secondary">{INTROS[capability]}</Text>
@@ -485,7 +495,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
     )}
     </VStack>
     </Entrance>
-  )
+  ))
 
   return (
     <div {...stylex.props(ui.shell)}>
@@ -532,7 +542,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
               onChange={setSection}
               sections={[
                 { value: 'basics', label: 'Basics', note: basicsNote },
-                ...sections.map((s) => ({ ...s, note: tabNote(s.value, form, pending), tone: s.value === 'learning' && pending > 0 ? ('attention' as const) : undefined })),
+                ...sections.map((s) => ({ ...s, note: noteOf(s.value), isDisabled: outside !== null, tone: outside === null && s.value === 'learning' && pending > 0 ? ('attention' as const) : undefined })),
               ]}
             />
           </div>
@@ -561,7 +571,7 @@ export function AgentForm({ agentId, fromDraft = false, onClose, onSaved }: {
                     value={s.value}
                     label={s.label}
                     panelId="agent-capability-panel"
-                    endContent={<Text type="supporting" color="secondary">{tabNote(s.value, form, pending)}</Text>}
+                    endContent={outside !== null ? undefined : <Text type="supporting" color="secondary">{noteOf(s.value)}</Text>}
                   />
                 ))}
               </TabList>

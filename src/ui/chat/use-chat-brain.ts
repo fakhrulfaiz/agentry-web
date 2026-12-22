@@ -4,20 +4,27 @@
  * browser ("agentry" on purpose); a chat with no choice follows the owner's default brain.
  */
 import { useCallback, useEffect, useState } from 'react'
+import { isOutside, type Brain } from '@/coding/brain'
 import { codingTools } from '@/coding/tools'
 
 const key = (sessionId: string): string => `agentry.brain.${sessionId}`
 const OWN = 'agentry'
 
-/** The owner's default brain agent (null: Agentry's own loop, or unknown). */
-export function useDefaultBrainTool(): string | null {
-  const [tool, setTool] = useState<string | null>(null)
+/** The owner's default brain: `undefined` until read, null for Agentry's own loop or when it cannot be read. */
+export function useDefaultBrain(): Brain | null | undefined {
+  const [brain, setBrain] = useState<Brain | null | undefined>(undefined)
   useEffect(() => {
     let alive = true
-    void codingTools.list().then((list) => { if (alive) setTool(list.default_brain?.tool ?? null) }, () => undefined)
+    void codingTools.list().then((list) => { if (alive) setBrain(list?.default_brain ?? null) }, () => { if (alive) setBrain(null) })
     return () => { alive = false }
   }, [])
-  return tool
+  return brain
+}
+
+/** The coding tool that is the owner's default brain; null for anything else (an agent outside Agentry is taken by a chat when it is made). */
+export function useDefaultBrainTool(): string | null {
+  const brain = useDefaultBrain()
+  return brain == null || isOutside(brain) ? null : brain.tool
 }
 
 export function useChatBrain(sessionId: string, fallback: string | null = null): [string | null, (tool: string | null) => void] {

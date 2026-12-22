@@ -24,7 +24,7 @@ import { seedText } from '@/artifacts/seed'
 import { isCreateKind, isDraftKind } from '@/artifacts/create'
 import { FALLBACK_TITLE, contentTitle, createDraftPromoter } from '@/artifacts/draft'
 import { descriptionOf } from '@/agents/form'
-import { chooseEffort, chooseModel, type AppCommandHandlers } from '@/commands/app-commands'
+import { chooseEffort, chooseModel as checkModel, type AppCommandHandlers } from '@/commands/app-commands'
 import { promptText } from '@/connectors/catalog'
 import { scheduleSeedText } from '@/schedule/seed'
 import { useSkillCommands } from '@/skills/skills-store'
@@ -60,7 +60,10 @@ import { Composer, ContextMenus, type ComposerSettings, type EffortChoice } from
 import { useToast } from '@astryxdesign/core/Toast'
 import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, inDesktopApp } from '@/ui/shared/choose-folder'
 import { canChatIn, environmentMenuLabel, NEW_SANDBOX, templateSummary } from '@/ui/sandboxes/format'
+import { brainLabel, brainName, brainOf, isOutside, type OutsideBrain } from '@/coding/brain'
+import { useHarnesses } from '@/coding/use-harnesses'
 import { pickModel, readModelCookie } from './model-cookie'
+import { useDefaultBrain } from './use-chat-brain'
 
 const styles = stylex.create({
   page: { blockSize: '100%', minBlockSize: 0 },
@@ -78,6 +81,8 @@ const DRAFT_PROMPTS = {
   sheet: ['Make a monthly budget', 'Build a project tracker', 'Fill in demo data with a chart'],
   deck: ['Make 5 slides about ', 'Turn my notes into slides: ', 'Make a project update deck'],
 }
+
+const NO_COMMANDS: never[] = []
 
 type Failure = { message: string; unavailable: boolean; limit?: boolean; retry: () => void }
 
@@ -115,9 +120,31 @@ function NewChatInner() {
   const [models, setModels] = useState<ModelOption[] | null>(null)
   const [model, setModel] = useState('')
   const [effort, setEffort] = useState<EffortChoice>('auto')
+  // Your agents outside Agentry: the one picked here (null: a model of Agentry's own loop), or undefined to follow the saved
+  // agent or the default. What a tile or a link asks for needs Agentry's tools, so those start on Agentry.
+  const [pickedOutside, setPickedOutside] = useState<OutsideBrain | null | undefined>(() => (seed !== null || schedule !== null || prompt !== null ? null : undefined))
+  const harnessList = useHarnesses()
+  const defaultBrain = useDefaultBrain()
   // Saved agents for the agent menu; '' is the default agent. A failed load just hides the menu.
   const [agents, setAgents] = useState<OAIAgent[]>([])
   const [agentId, setAgentId] = useState('')
+  const savedAgent = agents.find((a) => a.id === agentId)
+  const savedBrain = savedAgent === undefined ? undefined : brainOf(savedAgent)
+  // Documents, slides and sites are made with Agentry's tools, which these agents do not get.
+  const needsAgentry = draftKind !== null || createKind !== null
+  const following = agentId === '' ? defaultBrain : savedBrain
+  const outside = needsAgentry ? null : pickedOutside !== undefined ? pickedOutside : isOutside(following) ? following : null
+  const chooseAgent = (id: string) => { setAgentId(id); setPickedOutside(undefined) }
+  const chooseModel = (next: string) => { setModel(next); setPickedOutside(null) }
+  const chooseOutside = (brain: OutsideBrain) => {
+    setPickedOutside(brain)
+    // A saved agent's instructions and tools do not reach it, unless it is where that agent runs.
+    if (!isOutside(savedBrain) || savedBrain.runs_on !== brain.runs_on) setAgentId('')
+  }
+  /** Who answers the new chat. A followed choice is left to the API, so the chat gets what is saved now. */
+  const answering = (sent: EffortChoice = effort) => outside !== null
+    ? pickedOutside === undefined ? {} : { runsOn: outside.runs_on, model: outside.model ?? null }
+    : { model, ...(isOutside(savedBrain) ? { runsOn: null } : {}), ...(sent === 'auto' ? {} : { effort: sent }) }
   // Each menu loads on its own, so a slow sandbox provider cannot delay the environment chooser.
   const [agentsLoaded, setAgentsLoaded] = useState(false)
   const [environmentsLoaded, setEnvironmentsLoaded] = useState(false)
@@ -235,7 +262,7 @@ function NewChatInner() {
       if (project.agent_id) setAgentId(project.agent_id)
       const saved = agents.find((a) => a.id === project.agent_id)
       if (saved) {
-        setPresetModel(saved.model)
+        if (saved.runs_on == null) setPresetModel(saved.model)
         const effort = saved.reasoning?.effort
         if (effort === 'low' || effort === 'medium' || effort === 'high') setEffort(effort)
       }
@@ -253,7 +280,7 @@ function NewChatInner() {
     const sent = firstEffort ?? effort
     setPending({ text, ...(files?.length ? { files } : {}) })
     try {
-      const session = await api.createSession({ text, model, files, ...(sent === 'auto' ? {} : { effort: sent }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
+      const session = await api.createSession({ text, files, ...answering(sent), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
       setPendingFirst(session.id, {
         text,
         ...(files?.length ? { files } : {}),
@@ -295,7 +322,7 @@ function NewChatInner() {
     if (message !== undefined) setDraftSending(true)
     try {
       const content = current ?? readDraft.current?.() ?? ''
-      const sessionOptions = { model, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }
+      const sessionOptions = { ...answering(), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }
       if (draftFile.current !== null) return await promoteFile(draftFile.current, sessionOptions, message, files)
       const result = await promoter.current.promote({ kind: draftKind, content, ...(message === undefined ? {} : { message }), sessionOptions })
       if (result === null) return false
@@ -351,7 +378,7 @@ function NewChatInner() {
   // Coding tools need a sandbox: the chat is made first, empty (no model turn), then the run starts in it.
   const codingMentions = useCodingMentions({ sandbox: environmentId !== '', environmentId, runs: [] })
   async function startCoding(toolId: string, task: string, newSession: boolean) {
-    const session = await api.createSession({ text: '', title: task, model, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
+    const session = await api.createSession({ text: '', title: task, ...answering(), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
     try {
       await codingTools.run(session.id, { to: toolId, task, newSession })
     } catch (error) {
@@ -368,22 +395,22 @@ function NewChatInner() {
       new: (arg) => (arg ? start(arg) : undefined),
       clear: () => undefined,
       model: (arg, { openMenu }) => {
-        if (!arg) return openMenu('model') ? undefined : `Model: ${model}`
-        setModel(chooseModel(arg, models === null ? null : availableIds(models)))
+        if (!arg) return openMenu('model') ? undefined : `Model: ${outside === null ? model : brainLabel(outside, harnessList)}`
+        chooseModel(checkModel(arg, models === null ? null : availableIds(models)))
         return `Model set to ${arg}.`
       },
-      effort: (arg, { openMenu }) => {
+      ...(outside !== null ? {} : { effort: (arg, { openMenu }) => {
         if (!arg) return openMenu('effort') ? undefined : `Reasoning effort: ${effort}`
         const chosen = chooseEffort(arg, undefined)
         setEffort(chosen)
         return `Reasoning effort set to ${chosen}.`
-      },
+      } }),
     }),
     // `start` reads the model and effort chosen at call time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [model, models, effort],
+    [model, models, effort, outside, harnessList],
   )
-  const noModels = models !== null && availableIds(models).length === 0 && !failure
+  const noModels = outside === null && models !== null && availableIds(models).length === 0 && !failure
   const selection = useCanvasSelection()
   /** A menu choice; "Choose a folder…" opens the system dialog and works in the folder it returns. */
   const pickEnvironment = (id: string) => {
@@ -400,7 +427,7 @@ function NewChatInner() {
       }
     })
   }
-  const settings: ComposerSettings = { models, model, onModelChange: setModel, effort, onEffortChange: setEffort, agents: agents.map((a) => ({ id: a.id, name: a.name ?? '', ...(a.built_in ? { builtIn: true, description: descriptionOf(a) } : {}) })), agentId, onAgentChange: setAgentId, environments, environmentId, onEnvironmentChange: pickEnvironment, environmentLoading: !environmentsLoaded || freshLoading }
+  const settings: ComposerSettings = { models, model, onModelChange: chooseModel, ...(needsAgentry ? {} : { outside: { value: outside, harnesses: harnessList, onChange: chooseOutside } }), effort, onEffortChange: setEffort, agents: agents.map((a) => ({ id: a.id, name: a.name ?? '', ...(a.built_in ? { builtIn: true, description: descriptionOf(a) } : {}) })), agentId, onAgentChange: chooseAgent, environments, environmentId, onEnvironmentChange: pickEnvironment, environmentLoading: !environmentsLoaded || freshLoading }
   const composerFor = (floating: boolean) => {
     const filled = floating ? askRestore : restore
     return (
@@ -408,17 +435,19 @@ function NewChatInner() {
       <Composer
       quote={draftKind === null || selection === null ? null : { label: selection.label, text: selection.quote, onRemove: clearCanvasSelection }}
       onSend={draftKind === null ? start : async (text, files) => { await promoteDraft(text, files) }}
-      coding={{ tools: codingMentions, run: startCoding }}
+      // One of your agents outside Agentry takes words only: no files, no skills, no work handed over.
+      canAttach={outside === null}
+      coding={outside === null ? { tools: codingMentions, run: startCoding } : undefined}
       // A draft opens on its blank content, which keeps the focus.
       autoFocus={draftKind === null}
       tucked={floating}
       density={draftKind === null && !pending ? 'spacious' : 'balanced'}
-      isDisabled={!model}
-      commands={commands}
+      isDisabled={outside === null && (!model || (!needsAgentry && defaultBrain === undefined))}
+      commands={outside === null ? commands : NO_COMMANDS}
       appHandlers={appHandlers}
       key={filled?.n ?? 0}
       initialValue={filled?.text ?? initialValue}
-      placeholder={draftKind === null ? 'How can Agentry help today?' : draftKind === 'doc' ? 'Ask Agentry to write it' : draftKind === 'deck' ? 'Ask Agentry to make the slides' : 'Ask Agentry to fill it in'}
+      placeholder={outside !== null ? `Message ${brainName(outside, harnessList)}…` : draftKind === null ? 'How can Agentry help today?' : draftKind === 'doc' ? 'Ask Agentry to write it' : draftKind === 'deck' ? 'Ask Agentry to make the slides' : 'Ask Agentry to fill it in'}
       status={
         failure && !failure.unavailable && !failure.limit
           ? { type: 'error', message: failure.message }

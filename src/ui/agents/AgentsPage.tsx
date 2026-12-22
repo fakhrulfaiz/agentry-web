@@ -29,6 +29,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { OAIAgent } from '@/api/types'
 import { useFeature } from '@/ui/shell/features'
+import { brainLabel, isOutside, modelName } from '@/coding/brain'
+import { useHarnesses } from '@/coding/use-harnesses'
 import { agentToForm, descriptionOf } from '@/agents/form'
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid, EntityCard, Fact } from '@/ui/cards/EntityCard'
@@ -79,6 +81,7 @@ export function AgentsPage() {
   const [agents, setAgents] = useCachedState<OAIAgent[]>('agents')
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const harnessList = useHarnesses(agents?.some((agent) => agent.runs_on != null) === true)
   const [importing, setImporting] = useState(false)
   const [presetsOpen, setPresetsOpen] = useState(false)
   const botsOn = useFeature('bots')
@@ -163,6 +166,7 @@ export function AgentsPage() {
                     const form = agentToForm(agent)
                     const apps = Object.keys(form.apps ?? {})
                     const description = descriptionOf(agent)
+                    const own = isOutside(form.brain) ? form.brain : null
                     return (
                       <EntityCard
                         key={agent.id}
@@ -185,7 +189,7 @@ export function AgentsPage() {
                                 onClick={() => go(`/agents?agent=${encodeURIComponent(agent.id)}#learning`)}
                               />
                             )}
-                            <Text type="supporting" color="secondary" maxLines={1}>{agent.model}</Text>
+                            <Text type="supporting" color="secondary" maxLines={1}>{own === null ? agent.model && modelName(agent.model, harnessList) : brainLabel(own, harnessList)}</Text>
                             <DropdownMenu
                               renderTrigger={(props) => <IconButton {...props} label={`More for ${agent.name || 'agent'}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />}
                               alignment="end"
@@ -197,7 +201,7 @@ export function AgentsPage() {
                             />
                           </HStack>
                         }
-                        footer={
+                        footer={own !== null ? undefined : (
                           <>
                             <Fact icon={<Icon icon={WrenchScrewdriverIcon} size="sm" color="secondary" />}>
                               {form.allTools ? 'All tools' : `${form.tools.length} ${form.tools.length === 1 ? 'tool' : 'tools'}`}
@@ -212,7 +216,7 @@ export function AgentsPage() {
                               <Fact icon={<Icon icon={UsersIcon} size="sm" color="secondary" />}>Subagents</Fact>
                             )}
                           </>
-                        }
+                        )}
                       >
                         {description ? (
                           <Text type="supporting" color="secondary" maxLines={view === 'list' ? 1 : 2}>{description}</Text>

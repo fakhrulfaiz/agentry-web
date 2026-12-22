@@ -332,7 +332,8 @@ export function StepSettings({ node, workflowId, agents, nextDue, hookUrl, onCha
   )
   const agentOptions = [
     { value: DEFAULT_AGENT, label: 'Agentry' },
-    ...agents.filter((a) => a.id !== DEFAULT_AGENT).map((a) => ({ value: a.id, label: a.name ?? a.id })),
+    // An agent that runs outside Agentry cannot be a step.
+    ...agents.filter((a) => a.id !== DEFAULT_AGENT && a.runs_on == null).map((a) => ({ value: a.id, label: a.name ?? a.id })),
   ]
   // A follow trigger needs a workflow to follow, so it is offered only when there is one.
   const [otherWorkflow, setOtherWorkflow] = useState('')

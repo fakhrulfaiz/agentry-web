@@ -25,6 +25,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { brainValue, parseBrainValue } from '@/coding/brain'
+import { useHarnesses } from '@/coding/use-harnesses'
 import { brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
 import { checkLine, codingLogo, codingProblem, codingTools, customAgents, isAcp, planLine, type CodingTool, type CodingToolList, type CustomAgent, type HarnessModel, type Harness, harnesses as harnessApi, type GitIdentity, type SignInStart } from '@/coding/tools'
 import { goToLogin } from '@/chat/use-conversation'
@@ -520,6 +521,7 @@ function HostAgents({ inApp }: { inApp: boolean }) {
 export function CodingTools() {
   const inApp = useInDesktopApp()
   const hasSandboxes = useHasSandboxes(inApp)
+  const hasOutside = useHarnesses().some((entry) => entry.kind === 'agent')
   const [list, setList] = useState<CodingToolList | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [preferredError, setPreferredError] = useState<string | null>(null)
@@ -555,7 +557,8 @@ export function CodingTools() {
 
   if (failed !== null) return <Text type="supporting" role="alert">{failed}</Text>
   if (list === null) return <Skeleton height={120} />
-  if (list.data.length === 0) return null
+  // Without any of these agents the default still matters when you have agents that run outside Agentry.
+  if (list.data.length === 0) return hasOutside || list.default_brain != null ? <SettingList><DefaultBrainRow list={list} onSaved={setList} /></SettingList> : null
 
   const signedIn = list.data.filter((t) => t.signed_in && !isAcp(t))
   // In the desktop app the agents on this computer have their own list; what is left is the sign-in sandboxes use.

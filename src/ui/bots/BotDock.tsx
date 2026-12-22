@@ -7,6 +7,7 @@
 import { type ReactNode, useEffect } from 'react'
 import type { Bot } from '@/api/types'
 import { SidePanelLayout } from '@/ui/shell/SidePanel'
+import type { Brain } from '@/coding/brain'
 import { BotDetails } from './BotDetails'
 import { computerOf } from './computer'
 import { WatchPanel } from './WatchPanel'
@@ -14,11 +15,13 @@ import { InboxBody } from './InboxPanel'
 import { ReplayPanel } from './ReplayPanel'
 import { botPanel, useBotPanelView, useOpenReplay } from './panel-store'
 
-export function BotDock({ bot, bots = [], model, onSaved, scrollContent = false, children }: {
+export function BotDock({ bot, bots = [], model, chatBrain, onSaved, scrollContent = false, children }: {
   /** The bot whose chat is open; without one only the inbox can show. */
   bot?: Bot | undefined
   bots?: Bot[]
   model?: string | undefined
+  /** See `BotDetails`. */
+  chatBrain?: Brain | null | undefined
   onSaved?(next: Bot | null): void
   /** Let the page scroll here (off for the chat ledger, which scrolls itself). */
   scrollContent?: boolean
@@ -45,7 +48,7 @@ export function BotDock({ bot, bots = [], model, onSaved, scrollContent = false,
         : showing === 'watch' && bot !== undefined
         ? <WatchPanel environmentId={computerOf(bot).environment_id} botName={bot.name} botId={bot.id} />
         : showing === 'details' && bot !== undefined
-        ? <BotDetails key={bot.id} bot={bot} bots={bots} model={model} onClose={botPanel.close} onSaved={(next) => { if (next === null) botPanel.close(); onSaved?.(next) }} />
+        ? <BotDetails key={bot.id} bot={bot} bots={bots} model={model} chatBrain={chatBrain} onClose={botPanel.close} onSaved={(next) => { if (next === null) botPanel.close(); onSaved?.(next) }} />
         : <InboxBody />}
     >
       {children}

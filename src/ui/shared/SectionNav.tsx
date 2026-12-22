@@ -19,7 +19,7 @@ export function SectionNav<T extends string>({
   onChange,
 }: {
   label: string
-  sections: readonly { value: T; label: string; note?: string; /** `attention` shows the note as an amber token (something waits for you). */ tone?: 'attention' }[]
+  sections: readonly { value: T; label: string; note?: string; /** `attention` shows the note as an amber token (something waits for you). */ tone?: 'attention'; /** The section does not apply now; the note says why. */ isDisabled?: boolean }[]
   value: T
   onChange(value: T): void
 }) {
@@ -31,6 +31,7 @@ export function SectionNav<T extends string>({
             key={s.value}
             label={s.label}
             isSelected={s.value === value}
+            isDisabled={s.isDisabled}
             onClick={() => onChange(s.value)}
             endContent={s.note ? (s.tone === 'attention' ? <Token label={s.note} size="sm" color="yellow" /> : <Text type="supporting" color="secondary">{s.note}</Text>) : undefined}
           />

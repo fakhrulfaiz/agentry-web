@@ -24,14 +24,15 @@ export function toolOfValue(value: string): string | null {
   return value.startsWith(TOOL) ? value.slice(TOOL.length) : null
 }
 
-/** What the Selector offers: Unassigned, "Agents", then "Connected agents" (signed-in ones; a saved signed-out tool stays, marked). */
+/** What the Selector offers: Unassigned, "Agents" (one that runs outside Agentry cannot take a card, so only a saved choice stays), then "Connected agents" (signed-in ones; a saved signed-out tool stays, marked). */
 export function assigneeOptions(agents: readonly OAIAgent[], tools: readonly CodingTool[], current: string) {
   const picked = toolOfValue(current)
+  const able = agents.filter(a => a.runs_on == null || a.id === current)
   // A card runs in a sandbox; an ACP tool runs only on This computer, so it is not offered.
   const offered = tools.filter(t => !isAcp(t) && (t.signed_in || t.id === picked))
   return [
     { value: UNASSIGNED, label: 'Unassigned' },
-    ...(agents.length === 0 ? [] : [{ type: 'section' as const, title: 'Agents', options: agents.map(a => ({ value: a.id, label: a.name ?? a.id })) }]),
+    ...(able.length === 0 ? [] : [{ type: 'section' as const, title: 'Agents', options: able.map(a => ({ value: a.id, label: a.name ?? a.id })) }]),
     ...(offered.length === 0 && picked === null ? [] : [{
       type: 'section' as const,
       title: 'Connected agents',

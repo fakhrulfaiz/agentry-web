@@ -1,0 +1,28 @@
+'use client'
+
+/** What can answer a chat, read once and shared for half a minute: for the places that only need an agent's name. */
+import { useCallback, useEffect, useState } from 'react'
+import { memoize } from '@/api/memo'
+import { modelName } from './brain'
+import { harnesses, type Harness } from './tools'
+
+const NONE: Harness[] = []
+export const harnessesMemo = memoize(async () => (await harnesses.list()).data ?? NONE, 30_000)
+
+/** The list; empty until read, on an error, and while `enabled` is false (nothing is asked then). */
+export function useHarnesses(enabled = true): Harness[] {
+  const [list, setList] = useState<Harness[]>(NONE)
+  useEffect(() => {
+    if (!enabled) return
+    let live = true
+    harnessesMemo.get().then((data) => { if (live) setList(data) }, () => undefined)
+    return () => { live = false }
+  }, [enabled])
+  return list
+}
+
+/** Turns a stored model id into words (see `modelName`); an ordinary model keeps its id. */
+export function useModelName(enabled = true): (id: string) => string {
+  const list = useHarnesses(enabled)
+  return useCallback((id: string) => modelName(id, list), [list])
+}

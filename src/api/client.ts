@@ -344,11 +344,11 @@ export const api = {
   },
 
   /** Starts a session with the first message (and `agent.reasoning.effort` when given); the title (session metadata) comes from that message. */
-  createSession(input: { text: string; /** Names the chat when there is no text (a direct coding run starts without a model turn). */ title?: string; model: string; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }): Promise<OAIAgentSession> {
+  createSession(input: { text: string; /** Names the chat when there is no text (a direct coding run starts without a model turn). */ title?: string; /** Absent with `runsOn` absent: where the saved agent runs, else the owner's default. */ model?: string | null; /** The agent outside Agentry that answers; null is Agentry's own loop, for a saved agent that runs outside. */ runsOn?: string | null; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }): Promise<OAIAgentSession> {
     const body: CreateSessionParams = {
       ...(input.projectId ? { project_id: input.projectId } : {}),
       ...(input.agentId ? { agent_id: input.agentId } : {}),
-      agent: { model: input.model, ...(input.effort ? { reasoning: { effort: input.effort } } : {}) },
+      agent: { ...(input.model === undefined ? {} : { model: input.model }), ...(input.runsOn === undefined ? {} : { runs_on: input.runsOn }), ...(input.effort ? { reasoning: { effort: input.effort } } : {}) },
       // An environment id, or `new:` / `new:<template id>` for a fresh sandbox that belongs to this chat.
       // `directory` is a starting folder inside an existing environment's workspace (from a Project).
       ...(sessionEnvironment(input.environmentId ?? '') ? { environment: { ...sessionEnvironment(input.environmentId ?? ''), ...(input.directory ? { directory: input.directory } : {}) } } : {}),

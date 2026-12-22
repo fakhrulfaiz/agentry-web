@@ -17,7 +17,8 @@ import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, us
 import { useRouter, useSearchParams } from 'next/navigation'
 import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
 import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
-import type { Bot, BotReplay, OAIApprovalAction, OAISubagent } from '@/api/types'
+import type { Bot, BotReplay, OAIAgentSession, OAIApprovalAction, OAISubagent } from '@/api/types'
+import { brainOf, isOutside, type Brain } from '@/coding/brain'
 import { Button } from '@astryxdesign/core/Button'
 import { PlayCircleIcon } from '@heroicons/react/24/outline'
 import { clockText } from '@/preview/replay'
@@ -248,6 +249,13 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const loading = useRef(false)
   const currentSession = useRef<string | null>(null)
   const [model, setModel] = useState<string | undefined>(undefined)
+  // Which of your agents outside Agentry the open session runs on; it stays there when the bot moves. Undefined without a session.
+  const [chatBrain, setChatBrain] = useState<Brain | null | undefined>(undefined)
+  const readSessionAgent = useCallback((agent: OAIAgentSession['agent'] | undefined) => {
+    const own = agent === undefined ? undefined : brainOf(agent) ?? null
+    setChatBrain(own === undefined ? undefined : isOutside(own) ? own : null)
+    setModel(isOutside(own) ? undefined : agent?.model ?? undefined)
+  }, [])
   const [environmentId, setEnvironmentId] = useState<string | undefined>(undefined)
   const [panel, setPanel] = useState<PanelConversation>(EMPTY_PANEL)
   // The session whose history is in `panel`: only what it does from then on opens its browser.
@@ -300,7 +308,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
         selectSession(linkedSession)
         try {
           const session = await api.getSession(linkedSession)
-          setModel(session.agent?.model)
+          readSessionAgent(session.agent)
           setEnvironmentId(sandboxEnvironmentId(session.environment))
         } catch {
           // The transcript and the live stream still work without these details.
@@ -324,7 +332,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
             : undefined
           const shown = waiting ?? current
           selectSession(shown?.id ?? null)
-          setModel(shown?.agent?.model)
+          readSessionAgent(shown?.agent)
           setEnvironmentId(sandboxEnvironmentId(shown?.environment))
         } catch {
           // The transcript still works without a live stream.
@@ -337,7 +345,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
     } finally {
       loading.current = false
     }
-  }, [roomId, linkedSession, selectSession, settleAwaiting])
+  }, [roomId, linkedSession, selectSession, settleAwaiting, readSessionAgent])
   useEffect(() => {
     void load()
   }, [load])
@@ -495,7 +503,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
   }
   const greeting = lines.length === 0 ? dmBot?.greeting ?? undefined : undefined
   // Only a bot made from nothing needs to be told its job, and only until the user has said something.
-  const isNewBot = dmBot !== undefined && dmBot.source_agent_id === null && !lines.some((line) => line.role === 'user')
+  // The starting points set the bot up with Agentry's tools; one that runs on your own agent has none of them.
+  const isNewBot = dmBot !== undefined && !isOutside(brainOf(dmBot)) && dmBot.source_agent_id === null && !lines.some((line) => line.role === 'user')
   const queuedCount = lines.filter((line) => line.queued === true).length
   const status = roomStatus({
     busy: state.room?.busy === true,
@@ -510,7 +519,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
     <PanelConversationContext.Provider value={sessionId === null ? EMPTY_PANEL : panel}>
     <SessionFilesContext.Provider value={sessionId}>
     {sessionId !== null && <BrowserAutoOpen key={sessionId} loaded={panelOf === sessionId} run={runs.find((run) => run.run_status === 'running' && run.used_browser === true)?.id} />}
-    <BotDock bot={dmBot} bots={state.bots} model={model} onSaved={(next) => {
+    <BotDock bot={dmBot} bots={state.bots} model={model} chatBrain={chatBrain} onSaved={(next) => {
       announceBotRosterChanged()
       if (next === null && state.room?.member_bot_ids.length === 1) {
         router.push('/bots')
@@ -530,6 +539,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
             bots={state.bots}
             status={status}
             queuedCount={queuedCount}
+            chatBrain={chatBrain}
             hasSession={sessionId !== null}
             onStop={() => setConfirmStop(true)}
             isEmpty={!lines.some((line) => line.role === 'user')}

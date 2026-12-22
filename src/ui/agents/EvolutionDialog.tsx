@@ -15,6 +15,8 @@ import { api, ApiError, isSignedOut } from '@/api/client'
 import type { OAIAgent } from '@/api/types'
 import { setPendingFirst } from '@/chat/pending-first'
 import { goToLogin } from '@/chat/use-conversation'
+import { brainLabel, brainOf, isOutside } from '@/coding/brain'
+import { useHarnesses } from '@/coding/use-harnesses'
 import { readModelCookie } from '@/ui/chat/model-cookie'
 import { SESSIONS_CHANGED } from '@/ui/shell/session-actions'
 import { FormDialog } from '@/ui/shared/FormDialog'
@@ -36,6 +38,10 @@ export function EvolutionDialog({ agent, isOpen, onClose }: { agent: OAIAgent | 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const chosenBrain = agent === null ? null : brainOf(agent)
+  const own = isOutside(chosenBrain) ? chosenBrain : null
+  const list = useHarnesses(own !== null)
+
   const toggle = (id: StepId, value: boolean) => setChosen((current) => ({ ...current, [id]: value }))
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -50,7 +56,7 @@ export function EvolutionDialog({ agent, isOpen, onClose }: { agent: OAIAgent | 
         api.models(),
       ])
       const defaultModel = readModelCookie()
-      if (defaultModel) {
+      if (defaultModel && agent.runs_on == null) {
         try { await api.updateAgent(bot.id, { model: defaultModel }) } catch { /* keep the created bot */ }
       }
       const steps = STEPS.filter((step) => chosen[step.id]).map((step) => step.label.toLowerCase())
@@ -85,7 +91,7 @@ export function EvolutionDialog({ agent, isOpen, onClose }: { agent: OAIAgent | 
     >
       <VStack gap={2}>
         <Text type="supporting" color="secondary">
-          {agent?.name || 'Untitled agent'} · {agent?.model || 'default model'}
+          {agent?.name || 'Untitled agent'} · {own === null ? agent?.model || 'default model' : brainLabel(own, list)}
         </Text>
         {STEPS.map((step) => (
           <CheckboxInput

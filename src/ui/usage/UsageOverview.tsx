@@ -5,6 +5,7 @@
  * stretch before, each model's share, spend per day, the facts behind it (turns, tokens, cache), then a ranked
  * breakdown by model, bot, agent or day. Spend or tokens is one switch for the whole section.
  */
+import { useModelName } from '@/coding/use-harnesses'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -79,7 +80,7 @@ function Fact({ label, value, note }: { label: string; value: string; note?: str
 }
 
 /** The models as one split bar, then a labelled row each (identity never rests on colour alone). */
-function ModelShares({ rows, metric, colors }: { rows: readonly UsageRow[]; metric: UsageMetric; colors: Map<string, string> }) {
+function ModelShares({ rows, metric, colors, nameOf }: { rows: readonly UsageRow[]; metric: UsageMetric; colors: Map<string, string>; nameOf(id: string): string }) {
   const ranked = [...rows].sort((a, b) => sizeOf(b, metric) - sizeOf(a, metric)).filter((row) => sizeOf(row, metric) > 0)
   const whole = ranked.reduce((sum, row) => sum + sizeOf(row, metric), 0)
   if (ranked.length === 0) return null
@@ -92,7 +93,7 @@ function ModelShares({ rows, metric, colors }: { rows: readonly UsageRow[]; metr
         {ranked.map((row) => (
           <HStack key={row.key} role="listitem" gap={2} vAlign="center">
             <HStack aria-hidden xstyle={[styles.dot, styles.dotColor(colors.get(row.key) ?? OTHER_COLOR)]} />
-            <Text size="sm" maxLines={1} xstyle={styles.name}>{row.label}</Text>
+            <Text size="sm" maxLines={1} xstyle={styles.name}>{nameOf(row.label)}</Text>
             <Text size="sm" color="secondary" hasTabularNumbers>{share(sizeOf(row, metric), whole)}</Text>
             <Text size="sm" weight="medium" hasTabularNumbers>{show(sizeOf(row, metric), metric)}</Text>
           </HStack>
@@ -146,6 +147,7 @@ export function UsageOverview({ onSetPrice }: { onSetPrice?: () => void }) {
     return () => { live = false }
   }, [board, range, fail])
 
+  const nameOf = useModelName()
   const colors = useMemo(() => modelColors(models?.data ?? []), [models])
   const total = days === null ? null : metric === 'cost' ? days.total.cost_usd : days.total.input_tokens + days.total.output_tokens
   const earlier = before === null ? 0 : metric === 'cost' ? before.total.cost_usd : before.total.input_tokens + before.total.output_tokens
@@ -160,7 +162,7 @@ export function UsageOverview({ onSetPrice }: { onSetPrice?: () => void }) {
     return rows.map((row, index) => ({
       key: row.key,
       rank: index + 1,
-      label: board === 'day' ? dayLabel(row.key) : row.label,
+      label: board === 'day' ? dayLabel(row.key) : board === 'model' ? nameOf(row.label) : row.label,
       turns: row.turns,
       size: sizeOf(row, metric),
       other: metric === 'cost' ? tokens(row.input_tokens + row.output_tokens) : preciseMoney(row.cost_usd),
@@ -168,7 +170,7 @@ export function UsageOverview({ onSetPrice }: { onSetPrice?: () => void }) {
       color: board === 'model' ? colors.get(row.key) ?? OTHER_COLOR : HUES.blue,
       bar: peak > 0 ? (sizeOf(row, metric) / peak) * 100 : 0,
     }))
-  }, [source, board, metric, colors])
+  }, [source, board, metric, colors, nameOf])
 
   const columns: TableColumn<BoardRow>[] = [
     { key: 'rank', header: '#', width: pixel(40), align: 'end', renderCell: (row) => <Text type="supporting" color="secondary" hasTabularNumbers>{row.rank}</Text> },
@@ -220,7 +222,7 @@ export function UsageOverview({ onSetPrice }: { onSetPrice?: () => void }) {
                 </Text>
               )}
             </VStack>
-            {models !== null && <ModelShares rows={models.data} metric={metric} colors={colors} />}
+            {models !== null && <ModelShares rows={models.data} metric={metric} colors={colors} nameOf={nameOf} />}
           </VStack>
           <VStack xstyle={styles.chart}>
             {days === null ? <Skeleton width="100%" height="10rem" /> : <DailyChart rows={days.data} metric={metric} />}

@@ -55,7 +55,7 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
   const [filter, setFilter] = useState<string>(ALL)
   const [nudged, setNudged] = useState(false)
 
-  const agents: OAIAgent[] = scope === null ? board.agents : scope.sources.map(s => ({ id: s.id, name: s.label }) as OAIAgent)
+  const agents: OAIAgent[] = scope === null ? board.agents : scope.sources.map(s => ({ id: s.id, name: s.label, runs_on: s.runsOn ?? null }) as OAIAgent)
   const inScope = scope === null ? null : new Set(scope.sources.map(s => s.id))
   const every = board.cards ?? []
   const cards = every.filter(c => inScope === null ? c.assignee === null || !hiddenAssignees.has(c.assignee) : c.assignee !== null && inScope.has(c.assignee))

@@ -201,7 +201,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
 
   const modelOptions = useMemo(() => {
     if (models === null) return null
-    return withStored(models, session?.agent.model)
+    return withStored(models, session?.agent.model ?? undefined)
   }, [models, session?.agent.model])
 
   async function run(call: () => Promise<void>) {

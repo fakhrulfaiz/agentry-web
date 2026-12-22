@@ -16,7 +16,7 @@ vi.mock('@/api/client', async (importOriginal) => {
 })
 vi.mock('@/coding/tools', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>()
-  const data = [{ id: 'coding:claude-code', kind: 'coding', name: 'Claude Code', available: true }, { id: 'coding:codex', kind: 'coding', name: 'Codex', available: true }]
+  const data = [{ id: 'coding:claude-code', kind: 'coding', name: 'Claude Code', available: true }, { id: 'coding:codex', kind: 'coding', name: 'Codex', available: true }, { id: 'dock/echo', kind: 'agent', name: 'Echo', available: true, models: [{ id: 'fast', label: 'fast' }] }]
   return { ...original, harnesses: { list: async () => ({ data }) }, codingTools: { list: async () => ({ data: [], default_brain: null }) } }
 })
 
@@ -70,6 +70,18 @@ describe('a bot with an agent as its brain', () => {
     open('codex')
     await waitFor(() => expect(row('Tools')).toHaveTextContent('Not with Codex'))
     expect(row('Apps')).toHaveTextContent('Not with Codex')
+  })
+
+  it('turns off what does not reach an agent outside Agentry, and leaving it clears where it ran', async () => {
+    apiMock.getAgent.mockResolvedValue({ id: 'bot_ada', instructions: '', brain: null, runs_on: 'dock/echo', model: 'fast' })
+    apiMock.updateAgent.mockResolvedValue({ id: 'bot_ada', instructions: '', brain: { tool: 'codex', model: null }, runs_on: null, model: 'm1' })
+    render(<BotDetails bot={BOT} bots={[BOT]} onClose={vi.fn()} onSaved={vi.fn()} />)
+    for (const title of ['What it remembers', 'Tools', 'Apps', 'Skills', 'Subagents', 'Approvals']) await waitFor(() => expect(row(title)).toHaveTextContent('Not with Echo'))
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('combobox', { name: /^Model/ }))
+    await user.click(await screen.findByRole('option', { name: 'Codex default' }))
+    await waitFor(() => expect(apiMock.updateAgent).toHaveBeenCalled())
+    expect(apiMock.updateAgent.mock.calls[0]![1]).toMatchObject({ runs_on: 'default', brain: { tool: 'codex' } })
   })
 })
 

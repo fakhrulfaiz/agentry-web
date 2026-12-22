@@ -6,6 +6,7 @@
  * (USD per million tokens; your price replaces the catalog's). An empty limit field means no limit. A limit applies
  * from the next turn; a running turn always finishes.
  */
+import { useModelName } from '@/coding/use-harnesses'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
@@ -61,6 +62,7 @@ function LimitMeter({ spent, limit, warnAt, period }: { spent: number | null; li
 /** The spending limits and per bot and agent limits, saved together. */
 export function UsageLimitsPage({ prices = null, onSetPrice }: { prices?: UsagePrice[] | null; onSetPrice?(): void }) {
   const botsOn = useFeature('bots')
+  const nameOf = useModelName()
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const [daily, setDaily] = useState('')
@@ -162,7 +164,7 @@ export function UsageLimitsPage({ prices = null, onSetPrice }: { prices?: UsageP
       {unpriced.length > 0 && (
         <Banner
           status="warning"
-          title={`${unpriced.join(', ')} ${unpriced.length === 1 ? 'has no price, so it doesn\'t' : 'have no price, so they don\'t'} count toward limits.`}
+          title={`${unpriced.map(nameOf).join(', ')} ${unpriced.length === 1 ? 'has no price, so it doesn\'t' : 'have no price, so they don\'t'} count toward limits.`}
           endContent={onSetPrice !== undefined && <Button label="Set a price" size="sm" onClick={onSetPrice} />}
         />
       )}
@@ -220,6 +222,7 @@ interface PriceDraft { input: string; output: string; cached: string }
 
 /** Every model used, with its price per million tokens; a row saves on its own. */
 export function UsagePrices({ onPrices }: { onPrices?(prices: UsagePrice[]): void }) {
+  const nameOf = useModelName()
   const [prices, setPrices] = useState<UsagePrice[] | null>(null)
   const [drafts, setDrafts] = useState<Record<string, PriceDraft>>({})
   const [busy, setBusy] = useState<string | null>(null)
@@ -258,7 +261,7 @@ export function UsagePrices({ onPrices }: { onPrices?(prices: UsagePrice[]): voi
     const draft = drafts[price.model]
     return draft !== undefined && (draft.input !== show(price.input) || draft.output !== show(price.output) || draft.cached !== show(price.cached_input))
   }
-  const field = (price: UsagePrice, key: keyof PriceDraft, name: string) => <AmountField narrow label={`${price.model} ${name} price`} placeholder="—" value={drafts[price.model]?.[key] ?? ''} onChange={edit(price.model, key)} />
+  const field = (price: UsagePrice, key: keyof PriceDraft, name: string) => <AmountField narrow label={`${nameOf(price.model)} ${name} price`} placeholder="—" value={drafts[price.model]?.[key] ?? ''} onChange={edit(price.model, key)} />
 
   const columns: TableColumn<PriceRow>[] = [
     {
@@ -266,7 +269,7 @@ export function UsagePrices({ onPrices }: { onPrices?(prices: UsagePrice[]): voi
       header: 'Model',
       renderCell: (price) => (
         <VStack gap={0.5}>
-          <Text size="sm" maxLines={1}>{price.model}</Text>
+          <Text size="sm" maxLines={1}>{nameOf(price.model)}</Text>
           <Text type="supporting" color="secondary">{price.source === 'custom' ? 'Your price' : price.source === 'catalog' ? 'Catalog price' : 'No price yet'}</Text>
         </VStack>
       ),

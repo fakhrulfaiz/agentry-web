@@ -5,6 +5,7 @@
  */
 import { ApiError, request } from '@/api/client'
 import type { ChangedFile, OAISubagent, PlanWindow } from '@/api/types'
+import type { Brain } from './brain'
 
 const BASE = '/api/agentry/agents/coding-tools'
 const SESSIONS = '/api/agentry/agents/sessions'
@@ -52,7 +53,7 @@ export interface CodingToolList {
   /** The name and email runs commit as; null when not set. A missing field (older API) counts as null. */
   git?: GitIdentity | null
   /** Where a new chat or a bot with no brain of its own thinks; null (or absent on an older API) is Agentry's own loop. */
-  default_brain?: { tool: string; model?: string | null } | null
+  default_brain?: Brain | null
 }
 
 export interface GitIdentity {
@@ -74,7 +75,7 @@ const enc = encodeURIComponent
 export const codingTools = {
   list: () => request<CodingToolList>('GET', BASE),
   setPreferred: (preferred: string | null) => request<CodingToolList>('POST', BASE, { preferred }),
-  setDefaultBrain: (brain: { tool: string; model?: string | null } | null) => request<CodingToolList>('POST', BASE, { default_brain: brain }),
+  setDefaultBrain: (brain: Brain | null) => request<CodingToolList>('POST', BASE, { default_brain: brain }),
   setGit: (git: GitIdentity | null) => request<CodingToolList>('POST', BASE, { git }),
   setModel: (tool: string, model: string | null) => request<CodingTool>('POST', `${BASE}/${enc(tool)}`, { model }),
   /** The models an installed ACP tool offers (found by starting it once; kept by the API, `refresh` looks again). Never throws for a tool that fails: `ok` is false with `error`. */
@@ -103,11 +104,12 @@ export interface HarnessModel {
 /** How far a model list can be trusted. */
 export type ModelsState = 'confirmed' | 'signedOut' | 'timedOut' | 'failed'
 
-/** What can drive a chat: Agentry's own loop (`api`) or a coding tool (`coding:<tool>`). */
+/** What can drive a chat: Agentry's own loop (`api`), a coding tool (`coding:<tool>`) or one of your agents outside Agentry (`agent`; its id is the `runs_on` value). */
 export interface Harness {
   id: string
   name: string
-  kind: 'api' | 'coding'
+  kind: 'api' | 'coding' | 'agent'
+  description?: string
   available: boolean
   reason?: string
   where: Array<'desktop' | 'sandbox'>

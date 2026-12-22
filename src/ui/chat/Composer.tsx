@@ -61,6 +61,9 @@ import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
 import { codingTrigger, leadingCodingMention, leadingTool, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
 import { useInDesktopApp } from '@/ui/shared/choose-folder'
+import { brainName, brainValue, isOutside, parseBrainValue, type OutsideBrain } from '@/coding/brain'
+import type { Harness } from '@/coding/tools'
+import { brainOptions, withAgentryIcon } from '@/ui/agents/brain-options'
 
 /** Efforts offered; `auto` sends none (the agent's default). */
 export type EffortChoice = 'auto' | Extract<ReasoningEffort, 'low' | 'medium' | 'high'>
@@ -84,6 +87,11 @@ export interface ComposerSettings {
   model: string
   /** Absent: the menu is disabled with `hint`. */
   onModelChange?(model: string): void
+  /**
+   * Your agents outside Agentry in the model menu: the one that answers (`value`, null: a model of Agentry's own loop) and
+   * the names to show. Without `onChange` they are not offered, only named. Its reasoning effort is its own.
+   */
+  outside?: { value: OutsideBrain | null; harnesses: readonly Harness[]; onChange?(brain: OutsideBrain): void }
   effort: EffortChoice
   onEffortChange?(effort: EffortChoice): void
   /** Efforts offered (default: all, Auto first). */
@@ -184,9 +192,18 @@ const menuStyles = stylex.create({
 })
 
 function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { settings: ComposerSettings; isPlain?: boolean; /** Leave out the provider's prefix (the new-chat page has room for it). */ hasShortNames?: boolean }) {
-  const { models, model, onModelChange, effort, onEffortChange, efforts, hint } = settings
+  const { models, model, onModelChange, effort, onEffortChange, efforts, hint, outside } = settings
   // A disabled menu still names its current value.
-  const modelOptions = modelSelectorOptions(models ?? [], model, (id) => (hasShortNames ? id.slice(id.lastIndexOf('/') + 1) : id))
+  const ownOptions = modelSelectorOptions(models ?? [], model, (id) => (hasShortNames ? id.slice(id.lastIndexOf('/') + 1) : id))
+  const answering = outside?.value ?? null
+  const agentOptions = outside === undefined ? [] : brainOptions(outside.harnesses, answering, 'outside')
+  const modelOptions = [
+    ...(agentOptions.length === 0 ? ownOptions : []),
+    ...(agentOptions.length > 0 && ownOptions.length > 0 ? [{ type: 'section' as const, title: 'Agentry', options: withAgentryIcon(ownOptions) }] : []),
+    ...agentOptions,
+  ]
+  const optionCount = ownOptions.length + agentOptions.reduce((count, section) => count + section.options.length, 0)
+  const effortHint = answering === null ? hint : `Not with ${brainName(answering, outside?.harnesses ?? [])}`
   return (
     <>
       <StackItem xstyle={[menuStyles.model, isPlain && menuStyles.plainModel]}>
@@ -197,9 +214,14 @@ function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { se
         variant="ghost"
         // The provider prefix is noise on the plain row.
         options={modelOptions}
-        value={model}
-        onChange={(value) => onModelChange?.(value)}
-        isLoading={models === null && onModelChange !== undefined}
+        value={answering === null ? model : brainValue(answering)}
+        hasSearch={agentOptions.length > 0 && optionCount > 8}
+        onChange={(value) => {
+          const chosen = parseBrainValue(value)
+          if (isOutside(chosen)) outside?.onChange?.(chosen)
+          else onModelChange?.(value)
+        }}
+        isLoading={models === null && answering === null && onModelChange !== undefined}
         isDisabled={!onModelChange}
         disabledMessage={onModelChange ? undefined : hint}
         placeholder="Model"
@@ -214,8 +236,8 @@ function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { se
         options={efforts ? EFFORTS.filter((e) => efforts.includes(e.value)) : EFFORTS}
         value={effort}
         onChange={(value) => onEffortChange?.(value as EffortChoice)}
-        isDisabled={!onEffortChange}
-        disabledMessage={onEffortChange ? undefined : hint}
+        isDisabled={!onEffortChange || answering !== null}
+        disabledMessage={onEffortChange && answering === null ? undefined : effortHint}
       />
     </>
   )
