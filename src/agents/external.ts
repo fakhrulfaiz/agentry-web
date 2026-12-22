@@ -69,7 +69,7 @@ export async function insideOf(id: string, refresh = false): Promise<AgentInside
 
 export const externalAgents = (harnesses: readonly Harness[]): Harness[] => harnesses.filter((entry) => entry.kind === 'agent')
 
-const FRAMEWORKS: Record<string, string> = { langgraph: 'LangGraph', crewai: 'CrewAI', python: 'Python' }
+const FRAMEWORKS: Record<string, string> = { langgraph: 'LangGraph', crewai: 'CrewAI', python: 'Python', acp: 'Coding agent' }
 const LOGOS = new Set(['langgraph', 'crewai'])
 
 /** What an agent is written with, in words. */
