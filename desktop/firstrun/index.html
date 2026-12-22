@@ -239,7 +239,7 @@
   // Step 3: the brain new chats and bots start with: Agentry's own loop, or an agent found on this computer.
   let choice = null
   // Each brain's own logo: Agentry's mark for its own loop, the agent's where there is one, else its first letter.
-  const LOGOS = { 'claude-code': 'claude', codex: 'openai', gemini: 'gemini', opencode: 'opencode' }
+  const LOGOS = { 'claude-code': 'claude', codex: 'codex', gemini: 'gemini', opencode: 'opencode' }
   function logoOf(id, name) {
     const tile = document.createElement('span'); tile.className = 'tile'; tile.setAttribute('aria-hidden', 'true')
     if (id === null) { tile.append(document.querySelector('.brand .mark').cloneNode(true)); return tile }

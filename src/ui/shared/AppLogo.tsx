@@ -2,7 +2,7 @@
 
 /**
  * A connected app's or agent's logo, decorative; falls back to a letter avatar when it fails to load. Logos saved in
- * `public/logos/` (copied from Composio's logo host, checked to be plain SVG) load from Agentry itself; any other slug
+ * `public/logos/` (sources and licences in its NOTICE.txt) load from Agentry itself; any other slug
  * loads from Composio's logo host.
  */
 import { Avatar } from '@astryxdesign/core/Avatar'
@@ -11,11 +11,8 @@ import * as stylex from '@stylexjs/stylex'
 import { useState } from 'react'
 import { logoUrl } from '@/connectors/catalog'
 
-/**
- * Slugs with a saved copy in `public/logos/<slug>.svg`. The browser marks (chrome, brave, firefox) are Simple Icons (CC0)
- * filled with the brand colour, opencode is too (its own black); edge and chromium are simplified marks drawn here (Composio and Simple Icons have neither).
- */
-const SAVED = new Set(['claude', 'openai', 'gemini', 'cursor', 'grok', 'openclaw', 'opencode', 'chrome', 'edge', 'brave', 'firefox', 'chromium'])
+/** Slugs with a saved copy in `public/logos/<slug>.svg`. */
+const SAVED = new Set(['claude', 'codex', 'openai', 'gemini', 'cursor', 'grok', 'openclaw', 'opencode', 'chrome', 'edge', 'brave', 'firefox', 'chromium'])
 
 // Logos are drawn for light pages, so they sit on a white tile in both themes.
 const styles = stylex.create({

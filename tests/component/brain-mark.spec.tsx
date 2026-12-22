@@ -12,7 +12,7 @@ describe('the brain button beside a bot\'s name', () => {
   it('shows the agent\'s icon, names it and its model, and opens on click', async () => {
     const onClick = vi.fn()
     const { container } = render(<BrainButton brain={{ tool: 'codex', model: 'gpt-5' }} onClick={onClick} />)
-    expect(container.querySelector('img')).toHaveAttribute('src', '/logos/openai.svg')
+    expect(container.querySelector('img')).toHaveAttribute('src', '/logos/codex.svg')
     await userEvent.click(screen.getByRole('button', { name: 'Brain: Codex, gpt-5' }))
     expect(onClick).toHaveBeenCalled()
   })

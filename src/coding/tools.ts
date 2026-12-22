@@ -185,7 +185,7 @@ export function checkLine(check: AgentCheck): string {
 
 /** The logo slug AppLogo knows for a tool; tools without a logo get a letter avatar. */
 export function codingLogo(id: string): string {
-  return ({ 'claude-code': 'claude', codex: 'openai', gemini: 'gemini' } as Record<string, string>)[id] ?? id
+  return ({ 'claude-code': 'claude', codex: 'codex', gemini: 'gemini' } as Record<string, string>)[id] ?? id
 }
 
 /** The reason an API answer gives, or the fallback. */
