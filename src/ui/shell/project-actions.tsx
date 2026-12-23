@@ -266,7 +266,6 @@ export function MoveProjectDialog({
 
 /** Confirms an irreversible Project deletion, like the chat DeleteDialog. */
 export function DeleteProjectDialog({ project, onClose }: { project: OAIProject | null; onClose(): void }) {
-  const toast = useToast()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => setError(null), [project])
@@ -277,15 +276,15 @@ export function DeleteProjectDialog({ project, onClose }: { project: OAIProject 
     try {
       await api.deleteProject(project.id)
       announceProjects()
+      announceSessions()
       onClose()
     } catch (e) {
       if (isSignedOut(e)) {
         window.location.assign('/login')
         return
       }
-      const message = errorText(e)
-      setError(message)
-      toast({ type: 'error', body: message, uniqueID: `project-delete-${project.id}` })
+      // Only an API older than this app still refuses a project with chats.
+      setError(e instanceof ApiError && e.code === 'project_has_sessions' ? `“${project.name}” still has chats. Move its chats out first, or archive it.` : errorText(e))
     } finally {
       setBusy(false)
     }
@@ -296,7 +295,7 @@ export function DeleteProjectDialog({ project, onClose }: { project: OAIProject 
       isOpen={project !== null}
       onOpenChange={(open) => !open && onClose()}
       title="Delete project?"
-      description={error ?? `“${project?.name ?? ''}” will be permanently deleted.`}
+      description={error ?? `“${project?.name ?? ''}” will be permanently deleted. Its chats stay, outside any project.`}
       actionLabel="Delete"
       onAction={() => void remove()}
       isActionLoading={busy}

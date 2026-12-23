@@ -228,9 +228,13 @@ function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { se
   )
 }
 
+/** How long a send runs before Stop is offered. */
+const SLOW_SEND_MS = 1_500
+
 export function Composer({
   onSend,
   onStop,
+  onCancelSend,
   isRunning = false,
   extraTriggers,
   isDisabled = false,
@@ -255,6 +259,8 @@ export function Composer({
   /** Resolves when the message was accepted; a rejection keeps the text in the composer. */
   onSend(text: string, files?: UserFile[]): Promise<void>
   onStop?(): void
+  /** Stop was pressed while a message was still being sent: cancel the request (the text comes back by itself). */
+  onCancelSend?(): void
   isRunning?: boolean
   /** Extra `@`-style triggers, for example the bot picker in a bot chat. */
   extraTriggers?: ChatComposerTrigger[]
@@ -306,6 +312,14 @@ export function Composer({
   const placeholder = placeholderProp ?? (slim ? 'Reply…' : 'Message Agentry…')
   const [value, setValue] = useState(initialValue)
   const [sending, setSending] = useState(false)
+  // Stop is offered once a send is slow (not at once: a double click on Send would take the message back).
+  const [slowSend, setSlowSend] = useState(false)
+  useEffect(() => {
+    if (!sending) return setSlowSend(false)
+    const timer = setTimeout(() => setSlowSend(true), SLOW_SEND_MS)
+    return () => clearTimeout(timer)
+  }, [sending])
+  const takeBack = useRef<(() => void) | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
   const refocus = useRef(autoFocus)
   const attachments = useAttachments()
@@ -394,28 +408,12 @@ export function Composer({
       return
     }
     setSending(true)
+    // The composer never waits on a send it cannot end: Stop gives the text back whatever the request does.
+    const takenBack = new Promise<never>((_resolve, reject) => {
+      takeBack.current = () => reject(new Error('taken back'))
+    })
     try {
-      const files = attachments.files()
-      const brainTool = coding?.brain?.tool == null ? undefined : coding.tools.find((candidate) => candidate.id === coding.brain!.tool)
-      const direct = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles) ?? (brainTool === undefined || text.trimStart().startsWith('/') ? undefined : { tool: brainTool, task: text.trim() })
-      if (direct !== undefined && coding?.run !== undefined) {
-        if (direct.tool.reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${direct.tool.reason}`)
-        if (files.length > 0) throw new AppCommandError('Attachments cannot go to a connected agent. Remove them to send.')
-        const choice = picked.current
-        try {
-          await coding.run(direct.tool.id, direct.task, choice?.tool === direct.tool.id && choice.newSession)
-        } catch (error) {
-          throw error instanceof AppCommandError ? error : new AppCommandError(directRunProblem(error))
-        }
-        picked.current = null
-        setValue('')
-        return
-      }
-      if (!(await runSlash(text))) {
-        const message = quote ? `${text}\n\n${quote.text}` : text
-        await (files.length > 0 ? onSend(message, files) : onSend(message))
-        quote?.onRemove()
-      }
+      await Promise.race([deliver(text), takenBack])
       attachments.clear()
       picked.current = null
       setValue('')
@@ -424,8 +422,32 @@ export function Composer({
       // Otherwise the caller shows the error; either way the text comes back so it can be sent again.
       setValue(text)
     } finally {
+      takeBack.current = null
       refocus.current = true
       setSending(false)
+    }
+  }
+
+  /** Sends `text` where it belongs: a coding tool, a slash command, or the chat. */
+  async function deliver(text: string): Promise<void> {
+    const files = attachments.files()
+    const brainTool = coding?.brain?.tool == null ? undefined : coding.tools.find((candidate) => candidate.id === coding.brain!.tool)
+    const direct = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles) ?? (brainTool === undefined || text.trimStart().startsWith('/') ? undefined : { tool: brainTool, task: text.trim() })
+    if (direct !== undefined && coding?.run !== undefined) {
+      if (direct.tool.reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${direct.tool.reason}`)
+      if (files.length > 0) throw new AppCommandError('Attachments cannot go to a connected agent. Remove them to send.')
+      const choice = picked.current
+      try {
+        await coding.run(direct.tool.id, direct.task, choice?.tool === direct.tool.id && choice.newSession)
+      } catch (error) {
+        throw error instanceof AppCommandError ? error : new AppCommandError(directRunProblem(error))
+      }
+      return
+    }
+    if (!(await runSlash(text))) {
+      const message = quote ? `${text}\n\n${quote.text}` : text
+      await (files.length > 0 ? onSend(message, files) : onSend(message))
+      quote?.onRemove()
     }
   }
   submitRef.current = submit
@@ -441,7 +463,11 @@ export function Composer({
     ? { ...fixedSettings, models: [{ id: shownModel, available: true }], model: shownModel, hint: 'Set under Plugins, Connect agents' }
     : undefined
   const toolNotice = leading?.notice
-  const stopShown = isRunning && !sending && !value.trim() && onStop !== undefined
+  const stopShown = sending ? slowSend : isRunning && !value.trim() && onStop !== undefined
+  const cancelSending = () => {
+    onCancelSend?.()
+    takeBack.current?.()
+  }
   const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer.types).includes('Files')
 
   const attach = canAttach && <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
@@ -508,7 +534,7 @@ export function Composer({
         setValue(next)
       }}
       onSubmit={(text) => void submit(text)}
-      onStop={onStop}
+      onStop={sending ? cancelSending : onStop}
       isStopShown={stopShown}
       isDisabled={isDisabled || sending}
       placeholder={placeholder}

@@ -2,6 +2,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OAIAgentSession, OAIRequiredAction, OAISessionEvent, OAISubagent, OAITurn } from '@/api/types'
+import { SEND_LIMIT_MS } from '@/api/client'
 import { useConversation } from '@/chat/use-conversation'
 import approvalTurn from '../fixtures/approval-turn.json'
 import delegation from '../fixtures/live/subagent.json'
@@ -250,6 +251,41 @@ describe('useConversation', () => {
     await act(async () => {
       await expect(result.current.send('hi')).rejects.toMatchObject({ status: 503, code: 'store_unavailable' })
     })
+    expect(result.current.state.items).toEqual([])
+    unmount()
+  })
+
+  it('cancelSend ends a send with no answer, takes the message back and tells the API', async () => {
+    streams.push(() => streamResponse('', true))
+    const { result, unmount } = renderHook(() => useConversation(SID))
+    await flush()
+    fetchMock.mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+    }))
+    let outcome: Promise<unknown>
+    act(() => { outcome = result.current.send('hello?').catch((error: unknown) => error) })
+    expect(result.current.state.items).toHaveLength(1)
+    await act(async () => {
+      result.current.cancelSend()
+      expect(await outcome).toMatchObject({ code: 'aborted' })
+    })
+    expect(result.current.state.items).toEqual([])
+    const last = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/events')).at(-1)!
+    expect(JSON.parse(String(last[1]?.body))).toEqual({ events: [{ type: 'agent.session.input.cancel' }] })
+    unmount()
+  })
+
+  it('a send the API never answers ends by itself with an error', async () => {
+    streams.push(() => streamResponse('', true))
+    const { result, unmount } = renderHook(() => useConversation(SID))
+    await flush()
+    fetchMock.mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+    }))
+    let outcome: Promise<unknown>
+    act(() => { outcome = result.current.send('hello?').catch((error: unknown) => error) })
+    await advance(SEND_LIMIT_MS)
+    expect(await outcome!).toMatchObject({ code: 'timeout' })
     expect(result.current.state.items).toEqual([])
     unmount()
   })

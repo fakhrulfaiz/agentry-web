@@ -4,6 +4,10 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-23: Fix: the desktop app no longer locks up when a chat, terminals and live views are open together. Each holds a connection, and the window could have only 6: a message, Stop or Delete after that was never sent. (Desktop app; a server behind HTTPS with HTTP/2 does not have the limit.)
+- 2026-12-23: A message that is slow to send can be stopped: Stop shows after 1.5 s, gives the text back and tells the API to drop it (needs the API of this date). Before, the composer stayed locked with no Stop. A send, a new chat, Stop and deleting a chat or project end with an error when Agentry does not answer.
+- 2026-12-23: Fix: a project with chats can be deleted. Its chats stay, outside any project (needs the API of this date; with an older one the dialog says to move them or archive).
+- 2026-12-23: The web server's log names requests that failed or took over 10 s (method, path, status, time); the desktop app writes it to `logs/web.log`.
 - 2026-12-23: Pages no longer slide sideways when you change section: the side panel opens and closes at once instead of animating its width.
 - 2026-12-23: A page you have already opened shows its last data at once and refreshes behind it (Workflows, Kanban, Published, Memory, Usage, Plugins tools, Sandboxes, new chat, the Bots pages and bot chats). On a first visit, Bots pages and bot chats show a page outline instead of a spinner at the top.
 - 2026-12-23: "Recent files" on the new-chat page holds its place while it loads, so the composer no longer jumps.

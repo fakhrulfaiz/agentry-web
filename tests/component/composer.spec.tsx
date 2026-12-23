@@ -84,6 +84,20 @@ describe('Composer', () => {
     expect(onStop).toHaveBeenCalledOnce()
   })
 
+  it('a send that gets no answer can be stopped: the text comes back and typing works again', async () => {
+    const user = userEvent.setup()
+    const onCancelSend = vi.fn()
+    render(<Composer onSend={() => new Promise<void>(() => {})} onStop={vi.fn()} onCancelSend={onCancelSend} />)
+    await user.click(input())
+    await user.keyboard('are you there{Enter}')
+    // Not at once: a double click on Send would take the message back.
+    expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Stop' }, { timeout: 3000 }))
+    expect(onCancelSend).toHaveBeenCalledOnce()
+    await waitFor(() => expect(input()).toHaveAttribute('contenteditable', 'true'))
+    expect(input()).toHaveTextContent('are you there')
+  })
+
   it('shows an inline error status', () => {
     render(<Composer onSend={vi.fn(async () => {})} status={{ type: 'error', message: 'Model not found' }} />)
     expect(screen.getByText('Model not found')).toBeInTheDocument()

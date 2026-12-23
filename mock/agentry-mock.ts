@@ -1276,11 +1276,14 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
         return send(res, 200, project)
       }
       if (method === 'DELETE') {
-        if ([...sessions.values()].some((s) => s.projectId === project.id)) {
+        const filed = [...sessions.values()].filter((s) => s.projectId === project.id)
+        const unfile = url.searchParams.get('chats') === 'unfile'
+        if (unfile) for (const s of filed) s.projectId = null
+        else if (filed.length > 0) {
           throw new HttpError(409, 'project_has_sessions', 'Move the project chats to Unfiled before deleting it')
         }
         projects.delete(project.id)
-        return send(res, 200, { id: project.id, object: 'project.deleted', deleted: true })
+        return send(res, 200, { id: project.id, object: 'project.deleted', deleted: true, ...(unfile ? { unfiled: filed.length } : {}) })
       }
     }
     if (parts.length === 4 && method === 'POST' && (d === 'archive' || d === 'unarchive')) {

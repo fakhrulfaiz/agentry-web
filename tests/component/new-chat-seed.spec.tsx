@@ -182,7 +182,7 @@ describe('New chat environment menu', () => {
     await user.click(screen.getByRole('option', { name: /Python data/ }))
     await user.click(input())
     await user.keyboard('hello{Enter}')
-    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({ environmentId: 'new:tpl_1' })))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({ environmentId: 'new:tpl_1' }), expect.anything()))
   })
 
   it('shows the environment menu while provider and template lists are still loading', async () => {
@@ -272,7 +272,7 @@ describe('New chat project preset', () => {
     await waitFor(() => expect(selection().model).toHaveTextContent('m-saved'))
     expect(selection().effort).toHaveTextContent('Medium')
     await send()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_1', environmentId: 'env_1', projectId: 'proj_1' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_1', environmentId: 'env_1', projectId: 'proj_1' }, expect.anything())
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
   })
 
@@ -283,7 +283,7 @@ describe('New chat project preset', () => {
     await waitFor(() => expect(selection().environment).toHaveTextContent('Data box'))
     expect(await screen.findByText('in /workspace/biology')).toBeInTheDocument()
     await send()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_1', environmentId: 'env_1', directory: 'biology', projectId: 'proj_1' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_1', environmentId: 'env_1', directory: 'biology', projectId: 'proj_1' }, expect.anything())
     cleanup()
     apiMock.createSession.mockClear()
     render(<NewChat />)
@@ -293,7 +293,7 @@ describe('New chat project preset', () => {
     expect(screen.queryByText('in /workspace/biology')).toBeNull()
     await user.click(input())
     await user.keyboard('hello{Enter}')
-    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.not.objectContaining({ directory: expect.anything() })))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.not.objectContaining({ directory: expect.anything() }), expect.anything()))
   })
 
   it('keeps explicit agent and environment overrides while sending projectId', async () => {
@@ -307,7 +307,7 @@ describe('New chat project preset', () => {
     await user.click(await screen.findByRole('option', { name: /Other box/ }))
     await user.click(input())
     await user.keyboard('hello{Enter}')
-    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_2', environmentId: 'env_2', projectId: 'proj_1' }))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_2', environmentId: 'env_2', projectId: 'proj_1' }, expect.anything()))
   })
 
   it('ignores an archived project preset', async () => {
@@ -318,7 +318,7 @@ describe('New chat project preset', () => {
     expect(selection().model).toHaveTextContent('m-default')
     expect(selection().effort).toHaveTextContent('Auto')
     await send()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' }, expect.anything())
   })
 
   it('ignores an unknown or foreign project preset', async () => {
@@ -331,7 +331,7 @@ describe('New chat project preset', () => {
     expect(selection().model).toHaveTextContent('m-default')
     expect(selection().effort).toHaveTextContent('Auto')
     await send()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' }, expect.anything())
   })
 
   it('creates an unfiled chat when no project preset is present', async () => {
@@ -341,7 +341,7 @@ describe('New chat project preset', () => {
     await waitFor(() => expect(input()).toBeInTheDocument())
     await send()
     expect(apiMock.getProject).not.toHaveBeenCalled()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' }, expect.anything())
     expect(nav.replace).not.toHaveBeenCalled()
   })
 
@@ -381,7 +381,7 @@ describe('New chat project preset', () => {
     expect(selection().model).toHaveTextContent('m-default')
     expect(selection().effort).toHaveTextContent('Auto')
     await send()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' }, expect.anything())
   })
 })
 
@@ -419,7 +419,7 @@ describe('New chat project flow against the mock API', () => {
     render(<NewChat />)
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Agent' })).toHaveTextContent('Writer'))
     await user.type(input(), 'Website chat{Enter}')
-    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'Website chat', model: 'm1', agentId: 'agent_writer', projectId: created.id }))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'Website chat', model: 'm1', agentId: 'agent_writer', projectId: created.id }, expect.anything()))
     await waitFor(() => expect(createdSessionId).toBeTruthy())
 
     const filtered = await real.api!.listSessions({ projectId: created.id })

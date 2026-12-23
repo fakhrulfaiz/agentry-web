@@ -36,7 +36,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { api, ApiError, isSignedOut, isUsageLimit, SETTING_NOT_LIVE } from '@/api/client'
+import { api, ApiError, isCancelledSend, isSignedOut, isUsageLimit, SETTING_NOT_LIVE } from '@/api/client'
 import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgentSession } from '@/api/types'
 import type { MessageView } from '@/chat/reducer'
@@ -184,7 +184,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const [canvasLayout, setCanvasLayout] = useCanvasLayout()
   const showComposer = useCallback(() => setComposerOpen(true), [])
   const hideComposer = useCallback(() => setComposerOpen(false), [])
-  const { state, loaded, ready, firstSend, connection, closedReason, send, stop, answer, runCommand } = useConversation(sessionId)
+  const { state, loaded, ready, firstSend, connection, closedReason, send, stop, cancelSend, answer, runCommand } = useConversation(sessionId)
   const router = useRouter()
   const toast = useToast()
   const [session, setSession] = useState<OAIAgentSession | null>(null)
@@ -354,7 +354,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
       await call()
       setFailure(null)
     } catch (error) {
-      if (!isSignedOut(error)) setFailure({ message: messageOf(error), retry: () => void run(call), unavailable: isUnavailable(error), limit: isUsageLimit(error) })
+      if (!isSignedOut(error) && !isCancelledSend(error)) setFailure({ message: messageOf(error), retry: () => void run(call), unavailable: isUnavailable(error), limit: isUsageLimit(error) })
       throw error
     }
   }, [])
@@ -516,6 +516,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
           canAttach={outside === null}
           coding={outside === null ? { tools: codingMentions, run: runCoding, brain: { tool: brain, model: brainModel, onChange: setBrain } } : undefined}
           onStop={onStop}
+          onCancelSend={cancelSend}
           isRunning={running}
           autoFocus
           commands={outside === null ? commands : NO_COMMANDS}

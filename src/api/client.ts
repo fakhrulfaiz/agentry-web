@@ -150,6 +150,10 @@ import type {
 import type { BrowserControlGrant, BrowserInputEvent } from '@/chat/browser-input'
 
 export const CSRF_HEADER = 'x-agentry-csrf'
+/** How long a message may wait for an answer: over the API's own limit for starting a chat (200 s), so its reason is shown. */
+export const SEND_LIMIT_MS = 240_000
+/** How long Stop and a project's deletion may take before the person is told. */
+const ACTION_LIMIT_MS = 30_000
 const AGENTRY = '/api/agentry'
 const workflowPath = (id: string): string => `${AGENTRY}/agents/workflows/${encodeURIComponent(id)}`
 const TITLE_MAX = 80
@@ -179,6 +183,11 @@ export class ApiError extends Error {
     this.status = status
     this.code = code
   }
+}
+
+/** The person took a message back before it was sent: nothing to report. */
+export function isCancelledSend(error: unknown): boolean {
+  return error instanceof ApiError && (error.code === 'aborted' || error.code === 'message_cancelled')
 }
 
 /** The API refused a turn because a spending limit is reached (429 `usage_limit_reached`). */
@@ -248,6 +257,31 @@ export async function request<T>(method: string, url: string, body?: unknown, si
   return (text ? JSON.parse(text) : undefined) as T
 }
 
+/**
+ * `call` with a time limit, for a request the page waits on: without one, a request that never gets a connection or an
+ * answer locks what waits for it. Ends as `timeout` after `ms`, or as `aborted` when `signal` cancels it.
+ */
+async function limited<T>(ms: number, call: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  const control = new AbortController()
+  const cancel = () => control.abort()
+  let late = false
+  const timer = setTimeout(() => {
+    late = true
+    control.abort()
+  }, ms)
+  if (signal?.aborted) cancel()
+  signal?.addEventListener('abort', cancel, { once: true })
+  try {
+    return await call(control.signal)
+  } catch (error) {
+    if (late) throw new ApiError(0, 'timeout', 'Agentry did not answer in time. Try again.')
+    throw error
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', cancel)
+  }
+}
+
 /** Message content: the text (when there is any), then one part per staged file. */
 function contentParts(text: string, files: UserFile[] = []): Array<{ type: string; text?: string; file_id?: string }> {
   return [
@@ -280,8 +314,8 @@ function uploadFile(file: File, onProgress: (fraction: number) => void, signal?:
   })
 }
 
-function postEvents(id: string, events: OAIInputEvent[]): Promise<void> {
-  return request<unknown>('POST', `${AGENTRY}/agents/sessions/${seg(id)}/events`, { events }).then(() => undefined)
+function postEvents(id: string, events: OAIInputEvent[], signal?: AbortSignal): Promise<void> {
+  return request<unknown>('POST', `${AGENTRY}/agents/sessions/${seg(id)}/events`, { events }, signal).then(() => undefined)
 }
 
 /** Session metadata key that marks a starred chat (value `"true"`). */
@@ -344,7 +378,7 @@ export const api = {
   },
 
   /** Starts a session with the first message (and `agent.reasoning.effort` when given); the title (session metadata) comes from that message. */
-  createSession(input: { text: string; /** Names the chat when there is no text (a direct coding run starts without a model turn). */ title?: string; /** Absent with `runsOn` absent: where the saved agent runs, else the owner's default. */ model?: string | null; /** The agent outside Agentry that answers; null is Agentry's own loop, for a saved agent that runs outside. */ runsOn?: string | null; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }): Promise<OAIAgentSession> {
+  createSession(input: { text: string; /** Names the chat when there is no text (a direct coding run starts without a model turn). */ title?: string; /** Absent with `runsOn` absent: where the saved agent runs, else the owner's default. */ model?: string | null; /** The agent outside Agentry that answers; null is Agentry's own loop, for a saved agent that runs outside. */ runsOn?: string | null; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }, signal?: AbortSignal): Promise<OAIAgentSession> {
     const body: CreateSessionParams = {
       ...(input.projectId ? { project_id: input.projectId } : {}),
       ...(input.agentId ? { agent_id: input.agentId } : {}),
@@ -356,7 +390,7 @@ export const api = {
       ...(input.text === '' && !input.files?.length ? {} : { input: input.files?.length ? [{ role: 'user', content: contentParts(input.text, input.files) }] : input.text }),
       metadata: { title: titleFrom(input.text || input.title || input.files?.[0]?.name || '') },
     }
-    return request('POST', `${AGENTRY}/agents/sessions`, body)
+    return limited(SEND_LIMIT_MS, (limit) => request('POST', `${AGENTRY}/agents/sessions`, body, limit), signal)
   },
 
   /**
@@ -364,15 +398,15 @@ export const api = {
    * changed; Agentry applies them before queueing the message, and answers 409
    * `session_setting_not_live` (queueing nothing) when it cannot.
    */
-  sendMessage(id: string, text: string, change: SettingsChange = {}, files?: UserFile[]): Promise<void> {
-    return postEvents(id, [
+  sendMessage(id: string, text: string, change: SettingsChange = {}, files?: UserFile[], signal?: AbortSignal): Promise<void> {
+    return limited(SEND_LIMIT_MS, (limit) => postEvents(id, [
       {
         type: 'agent.session.input.message',
         input: [{ role: 'user', content: contentParts(text, files) }],
         ...(change.model ? { model: change.model } : {}),
         ...(change.effort !== undefined ? { reasoning: { effort: change.effort } } : {}),
       },
-    ])
+    ], limit), signal)
   },
 
   uploadFile,
@@ -461,7 +495,7 @@ export const api = {
   },
 
   cancel(id: string): Promise<void> {
-    return postEvents(id, [{ type: 'agent.session.input.cancel' }])
+    return limited(ACTION_LIMIT_MS, (limit) => postEvents(id, [{ type: 'agent.session.input.cancel' }], limit))
   },
 
   answerAction(
@@ -506,7 +540,8 @@ export const api = {
   },
 
   async deleteSession(id: string): Promise<void> {
-    await request('DELETE', `${AGENTRY}/agents/sessions/${seg(id)}`)
+    // Its running work is stopped first, which can take a while.
+    await limited(2 * ACTION_LIMIT_MS, (limit) => request('DELETE', `${AGENTRY}/agents/sessions/${seg(id)}`, undefined, limit))
   },
 
   /** Moves a chat into a Project, or to Unfiled with `null`. */
@@ -1052,8 +1087,9 @@ export const api = {
     return request('DELETE', `${AGENTRY}/agents/app-tools/${seg(id)}`)
   },
 
-  deleteProject(id: string): Promise<{ id: string; object: 'project.deleted'; deleted: true }> {
-    return request('DELETE', `${AGENTRY}/agents/projects/${seg(id)}`)
+  /** Deletes a Project; its chats stay, in no Project. */
+  deleteProject(id: string): Promise<{ id: string; object: 'project.deleted'; deleted: true; unfiled?: number }> {
+    return limited(ACTION_LIMIT_MS, (limit) => request('DELETE', `${AGENTRY}/agents/projects/${seg(id)}?chats=unfile`, undefined, limit))
   },
 
   /** The Host's tool catalog, for an agent's allow list. Tolerates the common list shapes. */

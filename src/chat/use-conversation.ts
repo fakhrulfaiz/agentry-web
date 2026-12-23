@@ -166,6 +166,8 @@ export function useConversation(
   /** Sends a message, with the model / effort the user changed (if any). */
   send(text: string, change?: SettingsChange, files?: UserFile[]): Promise<void>
   stop(): Promise<void>
+  /** Takes back a message still being sent; `send` rejects with `aborted`. */
+  cancelSend(): void
   answer(actionId: string, a: ActionAnswer): Promise<void>
   /** Runs a backend slash command and shows its result item at once (the stream carries the same item). */
   runCommand(name: string, input: string): Promise<void>
@@ -455,18 +457,29 @@ export function useConversation(
     }
   }, [onSignedOut])
 
+  const sending = useRef<AbortController | null>(null)
   const send = useCallback(
     async (text: string, change?: SettingsChange, files?: UserFile[]) => {
+      const control = new AbortController()
+      sending.current = control
       dispatch({ type: 'local-user', text, files })
       try {
-        await guard(() => api.sendMessage(sessionId, text, change, files))
+        await guard(() => api.sendMessage(sessionId, text, change, files, control.signal))
       } catch (error) {
         dispatch({ type: 'drop-local', text })
         throw error
+      } finally {
+        if (sending.current === control) sending.current = null
       }
     },
     [guard, sessionId],
   )
+  const cancelSend = useCallback(() => {
+    if (sending.current === null) return
+    sending.current.abort()
+    // The API may hold the message already, waiting for the chat to start: tell it to drop that one too.
+    void guard(() => api.cancel(sessionId)).catch(() => undefined)
+  }, [guard, sessionId])
 
   const stop = useCallback(() => guard(() => api.cancel(sessionId)), [guard, sessionId])
 
@@ -484,5 +497,5 @@ export function useConversation(
     [guard, sessionId],
   )
 
-  return { state, loaded, ready, firstSend, connection, closedReason, send, stop, answer, runCommand }
+  return { state, loaded, ready, firstSend, connection, closedReason, send, stop, cancelSend, answer, runCommand }
 }

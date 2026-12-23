@@ -66,6 +66,9 @@ if (problem) {
 
 if (userDataArg) app.setPath('userData', userDataArg)
 app.setName('Agentry')
+// Chromium allows 6 connections to a plain-HTTP host. The window talks to one local address, and every open chat, terminal
+// and live view holds one: with 6 held, nothing else (a message, Stop, Delete) was ever sent.
+app.commandLine.appendSwitch('ignore-connections-limit', '127.0.0.1')
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()

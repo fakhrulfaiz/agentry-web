@@ -17,7 +17,7 @@ import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
+import { api, ApiError, isCancelledSend, isSignedOut, isUsageLimit } from '@/api/client'
 import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgent, OAIProject, SandboxEnvironment, SandboxProvider, SandboxTemplate } from '@/api/types'
 import { seedText } from '@/artifacts/seed'
@@ -279,12 +279,15 @@ function NewChatInner() {
     }
   }, [agents, agentsLoaded, environmentsLoaded, project, usableEnvironments, wantedAgent, wantedEnvironment])
 
+  const creating = useRef<AbortController | null>(null)
   /** `firstEffort` sets this first message's reasoning effort without touching the composer's choice (the create form asks for a quick first result). */
   async function start(text: string, files?: UserFile[], firstEffort?: Exclude<EffortChoice, 'auto'>, fromCreate = false) {
     const sent = firstEffort ?? effort
+    const control = new AbortController()
+    creating.current = control
     setPending({ text, ...(files?.length ? { files } : {}) })
     try {
-      const session = await api.createSession({ text, files, ...answering(sent), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
+      const session = await api.createSession({ text, files, ...answering(sent), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }, control.signal)
       setPendingFirst(session.id, {
         text,
         ...(files?.length ? { files } : {}),
@@ -298,7 +301,7 @@ function NewChatInner() {
       setCreateKind(null)
       setRestore((r) => ({ text, n: (r?.n ?? 0) + 1 }))
       if (isSignedOut(error)) goToLogin()
-      else setFailure({ message: error instanceof ApiError ? error.message : 'Could not start the chat.', unavailable: isUnavailable(error), limit: isUsageLimit(error), retry: () => setFailure(null) })
+      else if (!isCancelledSend(error)) setFailure({ message: error instanceof ApiError ? error.message : 'Could not start the chat.', unavailable: isUnavailable(error), limit: isUsageLimit(error), retry: () => setFailure(null) })
       throw error
     }
   }
@@ -439,6 +442,7 @@ function NewChatInner() {
       <Composer
       quote={draftKind === null || selection === null ? null : { label: selection.label, text: selection.quote, onRemove: clearCanvasSelection }}
       onSend={draftKind === null ? start : async (text, files) => { await promoteDraft(text, files) }}
+      onCancelSend={() => creating.current?.abort()}
       // An external agent takes words only: no files, no skills, no work handed over.
       canAttach={outside === null}
       coding={outside === null ? { tools: codingMentions, run: startCoding } : undefined}

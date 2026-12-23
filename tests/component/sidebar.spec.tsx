@@ -572,7 +572,7 @@ describe('Sidebar', () => {
     }
 
     const confirm = await openDelete()
-    expect(within(confirm).getByText(/Website work/)).toBeInTheDocument()
+    expect(within(confirm).getByText(/Website work.*chats stay/)).toBeInTheDocument()
     expect(apiMock.deleteProject).not.toHaveBeenCalled()
     await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
@@ -582,7 +582,8 @@ describe('Sidebar', () => {
     apiMock.deleteProject.mockRejectedValueOnce(new ApiError(409, 'project_has_sessions', 'Project has sessions'))
     const refused = await openDelete()
     await user.click(within(refused).getByRole('button', { name: 'Delete' }))
-    expect(refused).toHaveTextContent('Project has sessions')
+    // An older API cannot keep the chats: say what to do, in words.
+    expect(refused).toHaveTextContent('Move its chats out first, or archive it.')
     expect(projectRow('Website work')).toBeInTheDocument()
     await user.click(within(refused).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
@@ -795,9 +796,8 @@ describe('Sidebar with the mock API', () => {
     expect((await real.api!.listProjects({ status: 'active' })).data).toEqual([])
     expect((await real.api!.listProjects({ status: 'archived' })).data.map((p) => p.id)).toEqual([created.id])
     expect((await real.api!.unarchiveProject(created.id)).status).toBe('active')
-    await expect(real.api!.deleteProject(created.id)).rejects.toMatchObject({ status: 409, code: 'project_has_sessions' })
-    await real.api!.setSessionProject(filed.id, null)
-    expect(await real.api!.deleteProject(created.id)).toEqual({ id: created.id, object: 'project.deleted', deleted: true })
+    expect(await real.api!.deleteProject(created.id)).toEqual({ id: created.id, object: 'project.deleted', deleted: true, unfiled: 1 })
+    expect((await real.api!.getSession(filed.id)).project_id).toBeNull()
     await expect(real.api!.getProject(created.id)).rejects.toMatchObject({ status: 404 })
   }, 20_000)
 })
