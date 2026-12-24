@@ -7,6 +7,7 @@ All notable changes to Agentry Web are recorded here.
 - 2026-12-24: Settings → Storage: what chats take on disk by kind, the largest chats (open or delete), Clear for the files of chats deleted earlier, and auto-delete for unused chats and old workflow runs, which shows how many would go and asks first. (App and desktop app; needs the API of this date.)
 - 2026-12-24: Settings → Monitoring, for admins: Health, Logs (filter, search, download, clear, how much is kept), Tracing over OTLP with a test button, and Prometheus metrics with a token shown once. (App and desktop app.)
 - 2026-12-24: Deleting a chat now says its files are deleted too.
+- 2026-12-24: `docs/monitoring.md`, a guide to monitoring in plain words with exercises, and `deploy/monitoring/`: a Grafana to try it with (dashboard, traces, five alerts). (For servers; the desktop app has Health, Logs and Tracing.)
 - 2026-12-24: Desktop app: DSH's own telemetry is off, and a log over 5 MB is kept as one previous file (`.1`) instead of being emptied.
 - 2026-12-24: Docker: each container keeps at most 5 log files of 10 MB (`deploy/compose.yaml` and the desktop app's sandbox service).
 

@@ -262,4 +262,4 @@ Full list with file references: `docs/research/2026-12-19-openmausbot-ports.md`.
 
 ## Storage and monitoring, left out (2026-12-24)
 
-Design: `docs/superpowers/specs/2026-12-24-operations-design.md`. Backup and restore from Settings, an activity list, attachments of deleted chats, old bot room messages, alerts by rule, trace context passed on to the sandbox service and add-ons, a server-wide limit on how long chats may be kept. Also: put the log size limit of `desktop/sandbox-setup/compose.yaml` into its source, `docker/standalone.yaml` in agentry-sandbox.
+Design: `docs/superpowers/specs/2026-12-24-operations-design.md`. Backup and restore from Settings, an activity list, attachments of deleted chats, old bot room messages, alerts by rule, trace context passed on to the sandbox service and add-ons, a server-wide limit on how long chats may be kept. Also: a warning in the Inbox when the disk is nearly full (now only on Health and as a Grafana alert); emptying Agent dock's trash from its page (now only `DOCK_TRASH_DAYS`).

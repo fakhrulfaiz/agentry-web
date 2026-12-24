@@ -34,6 +34,8 @@ scripts/dev.sh image    # build the Docker image, export it to dist/agentry-web-
 scripts/start.sh        # deploy: load the newest dist/*.tar and run it as container agentry-web
 ```
 
+**Monitoring a server.** [docs/monitoring.md](docs/monitoring.md) explains health, logs, traces and metrics from zero, with a Grafana to try in `deploy/monitoring/`.
+
 **Running from the published images (no repository).** `deploy/compose.yaml` runs Agentry from GHCR; each Agentry Web release attaches it (web tag pinned) with `agentry.env.example`.
 
 ```bash

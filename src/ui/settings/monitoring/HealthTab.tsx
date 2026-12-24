@@ -26,7 +26,7 @@ const STATE: Record<HealthStatus, { dot: 'success' | 'warning' | 'error'; word: 
   warning: { dot: 'warning', word: 'Warning', overall: 'Needs a look' },
   failed: { dot: 'error', word: 'Failed', overall: 'Something is broken' },
 }
-const NAMES: Record<string, string> = { database: 'Database', disk: 'Disk', tracing: 'Tracing' }
+const NAMES: Record<string, string> = { database: 'Database', disk: 'Disk', answers: 'Answers', tracing: 'Tracing' }
 
 const seconds = (value: number | null) => (value === null ? '—' : `${value < 10 ? Math.round(value * 10) / 10 : Math.round(value)} s`)
 
@@ -99,10 +99,10 @@ export function HealthTab({ onShowErrors }: { onShowErrors(): void }) {
             ))}
           </SettingList>
           <Grid columns={{ minWidth: 150, repeat: 'fill' }} gap={3}>
-            <Stat label="Turns, last hour" value={health.turns.hour.total} note={`${health.turns.hour.failed} failed`} />
-            <Stat label="Turns, last day" value={health.turns.day.total} note={`${health.turns.day.failed} failed`} />
-            <Stat label="Reply time, p50" value={seconds(health.turn_seconds.p50)} />
-            <Stat label="Reply time, p95" value={seconds(health.turn_seconds.p95)} />
+            <Stat label="Answers, last hour" value={health.turns.hour.total} note={`${health.turns.hour.failed} failed`} />
+            <Stat label="Answers, last day" value={health.turns.day.total} note={`${health.turns.day.failed} failed`} />
+            <Stat label="Half take less than" value={seconds(health.turn_seconds.p50)} />
+            <Stat label="19 of 20 take less than" value={seconds(health.turn_seconds.p95)} />
             <Stat label="Errors, last day" value={health.errors_day} note={health.errors_day > 0 ? <Link onClick={onShowErrors}>{`Show ${countWords(health.errors_day, 'error')}`}</Link> : undefined} />
             <Stat label="Running now" value={health.running} />
             <Stat label="Waiting for you" value={health.waiting} />

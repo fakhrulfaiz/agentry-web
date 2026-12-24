@@ -1133,6 +1133,7 @@ async function routeOperations(req: IncomingMessage, res: ServerResponse, method
       checks: [
         { id: 'database', status: 'ok', detail: 'Postgres, 3 ms' },
         { id: 'disk', status: 'ok', detail: '118 GB free' },
+        { id: 'answers', status: 'ok', detail: '1 of 14 failed in the last hour' },
         { id: 'sandbox:default', status: 'warning', detail: 'Answered after 4 s' },
         { id: 'tracing', status: 'ok', detail: tracing.enabled ? 'Sending' : 'Off' },
       ],
