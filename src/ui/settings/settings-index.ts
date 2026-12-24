@@ -1,5 +1,5 @@
 /** The settings pages and the words that find them in the settings search. */
-export type SettingsPageId = 'general' | 'models' | 'vault' | 'channels' | 'usage' | 'notifications'
+export type SettingsPageId = 'general' | 'models' | 'vault' | 'channels' | 'usage' | 'notifications' | 'storage' | 'monitoring'
 
 export interface SettingsPage {
   label: string
@@ -17,6 +17,8 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   { id: 'usage', label: 'Usage', synonyms: ['limits', 'spending', 'cost', 'budget', 'limit', 'price', 'tokens', 'money', 'dollars'] },
   { id: 'notifications', label: 'Notifications', synonyms: ['notify', 'alert', 'message', 'quiet hours', 'push', 'needs you', 'problems'] },
   { id: 'channels', label: 'Channels', synonyms: ['telegram', 'slack', 'messaging'] },
+  { id: 'storage', label: 'Storage', synonyms: ['disk', 'space', 'clean up', 'cleanup', 'delete old chats', 'auto delete', 'retention', 'leftovers', 'free'] },
+  { id: 'monitoring', label: 'Monitoring', synonyms: ['logs', 'errors', 'tracing', 'langfuse', 'opentelemetry', 'otlp', 'grafana', 'prometheus', 'metrics', 'health', 'status'] },
   { href: '/plugins', label: 'Connectors & plugins', synonyms: ['connector', 'app', 'mcp', 'skill', 'plugin', 'composio'] },
   { href: '/sandboxes', label: 'Sandboxes', synonyms: ['sandbox', 'environment', 'machine', 'template', 'snapshot', 'sandbox service', 'docker'] },
 ]

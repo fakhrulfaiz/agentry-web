@@ -7,18 +7,19 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { filterSettingsPages, type SettingsPage, type SettingsPageId } from './settings-index'
+import { filterSettingsPages, SETTINGS_PAGES, type SettingsPage, type SettingsPageId } from './settings-index'
 
 function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
 }
 
-export function SettingsSidebar({ page, onPick }: { page: SettingsPageId; onPick(id: SettingsPageId): void }) {
+export function SettingsSidebar({ page, onPick, canMonitor = false }: { page: SettingsPageId; onPick(id: SettingsPageId): void; canMonitor?: boolean }) {
   const router = useRouter()
   const [query, setQuery] = useState('')
   const box = useRef<HTMLDivElement>(null)
-  const matches = filterSettingsPages(query)
+  const nav = useRef<HTMLElement>(null)
+  const matches = filterSettingsPages(query, canMonitor ? SETTINGS_PAGES : SETTINGS_PAGES.filter(entry => entry.id !== 'monitoring'))
   const own = matches.filter(entry => entry.id !== undefined)
   const elsewhere = matches.filter(entry => entry.href !== undefined)
 
@@ -38,8 +39,15 @@ export function SettingsSidebar({ page, onPick }: { page: SettingsPageId; onPick
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // In the short list of a narrow window the current page may be below the fold. A frame later: the dialog is
+  // shown by then, and Monitoring appears only once `/agents/me` answered.
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [page, canMonitor])
+
   return (
-    <VStack as="nav" aria-label="Settings sections" gap={2} padding={2} width="100%">
+    <VStack ref={nav} as="nav" aria-label="Settings sections" gap={2} padding={2} width="100%">
       <VStack ref={box}>
         <TextInput
           label="Search settings"
