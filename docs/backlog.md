@@ -157,7 +157,7 @@ and the "Sandbox next" spec `2026-11-26-sandbox-next-design.md`).
     - [x] **2. Take control** L, built 2026-12-24 (on the branch `feat/agents-faster-safer` of agentry-sandbox, not released): a switch in the app (off at first), "Allow this browser?" at the laptop, input signed and encrypted from browser to app, the person at the laptop wins, Claude waits. An access key alone is never enough, because agents have one too.
     - [ ] **3. From far away** M: always allow a browser, only with a passkey each time; keep the laptop awake.
     - [ ] **4. Comfort** M: copy and paste between computers by a button, 30 pictures a second, phone, WebRTC if needed.
-    - [ ] **5. Signed installer and updates** M.
+    - [ ] **5. Signed installer and updates** M: built 2026-12-24 (on the branch `feat/agents-faster-safer` of agentry-sandbox; steps in `link/README.md`). Left: a certificate in the owner's name (Azure's is not for Malaysia, so another provider), then try install, update over an old version, uninstall, and one real update.
     - [ ] **6. Whole screen** M: a separate decision; by hand only, not for agents.
     - Not planned: sound, files, administrator programs, signing in to Windows after a restart. RustDesk or AnyDesk do that.
 3d. [x] DONE 2026-12-24 **Agentry Link: faster** (on the branch `feat/agents-faster-safer` of agentry-sandbox, not released; four actions one by one 1793 ms, in one call 1291 ms). The language is not the cause: the service passes a live picture on in 0.8 ms (middle of 300, one viewer; 1.8 ms with 20), so no rewrite in Go. In this order:
