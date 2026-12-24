@@ -76,13 +76,15 @@ build_cached web "$WEB_REPO" "$WEB_REF" 'pnpm install --frozen-lockfile ${PNPM_O
 [ -f "$BUILD/api/lib/index.js" ] || { echo "API build failed" >&2; exit 1; }
 [ -d "$BUILD/web/.next/standalone" ] || { echo "Web standalone build failed" >&2; exit 1; }
 
-rm -rf "$OUT"; mkdir -p "$OUT/dsh" "$OUT/plugin" "$OUT/web"
+rm -rf "$OUT"; mkdir -p "$OUT/dsh/plugin" "$OUT/web"
 
 echo "DSH $DSH_VERSION ..."
 # Linux: DSH's cua-driver adapter (experimental, not part of the dsh package) is installed beside it, for the screen.
 CUA_ADAPTER=
 if [ "$TARGET" = linux ] && [ "${AGENTRY_NO_SCREEN:-0}" != 1 ]; then CUA_ADAPTER=$(printf ',"@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp":"%s"' "$DSH_VERSION"); fi
-printf '{"name":"agentry-dsh","private":true,"dependencies":{"@deepseek-ai/dsh":"%s"%s}}\n' "$DSH_VERSION" "$CUA_ADAPTER" > "$OUT/dsh/package.json"
+# Chats in an isolated sandbox run through DSH's remote providers (the API's `./sandbox-runtime`), which the dsh package leaves out.
+REMOTE=$(printf ',"@deepseek-ai/%s":"'"$DSH_VERSION"'"' dsh-ssh dsh-fs-ssh dsh-subprocess-ssh dsh-sandbox-ssh)
+printf '{"name":"agentry-dsh","private":true,"dependencies":{"@deepseek-ai/dsh":"%s"%s%s}}\n' "$DSH_VERSION" "$REMOTE" "$CUA_ADAPTER" > "$OUT/dsh/package.json"
 (cd "$OUT/dsh" && npm install "${NPM_TARGET[@]}" --omit=dev --no-audit --no-fund >/dev/null)
 if [ "$OFFICE" = 0 ]; then
   rm -rf "$OUT"/dsh/node_modules/@deepseek-ai/libreoffice-kit-*
@@ -105,11 +107,15 @@ fi
 echo "API and chat packages ..."
 TGZ=$(cd "$BUILD/api" && npm pack --silent --pack-destination "$BUILD" 2>/dev/null | tail -1)
 printf '{"name":"agentry-plugin","private":true,"dependencies":{"@agentry/api":"file:%s","chat":"%s","@chat-adapter/telegram":"%s","@playwright/mcp":"%s","npm":"%s"}}\n' \
-  "$BUILD/$TGZ" "$CHAT_VERSION" "$CHAT_VERSION" "$PLAYWRIGHT_MCP_VERSION" "$NPM_VERSION" > "$OUT/plugin/package.json"
-(cd "$OUT/plugin" && npm install "${NPM_TARGET[@]}" --omit=dev --no-audit --no-fund >/dev/null)
+  "$BUILD/$TGZ" "$CHAT_VERSION" "$CHAT_VERSION" "$PLAYWRIGHT_MCP_VERSION" "$NPM_VERSION" > "$OUT/dsh/plugin/package.json"
+# The API sits inside `dsh` without its DSH peers: it then uses DSH's own copies. With a copy of its own it got another version
+# (rc.5 beside rc.4 in 0.8.17), and could not find the remote providers above.
+(cd "$OUT/dsh/plugin" && npm install "${NPM_TARGET[@]}" --legacy-peer-deps --omit=dev --no-audit --no-fund >/dev/null)
 for f in lib/sqlite/schema.sql profiles/local.patch.yml scripts/local-key.ts; do
-  [ -f "$OUT/plugin/node_modules/@agentry/api/$f" ] || { echo "The packed API lacks $f (build the API from a ref that lists it in package.json files)" >&2; exit 1; }
+  [ -f "$OUT/dsh/plugin/node_modules/@agentry/api/$f" ] || { echo "The packed API lacks $f (build the API from a ref that lists it in package.json files)" >&2; exit 1; }
 done
+
+node "$WEB_REPO/scripts/desktop-check-modules.mjs" "$OUT"
 
 echo "Web ..."
 W=$BUILD/web
@@ -184,7 +190,7 @@ fi
 
 # No .env anywhere in what ships.
 if find "$OUT" -maxdepth 6 -name '.env*' -not -path '*/node_modules/*' | grep -q .; then echo "A .env file is in the bundle" >&2; exit 1; fi
-du -sh "$OUT"/dsh "$OUT"/plugin "$OUT"/web
+du -sh "$OUT"/dsh "$OUT"/dsh/plugin "$OUT"/web
 [ "$TARGET" = win32 ] && du -sh "$OUT"/node
 echo "target=$TARGET office=$OFFICE"
 

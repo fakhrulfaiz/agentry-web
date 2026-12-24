@@ -49,6 +49,7 @@ import { SandboxSkills } from './SandboxSkills'
 import { SnapshotsPanel } from './SnapshotsPanel'
 import { ago, cardName, statusLine, templateFacts, unavailablePlace } from './overview'
 import { useEnvironmentChats } from './use-environment-chats'
+import { cached, remember } from '@/ui/page-cache'
 import { canChatIn, formatBytes, gpuLabel, providerTitle, setupProgressText, shortDate, shortId, templateNetworkMode, toBase64 } from './format'
 import { Entrance } from '@/ui/shared/Entrance'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
@@ -89,6 +90,12 @@ const SETTLING_POLL_MS = 3000
 /** A sandbox the server is still creating: nothing can start, stop or list files yet. */
 const isSettingUp = (env: SandboxEnvironment): boolean => env.status === 'pending' || env.sandbox?.state === 'provisioning'
 
+/** The list shows what it last had before it loads again, so a deleted sandbox must leave that too. */
+function forgetEnvironment(id: string) {
+  const list = cached<SandboxEnvironment[]>('sandboxes.environments')
+  if (list) remember('sandboxes.environments', list.filter((e) => e.id !== id))
+}
+
 export function EnvironmentDetail({ environmentId }: { environmentId: string }) {
   const router = useRouter()
   const href = useSectionHref()
@@ -106,6 +113,8 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const [confirmReset, setConfirmReset] = useState(false)
   const [keepWorkspace, setKeepWorkspace] = useState(true)
   const [places, setPlaces] = useState<SandboxPlace[]>([])
+  /** The desktop app: the server is this computer. */
+  const [hasHost, setHasHost] = useState(false)
   const [acting, setActing] = useState<'start' | 'stop' | 'reset' | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [choosingBrowser, setChoosingBrowser] = useState(false)
@@ -168,6 +177,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
       try {
         const page = await api.listSandboxProviders()
         setPlaces(page.data.flatMap((p) => p.places ?? []))
+        setHasHost(page.data.some((p) => p.name === 'host'))
       } catch {
         setPlaces([])
       }
@@ -249,13 +259,21 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   async function remove(deleteSnapshots: boolean) {
     try {
       await api.deleteSandboxEnvironment(environmentId, { deleteSnapshots })
-      router.push(href('/sandboxes'))
+      forgetEnvironment(environmentId)
+      // Back must not lead to the page of a deleted sandbox.
+      router.replace(href('/sandboxes'))
     } catch (err) {
       setConfirmDelete(false)
       setError(err instanceof ApiError ? err.message : 'Could not delete the sandbox.')
     }
   }
 
+  // Opened from a sign-in card (?screen=control): take control once the screen shows.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('screen') === 'control') screenControlRequest.ask()
+  }, [])
+
+  // No hook below this line: a deleted sandbox ends here.
   if (missing) {
     return (
       <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
@@ -293,10 +311,6 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
       controllingText="You are in control. An agent using this desktop waits until you stop."
     />
   )
-  // Opened from a sign-in card (?screen=control): take control once the screen shows.
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('screen') === 'control') screenControlRequest.ask()
-  }, [])
   const blockedCount = networkSummary?.blocked ?? 0
   const tabs = [
     ...(isDesktop ? [{ value: 'screen', label: 'Screen' }] : []),
@@ -317,7 +331,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
     <section aria-label="About" {...stylex.props(layout.aboutBox)}>
       <VStack gap={3}>
         <Heading level={2}>About</Heading>
-        <DefinitionRow label="Runs on">{env.provider === 'local' ? 'This server' : placeName || providerTitle(env.provider)}</DefinitionRow>
+        <DefinitionRow label="Runs on">{env.provider === 'local' ? (hasHost ? "Agentry's folder" : 'This server') : placeName || providerTitle(env.provider)}</DefinitionRow>
         {env.template_id && <DefinitionRow label="Template">{template?.name || 'Deleted template'}</DefinitionRow>}
         {isDesktop && (
           <DefinitionRow label="Browser">

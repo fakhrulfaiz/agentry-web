@@ -234,7 +234,7 @@ function run() {
       const resources = app.isPackaged ? process.resourcesPath : join(here, 'resources')
       const nodeFile = nodeBinaryFor(resources)
       const hostPath = hostPathOf(process.platform, prepareAgentPaths({ userData, runtime: process.execPath, ...(nodeFile ? { nodeDir: dirname(nodeFile) } : {}) }))
-      const npmCli = join(resources, 'plugin', 'node_modules', 'npm', 'bin', 'npm-cli.js')
+      const npmCli = join(resources, 'dsh', 'plugin', 'node_modules', 'npm', 'bin', 'npm-cli.js')
       agentSetup = createAgentSetup({
         userData, npm: fs.existsSync(npmCli) ? { command: nodeFile ?? process.execPath, args: [npmCli] } : undefined,
         env: () => agentEnv(process.platform, { home: homedir(), path: hostPath }), find: (command) => findProgram(command, hostPath),

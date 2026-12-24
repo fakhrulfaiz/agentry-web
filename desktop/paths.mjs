@@ -37,7 +37,7 @@ export function resolvePaths(opts) {
       source: 'packaged',
       guard,
       dsh: { args: [assembled] },
-      apiPackage: join(opts.resources, 'plugin', 'node_modules', '@agentry', 'api'),
+      apiPackage: join(opts.resources, 'dsh', 'plugin', 'node_modules', '@agentry', 'api'),
       webDir: join(opts.resources, 'web'),
       webArgs: [],
       webStandalone: true,

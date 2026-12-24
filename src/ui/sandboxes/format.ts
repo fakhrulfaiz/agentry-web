@@ -67,7 +67,7 @@ export function placeKindTitle(kind: string): string {
 
 /** A machine's kind in the words the Machines tab uses. */
 export function machineKindTitle(kind: string): string {
-  if (kind === 'docker') return 'This server, in Docker'
+  if (kind === 'docker') return 'The sandbox service, in Docker'
   if (kind === 'docker-ssh') return 'Your server, in Docker over SSH'
   if (kind === 'ssh-machine') return 'Your machine over SSH, no containers'
   return kind === 'e2b' ? 'E2B, hosted' : kind

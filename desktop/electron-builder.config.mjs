@@ -29,7 +29,8 @@ export default {
 
   extraResources: [
     { from: 'resources/dsh/node_modules', to: 'dsh/node_modules' },
-    { from: 'resources/plugin/node_modules', to: 'plugin/node_modules' },
+    // Inside `dsh`: the API then finds DSH's own packages by the ordinary lookup, one copy of each (as in the server image).
+    { from: 'resources/dsh/plugin/node_modules', to: 'dsh/plugin/node_modules' },
     { from: 'resources/web/node_modules', to: 'web/node_modules' },
     { from: 'resources/web', to: 'web', filter: ['**/*', '.next/**', '!node_modules/**'] },
     ...nodeResource,

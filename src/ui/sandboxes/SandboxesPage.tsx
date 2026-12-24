@@ -209,6 +209,9 @@ export function SandboxesPage() {
   const [environments, setEnvironments] = useCachedState<SandboxEnvironment[]>('sandboxes.environments')
   const [templates, setTemplates] = useCachedState<SandboxTemplate[]>('sandboxes.templates')
   const [providers, setProviders] = useCachedState<SandboxProvider[]>('sandboxes.providers')
+  // The desktop app: its server is this computer, so "This server" would be a second name for it.
+  const hasHost = (providers ?? []).some((p) => p.name === 'host')
+  const serverTitle = hasHost ? "Agentry's folder" : 'This server'
   const [runtimes, setRuntimes] = useCachedState<SandboxRuntimes>('sandboxes.runtimes')
   const [me, setMe] = useCachedState<Me>('sandboxes.me')
   const [cachedSnapshots, setSnapshots] = useCachedState<EnvironmentSnapshot[]>('sandboxes.snapshots')
@@ -394,7 +397,7 @@ export function SandboxesPage() {
                     <TextInput label="Search sandboxes" isLabelHidden type="search" size="sm" placeholder="Search sandboxes" startIcon={MagnifyingGlassIcon} value={query} onChange={setQuery} hasClear />
                   </VStack>
                   <HStack gap={1} vAlign="center" role="group" aria-label="Filter sandboxes">
-                    {([['all', 'All'], ['running', 'Running'], ['stopped', 'Stopped'], ['server', 'This server'], ['unavailable', 'Unavailable']] as const).filter(([value]) => value !== 'server' || groups.server.length > 0 || listFilter === 'server' || !(providers ?? []).some((p) => p.name === 'host')).map(([value, label]) => (
+                    {([['all', 'All'], ['running', 'Running'], ['stopped', 'Stopped'], ['server', serverTitle], ['unavailable', 'Unavailable']] as const).filter(([value]) => value !== 'server' || groups.server.length > 0 || listFilter === 'server' || !hasHost).map(([value, label]) => (
                       <ToggleButton key={value} label={label} size="sm" isPressed={listFilter === value} onPressedChange={() => setListFilter(value)} />
                     ))}
                   </HStack>
@@ -408,7 +411,7 @@ export function SandboxesPage() {
                     <Button label="Clear" size="sm" variant="ghost" onClick={clearFilters} />
                   </HStack>
                 )}
-                {([['Bot computers', featured], ['Running', groups.running], ['Stopped', groups.stopped], ['This server', groups.server], ['Place unavailable', groups.unavailable]] as const).map(([title, list]) =>
+                {([['Bot computers', featured], ['Running', groups.running], ['Stopped', groups.stopped], [serverTitle, groups.server], ['Place unavailable', groups.unavailable]] as const).map(([title, list]) =>
                   list.length === 0 ? null : (
                     <Section key={title} title={title} count={list.length}>
                       {list.map((env) => (
@@ -488,7 +491,7 @@ export function SandboxesPage() {
                 <VStack gap={2}>
                   <Heading level={2}>What each kind gives you</Heading>
                   <CardGrid label="Providers">
-                    {providers.map((p) => <ProviderCard key={p.name} provider={p} runtimes={runtimes} />)}
+                    {placesToRun(providers).map((p) => <ProviderCard key={p.name} provider={p} runtimes={runtimes} />)}
                   </CardGrid>
                 </VStack>
               )}
