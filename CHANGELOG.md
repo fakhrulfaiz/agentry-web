@@ -6,6 +6,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## 0.8.20
 
+- 2026-12-24: Fix: after updating the Linux `.rpm` the `agentry` command was gone (the menu entry worked); the update now puts it back and removes the empty folders an older version left. (Desktop app on Linux, `.rpm` only.)
+- 2026-12-24: `AGENTRY_WEB_DEV_HOSTS` names other addresses the dev server may be opened by. Through Tailscale the sign-in page showed, but its button did nothing. (Web in dev mode only.)
 - 2026-12-24: Fix: the desktop app starts again after an update on Windows ("Agentry cannot start: EEXIST: file already exists, symlink"). 0.8.18 moved a folder inside the app; on Windows the link to the old one was not removed. Chats and settings were not touched. (Desktop app only.)
 
 ## 0.8.19
