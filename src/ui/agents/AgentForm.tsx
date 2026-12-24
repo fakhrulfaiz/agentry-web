@@ -44,6 +44,7 @@ import { HUES, tint } from '@/ui/brand/palette'
 import { AgentAvatar } from './AgentAvatar'
 import { AgentMapView } from './AgentMapView'
 import { AppsSection } from './AppsSection'
+import { ServersSection } from './ServersSection'
 import { AvatarPicker } from './AvatarPicker'
 import { EFFORTS } from '@/agents/efforts'
 import { BrowserSetting, ScreenSetting } from './BrowserSetting'
@@ -249,7 +250,6 @@ export function AgentForm({ agentId, fromDraft = false, isOver = false, onClose,
   const followed = isOutside(defaultBrain) && !isBot ? null : defaultBrain
   // The agent's saved `tools` (MCP servers); they change through their own endpoints, not Save.
   const [agentTools, setAgentTools] = useState<OAIAgent['tools']>([])
-  const [serverIds, setServerIds] = useState<string[]>([])
   const [pending, setPending] = useState(0)
   const capData = useCapabilityData()
   const readBrains = () => void harnessApi.list().then((answer) => setHarnessList(Array.isArray(answer?.data) ? answer.data : []), () => undefined)
@@ -283,6 +283,7 @@ export function AgentForm({ agentId, fromDraft = false, isOver = false, onClose,
   }, [isOver, isWide, showLearning, formReady])
 
   const hasScreen = useInDesktopApp()
+  const serverIds = useMemo(() => form?.servers ?? [], [form?.servers])
   const { names, hasFailed, reload } = useMapKnown(section === 'overview' && form !== null, agentId, serverIds.length > 0)
   const map = useMemo(() => {
     if (form === null || names === null || !capData.loaded) return null
@@ -319,7 +320,6 @@ export function AgentForm({ agentId, fromDraft = false, isOver = false, onClose,
         setIsBot(agent?.metadata?.kind === 'bot')
         setBuiltIn(agent?.built_in === true)
         setAgentTools(agent?.tools ?? [])
-        setServerIds(agent?.mcp_servers ?? [])
         setStoredBrain(agent ?? {})
         void harnessApi.list().then((answer) => { if (alive) setHarnessList(Array.isArray(answer?.data) ? answer.data : []) }, () => undefined)
         void codingTools.list().then((list) => { if (alive) setDefaultBrain(list?.default_brain ?? null) }, () => undefined)
@@ -532,7 +532,10 @@ export function AgentForm({ agentId, fromDraft = false, isOver = false, onClose,
     )}
     {capability === 'skills' && <SkillsSection agentId={agentId} value={form.skills} onChange={(skills) => set({ skills })} />}
     {capability === 'apps' && (
-      <AppsSection connected={apps} value={form.apps} onChange={(grants) => set({ apps: grants })} sendPolicy={form.sendPolicy} onSendPolicy={(sendPolicy) => set({ sendPolicy })} />
+      <VStack gap={4}>
+        <AppsSection connected={apps} value={form.apps} onChange={(grants) => set({ apps: grants })} sendPolicy={form.sendPolicy} onSendPolicy={(sendPolicy) => set({ sendPolicy })} />
+        <ServersSection value={form.servers} onChange={(servers) => set({ servers })} />
+      </VStack>
     )}
     {capability === 'approvals' && (
       <ApprovalsSetting mode={form.approvalMode} alwaysAllow={form.alwaysAllow} onMode={(approvalMode) => set({ approvalMode })} onAlwaysAllow={(alwaysAllow) => set({ alwaysAllow })} />

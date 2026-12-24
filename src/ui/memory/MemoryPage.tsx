@@ -22,7 +22,7 @@ import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 import { usePageScope } from '@/ui/shared/page-scope'
 import { useCachedState } from '@/ui/page-cache'
 
-type Choice = { id: string; kind: 'bot' | 'agent'; name: string; description: string | null; learning: AgentLearningSettings; isBot: boolean; isCrowned: boolean }
+type Choice = { id: string; kind: 'bot' | 'agent'; name: string; description: string | null; learning: AgentLearningSettings; isBot: boolean }
 
 const BOT_LEARNING: AgentLearningSettings = { enabled: true, memory: true, auto_approve: false }
 
@@ -34,7 +34,6 @@ function toChoice(agent: OAIAgent | Bot, kind: 'bot' | 'agent'): Choice {
     description: agent.description ?? null,
     learning: kind === 'bot' ? BOT_LEARNING : ((agent as OAIAgent).learning ?? NO_LEARNING),
     isBot: kind === 'bot',
-    isCrowned: kind === 'bot' && (agent as Bot).crowned === true,
   }
 }
 
@@ -83,7 +82,7 @@ export function MemoryPage() {
   }, [botId])
 
   async function saveLearning(next: AgentLearningSettings) {
-    if (!current || current.isCrowned) return
+    if (!current) return
     setSaving(true)
     try {
       const updated = await api.updateAgent(current.id, { learning: next })
@@ -140,7 +139,6 @@ export function MemoryPage() {
               void saveLearning(next)
             }}
             hasForcedLearning={current.isBot}
-            isSettingsHidden={current.isCrowned}
           />
         )}
       </VStack>

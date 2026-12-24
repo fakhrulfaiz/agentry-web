@@ -11,7 +11,7 @@ import { ArrowsPointingInIcon, MinusIcon, PlusIcon } from '@heroicons/react/24/o
 import { useEffect, useMemo } from 'react'
 import type { OAIAgent, WorkflowGraph, WorkflowStepStatus } from '@/api/types'
 import { Background, Panel, ReactFlow, useEdgesState, useNodesState, useReactFlow, type Edge } from '@/ui/workflows/canvas/react'
-import { canConnect, connect, duplicate, remove, type Branch } from '@/workflows/graph'
+import { canConnect, connect, duplicate, remove, wayTitle, type Branch } from '@/workflows/graph'
 import { summary } from '@/ui/workflows/node-look'
 import { CardActions, WorkflowNodeCard, type StepNode } from '@/ui/workflows/WorkflowNodeCard'
 import '@/ui/workflows/canvas/canvas.css'
@@ -60,6 +60,7 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
   // Keeps what the engine measured and selected while taking everything else from the graph.
   useEffect(() => {
     setNodes((before) => graph.nodes.map((node) => ({ ...before.find((item) => item.id === node.id), ...place(node) })))
+    const byId = new Map(graph.nodes.map((node) => [node.id, node]))
     setEdges((before) => graph.edges.map((edge) => ({
       ...before.find((item) => item.id === edge.id),
       id: edge.id,
@@ -67,7 +68,7 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
       target: edge.to,
       sourceHandle: edge.branch ?? null,
       type: 'smoothstep',
-      label: edge.branch === 'yes' ? 'Yes' : edge.branch === 'no' ? 'No' : edge.branch === 'error' ? 'On failure' : edge.branch,
+      label: edge.branch === 'yes' ? 'Yes' : edge.branch === 'no' ? 'No' : edge.branch === 'error' ? 'On failure' : edge.branch === undefined ? undefined : wayTitle(byId.get(edge.from)!, edge.branch),
       animated: statuses.get(edge.to) === 'running',
     })))
     // eslint-disable-next-line react-hooks/exhaustive-deps

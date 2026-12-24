@@ -4,6 +4,17 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-24: Fix: chats and bots in an isolated sandbox work in the desktop app ("agentry-sbx-runtime ... never started"). The build left out four DSH packages they need, and gave the API its own copy of DSH's packages in another version (rc.5 beside rc.4). The API now sits inside `resources/dsh` and uses DSH's one copy, as in the server image; the build stops when a package is missing or doubled (`scripts/desktop-check-modules.mjs`). Run `scripts/desktop-assemble.sh` again before `pnpm desktop:dev`. (Desktop app; the server image was always right.)
+- 2026-12-24: Fix: opening a deleted sandbox (Back, or its card) says that it no longer exists, instead of "This page couldn't load". A sandbox you delete leaves the list at once, and Back skips its page.
+- 2026-12-24: Sandboxes, Machines tab: the desktop app no longer shows "This server" beside "This computer". Old sandboxes of that kind are called "Agentry's folder" there.
+- 2026-12-24: Agentry does more. Behind the Ask Agentry button it builds, runs, tests and repairs workflows, works on the Kanban board and changes your bots' settings. In Bots and Telegram it has a computer, with a shell and files. It remembers and learns in both. It asks before each change, by your approval level. (App and desktop app; needs the API of this date.)
+- 2026-12-24: Agentry has settings like other bots: computer, approvals, screen recording, tools, apps, add-ons, skills and subagents. Its name and instructions stay fixed.
+- 2026-12-24: Tools: two new groups, Workflows and Kanban board, off until you switch them on for an agent or bot. Apps in an agent's or bot's settings also lists your MCP servers and add-ons, a switch each.
+- 2026-12-24: Add-ons (Plugins → Add-ons): give the address and key of a program such as Tracepage or Agent dock, and its chat tools and workflow steps are there. Switch one off and on again, open its own page, or remove it. (App and desktop app; needs the API of this date.)
+- 2026-12-24: Workflows: steps that add-ons bring, in Add step under the add-on's name. Agentry draws their form from what the add-on says. First ones: Tracepage's Extract (leaves by Ready or Needs review), Search knowledge and Add up records, and every agent in Agent dock (leaves by Answered or Asks something).
+- 2026-12-24: Workflows: a Tool step runs one tool of any connected MCP server.
+- 2026-12-24: Workflows carry files: Test files on the trigger, files sent to the webhook address (the file itself, or a form), and a file box in the steps that take one. An agent step gets the files too.
+- 2026-12-24: Run step uses the trigger's own test message and files, also before the first run.
 - 2026-12-24: Ask Agentry is the Agentry bot: same memory, model, brain and approvals. Its tools depend on where you use it. Behind the button it sets up the app (agents, projects, sandboxes) in an ongoing chat of its own; in Bots and Telegram it is an assistant (your apps, schedules, other bots). The button's chats are also in the bot's chat list, marked with a spark. Earlier Ask Agentry chats stay in the chat list. With bots off the drawer is the plain assistant as before. Needs the API of this date.
 - 2026-12-24: A message from the drawer says which page it was sent from, shown above the box; take it off with its ✕.
 - 2026-12-24: Bot chats take files (attach, drop or paste), up to 10 of 25 MB per message.

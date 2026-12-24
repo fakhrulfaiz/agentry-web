@@ -33,6 +33,14 @@ const parsed = (text: string): unknown => {
 }
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) ?? '')
 
+/** A value as a person reads it under a box: files by their names, the rest as it is. */
+export function inWords(value: string): string {
+  const read = parsed(value)
+  const list = Array.isArray(read) ? read : [read]
+  const isFile = (one: unknown): one is { name: string } => typeof one === 'object' && one !== null && 'file' in one && 'media_type' in one && typeof (one as { name?: unknown }).name === 'string'
+  return list.length > 0 && list.every(isFile) ? list.map((file) => file.name).join(', ') : value
+}
+
 export interface DataRow {
   depth: number
   /** The key shown, the step's name at the top. */

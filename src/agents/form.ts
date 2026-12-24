@@ -29,6 +29,8 @@ export interface AgentForm {
   skills: AgentSkillSelection | null
   /** Ask before each write on the user's behalf, or send without asking. */
   sendPolicy: 'ask' | 'auto'
+  /** Registry MCP servers and add-ons it uses; null while nothing was picked. */
+  servers: string[] | null
   /** The web browser (Playwright MCP, sandbox chats only): `auto` saves null, `on` true, `off` false. */
   browser: 'auto' | 'on' | 'off'
   /** This computer's screen (desktop app only); off unless turned on. */
@@ -60,7 +62,7 @@ export const DESCRIPTION_MAX = 160
 
 export const emptyForm = (model = ''): AgentForm => ({
   name: '', ...defaultAvatar(`new-${String(Date.now())}`), model, effort: 'auto', description: '', instructions: '', allTools: true, tools: [], deniedTools: [],
-  apps: null, skills: null, sendPolicy: 'ask', browser: 'auto', screen: false, subagents: true, maxSubagents: 3, handOverCoding: false, brain: 'default',
+  apps: null, servers: null, skills: null, sendPolicy: 'ask', browser: 'auto', screen: false, subagents: true, maxSubagents: 3, handOverCoding: false, brain: 'default',
   delegation: { mode: 'any', agent_ids: [] }, learning: null, approvalMode: 'ask', alwaysAllow: [], preset: null, toolGroups: {}, extraMetadata: {},
 })
 
@@ -126,6 +128,7 @@ export function agentToForm(agent: OAIAgent, defaultModel = ''): AgentForm {
     tools: allow ?? [],
     deniedTools: agent.host_tools?.deny ?? [],
     apps: grantsOf(agent),
+    servers: agent.mcp_servers ?? null,
     skills: agent.skills ?? null,
     sendPolicy: agent.send_policy === 'auto' ? 'auto' : 'ask',
     browser: agent.browser === true ? 'on' : agent.browser === false ? 'off' : 'auto',
@@ -164,6 +167,7 @@ export function formToParams(form: AgentForm, catalog: string[] = [], stored: Br
     apps: form.apps,
     skills: form.skills,
     send_policy: form.sendPolicy,
+    ...(form.servers === null ? {} : { mcp_servers: form.servers }),
     browser: form.browser === 'on' ? true : form.browser === 'off' ? false : null,
     screen: form.screen,
     delegation: normalizeDelegation(form.delegation),

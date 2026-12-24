@@ -14,7 +14,7 @@ import * as stylex from '@stylexjs/stylex'
 import { createContext, useContext, useEffect, useState, type MouseEvent } from 'react'
 import type { WorkflowNode, WorkflowStepStatus } from '@/api/types'
 import { Handle, Position, useUpdateNodeInternals, type Node, type NodeProps } from '@/ui/workflows/canvas/react'
-import { isAnnotation, NODE_LABEL, takesInput, ways } from '@/workflows/graph'
+import { isAnnotation, NODE_LABEL, takesInput, ways, wayTitle } from '@/workflows/graph'
 import { NODE_ICON, STATUS } from '@/ui/workflows/node-look'
 
 export type StepNode = Node<{ node: WorkflowNode; line: string; status?: WorkflowStepStatus }, 'step'>
@@ -59,11 +59,11 @@ export function WorkflowNodeCard({ data, selected }: NodeProps<StepNode>) {
         {node.kind === 'condition' && (
           <HStack hAlign="end"><Text type="supporting" color="secondary">yes ↑ · no ↓</Text></HStack>
         )}
-        {(node.kind === 'switch' || out.length > 1) && node.kind !== 'condition' && <HStack hAlign="end"><Text type="supporting" color="secondary" maxLines={1}>{out.join(' · ')}</Text></HStack>}
+        {(node.kind === 'switch' || out.length > 1) && node.kind !== 'condition' && <HStack hAlign="end"><Text type="supporting" color="secondary" maxLines={1}>{out.map((way) => wayTitle(node, way ?? '')).join(' · ')}</Text></HStack>}
       </VStack>
       {takesInput(node.kind) && <Handle type="target" position={Position.Left} aria-label="Input" />}
       {out.map((way, index) => (
-        <Handle key={way ?? 'out'} {...(way === undefined ? {} : { id: way })} type="source" position={Position.Right} style={out.length > 1 ? { top: `${((index + 1) * 100) / (out.length + 1)}%` } : undefined} aria-label={way ?? 'Output'} title={way} />
+        <Handle key={way ?? 'out'} {...(way === undefined ? {} : { id: way })} type="source" position={Position.Right} style={out.length > 1 ? { top: `${((index + 1) * 100) / (out.length + 1)}%` } : undefined} aria-label={way === undefined ? 'Output' : wayTitle(node, way)} title={way === undefined ? undefined : wayTitle(node, way)} />
       ))}
       {node.fields.errorPath === true && <Handle id="error" type="source" position={Position.Bottom} aria-label="When it fails" title="When it fails" />}
     </Card>

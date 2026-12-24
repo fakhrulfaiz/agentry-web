@@ -1,6 +1,6 @@
 'use client'
 
-import { CommandLineIcon, CpuChipIcon, LightBulbIcon, PuzzlePieceIcon, Squares2X2Icon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
+import { CommandLineIcon, CpuChipIcon, LightBulbIcon, PuzzlePieceIcon, Squares2X2Icon, SquaresPlusIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { pluginsTabOf, type PluginsTab } from '@/ui/plugins/tab'
 import { useInBotMode, useSectionHref } from '../section-href'
@@ -11,6 +11,7 @@ import { PanelSection, SectionPanel } from './SectionPanel'
 const TABS: { id: PluginsTab; label: string; icon: typeof PuzzlePieceIcon }[] = [
   { id: 'tools', label: 'Tools', icon: WrenchScrewdriverIcon },
   { id: 'connectors', label: 'Connectors', icon: Squares2X2Icon },
+  { id: 'addons', label: 'Add-ons', icon: SquaresPlusIcon },
   { id: 'mcp', label: 'MCP servers', icon: CommandLineIcon },
   { id: 'skills', label: 'Skills', icon: LightBulbIcon },
   { id: 'connect-agents', label: 'Connect agents', icon: CpuChipIcon },

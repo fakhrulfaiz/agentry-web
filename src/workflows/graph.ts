@@ -2,13 +2,13 @@
  * Pure editing of a workflow graph. The rules mirror the API's save check (`graph.ts` there), so
  * the editor never builds something the save would refuse.
  */
-import type { WorkflowGraph, WorkflowNode, WorkflowNodeKind } from '@/api/types'
+import type { Addon, AddonNode, WorkflowFile, WorkflowGraph, WorkflowNode, WorkflowNodeKind } from '@/api/types'
 
 /** A way out of a step: `yes`/`no`, a switch case or `else`, or `error`. */
 export type Branch = string
 
 export const NODE_LABEL: Record<WorkflowNodeKind, string> = {
-  trigger: 'Trigger', prompt: 'Text input', agent: 'Agent', llm: 'Model', code: 'Code', http: 'HTTP request', set: 'Set fields', app: 'App action', condition: 'Condition', switch: 'Switch', wait: 'Wait',
+  trigger: 'Trigger', prompt: 'Text input', agent: 'Agent', llm: 'Model', code: 'Code', http: 'HTTP request', set: 'Set fields', app: 'App action', addon: 'Add-on step', tool: 'Tool', condition: 'Condition', switch: 'Switch', wait: 'Wait',
   approval: 'Approval', output: 'Notify', text: 'Text', note: 'Note', shape: 'Shape',
 }
 
@@ -25,11 +25,11 @@ export const OPERATORS = [
   { value: 'length_gt', label: 'is longer than' },
 ]
 
-const WORKING: WorkflowNodeKind[] = ['agent', 'llm', 'code', 'http', 'app', 'set', 'output']
+const WORKING: WorkflowNodeKind[] = ['agent', 'llm', 'code', 'http', 'app', 'addon', 'tool', 'set', 'output']
 /** Steps that do work: they can be retried, limited in time, run for each item, and fail. */
 export const canFail = (kind: WorkflowNodeKind): boolean => WORKING.includes(kind)
 export const takesInput = (kind: WorkflowNodeKind): boolean => [...WORKING, 'condition', 'switch', 'wait', 'approval'].includes(kind)
-export const givesOutput = (kind: WorkflowNodeKind): boolean => ['trigger', 'prompt', 'agent', 'llm', 'code', 'http', 'app', 'set', 'condition', 'switch', 'wait', 'approval'].includes(kind)
+export const givesOutput = (kind: WorkflowNodeKind): boolean => ['trigger', 'prompt', 'agent', 'llm', 'code', 'http', 'app', 'addon', 'tool', 'set', 'condition', 'switch', 'wait', 'approval'].includes(kind)
 export const isAnnotation = (kind: WorkflowNodeKind): boolean => kind === 'text' || kind === 'note' || kind === 'shape'
 
 const newId = (prefix: string): string => `${prefix}_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`
@@ -37,12 +37,24 @@ const newId = (prefix: string): string => `${prefix}_${crypto.randomUUID().repla
 const STARTER_CODE = 'import sys\n\ntext = sys.stdin.read()\nprint(text)\n'
 
 /** A name no other step has, so `{{name}}` points at one step. */
-export function stepName(graph: WorkflowGraph, kind: WorkflowNodeKind): string {
+export function stepName(graph: WorkflowGraph, kind: WorkflowNodeKind, title = NODE_LABEL[kind]): string {
   const taken = new Set(graph.nodes.map((node) => node.fields.stepName))
-  let name = NODE_LABEL[kind]
-  for (let n = 2; taken.has(name); n++) name = `${NODE_LABEL[kind]} ${n}`
+  let name = title
+  for (let n = 2; taken.has(name); n++) name = `${title} ${n}`
   return name
 }
+
+/** A step's ways out as its `ways` field keeps them, one `name: title` per line. */
+export const waysText = (step: AddonNode): string => (step.ways ?? []).map((way) => `${way.name}: ${way.title}`).join('\n')
+
+/** The fields of a new step that an add-on brings. */
+export const addonFields = (addon: Addon, step: AddonNode): WorkflowNode['fields'] => ({
+  addon: addon.id,
+  addonName: addon.manifest.name,
+  node: step.name,
+  ...(step.ways === undefined ? {} : { ways: waysText(step) }),
+  ...Object.fromEntries(step.fields.flatMap((field) => (field.default === undefined ? [] : [[`with.${field.name}`, field.default]]))),
+})
 
 /** A new step with the fields the API requires already filled in. */
 export function newNode(kind: WorkflowNodeKind, at: { x: number; y: number }, given: { agentId?: string }): WorkflowNode {
@@ -55,6 +67,7 @@ export function newNode(kind: WorkflowNodeKind, at: { x: number; y: number }, gi
               : kind === 'http' ? { method: 'GET', url: '' }
                 : kind === 'set' ? { values: 'value: {{input}}' }
                   : kind === 'app' ? { app: '', tool: '', args: '{}' }
+                  : kind === 'tool' ? { server: '', tool: '', args: '{}' }
                     : kind === 'switch' ? { cases: 'A\nB' }
                       : kind === 'wait' ? { seconds: 60 }
                         : {}
@@ -88,6 +101,16 @@ export function decisionChoices(node: WorkflowNode): Choice[] {
   return found
 }
 
+/** The ways out of an add-on's step, as the API reads them. */
+export const addonWays = (node: WorkflowNode): Array<{ name: string; title: string }> =>
+  linesOf(node.fields.ways).map((line) => {
+    const [name = '', ...title] = line.split(':')
+    return { name: name.trim(), title: title.join(':').trim() || name.trim() }
+  }).filter((way) => way.name !== '' && way.name !== 'else' && way.name !== 'error')
+
+/** What a way out is called on the canvas. */
+export const wayTitle = (node: WorkflowNode, way: Branch): string => (node.kind === 'addon' ? addonWays(node).find((one) => one.name === way)?.title : undefined) ?? way
+
 /** The fields a structured step returns, one `name: type: description` per line. */
 export function schemaFields(node: WorkflowNode): SchemaField[] {
   const types = ['string', 'number', 'boolean', 'list']
@@ -109,7 +132,8 @@ export const ways = (node: WorkflowNode): Array<Branch | undefined> =>
   node.kind === 'condition' ? ['yes', 'no']
     : node.kind === 'switch' ? [...switchCases(node), 'else']
       : node.kind === 'llm' && nodeMode(node) === 'decide' ? [...decisionChoices(node).map((choice) => choice.name), 'else']
-        : givesOutput(node.kind) ? [undefined] : []
+        : node.kind === 'addon' && addonWays(node).length > 0 ? addonWays(node).map((way) => way.name)
+          : givesOutput(node.kind) ? [undefined] : []
 
 /** Takes a step's new fields, keeping its wires on a renamed case and dropping those with no way left. */
 export function edit(graph: WorkflowGraph, next: WorkflowNode): WorkflowGraph {
@@ -203,6 +227,23 @@ export function tidy(graph: WorkflowGraph): WorkflowGraph {
   return { ...graph, nodes: graph.nodes.map((node) => ({ ...node, at: at.get(node.id) ?? node.at })) }
 }
 
-/** What pressing Run sends as the Trigger's text: the first trigger's test message, or nothing. */
+/** The test files of a trigger; their bytes are kept with the workflow. */
+export function testFiles(node: WorkflowNode): WorkflowFile[] {
+  try {
+    const list = JSON.parse(String(node.fields.testFiles ?? '[]')) as unknown
+    return Array.isArray(list) ? (list as WorkflowFile[]) : []
+  } catch {
+    return []
+  }
+}
+
+/** What a trigger hands on in a test: its message, or its message and files as the API gives them. */
+export const triggerSample = (node: WorkflowNode): string => {
+  const text = String(node.fields.testMessage ?? '')
+  const files = testFiles(node)
+  return files.length === 0 ? text : JSON.stringify({ text, files })
+}
+
+/** What pressing Run sends: the first trigger's test data, or nothing. */
 export const testMessage = (graph: WorkflowGraph): string | undefined =>
-  graph.nodes.map((node) => (node.kind === 'trigger' ? String(node.fields.testMessage ?? '') : '')).find((text) => text !== '')
+  graph.nodes.map((node) => (node.kind === 'trigger' ? triggerSample(node) : '')).find((text) => text !== '')

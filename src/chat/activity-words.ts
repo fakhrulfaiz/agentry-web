@@ -5,6 +5,7 @@
 import type { MessageView } from './reducer'
 
 const RULES: Array<[RegExp, string]> = [
+  [/^agentry_(workflows|kanban|bots)$/, 'Setting things up'],
   [/ask_user|user_question/, 'Waiting for your answer'],
   [/screenshot|screen_capture|take_screenshot|snapshot/, 'Looking at the screen'],
   [/^cua_|computer|click|keypress|press_key|scroll|hover|(^|_)type($|_)|drag/, 'Using the screen'],

@@ -50,6 +50,7 @@ import { SubagentsSection, type SubagentSettings } from '@/ui/agents/SubagentsSe
 import { goToLogin } from '@/chat/use-conversation'
 import { LearningSection, pendingCount } from '@/ui/agents/LearningSection'
 import { AppsSection } from '@/ui/agents/AppsSection'
+import { ServersSection } from '@/ui/agents/ServersSection'
 import { SkillsSection } from '@/ui/agents/SkillsSection'
 import { CapabilitiesPanel } from '@/ui/agents/CapabilitiesPanel'
 import { useCapabilityData } from '@/agents/use-capability-data'
@@ -79,6 +80,7 @@ type BotAgentSettings = {
   deniedTools: string[]
   apps: AgentAppGrants | null
   sendPolicy: 'ask' | 'auto'
+  servers: string[] | null
   skills: AgentSkillSelection | null
   preset: string | null
   toolGroups: ToolGroupModes
@@ -180,7 +182,6 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     return () => { alive = false; unsubscribe() }
   }, [])
   const [agentTools, setAgentTools] = useState<OAIAgent['tools']>([])
-  const [serverIds, setServerIds] = useState<string[]>([])
   const [hostTools, setHostTools] = useState<HostToolInfo[]>([])
   const [connectedApps, setConnectedApps] = useState<string[] | null>(null)
   const [learning, setLearning] = useState<AgentLearning | null>(null)
@@ -204,6 +205,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
         deniedTools: agent.host_tools?.deny ?? [],
         apps: grantsOf(agent),
         sendPolicy: agent.send_policy === 'auto' ? 'auto' : 'ask',
+        servers: agent.mcp_servers ?? null,
         skills: agent.skills ?? null,
         preset: agent.preset ?? null,
         toolGroups: agent.tool_groups ?? {},
@@ -216,7 +218,6 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
       })
       takeBrain(agent)
       setAgentTools(agent.tools ?? [])
-      setServerIds(agent.mcp_servers ?? [])
       setDescription(agent.description ?? agent.metadata?.description ?? bot.description ?? '')
       setInstructions(agent.instructions ?? '')
       setHostTools(tools)
@@ -318,7 +319,14 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     setError(null)
     void (async () => {
       if (crowned) {
-        const saved = await api.updateBot(bot.id, presenceTouched ? { presence } : {})
+        // Its name, look and brief are Agentry's own; what it works on and how much it may do are the owner's.
+        if (section === 'where' && agentSettings !== null) await api.updateAgent(bot.id, { screen: agentSettings.screen })
+        const saved = await api.updateBot(bot.id, {
+          ...(presenceTouched ? { presence } : {}),
+          ...computerPatch(),
+          ...(recordScreen !== (bot.record_screen !== false) ? { record_screen: recordScreen } : {}),
+          ...(section === 'approvals' ? { approval_mode: approvalMode, always_allow: alwaysAllow } : {}),
+        })
         onSaved(saved)
         leave()
         return
@@ -411,8 +419,8 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     try {
       if (section === 'tools') {
         await api.updateAgent(bot.id, {
-          host_tools: { allow: agentSettings.allTools ? null : agentSettings.tools, deny: agentSettings.deniedTools },
-          preset: agentSettings.preset,
+          // Agentry's own tool list changes with the place it is in; its groups are the owner's switches.
+          ...(crowned ? {} : { host_tools: { allow: agentSettings.allTools ? null : agentSettings.tools, deny: agentSettings.deniedTools }, preset: agentSettings.preset }),
           tool_groups: agentSettings.toolGroups,
           browser: agentSettings.browser === 'on' ? true : agentSettings.browser === 'off' ? false : null,
           screen: agentSettings.screen,
@@ -426,7 +434,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
           hand_over_coding: agentSettings.handOverCoding,
         })
       } else if (section === 'apps') {
-        await api.updateAgent(bot.id, { apps: agentSettings.apps, send_policy: agentSettings.sendPolicy })
+        await api.updateAgent(bot.id, { apps: agentSettings.apps, send_policy: agentSettings.sendPolicy, ...(agentSettings.servers === null ? {} : { mcp_servers: agentSettings.servers }) })
       } else if (section === 'skills') {
         await api.updateAgent(bot.id, { skills: agentSettings.skills })
       }
@@ -483,6 +491,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
   // Claude Code on This computer gets the bot's own tools and apps from the API.
   const bridged = brain !== null && !isOutside(brain) && brain.tool === 'claude-code' && places.here && kindHere(computerOf(bot).kind, places) === 'server'
   const inApp = useInDesktopApp()
+  const serverIds = useMemo(() => agentSettings?.servers ?? [], [agentSettings?.servers])
   const { names, hasFailed, reload } = useMapKnown(section === 'overview', bot.id, serverIds.length > 0)
   useEffect(() => {
     if (section !== 'overview') return
@@ -512,8 +521,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
       extra: botParts({ bot, bots, places, computer: computerRow, sandboxes: environments, routines, channels }, settings, known),
     })
   }, [section, agentSettings, names, capData.loaded, capData.groups, capData.presets, brain, ownBrain, savedModel, model, effort, instructions, learning, hostTools, connectedApps, harnessList, agentTools, serverIds, bot, bots, places, inApp, bridged, computerRow, environments, routines, channels])
-  // Agentry is managed by Agentry: only its behaviour (pause) and what it remembers are open.
-  const rows = crowned ? allRows.filter((row) => row.section === 'behaviour' || row.section === 'chats') : allRows
+  const rows = crowned ? allRows.filter((row) => row.section !== 'profile') : allRows
   const rowItem = (row: Row) => {
     // With an agent as the brain, what it cannot take from Agentry stays listed but off, and says whose it is.
     const off = (outside ? OUTSIDE_OFF : AGENTRY_ONLY).has(row.section) && brain !== null && !(bridged && BRIDGED.has(row.section))
@@ -569,9 +577,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
           <Selector label="Reasoning effort" options={EFFORTS} value={effort} onChange={(value) => changeEffort(value as EffortChoice)} isLoading={configLoading} isDisabled={configLoading || agentSettings === null || outside} description={outside ? `Not with ${agentName}` : undefined} />
           <HStack><ConnectAgent onChanged={readBrains} /></HStack>
           {error !== null && <Banner status="error" title={error} />}
-          {crowned
-            ? <Text type="supporting" color="secondary">Agentry is your main bot and is managed by Agentry. You can chat with it and pause it.</Text>
-            : <Button label="Delete bot" variant="ghost" icon={<TrashIcon />} onClick={() => setConfirmDelete(true)} />}
+          {!crowned && <Button label="Delete bot" variant="ghost" icon={<TrashIcon />} onClick={() => setConfirmDelete(true)} />}
         </>
       )}
       <AlertDialog
@@ -610,7 +616,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
         // A bot always learns, so there are no switches: only the New skills choice, what waits for review and what it keeps.
         <VStack gap={3}>
           {error !== null && <Banner status="error" title={error} />}
-          <LearningSection agentId={bot.id} value={{ ...BOT_LEARNING, auto_approve: learning?.settings?.auto_approve === true }} onChange={changeLearning} hasForcedLearning isSettingsHidden={crowned} />
+          <LearningSection agentId={bot.id} value={{ ...BOT_LEARNING, auto_approve: learning?.settings?.auto_approve === true }} onChange={changeLearning} hasForcedLearning />
         </VStack>
       )}
       {editable && (
@@ -761,8 +767,8 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
             {section === 'tools' && bridged && <Banner status="warning" title={`${agentName}’s own terminal, files and web stay on`} />}
             {section === 'tools' && <CapabilitiesPanel
               groups={capData.groups}
-              presets={capData.presets}
-              kind="bot"
+              presets={crowned ? [] : capData.presets}
+              kind={crowned ? 'builtin' : 'bot'}
               preset={agentSettings.preset}
               toolGroups={agentSettings.toolGroups}
               onChange={(next) => setAgentSettings((current) => current ? { ...current, ...next } : current)}
@@ -770,7 +776,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
             />}
             {section === 'tools' && <BrowserSetting value={agentSettings.browser} onChange={(browser) => setAgentSettings((current) => current ? { ...current, browser } : current)} />}
             {section === 'subagents' && <SubagentsSection kind="bot" selfId={bot.id} value={agentSettings} onChange={(patch) => setAgentSettings((current) => current ? { ...current, ...patch } : current)} />}
-            {section === 'tools' && <ToolsPicker
+            {section === 'tools' && !crowned && <ToolsPicker
               handedOver={agentSettings.handOverCoding ? HANDED_OVER_TOOLS : undefined}
               tools={hostTools}
               allTools={agentSettings.allTools}
@@ -784,6 +790,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
               sendPolicy={agentSettings.sendPolicy}
               onSendPolicy={(sendPolicy) => setAgentSettings((current) => current ? { ...current, sendPolicy } : current)}
             />}
+            {section === 'apps' && <ServersSection value={agentSettings.servers} hasAddonsByDefault={crowned} onChange={(servers) => setAgentSettings((current) => current ? { ...current, servers } : current)} />}
             {section === 'skills' && <SkillsSection
               agentId={bot.id}
               value={agentSettings.skills}

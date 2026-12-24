@@ -45,13 +45,15 @@ export function WorkflowRuns({ workflowId, graph, state }: {
             options={runs.map((run) => ({ value: run.id, label: `#${run.number} · ${STATUS[run.status].words} · ${new Date(run.started_at * 1000).toLocaleString()}` }))}
           />
           {detail.run.error !== null && <Banner status="error" title={detail.run.error} />}
-          {steps.map((step) => (
+          {steps.map((step) => {
+            const took = tookWords(step, graph.nodes.find((n) => n.id === step.node_id))
+            return (
             <VStack key={step.id} gap={1}>
               <Divider />
               <HStack gap={2} vAlign="center">
                 <StatusDot variant={STATUS[step.status].variant} label={STATUS[step.status].words} isPulsing={step.status === 'running'} />
                 <StackItem size="fill"><Text weight="medium" maxLines={1}>{nameOf(step.node_id)}</Text></StackItem>
-                <Text type="supporting" color="secondary">{STATUS[step.status].words}{tookWords(step) ? `: ${tookWords(step)}` : ''}</Text>
+                <Text type="supporting" color="secondary">{STATUS[step.status].words}{took ? `: ${took}` : ''}</Text>
               </HStack>
               {(step.error ?? step.output) && <Text type="supporting" color="secondary" maxLines={4}>{step.error ?? step.output}</Text>}
               <HStack gap={2} wrap="wrap">
@@ -65,7 +67,8 @@ export function WorkflowRuns({ workflowId, graph, state }: {
                 {step.session_id !== null && <Button label={step.status === 'approval' ? 'Answer in chat' : 'Open chat'} size="sm" variant={step.status === 'approval' ? 'primary' : 'ghost'} href={`/c/${step.session_id}`} />}
               </HStack>
             </VStack>
-          ))}
+            )
+          })}
         </>
       )}
     </VStack>

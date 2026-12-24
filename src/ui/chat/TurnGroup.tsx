@@ -9,6 +9,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { MessageView } from '@/chat/reducer'
 import { browserToolTitle } from '@/chat/browser-tools'
 import { screenToolTitle, shownToolName } from '@/chat/screen-tools'
+import { familyToolTitle } from '@/chat/family-tools'
 import type { ChatEntry } from './group-turns'
 import { formatDuration } from './group-turns'
 import { summarizeArgs } from './ToolCard'
@@ -35,7 +36,7 @@ export function currentStepLabel(view: MessageView | undefined): string {
   if (view.kind === 'reasoning') return view.streaming ? 'Thinking…' : 'Thought'
   if (view.kind === 'subagent') return `Subagent: ${view.name}`
   if (view.kind === 'tool') {
-    const title = browserToolTitle(view.name, view.args) ?? screenToolTitle(view.name, view.args)
+    const title = browserToolTitle(view.name, view.args) ?? screenToolTitle(view.name, view.args) ?? familyToolTitle(view.name, view.args)
     if (title) return title
     const args = summarizeArgs(view.args)
     const name = shownToolName(view.name)

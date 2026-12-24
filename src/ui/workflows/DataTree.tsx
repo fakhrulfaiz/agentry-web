@@ -11,7 +11,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarIcon, CheckCircleIcon, ChevronDownIcon, ChevronRightIcon, CubeIcon, DocumentTextIcon, HashtagIcon, ListBulletIcon, MinusIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useState, type ComponentType, type DragEvent, type SVGProps } from 'react'
-import { rows, type DataRow } from '@/workflows/data'
+import { inWords, rows, type DataRow } from '@/workflows/data'
 import { typeOf, type FieldType } from '@/workflows/template'
 
 const TYPE: Record<FieldType, { icon: ComponentType<SVGProps<SVGSVGElement>>; words: string }> = {
@@ -33,6 +33,7 @@ const styles = stylex.create({
 /** What a group or list says instead of its JSON. */
 function example(value: string, type: FieldType): string {
   if (type === 'list') { const n = (JSON.parse(value) as unknown[]).length; return `${n} ${n === 1 ? 'item' : 'items'}` }
+  if (type === 'object' && inWords(value) !== value) return inWords(value)
   if (type === 'object') return Object.keys(JSON.parse(value) as object).slice(0, 4).join(', ')
   return value
 }

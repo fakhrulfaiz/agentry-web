@@ -50,6 +50,8 @@ import type {
   WorkflowRun,
   WorkflowRunDetail,
   WorkflowAppAction,
+  WorkflowFile,
+  Addon,
   WorkflowStep,
   WorkflowVersion,
   MoveKanbanCardParams,
@@ -1169,6 +1171,10 @@ export const api = {
   searchWorkflowActions(app: string, query: string): Promise<OAIListResponse<WorkflowAppAction>> {
     return request('GET', `${AGENTRY}/agents/workflows/actions?app=${encodeURIComponent(app)}&q=${encodeURIComponent(query)}`)
   },
+  /** Brings uploaded files into the workflow, for a run or a test. */
+  addWorkflowFiles(id: string, fileIds: string[]): Promise<OAIListResponse<WorkflowFile>> {
+    return request('POST', `${workflowPath(id)}/files`, { file_ids: fileIds })
+  },
   getWorkflowStep(id: string, stepId: string): Promise<WorkflowStep> {
     return request('GET', `${workflowPath(id)}/steps/${encodeURIComponent(stepId)}`)
   },
@@ -1384,6 +1390,21 @@ export const api = {
     return request('POST', `${AGENTRY}/agents/mcp_servers/test`, { transport, ...(agentId ? { agent_id: agentId } : {}) })
   },
   // Registry MCP servers (owner-level). Add to an agent by id via agent.mcp_servers.
+  listAddons(): Promise<OAIListResponse<Addon>> {
+    return request('GET', `${AGENTRY}/agents/addons`)
+  },
+  addAddon(input: { address: string; key: string }): Promise<Addon> {
+    return request('POST', `${AGENTRY}/agents/addons`, input)
+  },
+  updateAddon(id: string, input: { enabled?: boolean; address?: string; key?: string }): Promise<Addon> {
+    return request('POST', `${AGENTRY}/agents/addons/${seg(id)}`, input)
+  },
+  checkAddon(id: string): Promise<Addon> {
+    return request('POST', `${AGENTRY}/agents/addons/${seg(id)}/check`, {})
+  },
+  removeAddon(id: string): Promise<unknown> {
+    return request('DELETE', `${AGENTRY}/agents/addons/${seg(id)}`)
+  },
   listMcpServers(): Promise<McpServerList> {
     return request('GET', `${AGENTRY}/agents/mcp_servers`)
   },

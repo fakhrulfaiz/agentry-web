@@ -194,6 +194,7 @@ function McpServerCard({ server, open, busy, agents, onAttach, onToggle, onRefre
             <HStack gap={2} vAlign="center">
               <Text weight="medium">{server.server_label}</Text>
               <Badge label={server.transport.type} variant="neutral" />
+              {server.addon_id !== undefined && <Badge label={server.off ? 'Add-on, off' : 'Add-on'} variant="neutral" />}
               {server.last_test ? <Badge label={server.last_test.ok ? `ok · ${server.last_test.tools_count} tools` : 'error'} variant={server.last_test.ok ? 'neutral' : 'neutral'} /> : <Badge label="not tested" variant="neutral" />}
             </HStack>
             <Text type="supporting" color="secondary" maxLines={1}>{transportSummary(server)}</Text>
@@ -202,7 +203,7 @@ function McpServerCard({ server, open, busy, agents, onAttach, onToggle, onRefre
           {agents.length > 0 && <DropdownMenu button={{ label: 'Add to agent', size: 'sm', variant: 'secondary' }} items={agents.map((a) => ({ label: a.name ?? a.id, onClick: () => onAttach(a.id) }))} />}
           <Button label={testing ? 'Testing…' : 'Test'} size="sm" variant="secondary" isLoading={testing} onClick={() => void test()} />
           <IconButton label={open ? 'Hide' : 'Show'} size="sm" variant="ghost" icon={open ? <ChevronUpIcon /> : <ChevronDownIcon />} onClick={onToggle} />
-          <IconButton label="Delete" size="sm" variant="ghost" icon={<TrashIcon />} isLoading={busy} onClick={onDelete} />
+          {server.addon_id === undefined && <IconButton label="Delete" size="sm" variant="ghost" icon={<TrashIcon />} isLoading={busy} onClick={onDelete} />}
         </HStack>
 
         {server.description && <Text type="supporting" color="secondary">{server.description}</Text>}

@@ -6,7 +6,7 @@ export type SimpleMode = 'loaded' | 'off'
 export const simple = (mode: ToolGroupMode | undefined): SimpleMode => (mode === 'off' ? 'off' : 'loaded')
 
 /** The mode each group has before the agent changes anything: the preset's, else the server default for this kind. */
-export function baseModes(groups: ToolGroupInfo[], preset: AgentPreset | null, kind: 'agent' | 'bot' = 'agent'): Record<string, SimpleMode> {
+export function baseModes(groups: ToolGroupInfo[], preset: AgentPreset | null, kind: 'agent' | 'bot' | 'builtin' = 'agent'): Record<string, SimpleMode> {
   return Object.fromEntries(groups.map((g) => [g.name, simple(preset?.tool_groups[g.name] ?? g.defaults[kind] ?? g.defaults.agent)]))
 }
 

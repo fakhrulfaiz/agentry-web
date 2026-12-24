@@ -57,7 +57,7 @@ const messageOf = (err: unknown, fallback: string): string => (err instanceof Ap
 const when = (seconds: number): string => ago(seconds)
 const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`
 
-export function LearningSection({ agentId, value, onChange, onPending, hasForcedLearning = false, isSettingsHidden = false, layout = 'stack' }: {
+export function LearningSection({ agentId, value, onChange, onPending, hasForcedLearning = false, layout = 'stack' }: {
   /** Absent for an agent that is not saved yet: only the switches show. */
   agentId?: string
   value: AgentLearningSettings
@@ -66,8 +66,6 @@ export function LearningSection({ agentId, value, onChange, onPending, hasForced
   onPending?(count: number): void
   /** For a bot: it always learns and uses it, so only the New skills choice shows. */
   hasForcedLearning?: boolean
-  /** No settings at all (the crowned bot cannot be changed). */
-  isSettingsHidden?: boolean
   /** `page`: the Memory page (two summary cards, then tabs, one card per item). `stack`: everything in one column. */
   layout?: 'stack' | 'page'
 }) {
@@ -147,40 +145,36 @@ export function LearningSection({ agentId, value, onChange, onPending, hasForced
     </>
   )
   const settingsList = (
-    <>
-      {!isSettingsHidden && (
-        <SettingList>
-          {!hasForcedLearning && (
-            <>
-              <SettingRow>
-                <Switch
-                  label="Learn from chats"
-                  value={value.enabled}
-                  onChange={(enabled) => set({ enabled })}
-                />
-              </SettingRow>
-              <SettingRow>
-                <Switch
-                  label="Use what it learned"
-                  value={value.memory}
-                  isDisabled={!value.enabled}
-                  onChange={(memory) => set({ memory })}
-                />
-              </SettingRow>
-            </>
-          )}
-          <SettingRow
-            title="New skills"
-            control={
-              <SegmentedControl label="New skills" size="sm" value={value.auto_approve ? 'auto' : 'ask'} onChange={(v) => set({ auto_approve: v === 'auto' })}>
-                <SegmentedControlItem value="ask" label="Ask me first" isDisabled={!value.enabled} />
-                <SegmentedControlItem value="auto" label="Approve automatically" isDisabled={!value.enabled} />
-              </SegmentedControl>
-            }
-          />
-        </SettingList>
+    <SettingList>
+      {!hasForcedLearning && (
+        <>
+          <SettingRow>
+            <Switch
+              label="Learn from chats"
+              value={value.enabled}
+              onChange={(enabled) => set({ enabled })}
+            />
+          </SettingRow>
+          <SettingRow>
+            <Switch
+              label="Use what it learned"
+              value={value.memory}
+              isDisabled={!value.enabled}
+              onChange={(memory) => set({ memory })}
+            />
+          </SettingRow>
+        </>
       )}
-    </>
+      <SettingRow
+        title="New skills"
+        control={
+          <SegmentedControl label="New skills" size="sm" value={value.auto_approve ? 'auto' : 'ask'} onChange={(v) => set({ auto_approve: v === 'auto' })}>
+            <SegmentedControlItem value="ask" label="Ask me first" isDisabled={!value.enabled} />
+            <SegmentedControlItem value="auto" label="Approve automatically" isDisabled={!value.enabled} />
+          </SegmentedControl>
+        }
+      />
+    </SettingList>
   )
   const reviewBlock = data && (
 <VStack gap={2}>

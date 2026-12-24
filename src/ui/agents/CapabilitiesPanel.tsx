@@ -26,7 +26,7 @@ const DEFAULT_PRESET = 'standard'
 export function CapabilitiesPanel({ groups, presets, kind = 'agent', preset, toolGroups, onChange, onPresetSaved }: {
   groups: ToolGroupInfo[]
   presets: AgentPreset[]
-  kind?: 'agent' | 'bot'
+  kind?: 'agent' | 'bot' | 'builtin'
   preset: string | null
   toolGroups: ToolGroupModes
   onChange(next: { preset: string | null; toolGroups: ToolGroupModes }): void

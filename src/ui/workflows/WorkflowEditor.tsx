@@ -20,8 +20,8 @@ import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { api } from '@/api/client'
-import type { OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStep, WorkflowStepStatus, WorkflowVersion } from '@/api/types'
-import { COLUMN, connect, duplicate, edit, newNode, NODE_LABEL, remove, ROW, stepName, tidy } from '@/workflows/graph'
+import type { Addon, AddonNode, OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStep, WorkflowStepStatus, WorkflowVersion } from '@/api/types'
+import { addonFields, COLUMN, connect, duplicate, edit, newNode, NODE_LABEL, remove, ROW, stepName, tidy, triggerSample, ways } from '@/workflows/graph'
 import { PUBLISH_WORDS, publishState } from '@/workflows/publish'
 import { testMessage } from '@/workflows/graph'
 import { FormDialog } from '@/ui/shared/FormDialog'
@@ -32,7 +32,7 @@ import { WorkflowRuns } from '@/ui/workflows/WorkflowRuns'
 import { StepDialog } from '@/ui/workflows/StepDialog'
 import { testStep } from '@/workflows/test-run'
 
-const ADDABLE: WorkflowNodeKind[] = ['trigger', 'prompt', 'agent', 'llm', 'code', 'http', 'app', 'set', 'condition', 'switch', 'wait', 'approval', 'output', 'note']
+const ADDABLE: WorkflowNodeKind[] = ['trigger', 'prompt', 'agent', 'llm', 'code', 'http', 'app', 'tool', 'set', 'condition', 'switch', 'wait', 'approval', 'output', 'note']
 const SAVE_WORDS = { saved: 'Saved', saving: 'Saving…', error: 'Not saved', conflict: 'Not saved' }
 const NARROW = '@media (max-width: 800px)'
 
@@ -61,6 +61,7 @@ export function WorkflowEditor({ id }: { id: string }) {
   const runs = useWorkflowRuns(id)
   const { doc, detail, change } = editor
   const [agents, setAgents] = useState<OAIAgent[]>([])
+  const [addons, setAddons] = useState<Addon[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [showRuns, setShowRuns] = useState(false)
   const [clearKey, setClearKey] = useState(0)
@@ -75,6 +76,8 @@ export function WorkflowEditor({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => { api.listAgents().then((page) => setAgents(page.data)).catch(() => {}) }, [])
+  // Without the add-ons the other steps still work.
+  useEffect(() => { api.listAddons().then((page) => setAddons(page.data)).catch(() => {}) }, [])
 
   // A step run on its own has no run to poll, so it is read until it ends.
   const statuses = useMemo(
@@ -99,16 +102,17 @@ export function WorkflowEditor({ id }: { id: string }) {
   const publish = (published: boolean) => void editor.flush().then((ok) => ok ? api.publishWorkflow(id, published).then(editor.adopt) : undefined).catch(fail(published ? 'Could not publish.' : 'Could not unpublish.'))
   const running = runs.active
 
-  const add = (kind: WorkflowNodeKind) => {
+  const add = (kind: WorkflowNodeKind, from?: { addon: Addon; step: AddonNode }) => {
     // Right of the selected step, else right of everything, on the first free row.
     const x = node ? node.at.x + COLUMN : graph.nodes.length === 0 ? 0 : Math.max(...graph.nodes.map((n) => n.at.x)) + COLUMN
     let y = node?.at.y ?? 0
     while (graph.nodes.some((n) => Math.abs(n.at.x - x) < COLUMN - 40 && Math.abs(n.at.y - y) < ROW - 20)) y += ROW
     const made = newNode(kind, { x, y }, { agentId: DEFAULT_AGENT })
-    if (kind !== 'note') made.fields.stepName = stepName(graph, kind)
+    if (from) made.fields = addonFields(from.addon, from.step)
+    if (kind !== 'note') made.fields.stepName = stepName(graph, kind, from?.step.title)
     const next = { ...graph, nodes: [...graph.nodes, made] }
-    // Added from a step, it follows that step (a condition's branch is the owner's choice).
-    change({ graph: node && node.kind !== 'condition' && node.kind !== 'switch' ? connect(next, node.id, made.id) : next })
+    // Added from a step, it follows that step (which way out of several is the owner's choice).
+    change({ graph: node && ways(node).length === 1 ? connect(next, node.id, made.id) : next })
   }
 
   // The panel beside the canvas holds one thing, so showing the runs lets go of the selected step.
@@ -142,7 +146,11 @@ export function WorkflowEditor({ id }: { id: string }) {
     if (testing !== null || !await editor.flush()) return
     setError(null)
     setTesting(nodeId)
-    const have = new Map([...latest].filter(([, step]) => step.status === 'done').map(([key, step]) => [key, step.output ?? '']))
+    // A trigger's own test data is what the person chose, so it wins over what the last run began with.
+    const have = new Map([
+      ...[...latest].filter(([, step]) => step.status === 'done').map(([key, step]) => [key, step.output ?? ''] as const),
+      ...graph.nodes.filter((n) => n.kind === 'trigger').map((n) => [n.id, triggerSample(n)] as const).filter(([, sample]) => sample !== ''),
+    ])
     try {
       await testStep({
         graph, nodeId, have, ...(sample === undefined ? {} : { sample }),
@@ -169,6 +177,7 @@ export function WorkflowEditor({ id }: { id: string }) {
   const settingsFor = (chosen: WorkflowNode) => ({
     node: chosen,
     agents,
+    addons,
     workflowId: id,
     nextDue: detail.triggers.find((t) => t.node_id === chosen.id)?.next_due_at ?? null,
     hookUrl: detail.triggers.find((t) => t.node_id === chosen.id)?.hook_url,
@@ -193,8 +202,16 @@ export function WorkflowEditor({ id }: { id: string }) {
           <Text type="supporting" color="secondary">{SAVE_WORDS[editor.save.state]} · {paused ? 'Paused' : PUBLISH_WORDS[state]}</Text>
           <StackItem size="fill" />
           <DropdownMenu
+            menuMaxHeight={640}
             button={{ label: 'Add step', size: 'sm', variant: 'secondary', icon: <Icon icon={PlusIcon} size="sm" /> }}
-            items={ADDABLE.map((kind) => ({ label: NODE_LABEL[kind], icon: NODE_ICON[kind], onClick: () => add(kind) }))}
+            items={[
+              ...ADDABLE.map((kind) => ({ label: NODE_LABEL[kind], icon: NODE_ICON[kind], onClick: () => add(kind) })),
+              ...addons.filter((addon) => addon.enabled && addon.manifest.nodes.length > 0).map((addon) => ({
+                type: 'section' as const,
+                title: addon.manifest.name,
+                items: addon.manifest.nodes.map((step) => ({ label: step.title, icon: NODE_ICON.addon, onClick: () => add('addon', { addon, step }) })),
+              })),
+            ]}
           />
           <IconButton label="Tidy layout" tooltip="Tidy layout" variant="ghost" size="sm" icon={<Icon icon={Squares2X2Icon} size="sm" />} onClick={() => change({ graph: tidy(graph) })} />
           <IconButton label="Undo" tooltip="Undo" variant="ghost" size="sm" isDisabled={!editor.canUndo} icon={<Icon icon={ArrowUturnLeftIcon} size="sm" />} onClick={editor.undo} />

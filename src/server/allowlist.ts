@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'coding-agents', 'harnesses', 'external', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features', 'devices', 'screen'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'coding-agents', 'harnesses', 'external', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features', 'devices', 'screen', 'addons'])
 
-type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'device' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'coding_agent' | 'workflow' | 'workflow_part' | 'screen_app' | 'external_provider' | 'external_agent' }
+type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'device' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'coding_agent' | 'workflow' | 'workflow_part' | 'screen_app' | 'external_provider' | 'external_agent' | 'addon' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -65,6 +65,8 @@ const NOTE_ID = /^note_[a-f0-9]{32}$/
 const WORKFLOW_ID = /^wf_[a-f0-9]{32}$/
 /** Registry MCP server ids. */
 const MCP_SERVER_ID = /^mcps_[a-f0-9]{32}$/
+/** Add-on ids. */
+const ADDON_ID = /^addon_[a-f0-9]{32}$/
 /** Kanban card ids. */
 const KANBAN_CARD_ID = /^kb_[a-f0-9]{32}$/
 
@@ -170,6 +172,10 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'mcp_servers', { id: 'mcp_server' }] },
   { methods: ['POST'], segments: ['agents', 'mcp_servers', { id: 'mcp_server' }, 'test'] },
   { methods: ['POST'], segments: ['agents', 'mcp_servers', { id: 'mcp_server' }, 'call'] },
+  // Add-ons: programs that bring chat tools and workflow steps (the POST carries their key to the API, which never gives it back).
+  { methods: ['GET', 'POST'], segments: ['agents', 'addons'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'addons', { id: 'addon' }] },
+  { methods: ['POST'], segments: ['agents', 'addons', { id: 'addon' }, 'check'] },
   // Self-learning: availability, an agent's notes and learned skills (review, edit, forget).
   { methods: ['GET'], segments: ['agents', 'learning'] },
   { methods: ['GET'], segments: ['agents', 'learning', 'usage'] },
@@ -295,6 +301,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'PUT', 'DELETE'], segments: ['agents', 'workflows', WORKFLOW] },
   { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'pause'] },
   { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'triggers', PART, 'reset-hook'] },
+  { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'files'] },
   { methods: ['GET'], segments: ['agents', 'workflows', WORKFLOW, 'versions'] },
   { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'versions', PART, 'restore'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'workflows', WORKFLOW, 'runs'] },
@@ -343,6 +350,7 @@ function matches(rule: Segment, part: string): boolean {
   if (rule.id === 'note') return NOTE_ID.test(part)
   if (rule.id === 'mcp_server') return MCP_SERVER_ID.test(part)
   if (rule.id === 'kanban_card') return KANBAN_CARD_ID.test(part)
+  if (rule.id === 'addon') return ADDON_ID.test(part)
   if (rule.id === 'workflow') return WORKFLOW_ID.test(part)
   if (rule.id === 'snapshot') return SNAPSHOT_ID.test(part)
   if (rule.id === 'source') return SOURCE_ID.test(part)

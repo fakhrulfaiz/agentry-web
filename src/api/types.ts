@@ -190,7 +190,7 @@ export interface OAIAgent {
   preset?: string | null
   tool_groups?: ToolGroupModes | null
   /** Ids of the owner's registry MCP servers this agent uses. */
-  mcp_servers?: string[]
+  mcp_servers?: string[] | null
   /** When tools ask before running (default `ask`). */
   approval_mode?: ApprovalMode
   /** Keys remembered by Always allow (at most 50). */
@@ -300,7 +300,7 @@ export interface AgentLearning {
 
 /** Body for `POST /v1/agents` (and, with every field optional, `POST /v1/agents/{id}`). */
 export interface CreateAgentParams {
-  mcp_servers?: string[]
+  mcp_servers?: string[] | null
   /** Null only beside `runs_on`: that agent's own default. */
   model: string | null
   name?: string | null
@@ -931,7 +931,7 @@ export interface BotProfile {
   mascot_face?: BotMascotFace
   /** Department folder; `null` or absent means the Bots section. */
   department_id?: string | null
-  /** The crowned Agentry bot; read-only. */
+  /** The crowned Agentry bot: its name, look and brief are fixed. */
   crowned?: boolean
   presence: BotPresence
   /** `null` means every bot of this owner; otherwise an explicit allow-list. */
@@ -1729,9 +1729,52 @@ export interface McpServer {
   created_at: number
   updated_at: number
   used_by: McpServerUser[]
+  /** The add-on that brought it: its address and key are the add-on's. */
+  addon_id?: string
+  /** Its add-on is switched off, so no chat has it. */
+  off?: true
 }
 export interface McpServerList { object: 'list'; data: McpServer[] }
 export type McpServerCreateInput = McpServerInput & { description?: string }
+
+// ----- Add-ons (/v1/agents/addons) -----
+
+export interface AddonField {
+  name: string
+  label: string
+  type: 'text' | 'long_text' | 'number' | 'yes_no' | 'choice' | 'file'
+  required?: true
+  default?: string | number | boolean
+  choices?: Array<{ value: string; label: string }>
+  placeholder?: string
+  help?: string
+}
+
+/** A workflow step an add-on brings. */
+export interface AddonNode {
+  name: string
+  title: string
+  description: string
+  icon?: string
+  fields: AddonField[]
+  outputs: Array<{ name: string; type: string; description?: string }>
+  ways?: Array<{ name: string; title: string }>
+}
+
+/** A program that brings chat tools and workflow steps. Its key never leaves the API. */
+export interface Addon {
+  id: string
+  object: 'agent.addon'
+  address: string
+  enabled: boolean
+  manifest: { id: string; name: string; version: string; description: string; open: string | null; servers: Array<{ label: string; title: string; path: string }>; nodes: AddonNode[] }
+  /** Registry MCP server ids, by the label the add-on gives them. */
+  servers: Record<string, string>
+  last_check: { ok: boolean; error: string | null; at: number }
+  open_url: string | null
+  created_at: number
+  updated_at: number
+}
 
 export type McpTestErrorCode = 'unauthorized' | 'not_found' | 'unreachable' | 'timeout' | 'command_failed' | 'invalid'
 
@@ -2170,7 +2213,7 @@ export interface MoveKanbanCardParams {
 
 // ----- Workflows (/v1/agents/workflows) -----
 
-export type WorkflowNodeKind = 'trigger' | 'prompt' | 'agent' | 'llm' | 'code' | 'http' | 'set' | 'app' | 'condition' | 'switch' | 'wait' | 'approval' | 'output' | 'text' | 'note' | 'shape'
+export type WorkflowNodeKind = 'trigger' | 'prompt' | 'agent' | 'llm' | 'code' | 'http' | 'set' | 'app' | 'addon' | 'tool' | 'condition' | 'switch' | 'wait' | 'approval' | 'output' | 'text' | 'note' | 'shape'
 export type WorkflowSchedule =
   | { kind: 'every'; minutes: number }
   | { kind: 'at'; at: number }
@@ -2278,6 +2321,14 @@ export interface WorkflowAppAction {
 export interface WorkflowRunDetail {
   run: WorkflowRun
   steps: WorkflowStep[]
+}
+
+/** A file in a workflow's data. The bytes stay with the API. */
+export interface WorkflowFile {
+  file: string
+  name: string
+  media_type: string
+  bytes: number
 }
 
 export interface WorkflowVersion {
