@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-24: Fix: resizing the window or turning a tablet across 768px keeps the page as it was. Before, the page was loaded anew, so the selected record in Trajectory and anything else it held were lost. (Web and desktop app.)
+
 ## 0.8.20
 
 - 2026-12-24: Fix: after updating the Linux `.rpm` the `agentry` command was gone (the menu entry worked); the update now puts it back and removes the empty folders an older version left. (Desktop app on Linux, `.rpm` only.)

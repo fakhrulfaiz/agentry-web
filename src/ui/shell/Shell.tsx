@@ -102,7 +102,8 @@ export function Shell({ identity, settings, features, children }: { identity: Sh
         {!narrow && <Panel identity={identity} />}
         <div {...stylex.props(frame.main)}>
           <PanelVisibleProvider visible={panelShown}>
-          <AppShell key={narrow ? 'narrow' : 'wide'} {...(narrow ? { sideNav: <Sidebar identity={identity} /> } : {})} variant="elevated" contentPadding={0}>
+          {/* No `key` by width: AppShell keeps the page mounted across the breakpoint, so what it holds survives a resize. */}
+          <AppShell {...(narrow ? { sideNav: <Sidebar identity={identity} /> } : {})} variant="elevated" contentPadding={0}>
             {children}
           </AppShell>
           </PanelVisibleProvider>
