@@ -2,7 +2,7 @@
 
 All notable changes to Agentry Web are recorded here.
 
-## Unreleased
+## 0.8.21
 
 - 2026-12-24: Settings → Storage: what chats take on disk by kind, the largest chats (open or delete), Clear for the files of chats deleted earlier, and auto-delete for unused chats and old workflow runs, which shows how many would go and asks first. (App and desktop app; needs the API of this date.)
 - 2026-12-24: Settings → Monitoring, for admins: Health, Logs (filter, search, download, clear, how much is kept), Tracing over OTLP with a test button, and Prometheus metrics with a token shown once. (App and desktop app.)
