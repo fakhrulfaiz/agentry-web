@@ -1051,6 +1051,8 @@ export interface Room {
   busy: boolean
   /** This chat's own computer, or `null`/absent to use the bot's. */
   computer?: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null } | null
+  /** `app`: a chat of the Ask Agentry button, where Agentry has its setup tools. Absent: a chat in Bot mode or a channel. */
+  place?: 'app'
   created_at: string
   updated_at: string
 }
@@ -1067,6 +1069,20 @@ export interface ActionRecord {
   answer?: string
 }
 
+/** A file sent with a room line. */
+export interface RoomFile {
+  id: string
+  name: string
+  media_type: string
+  bytes: number
+}
+
+/** The page of the app a room line was sent from. */
+export interface RoomPage {
+  path: string
+  title?: string
+}
+
 export interface RoomMessage {
   id: string
   object: 'room.message'
@@ -1081,6 +1097,10 @@ export interface RoomMessage {
   reply_to?: string
   /** On an `approval` line: the action asked, and how it ended once it has. */
   action?: ActionRecord
+  /** On your line: the files sent with it (`text` may then be empty). */
+  files?: RoomFile[]
+  /** On your line: the page it was sent from. */
+  page?: RoomPage
   /** The API marks a line that is still waiting in the room queue. */
   queued?: boolean
   created_at: string
@@ -1100,6 +1120,7 @@ export interface RoomMessageList {
 export interface CreateRoomParams {
   name?: string | null
   member_bot_ids: string[]
+  place?: 'app' | undefined
 }
 
 /** Answer to a posted line: who will answer, or why the line was queued/refused. */

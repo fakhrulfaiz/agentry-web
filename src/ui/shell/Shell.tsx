@@ -4,6 +4,7 @@ import { AppShell } from '@astryxdesign/core/AppShell'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { BookOpenIcon, BuildingOffice2Icon, ChatBubbleLeftRightIcon, ClockIcon, GlobeAltIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, UserGroupIcon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
+import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
 import { BotIcon } from '@/ui/icons/BotIcon'
@@ -24,6 +25,9 @@ import { SandboxesPanel } from './panels/SandboxesPanel'
 import { ALL_FEATURES_ON, type Features } from '@/features/parse'
 import type { ShellIdentity } from './UserMenu'
 import { SettingsDialog, type SettingsDialogProps } from '@/ui/settings/SettingsDialog'
+
+// Loaded with the first open of the drawer: a bot chat brings its cards and renderers.
+const AgentryDrawerChat = dynamic(() => import('@/ui/bots/AgentryDrawerChat').then((module) => module.AgentryDrawerChat), { ssr: false })
 
 const frame = stylex.create({ row: { display: 'flex', width: '100%', height: '100dvh', minWidth: 0 }, main: { flexGrow: 1, minWidth: 0, position: 'relative' } })
 
@@ -104,7 +108,7 @@ export function Shell({ identity, settings, features, children }: { identity: Sh
           </PanelVisibleProvider>
         </div>
       </div>
-      <AskAgentryLauncher />
+      <AskAgentryLauncher Chat={(features ?? ALL_FEATURES_ON).bots ? AgentryDrawerChat : undefined} />
       <Suspense fallback={null}>
         <SettingsDialog identity={identity} {...settings} />
       </Suspense>

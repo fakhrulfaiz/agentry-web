@@ -149,6 +149,12 @@ function turnsOf(views: readonly MessageView[]): { lead: MessageView[]; turns: A
   return { lead, turns }
 }
 
+/** Whether a turn's prompt ends with this line. A line of files alone left no words, at most the note about its page. */
+function endsPrompt(prompt: string, line: RoomLine): boolean {
+  const text = line.text.trim()
+  return text === '' ? prompt === '' || prompt.endsWith(']') : prompt.endsWith(text)
+}
+
 /**
  * Where each unsaved turn's lines go among the settled lines: after the line that started it, above
  * the Stop note that ended it, the next line you sent, or the failure line it left. The running turn
@@ -168,7 +174,7 @@ function placeTurns(settled: readonly RoomLine[], lead: RoomLine[], turns: Array
   for (let k = turns.length - 1; k >= 0; k--) {
     const prompt = turns[k]!.prompt.trim()
     let j = next
-    while (j >= 0 && !prompt.endsWith(settled[open[j]!]!.text.trim())) j--
+    while (j >= 0 && !endsPrompt(prompt, settled[open[j]!]!)) j--
     triggers[k] = j >= 0 ? open[j] : undefined
     if (j >= 0) next = j - 1
   }

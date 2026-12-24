@@ -14,7 +14,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
-import { ChevronDownIcon } from '@heroicons/react/24/outline'
+import { ChevronDownIcon, SparklesIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
@@ -22,7 +22,7 @@ import type { Room } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { announceBotRosterChanged } from './bot-roster-events'
-import { botChats, chatHref } from './room-navigation'
+import { chatHref, everyChat } from './room-navigation'
 
 /** Unnamed chats are told apart by when they started, e.g. "5 Dec, 09:14". */
 const CHAT_DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -78,7 +78,7 @@ export function ChatSwitcher({ botId, botName, room, isEmpty, onError }: {
     void (async () => {
       try {
         const rooms = await api.listRooms()
-        if (alive) setChats(botChats(botId, rooms.data))
+        if (alive) setChats(everyChat(botId, rooms.data))
       } catch (err) {
         if (isSignedOut(err)) goToLogin()
       }
@@ -185,7 +185,7 @@ export function ChatSwitcher({ botId, botName, room, isEmpty, onError }: {
         onClick={() => (selecting ? toggle(chat.id) : open(chat))}
         startContent={selecting ? (
           <CheckboxInput label={`Select ${title}`} isLabelHidden value={picked.has(chat.id)} onChange={() => toggle(chat.id)} />
-        ) : undefined}
+        ) : chat.place === 'app' ? <Icon icon={SparklesIcon} size="sm" color="secondary" /> : undefined}
         endContent={
           <HStack gap={1} vAlign="center">
             {isCurrent && <Text type="supporting" color="secondary">Current</Text>}

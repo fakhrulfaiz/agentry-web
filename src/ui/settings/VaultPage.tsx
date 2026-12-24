@@ -29,10 +29,10 @@ function whoMayUse(secret: VaultSecret, agents: readonly AgentChoice[]): string 
   return names.length === 0 ? 'No agents' : names.join(', ')
 }
 
-/** The owner's agents, bots and Ask Agentry, for "Who may use it". */
+/** The owner's agents, bots and the built-in Agentry agent, for "Who may use it". With bots on, Ask Agentry is the Agentry bot. */
 async function loadChoices(withBots: boolean): Promise<AgentChoice[]> {
   const [agents, bots] = await Promise.all([api.listAgents().catch(() => ({ data: [] })), withBots ? api.listBots().catch(() => ({ data: [] })) : Promise.resolve({ data: [] })])
-  const out: AgentChoice[] = [{ id: 'agentry', name: 'Ask Agentry' }]
+  const out: AgentChoice[] = [{ id: 'agentry', name: withBots ? 'Agentry (agent)' : 'Ask Agentry' }]
   for (const agent of agents.data) if (!out.some(c => c.id === agent.id)) out.push({ id: agent.id, name: agent.name ?? agent.id })
   for (const bot of bots.data) if (!out.some(c => c.id === bot.id)) out.push({ id: bot.id, name: `${bot.name} (bot)` })
   return out

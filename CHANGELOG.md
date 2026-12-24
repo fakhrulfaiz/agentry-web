@@ -4,6 +4,10 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-24: Ask Agentry is the Agentry bot: same memory, model, brain and approvals. Its tools depend on where you use it. Behind the button it sets up the app (agents, projects, sandboxes) in an ongoing chat of its own; in Bots and Telegram it is an assistant (your apps, schedules, other bots). The button's chats are also in the bot's chat list, marked with a spark. Earlier Ask Agentry chats stay in the chat list. With bots off the drawer is the plain assistant as before. Needs the API of this date.
+- 2026-12-24: A message from the drawer says which page it was sent from, shown above the box; take it off with its ✕.
+- 2026-12-24: Bot chats take files (attach, drop or paste), up to 10 of 25 MB per message.
+- 2026-12-24: "Who may use it" for a secret names Agentry the agent (new chats, workflow steps) apart from Agentry the bot.
 - 2026-12-23: Fix: the desktop app no longer locks up when a chat, terminals and live views are open together. Each holds a connection, and the window could have only 6: a message, Stop or Delete after that was never sent. (Desktop app; a server behind HTTPS with HTTP/2 does not have the limit.)
 - 2026-12-23: A message that is slow to send can be stopped: Stop shows after 1.5 s, gives the text back and tells the API to drop it (needs the API of this date). Before, the composer stayed locked with no Stop. A send, a new chat, Stop and deleting a chat or project end with an error when Agentry does not answer.
 - 2026-12-23: Fix: a project with chats can be deleted. Its chats stay, outside any project (needs the API of this date; with an older one the dialog says to move them or archive).

@@ -1,6 +1,9 @@
 'use client'
 
 /**
+ * One bot chat. `compact` is the same chat without its header, panels and screen, for a narrow place such as the
+ * Ask Agentry drawer.
+ *
  * One room: the stored transcript with author attribution, the active bot's
  * live turn, and a composer that posts to the room (never to a private chat).
  * Approvals are answered on the acting bot's own session.
@@ -17,7 +20,8 @@ import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, us
 import { useRouter, useSearchParams } from 'next/navigation'
 import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
 import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
-import type { Bot, BotReplay, OAIAgentSession, OAIApprovalAction, OAISubagent } from '@/api/types'
+import type { Bot, BotReplay, OAIAgentSession, OAIApprovalAction, OAISubagent, RoomPage } from '@/api/types'
+import type { UserFile } from '@/chat/attachments'
 import { brainOf, isOutside, type Brain } from '@/coding/brain'
 import { Button } from '@astryxdesign/core/Button'
 import { PlayCircleIcon } from '@heroicons/react/24/outline'
@@ -49,6 +53,7 @@ import { useCodingMentions } from '@/ui/chat/use-coding-mentions'
 import { botPanel, type OpenReplay } from './panel-store'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
+import { MessageFiles } from '@/ui/chat/MessageFiles'
 import { QuestionCard, isApprovalQuestion, typedAnswer } from '@/ui/chat/QuestionCard'
 import { Thinking } from '@/ui/chat/Thinking'
 import { activityWords } from '@/chat/activity-words'
@@ -57,6 +62,7 @@ import { FormDialog } from '@/ui/shared/FormDialog'
 import { BotDock } from './BotDock'
 import { announceBotRosterChanged } from './bot-roster-events'
 import { RoomHeader } from './RoomHeader'
+import { chatHref } from './room-navigation'
 import { StarterCard } from './StarterCard'
 import { ScreenCard } from './ScreenCard'
 import { BotAvatar, botMascotOf } from './BotAvatar'
@@ -69,7 +75,7 @@ import { approvalPrompt, approvalsIn, roomStatus } from './room-status'
 /** The bot's open question and how to answer it, while one waits. */
 type OpenQuestion = { action: OAIApprovalAction; answer: (actionId: string, a: ActionAnswer) => Promise<void> }
 
-function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive, onQuestion }: {
+function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive, onQuestion, onTakeControl }: {
   sessionId: string
   botId: string
   agentName: string
@@ -80,6 +86,8 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive, onQu
   onActive: (active: boolean) => void
   /** The question card now waiting, if any: a line typed meanwhile answers it. */
   onQuestion: (question: OpenQuestion | null) => void
+  /** A sign-in card's Take control. */
+  onTakeControl: () => void
 }) {
   const { state, answer, loaded, ready } = useConversation(sessionId)
   const actions = state.items.filter((view): view is Extract<MessageView, { kind: 'action' }> & { action: OAIApprovalAction } =>
@@ -96,7 +104,7 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive, onQu
   useEffect(() => { onQuestion(question === undefined ? null : { action: question, answer }) }, [question, answer, onQuestion])
   useEffect(() => () => onQuestion(null), [onQuestion])
   return (
-    <SignInHandoffContext.Provider value={openWatchWithControl}>
+    <SignInHandoffContext.Provider value={onTakeControl}>
       {actions.map((view) => view.action.kind === 'user_question'
         ? <QuestionCard key={view.id} action={view.action} answer={answer} />
         : <ApprovalCard key={view.id} action={view.action} answer={answer} ownerName={agentName} />)}
@@ -222,7 +230,10 @@ function TranscriptLine({ line, group, replay, botName, panelSessionId, queuedNo
         group={group}
         {...(line.queued === true ? { metadata: queuedNote ?? 'Queued' } : {})}
       >
-        <Markdown text={line.text} />
+        {line.files !== undefined && (
+          <MessageFiles files={line.files.map((file) => ({ id: file.id, name: file.name, bytes: file.bytes, mediaType: file.media_type }))} />
+        )}
+        {line.text !== '' && <Markdown text={line.text} />}
         {replay !== undefined && (
           <Button label={`Watch what ${botName ?? 'it'} did (${clockText(replay.replay.duration_seconds)})`} size="sm" variant="ghost" icon={<PlayCircleIcon />} onClick={() => botPanel.openReplay(replay)} />
         )}
@@ -231,7 +242,14 @@ function TranscriptLine({ line, group, replay, botName, panelSessionId, queuedNo
   )
 }
 
-export function BotRoom({ roomId }: { roomId: string }) {
+export function BotRoom({ roomId, compact = false, page, composerTop }: {
+  roomId: string
+  compact?: boolean
+  /** Read at each send: the page the line is sent from. */
+  page?: (() => RoomPage | undefined) | undefined
+  /** Shown right above the composer. */
+  composerTop?: ReactNode
+}) {
   const router = useRouter()
   const [state, dispatch] = useReducer(roomReducer, undefined, initialRoomState)
   // Tool steps are hidden unless the person asks to see them (remembered in this browser).
@@ -265,7 +283,9 @@ export function BotRoom({ roomId }: { roomId: string }) {
   /** The bot the API named in the last send, until a reload changes it. */
   const addressed = useRef<string | null>(null)
   /** A needs-you link names the session that owns the approval, not necessarily the active bot's. */
-  const linkedSession = useSearchParams().get('session')
+  const askedSession = useSearchParams().get('session')
+  // The page around a compact chat may use that name for something else.
+  const linkedSession = compact ? null : askedSession
 
   const selectSession = useCallback((next: string | null) => {
     if (currentSession.current !== next) {
@@ -298,7 +318,8 @@ export function BotRoom({ roomId }: { roomId: string }) {
         // A bot whose brain is an agent works in a run, with the room itself idle.
         else if (room.busy !== true && !runningRef.current && awaitingStartedAt.current !== null && Date.now() - awaitingStartedAt.current > 8_000) {
           settleAwaiting()
-          botPanel.open('inbox')
+          if (compact) dispatch({ type: 'error', message: 'No answer came. Open the full chat to see why.' })
+          else botPanel.open('inbox')
         }
       }
       if (linkedSession !== null) {
@@ -345,7 +366,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
     } finally {
       loading.current = false
     }
-  }, [roomId, linkedSession, selectSession, settleAwaiting, readSessionAgent])
+  }, [roomId, linkedSession, selectSession, settleAwaiting, readSessionAgent, compact])
   useEffect(() => {
     void load()
   }, [load])
@@ -382,10 +403,10 @@ export function BotRoom({ roomId }: { roomId: string }) {
   const openQuestion = useRef<OpenQuestion | null>(null)
   const onQuestion = useCallback((question: OpenQuestion | null) => { openQuestion.current = question }, [])
 
-  const send = async (text: string) => {
+  const send = async (text: string, files?: UserFile[]) => {
     setLimitMessage(null)
     const question = openQuestion.current
-    if (question !== null && !text.trimStart().startsWith('@')) {
+    if (question !== null && files === undefined && !text.trimStart().startsWith('@')) {
       // A second line sent before the card goes is a new message, not a second answer.
       openQuestion.current = null
       try {
@@ -398,7 +419,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
       return
     }
     try {
-      const result = await api.sendRoomMessage(roomId, text)
+      const result = await api.sendRoomMessage(roomId, text, { files, page: page?.() })
       announceBotRosterChanged()
       dispatch({ type: 'message', message: result.message, queued: result.queued })
       if (result.ambiguous) {
@@ -418,8 +439,10 @@ export function BotRoom({ roomId }: { roomId: string }) {
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
       settleAwaiting()
-      if (isUsageLimit(err)) { setLimitMessage((err as ApiError).message); return }
-      dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not send that line.' })
+      if (isUsageLimit(err)) setLimitMessage((err as ApiError).message)
+      else dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not send that line.' })
+      // The composer gives the files back, so they need not be picked again.
+      if (files !== undefined) throw err
     }
   }
 
@@ -514,6 +537,106 @@ export function BotRoom({ roomId }: { roomId: string }) {
     activePresence: responder?.presence ?? 'available',
   })
 
+  const takeControl = compact
+    ? () => { if (dmBot !== undefined) { openWatchWithControl(); router.push(chatHref(dmBot.id, undefined, roomId)) } }
+    : openWatchWithControl
+
+  const column = (
+    <VStack gap={2} xstyle={styles.column}>
+      {limitMessage !== null && <UsageLimitBanner message={limitMessage} />}
+      {state.error !== null && <Banner status="error" title={state.error} />}
+      <ChatLayout
+        xstyle={styles.chat}
+        density={compact ? 'balanced' : 'spacious'}
+        composer={
+          <VStack gap={2}>
+            {compact ? composerTop : <ScreenCard bot={dmBot} isBusy={state.room?.busy === true} />}
+            <Composer
+              onSend={send}
+              isRunning={state.room?.busy === true}
+              density="compact"
+              slim
+              canAttach={!isOutside(chatBrain ?? undefined) && !(dmBot !== undefined && isOutside(brainOf(dmBot)))}
+              {...(compact ? { autoFocus: true, onStop: () => void stop() } : {})}
+              placeholder={dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
+              coding={{ tools: codingMentions, botHandles: state.bots.map((bot) => bot.handle), lead: mention }}
+            />
+          </VStack>
+        }
+      >
+        <ReplacedApps.Provider value={replacedLines}>
+        <ChatMessageList align="bottom" gap={2}>
+          {lines.flatMap((line, index) => {
+            if (line.queued === true) return []
+            const entries: ReactNode[] = []
+            for (const run of runsBefore.get(index) ?? []) entries.push(<CodingRunEntry key={`run:${run.id}`} sessionId={sessionId ?? ''} run={run} />)
+            if (dividerBefore[index] === true) {
+              entries.push(
+                <ChatSystemMessage key={`divider:${line.id}`} variant="divider">
+                  {dividerLabel(line.created_at, new Date())}
+                </ChatSystemMessage>,
+              )
+            }
+            entries.push(
+              <TranscriptLine
+                key={line.id}
+                line={line}
+                group={bubbleGroup(lines, index, dividerBefore)}
+                botName={dmBot?.name}
+                panelSessionId={compact ? null : sessionId}
+                replay={!compact && replayByLine.has(line.id) && dmBot !== undefined ? { botId: dmBot.id, botName: dmBot.name, replay: replayByLine.get(line.id)! } : undefined}
+              />,
+            )
+            return entries
+          })}
+          {greeting !== undefined && (
+            <ChatMessage sender="assistant">
+              <ChatMessageBubble><Markdown text={greeting} /></ChatMessageBubble>
+            </ChatMessage>
+          )}
+          {isNewBot && !compact && !starterClosed && (
+            <StarterCard name={dmBot.name} onPick={(text) => { setStarterClosed(true); void send(text) }} onDismiss={() => setStarterClosed(true)} />
+          )}
+          {sessionId !== null && streamBot !== undefined && (
+            <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={onPanel} onActive={onTurnActive} onQuestion={onQuestion} onTakeControl={takeControl} />
+          )}
+          {thinking !== undefined && sessionId !== null && <BrainWorking key={thinking.id} sessionId={sessionId} run={thinking} />}
+          {awaitingResponse && thinking === undefined && (
+            <Thinking label="Thinking…" />
+          )}
+          {/* A running coding run stays last, just above the composer; newer lines are added above it. */}
+          {sessionId !== null && runsAtEnd.map((run) => <CodingRunEntry key={`run:${run.id}`} sessionId={sessionId} run={run} />)}
+          {/* Your lines waiting for the bot sit below what it is doing now. */}
+          {lines.flatMap((line, index) => line.queued !== true ? [] : [
+            <TranscriptLine
+              key={line.id}
+              line={line}
+              group={bubbleGroup(lines, index, dividerBefore)}
+              panelSessionId={compact ? null : sessionId}
+              queuedNote={state.approvals.length > 0 ? 'Queued · runs after you answer the card above' : 'Queued · runs when this turn ends'}
+            />,
+          ])}
+        </ChatMessageList>
+        </ReplacedApps.Provider>
+      </ChatLayout>
+      <FormDialog
+        isOpen={confirmStop}
+        onClose={() => setConfirmStop(false)}
+        title="Stop this turn?"
+        action={{ label: 'Stop turn', variant: 'destructive', onClick: () => void stop() }}
+      >
+        <Text>The current bot stops working; nothing already queued is lost.</Text>
+      </FormDialog>
+    </VStack>
+  )
+  if (compact) {
+    return (
+      <PanelConversationContext.Provider value={sessionId === null ? EMPTY_PANEL : panel}>
+        <SessionFilesContext.Provider value={sessionId}>{column}</SessionFilesContext.Provider>
+      </PanelConversationContext.Provider>
+    )
+  }
+
   return (
     <PreviewPanelProvider sessionId={sessionId}>
     <PanelConversationContext.Provider value={sessionId === null ? EMPTY_PANEL : panel}>
@@ -553,91 +676,7 @@ export function BotRoom({ roomId }: { roomId: string }) {
       content={
         <LayoutContent padding={0} isScrollable={false}>
           <HStack gap={0} xstyle={styles.page}>
-          <VStack gap={2} xstyle={styles.column}>
-            {limitMessage !== null && <UsageLimitBanner message={limitMessage} />}
-            {state.error !== null && <Banner status="error" title={state.error} />}
-            <ChatLayout
-              xstyle={styles.chat}
-              density="spacious"
-              composer={
-                <VStack gap={2}>
-                  <ScreenCard bot={dmBot} isBusy={state.room?.busy === true} />
-                  <Composer
-                    onSend={send}
-                    isRunning={state.room?.busy === true}
-                    density="compact"
-                    slim
-                    canAttach={false}
-                    placeholder={dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
-                    coding={{ tools: codingMentions, botHandles: state.bots.map((bot) => bot.handle), lead: mention }}
-                  />
-                </VStack>
-              }
-            >
-              <ReplacedApps.Provider value={replacedLines}>
-              <ChatMessageList align="bottom" gap={2}>
-                {lines.flatMap((line, index) => {
-                  if (line.queued === true) return []
-                  const entries: ReactNode[] = []
-                  for (const run of runsBefore.get(index) ?? []) entries.push(<CodingRunEntry key={`run:${run.id}`} sessionId={sessionId ?? ''} run={run} />)
-                  if (dividerBefore[index] === true) {
-                    entries.push(
-                      <ChatSystemMessage key={`divider:${line.id}`} variant="divider">
-                        {dividerLabel(line.created_at, new Date())}
-                      </ChatSystemMessage>,
-                    )
-                  }
-                  entries.push(
-                    <TranscriptLine
-                      key={line.id}
-                      line={line}
-                      group={bubbleGroup(lines, index, dividerBefore)}
-                      botName={dmBot?.name}
-                      panelSessionId={sessionId}
-                      replay={replayByLine.has(line.id) && dmBot !== undefined ? { botId: dmBot.id, botName: dmBot.name, replay: replayByLine.get(line.id)! } : undefined}
-                    />,
-                  )
-                  return entries
-                })}
-                {greeting !== undefined && (
-                  <ChatMessage sender="assistant">
-                    <ChatMessageBubble><Markdown text={greeting} /></ChatMessageBubble>
-                  </ChatMessage>
-                )}
-                {isNewBot && !starterClosed && (
-                  <StarterCard name={dmBot.name} onPick={(text) => { setStarterClosed(true); void send(text) }} onDismiss={() => setStarterClosed(true)} />
-                )}
-                {sessionId !== null && streamBot !== undefined && (
-                  <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={onPanel} onActive={onTurnActive} onQuestion={onQuestion} />
-                )}
-                {thinking !== undefined && sessionId !== null && <BrainWorking key={thinking.id} sessionId={sessionId} run={thinking} />}
-                {awaitingResponse && thinking === undefined && (
-                  <Thinking label="Thinking…" />
-                )}
-                {/* A running coding run stays last, just above the composer; newer lines are added above it. */}
-                {sessionId !== null && runsAtEnd.map((run) => <CodingRunEntry key={`run:${run.id}`} sessionId={sessionId} run={run} />)}
-                {/* Your lines waiting for the bot sit below what it is doing now. */}
-                {lines.flatMap((line, index) => line.queued !== true ? [] : [
-                  <TranscriptLine
-                    key={line.id}
-                    line={line}
-                    group={bubbleGroup(lines, index, dividerBefore)}
-                    panelSessionId={sessionId}
-                    queuedNote={state.approvals.length > 0 ? 'Queued · runs after you answer the card above' : 'Queued · runs when this turn ends'}
-                  />,
-                ])}
-              </ChatMessageList>
-              </ReplacedApps.Provider>
-            </ChatLayout>
-            <FormDialog
-              isOpen={confirmStop}
-              onClose={() => setConfirmStop(false)}
-              title="Stop this turn?"
-              action={{ label: 'Stop turn', variant: 'destructive', onClick: () => void stop() }}
-            >
-              <Text>The current bot stops working; nothing already queued is lost.</Text>
-            </FormDialog>
-          </VStack>
+          {column}
           </HStack>
         </LayoutContent>
       }

@@ -5,7 +5,7 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, SparklesIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
@@ -14,7 +14,7 @@ import { goToLogin } from '@/chat/use-conversation'
 import { PanelList, PanelRow } from '@/ui/shell/panels/PanelList'
 import { announceBotRosterChanged } from './bot-roster-events'
 import { chatTitle } from './ChatSwitcher'
-import { botChats, chatHref } from './room-navigation'
+import { chatHref, everyChat } from './room-navigation'
 import { relativeTime } from './room-time'
 
 export function BotChats({ botId }: { botId: string }) {
@@ -29,7 +29,7 @@ export function BotChats({ botId }: { botId: string }) {
   }
   useEffect(() => {
     let alive = true
-    api.listRooms().then((rooms) => { if (alive) setChats(botChats(botId, rooms.data)) }, (err: unknown) => { if (alive) { setChats([]); fail(err, 'Could not load the chats.') } })
+    api.listRooms().then((rooms) => { if (alive) setChats(everyChat(botId, rooms.data)) }, (err: unknown) => { if (alive) { setChats([]); fail(err, 'Could not load the chats.') } })
     return () => { alive = false }
   }, [botId, open])
   const start = async () => {
@@ -46,14 +46,14 @@ export function BotChats({ botId }: { botId: string }) {
     }
   }
   // Without a chat in the address the latest one is open.
-  const current = open ?? chats?.[0]?.id
+  const current = open ?? chats?.find((chat) => chat.place === undefined)?.id
   return (
     <VStack gap={3}>
       <Button label="New chat" variant="secondary" icon={<PlusIcon />} isLoading={busy} onClick={() => void start()} />
       {error !== null && <Banner status="error" title={error} />}
       {chats === null ? <Skeleton height={96} /> : (
         <PanelList>
-          {chats.map((chat) => <PanelRow key={chat.id} label={chatTitle(chat)} icon={ChatBubbleLeftIcon} end={relativeTime(chat.updated_at, new Date())} href={chatHref(botId, undefined, chat.id)} isSelected={chat.id === current} />)}
+          {chats.map((chat) => <PanelRow key={chat.id} label={chatTitle(chat)} icon={chat.place === 'app' ? SparklesIcon : ChatBubbleLeftIcon} end={relativeTime(chat.updated_at, new Date())} href={chatHref(botId, undefined, chat.id)} isSelected={chat.id === current} />)}
         </PanelList>
       )}
     </VStack>

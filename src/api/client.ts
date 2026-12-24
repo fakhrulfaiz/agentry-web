@@ -135,6 +135,7 @@ import type {
   RoomList,
   RoomMessageList,
   RoomMessageResult,
+  RoomPage,
   RoomStopResult,
   CreateRoomParams,
   BotDepartment,
@@ -1591,8 +1592,9 @@ export const api = {
   },
 
   /** Posts one line; the answer says who will respond and whether the line was queued. */
-  sendRoomMessage(id: string, text: string): Promise<RoomMessageResult> {
-    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text })
+  sendRoomMessage(id: string, text: string, extra: { files?: UserFile[] | undefined; page?: RoomPage | undefined } = {}): Promise<RoomMessageResult> {
+    const files = (extra.files ?? []).flatMap((file) => file.id ?? [])
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text, ...(files.length === 0 ? {} : { files }), ...(extra.page === undefined ? {} : { page: extra.page }) })
   },
 
   /** Cancels only the in-flight turn; queued lines are kept and replayed. */

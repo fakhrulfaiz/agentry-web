@@ -11,7 +11,7 @@ import { cached, remember } from '@/ui/page-cache'
 import { PageSkeleton } from '@/ui/shared/PageSkeleton'
 import { announceBotRosterChanged } from './bot-roster-events'
 import { BotRoom } from './BotRoom'
-import { botChats, openPrivateRoom } from './room-navigation'
+import { everyChat, openPrivateRoom } from './room-navigation'
 
 export function BotChat({ botId }: { botId: string }) {
   const [opened, setOpened] = useState<{ key: string; roomId?: string; error?: string } | null>(null)
@@ -23,7 +23,7 @@ export function BotChat({ botId }: { botId: string }) {
     void (async () => {
       try {
         const [bot, rooms] = await Promise.all([api.getBot(botId), api.listRooms()])
-        const asked = botChats(bot.id, rooms.data).find((room) => room.id === chat)?.id
+        const asked = everyChat(bot.id, rooms.data).find((room) => room.id === chat)?.id
         const roomId = asked ?? await openPrivateRoom(bot, rooms.data)
         if (!rooms.data.some((room) => room.id === roomId)) announceBotRosterChanged()
         remember(`bots.room.${key}`, roomId)

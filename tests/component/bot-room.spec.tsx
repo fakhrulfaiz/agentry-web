@@ -104,6 +104,18 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('BotRoom', () => {
+  it('shows the files of a line, also of one without words, and sends an attached file with the next', async () => {
+    const files = [{ id: 'file_1', name: 'invoice.pdf', media_type: 'application/pdf', bytes: 2048 }]
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [message('m1', { text: '', files })] })
+    const upload = vi.spyOn(api, 'uploadFile').mockResolvedValue({ id: 'file_2', filename: 'notes.txt', bytes: 2, media_type: 'text/plain' } as never)
+    const { container } = render(<BotRoom roomId="room_team" />)
+    expect(await screen.findByText('invoice.pdf')).toBeInTheDocument()
+    await userEvent.upload(container.querySelector<HTMLInputElement>('input[type=file]')!, new File(['hi'], 'notes.txt', { type: 'text/plain' }))
+    await waitFor(() => expect(upload).toHaveBeenCalled())
+    await screen.findByText('notes.txt')
+    await userEvent.type(screen.getByRole('combobox', { name: 'Message input' }), 'read it{Enter}')
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'read it', { files: [expect.objectContaining({ id: 'file_2' })], page: undefined }))
+  })
 
 
   it('shows the files and the site a bot delivered', async () => {
@@ -174,7 +186,7 @@ describe('BotRoom', () => {
     const log = await screen.findByRole('log')
     await user.click(screen.getByRole('combobox', { name: 'Message input' }))
     await user.keyboard('hello{Enter}')
-    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'hello'))
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'hello', expect.anything()))
     // The refresh has run and still found no reply: the wait must remain visible.
     await waitFor(() => expect(within(log).getByTestId('thinking')).toBeInTheDocument())
   })
@@ -213,7 +225,7 @@ describe('BotRoom', () => {
     await screen.findByText('I shipped the renderer.')
     await user.click(screen.getByRole('combobox', { name: 'Message input' }))
     await user.keyboard('ping{Enter}')
-    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping'))
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping', expect.anything()))
   })
 
   it('follows the room bot’s saved session so a live turn can stream', async () => {
@@ -317,7 +329,7 @@ describe('BotRoom', () => {
     expect(roster.announce).not.toHaveBeenCalled()
     await user.click(screen.getByRole('combobox', { name: 'Message input' }))
     await user.keyboard('ping{Enter}')
-    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping'))
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping', expect.anything()))
     expect(roster.announce).toHaveBeenCalledTimes(1)
   })
 })
@@ -332,7 +344,7 @@ describe('BotRoom with a coding run going', () => {
     expect(earlier.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const input = screen.getByRole('combobox', { name: 'Message input' })
     await user.type(input, 'what is on my calendar?{Enter}')
-    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'what is on my calendar?'))
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'what is on my calendar?', expect.anything()))
   })
 })
 
