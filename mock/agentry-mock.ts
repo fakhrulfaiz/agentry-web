@@ -1077,6 +1077,108 @@ async function routeRooms(req: IncomingMessage, res: ServerResponse, method: str
   return false
 }
 
+/** Storage and monitoring (Settings): canned numbers, settings held in memory. */
+const autoDelete: { chat_days: number | null; run_days: number | null } = { chat_days: null, run_days: null }
+let leftovers = { bytes: 876 * 1024 * 1024, count: 58 }
+let logSettings = { level: 'info', keep_days: 14, max_mb: 100 }
+let tracing = { enabled: false, url: '', header_names: [] as string[], include_text: false, last_sent_at: null as number | null, last_error: null as string | null }
+let metricsOn = false
+let logLines = [
+  { level: 'error', source: 'agents-api', text: 'Turn failed: the model provider answered 529 (overloaded).\n    at runTurn (turns.ts:214)\n    at async dispatch (dispatch.ts:88)\n    at async Server.handle (server.ts:41)\n    at async processTicksAndRejections (task_queues:95)\n    at async retry (retry.ts:12)' },
+  { level: 'warn', source: 'sandbox', text: 'Sandbox env_8c1 took 14 s to start' },
+  { level: 'info', source: 'agents-api', text: 'Session sesn_mock created' },
+  { level: 'info', source: 'sweep', text: 'Auto-delete: nothing to do' },
+].map((line, i) => ({ id: `log_${i}`, at_ms: Date.now() - (i + 1) * 90_000, ...line }))
+
+async function routeOperations(req: IncomingMessage, res: ServerResponse, method: string, parts: string[], url: URL): Promise<boolean> {
+  const path = parts.slice(1).join('/')
+  const seconds = Math.floor(Date.now() / 1000)
+  const reply = (body: unknown) => {
+    send(res, 200, body)
+    return true
+  }
+  if (path === 'me' && method === 'GET') return reply({ object: 'owner', id: 'owner_mock', is_admin: false, can_manage_machines: false, can_monitor: true })
+  if (path === 'storage' && method === 'GET') {
+    const chats = [...sessions.values()].slice(0, 6).map((s, i) => ({ session_id: resource(s, true).id, title: resource(s, true).metadata?.title ?? 'New chat', bytes: (420 - i * 60) * 1024 * 1024 }))
+    return reply({
+      object: 'storage',
+      measured_at: seconds - 180,
+      measuring: false,
+      parts: [
+        { id: 'folders', bytes: 2_900_000_000, count: 41 },
+        { id: 'history', bytes: 640_000_000, count: 63 },
+        { id: 'files', bytes: 210_000_000, count: 27 },
+      ],
+      largest_chats: chats,
+      leftovers: { ...leftovers, newest_at: leftovers.count > 0 ? seconds - 2 * 86_400 : null },
+      server: { disk_free_bytes: 118_000_000_000, disk_total_bytes: 250_000_000_000, database_bytes: 96_000_000, log_bytes: 12_000_000 },
+    })
+  }
+  if (path === 'storage/clear' && method === 'POST') {
+    const done = { removed: leftovers.count, freed_bytes: leftovers.bytes, failed: 0 }
+    leftovers = { bytes: 0, count: 0 }
+    return reply(done)
+  }
+  if (path === 'storage/auto-delete' && (method === 'GET' || method === 'PUT')) {
+    if (method === 'PUT') Object.assign(autoDelete, await readJson(req))
+    const days = (key: 'chat_days' | 'run_days') => (url.searchParams.size > 0 ? Number(url.searchParams.get(key) ?? 0) : autoDelete[key] ?? 0)
+    return reply({ ...autoDelete, preview: { chats: days('chat_days') > 0 ? 12 : 0, runs: days('run_days') > 0 ? 30 : 0 }, last_run: { at: seconds - 1800, chats: 0, runs: 3 } })
+  }
+  if (path === 'monitoring/health' && method === 'GET') {
+    return reply({
+      object: 'health',
+      version: '0.8.0',
+      started_at: seconds - 3 * 86_400,
+      status: 'warning',
+      checks: [
+        { id: 'database', status: 'ok', detail: 'Postgres, 3 ms' },
+        { id: 'disk', status: 'ok', detail: '118 GB free' },
+        { id: 'sandbox:default', status: 'warning', detail: 'Answered after 4 s' },
+        { id: 'tracing', status: 'ok', detail: tracing.enabled ? 'Sending' : 'Off' },
+      ],
+      turns: { hour: { total: 14, failed: 1 }, day: { total: 212, failed: 6 } },
+      turn_seconds: { p50: 4.2, p95: 31.7 },
+      errors_day: 6,
+      running: 2,
+      waiting: 1,
+      memory_bytes: 412_000_000,
+    })
+  }
+  if (path === 'monitoring/logs' && method === 'GET') {
+    const order = ['error', 'warn', 'info', 'debug']
+    const least = order.indexOf(url.searchParams.get('level') ?? 'debug')
+    const q = (url.searchParams.get('q') ?? '').toLowerCase()
+    return reply({ data: logLines.filter((line) => order.indexOf(line.level) <= least && line.text.toLowerCase().includes(q)), next: null })
+  }
+  if (path === 'monitoring/logs' && method === 'DELETE') {
+    logLines = []
+    return reply({ freed_bytes: 12_000_000 })
+  }
+  if (path === 'monitoring/logs/download' && method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/x-ndjson', 'content-disposition': 'attachment; filename="agentry-logs.jsonl"' })
+    res.end(logLines.map((line) => JSON.stringify(line)).join('\n'))
+    return true
+  }
+  if (path === 'monitoring/logs/settings' && (method === 'GET' || method === 'PUT')) {
+    if (method === 'PUT') logSettings = { ...logSettings, ...(await readJson(req)) }
+    return reply({ ...logSettings, bytes: 12_000_000 })
+  }
+  if (path === 'monitoring/tracing' && (method === 'GET' || method === 'PUT')) {
+    if (method === 'PUT') {
+      const { headers, ...rest } = await readJson(req)
+      tracing = { ...tracing, ...rest, ...(headers ? { header_names: Object.keys(headers as object) } : {}) }
+    }
+    return reply(tracing)
+  }
+  if (path === 'monitoring/tracing/test' && method === 'POST') return reply({ ok: true, status: 200, error: null })
+  if (path === 'monitoring/metrics' && method === 'GET') return reply({ enabled: metricsOn, path: '/metrics' })
+  if (path === 'monitoring/metrics' && method === 'POST') {
+    metricsOn = (await readJson(req))['enabled'] === true
+    return reply({ enabled: metricsOn, path: '/metrics', ...(metricsOn ? { token: 'agm_mock_0123456789abcdef' } : {}) })
+  }
+  return false
+}
+
 async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://mock')
   const method = req.method ?? 'GET'
@@ -1135,6 +1237,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (a !== 'agents') throw new HttpError(404, 'not_found', `No route ${method} ${path}`)
 
   if (parts.length === 1 && method === 'GET') return send(res, 200, list(SAVED_AGENTS, url))
+  if ((b === 'me' || b === 'storage' || b === 'monitoring') && (await routeOperations(req, res, method, parts, url))) return
   if (b === 'files') {
     if (parts.length === 2 && method === 'POST') {
       const staged = stageFile(req.headers['content-type'] ?? '', await readBody(req))

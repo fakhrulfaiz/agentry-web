@@ -1840,6 +1840,8 @@ export interface Me {
   is_admin: boolean
   /** The API can reach the sandbox service's admin routes (`AGENTRY_SANDBOX_ADMIN_KEY` is set). */
   can_manage_machines: boolean
+  /** May see logs, tracing, metrics and health; an older API leaves it out. */
+  can_monitor?: boolean
 }
 
 export type MachineKind = 'docker' | 'docker-ssh' | 'ssh-machine' | 'e2b'
@@ -2405,3 +2407,110 @@ export interface ScreenSystemInput {
 export interface ScreenStep { id: number; label: string; status: 'running' | 'done' | 'failed'; at: number }
 /** `GET /agents/screen`; an older API has no `activity`. */
 export interface ScreenState { activity?: ScreenStep[] }
+
+// ---- Storage (`/agents/storage`); times are unix seconds ----
+
+export type StoragePartId = 'folders' | 'history' | 'files'
+
+export interface StorageReport {
+  object: 'storage'
+  measured_at: number | null
+  /** Still being measured: these are the last (or empty) values; ask again shortly. */
+  measuring: boolean
+  parts: Array<{ id: StoragePartId; bytes: number; count: number }>
+  largest_chats: Array<{ session_id: string; title: string; bytes: number }>
+  leftovers: { bytes: number; count: number; newest_at: number | null }
+  /** `null` for a person who is not an admin. */
+  server: { disk_free_bytes: number; disk_total_bytes: number; database_bytes: number; log_bytes: number } | null
+}
+
+export interface StorageClearResult {
+  removed: number
+  freed_bytes: number
+  failed: number
+}
+
+/** Days after which an unused chat or a workflow run is deleted; `null` is never. */
+export interface AutoDeleteDays {
+  chat_days: number | null
+  run_days: number | null
+}
+
+export interface AutoDelete extends AutoDeleteDays {
+  /** What would go now, for the days asked about (or the saved ones). */
+  preview: { chats: number; runs: number }
+  last_run: { at: number; chats: number; runs: number } | null
+}
+
+// ---- Monitoring (`/agents/monitoring`, admins) ----
+
+export type HealthStatus = 'ok' | 'warning' | 'failed'
+
+export interface HealthReport {
+  object: 'health'
+  version: string
+  started_at: number
+  status: HealthStatus
+  checks: Array<{ id: string; status: HealthStatus; detail: string }>
+  turns: { hour: { total: number; failed: number }; day: { total: number; failed: number } }
+  turn_seconds: { p50: number | null; p95: number | null }
+  errors_day: number
+  running: number
+  waiting: number
+  memory_bytes: number
+}
+
+export type LogLevel = 'error' | 'warn' | 'info' | 'debug'
+
+export interface LogEntry {
+  id: string
+  at_ms: number
+  level: LogLevel
+  source: string
+  text: string
+}
+
+export interface LogPage {
+  data: LogEntry[]
+  /** Cursor for older lines, or `null`. */
+  next: string | null
+}
+
+export interface LogSettings {
+  level: LogLevel
+  keep_days: number
+  max_mb: number
+  /** Read only: what the kept logs take now. */
+  bytes: number
+}
+
+export interface TracingSettings {
+  enabled: boolean
+  url: string
+  /** Header values are sealed in the API and never come back. */
+  header_names: string[]
+  include_text: boolean
+  last_sent_at: number | null
+  last_error: string | null
+}
+
+/** A missing `headers` keeps the saved ones; `{}` removes them. */
+export interface TracingInput {
+  enabled: boolean
+  url: string
+  include_text: boolean
+  headers?: Record<string, string>
+}
+
+export interface TracingTest {
+  ok: boolean
+  status: number | null
+  error: string | null
+}
+
+export interface MetricsSettings {
+  enabled: boolean
+  path: string
+  /** Only in the answer that turns metrics on: shown once. */
+  token?: string
+}

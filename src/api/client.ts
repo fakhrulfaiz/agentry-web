@@ -85,6 +85,18 @@ import type {
   SandboxPage,
   SandboxProvider,
   Me,
+  StorageReport,
+  StorageClearResult,
+  AutoDelete,
+  AutoDeleteDays,
+  HealthReport,
+  LogLevel,
+  LogPage,
+  LogSettings,
+  TracingSettings,
+  TracingInput,
+  TracingTest,
+  MetricsSettings,
   Machine,
   MachineInput,
   MachineTest,
@@ -1297,6 +1309,66 @@ export const api = {
   /** Who is signed in and whether they are an admin; 404 on an API without it. */
   getMe(): Promise<Me> {
     return request('GET', `${AGENTRY}/agents/me`)
+  },
+
+  // Storage (each owner).
+  getStorage(fresh = false): Promise<StorageReport> {
+    return request('GET', `${AGENTRY}/agents/storage${fresh ? '?fresh=1' : ''}`)
+  },
+  clearLeftovers(): Promise<StorageClearResult> {
+    return request('POST', `${AGENTRY}/agents/storage/clear`, { what: 'leftovers' })
+  },
+  /** The saved days with their preview; with `days`, the preview for those instead (nothing is saved). */
+  getAutoDelete(days?: Partial<AutoDeleteDays>): Promise<AutoDelete> {
+    const params = new URLSearchParams()
+    if (days?.chat_days != null) params.set('chat_days', String(days.chat_days))
+    if (days?.run_days != null) params.set('run_days', String(days.run_days))
+    const query = params.size > 0 ? `?${params}` : ''
+    return request('GET', `${AGENTRY}/agents/storage/auto-delete${query}`)
+  },
+  /** A field left out stays as it is. */
+  saveAutoDelete(days: Partial<AutoDeleteDays>): Promise<AutoDelete> {
+    return request('PUT', `${AGENTRY}/agents/storage/auto-delete`, days)
+  },
+
+  // Monitoring (admins; others get 403).
+  getHealth(): Promise<HealthReport> {
+    return request('GET', `${AGENTRY}/agents/monitoring/health`)
+  },
+  listLogs(q: { level?: LogLevel; q?: string; before?: string; limit?: number } = {}): Promise<LogPage> {
+    const params = new URLSearchParams()
+    if (q.level) params.set('level', q.level)
+    if (q.q) params.set('q', q.q)
+    if (q.before) params.set('before', q.before)
+    if (q.limit !== undefined) params.set('limit', String(q.limit))
+    const query = params.size > 0 ? `?${params}` : ''
+    return request('GET', `${AGENTRY}/agents/monitoring/logs${query}`)
+  },
+  /** A same-origin link: the browser downloads the `.jsonl` through the BFF. */
+  logsDownloadUrl: `${AGENTRY}/agents/monitoring/logs/download`,
+  clearLogs(): Promise<{ freed_bytes: number }> {
+    return request('DELETE', `${AGENTRY}/agents/monitoring/logs`)
+  },
+  getLogSettings(): Promise<LogSettings> {
+    return request('GET', `${AGENTRY}/agents/monitoring/logs/settings`)
+  },
+  saveLogSettings(input: Omit<LogSettings, 'bytes'>): Promise<LogSettings> {
+    return request('PUT', `${AGENTRY}/agents/monitoring/logs/settings`, input)
+  },
+  getTracing(): Promise<TracingSettings> {
+    return request('GET', `${AGENTRY}/agents/monitoring/tracing`)
+  },
+  saveTracing(input: TracingInput): Promise<TracingSettings> {
+    return request('PUT', `${AGENTRY}/agents/monitoring/tracing`, input)
+  },
+  testTracing(input: TracingInput): Promise<TracingTest> {
+    return request('POST', `${AGENTRY}/agents/monitoring/tracing/test`, input)
+  },
+  getMetrics(): Promise<MetricsSettings> {
+    return request('GET', `${AGENTRY}/agents/monitoring/metrics`)
+  },
+  setMetrics(enabled: boolean): Promise<MetricsSettings> {
+    return request('POST', `${AGENTRY}/agents/monitoring/metrics`, { enabled })
   },
 
   // Machines (admin). A private key or API key travels only in the body of a test or create.
