@@ -4,7 +4,7 @@
 // Both run on Electron's own Node (ELECTRON_RUN_AS_NODE=1), on free loopback ports, with an environment built from
 // an allow-list (env.mjs). Nothing is read from the shell's environment or from any .env file.
 import { createHash, randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync, readlinkSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { HEADER } from './capability.mjs'
 import { homedir, userInfo } from 'node:os'
@@ -88,13 +88,14 @@ export function keptRows(text) {
   }).map((row) => row.trimEnd()).join('\n')
 }
 
-function linkProfile(profileDir, apiPackage, patchFile) {
+export function linkProfile(profileDir, apiPackage, patchFile) {
   const link = join(profileDir, 'node_modules', '@agentry', 'api')
   mkdirSync(join(profileDir, 'node_modules', '@agentry'), { recursive: true })
   let current
   try { current = readlinkSync(link) } catch { /* none yet */ }
   if (current !== apiPackage) {
-    rmSync(link, { recursive: true, force: true })
+    // `rmSync` with `force` leaves a Windows link whose folder is gone (an update moved it), and making the new one then fails.
+    try { unlinkSync(link) } catch { rmSync(link, { recursive: true, force: true }) }
     symlinkSync(apiPackage, link, process.platform === 'win32' ? 'junction' : 'dir')
   }
   // `live` (DSH's default for custom profiles, and what its own web profile uses): settings saved while the app runs, such as

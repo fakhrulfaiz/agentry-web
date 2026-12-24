@@ -197,3 +197,25 @@ test('the screen rows of the profile patch (the setting DSH saved on one, the ad
   const text = '- id: ui-cua\n  config:\n    enabled: true\n- insert:\n    - id: cua-driver-adapter\n      name: x\n- insert:\n    - id: mcp-server-notes\n      name: y\n'
   assert.equal(keptRows(text), '- insert:\n    - id: mcp-server-notes\n      name: y')
 })
+
+test('an update that moved the API folder replaces the link an older version left, and touches nothing behind it', async () => {
+  const { linkProfile } = await import('../children.mjs')
+  const fs = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = fs.mkdtempSync(join(tmpdir(), 'agentry-link-'))
+  try {
+    const patch = join(dir, 'patch.yml')
+    fs.writeFileSync(patch, '- id: agents-api\n')
+    const link = join(dir, 'profile', 'node_modules', '@agentry', 'api')
+    fs.mkdirSync(join(dir, 'profile', 'node_modules', '@agentry'), { recursive: true })
+    fs.symlinkSync(join(dir, 'gone'), link, 'junction')
+    for (const name of ['one', 'two']) {
+      fs.mkdirSync(join(dir, name))
+      fs.writeFileSync(join(dir, name, 'keep.txt'), name)
+      linkProfile(join(dir, 'profile'), join(dir, name), patch)
+      assert.equal(fs.readFileSync(join(link, 'keep.txt'), 'utf8'), name)
+    }
+    assert.equal(fs.existsSync(join(dir, 'one', 'keep.txt')), true)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})

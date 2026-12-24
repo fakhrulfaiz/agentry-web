@@ -4,6 +4,10 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+## 0.8.20
+
+- 2026-12-24: Fix: the desktop app starts again after an update on Windows ("Agentry cannot start: EEXIST: file already exists, symlink"). 0.8.18 moved a folder inside the app; on Windows the link to the old one was not removed. Chats and settings were not touched. (Desktop app only.)
+
 ## 0.8.19
 
 - 2026-12-24: Sandboxes, tab Runs on (was Machines): connect several sandbox services, each with a name, and see which one is not reachable. Choose where new work runs. (App and desktop app; needs the API of this date. On a server only an admin can change it.)
