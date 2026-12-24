@@ -259,3 +259,7 @@ Full list with file references: `docs/research/2026-12-19-openmausbot-ports.md`.
 - [ ] A small WASM tool in chats for calculations without Docker. Needs its own design. M.
 - [ ] To check: the Windows check for an unavailable fence always says that it is available; OpenCode and Gemini may not reach their own state folders inside the fence. S.
 - [ ] The place picker should say that agents on This computer can read other files and use the network. S.
+
+## Storage and monitoring, left out (2026-12-24)
+
+Design: `docs/superpowers/specs/2026-12-24-operations-design.md`. Backup and restore from Settings, an activity list, attachments of deleted chats, old bot room messages, alerts by rule, trace context passed on to the sandbox service and add-ons, a server-wide limit on how long chats may be kept. Also: put the log size limit of `desktop/sandbox-setup/compose.yaml` into its source, `docker/standalone.yaml` in agentry-sandbox.
