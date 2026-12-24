@@ -10,8 +10,16 @@
 # open it: change 127.0.0.1 under `door` to let others in (they still need a key).
 name: agentry-sandbox-standalone
 
+# Container logs are kept to 5 files of 10 MB each.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   sandbox:
+    logging: *logging
     image: ghcr.io/fakhrulfaiz/agentry-sandbox-service:${AGENTRY_SANDBOX_TAG:?set by the app}
     restart: unless-stopped
     network_mode: host
@@ -32,6 +40,7 @@ services:
       - data:/data
 
   door:
+    logging: *logging
     image: ghcr.io/fakhrulfaiz/agentry-sandbox-service:${AGENTRY_SANDBOX_TAG:?set by the app}
     restart: unless-stopped
     ports:
