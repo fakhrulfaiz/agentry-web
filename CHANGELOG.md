@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+## 0.8.19
+
 - 2026-12-24: Sandboxes, tab Runs on (was Machines): connect several sandbox services, each with a name, and see which one is not reachable. Choose where new work runs. (App and desktop app; needs the API of this date. On a server only an admin can change it.)
 - 2026-12-24: Desktop app: agents and bots work on This computer unless you choose a service. Connecting one no longer moves anything and no longer restarts Agentry. The service you had is taken over; the old Sandbox service window and tray item are gone.
 - 2026-12-24: Desktop app: Set up on this computer runs a sandbox service in your own Docker and connects it. Stop and Start are in its menu.
