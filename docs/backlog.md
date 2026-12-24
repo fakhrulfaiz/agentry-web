@@ -165,7 +165,7 @@ and the "Sandbox next" spec `2026-11-26-sandbox-next-design.md`).
    - [x] **Several actions in one call** (click, type, Enter), with one picture at the end; probably the biggest win. It ends at once on Stop, an unticked window, a new window or dialog, or an action that fails, and says which ones were done. The same checks for each action as today. M.
    - [x] After an action, go on when the window has stopped changing instead of always waiting 500 ms (`SETTLE_MS` in `link/acting.mjs`), 500 ms at most. S to M.
    - [x] Text first: a picture after an action only when asked for, or when the window tells no parts. S.
-   - [ ] Built 2026-12-24 (30, and 15 on battery); left: measure the processor at 30. Video at 30 pictures a second instead of 15 (`FPS` in `link/capture/capture.js`); measure the processor, and stay at 15 on battery. S.
+   - [x] Measured on Windows: 29 pictures a second at about 7% of the processor; 15 on battery is built, not measured. Video at 30 pictures a second instead of 15 (`FPS` in `link/capture/capture.js`); measure the processor, and stay at 15 on battery. S.
 3e. [x] DONE 2026-12-24 (on the branch `feat/agents-faster-safer` of agentry-sandbox, not released) **Limits for each access key, and an activity log**: `docs/keys.md` and `docs/security.md` there. Left: say which chat of Agentry did something (all of them use one key) S; a limit to some sandboxes only M.
 4. [x] DONE 2026-12-05 (Replay: recording + steps, player in the bot room). **Desktop recordings**: MP4 of the bot's screen, played back like browser recordings; feeds "Replay what the bot did". M.
 6. [ ] **More places**: Firecracker, Daytona (AGPL: run as a place, never embed) or Modal. L each.
