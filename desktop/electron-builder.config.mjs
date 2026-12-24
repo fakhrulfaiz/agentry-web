@@ -39,6 +39,7 @@ export default {
   ],
   // The default list plus the sound library Electron loads (named libasound2t64 from Ubuntu 24.04).
   deb: { depends: ['libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libuuid1', 'libsecret-1-0', 'libasound2t64 | libasound2'] },
+  rpm: { fpm: ['--rpm-posttrans', join(here, 'rpm-posttrans.sh')] },
   linux: { target: ['dir', 'AppImage', 'rpm', 'deb'], artifactName: 'Agentry-${version}.${ext}', category: 'Utility', icon: 'assets/icons', executableName: 'agentry', syncDesktopName: true },
   win: { target: ['nsis'], icon: 'assets/icon.png' },
   mac: { target: ['dmg'], category: 'public.app-category.productivity', icon: 'assets/icon.png' },
