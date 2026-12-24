@@ -3,7 +3,7 @@
 // process group, so `stop()` ends everything it started; `guard.mjs` (loaded into each child) ends the child when
 // the shell itself is gone.
 import { spawn as nodeSpawn } from 'node:child_process'
-import { closeSync, mkdirSync, openSync, statSync, truncateSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, renameSync, statSync, truncateSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 export const BACKOFF_MS = [1000, 2000, 4000]
@@ -36,7 +36,12 @@ function signalTree(child, signal) {
 function openLog(file) {
   if (!file) return 'ignore'
   mkdirSync(dirname(file), { recursive: true })
-  try { if (statSync(file).size > 5_000_000) truncateSync(file, 0) } catch { /* no file yet */ }
+  // A log over 5 MB becomes `<file>.1` (the one before it is replaced); if it cannot be moved, it is emptied.
+  try {
+    if (statSync(file).size > 5_000_000) {
+      try { renameSync(file, `${file}.1`) } catch { truncateSync(file, 0) }
+    }
+  } catch { /* no file yet */ }
   return openSync(file, 'a', 0o600)
 }
 

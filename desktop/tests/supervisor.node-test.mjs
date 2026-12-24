@@ -2,7 +2,10 @@ import { test } from 'node:test'
 import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { supervise } from '../supervisor.mjs'
 import { freePort } from '../ports.mjs'
 
@@ -110,4 +113,19 @@ test('two settings changes close together both count, and a quit during a restar
   await Promise.all([sup.restart({}), sup.stop()])
   assert.equal(sup.pid(), undefined)
   assert.throws(() => process.kill(pid, 0))
+})
+
+test('a log over 5 MB is kept as one previous file when the child starts', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentry-log-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const logFile = join(dir, 'api.log')
+  writeFileSync(logFile, 'x'.repeat(5_000_001))
+  writeFileSync(`${logFile}.1`, 'older')
+  const { spawn, children } = fakeSpawner()
+  const sup = supervise({ ...spec(), logFile }, { spawn })
+  assert.equal(statSync(logFile).size, 0)
+  assert.equal(statSync(`${logFile}.1`).size, 5_000_001)
+  const stopping = sup.stop()
+  children[0].emit('exit', 0, null)
+  await stopping
 })

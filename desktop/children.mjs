@@ -177,6 +177,8 @@ export async function startAgentry(opts, deps = {}) {
       AGENTRY_WORKSPACES: workspaceRoot,
       ...hostEnv(process.platform, { home: opts.hostHome ?? homedir(), userData, ...(opts.hostSystem ? { system: opts.hostSystem } : {}), ...(hostPath ? { path: hostPath } : {}) }),
       AGENTRY_PUBLIC_WEBHOOKS: '0',
+      // DSH's own telemetry stays off, as in the Docker image.
+      DSH_TELEMETRY_DISABLED: '1',
       // The agents that can be a brain or take a task: found on this computer's PATH, listed with an install command when missing.
       AGENTRY_CODING_TOOLS: 'claude-code,codex,gemini,opencode',
       ...(disabled.length ? { AGENTRY_FEATURES_DISABLE: disabled.join(',') } : {}),

@@ -79,6 +79,7 @@ test('the API child gets its database file under userData and public webhooks of
     const { env } = read('api.json')
     assert.equal(env.AGENTRY_DATABASE_FILE, join(userData, 'data', 'agentry.db'))
     assert.equal(env.AGENTRY_PUBLIC_WEBHOOKS, '0')
+    assert.equal(env.DSH_TELEMETRY_DISABLED, '1')
     assert.equal(env.AGENTRY_CODING_TOOLS, 'claude-code,codex,gemini,opencode')
     assert.equal(env.ELECTRON_RUN_AS_NODE, '1')
     assert.match(env.AGENTRY_LOCAL_KEY_HASH, /^sha256:[0-9a-f]{64}$/)
