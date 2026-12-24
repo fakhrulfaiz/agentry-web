@@ -962,6 +962,8 @@ export type BotComputerKind = 'shared' | 'own' | 'desktop' | 'sandbox' | 'server
 export interface BotComputerSetting {
   kind: BotComputerKind
   environment_id: string | null
+  /** The sandbox service it is on. */
+  service_id?: string
 }
 
 /** How a bot's computer is right now. */
@@ -970,6 +972,7 @@ export type BotComputerState = 'ready' | 'asleep' | 'starting' | 'unreachable' |
 /** One row of `GET /v1/agents/bots/computers`: a bot's computer, or a chat whose override differs. */
 export interface BotComputer {
   bot_id: string
+  service_id?: string
   room_id?: string
   kind: BotComputerKind
   environment_id: string | null
@@ -1012,7 +1015,7 @@ export interface UpdateBotParams {
   presence?: BotPresence
   contact_scope?: string[] | null
   environment_id?: string | null
-  computer?: { kind: BotComputerKind; environment_id?: string | null }
+  computer?: { kind: BotComputerKind; environment_id?: string | null; service_id?: string }
   record_screen?: boolean
   approval_mode?: ApprovalMode
   always_allow?: string[]
@@ -1050,7 +1053,7 @@ export interface Room {
   /** True while one turn owns the room; new lines queue instead of running in parallel. */
   busy: boolean
   /** This chat's own computer, or `null`/absent to use the bot's. */
-  computer?: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null } | null
+  computer?: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null; service_id?: string } | null
   /** `app`: a chat of the Ask Agentry button, where Agentry has its setup tools. Absent: a chat in Bot mode or a channel. */
   place?: 'app'
   created_at: string
@@ -1405,6 +1408,7 @@ export type SnapshotLevel = 'workspace' | 'disk' | 'memory'
 /** A saved copy of a sandbox (`GET /agents/environments/{id}/snapshots`). It outlives its environment. */
 export interface EnvironmentSnapshot {
   id: string
+  service_id?: string
   object: 'snapshot'
   /** The environment it was taken from; null once that environment was deleted, and for an uploaded snapshot. */
   environment_id: string | null
@@ -1420,8 +1424,42 @@ export interface EnvironmentSnapshot {
 }
 
 /** One place an Agentry Sandbox can run (a Docker host). */
+/** An Agentry Sandbox service this Agentry uses. Its key never leaves the API. */
+export interface SandboxService {
+  id: string
+  object: 'agent.sandbox_service'
+  name: string
+  /** Set on the server (`AGENTRY_SANDBOX_URL`); it cannot be changed here. */
+  managed: boolean
+  is_default: boolean
+  /** `no_chat_helper`: sandboxes start, but Agentry chats cannot run in them. */
+  state: 'ready' | 'down' | 'no_chat_helper'
+  code?: string
+  message?: string
+  /** Admins only, like `sandboxes`. */
+  address?: string
+  sandboxes?: number
+}
+
+export interface SandboxServiceList {
+  object: 'list'
+  here: 'computer' | 'server'
+  /** Where new sandboxes go; null is this machine. */
+  default_id: string | null
+  can_manage: boolean
+  data: SandboxService[]
+}
+
+export interface SandboxServiceTest {
+  ok: boolean
+  chat_helper?: 'ready' | 'missing' | 'unknown'
+  code?: 'invalid-url' | 'insecure' | 'key-empty' | 'refused' | 'timeout' | 'key-rejected' | 'not-sandbox' | 'server-error'
+  message?: string
+}
+
 export interface SandboxPlace {
   id: string
+  service_id?: string
   name: string
   kind: string
   default: boolean
@@ -1500,6 +1538,8 @@ export interface SandboxEnvironment {
   sandbox?: SandboxState
   /** Provider data; a desktop's choice shows as `desktop_browser` (chrome, edge or brave; absent is Chromium) and `desktop_firefox` (`1`). */
   provider_metadata?: Record<string, string>
+  /** Set in the browser: why its sandbox service cannot be asked now. */
+  unreachable?: string
 }
 
 /** Where a sandbox's setup is, while its state is `provisioning`. */

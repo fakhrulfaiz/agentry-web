@@ -45,7 +45,6 @@ export function createWindowController(deps) {
   let partition = deps.partition // one browser session per connection (`persist:conn-<id>`)
   let identity = { title: deps.title ?? 'Agentry', color: null }
   let notice = ''
-  let connectionsOptions // which of its two pages the connections window shows
   const pageUrl = (name) => pathToFileURL(join(deps.pagesDir, name)).href
 
   const allUp = () => state.api === 'up' && state.web === 'up'
@@ -110,7 +109,7 @@ export function createWindowController(deps) {
       mode = 'status'
       wc.loadFile(join(deps.pagesDir, 'status.html')).catch(() => {})
     })
-    if (mode === 'connections') wc.loadFile(join(deps.pagesDir, 'connections.html'), connectionsOptions)
+    if (mode === 'connections') wc.loadFile(join(deps.pagesDir, 'connections.html'))
     else if (mode === 'welcome') wc.loadFile(join(deps.pagesDir, '..', 'firstrun', 'index.html'), welcomeOptions)
     else if (allUp()) enterApp()
     else { mode = 'status'; wc.loadFile(join(deps.pagesDir, 'status.html')) }
@@ -153,7 +152,7 @@ export function createWindowController(deps) {
     },
     setNotice(text) { notice = text },
     /** The manage-servers page instead of the app; `leaveConnections` goes back. */
-    showConnections(view = 'servers') { mode = 'connections'; connectionsOptions = { query: { view } }; if (win) win.webContents.loadFile(join(deps.pagesDir, 'connections.html'), connectionsOptions) },
+    showConnections() { mode = 'connections'; if (win) win.webContents.loadFile(join(deps.pagesDir, 'connections.html')) },
     leaveConnections() { mode = 'status'; if (win) win.webContents.loadFile(join(deps.pagesDir, 'status.html')) },
     setIdentity(next) { identity = { title: next.title, color: next.color ?? null }; win?.setTitle(identity.title) },
   }

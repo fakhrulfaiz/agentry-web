@@ -1,4 +1,5 @@
 import type { SandboxEnvironment, SandboxPlace, SandboxTemplate } from '@/api/types'
+import { locationOf, placeOf, type Location } from '@/sandboxes/services'
 import { environmentLook, placeKindTitle, setupProgressText } from './format'
 
 export type StatusVariant = 'success' | 'warning' | 'error' | 'neutral'
@@ -28,12 +29,13 @@ export const isLocal = (env: SandboxEnvironment): boolean => env.provider === 'l
 
 /** A known place that is down: its sandboxes keep their last stored state and cannot be acted on. */
 export function unavailablePlace(env: SandboxEnvironment, places: SandboxPlace[]): SandboxPlace | undefined {
-  const place = places.find((p) => p.id === env.sandbox?.place)
+  const place = placeOf(env, places)
   return place && !place.available ? place : undefined
 }
 
 /** Why a sandbox is shown as unavailable, with the place's own reason when it has one. */
 export function unavailableText(env: SandboxEnvironment, places: SandboxPlace[]): string | null {
+  if (env.unreachable !== undefined) return env.unreachable
   const place = unavailablePlace(env, places)
   return place ? `Place unavailable: ${place.name}${place.reason ? ` (${place.reason})` : ''}` : null
 }
@@ -50,7 +52,7 @@ export function groupEnvironments(envs: SandboxEnvironment[], places: SandboxPla
   const out = { running: [] as SandboxEnvironment[], stopped: [] as SandboxEnvironment[], server: [] as SandboxEnvironment[], unavailable: [] as SandboxEnvironment[] }
   for (const env of envs) {
     if (isLocal(env)) out.server.push(env)
-    else if (unavailablePlace(env, places)) out.unavailable.push(env)
+    else if (unavailableText(env, places) !== null) out.unavailable.push(env)
     else if (isLive(env)) out.running.push(env)
     else out.stopped.push(env)
   }
@@ -71,7 +73,7 @@ export function summarize(envs: SandboxEnvironment[], places: SandboxPlace[] = [
 /** Where an environment runs, in words: the place's name, else the provider. */
 export function whereText(env: SandboxEnvironment, places: SandboxPlace[]): string | null {
   if (isLocal(env)) return 'this server'
-  const place = places.find((p) => p.id === env.sandbox?.place)
+  const place = placeOf(env, places)
   return place?.name ?? env.sandbox?.place ?? null
 }
 
@@ -131,7 +133,7 @@ export type ListFilter = 'all' | 'running' | 'stopped' | 'server' | 'unavailable
 /** Narrows the sandbox list by a search text (name, image, place name, template name) and a section filter; `place` is a place id or ''. */
 export function filterEnvironments(
   envs: SandboxEnvironment[],
-  opts: { query: string; filter: ListFilter; place: string },
+  opts: { query: string; filter: ListFilter; place: string; location?: string; locations?: readonly Location[] },
   places: SandboxPlace[],
   templates: Pick<SandboxTemplate, 'id' | 'name'>[],
 ): SandboxEnvironment[] {
@@ -142,9 +144,10 @@ export function filterEnvironments(
       const g = groupEnvironments([env], places)
       if (g[section].length === 0) return false
     }
+    if (opts.location && locationOf(env, opts.locations ?? [])?.id !== opts.location) return false
     if (opts.place && env.sandbox?.place !== opts.place) return false
     if (!q) return true
-    const placeName = places.find((p) => p.id === env.sandbox?.place)?.name ?? ''
+    const placeName = placeOf(env, places)?.name ?? ''
     const templateName = templates.find((t) => t.id === env.template_id)?.name ?? ''
     return [cardName(env), env.sandbox?.image ?? '', placeName, templateName].some((s) => s.toLowerCase().includes(q))
   })

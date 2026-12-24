@@ -30,7 +30,8 @@ import { signIn } from './signin.mjs'
 import { HEADER } from './capability.mjs'
 import { LOCAL_ID, createConnections, partitionFor } from './connections.mjs'
 import { registerConnectionsIpc } from './connections-ipc.mjs'
-import { createSandboxService } from './sandbox-service.mjs'
+import { handOverService } from './sandbox-service.mjs'
+import { createSandboxSetup, setupAction } from './sandbox-setup.mjs'
 import { dotPng } from './dots.mjs'
 import { createManager, titleFor } from './manager.mjs'
 import { createSessionGuard } from './sessions.mjs'
@@ -192,7 +193,6 @@ function run() {
       modelKey: () => { keyOnly = true; windows?.showWelcome({ only: 'key' }); lifecycle.onSecondInstance() },
       selectConnection: (id) => { void chooseConnection(id) },
       manageConnections: () => { windows?.showConnections(); lifecycle.onSecondInstance() },
-      manageSandbox: () => { windows?.showConnections('sandbox'); lifecycle.onSecondInstance() },
       workspaceFolder: async () => {
         const picked = await pickFolder()
         if (picked.canceled) return
@@ -213,7 +213,6 @@ function run() {
 
   app.whenReady().then(async () => {
     const secrets = createSecrets({ safeStorage, dir: join(userData, 'secrets') })
-    const sandboxService = createSandboxService({ secrets, settings: () => settings, save: (change) => applySettings(change) })
     if (settings.firstRun && !noWindow) {
       setAutostart(settings.autostart, process.platform, { app, fs, home: homedir(), exec: process.env.APPIMAGE ?? process.execPath })
     }
@@ -241,7 +240,7 @@ function run() {
         openExternal: (url) => { void shell.openExternal(url) },
         changed: () => { if (handle) void listBrains({ apiUrl: handle.apiUrl, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } }, { refresh: true }) },
       })
-      handle = await startAgentry({ trustedHosts, hostPath, cuaDriver: screenDriverFor(resources), browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState, sandbox: () => sandboxService.launch() })
+      handle = await startAgentry({ trustedHosts, hostPath, cuaDriver: screenDriverFor(resources), browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)
@@ -249,7 +248,22 @@ function run() {
       return
     }
 
-    handle.ready.then(() => { shareControl?.restore(); screenState.start() }).catch(() => {})
+    /** One call to this computer's own API. */
+    const callApi = async (method, path, body) => {
+      const res = await fetch(`${handle.apiUrl}/v1${path}`, { method, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', 'content-type': 'application/json', [HEADER]: handle.launchToken }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30_000) })
+      return { status: res.status, body: await res.json().catch(() => null) }
+    }
+    handle.ready.then(async () => {
+      shareControl?.restore(); screenState.start()
+      const saved = await handOverService({ secrets, settings: () => settings, save: (change) => applySettings(change), call: callApi })
+      if (saved === 'kept') console.error('the saved sandbox service was not taken over; trying again at the next start')
+    }).catch(() => {})
+    const dockerPath = hostPathOf(process.platform)
+    const sandboxSetup = createSandboxSetup({
+      composeFile: app.isPackaged ? join(process.resourcesPath, 'sandbox-setup', 'compose.yaml') : join(here, 'sandbox-setup', 'compose.yaml'),
+      docker: () => findProgram('docker', dockerPath), env: () => agentEnv(process.platform, { home: homedir(), path: dockerPath }), call: callApi,
+      ...(process.env.AGENTRY_SANDBOX_TAG ? { tag: process.env.AGENTRY_SANDBOX_TAG } : {}),
+    })
 
     if (noWindow) {
       // Windows has no signal a windowless app can be sent, and a GUI-subsystem exe gets no stdin: creating
@@ -299,7 +313,7 @@ function run() {
       signIn, appVersion: app.getVersion(), colors: DOT_COLORS,
       onChange: () => { tray?.refresh(trayState()); windows?.get()?.webContents.send('connections:changed') },
     })
-    registerConnectionsIpc({ ipcMain, pageUrl: windows.pageUrl('connections.html'), manager, sandbox: { service: sandboxService, changed: () => handle.updateSandbox(), guide: () => { void shell.openExternal('https://github.com/fakhrulfaiz/agentry-sandbox/tree/main/docker') } } })
+    registerConnectionsIpc({ ipcMain, pageUrl: windows.pageUrl('connections.html'), manager })
     app.on('browser-window-focus', () => manager.focus())
     manager.start()
     windows.setState(handle.state())
@@ -324,7 +338,7 @@ function run() {
         },
       },
     })
-    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true), places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value), 'ui-state': () => ({ ui: settings.ui ?? 'both' }),
+    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true), places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), 'sandbox-setup': (input) => setupAction(sandboxSetup, input?.action), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value), 'ui-state': () => ({ ui: settings.ui ?? 'both' }),
         // This computer's screen for its view beside a bot's chat: one picture of the main screen, only to the app's own local page (checked by origin in folder-dialog.mjs). Wayland asks through a system dialog each time, so there it is not offered.
         'screen-frame': async () => {
           if (process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland') return { error: 'unsupported' }
@@ -334,7 +348,7 @@ function run() {
           return { image: `data:image/jpeg;base64,${main.thumbnail.toJPEG(72).toString('base64')}`, width: size.width, height: size.height, busy: screenState.get().busy, stopped: screenState.get().stopped }
         },
         'screen-stop': async (on) => { const next = await screenState.stop(on === true); tray?.refresh(trayState()); return { ok: true, stopped: next.stopped } }, 'ui-set': async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; await trayState().handlers.ui(scope); tray?.refresh(trayState()); return { ok: true } } },
-      actions: { 'servers': () => trayState().handlers.manageConnections(), 'sandbox': () => trayState().handlers.manageSandbox(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
+      actions: { 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
     if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
     // Setup was finished before it had these steps: show only the new ones (what the window shows, the brain).
     else if (settings.setupSeen < SETUP_VERSION) { keyOnly = true; windows.showWelcome({ only: 'new' }) }

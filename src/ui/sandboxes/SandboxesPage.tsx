@@ -37,12 +37,13 @@ import {
 } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useState, useMemo } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
-import type { EnvironmentSnapshot, Me, SandboxEnvironment, SandboxProvider, SandboxRuntimes, SandboxTemplate } from '@/api/types'
+import type { EnvironmentSnapshot, Me, SandboxEnvironment, SandboxPlace, SandboxProvider, SandboxRuntimes, SandboxServiceList, SandboxTemplate } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid, EntityCard, Fact } from '@/ui/cards/EntityCard'
 import { IconTile } from '@/ui/shared/IconTile'
-import { environmentName, fieldWords, providerBlurb, providerTitle, templateSummary, placesToRun } from './format'
-import { defaultPlace, initialProvider, RunsOnPicker } from './RunsOnPicker'
+import { environmentName, fieldWords, providerBlurb, providerTitle, templateSummary, placesToRun, initialPlace, placeKindTitle, gpuLabel } from './format'
+import { locationOf, locationsOf, markUnreachable, namePlaces, placeOf, startLocation, type Location } from '@/sandboxes/services'
+import { WhereField } from './WhereField'
 import { TemplateDetailsDialog } from './TemplateDetails'
 import { TemplateEditorDialog } from './TemplateEditorDialog'
 import { EnvironmentCard, Section } from './EnvironmentCard'
@@ -57,12 +58,11 @@ import { useCachedState } from '@/ui/page-cache'
 import { Entrance } from '@/ui/shared/Entrance'
 import { usePageScope } from '@/ui/shared/page-scope'
 import { useInBotMode } from '@/ui/shell/section-href'
-import { MachinesTab } from './MachinesTab'
+import { RunsOnTab } from './RunsOnTab'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
-import { desktopAction, useInDesktopApp } from '@/ui/shared/choose-folder'
 
 const COLUMN_WIDTH = 1000
-type View = 'environments' | 'templates' | 'machines'
+type View = 'environments' | 'templates' | 'runs-on'
 /** While any environment is changing state, the list refreshes this often. */
 const SETTLING_POLL_MS = 3000
 
@@ -73,14 +73,13 @@ function Meta({ icon, children }: { icon: typeof FolderOpenIcon; children: strin
 const providerIcon = (name: string) => (name === 'local' ? ServerIcon : CubeTransparentIcon)
 const settling = (env: SandboxEnvironment) => env.status === 'pending' || env.sandbox?.state === 'provisioning' || env.sandbox?.state === 'deleting'
 
-type NewEnvironmentInput = { templateId?: string; provider?: string; name?: string; place?: string; snapshotId?: string }
+type NewEnvironmentInput = { templateId?: string; provider?: string; serviceId?: string; name?: string; place?: string; snapshotId?: string }
 
 function NewEnvironmentDialog({
-  isOpen, onClose, templates, providers: offered, snapshots, environments, onCreate,
-}: { isOpen: boolean; onClose(): void; templates: SandboxTemplate[]; providers: SandboxProvider[]; snapshots: EnvironmentSnapshot[]; environments: SandboxEnvironment[]; onCreate(input: NewEnvironmentInput): void }) {
-  const providers = useMemo(() => placesToRun(offered), [offered])
+  isOpen, onClose, templates, locations, places, snapshots, environments, onCreate,
+}: { isOpen: boolean; onClose(): void; templates: SandboxTemplate[]; locations: Location[]; places: SandboxPlace[]; snapshots: EnvironmentSnapshot[]; environments: SandboxEnvironment[]; onCreate(input: NewEnvironmentInput): void }) {
   const [name, setName] = useState('')
-  const [provider, setProvider] = useState('')
+  const [where, setWhere] = useState('')
   const [place, setPlace] = useState('')
   const [templateId, setTemplateId] = useState('')
   const [snapshotId, setSnapshotId] = useState('')
@@ -88,24 +87,34 @@ function NewEnvironmentDialog({
   useEffect(() => {
     if (!isOpen) return
     setName('')
-    const first = initialProvider(providers)
-    setProvider(first)
-    setPlace(defaultPlace(providers.find((p) => p.name === first)))
+    pick(startLocation(locations)?.id ?? '')
+    // Starts over only when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen])
+
+  const at = locations.find((l) => l.id === where)
+  const provider = at?.provider ?? ''
+  const machinesAt = (location: Location | undefined) => (location?.provider === 'sandbox' ? places.filter((p) => p.service_id === undefined || p.service_id === location.serviceId) : [])
+  const machines = machinesAt(at)
+  function pick(id: string) {
+    setWhere(id)
+    setPlace(initialPlace(machinesAt(locations.find((l) => l.id === id))))
     setTemplateId('')
     setSnapshotId('')
-  }, [isOpen, providers])
-
+  }
   // Only templates made for the chosen place can start here.
   const fitting = templates.filter((t) => t.provider === provider)
   const chosen = fitting.find((t) => t.id === templateId)
   const names = new Map(environments.map((e) => [e.id, environmentName(e)]))
-  const snapshot = snapshots.find((x) => x.id === snapshotId)
+  // A snapshot starts only on the service that holds it.
+  const offered = snapshots.filter((x) => x.service_id === undefined || at?.serviceId === undefined || x.service_id === at.serviceId)
+  const snapshot = offered.find((x) => x.id === snapshotId)
   // A disk or running-state snapshot only starts where it was taken.
   const locked = snapshot !== undefined && snapshot.level !== 'workspace'
 
   // Setting up a sandbox can take minutes: the server answers at once with a record that is still setting up, and the list shows it.
   function create() {
-    onCreate({ ...(snapshot ? { snapshotId: snapshot.id } : templateId ? { templateId } : {}), ...(provider ? { provider } : {}), ...(provider === 'sandbox' && (locked ? snapshot.place : place) ? { place: locked ? snapshot.place : place } : {}), ...(name.trim() ? { name: name.trim() } : {}) })
+    onCreate({ ...(snapshot ? { snapshotId: snapshot.id } : templateId ? { templateId } : {}), ...(provider ? { provider } : {}), ...(at?.serviceId ? { serviceId: at.serviceId } : {}), ...(provider === 'sandbox' && (locked ? snapshot.place : place) ? { place: locked ? snapshot.place : place } : {}), ...(name.trim() ? { name: name.trim() } : {}) })
     onClose()
   }
 
@@ -116,14 +125,16 @@ function NewEnvironmentDialog({
         content={
           <LayoutContent>
             <VStack gap={4}>
+              {locations.length > 0 && <WhereField locations={locations} value={where || undefined} onChange={pick} />}
+              {machines.length > 1 && (
+                <Selector
+                  label="Machine"
+                  options={machines.map((pl) => ({ value: pl.id, label: pl.name, description: [placeKindTitle(pl.kind), pl.available ? gpuLabel(pl.gpus?.count) : (pl.reason ?? 'Not available right now.')].filter(Boolean).join(', '), disabled: !pl.available }))}
+                  value={place || undefined}
+                  onChange={(v) => { if (v) { setPlace(v); setTemplateId(''); setSnapshotId('') } }}
+                />
+              )}
               <TextInput label="Name" isOptional placeholder="Data analysis" value={name} onChange={setName} />
-              {providers.length > 0 && <RunsOnPicker
-                providers={providers}
-                value={provider}
-                place={place}
-                onChange={(p) => { setProvider(p); setPlace(defaultPlace(providers.find((x) => x.name === p))); setTemplateId(''); setSnapshotId('') }}
-                onPlaceChange={(p, pl) => { setProvider(p); setPlace(pl); setTemplateId(''); setSnapshotId('') }}
-              />}
               <Selector
                 label="Template"
                 options={[{ value: '', label: 'Start from nothing' }, ...fitting.map((t) => ({ value: t.id, label: t.name || 'Untitled template', description: templateSummary(t) }))]}
@@ -131,11 +142,11 @@ function NewEnvironmentDialog({
                 onChange={setTemplateId}
                 isDisabled={fitting.length === 0 || snapshot !== undefined}
               />
-              {provider === 'sandbox' && snapshots.length > 0 && (
+              {provider === 'sandbox' && offered.length > 0 && (
                 <Selector
                   label="Start from a snapshot"
                   isOptional
-                  options={[{ value: '', label: 'No snapshot' }, ...snapshots.map((x) => ({ value: x.id, label: x.name, description: `${levelShort[x.level]} · ${snapshotSource(x, names)} · ${ago(x.created_at)}` }))]}
+                  options={[{ value: '', label: 'No snapshot' }, ...offered.map((x) => ({ value: x.id, label: x.name, description: `${levelShort[x.level]} · ${snapshotSource(x, names)} · ${ago(x.created_at)}` }))]}
                   value={snapshotId}
                   onChange={setSnapshotId}
                 />
@@ -150,7 +161,7 @@ function NewEnvironmentDialog({
           <LayoutFooter hasDivider>
             <HStack gap={2} hAlign="end">
               <Button label="Cancel" variant="ghost" onClick={onClose} />
-              <Button label="Create sandbox" variant="primary" isDisabled={!provider} onClick={create} />
+              <Button label="Create sandbox" variant="primary" isDisabled={at === undefined || at.isDown} onClick={create} />
             </HStack>
           </LayoutFooter>
         }
@@ -202,11 +213,14 @@ function ProviderCard({ provider: p, runtimes }: { provider: SandboxProvider; ru
 }
 
 export function SandboxesPage() {
-  const inApp = useInDesktopApp()
   const [view, setView] = useState<View>('environments')
+  // Settings and bots link straight to where things run.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('view') === 'runs-on') setView('runs-on') }, [])
   const scope = usePageScope()
   const inBots = useInBotMode()
-  const [environments, setEnvironments] = useCachedState<SandboxEnvironment[]>('sandboxes.environments')
+  const [loadedEnvironments, setEnvironments] = useCachedState<SandboxEnvironment[]>('sandboxes.environments')
+  const [services, setServices] = useCachedState<SandboxServiceList>('sandboxes.services')
+  const environments = useMemo(() => (loadedEnvironments === null ? null : markUnreachable(loadedEnvironments, services)), [loadedEnvironments, services])
   const [templates, setTemplates] = useCachedState<SandboxTemplate[]>('sandboxes.templates')
   const [providers, setProviders] = useCachedState<SandboxProvider[]>('sandboxes.providers')
   // The desktop app: its server is this computer, so "This server" would be a second name for it.
@@ -282,6 +296,7 @@ export function SandboxesPage() {
       // Not an admin (or an older API without /me): no admin controls.
       api.getMe().then(setMe, () => setMe(null))
       api.listSandboxRuntimes().then(setRuntimes, () => undefined)
+      Promise.resolve().then(() => api.listSandboxServices()).then((list) => { if (list?.data !== undefined) setServices(list) }, () => undefined)
       api.listAllEnvironmentSnapshots().then((page) => setSnapshots(page.data), () => undefined)
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
@@ -305,17 +320,21 @@ export function SandboxesPage() {
     return () => clearInterval(timer)
   }, [anySettling])
 
-  const places = (providers ?? []).flatMap((p) => p.places ?? [])
+  const places = useMemo(() => namePlaces((providers ?? []).flatMap((p) => p.places ?? []), services), [providers, services])
+  const locations = useMemo(() => locationsOf(providers ?? [], services), [providers, services])
   const [query, setQuery] = useState('')
   const [listFilter, setListFilter] = useState<ListFilter>('all')
   const [placeFilter, setPlaceFilter] = useState('')
-  const shown = filterEnvironments(environments ?? [], { query, filter: listFilter, place: placeFilter }, places, templates ?? [])
+  const [locationFilter, setLocationFilter] = useState('')
+  const shown = filterEnvironments(environments ?? [], { query, filter: listFilter, place: placeFilter, location: locationFilter, locations }, places, templates ?? [])
   // In Bot mode the bots' computers come first, in a section of their own.
   const featured = scope === null ? [] : shown.filter((e) => scope.featuredEnvironmentIds.has(e.id))
   const groups = groupEnvironments(scope === null ? shown : shown.filter((e) => !scope.featuredEnvironmentIds.has(e.id)), places)
-  const usedPlaces = places.filter((p) => (environments ?? []).some((e) => e.sandbox?.place === p.id))
-  const filtering = query.trim() !== '' || listFilter !== 'all' || placeFilter !== ''
-  const clearFilters = () => { setQuery(''); setListFilter('all'); setPlaceFilter('') }
+  // The location is a filter once there are several; a machine only where one service has several.
+  const usedLocations = locations.filter((l) => (environments ?? []).some((e) => locationOf(e, locations)?.id === l.id))
+  const usedPlaces = usedLocations.length > 1 ? [] : places.filter((p) => (environments ?? []).some((e) => placeOf(e, places) === p))
+  const filtering = query.trim() !== '' || listFilter !== 'all' || placeFilter !== '' || locationFilter !== ''
+  const clearFilters = () => { setQuery(''); setListFilter('all'); setPlaceFilter(''); setLocationFilter('') }
   const orphans = snapshots.filter((x) => x.environment_id === null || !(environments ?? []).some((e) => e.id === x.environment_id))
   const chatsByEnv = useEnvironmentChats()
   // Coming back to the tab shows the machines' current state.
@@ -371,10 +390,9 @@ export function SandboxesPage() {
             <HStack gap={1} vAlign="center" role="group" aria-label="Sandboxes view">
               <ToggleButton label="Sandboxes" size="sm" isPressed={view === 'environments'} onPressedChange={() => setView('environments')} />
               <ToggleButton label="Templates" size="sm" isPressed={view === 'templates'} onPressedChange={() => setView('templates')} />
-              <ToggleButton label="Machines" size="sm" isPressed={view === 'machines'} onPressedChange={() => setView('machines')} />
+              <ToggleButton label="Runs on" size="sm" isPressed={view === 'runs-on'} onPressedChange={() => setView('runs-on')} />
             </HStack>
           </StackItem>
-          {inApp && <Button label="Sandbox service" onClick={() => desktopAction('sandbox')} />}
           {view === 'environments' && <Button label="New sandbox" variant="primary" onClick={() => setDialog('environment')} />}
           {view === 'templates' && <Button label="New template" variant="primary" onClick={() => setDialog('template')} />}
         </HStack>
@@ -401,6 +419,9 @@ export function SandboxesPage() {
                       <ToggleButton key={value} label={label} size="sm" isPressed={listFilter === value} onPressedChange={() => setListFilter(value)} />
                     ))}
                   </HStack>
+                  {usedLocations.length > 1 && (
+                    <Selector label="Where" isLabelHidden size="sm" value={locationFilter} onChange={(v) => setLocationFilter(v ?? '')} options={[{ value: '', label: 'Everywhere' }, ...usedLocations.map((l) => ({ value: l.id, label: l.name }))]} />
+                  )}
                   {usedPlaces.length > 1 && (
                     <Selector label="Place" isLabelHidden size="sm" value={placeFilter} onChange={(v) => setPlaceFilter(v ?? '')} options={[{ value: '', label: 'All places' }, ...usedPlaces.map((p) => ({ value: p.id, label: p.name }))]} />
                   )}
@@ -411,7 +432,7 @@ export function SandboxesPage() {
                     <Button label="Clear" size="sm" variant="ghost" onClick={clearFilters} />
                   </HStack>
                 )}
-                {([['Bot computers', featured], ['Running', groups.running], ['Stopped', groups.stopped], [serverTitle, groups.server], ['Place unavailable', groups.unavailable]] as const).map(([title, list]) =>
+                {([['Bot computers', featured], ['Running', groups.running], ['Stopped', groups.stopped], [serverTitle, groups.server], ['Not reachable', groups.unavailable]] as const).map(([title, list]) =>
                   list.length === 0 ? null : (
                     <Section key={title} title={title} count={list.length}>
                       {list.map((env) => (
@@ -484,7 +505,7 @@ export function SandboxesPage() {
               </CardGrid>
             )
           ) : (
-            <MachinesTab me={me} places={places} onChanged={() => void load()}>
+            <RunsOnTab locations={locations} services={services} environments={environments} places={places} me={me} onServices={setServices} onChanged={() => void load()}>
               {providers.length === 0 ? (
                 <EmptyState icon={<Icon icon={CommandLineIcon} size="lg" color="secondary" />} title="No providers registered." description="The server has no sandbox provider configured." />
               ) : (
@@ -495,12 +516,12 @@ export function SandboxesPage() {
                   </CardGrid>
                 </VStack>
               )}
-            </MachinesTab>
+            </RunsOnTab>
           )}
         </Entrance>
       </VStack>
 
-      <NewEnvironmentDialog isOpen={dialog === 'environment'} onClose={() => setDialog(null)} templates={templates ?? []} providers={providers ?? []} snapshots={snapshots.filter((x) => x.state === 'ready')} environments={environments ?? []} onCreate={startCreate} />
+      <NewEnvironmentDialog isOpen={dialog === 'environment'} onClose={() => setDialog(null)} templates={templates ?? []} locations={locations} places={places} snapshots={snapshots.filter((x) => x.state === 'ready')} environments={environments ?? []} onCreate={startCreate} />
       <NewFromDialog snapshot={snapNewFrom} onClose={() => setSnapNewFrom(null)} onCreated={() => void load()} />
       <AlertDialog
         isOpen={snapDeleting !== null}

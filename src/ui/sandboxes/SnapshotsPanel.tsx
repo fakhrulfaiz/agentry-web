@@ -95,7 +95,7 @@ function SaveDialog({ environmentId, levels, isOpen, onClose, onSaved }: {
   )
 }
 
-function UploadDialog({ isOpen, onClose, onUploaded }: { isOpen: boolean; onClose(): void; onUploaded(snapshot: EnvironmentSnapshot): void }) {
+function UploadDialog({ isOpen, serviceId, onClose, onUploaded }: { isOpen: boolean; serviceId?: string; onClose(): void; onUploaded(snapshot: EnvironmentSnapshot): void }) {
   const [file, setFile] = useState<File | null>(null)
   const [name, setName] = useState('')
   const [progress, setProgress] = useState<number | null>(null)
@@ -113,7 +113,7 @@ function UploadDialog({ isOpen, onClose, onUploaded }: { isOpen: boolean; onClos
     setError(null)
     setProgress(0)
     try {
-      const snap = await api.importEnvironmentSnapshot(file, { ...(name.trim() ? { name: name.trim() } : {}), onProgress: setProgress })
+      const snap = await api.importEnvironmentSnapshot(file, { ...(name.trim() ? { name: name.trim() } : {}), ...(serviceId ? { serviceId } : {}), onProgress: setProgress })
       onUploaded(snap)
       onClose()
     } catch (err) {
@@ -215,8 +215,10 @@ export function SnapshotList({ label, snaps, onRestore, onNewFrom, onDelete }: {
   )
 }
 
-export function SnapshotsPanel({ environmentId, levels, canSave, onRestored, onNewEnvironment, onCount }: {
+export function SnapshotsPanel({ environmentId, serviceId, levels, canSave, onRestored, onNewEnvironment, onCount }: {
   environmentId: string
+  /** The sandbox service it is on; only that service's snapshots can be restored here. */
+  serviceId?: string
   /** The levels this sandbox's place can take. */
   levels: readonly SnapshotLevel[]
   /** False while the sandbox is not in a state that can be snapshotted. */
@@ -329,7 +331,7 @@ export function SnapshotsPanel({ environmentId, levels, canSave, onRestored, onN
           <SnapshotList label="Uploaded snapshots" snaps={others} onRestore={setRestoring} onNewFrom={setNewFrom} onDelete={setDeleting} />
         </VStack>
       )}
-      <UploadDialog isOpen={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={(snap) => setOthers((cur) => [snap, ...cur])} />
+      <UploadDialog isOpen={uploadOpen} {...(serviceId ? { serviceId } : {})} onClose={() => setUploadOpen(false)} onUploaded={(snap) => setOthers((cur) => [snap, ...cur])} />
       <SaveDialog
         environmentId={environmentId}
         levels={levels}

@@ -4,9 +4,14 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-24: Sandboxes, tab Runs on (was Machines): connect several sandbox services, each with a name, and see which one is not reachable. Choose where new work runs. (App and desktop app; needs the API of this date. On a server only an admin can change it.)
+- 2026-12-24: Desktop app: agents and bots work on This computer unless you choose a service. Connecting one no longer moves anything and no longer restarts Agentry. The service you had is taken over; the old Sandbox service window and tray item are gone.
+- 2026-12-24: Desktop app: Set up on this computer runs a sandbox service in your own Docker and connects it. Stop and Start are in its menu.
+- 2026-12-24: A bot's computer has two settings, Computer and Where. New chats, new sandboxes, snapshots and machines also say which service they are on.
+- 2026-12-24: Security: a bot or chat whose sandbox service is off or removed says so. It never works on this computer or the server instead.
 - 2026-12-24: Fix: chats and bots in an isolated sandbox work in the desktop app ("agentry-sbx-runtime ... never started"). The build left out four DSH packages they need, and gave the API its own copy of DSH's packages in another version (rc.5 beside rc.4). The API now sits inside `resources/dsh` and uses DSH's one copy, as in the server image; the build stops when a package is missing or doubled (`scripts/desktop-check-modules.mjs`). Run `scripts/desktop-assemble.sh` again before `pnpm desktop:dev`. (Desktop app; the server image was always right.)
 - 2026-12-24: Fix: opening a deleted sandbox (Back, or its card) says that it no longer exists, instead of "This page couldn't load". A sandbox you delete leaves the list at once, and Back skips its page.
-- 2026-12-24: Sandboxes, Machines tab: the desktop app no longer shows "This server" beside "This computer". Old sandboxes of that kind are called "Agentry's folder" there.
+- 2026-12-24: Sandboxes: the desktop app no longer shows "This server" beside "This computer". Old sandboxes of that kind are called "Agentry's folder" there.
 - 2026-12-24: Agentry does more. Behind the Ask Agentry button it builds, runs, tests and repairs workflows, works on the Kanban board and changes your bots' settings. In Bots and Telegram it has a computer, with a shell and files. It remembers and learns in both. It asks before each change, by your approval level. (App and desktop app; needs the API of this date.)
 - 2026-12-24: Agentry has settings like other bots: computer, approvals, screen recording, tools, apps, add-ons, skills and subagents. Its name and instructions stay fixed.
 - 2026-12-24: Tools: two new groups, Workflows and Kanban board, off until you switch them on for an agent or bot. Apps in an agent's or bot's settings also lists your MCP servers and add-ons, a switch each.

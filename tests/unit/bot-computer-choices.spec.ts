@@ -1,17 +1,52 @@
 import { describe, expect, it } from 'vitest'
-import { computerChoices, kindHere } from '@/ui/bots/computer'
+import type { SandboxEnvironment, SandboxPlace, SandboxProvider, SandboxServiceList } from '@/api/types'
+import { isLoopback, locationOf, locationsOf, markUnreachable, namePlaces, placeOf, startLocation } from '@/sandboxes/services'
+import { computerChoices, computerLocation, computerTitle } from '@/ui/bots/computer'
 
-const look = (places: { here: boolean; sandboxes: boolean }) => computerChoices(places).map((c) => `${c.title}${c.needsSandbox ? ' (off)' : ''}`)
+const provider = (name: string, more: Partial<SandboxProvider> = {}): SandboxProvider => ({ object: 'sandbox.provider', name, default: false, capabilities: { templateFields: [], files: true, exec: true }, ...more }) as SandboxProvider
+const list = (here: 'computer' | 'server', ...rows: Array<[id: string, name: string, state?: 'ready' | 'down']>): SandboxServiceList => ({
+  object: 'list', here, default_id: null, can_manage: true,
+  data: rows.map(([id, name, state = 'ready']) => ({ id, object: 'agent.sandbox_service', name, managed: false, is_default: false, state, ...(state === 'down' ? { message: 'The sandbox service is not reachable' } : {}) })),
+})
+const box = (service: string | undefined, id = 'env_1'): SandboxEnvironment => ({ id, object: 'agent.environment', type: 'self_hosted', status: 'connected', provider: 'sandbox', created_at: 1, sandbox: { state: 'running', place: 'service' }, provider_metadata: service === undefined ? {} : { service_id: service } }) as SandboxEnvironment
+
+describe('where things run', () => {
+  it('the desktop app: this computer first and by default, then the services; one that is down says why and is never the start', () => {
+    const services = list('computer', ['sbs_a', 'Home Docker'], ['sbs_b', 'Office', 'down'])
+    const locations = locationsOf([provider('local'), provider('host'), provider('sandbox')], services)
+    expect(locations.map((l) => `${l.name}${l.isDown ? ' (down)' : ''}`)).toEqual(['This computer', 'Home Docker', 'Office (down)'])
+    expect(startLocation(locations)?.name).toBe('This computer')
+    expect(startLocation(locationsOf([provider('host')], { ...services, default_id: 'sbs_b', data: services.data.map((s) => ({ ...s, is_default: s.id === 'sbs_b' })) }))?.name).toBe('This computer')
+  })
+  it('an older API without the list still offers its one sandbox service', () => {
+    expect(locationsOf([provider('local'), provider('sandbox', { default: true })], null).map((l) => [l.name, l.isDefault])).toEqual([['This server', false], ['Isolated sandbox', true]])
+  })
+  it('two services with the same machine id are not mixed up, and a sandbox of a removed service is unreachable, never on another', () => {
+    const services = list('server', ['sbs_a', 'Home Docker'], ['sbs_b', 'Office'])
+    const machine = (service: string) => ({ id: 'service', name: 'Docker', service_id: service, kind: 'docker', default: true, available: true, capabilities: { reset: true, isolated: true, gpu: false } }) as SandboxPlace
+    const places = namePlaces([machine('sbs_a'), machine('sbs_b')], services)
+    expect(placeOf(box('sbs_b'), places)?.name).toBe('Office')
+    const locations = locationsOf([provider('local')], services)
+    expect(locationOf(box('sbs_gone'), locations)).toBeUndefined()
+    expect(markUnreachable([box('sbs_a'), box('sbs_gone')], services).map((e) => e.unreachable)).toEqual([undefined, 'Its sandbox service is not connected'])
+  })
+  it('knows an address that is the server itself', () => {
+    expect(['http://127.0.0.1:3090', 'http://localhost:3090', 'http://[::1]:3090', 'https://sandbox.example.com', 'nonsense'].map(isLoopback)).toEqual([true, true, true, false, false])
+  })
+})
 
 describe('what a bot can work on', () => {
-  it('on your own machine: this computer first; what needs a sandbox is off until one is connected', () => {
-    expect(look({ here: true, sandboxes: false })).toEqual(['This computer', 'A folder you choose', 'Shared computer (off)', 'Its own computer (off)', 'A desktop it can use (off)'])
-    expect(look({ here: true, sandboxes: true })).toEqual(['This computer', 'A sandbox or folder you choose', 'Shared computer', 'Its own computer', 'A desktop it can use'])
-    expect(look({ here: false, sandboxes: true })).toEqual(['Shared computer', 'Its own computer', 'A desktop it can use', 'A sandbox you choose', 'This server, no sandbox'])
+  it('its own folder or one you choose on this computer; the four sandbox kinds on a service; nothing to choose on a server', () => {
+    const kinds = (name: string) => computerChoices({ provider: name }).map((c) => c.kind)
+    expect(kinds('host')).toEqual(['server', 'sandbox'])
+    expect(kinds('sandbox')).toEqual(['shared', 'own', 'desktop', 'sandbox'])
+    expect(kinds('local')).toEqual(['server'])
   })
-  it('a sandbox kind runs on this computer while there is no sandbox service', () => {
-    expect(kindHere('shared', { here: true, sandboxes: false })).toBe('server')
-    expect(kindHere('shared', { here: true, sandboxes: true })).toBe('shared')
-    expect(kindHere('sandbox', { here: true, sandboxes: false })).toBe('sandbox')
+  it('is on the service it names; one that is gone is nowhere, not on this computer', () => {
+    const locations = locationsOf([provider('host')], list('computer', ['sbs_a', 'Home Docker'], ['sbs_b', 'Office']))
+    expect(computerLocation({ kind: 'own', environment_id: null, service_id: 'sbs_b' }, locations, null)?.name).toBe('Office')
+    expect(computerLocation({ kind: 'own', environment_id: null, service_id: 'sbs_gone' }, locations, null)).toBeUndefined()
+    expect(computerTitle({ kind: 'shared', environment_id: null, service_id: 'sbs_a' }, locations)).toBe('Shared computer on Home Docker')
+    expect(computerTitle({ kind: 'server', environment_id: null }, locations)).toBe('This computer')
   })
 })

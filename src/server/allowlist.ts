@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'coding-agents', 'harnesses', 'external', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features', 'devices', 'screen', 'addons'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'coding-agents', 'harnesses', 'external', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features', 'devices', 'screen', 'addons', 'sandbox-services', 'sandbox-default'])
 
-type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'device' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'coding_agent' | 'workflow' | 'workflow_part' | 'screen_app' | 'external_provider' | 'external_agent' | 'addon' }
+type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'device' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'coding_agent' | 'workflow' | 'workflow_part' | 'screen_app' | 'external_provider' | 'external_agent' | 'addon' | 'sandbox_service' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -67,6 +67,8 @@ const WORKFLOW_ID = /^wf_[a-f0-9]{32}$/
 const MCP_SERVER_ID = /^mcps_[a-f0-9]{32}$/
 /** Add-on ids. */
 const ADDON_ID = /^addon_[a-f0-9]{32}$/
+/** Sandbox service ids; `default` is the one set on the server. */
+const SANDBOX_SERVICE_ID = /^(?:default|sbs_[a-f0-9]{32})$/
 /** Kanban card ids. */
 const KANBAN_CARD_ID = /^kb_[a-f0-9]{32}$/
 
@@ -174,6 +176,11 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'mcp_servers', { id: 'mcp_server' }, 'call'] },
   // Add-ons: programs that bring chat tools and workflow steps (the POST carries their key to the API, which never gives it back).
   { methods: ['GET', 'POST'], segments: ['agents', 'addons'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'sandbox-services'] },
+  { methods: ['POST'], segments: ['agents', 'sandbox-services', 'test'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'sandbox-services', { id: 'sandbox_service' }] },
+  { methods: ['POST'], segments: ['agents', 'sandbox-services', { id: 'sandbox_service' }, 'check'] },
+  { methods: ['POST'], segments: ['agents', 'sandbox-default'] },
   { methods: ['POST', 'DELETE'], segments: ['agents', 'addons', { id: 'addon' }] },
   { methods: ['POST'], segments: ['agents', 'addons', { id: 'addon' }, 'check'] },
   // Self-learning: availability, an agent's notes and learned skills (review, edit, forget).
@@ -351,6 +358,7 @@ function matches(rule: Segment, part: string): boolean {
   if (rule.id === 'mcp_server') return MCP_SERVER_ID.test(part)
   if (rule.id === 'kanban_card') return KANBAN_CARD_ID.test(part)
   if (rule.id === 'addon') return ADDON_ID.test(part)
+  if (rule.id === 'sandbox_service') return SANDBOX_SERVICE_ID.test(part)
   if (rule.id === 'workflow') return WORKFLOW_ID.test(part)
   if (rule.id === 'snapshot') return SNAPSHOT_ID.test(part)
   if (rule.id === 'source') return SOURCE_ID.test(part)

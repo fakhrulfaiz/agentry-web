@@ -25,7 +25,7 @@ const { BotDetails } = await import('@/ui/bots/BotDetails')
 const BOT: Bot = {
   id: 'bot_ada', bot_id: 'bot_ada', object: 'bot', source_agent_id: 'agent_ada', name: 'Ada', description: 'Helps', handle: 'ada',
   greeting: null, social_prompt: null, color: 'blue', presence: 'available', contact_scope: null, created_at: 1, updated_at: 2,
-  computer: { kind: 'own', environment_id: null },
+  computer: { kind: 'server', environment_id: null },
 }
 
 function open(tool: string) {

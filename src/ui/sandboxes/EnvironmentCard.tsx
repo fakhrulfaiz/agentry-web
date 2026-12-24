@@ -20,7 +20,7 @@ import type { SandboxEnvironment, SandboxPlace, SandboxTemplate } from '@/api/ty
 import { CardGrid, EntityCard } from '@/ui/cards/EntityCard'
 import { useInBotMode, useSectionHref } from '@/ui/shell/section-href'
 import { canChatIn } from './format'
-import { cardName, imageShort, statusLine, templateFacts, unavailablePlace } from './overview'
+import { cardName, imageShort, statusLine, templateFacts, unavailableText } from './overview'
 
 export interface EnvironmentCardProps {
   env: SandboxEnvironment
@@ -42,7 +42,7 @@ export function EnvironmentCard({ env, template, places, chats, users, busy, onR
   const name = cardName(env)
   const line = statusLine(env, places)
   const state = env.sandbox?.state
-  const down = Boolean(unavailablePlace(env, places))
+  const down = unavailableText(env, places) !== null
   const live = state === 'running' && !down
   const stopped = state === 'stopped' && !down
   const facts = templateFacts(template)

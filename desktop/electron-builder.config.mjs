@@ -28,6 +28,7 @@ export default {
   files: ['*.mjs', '*.cjs', '!electron-builder.config.mjs', '!installer.nsh', '!installer-unpack.nsh', 'pages/**', 'firstrun/**', 'assets/**', 'package.json'],
 
   extraResources: [
+    { from: 'sandbox-setup', to: 'sandbox-setup' },
     { from: 'resources/dsh/node_modules', to: 'dsh/node_modules' },
     // Inside `dsh`: the API then finds DSH's own packages by the ordinary lookup, one copy of each (as in the server image).
     { from: 'resources/dsh/plugin/node_modules', to: 'dsh/plugin/node_modules' },

@@ -40,7 +40,7 @@ export function RunsOnPicker({ providers, value, onChange, place = '', onPlaceCh
 }) {
   // The kinds (This server, Isolated sandbox) are the choice; a sandbox's places are a detail of it, so they sit in a dropdown under the chosen card.
   const chosen = providers.find((p) => p.name === value)
-  const places = chosen && chosen.available !== false && onPlaceChange ? (chosen.places ?? []) : []
+  const places = chosen && chosen.available !== false && onPlaceChange ? (chosen.places ?? []).filter((one, i, all) => all.findIndex((other) => other.id === one.id) === i) : []
   return (
     <VStack gap={2} role="radiogroup" aria-label="Runs on">
       <Text weight="medium">Runs on</Text>

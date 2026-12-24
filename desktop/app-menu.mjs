@@ -6,7 +6,7 @@
 export function appMenuTemplate({ platform, handlers }) {
   const mac = platform === 'darwin'
   const mine = [
-    { label: 'Servers and Sandbox...', ...(mac ? { accelerator: 'Cmd+,' } : {}), click: () => handlers.servers() },
+    { label: 'Servers...', ...(mac ? { accelerator: 'Cmd+,' } : {}), click: () => handlers.servers() },
     { label: 'Model key...', click: () => handlers.modelKey() },
     { label: 'Workspace folder...', click: () => handlers.workspaceFolder() },
   ]

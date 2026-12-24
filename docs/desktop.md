@@ -34,9 +34,14 @@ An agent or a bot works on one folder of the person's own machine, as them: it r
 - Agents: the `claude`, `codex`, `opencode` and `gemini` programs on the person's PATH, with their own login (`claude auth status`, `codex login status`). Nothing is installed or signed in unless the person presses Install or Sign in (`agent-setup.mjs`): Install runs the shipped npm (pinned) on the app's own runtime into `<userData>/agents`, which is last on the PATH, with pinned agent versions; Sign in runs the agent's own sign-in, the app opens its page in the browser and takes the code if the agent asks (OpenCode and Gemini CLI ask in a terminal window). No credential is read or copied. Runs start in the folder, never outside it, in the tool's own restricted mode, with an allow-list environment; one run per folder at a time. Not found or signed out: the agent is told why. On Windows an npm `.cmd` launcher works (arguments quoted whole); the tool's own `.exe` is the safer choice.
 - The API child gets the real home folder and PATH as `AGENTRY_HOST_HOME` / `AGENTRY_HOST_PATH` (its own HOME is private), the app data folder as `AGENTRY_APP_DATA_DIR`, and on Windows `AGENTRY_HOST_APPDATA`, `AGENTRY_HOST_LOCALAPPDATA` and `AGENTRY_HOST_SYSTEM` (the session values a Windows program needs to start). Processes the API starts for This computer receive an allow-list built from these, never the API's environment. When the app starts from a launcher with a short PATH (a desktop menu on Linux or macOS) tools installed in the person's own folders may not be found.
 
-### Sandbox service
+### Sandbox services
 
-Servers (tray: Sandbox service...) has an address and a key for a sandbox service. Test and connect asks the service with the key: unreachable, certificate, key rejected and not a sandbox service are told apart. Plain `http://` works only for this computer or a Tailscale name. The address is in `settings.json`, the key only in the keychain store; the API child receives both on its own start-up line (the guard sets them in that process; the spawn environment, the arguments and the web server never hold them). Connecting or disconnecting restarts the API. Without a service only This computer is listed; with an unreachable one the API still starts and This computer works.
+Agents and bots work on this computer. A sandbox service is optional, and there can be several: **Sandboxes → Runs on → Connect a sandbox service**. The API keeps the list (keys sealed with its secrets key, never sent to the page) and picks up a change without a restart. New work stays on This computer until another place is made the default.
+
+- **Set up on this computer** (`sandbox-setup.mjs`, `sandbox-setup/compose.yaml`): the app runs the service in the person's own Docker and connects it. It never installs Docker, and nothing runs before the button is pressed. It uses the compose project `agentry-sandbox-standalone`, so it takes over a service that was started by hand from the same file, on its own port; else it takes 3090 or the next free one, open to this computer only. The service version is fixed per app version (`SERVICE_TAG`). The key is read from the container by the shell and given to the API; the page only sees the steps. Stop and Start are in the service's menu. Remove only disconnects it: the containers and their files stay in Docker (`docker compose -p agentry-sandbox-standalone down` ends it).
+- **Connect one that is running**: an address and a key. Plain `http://` works only for this computer, a name without a dot or a Tailscale name.
+- Versions before 0.8.19 kept one service in `settings.json` and the keychain store. The first start hands it to the API (`sandbox-service.mjs`) and then forgets it; if the API does not take it, the next start tries again.
+- A window that shows a server lists that server's services. This computer's Docker is not offered there.
 
 ## Office previews
 
@@ -48,7 +53,7 @@ The folder where chats keep their files. Default `<Documents>/Agentry`, created 
 
 ## Tray
 
-Closing the window hides it; Agentry keeps running. The tray icon has Open, Model key, Workspace folder..., Server, Sandbox service..., Start at login (on by default), Features (Bots) and Quit. Quit stops both background processes. Launching the app again while it runs shows the existing window.
+Closing the window hides it; Agentry keeps running. The tray icon has Open, Model key, Workspace folder..., Server, Start at login (on by default), Features (Bots) and Quit. Quit stops both background processes. Launching the app again while it runs shows the existing window.
 
 If the API or the web process stops, it restarts after 1 s, 2 s, 4 s and then every 5 minutes; the window shows Reconnecting meanwhile. If the app itself is killed, the background processes end within a few seconds.
 

@@ -27,12 +27,12 @@ import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { ArrowDownTrayIcon, ArrowUpTrayIcon, ChatBubbleLeftEllipsisIcon, EyeIcon, EyeSlashIcon, PencilIcon, PlayIcon, StopIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useChatHref } from '@/ui/shared/page-scope'
 import { useSectionHref } from '@/ui/shell/section-href'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import type { EnvironmentFile, SandboxEnvironment, SandboxPlace, SandboxTemplate } from '@/api/types'
+import type { EnvironmentFile, SandboxEnvironment, SandboxPlace, SandboxServiceList, SandboxTemplate } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { Terminal } from '@/ui/terminal/Terminal'
 import { sessionTitle } from '@/ui/shell/group'
@@ -47,6 +47,7 @@ import { RenameEnvironmentDialog } from './RenameEnvironmentDialog'
 import { NetworkPanel } from './NetworkPanel'
 import { SandboxSkills } from './SandboxSkills'
 import { SnapshotsPanel } from './SnapshotsPanel'
+import { markUnreachable, namePlaces, placeOf } from '@/sandboxes/services'
 import { ago, cardName, statusLine, templateFacts, unavailablePlace } from './overview'
 import { useEnvironmentChats } from './use-environment-chats'
 import { cached, remember } from '@/ui/page-cache'
@@ -100,7 +101,9 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const router = useRouter()
   const href = useSectionHref()
   const chatHref = useChatHref()
-  const [env, setEnv] = useState<SandboxEnvironment | null>(null)
+  const [loadedEnv, setEnv] = useState<SandboxEnvironment | null>(null)
+  const [services, setServices] = useState<SandboxServiceList | null>(null)
+  const env = useMemo(() => (loadedEnv === null ? null : markUnreachable([loadedEnv], services)[0] ?? null), [loadedEnv, services])
   const [files, setFiles] = useState<EnvironmentFile[] | null>(null)
   const [next, setNext] = useState<string | undefined>()
   const [missing, setMissing] = useState(false)
@@ -175,8 +178,10 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   useEffect(() => {
     void (async () => {
       try {
-        const page = await api.listSandboxProviders()
-        setPlaces(page.data.flatMap((p) => p.places ?? []))
+        const [page, list] = await Promise.all([api.listSandboxProviders(), Promise.resolve().then(() => api.listSandboxServices()).catch(() => null)])
+        const known = list?.data === undefined ? null : list
+        setServices(known)
+        setPlaces(namePlaces(page.data.flatMap((p) => p.places ?? []), known))
         setHasHost(page.data.some((p) => p.name === 'host'))
       } catch {
         setPlaces([])
@@ -192,8 +197,8 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
       }
     })()
   }, [])
-  const place = places.find((pl) => pl.id === env?.sandbox?.place)
-  const placeDown = env ? unavailablePlace(env, places) : undefined
+  const place = env ? placeOf(env, places) : undefined
+  const placeDown = env?.unreachable !== undefined ? { name: '', reason: env.unreachable } : env ? unavailablePlace(env, places) : undefined
   const placeName = place?.name ?? env?.sandbox?.place ?? ''
   const gpuText = gpuLabel(typeof env?.sandbox?.gpus === 'number' ? env.sandbox.gpus : undefined) ?? (env?.sandbox?.gpus === 'all' ? 'All GPUs' : null)
   const canReset = place?.capabilities.reset !== false
@@ -448,6 +453,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const snapshotsPanel = (
     <SnapshotsPanel
       environmentId={environmentId}
+      {...(env?.provider_metadata?.service_id ? { serviceId: env.provider_metadata.service_id } : {})}
       levels={snapshotLevels}
       canSave={state === 'running' || state === 'stopped'}
       onCount={setSnapshotCount}
@@ -505,7 +511,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
         </HStack>
         {env?.error && state !== 'failed' && <Banner status="error" title={env.error} />}
         {state === 'unknown' && <Banner status="warning" title="Agentry Sandbox is not answering, so this sandbox's state is unknown." />}
-        {placeDown && <Banner status="warning" title={`${placeDown.name} is unavailable`} description={`${placeDown.reason ? `${placeDown.reason}. ` : ''}Its stored state may be out of date, so Start, Stop and Reset are hidden until it answers again.`} />}
+        {placeDown && <Banner status="warning" title={placeDown.name === '' ? placeDown.reason ?? '' : `${placeDown.name} is unavailable`} description={`${placeDown.name !== '' && placeDown.reason ? `${placeDown.reason}. ` : ''}Its stored state may be out of date, so Start, Stop and Reset are hidden until it answers again.`} />}
         {error !== null && <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />}
 
         <div {...stylex.props(layout.columns)}>

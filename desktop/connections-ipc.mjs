@@ -1,4 +1,3 @@
-import { sandboxMessage } from './sandbox-service.mjs'
 // The calls of the manage-servers page. Only that page (the app's own file, by its exact address) may make them;
 // the web app's pages and any other frame get `forbidden`. Keys come in here and go straight to the secrets store.
 export const CHANNELS = {
@@ -13,7 +12,7 @@ export const isOwnPage = (url, pageUrl) => typeof url === 'string' && url.split(
  * @param {{ ipcMain: any, pageUrl: string, manager: { state(): Promise<object>, add(i: object): Promise<object>, rekey(id: string, key: string): Promise<object>,
  *   remove(id: string): Promise<object>, select(id: string): Promise<object>, leave(): void } }} deps
  */
-export function registerConnectionsIpc({ ipcMain, pageUrl, manager, sandbox }) {
+export function registerConnectionsIpc({ ipcMain, pageUrl, manager }) {
   const guarded = (fn) => async (event, ...args) => {
     if (!isOwnPage(event.senderFrame?.url, pageUrl)) return { error: 'forbidden' }
     // A call that breaks is an answer too: the page always has something to say.
@@ -28,20 +27,5 @@ export function registerConnectionsIpc({ ipcMain, pageUrl, manager, sandbox }) {
   ipcMain.handle(CHANNELS.rekey, guarded((id, key) => manager.rekey(text(id), text(key))))
   ipcMain.handle(CHANNELS.remove, guarded((id) => manager.remove(text(id))))
   ipcMain.handle(CHANNELS.select, guarded((id) => manager.select(text(id))))
-  if (sandbox) {
-    ipcMain.handle('sandbox:state', guarded(async () => {
-      const saved = sandbox.service.get()
-      const status = await sandbox.service.status()
-      return { ...saved, state: status.state, message: status.error ? sandboxMessage(status.error) : '' }
-    }))
-    ipcMain.handle('sandbox:connect', guarded(async (input) => {
-      const result = await sandbox.service.connect({ url: text(input?.url), key: text(input?.key) })
-      if (!result.ok) return { error: result.error, message: sandboxMessage(result.error) }
-      await sandbox.changed()
-      return { ok: true }
-    }))
-    ipcMain.handle('sandbox:guide', guarded(() => { sandbox.guide?.(); return { ok: true } }))
-    ipcMain.handle('sandbox:disconnect', guarded(async () => { sandbox.service.disconnect(); await sandbox.changed(); return { ok: true } }))
-  }
   ipcMain.handle(CHANNELS.close, guarded(() => { manager.leave(); return { ok: true } }))
 }

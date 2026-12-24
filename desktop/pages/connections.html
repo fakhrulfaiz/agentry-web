@@ -30,9 +30,6 @@
   section[hidden] { display: none; }
   @keyframes show { from { opacity: 0; transform: translateY(4px); } }
   .lead { margin: -8px 0 0; color: var(--quiet); max-width: 60ch; }
-  .tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); }
-  .tabs button { border: 0; border-radius: 7px; }
-  .tabs button[aria-selected=true] { background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
   .actions .start { margin-right: auto; }
   header { display: flex; align-items: center; justify-content: space-between; }
   form { display: grid; gap: 12px; }
@@ -69,14 +66,10 @@
 <body>
 <main>
   <header>
-    <div class="tabs" role="tablist" aria-label="Connections">
-      <button type="button" role="tab" id="tabServers" aria-controls="servers">Servers</button>
-      <button type="button" role="tab" id="tabSandbox" aria-controls="sandbox">Sandbox service</button>
-    </div>
+    <h1>Servers</h1>
     <button type="button" id="done">Done</button>
   </header>
-  <section id="servers" role="tabpanel" aria-labelledby="tabServers">
-  <h1>Servers</h1>
+  <section id="servers">
   <p class="lead">Another Agentry, on a server or your other computer. Its chats and bots open in this window.</p>
   <div class="line" id="bots"></div>
   <div class="error" id="top" role="alert"></div>
@@ -96,20 +89,6 @@
     <div class="actions"><button type="submit" class="primary" id="addBtn">Add</button></div>
   </form>
   <div class="line">Bots live on the computer or server where they were made. Do not give one Telegram bot token to two of them.</div>
-  </section>
-  <section id="sandbox" role="tabpanel" aria-labelledby="tabSandbox" hidden>
-  <h1>Sandbox service</h1>
-  <p class="lead">Gives your bots computers of their own, apart from this one. Run it with Docker, then connect it here.</p>
-  <div class="rows"><div class="row"><span class="dot" id="sbxDot"></span><div class="grow"><div class="name" id="sbxState">Not connected</div><div class="sub" id="sbxWhere"></div></div></div></div>
-  <form id="sbx">
-    <div class="pair">
-      <label>Address<input id="sbxUrl" autocomplete="off" spellcheck="false"></label>
-      <label>Key<input id="sbxKey" type="password" autocomplete="off" spellcheck="false"></label>
-    </div>
-    <div class="error" id="sbxError" role="alert"></div>
-    <div class="done" id="sbxDone" role="status" hidden><span>Connected. New bots and chats can use sandboxes now.</span></div>
-    <div class="actions"><button type="button" class="start" id="sbxHow">How to run one</button><button type="button" id="sbxOff">Disconnect</button><button type="submit" class="primary" id="sbxBtn">Test and connect</button></div>
-  </form>
   </section>
 </main>
 <script>
@@ -178,47 +157,9 @@
     $('addDone').hidden = false
   })
   $('add').addEventListener('input', () => { $('addDone').hidden = true; $('addError').textContent = '' })
-  // Two different things, each on its own page: another Agentry to open, and where bots get computers.
-  function showTab(view) {
-    for (const [tab, panel, name] of [['tabServers', 'servers', 'servers'], ['tabSandbox', 'sandbox', 'sandbox']]) {
-      const on = view === name
-      $(tab).setAttribute('aria-selected', String(on)); $(tab).tabIndex = on ? 0 : -1; $(panel).hidden = !on
-    }
-  }
-  $('tabServers').addEventListener('click', () => showTab('servers'))
-  $('tabSandbox').addEventListener('click', () => showTab('sandbox'))
-  document.querySelector('.tabs').addEventListener('keydown', (event) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    const next = $('servers').hidden ? 'servers' : 'sandbox'; showTab(next); $(next === 'servers' ? 'tabServers' : 'tabSandbox').focus()
-  })
-  showTab(new URLSearchParams(location.search).get('view') === 'sandbox' ? 'sandbox' : 'servers')
-  $('sbxHow').addEventListener('click', () => api.sandbox.guide())
-  async function loadSandbox() {
-    const s = await api.sandbox.state()
-    $('sbxUrl').value = s.url || ''
-    $('sbxKey').placeholder = s.hasKey ? 'Saved' : ''
-    $('sbxOff').hidden = !s.url
-    $('sbxError').textContent = s.state === 'down' ? s.message : ''
-    $('sbxState').textContent = s.state === 'ok' ? 'Connected' : s.state === 'down' ? 'Not answering' : 'Not connected'
-    $('sbxWhere').textContent = s.url || ''
-    $('sbxDot').style.background = s.state === 'ok' ? '#16a34a' : s.state === 'down' ? '#ea580c' : 'var(--quiet)'
-    $('sbxHow').hidden = s.state === 'ok'
-  }
-  $('sbx').addEventListener('submit', async (event) => {
-    event.preventDefault()
-    $('sbxError').textContent = ''; $('sbxDone').hidden = true
-    if (!$('sbxUrl').value.trim()) { $('sbxError').textContent = 'Enter the address'; $('sbxUrl').focus(); return }
-    const r = await during($('sbxBtn'), 'Connecting', () => api.sandbox.connect({ url: $('sbxUrl').value, key: $('sbxKey').value }))
-    if (r.error) { if (r.error !== 'busy') $('sbxError').textContent = r.message || 'Could not connect. Try again.'; return }
-    $('sbxKey').value = ''
-    await loadSandbox(); $('sbxDone').hidden = false
-  })
-  $('sbx').addEventListener('input', () => { $('sbxDone').hidden = true; $('sbxError').textContent = '' })
-  $('sbxOff').addEventListener('click', async () => { $('sbxDone').hidden = true; await during($('sbxOff'), 'Disconnecting', () => api.sandbox.disconnect()); loadSandbox() })
   $('done').addEventListener('click', () => api.close())
   api.onChange(load)
   load()
-  loadSandbox()
 </script>
 </body>
 </html>

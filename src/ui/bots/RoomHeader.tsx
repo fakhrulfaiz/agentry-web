@@ -24,10 +24,10 @@ import { usePreviewPanel } from '@/preview/store'
 import { BROWSER_TITLE, BROWSER_VIEW } from '@/ui/preview/BrowserView'
 import { SCREEN_TITLE, SCREEN_VIEW } from '@/ui/preview/ScreenView'
 import { useInDesktopApp } from '@/ui/shared/choose-folder'
-import { useComputerPlaces } from './use-computer-places'
+import { useLocations } from '@/sandboxes/use-locations'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { ChatSwitcher } from './ChatSwitcher'
-import { computerOf, kindHere } from './computer'
+import { computerOf } from './computer'
 import { RoomComputerDialog } from './RoomComputerDialog'
 import { botPanel, useBotPanelView } from './panel-store'
 import type { RoomStatus } from './room-status'
@@ -79,8 +79,8 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
 
   // On This computer in the desktop app its computer is your own screen; elsewhere, without a Desktop, its browser.
   const inApp = useInDesktopApp()
-  const places = useComputerPlaces()
-  const ownScreen = !desktop && bot !== undefined && inApp && places.here && kindHere(computerOf(bot).kind, places) === 'server'
+  const { isComputer } = useLocations()
+  const ownScreen = !desktop && bot !== undefined && inApp && isComputer && computerOf(bot).kind === 'server'
   const view = ownScreen ? { key: SCREEN_VIEW, title: SCREEN_TITLE } : { key: BROWSER_VIEW, title: BROWSER_TITLE }
   const onComputer = desktop ? panelView === 'watch' : preview.state.open && preview.state.active === `view:${view.key}`
 

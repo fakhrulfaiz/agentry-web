@@ -117,7 +117,7 @@ function linkProfile(profileDir, apiPackage, patchFile) {
 /**
  * @typedef {{ api: string, web: string, apiPort: number, webPort: number }} AppState
  * @param {{ resources: string, userData: string, dev?: boolean, features?: string[], ui?: string, modelKey?: string, workspaceRoot?: string,
- *   sandbox?: () => ({ url: string, key: string } | undefined), hostHome?: string, hostSystem?: Record<string, string | undefined>,
+ *   hostHome?: string, hostSystem?: Record<string, string | undefined>,
  *   secrets?: { get(name: string): string | undefined, set(name: string, value: string): void },
  *   checkouts?: object, runtime?: string, onState?: (state: AppState) => void }} opts
  * @param {{ supervise?: typeof realSupervise, paths?: ReturnType<typeof resolvePaths> }} [deps]
@@ -157,11 +157,8 @@ export async function startAgentry(opts, deps = {}) {
   const stdinLine = () => JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl] })
   // Names other computers reach the API by (this computer's Tailscale name while sharing is on): DSH answers 403 to any other Host.
   let trustedHosts = opts.trustedHosts ?? []
-  // The sandbox service (address and key) travels on the API child's line only; guard.mjs sets it in that process.
-  let sandbox = opts.sandbox
   const apiStdinLine = () => {
-    const service = sandbox?.()
-    return JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl], ...(service ? { sandbox: { url: service.url, key: service.key } } : {}), ...(opts.browser ? { browser: opts.browser } : {}), ...(opts.cuaDriver ? { cuaDriver: { path: opts.cuaDriver, env: cuaSession(process.env) } } : {}), ...(trustedHosts.length ? { shared: trustedHosts } : {}) })
+    return JSON.stringify({ token: launchToken, attach: [webUrl, apiUrl], ...(opts.browser ? { browser: opts.browser } : {}), ...(opts.cuaDriver ? { cuaDriver: { path: opts.cuaDriver, env: cuaSession(process.env) } } : {}), ...(trustedHosts.length ? { shared: trustedHosts } : {}) })
   }
   if (process.platform === 'win32') common.USERPROFILE = home
   const hostPath = opts.hostPath ?? (opts.hostSystem ? undefined : (() => { const sp = loginShellPath(process.platform); return sp ? mergePaths(sp, process.env.PATH, process.platform === 'win32' ? ';' : ':') : undefined })())
@@ -250,10 +247,6 @@ export async function startAgentry(opts, deps = {}) {
     upstream: () => upstreamUrl,
     pids: () => ({ api: apiSup.pid(), web: webSup?.pid() }),
     state: () => ({ ...state }),
-    /** The sandbox service changed (connected, replaced or disconnected): the API restarts to pick it up. */
-    async updateSandbox() {
-      await apiSup.restart({ env: apiEnv(features, modelKey) })
-    },
     async update(change) {
       if (change.ui && change.ui !== ui) {
         ui = change.ui

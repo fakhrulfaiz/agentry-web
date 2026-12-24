@@ -19,7 +19,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isCancelledSend, isSignedOut, isUsageLimit } from '@/api/client'
 import { onModelsChanged } from '@/api/models-changed'
-import type { OAIAgent, OAIProject, SandboxEnvironment, SandboxProvider, SandboxTemplate } from '@/api/types'
+import type { OAIAgent, OAIProject, SandboxEnvironment, SandboxProvider, SandboxServiceList, SandboxTemplate } from '@/api/types'
 import { seedText } from '@/artifacts/seed'
 import { isCreateKind, isDraftKind } from '@/artifacts/create'
 import { FALLBACK_TITLE, contentTitle, createDraftPromoter } from '@/artifacts/draft'
@@ -59,6 +59,7 @@ import { useCodingMentions } from './use-coding-mentions'
 import { Composer, ContextMenus, type ComposerSettings, type EffortChoice } from './Composer'
 import { useToast } from '@astryxdesign/core/Toast'
 import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, inDesktopApp } from '@/ui/shared/choose-folder'
+import { serviceNameOf } from '@/sandboxes/services'
 import { canChatIn, environmentMenuLabel, NEW_SANDBOX, templateSummary } from '@/ui/sandboxes/format'
 import { brainLabel, brainName, brainOf, isOutside, type OutsideBrain } from '@/coding/brain'
 import { useHarnesses } from '@/coding/use-harnesses'
@@ -155,10 +156,11 @@ function NewChatInner() {
   const [freshLoading, setFreshLoading] = useState(true)
   const [usableEnvironments, setUsableEnvironments] = useState<SandboxEnvironment[]>(() => cached<SandboxEnvironment[]>('newchat.environments') ?? [])
   const [freshEnvironments, setFreshEnvironments] = useState<{ id: string; name: string; group: 'new'; description?: string }[]>([])
+  const [services, setServices] = useState<SandboxServiceList | null>(null)
   const folderOffered = chooseFolderOffered(usableEnvironments)
   const environments = useMemo(
-    () => [...usableEnvironments.map((e) => ({ id: e.id, name: environmentMenuLabel(e) })), ...freshEnvironments, ...(folderOffered ? [{ ...chooseFolderEntry, group: 'folder' as const }] : [])],
-    [usableEnvironments, freshEnvironments, folderOffered],
+    () => [...usableEnvironments.map((e) => ({ id: e.id, name: environmentMenuLabel(e, serviceNameOf(e, services)) })), ...freshEnvironments, ...(folderOffered ? [{ ...chooseFolderEntry, group: 'folder' as const }] : [])],
+    [usableEnvironments, freshEnvironments, folderOffered, services],
   )
   // '' is the default workspace.
   const [environmentId, setEnvironmentId] = useState('')
@@ -224,8 +226,10 @@ function NewChatInner() {
     Promise.all([
       Promise.resolve().then(() => api.listSandboxProviders()).catch(() => ({ data: [] as SandboxProvider[] })),
       Promise.resolve().then(() => api.listSandboxTemplates()).catch(() => ({ data: [] as SandboxTemplate[] })),
+      Promise.resolve().then(() => api.listSandboxServices()).catch(() => null),
     ])
-      .then(([providers, templates]) => {
+      .then(([providers, templates, services]) => {
+        setServices(services?.data === undefined ? null : services)
         const sandboxUp = providers.data.some((p) => p.name === 'sandbox' && p.available !== false && p.capabilities.exec)
         if (!sandboxUp) return
         setFreshEnvironments([

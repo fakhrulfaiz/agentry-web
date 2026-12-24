@@ -3,13 +3,14 @@ import { delegateKinds, groupModes, type MapKnown, type MapPart, type MapSetting
 import type { AgentSchedule, Bot, BotComputer, ChannelBinding, SandboxEnvironment } from '@/api/types'
 import { isOutside } from '@/coding/brain'
 import { environmentName } from '@/ui/sandboxes/format'
-import { computerChoices, computerOf, computerStateText, kindHere, type ComputerPlaces } from './computer'
+import { HERE, type Location } from '@/sandboxes/services'
+import { computerLocation, computerOf, computerStateText, computerTitle } from './computer'
 
 /** What the details read about a bot; `null` while it is not known. */
 export interface BotFacts {
   bot: Bot
   bots: readonly Bot[]
-  places: ComputerPlaces
+  locations: readonly Location[]
   computer: BotComputer | undefined
   /** All of them, also those a chat cannot run in now. */
   sandboxes: readonly SandboxEnvironment[] | null
@@ -19,7 +20,7 @@ export interface BotFacts {
 
 const channelName = (provider: string): string => provider.charAt(0).toUpperCase() + provider.slice(1).replaceAll('_', ' ')
 
-export function botParts({ bot, bots, places, computer: row, sandboxes, routines, channels }: BotFacts, settings: MapSettings, known: MapKnown): MapPart[] {
+export function botParts({ bot, bots, locations, computer: row, sandboxes, routines, channels }: BotFacts, settings: MapSettings, known: MapKnown): MapPart[] {
   const parts: MapPart[] = []
   const linked = channels?.filter((channel) => channel.agent_id === bot.id) ?? []
   if (linked.length > 0) {
@@ -49,14 +50,15 @@ export function botParts({ bot, bots, places, computer: row, sandboxes, routines
     }
   }
   const saved = computerOf(bot)
-  const kind = kindHere(saved.kind, places)
-  const title = computerChoices(places).find((choice) => choice.kind === kind)?.title ?? 'Computer'
+  const { kind } = saved
+  const title = computerTitle(saved, locations)
+  const isServiceGone = kind !== 'server' && kind !== 'sandbox' && computerLocation(saved, locations, null) === undefined
   const sandbox = saved.environment_id === null || kind === 'server' ? undefined : sandboxes?.find((one) => one.id === saved.environment_id)
   const isGone = kind === 'sandbox' && saved.environment_id !== null && sandboxes !== null && sandbox === undefined
-  const state = row === undefined || row.kind !== saved.kind || (kind === 'server' && places.here) ? undefined : computerStateText(row.kind, row.state)
+  const state = row === undefined || row.kind !== saved.kind || (kind === 'server' && locations.some((l) => l.id === HERE && l.provider === 'host')) ? undefined : computerStateText(row.kind, row.state)
   parts.push({
-    id: 'computer', icon: 'computer', title: 'Computer', note: isGone ? 'Removed sandbox' : title, place: 'beside', edit: 'where',
-    ...(isGone || row?.state === 'unreachable' ? { isProblem: true } : {}),
+    id: 'computer', icon: 'computer', title: 'Computer', note: isGone ? 'Removed sandbox' : isServiceGone ? 'Its sandbox service is not connected' : title, place: 'beside', edit: 'where',
+    ...(isGone || isServiceGone || row?.state === 'unreachable' ? { isProblem: true } : {}),
     facts: [
       { label: 'Works on', value: isGone ? 'Removed sandbox' : title },
       ...(sandbox === undefined ? [] : [{ label: 'Name', value: environmentName(sandbox) }]),

@@ -21,7 +21,7 @@ Rule (user, 2026-12-24): what is built first is only the start. Whatever is left
   - [ ] Files of finished runs are deleted only with their workflow; delete old ones by age or size. S.
   - [ ] A Kanban card and a bot's routine can run an add-on's step directly (today through its chat tools or a workflow). M.
 - [ ] **Left from A powerful Agentry** (part 2, built 2026-12-24; design `docs/superpowers/specs/2026-12-24-powerful-agentry-design.md`):
-  - [ ] Checks owed: a real model building a workflow and choosing a helper by itself; Telegram; the Windows app. S.
+  - [ ] Checks owed: Telegram; the Windows app. (A real model built a workflow with an add-on's step and used its chat tool, 2026-12-24.) S.
   - [ ] Only workflows, cards and bot settings are one tool per family. Do the same for the big groups that still load in full: Manage Agentry (about 3.7k tokens), sandboxes, routines, apps. M.
   - [ ] The same for add-ons and other MCP servers: with Tracepage and Agent dock on, Agentry in Bot mode has 101 tools instead of about 60. See also "Big MCP servers" below. M.
   - [ ] Its Tools page counts the tokens of both places together, and its Overview picture does not show the add-ons it has by default. S.
@@ -242,7 +242,10 @@ Full list with file references: `docs/research/2026-12-19-openmausbot-ports.md`.
 
 ## Sandboxes on the desktop (2026-12-24)
 
-- [ ] **Where agents work: This computer by default, several sandbox services (L, staged).** Design, waiting for approval: `docs/superpowers/specs/2026-12-24-places-design.md`.
+- [ ] **Next: hosted sandboxes (E2B, Daytona) without a service of your own (L).** Today only a connected sandbox service can use them. Idea: a small built-in copy of our service for hosted sandboxes only; the person picks one in Connect a sandbox service and pastes their key. The parts exist (drivers, SQLite store, `startTestService` runs in one process). Blocker: the chat helper and, for Daytona, envd are taken out of Docker images, so the app must ship them as files (`AGENTRY_SANDBOX_DSH_RUNTIME_IMAGE`). Daytona was only tried with a stand-in. Waits for the user's yes.
+- [x] **Where agents work: This computer by default, several sandbox services.** DONE 2026-12-24: `docs/superpowers/specs/2026-12-24-places-design.md`.
+- [ ] Set up on this computer (desktop): show the download size, delete its Docker data from the app, update a running service from the menu (Set up again does it now). It needs the service image 0.6.0 on GHCR, which is not published yet. S.
+- [ ] Code steps in workflows on WASM, so they need no sandbox and no Docker. M.
 - [ ] Sandboxes on a connected service that belong to another owner (made by Claude Code, say) are not listed; offer them with Add. S-M.
 - [ ] "Sealed": a fence for This computer that also stops reading other files and the network, with Microsoft MXC (not tried; recent Windows 11 only, sends telemetry). Spike first: git, node, npm. M.
 - [ ] A small WASM tool in chats for calculations without Docker. Needs its own design. M.

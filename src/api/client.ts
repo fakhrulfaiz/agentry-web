@@ -52,6 +52,8 @@ import type {
   WorkflowAppAction,
   WorkflowFile,
   Addon,
+  SandboxServiceList,
+  SandboxServiceTest,
   WorkflowStep,
   WorkflowVersion,
   MoveKanbanCardParams,
@@ -742,6 +744,29 @@ export const api = {
   listSandboxProviders(): Promise<SandboxPage<SandboxProvider>> {
     return request('GET', `${AGENTRY}/agents/environments/providers`)
   },
+  /** Every change answers the list. */
+  listSandboxServices(): Promise<SandboxServiceList> {
+    return request('GET', `${AGENTRY}/agents/sandbox-services`)
+  },
+  addSandboxService(input: { name: string; address: string; key: string }): Promise<SandboxServiceList> {
+    return request('POST', `${AGENTRY}/agents/sandbox-services`, input)
+  },
+  testSandboxService(input: { address: string; key: string }): Promise<SandboxServiceTest> {
+    return request('POST', `${AGENTRY}/agents/sandbox-services/test`, input)
+  },
+  updateSandboxService(id: string, input: { name?: string; address?: string; key?: string }): Promise<SandboxServiceList> {
+    return request('POST', `${AGENTRY}/agents/sandbox-services/${seg(id)}`, input)
+  },
+  checkSandboxService(id: string): Promise<SandboxServiceList> {
+    return request('POST', `${AGENTRY}/agents/sandbox-services/${seg(id)}/check`, {})
+  },
+  removeSandboxService(id: string): Promise<SandboxServiceList> {
+    return request('DELETE', `${AGENTRY}/agents/sandbox-services/${seg(id)}`)
+  },
+  /** Where new sandboxes go; null is this machine. */
+  setSandboxDefault(id: string | null): Promise<SandboxServiceList> {
+    return request('POST', `${AGENTRY}/agents/sandbox-default`, { service_id: id })
+  },
   listSandboxRuntimes(): Promise<SandboxRuntimes> {
     return request('GET', `${AGENTRY}/agents/environments/runtimes`)
   },
@@ -765,10 +790,11 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/environments/${seg(id)}`)
   },
   /** Provisions an environment; `templateId` and `provider` are optional (the default provider is used without them). */
-  createSandboxEnvironment(input: { templateId?: string; provider?: string; name?: string; place?: string; snapshotId?: string } = {}): Promise<SandboxEnvironment> {
+  createSandboxEnvironment(input: { templateId?: string; provider?: string; serviceId?: string; name?: string; place?: string; snapshotId?: string } = {}): Promise<SandboxEnvironment> {
     return request('POST', `${AGENTRY}/agents/environments`, {
       ...(input.templateId ? { template_id: input.templateId } : {}),
       ...(input.provider ? { provider: input.provider } : {}),
+      ...(input.serviceId ? { service_id: input.serviceId } : {}),
       ...(input.name ? { name: input.name } : {}),
       ...(input.place ? { place: input.place } : {}),
       ...(input.snapshotId ? { snapshot_id: input.snapshotId } : {}),
@@ -825,10 +851,11 @@ export const api = {
     return `${AGENTRY}/agents/environments/snapshots/${seg(snapshotId)}/content`
   },
   /** Uploads a tar archive as a new files-only snapshot; reports progress in `0..1`; aborting `signal` cancels it. */
-  importEnvironmentSnapshot(file: File, opts: { name?: string; onProgress?: (fraction: number) => void; signal?: AbortSignal } = {}): Promise<EnvironmentSnapshot> {
+  importEnvironmentSnapshot(file: File, opts: { name?: string; serviceId?: string; onProgress?: (fraction: number) => void; signal?: AbortSignal } = {}): Promise<EnvironmentSnapshot> {
+    const query = [...(opts.name ? [`name=${encodeURIComponent(opts.name)}`] : []), ...(opts.serviceId ? [`service_id=${encodeURIComponent(opts.serviceId)}`] : [])].join('&')
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
-      xhr.open('POST', `${AGENTRY}/agents/environments/snapshots/import${opts.name ? `?name=${encodeURIComponent(opts.name)}` : ''}`)
+      xhr.open('POST', `${AGENTRY}/agents/environments/snapshots/import${query === '' ? '' : `?${query}`}`)
       xhr.setRequestHeader('accept', 'application/json')
       xhr.setRequestHeader('content-type', 'application/gzip')
       xhr.setRequestHeader(CSRF_HEADER, csrfToken())
@@ -1592,7 +1619,7 @@ export const api = {
     return request('POST', `${AGENTRY}/agents/environments/${seg(environmentId)}/ports/6081/control`, { action })
   },
 
-  setRoomComputer(id: string, computer: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null } | null): Promise<Room> {
+  setRoomComputer(id: string, computer: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null; service_id?: string } | null): Promise<Room> {
     return request('POST', `${AGENTRY}/rooms/${seg(id)}`, { computer })
   },
 

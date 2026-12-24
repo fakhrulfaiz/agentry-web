@@ -11,13 +11,16 @@ import { goToLogin } from '@/chat/use-conversation'
 import { canChatIn, environmentName } from '@/ui/sandboxes/format'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { announceBotRosterChanged } from './bot-roster-events'
-import { SHARED_WARNING, computerChoices } from './computer'
-import { useComputerPlaces } from './use-computer-places'
+import { HERE, serviceLocations } from '@/sandboxes/services'
+import { useLocations } from '@/sandboxes/use-locations'
+import { SHARED_WARNING } from './computer'
 
-type Choice = 'bot' | 'shared' | 'sandbox' | 'server'
+/** `shared:<service id>` is the shared computer of one sandbox service. */
+type Choice = 'bot' | 'shared' | `shared:${string}` | 'sandbox' | 'server'
 
 /** The dialog's choice for a chat's saved override. */
-const choiceOf = (current: Room['computer']): Choice => current == null ? 'bot' : current.kind
+const choiceOf = (current: Room['computer']): Choice => current == null ? 'bot' : current.kind === 'shared' && current.service_id ? `shared:${current.service_id}` : current.kind
+const isShared = (choice: Choice) => choice === 'shared' || choice.startsWith('shared:')
 
 
 export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: {
@@ -32,7 +35,12 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
   const [environmentId, setEnvironmentId] = useState(current?.environment_id ?? '')
   const [sandboxes, setSandboxes] = useState<SandboxEnvironment[] | null>(null)
   const [saving, setSaving] = useState(false)
-  const places = useComputerPlaces()
+  const { locations, isComputer } = useLocations()
+  const services = serviceLocations(locations)
+  const here = locations.find((l) => l.id === HERE)
+  // The shared computers on offer; one saved before services had ids is on the default one.
+  const main = services.find((l) => l.isDefault) ?? services[0]
+  const shown = choice === 'shared' && main?.serviceId !== undefined ? `shared:${main.serviceId}` as const : choice
 
   useEffect(() => {
     if (!isOpen) return
@@ -51,7 +59,7 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
     if (choice === 'sandbox' && environmentId === '') return onError('Pick a sandbox for this chat.')
     setSaving(true)
     try {
-      await api.setRoomComputer(room.id, choice === 'bot' ? null : choice === 'sandbox' ? { kind: 'sandbox', environment_id: environmentId } : { kind: choice })
+      await api.setRoomComputer(room.id, choice === 'bot' ? null : choice === 'sandbox' ? { kind: 'sandbox', environment_id: environmentId } : isShared(choice) ? { kind: 'shared', ...(choice === 'shared' ? {} : { service_id: choice.slice('shared:'.length) }) } : { kind: 'server' })
       announceBotRosterChanged()
       onSaved()
       onClose()
@@ -74,14 +82,16 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
     >
       <Selector
         label="Computer for this chat"
-        value={choice}
-        onChange={(value) => setChoice(value === 'shared' || value === 'sandbox' || value === 'server' ? value : 'bot')}
+        value={shown}
+        onChange={(value) => setChoice((value ?? 'bot') as Choice)}
         options={[
           { value: 'bot', label: 'Use the bot’s computer' },
-          ...computerChoices(places).filter((c) => (c.kind === 'shared' || c.kind === 'sandbox' || c.kind === 'server') && !c.needsSandbox).map((c) => ({ value: c.kind, label: c.title })),
+          ...services.map((l) => ({ value: l.serviceId === undefined ? 'shared' : `shared:${l.serviceId}`, label: services.length > 1 ? `Shared computer on ${l.name}` : 'Shared computer', ...(l.isDown ? { disabled: true, description: l.reason ?? 'Not reachable' } : {}) })),
+          ...(services.length > 0 || isComputer ? [{ value: 'sandbox', label: services.length === 0 ? 'A folder you choose' : isComputer ? 'A sandbox or folder you choose' : 'A sandbox you choose' }] : []),
+          ...(here === undefined ? [] : [{ value: 'server', label: here.name }]),
         ]}
       />
-      {choice === 'shared' && <Banner status="warning" title={SHARED_WARNING} />}
+      {isShared(choice) && <Banner status="warning" title={SHARED_WARNING} />}
       {choice === 'sandbox' && (
         <Selector
           label="Sandbox"

@@ -64,8 +64,8 @@ import { BotAvatar, botMascotOf } from '@/ui/bots/BotAvatar'
 import { BotMascotPicker } from '@/ui/bots/BotMascotPicker'
 import { canChatIn } from '@/ui/sandboxes/format'
 import { BotComputerSection } from '@/ui/bots/BotComputerSection'
-import { botComputerRow, computerChoices, computerOf, kindHere } from '@/ui/bots/computer'
-import { useComputerPlaces } from '@/ui/bots/use-computer-places'
+import { botComputerRow, computerLocation, computerOf, computerTitle } from '@/ui/bots/computer'
+import { useLocations } from '@/sandboxes/use-locations'
 import { ApprovalsSetting } from '@/ui/shared/ApprovalsSetting'
 import { APPROVAL_LEVELS, approvalModeOf } from '@/approvals/levels'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
@@ -139,7 +139,8 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
   const [computerKind, setComputerKind] = useState<BotComputerKind>(() => computerOf(bot).kind)
   const [environmentId, setEnvironmentId] = useState(computerOf(bot).environment_id ?? '')
   const [computerRow, setComputerRow] = useState<BotComputer | undefined>(undefined)
-  const places = useComputerPlaces()
+  const [computerService, setComputerService] = useState<string | undefined>(computerOf(bot).service_id)
+  const { locations, isComputer } = useLocations()
   useEffect(() => {
     // One list call; an older API without it just leaves the state line out.
     let alive = true
@@ -273,6 +274,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     setApprovalMode(approvalModeOf(bot.approval_mode))
     setAlwaysAllow(bot.always_allow ?? [])
     setEnvironmentId(computerOf(bot).environment_id ?? '')
+    setComputerService(computerOf(bot).service_id)
     setError(null)
     setSection(next)
   }
@@ -288,9 +290,11 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
   const computerPatch = (): UpdateBotParams => {
     const before = computerOf(bot)
     const chosenId = computerKind === 'sandbox' ? environmentId : ''
-    if (computerKind === before.kind && chosenId === (computerKind === 'sandbox' ? before.environment_id ?? '' : '')) return {}
+    const isOnService = computerKind === 'shared' || computerKind === 'own' || computerKind === 'desktop'
+    const isMoved = isOnService && computerService !== undefined && computerService !== before.service_id
+    if (!isMoved && computerKind === before.kind && chosenId === (computerKind === 'sandbox' ? before.environment_id ?? '' : '')) return {}
     if (bot.computer === undefined) return { environment_id: chosenId === '' ? null : chosenId }
-    return { computer: computerKind === 'sandbox' ? { kind: computerKind, environment_id: environmentId } : { kind: computerKind } }
+    return { computer: computerKind === 'sandbox' ? { kind: computerKind, environment_id: environmentId } : { kind: computerKind, ...(isOnService && computerService !== undefined ? { service_id: computerService } : {}) } }
   }
   const key = handleKey(handle)
   const handleError = !key ? 'A handle is required.' : bots.some((other) => other.id !== bot.id && handleKey(other.handle) === key) ? 'This handle is already used.' : null
@@ -480,7 +484,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     { section: 'subagents', icon: UserGroupIcon, value: agentSettings === null ? undefined : agentSettings.subagents ? `Up to ${String(agentSettings.maxSubagents)}` : 'Off' },
     { section: 'approvals', icon: ShieldCheckIcon, value: APPROVAL_LEVELS.find((l) => l.value === approvalModeOf(bot.approval_mode))?.short },
     { section: 'replays', icon: FilmIcon },
-    { section: 'where', icon: ServerStackIcon, value: computerChoices(places).find((choice) => choice.kind === kindHere(computerOf(bot).kind, places))?.title },
+    { section: 'where', icon: ServerStackIcon, value: computerTitle(computerOf(bot), locations) },
     { section: 'behaviour', icon: ChatBubbleLeftEllipsisIcon, value: bot.presence === 'paused' ? 'Paused' : undefined },
   ]
   const agentName = brain === null ? '' : brainName(brain, harnessList)
@@ -489,7 +493,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
   // The open chat stays where it started when the bot moves to or from an external agent.
   const movedFrom = chatBrain === undefined || configLoading ? undefined : (isOutside(chatBrain) ? chatBrain.runs_on : null) === (isOutside(brain) ? brain.runs_on : null) ? undefined : chatBrain
   // Claude Code on This computer gets the bot's own tools and apps from the API.
-  const bridged = brain !== null && !isOutside(brain) && brain.tool === 'claude-code' && places.here && kindHere(computerOf(bot).kind, places) === 'server'
+  const bridged = brain !== null && !isOutside(brain) && brain.tool === 'claude-code' && isComputer && computerOf(bot).kind === 'server'
   const inApp = useInDesktopApp()
   const serverIds = useMemo(() => agentSettings?.servers ?? [], [agentSettings?.servers])
   const { names, hasFailed, reload } = useMapKnown(section === 'overview', bot.id, serverIds.length > 0)
@@ -513,14 +517,14 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
         return { label: server?.server_label ?? id, where: server === undefined ? '' : transportWhere(server.transport) }
       })],
     }
-    const where = kindHere(computerOf(bot).kind, places)
+    const isHere = computerLocation(computerOf(bot), locations, environments)?.provider === 'host'
     return describeAgent(settings, known, {
-      kind: 'bot', selfId: bot.id, hasLearning: true, hasScreen: inApp && places.here && (where === 'server' || where === 'sandbox'),
+      kind: 'bot', selfId: bot.id, hasLearning: true, hasScreen: inApp && isHere,
       given: { learning: true, tools: bridged, apps: bridged },
       notes: learning?.notes.filter((note) => note.status === 'active').length,
-      extra: botParts({ bot, bots, places, computer: computerRow, sandboxes: environments, routines, channels }, settings, known),
+      extra: botParts({ bot, bots, locations, computer: computerRow, sandboxes: environments, routines, channels }, settings, known),
     })
-  }, [section, agentSettings, names, capData.loaded, capData.groups, capData.presets, brain, ownBrain, savedModel, model, effort, instructions, learning, hostTools, connectedApps, harnessList, agentTools, serverIds, bot, bots, places, inApp, bridged, computerRow, environments, routines, channels])
+  }, [section, agentSettings, names, capData.loaded, capData.groups, capData.presets, brain, ownBrain, savedModel, model, effort, instructions, learning, hostTools, connectedApps, harnessList, agentTools, serverIds, bot, bots, locations, inApp, bridged, computerRow, environments, routines, channels])
   const rows = crowned ? allRows.filter((row) => row.section !== 'profile') : allRows
   const rowItem = (row: Row) => {
     // With an agent as the brain, what it cannot take from Agentry stays listed but off, and says whose it is.
@@ -732,9 +736,11 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
               <BotComputerSection
                 bot={bot}
                 bots={bots}
+                locations={locations}
                 kind={computerKind}
                 environmentId={environmentId}
-                onChange={(next) => { setComputerKind(next.kind); setEnvironmentId(next.environmentId) }}
+                serviceId={computerService}
+                onChange={(next) => { setComputerKind(next.kind); setEnvironmentId(next.environmentId); setComputerService(next.serviceId) }}
                 sandboxes={sandboxes}
                 row={computerRow}
                 onFolderMade={(made) => setSandboxes((list) => [...(list ?? []).filter((env) => env.id !== made.id), made])}
@@ -742,10 +748,10 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
               />
             )}
             {/* This computer's screen works for any brain (an agent too), so it lives with the computer, not under Tools. */}
-            {section === 'where' && places.here && (kindHere(computerKind, places) === 'server' || kindHere(computerKind, places) === 'sandbox') && agentSettings !== null && (
+            {section === 'where' && isComputer && (computerKind === 'server' || (computerKind === 'sandbox' && sandboxes?.find((env) => env.id === environmentId)?.provider === 'host')) && agentSettings !== null && (
               <ScreenSetting value={agentSettings.screen} onChange={(screen) => setAgentSettings((current) => current ? { ...current, screen } : current)} />
             )}
-            {section === 'where' && kindHere(computerKind, places) !== 'server' && (
+            {section === 'where' && computerKind !== 'server' && (
               <SettingList label="Screen recording">
                 <SettingRow
                   title="Record its screen while it works"

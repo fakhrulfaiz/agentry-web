@@ -35,13 +35,8 @@ if (isMainThread && process.env.AGENTRY_STDIN_CONFIG === '1' && (!Number.isInteg
     const config = await readConfigLine(process.stdin)
     if (typeof config.token !== 'string' || config.token.length < 16) throw new Error('bad start-up settings')
     installGate(http, config.token, { shared: Array.isArray(config.shared) ? config.shared : [] })
-    if (config.sandbox && typeof config.sandbox.url === 'string' && typeof config.sandbox.key === 'string') {
-      // In this process only: the spawn environment (readable by other processes of the user) never held them.
-      process.env.AGENTRY_SANDBOX_URL = config.sandbox.url
-      process.env.AGENTRY_SANDBOX_KEY = config.sandbox.key
-    }
     if (config.browser && typeof config.browser.url === 'string' && typeof config.browser.token === 'string') {
-      // The app's own browser (browser-host.mjs): address and token for this process only, as for the sandbox service.
+      // The app's own browser (browser-host.mjs): address and token for this process only: the spawn environment (readable by other processes of the user) never holds them.
       process.env.AGENTRY_BROWSER_URL = config.browser.url
       process.env.AGENTRY_BROWSER_TOKEN = config.browser.token
     }

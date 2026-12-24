@@ -11,14 +11,14 @@ export interface SettingsPage {
 }
 
 export const SETTINGS_PAGES: SettingsPage[] = [
-  { id: 'general', label: 'General', synonyms: ['theme', 'appearance', 'name', 'account', 'dark', 'light', 'workspace', 'folder', 'server', 'sandbox service', 'tailscale'] },
+  { id: 'general', label: 'General', synonyms: ['theme', 'appearance', 'name', 'account', 'dark', 'light', 'workspace', 'folder', 'server', 'tailscale'] },
   { id: 'models', label: 'Models', synonyms: ['llm', 'provider', 'openrouter', 'anthropic', 'openai', 'claude', 'api key', 'endpoint', 'model key'] },
   { id: 'vault', label: 'Vault', synonyms: ['password', 'secret', 'key', 'token', 'credential', 'api key'] },
   { id: 'usage', label: 'Usage', synonyms: ['limits', 'spending', 'cost', 'budget', 'limit', 'price', 'tokens', 'money', 'dollars'] },
   { id: 'notifications', label: 'Notifications', synonyms: ['notify', 'alert', 'message', 'quiet hours', 'push', 'needs you', 'problems'] },
   { id: 'channels', label: 'Channels', synonyms: ['telegram', 'slack', 'messaging'] },
   { href: '/plugins', label: 'Connectors & plugins', synonyms: ['connector', 'app', 'mcp', 'skill', 'plugin', 'composio'] },
-  { href: '/sandboxes', label: 'Sandboxes', synonyms: ['sandbox', 'environment', 'machine', 'template', 'snapshot'] },
+  { href: '/sandboxes', label: 'Sandboxes', synonyms: ['sandbox', 'environment', 'machine', 'template', 'snapshot', 'sandbox service', 'docker'] },
 ]
 
 export const SETTINGS_PARAM = 'settings'

@@ -10,6 +10,7 @@ import { isAllowed } from '@/server/allowlist'
 const apiMock = vi.hoisted(() => ({
   getLearning: vi.fn(), listSandboxEnvironments: vi.fn(), updateBot: vi.fn(), listSessions: vi.fn(), listSchedules: vi.fn(),
   listBotComputers: vi.fn(), updateAgent: vi.fn(), getAgent: vi.fn(), listBotDepartments: vi.fn(),
+  listSandboxProviders: vi.fn(), listSandboxServices: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
@@ -56,6 +57,24 @@ describe('bot computer', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalled())
     expect(apiMock.updateBot.mock.calls[0]![1]).toMatchObject({ computer: { kind: 'desktop' } })
+  })
+})
+
+describe('where a bot works', () => {
+  it('moves it to another service or to this computer, says its files stay, and saves where', async () => {
+    apiMock.listSandboxProviders.mockResolvedValue({ data: [{ name: 'host', default: true }] })
+    const one = (id: string, name: string) => ({ id, object: 'agent.sandbox_service', name, managed: false, is_default: false, state: 'ready' })
+    apiMock.listSandboxServices.mockResolvedValue({ object: 'list', here: 'computer', default_id: null, can_manage: true, data: [one('sbs_a', 'Home Docker'), one('sbs_b', 'Office')] })
+    const bot: Bot = { ...BOT, computer: { kind: 'own', environment_id: 'env_1', service_id: 'sbs_a' } }
+    const user = userEvent.setup()
+    render(<BotDetails bot={bot} bots={[bot]} onClose={vi.fn()} onSaved={vi.fn()} />)
+    expect(await screen.findByText('Its own computer on Home Docker')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Computer/ }))
+    await user.click(await screen.findByRole('combobox', { name: 'Where' }))
+    await user.click(await screen.findByRole('option', { name: 'Office' }))
+    expect(screen.getByText('Its files on Home Docker stay there.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(apiMock.updateBot.mock.calls[0]?.[1]).toMatchObject({ computer: { kind: 'own', service_id: 'sbs_b' } }))
   })
 })
 
