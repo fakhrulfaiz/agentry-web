@@ -77,14 +77,16 @@ export function SetUpServiceDialog({ start = false, onClose, onManual, onDone }:
 
   const noDocker = state?.docker === 'missing'
   const progress = state?.progress
+  const isDone = progress?.step === 'done'
   return (
     <FormDialog
       isOpen
       onClose={onClose}
       title="Connect a sandbox service"
-      action={{ label: choice === 'other' ? 'Continue' : progress?.error !== undefined ? 'Try again' : 'Set up', isLoading: isRunning, isDisabled: choice === 'here' && noDocker }}
+      action={{ label: isDone ? 'Done' : choice === 'other' ? 'Continue' : progress?.error !== undefined ? 'Try again' : 'Set up', isLoading: isRunning, isDisabled: choice === 'here' && noDocker }}
       cancel={{ label: isRunning ? 'Hide' : 'Cancel', onClick: onClose }}
-      onSubmit={(event) => { event.preventDefault(); if (choice === 'other') onManual(); else if (!isRunning) void begin() }}
+      hideCancel={isDone}
+      onSubmit={(event) => { event.preventDefault(); if (isDone) onClose(); else if (choice === 'other') onManual(); else if (!isRunning) void begin() }}
     >
       <VStack gap={4}>
         {progress === undefined && (

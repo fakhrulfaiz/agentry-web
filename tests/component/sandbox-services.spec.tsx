@@ -113,6 +113,9 @@ describe('sandbox services', () => {
     apiMock.listSandboxServices.mockResolvedValue(list([service()]))
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(onServices).toHaveBeenCalledWith(list([service()])), { timeout: 3000 })
+    expect(screen.queryByRole('button', { name: 'Set up' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument())
   })
 
   it('a window that shows a server offers only an address and a key, never this computer\'s Docker', async () => {
