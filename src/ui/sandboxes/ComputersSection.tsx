@@ -12,7 +12,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { ComputerDesktopIcon, PlusIcon } from '@heroicons/react/24/outline'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { OwnComputer, OwnComputerList, SandboxServiceList } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
@@ -31,7 +31,11 @@ export function sharedWords(computer: Pick<OwnComputer, 'connected' | 'windows'>
   return titles.length <= 3 ? titles.join(', ') : `${titles.slice(0, 3).join(', ')} and ${titles.length - 3} more`
 }
 
-export function ComputersSection({ services }: { services: SandboxServiceList | null }) {
+export function ComputersSection({ services, here }: {
+  services: SandboxServiceList | null
+  /** The cards of the computer Agentry runs on, in the desktop app. */
+  here?: ReactNode[]
+}) {
   const [list, setList] = useCachedState<OwnComputerList>('sandboxes.computers')
   const [isConnecting, setConnecting] = useState(false)
   const [removing, setRemoving] = useState<OwnComputer | null>(null)
@@ -62,21 +66,22 @@ export function ComputersSection({ services }: { services: SandboxServiceList | 
     }
   }
 
-  // The desktop app with its own server: the computer it runs on.
-  const isHere = services?.here === 'computer'
-  if (list === null || (!list.can_connect && list.data.length === 0)) return null
+  const own = list?.data ?? []
+  const canConnect = list?.can_connect === true
+  const hasHere = here !== undefined && here.length > 0
+  if (!canConnect && own.length === 0 && !hasHere) return null
   return (
     <VStack gap={2} role="group" aria-label="Your computers">
       <HStack gap={2} vAlign="center">
         <StackItem size="fill"><Text type="label" weight="medium">Your computers</Text></StackItem>
-        {list.can_connect && <Button label="Connect a computer" size="sm" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setConnecting(true)} />}
+        {canConnect && <Button label="Connect a computer" size="sm" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setConnecting(true)} />}
       </HStack>
       {error !== null && <Banner status="error" title={error} />}
-      {list.away.length > 0 && <Banner status="warning" title={`${list.away.join(', ')} did not answer, so its computers are not listed.`} />}
-      {(isHere || list.data.length > 0) && (
+      {list !== null && list.away.length > 0 && <Banner status="warning" title={`${list.away.join(', ')} did not answer, so its computers are not listed.`} />}
+      {(hasHere || own.length > 0) && (
         <CardGrid label="Your computers" layout="rows">
-          {isHere && <EntityCard title="This computer" leading={<IconTile icon={ComputerDesktopIcon} hue="teal" />} />}
-          {list.data.map((computer) => (
+          {here}
+          {own.map((computer) => (
             <EntityCard
               key={computer.id}
               title={computer.name}
@@ -102,7 +107,7 @@ export function ComputersSection({ services }: { services: SandboxServiceList | 
           ))}
         </CardGrid>
       )}
-      {isConnecting && <ConnectComputerDialog services={services?.data ?? []} known={list.data} onClose={() => setConnecting(false)} onConnected={() => void load()} />}
+      {isConnecting && <ConnectComputerDialog services={services?.data ?? []} known={own} onClose={() => setConnecting(false)} onConnected={() => void load()} />}
       <AlertDialog
         isOpen={removing !== null}
         onOpenChange={(open: boolean) => !open && setRemoving(null)}

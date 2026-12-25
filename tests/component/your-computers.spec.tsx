@@ -59,7 +59,7 @@ describe('your computers', () => {
     const user = userEvent.setup()
     apiMock.listOwnComputers.mockResolvedValue(list([]))
     apiMock.createComputerCode.mockResolvedValue({ code: 'ABCD-1234', expires_at: Math.floor(Date.now() / 1000) + 600, service_id: 'default', address: 'http://192.168.1.5:3090', tools: false })
-    render(<ComputersSection services={services('computer')} />)
+    render(<ComputersSection services={services('computer')} here={[<p key="here">This computer</p>]} />)
     expect(await screen.findByText('This computer')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Connect a computer' }))
     expect(await screen.findByText('ABCD-1234')).toBeInTheDocument()
