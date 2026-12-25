@@ -302,7 +302,7 @@ Design: `docs/superpowers/specs/2026-12-25-voice-design.md` (approved 2026-12-25
 
 - [x] Stage 1: microphone in the message box, read aloud. DONE 2026-12-25. Real sentences of 40 Singapore speakers: 8 wrong words of 476, 21 of 476 in loud noise; about 0.2 s for a sentence of 5 s, 480 MB while in use, freed after 5 idle minutes.
 - [x] The user's own voice on the iPhone over Tailscale: two spoken messages were understood and answered. DONE 2026-12-25.
-- [ ] Stage 1, still to try: the ten sentences with names and numbers, the user's voice on a computer, the microphone in the Windows desktop app (the Linux app was tried with a recording).
+- [ ] Stage 1, still to try: the ten sentences with names and numbers, the user's voice on a computer, the microphone in the Windows desktop app (speech to text was tried there with a recording; the microphone itself was not).
 - [ ] A pause to think becomes a full stop ("And then, can you. Can I see the desktop."). S.
 - [x] Stage 2: faster and safer in shared windows. DONE 2026-12-26 (branches `feat/faster-screen`, `feat/voice`); measured on real Excel, 9.9 s to 6.9 s, see the design.
 - [ ] Stage 2, still to try: Esc twice on a real keyboard (needs the person at the PC), and the desktop score once more after the change of the tool texts.
