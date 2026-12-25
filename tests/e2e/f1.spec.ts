@@ -334,7 +334,8 @@ test('Stop interrupts a slow turn mid-stream', async ({ page }) => {
   await signIn(page)
   await startChat(page, 'slow please')
   await expect(assistantMessages(page).last()).toContainText('word3')
-  await page.getByLabel('Stop').click()
+  // The progress line above the message box has a Stop of its own; this is the one in the box.
+  await page.getByRole('button', { name: 'Stop', exact: true }).last().click()
   await expect(page.getByText('Stopped')).toBeVisible()
   // The waiting row ends with the turn; the notice explains what happened.
   await expect(page.getByTestId('thinking')).toHaveCount(0)
