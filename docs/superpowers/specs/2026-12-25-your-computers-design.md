@@ -1,6 +1,6 @@
 # Your computers in Agentry
 
-Status: waiting for approval. Asked by the user 2026-12-25. Repos: `dsh-agents-api`, `agentry-web` (web and desktop app), no change needed in `agentry-sandbox` for stage 1.
+Status: waiting for approval. Asked by the user 2026-12-25. Repos: `dsh-agents-api`, `agentry-web` (web and desktop app), a small change in `agentry-sandbox`.
 
 ## Why
 
@@ -112,6 +112,7 @@ In a sandbox · Research desktop        opened example.com
 | **B** | **The API mounts the service's `computer_*` tools for a chat, with its own key and the person's owner name** | One set of tools and words for Claude Code and for Agentry. **Chosen** |
 | C | Tools of our own in the API over `act()` | The same words written twice, which drift apart |
 
+- Sandbox service: `/mcp` takes the service key together with `X-Agentry-Owner`, as `/v1` does. Today it takes keys of one owner only. An older service without this: the page works, the tools are not mounted, and the section says to update it.
 - API: `GET /agents/computers`, `POST /agents/computers/codes`, `POST .../stop`, `DELETE`. Thin, over the provider's client; owner from the signed-in person.
 - Mount: only for an agent or bot with Look or Use, and only while a computer is connected, so that others pay no tokens. Look mounts `computer_list` and `computer_read` only. The key stays in the API.
 - The question before use goes through the approval bridge, as `src/screen/computer-use.ts` does.
