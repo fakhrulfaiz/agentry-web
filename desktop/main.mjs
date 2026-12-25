@@ -11,6 +11,7 @@
 //   --user-data=   use this data directory (default: Electron's userData, e.g. ~/.config/Agentry)
 //
 // Children never inherit this process's environment (env.mjs) and no .env file is read.
+import * as electron from 'electron'
 import { app, BrowserWindow, Menu, Tray, desktopCapturer, dialog, ipcMain, nativeImage, safeStorage, session, shell } from 'electron'
 import fs from 'node:fs'
 import { homedir } from 'node:os'
@@ -35,6 +36,7 @@ import { handOverService } from './sandbox-service.mjs'
 import { createSandboxSetup, setupAction } from './sandbox-setup.mjs'
 import { createServerCall } from './server-call.mjs'
 import { createServerSandbox } from './server-sandbox.mjs'
+import { createShareWindows, linkDir } from './share-windows.mjs'
 import { addonAction, createAddonSetup } from './addon-setup.mjs'
 import { createHostedSandboxes } from './hosted-sandboxes.mjs'
 import { dotPng } from './dots.mjs'
@@ -105,6 +107,7 @@ function run() {
   let guard = null
   let hosted = null
   let home = null
+  let shareWindows = null
   let secrets = null
   let connections = null
   const dotIcons = new Map()
@@ -112,7 +115,7 @@ function run() {
   const lifecycle = createLifecycle({
     getWindow: () => windows?.get() ?? null,
     createWindow: () => windows.create(),
-    stopChildren: async () => { home?.stop(); manager?.stop(); agentSetup?.stop(); await Promise.all([handle?.stop(), hosted?.stop()]); browserHost?.closeAll(); await browserServer?.close(); screenState.close() },
+    stopChildren: async () => { shareWindows?.close(); home?.stop(); manager?.stop(); agentSetup?.stop(); await Promise.all([handle?.stop(), hosted?.stop()]); browserHost?.closeAll(); await browserServer?.close(); screenState.close() },
     exit: (code) => app.exit(code),
   })
 
@@ -215,6 +218,7 @@ function run() {
     tooltip: manager?.tooltip() ?? 'Agentry',
     ports: handle === null ? undefined : { api: new URL(handle.apiUrl).port, web: new URL(handle.webUrl).port },
     autostart: settings.autostart, features: settings.features, known: KNOWN_FEATURES, ui: settings.ui,
+    windows: shareWindows?.tray(),
     screen: screenState.get().available ? { busy: screenState.get().busy, stopped: screenState.get().stopped } : undefined,
     handlers: {
       open: () => lifecycle.onSecondInstance(),
@@ -234,6 +238,8 @@ function run() {
         applySettings({ features })
         await handle?.update({ features })
       },
+      sharedWindows: () => shareWindows?.show(),
+      stopSharing: () => shareWindows?.stop(),
       screenStop: (on) => { void screenState.stop(on).then(() => tray?.refresh(trayState())) },
       quit: () => lifecycle.quit(),
     },
@@ -265,6 +271,10 @@ function run() {
         onAsleep: async () => { screenState.close(); await hosted?.stop() },
         onChange: () => { tray?.refresh(trayState()); windows?.get()?.webContents.send('connections:changed') },
       })
+      shareWindows = createShareWindows({
+        electron, dir: linkDir(resources, { dev }), userData, driver: screenDriverFor(resources), settings: () => settings, save: (change) => applySettings(change),
+        connections, home, words: connectionMessage, onChange: () => tray?.refresh(trayState()),
+      })
       browserHost = createBrowserHost({ BrowserWindow, session })
       browserServer = await startBrowserServer(browserHost)
       const nodeFile = nodeBinaryFor(resources)
@@ -276,7 +286,7 @@ function run() {
         openExternal: (url) => { void shell.openExternal(url) },
         changed: () => { if (handle) void listBrains({ apiUrl: handle.apiUrl, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } }, { refresh: true }) },
       })
-      handle = await startAgentry({ asleep: !home.startsAwake(), trustedHosts, hostPath, cuaDriver: screenDriverFor(resources), browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState })
+      handle = await startAgentry({ asleep: !home.startsAwake(), deviceId: shareWindows.deviceId(), trustedHosts, hostPath, cuaDriver: screenDriverFor(resources), browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)
@@ -346,7 +356,7 @@ function run() {
         // Made here only once this computer is opened: with a server as home, setup never asked for a model.
         if (c.id === LOCAL_ID && settings.home !== null && needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
       },
-      onRemoved: (id) => { if (settings.home === id) home.set(LOCAL_ID) },
+      onRemoved: (id) => { if (settings.home === id) home.set(LOCAL_ID); void shareWindows.follow() },
       signIn, appVersion: app.getVersion(), colors: DOT_COLORS,
       onChange: () => { tray?.refresh(trayState()); windows?.get()?.webContents.send('connections:changed') },
     })
@@ -371,6 +381,7 @@ function run() {
       if (moved.result !== 'switched') return { error: c.kind === 'server' ? `${c.name} is not answering.` : 'Agentry on this computer did not start.' }
       home.set(c.id)
       home.consider(options)
+      void shareWindows.follow()
       return { ok: true }
     }
     /** The bots that stop when this computer sleeps, by name. */
@@ -427,11 +438,13 @@ function run() {
           const size = main.thumbnail.getSize()
           return { image: `data:image/jpeg;base64,${main.thumbnail.toJPEG(72).toString('base64')}`, width: size.width, height: size.height, busy: screenState.get().busy, stopped: screenState.get().stopped }
         },
+        'share-windows-state': () => (connections.active().id === home.id() ? shareWindows.state() : null),
+        'share-windows-set': (on) => (connections.active().id === home.id() ? shareWindows.set(on === true) : { error: 'Open your home first.' }),
         'server-sandboxes': (id) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : id === undefined ? serverSandbox.servers() : serverSandbox.use(String(id))),
         'addon-setup': (input) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : addonAction(addonSetup, input?.action, input?.id)),
         'screen-helper': (action) => (action === 'set-up' ? gnomeHelper.setUp() : gnomeHelper.state()),
         'screen-stop': async (on) => { const next = await screenState.stop(on === true); tray?.refresh(trayState()); return { ok: true, stopped: next.stopped } }, 'ui-set': async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; await trayState().handlers.ui(scope); tray?.refresh(trayState()); return { ok: true } } },
-      actions: { 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
+      actions: { 'share-windows': () => shareWindows.show(), 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
     if (settings.home === null) windows.showWelcome({ folder: workspaceRoot, home: 'ask' })
     else if (isDown) windows.showDown()
     else if (connections.active().id !== LOCAL_ID) { /* its own setup is for when this computer is opened */ }
@@ -444,5 +457,6 @@ function run() {
     }
     tray = createTray({ Tray, Menu, nativeImage, icon: join(here, 'assets', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png') }, trayState())
     if (!flag('--hidden')) windows.create()
+    void shareWindows.follow()
   })
 }

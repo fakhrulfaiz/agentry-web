@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-25: **Share this computer** (desktop app, Settings, General, while home is a server). Turn it on and tick windows in the app's own list; agents and bots of that server can then read and use them. No code and no second app. Nothing is shared until a window is ticked, and nothing after a restart. The tray says when a window is used, and Stop (also Ctrl+Alt+S) ends it. Windows, and Linux with GNOME. In a chat "my computer" is the one you type on.
 - 2026-12-25: **The desktop app asks where your Agentry is: My server or This computer** (Settings, General, Home). With a server as home, this computer's own Agentry sleeps: no bots or schedules run on it, and it wakes when you open This computer. When the server does not answer, the app says so and offers to try again; it no longer opens this computer's chats by itself. An older install keeps This computer as home. (Desktop app only.)
 - 2026-12-25: **Whose key a sandbox service has** is shown under Runs on: "Belongs to ...", "Can act for everyone", or "Only you" for one you connected with your own key on a server with several people. This computer warns about a key that can act for everyone. (App and desktop app; needs the API and Agentry Sandbox of this date.)
 - 2026-12-25: **Use my server's**: This computer can use the sandbox service of a server you added, with a key of your own that the app fetches. No key is shown. (Desktop app only.)

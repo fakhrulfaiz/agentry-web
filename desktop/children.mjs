@@ -201,6 +201,8 @@ export async function startAgentry(opts, deps = {}) {
     AGENTRY_WEB_DATA_DIR: join(userData, 'web-data'),
     ...(userName() ? { AGENTRY_WEB_USER_NAME: userName() } : {}),
     ...(ui !== 'both' ? { AGENTRY_WEB_UI: ui } : {}),
+    // Which computer a message was typed on, so that "my computer" in a chat means this one.
+    ...(opts.deviceId ? { AGENTRY_WEB_DEVICE: opts.deviceId } : {}),
     ...(paths.webStandalone ? { AGENTRY_WEB_STANDALONE_SERVER: '1' } : {}),
   }, BLANKED_NAMES)
 
