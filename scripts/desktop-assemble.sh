@@ -8,6 +8,7 @@
 #
 # Environment (all optional):
 #   AGENTRY_API_REPO / AGENTRY_WEB_REPO   source checkouts (defaults ~/code/dsh-agents-api and this repo)
+#   AGENTRY_SANDBOX_REF    the ref of it that is packed for E2B and Daytona (default develop)
 #   AGENTRY_SANDBOX_REPO   the sandbox client the API links (`link:../agentry-sandbox`, default ~/code/agentry-sandbox)
 #   AGENTRY_API_REF   default develop (the local edition is merged there)
 #   AGENTRY_WEB_REF   default develop
@@ -48,6 +49,7 @@ PNPM_OFFLINE=(--offline); [ -n "${CI:-}" ] && PNPM_OFFLINE=() # a CI runner has 
 WEB_REPO=${AGENTRY_WEB_REPO:-$(cd "$(dirname "$0")/.." && pwd)}
 API_REPO=${AGENTRY_API_REPO:-$HOME/code/dsh-agents-api}
 SANDBOX_REPO=${AGENTRY_SANDBOX_REPO:-$HOME/code/agentry-sandbox}
+SANDBOX_REF=${AGENTRY_SANDBOX_REF:-develop}
 API_REF=${AGENTRY_API_REF:-develop}
 WEB_REF=${AGENTRY_WEB_REF:-develop}
 DSH_VERSION=${DSH_VERSION:-0.3.0-rc.4}
@@ -72,6 +74,7 @@ build_cached() { # name repo ref install-and-build-cmd
 }
 [ -e "$BUILD/agentry-sandbox" ] || ln -s "$SANDBOX_REPO" "$BUILD/agentry-sandbox" # the API's client link
 build_cached api "$API_REPO" "$API_REF" 'pnpm install --frozen-lockfile ${PNPM_OFFLINE[*]} >/dev/null && pnpm build >/dev/null 2>&1 || test -f lib/index.js'
+build_cached sandbox "$SANDBOX_REPO" "$SANDBOX_REF" 'pnpm install --frozen-lockfile ${PNPM_OFFLINE[*]} >/dev/null && node scripts/pack.mjs dist/pack'
 build_cached web "$WEB_REPO" "$WEB_REF" 'pnpm install --frozen-lockfile ${PNPM_OFFLINE[*]} >/dev/null && AGENTRY_WEB_STANDALONE=1 pnpm build >/dev/null'
 [ -f "$BUILD/api/lib/index.js" ] || { echo "API build failed" >&2; exit 1; }
 [ -d "$BUILD/web/.next/standalone" ] || { echo "Web standalone build failed" >&2; exit 1; }
@@ -116,6 +119,9 @@ for f in lib/sqlite/schema.sql profiles/local.patch.yml scripts/local-key.ts; do
 done
 
 node "$WEB_REPO/scripts/desktop-check-modules.mjs" "$OUT"
+
+# The sandbox service in one file, for sandboxes at E2B and Daytona (desktop/hosted-sandboxes.mjs).
+mkdir -p "$OUT/sandbox"; cp -a "$BUILD/sandbox/dist/pack/." "$OUT/sandbox/"
 
 echo "Web ..."
 W=$BUILD/web

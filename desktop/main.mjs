@@ -33,6 +33,7 @@ import { registerConnectionsIpc } from './connections-ipc.mjs'
 import { handOverService } from './sandbox-service.mjs'
 import { createSandboxSetup, setupAction } from './sandbox-setup.mjs'
 import { addonAction, createAddonSetup } from './addon-setup.mjs'
+import { createHostedSandboxes } from './hosted-sandboxes.mjs'
 import { dotPng } from './dots.mjs'
 import { createManager, titleFor } from './manager.mjs'
 import { createSessionGuard } from './sessions.mjs'
@@ -47,7 +48,7 @@ import { createSharing } from './sharing.mjs'
 import { createAgentSetup, prepareAgentPaths } from './agent-setup.mjs'
 import { agentEnv } from './env.mjs'
 import { findProgram, hostPathOf } from './shell-path.mjs'
-import { nodeBinaryFor, screenDriverFor } from './paths.mjs'
+import { nodeBinaryFor, screenDriverFor, resolvePaths } from './paths.mjs'
 import { createGnomeHelper } from './gnome-helper.mjs'
 import { createScreenState } from './screen-state.mjs'
 import { agentAction } from './firstrun.mjs'
@@ -98,12 +99,13 @@ function run() {
   let agentSetup = null
   let manager = null
   let guard = null
+  let hosted = null
   const dotIcons = new Map()
 
   const lifecycle = createLifecycle({
     getWindow: () => windows?.get() ?? null,
     createWindow: () => windows.create(),
-    stopChildren: async () => { manager?.stop(); agentSetup?.stop(); await handle?.stop(); browserHost?.closeAll(); await browserServer?.close(); screenState.close() },
+    stopChildren: async () => { manager?.stop(); agentSetup?.stop(); await Promise.all([handle?.stop(), hosted?.stop()]); browserHost?.closeAll(); await browserServer?.close(); screenState.close() },
     exit: (code) => app.exit(code),
   })
 
@@ -256,10 +258,13 @@ function run() {
       const res = await fetch(`${handle.apiUrl}/v1${path}`, { method, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', 'content-type': 'application/json', [HEADER]: handle.launchToken }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30_000) })
       return { status: res.status, body: await res.json().catch(() => null) }
     }
+    const place = resolvePaths({ resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), dev })
+    hosted = createHostedSandboxes({ file: place.hostedSandboxes, runtime: process.execPath, guard: place.guard, userData, secrets, settings: () => settings, save: (change) => applySettings(change), call: callApi })
     handle.ready.then(async () => {
       shareControl?.restore(); screenState.start()
       const saved = await handOverService({ secrets, settings: () => settings, save: (change) => applySettings(change), call: callApi })
       if (saved === 'kept') console.error('the saved sandbox service was not taken over; trying again at the next start')
+      await hosted.resume().catch((error) => console.error(`hosted sandboxes: ${error.message}`))
     }).catch(() => {})
     const dockerPath = hostPathOf(process.platform)
     const dockerFor = { docker: () => findProgram('docker', dockerPath), env: () => agentEnv(process.platform, { home: homedir(), path: dockerPath }), call: callApi }
@@ -343,7 +348,7 @@ function run() {
         },
       },
     })
-    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true), places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), 'sandbox-setup': (input) => setupAction(sandboxSetup, input?.action), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value), 'ui-state': () => ({ ui: settings.ui ?? 'both' }),
+    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true), places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), 'sandbox-setup': (input) => setupAction(sandboxSetup, input?.action, hosted, input), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value), 'ui-state': () => ({ ui: settings.ui ?? 'both' }),
         // This computer's screen for its view beside a bot's chat: one picture of the main screen, only to the app's own local page (checked by origin in folder-dialog.mjs). Wayland asks through a system dialog each time, so there it is not offered.
         'screen-frame': async () => {
           if (process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland') return { error: 'unsupported' }

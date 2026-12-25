@@ -2,12 +2,15 @@
 
 /**
  * Connecting a sandbox service in the desktop app: have the app run one in this computer's Docker, or connect one that
- * runs already. The app's shell does the work (`desktop/sandbox-setup.mjs`); this follows its steps.
+ * runs already, or use E2B or Daytona with a key. The app's shell does the work (`desktop/sandbox-setup.mjs`,
+ * `desktop/hosted-sandboxes.mjs`); this follows its steps.
  */
 import { Banner } from '@astryxdesign/core/Banner'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { SelectableCard } from '@astryxdesign/core/SelectableCard'
 import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useEffect, useRef, useState } from 'react'
 import { desktopCall } from '@/ui/shared/choose-folder'
@@ -18,6 +21,8 @@ export interface SetupState {
   docker: 'found' | 'missing'
   /** Of the service in this computer's Docker, running or stopped. */
   address?: string
+  /** This app can connect E2B and Daytona by itself. */
+  hosted?: boolean
   progress?: { step: 'docker' | 'download' | 'start' | 'connect' | 'done'; error?: string }
 }
 
@@ -30,6 +35,8 @@ export function setupSteps(progress: NonNullable<SetupState['progress']>): Check
   return STEPS.map(([, label], i) => ({ label, state: i < at ? 'done' : i > at ? 'todo' : progress.error === undefined ? 'active' : 'failed', ...(i === at && progress.error !== undefined ? { detail: progress.error } : {}) }))
 }
 
+const HOSTED = { e2b: { name: 'E2B', keys: 'https://console.e2b.dev/?tab=keys' }, daytona: { name: 'Daytona', keys: 'https://app.daytona.io/dashboard/keys' } } as const
+
 const POLL_MS = 1000
 
 export function SetUpServiceDialog({ start = false, onClose, onManual, onDone }: {
@@ -40,9 +47,22 @@ export function SetUpServiceDialog({ start = false, onClose, onManual, onDone }:
   onManual(): void
   onDone(): void
 }) {
-  const [choice, setChoice] = useState<'here' | 'other'>('here')
+  const [choice, setChoice] = useState<'here' | 'hosted' | 'other'>('here')
+  const [kind, setKind] = useState<keyof typeof HOSTED>('e2b')
+  const [key, setKey] = useState('')
+  const [refused, setRefused] = useState<string | null>(null)
   const [state, setState] = useState<SetupState | null>(null)
   const [isRunning, setIsRunning] = useState(false)
+  const [isConnecting, setIsConnecting] = useState(false)
+  const connect = async () => {
+    setIsConnecting(true)
+    setRefused(null)
+    const answer = await desktopCall<{ ok?: boolean; error?: string }>('sandbox-setup', { action: 'hosted', kind, key }).catch(() => undefined)
+    setIsConnecting(false)
+    if (answer?.ok !== true) return setRefused(answer?.error ?? 'It could not be connected.')
+    onDone()
+    onClose()
+  }
   const begin = async () => {
     setIsRunning(true)
     setState((current) => ({ docker: current?.docker ?? 'found', progress: { step: 'docker' } }))
@@ -83,10 +103,10 @@ export function SetUpServiceDialog({ start = false, onClose, onManual, onDone }:
       isOpen
       onClose={onClose}
       title="Connect a sandbox service"
-      action={{ label: isDone ? 'Done' : choice === 'other' ? 'Continue' : progress?.error !== undefined ? 'Try again' : 'Set up', isLoading: isRunning, isDisabled: choice === 'here' && noDocker }}
+      action={{ label: isDone ? 'Done' : choice === 'other' ? 'Continue' : choice === 'hosted' ? 'Connect' : progress?.error !== undefined ? 'Try again' : 'Set up', isLoading: isRunning || isConnecting, isDisabled: (choice === 'here' && noDocker) || (choice === 'hosted' && key.trim() === '') }}
       cancel={{ label: isRunning ? 'Hide' : 'Cancel', onClick: onClose }}
       hideCancel={isDone}
-      onSubmit={(event) => { event.preventDefault(); if (isDone) onClose(); else if (choice === 'other') onManual(); else if (!isRunning) void begin() }}
+      onSubmit={(event) => { event.preventDefault(); if (isDone) onClose(); else if (choice === 'other') onManual(); else if (choice === 'hosted') { if (!isConnecting && key.trim() !== '') void connect() } else if (!isRunning) void begin() }}
     >
       <VStack gap={4}>
         {progress === undefined && (
@@ -94,9 +114,25 @@ export function SetUpServiceDialog({ start = false, onClose, onManual, onDone }:
             <SelectableCard label="Set up on this computer" isSelected={choice === 'here'} onChange={(on) => on && setChoice('here')} padding={3}>
               <Text weight="medium">Set up on this computer</Text>
             </SelectableCard>
+            {state?.hosted === true && (
+              <SelectableCard label="Use E2B or Daytona" isSelected={choice === 'hosted'} onChange={(on) => on && setChoice('hosted')} padding={3}>
+                <Text weight="medium">Use E2B or Daytona</Text>
+              </SelectableCard>
+            )}
             <SelectableCard label="Connect one that is running" isSelected={choice === 'other'} onChange={(on) => on && setChoice('other')} padding={3}>
               <Text weight="medium">Connect one that is running</Text>
             </SelectableCard>
+          </VStack>
+        )}
+        {choice === 'hosted' && progress === undefined && (
+          <VStack gap={3}>
+            <SegmentedControl label="Where" value={kind} onChange={(value) => { setKind(value as keyof typeof HOSTED); setRefused(null) }}>
+              {Object.entries(HOSTED).map(([id, { name }]) => <SegmentedControlItem key={id} value={id} label={name} />)}
+            </SegmentedControl>
+            <TextInput label={`${HOSTED[kind].name} API key`} type="password" value={key} onChange={(value) => { setKey(value); setRefused(null) }} />
+            <Link href={HOSTED[kind].keys} target="_blank" rel="noreferrer">Get a key</Link>
+            <Banner status="warning" title={`Files of a sandbox there are kept by ${HOSTED[kind].name}, which may charge you.`} />
+            {refused !== null && <Banner status="error" title={refused} />}
           </VStack>
         )}
         {choice === 'here' && noDocker && (

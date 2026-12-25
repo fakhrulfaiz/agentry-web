@@ -28,7 +28,7 @@ export function nodeBinaryFor(resources, platform = process.platform) {
 /**
  * @param {{ resources: string, dev?: boolean, checkouts?: { dsh?: string, api?: string, web?: string }, platform?: NodeJS.Platform }} opts
  * @returns {{ source: 'packaged' | 'checkouts', guard: string,
- *   dsh: { args: string[], cwd?: string, root?: string }, apiPackage: string, webDir: string, webArgs: string[], webStandalone: boolean, nodeBinary?: string }}
+ *   dsh: { args: string[], cwd?: string, root?: string }, apiPackage: string, webDir: string, webArgs: string[], webStandalone: boolean, nodeBinary?: string, hostedSandboxes: string }}
  */
 export function resolvePaths(opts) {
   const guard = join(here, 'guard.mjs')
@@ -42,6 +42,7 @@ export function resolvePaths(opts) {
       dsh: { args: [assembled] },
       apiPackage: join(opts.resources, 'dsh', 'plugin', 'node_modules', '@agentry', 'api'),
       screenAdapter: join(opts.resources, 'dsh', 'node_modules', ...SCREEN_ADAPTER.split('/')),
+      hostedSandboxes: join(opts.resources, 'sandbox', 'src', 'main.mjs'),
       webDir: join(opts.resources, 'web'),
       webArgs: [],
       webStandalone: true,
@@ -55,6 +56,7 @@ export function resolvePaths(opts) {
     guard,
     dsh: { args: ['--import', 'tsx', 'apps/cli/src/bin.ts'], cwd: dshRoot, root: dshRoot },
     apiPackage: checkouts.api ?? join(homedir(), 'code', 'dsh-agents-api'),
+    hostedSandboxes: join(opts.resources, 'sandbox', 'src', 'main.mjs'),
     webDir: checkouts.web ?? join(here, '..'),
     webArgs: [], // production server: needs a prior `pnpm build`
     webStandalone: false,

@@ -34,6 +34,7 @@ export default {
     { from: 'resources/dsh/plugin/node_modules', to: 'dsh/plugin/node_modules' },
     { from: 'resources/web/node_modules', to: 'web/node_modules' },
     { from: 'resources/web', to: 'web', filter: ['**/*', '.next/**', '!node_modules/**'] },
+    { from: 'resources/sandbox', to: 'sandbox' },
     ...nodeResource,
     ...screenResource,
   ],

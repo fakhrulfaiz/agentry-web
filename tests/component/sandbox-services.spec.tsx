@@ -118,6 +118,27 @@ describe('sandbox services', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument())
   })
 
+  it('the desktop app connects E2B or Daytona with a key, and says why one is refused', async () => {
+    const user = userEvent.setup()
+    let answer: unknown = { error: 'Daytona refused the API key.' }
+    const call = vi.fn(async (_name: string, input: { action: string }) => (input.action === 'hosted' ? answer : { docker: 'missing', hosted: true }))
+    ;(window as unknown as { agentryHost?: unknown }).agentryHost = { call }
+    apiMock.listSandboxServices.mockResolvedValue(list([service()]))
+    show(list([]))
+    await user.click(screen.getByRole('button', { name: 'Connect a sandbox service' }))
+    await user.click(await screen.findByLabelText('Use E2B or Daytona'))
+    await user.click(screen.getByRole('radio', { name: 'Daytona' }))
+    // No Docker is needed for these.
+    expect(screen.queryByText(/Docker was not found/)).toBeNull()
+    await user.type(screen.getByLabelText(/^Daytona API key/, { selector: 'input' }), 'dtn_1')
+    await user.click(screen.getByRole('button', { name: 'Connect' }))
+    expect(await screen.findByText('Daytona refused the API key.')).toBeInTheDocument()
+    answer = { ok: true }
+    await user.click(screen.getByRole('button', { name: 'Connect' }))
+    await waitFor(() => expect(onServices).toHaveBeenCalledWith(list([service()])))
+    expect(call).toHaveBeenCalledWith('sandbox-setup', { action: 'hosted', kind: 'daytona', key: 'dtn_1' })
+  })
+
   it('a window that shows a server offers only an address and a key, never this computer\'s Docker', async () => {
     const user = userEvent.setup()
     const call = vi.fn(async () => ({}))

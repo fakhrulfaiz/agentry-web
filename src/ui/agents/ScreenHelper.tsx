@@ -40,6 +40,6 @@ export function ScreenHelper() {
     )
   }
   if (helper?.state === 'sign-in') return <SettingList><SettingRow title="GNOME extension" description="Log out of your computer and in again to finish" /></SettingList>
-  if (helper?.state === 'unsupported') return <SettingList><SettingRow title="GNOME extension" description={`Does not work with GNOME ${helper.version ?? ''} yet`} /></SettingList>
+  if (helper?.state === 'unsupported') return <SettingList><SettingRow title="GNOME extension" description={`Does not work with GNOME ${helper.version ?? ''}. Bots can press buttons and fill in text, but see no pictures`} /></SettingList>
   return null
 }

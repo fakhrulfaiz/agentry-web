@@ -128,8 +128,9 @@ export function runDocker(command, args, { env, timeout }) {
 }
 
 /** The calls the page may make; anything else does nothing. */
-export async function setupAction(setup, action) {
-  if (action === 'state') return setup.state()
+export async function setupAction(setup, action, hosted, input) {
+  if (action === 'state') return { ...await setup.state(), hosted: hosted?.offered() ?? false }
+  if (action === 'hosted' && hosted) return hosted.connect(input)
   if (action === 'start') return setup.start()
   if (action === 'stop') return setup.stop()
   return { error: 'unknown' }

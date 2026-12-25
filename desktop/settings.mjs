@@ -7,7 +7,7 @@ export const KNOWN_FEATURES = ['bots']
 export const UI_SCOPES = ['both', 'chat', 'bots']
 /** Bumped when setup gains a step; a person who finished an older setup sees only the steps added since. 2: Show and Brain. */
 export const SETUP_VERSION = 2
-const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null, workspaceGranted: null, sandboxUrl: null, ui: 'both', setupSeen: 0, share: false }
+const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null, workspaceGranted: null, sandboxUrl: null, hostedPort: null, ui: 'both', setupSeen: 0, share: false }
 
 /** @returns {{ features: string[], autostart: boolean, setupDone: boolean, workspaceRoot: string | null, firstRun: boolean }} */
 export function loadSettings(dir) {
@@ -25,6 +25,8 @@ export function loadSettings(dir) {
     share: raw.share === true,
     ui: UI_SCOPES.includes(raw.ui) ? raw.ui : DEFAULTS.ui,
     sandboxUrl: typeof raw.sandboxUrl === 'string' && raw.sandboxUrl.trim() ? raw.sandboxUrl : null,
+    // Set once E2B or Daytona is connected (hosted-sandboxes.mjs).
+    hostedPort: Number.isInteger(raw.hostedPort) && raw.hostedPort > 0 && raw.hostedPort < 65536 ? raw.hostedPort : null,
     firstRun: false,
   }
 }
