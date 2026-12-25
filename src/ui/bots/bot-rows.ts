@@ -21,7 +21,7 @@ function subtitle(bot: Bot, status: RoomStatus, routine: string | undefined): st
     case 'needs you': return 'Needs your approval'
     case 'working': return 'Working…'
     case 'queued': return 'Message queued'
-    case 'paused': return 'Paused'
+    case 'paused': return bot.moved_to === undefined ? 'Paused' : `Moved to ${bot.moved_to}`
     default: return routine || bot.description || `@${bot.handle}`
   }
 }

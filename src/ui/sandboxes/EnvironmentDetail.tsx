@@ -568,6 +568,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
       <DeleteEnvironmentDialog
         environmentId={environmentId}
         name={env ? cardName(env) : 'this sandbox'}
+        isElsewhere={env?.provider_metadata?.['made_elsewhere'] === '1'}
         isOpen={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         onConfirm={(deleteSnapshots) => void remove(deleteSnapshots)}

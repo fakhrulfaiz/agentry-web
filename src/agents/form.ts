@@ -35,6 +35,8 @@ export interface AgentForm {
   browser: 'auto' | 'on' | 'off'
   /** This computer's screen (desktop app only); off unless turned on. */
   screen: boolean
+  /** Windows of the person's own computers (Agentry Link); off unless turned on. */
+  computers: 'off' | 'look' | 'use'
   subagents: boolean
   maxSubagents: number
   /** Coding goes to a signed-in coding tool; the agent's own file-writing and command tools are removed. */
@@ -62,7 +64,7 @@ export const DESCRIPTION_MAX = 160
 
 export const emptyForm = (model = ''): AgentForm => ({
   name: '', ...defaultAvatar(`new-${String(Date.now())}`), model, effort: 'auto', description: '', instructions: '', allTools: true, tools: [], deniedTools: [],
-  apps: null, servers: null, skills: null, sendPolicy: 'ask', browser: 'auto', screen: false, subagents: true, maxSubagents: 3, handOverCoding: false, brain: 'default',
+  apps: null, servers: null, skills: null, sendPolicy: 'ask', browser: 'auto', screen: false, computers: 'off', subagents: true, maxSubagents: 3, handOverCoding: false, brain: 'default',
   delegation: { mode: 'any', agent_ids: [] }, learning: null, approvalMode: 'ask', alwaysAllow: [], preset: null, toolGroups: {}, extraMetadata: {},
 })
 
@@ -133,6 +135,7 @@ export function agentToForm(agent: OAIAgent, defaultModel = ''): AgentForm {
     sendPolicy: agent.send_policy === 'auto' ? 'auto' : 'ask',
     browser: agent.browser === true ? 'on' : agent.browser === false ? 'off' : 'auto',
     screen: agent.screen === true,
+    computers: agent.computers ?? 'off',
     // Unset counts as on (new agents start with subagents on); a saved Off stays off.
     subagents: agent.multi_agent?.enabled ?? true,
     maxSubagents: Math.min(MAX_SUBAGENTS, Math.max(1, agent.multi_agent?.max_concurrent_subagents ?? 3)),
@@ -170,6 +173,7 @@ export function formToParams(form: AgentForm, catalog: string[] = [], stored: Br
     ...(form.servers === null ? {} : { mcp_servers: form.servers }),
     browser: form.browser === 'on' ? true : form.browser === 'off' ? false : null,
     screen: form.screen,
+    computers: form.computers,
     delegation: normalizeDelegation(form.delegation),
     ...(form.learning ? { learning: form.learning } : {}),
     approval_mode: form.approvalMode,

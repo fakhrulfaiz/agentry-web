@@ -1,6 +1,6 @@
 The logos here are trademarks of their owners and stand only for their products.
 
-- claude, codex, openai, gemini, cursor, grok, openclaw, opencode, langgraph, crewai: Lobe Icons 1.107.0 (https://github.com/lobehub/lobe-icons), MIT licence, Copyright (c) 2023 LobeHub
+- claude, codex, openai, gemini, cursor, grok, openclaw, opencode, langgraph, crewai, hermes, pi: Lobe Icons 1.107.0 (https://github.com/lobehub/lobe-icons), MIT licence, Copyright (c) 2023 LobeHub
 - chrome, chromium, edge, firefox, brave: browser-logos (https://github.com/alrra/browser-logos), MIT licence, Copyright (c) Cătălin Mariș
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of

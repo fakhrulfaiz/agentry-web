@@ -10,6 +10,19 @@ All three repos. Size: S under half a day, M about a day, L several days, XL a w
 
 Rule (user, 2026-12-24): what is built first is only the start. Whatever is left out "for now" goes in this list in the same change.
 
+- [ ] **Home** (plan approved 2026-12-25, being built on local branches `feat/home`; `docs/superpowers/specs/2026-12-25-home-design.md`, eight steps in order: choose a home, keys and owners, tools for agents in a sandbox, share this computer, local models, folders, move bots, other agents on a server). Left out of it:
+  - [ ] Owners in Agent dock: everyone with its token sees all agents and chats. M.
+  - [ ] Company sign-in (Keycloak) in the desktop app. M.
+  - [ ] A copy of a connected folder that works while the PC sleeps. L.
+  - [ ] Sharing windows and folders from a Mac. L.
+  - [ ] Add-ons an admin shares with everyone on the server. M.
+- [ ] **Left from Your computers** (stage 1 built 2026-12-25; design `docs/superpowers/specs/2026-12-25-your-computers-design.md`):
+  - [ ] Check owed: a real laptop with Agentry Link, through Agentry, with a real model. S.
+  - [ ] Stage 2: watch a shared window live in Agentry. M. Stage 3: take control of it there. M.
+  - [ ] Codex and the other agents as brain get the tools (today Agentry's own loop, and Claude Code on This computer). M.
+  - [ ] A computer connected while a chat is open: its tools come only when the chat is loaded again. S.
+  - [ ] Cards of work in a sandbox name the sandbox too, as those of a computer name the computer. S.
+  - [ ] Agentry Link inside the desktop app, so that this PC can be shared with another Agentry without a second program. L.
 - [ ] **Left from add-ons** (part 3, built 2026-12-24; design `docs/superpowers/specs/2026-12-24-add-ons-design.md`, how to write one: API `docs/add-ons.md`):
   - [ ] More steps: Split a file, Classify a document, Wait for a review (go on when a person has checked it in Tracepage), Write to a sheet or a database. M.
   - [ ] agentry-sandbox as steps: run a command, take a screenshot. M.
@@ -264,6 +277,19 @@ Full list with file references: `docs/research/2026-12-19-openmausbot-ports.md`.
 - [ ] A small WASM tool in chats for calculations without Docker. Needs its own design. M.
 - [ ] To check: the Windows check for an unavailable fence always says that it is available; OpenCode and Gemini may not reach their own state folders inside the fence. S.
 - [ ] The place picker should say that agents on This computer can read other files and use the network. S.
+
+## Home, left out (2026-12-25)
+
+Design: `docs/superpowers/specs/2026-12-25-home-design.md`.
+
+- [ ] Named roles for keys of the sandbox service (what a key may do), instead of one admin key. Only sandboxes and computers have an owner; people see their own. M.
+- [ ] Templates saved on the sandbox service belong to a person; let them be shared. S.
+- [ ] Move bots: Kanban cards, workflows, tool presets and add-ons do not go; moving again after an Undo makes a second copy instead of bringing the first up to date. M.
+- [ ] A small tool set for local models: an agent's tools and rules alone take about 21,000 tokens, too much for a model with 8,192 or 16,384. M.
+- [ ] Share this computer from a server that is not home, and from the browser. M.
+- [ ] Share this computer on macOS: not tried.
+- [ ] Gemini CLI, OpenCode, Hermes and Pi on a server: only a key and one default model per agent. Missing: their list of models, a desktop's screen (they cannot hide typed secrets), and subscriptions, if a maker says that is allowed. Tried with the real programs and a pretend model; not with a real key. M.
+- [ ] Pi on This computer does not get Agentry's tools (in a sandbox it does, through our extension). S.
 
 ## Storage and monitoring, left out (2026-12-24)
 

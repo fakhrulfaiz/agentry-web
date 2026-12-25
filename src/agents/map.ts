@@ -17,7 +17,7 @@ import type { AgentForm } from './form'
 import { toolTitle } from './tool-title'
 
 /** The settings a picture is made from: the form's own fields. */
-export type MapSettings = Pick<AgentForm, 'model' | 'effort' | 'instructions' | 'allTools' | 'tools' | 'deniedTools' | 'apps' | 'skills' | 'sendPolicy' | 'browser' | 'screen' | 'subagents' | 'maxSubagents' | 'delegation' | 'handOverCoding' | 'learning' | 'approvalMode' | 'alwaysAllow' | 'preset' | 'toolGroups'> & {
+export type MapSettings = Pick<AgentForm, 'model' | 'effort' | 'instructions' | 'allTools' | 'tools' | 'deniedTools' | 'apps' | 'skills' | 'sendPolicy' | 'browser' | 'screen' | 'computers' | 'subagents' | 'maxSubagents' | 'delegation' | 'handOverCoding' | 'learning' | 'approvalMode' | 'alwaysAllow' | 'preset' | 'toolGroups'> & {
   /** Who answers, the default already filled in; `null` is Agentry's own loop. */
   brain: Brain | null
   /** The brain is the owner's default, not this agent's own choice. */
@@ -109,7 +109,7 @@ export interface MapOptions {
 const MAX_OWN_PARTS = 3
 
 /** Agents that get the chat's browser when they are the brain. */
-const BROWSER_BRAINS = new Set(['claude-code', 'codex', 'gemini', 'opencode'])
+const BROWSER_BRAINS = new Set(['claude-code', 'codex', 'gemini', 'opencode', 'hermes'])
 /** Works inside its own sandbox and never asks, so no approval stands before it. */
 const NEVER_ASKS = new Set(['codex'])
 
@@ -327,6 +327,10 @@ export function describeAgent(settings: MapSettings, known: MapKnown, options: M
     gated.push({ id: 'browser', icon: 'browser', title: 'Web browser', note: settings.browser === 'on' ? 'On' : 'Auto', place: 'gated', edit: 'browser', facts: [{ label: 'Web browser', value: settings.browser === 'on' ? 'On' : 'Auto' }] })
   }
   if (settings.screen && options.hasScreen) gated.push({ id: 'screen', icon: 'screen', title: 'This computer’s screen', note: 'Asks in each chat', place: 'gated', edit: 'screen', facts: [{ label: 'This computer’s screen', value: 'On' }] })
+  if ((own || given.tools === true) && settings.computers !== 'off') {
+    const value = settings.computers === 'use' ? 'Use' : 'Look'
+    gated.push({ id: 'computers', icon: 'screen', title: 'Your computers', note: `${value}, asks in each chat`, place: 'gated', edit: 'computers', facts: [{ label: 'Your computers', value }] })
+  }
   gated.push(...extra.filter((part) => part.place === 'gated'))
 
   const level = APPROVAL_LEVELS.find((one) => one.value === settings.approvalMode) ?? APPROVAL_LEVELS[0]!

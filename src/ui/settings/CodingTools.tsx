@@ -49,8 +49,8 @@ const styles = stylex.create({
   step: { minInlineSize: 0 },
 })
 
-function signedInOn(seconds: number | null): string {
-  return seconds === null ? 'Signed in' : `Signed in · ${new Date(seconds * 1000).toLocaleDateString()}`
+function signedInOn(seconds: number | null, words = 'Signed in'): string {
+  return seconds === null ? words : `${words} · ${new Date(seconds * 1000).toLocaleDateString()}`
 }
 
 /** True while the page is shown; sign-in polling waits when it is not. */
@@ -226,10 +226,47 @@ function ListedModelField({ tool, onSaved, onError }: { tool: CodingTool; onSave
   )
 }
 
+/** An agent that takes an API key instead of a sign-in: whose key, the key, and the model it runs. */
+function KeyDialog({ tool, onSaved, onClose }: { tool: CodingTool; onSaved(next: CodingTool): void; onClose(): void }) {
+  const keys = tool.keys ?? []
+  const [name, setName] = useState(keys[0]?.env ?? '')
+  const [key, setKey] = useState('')
+  const [model, setModel] = useState(tool.model ?? '')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const wrongModel = model.trim() !== '' && !MODEL_NAME.test(model.trim())
+  const ready = name !== '' && key.trim() !== '' && !wrongModel && (tool.needs_model !== true || model.trim() !== '')
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!ready || saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      onSaved(await codingTools.setKey(tool.id, { name, key: key.trim(), ...(model.trim() === '' ? {} : { model: model.trim() }) }))
+      onClose()
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setError(codingProblem(e, 'Could not save the key.'))
+      setSaving(false)
+    }
+  }
+  return (
+    <FormDialog isOpen onClose={onClose} title={`${tool.name} key`} note="Billed by use, by the key’s maker." isBusy={saving} onSubmit={(event) => void save(event)} action={{ label: 'Save', isLoading: saving, isDisabled: !ready }}>
+      <VStack gap={4}>
+        {keys.length > 1 && <Selector label="Key from" value={name} onChange={(value) => { if (value !== null) setName(value) }} options={keys.map((one) => ({ value: one.env, label: one.label }))} />}
+        <TextInput label={keys.length === 1 ? `${keys[0]?.label ?? ''} API key` : 'API key'} type="password" autoComplete="off" value={key} onChange={setKey} />
+        <TextInput label={tool.needs_model === true ? 'Model' : 'Model (optional)'} value={model} onChange={setModel} placeholder={name === 'OPENROUTER_API_KEY' ? 'maker/model' : undefined} status={wrongModel ? { type: 'error', message: 'No spaces, and no leading dash.' } : undefined} />
+        {error !== null && <Text type="supporting" role="alert">{error}</Text>}
+      </VStack>
+    </FormDialog>
+  )
+}
+
 function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secretsEnabled: boolean; onChange(next: CodingTool): void }) {
   const [flow, setFlow] = useState<Flow | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [keyOpen, setKeyOpen] = useState(false)
   const visible = usePageVisible()
   const flowId = flow?.start.id
   const polling = flow !== null && flow.device && !flow.expired
@@ -326,18 +363,22 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
 
   const acp = isAcp(tool)
   const terminal = tool.sign_in === 'terminal'
-  const state = acp ? (tool.installed === true ? 'Installed' : 'Not installed') : tool.signed_in ? signedInOn(tool.updated_at) : terminal ? 'Sign in from a sandbox’s Terminal' : 'Not signed in'
+  const keyed = tool.sign_in === 'key'
+  const state = acp ? (tool.installed === true ? 'Installed' : 'Not installed') : tool.signed_in ? signedInOn(tool.updated_at, keyed ? 'Key saved' : undefined) : keyed ? 'No key' : terminal ? 'Sign in from a sandbox’s Terminal' : 'Not signed in'
   const plan = tool.signed_in ? planLine(tool.plan, tool.plan_seen_at) : null
   const control = tool.signed_in && !acp
-    ? <DropdownMenu hasChevron={false} renderTrigger={(props) => <IconButton {...props} label={`More for ${tool.name}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />} items={[{ label: 'Sign out', onClick: () => void signOut() }]} alignment="end" />
+    ? <DropdownMenu hasChevron={false} renderTrigger={(props) => <IconButton {...props} label={`More for ${tool.name}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />} items={keyed ? [{ label: 'Change key', onClick: () => setKeyOpen(true) }, { label: 'Remove key', onClick: () => void signOut() }] : [{ label: 'Sign out', onClick: () => void signOut() }]} alignment="end" />
+    : keyed
+      ? <Button variant="primary" size="sm" label="Add key" aria-label={`Add a key for ${tool.name}`} onClick={() => setKeyOpen(true)} isDisabled={!secretsEnabled} />
     : flow === null && !terminal
       ? <Button variant="primary" size="sm" label="Sign in" aria-label={`Sign in to ${tool.name}`} onClick={() => void begin()} isLoading={pending} isDisabled={!secretsEnabled} />
       : undefined
 
   return (
-    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in && !acp ? <HStack gap={2} vAlign="center"><ListedModelField tool={tool} onSaved={onChange} onError={setError} />{control}</HStack> : acp && tool.installed === true ? <ListedModelField tool={tool} onSaved={onChange} onError={setError} /> : control}>
+    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in && !acp ? <HStack gap={2} vAlign="center">{keyed ? <ModelField tool={tool} onSaved={onChange} onError={setError} /> : <ListedModelField tool={tool} onSaved={onChange} onError={setError} />}{control}</HStack> : acp && tool.installed === true ? <ListedModelField tool={tool} onSaved={onChange} onError={setError} /> : control}>
       {acp && tool.installed !== true && tool.install_command !== undefined && <HStack gap={2} vAlign="center"><Text type="supporting" xstyle={styles.code}>{tool.install_command}</Text><CopyButton text={tool.install_command} label="Copy install command" /></HStack>}
       {!tool.signed_in && !secretsEnabled && !terminal && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
+      {keyOpen && <KeyDialog tool={tool} onSaved={onChange} onClose={() => setKeyOpen(false)} />}
       {flow !== null && <SignInSteps tool={tool} flow={flow} pending={pending} onFinish={(code) => void finish(code)} onCancel={cancel} onRestart={restart} />}
       {error !== null && <Text type="supporting" role="alert">{error}</Text>}
     </SettingRow>

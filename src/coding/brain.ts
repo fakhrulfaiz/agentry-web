@@ -3,6 +3,7 @@
  * with one of its models, or an external agent, which runs outside Agentry (`runs_on`), with one of its own. Two pickers
  * choose it (`BrainPickers`): who answers, then which of its models. Generic: no bot imports.
  */
+import { ownModelName } from '@/api/model-options'
 import type { AgentCheck, Harness } from './tools'
 
 /** A coding tool as the brain; a null model is the tool's own. */
@@ -79,7 +80,7 @@ export function brainLabel(brain: Brain, harnesses: readonly Harness[]): string 
 /** A model id as usage and traces keep it, in words: an external agent is stored there as `<its id>` or `<its id>@<model>`. */
 export function modelName(id: string, harnesses: readonly Harness[]): string {
   const entry = harnesses.find((candidate) => candidate.kind === 'agent' && (id === candidate.id || id.startsWith(`${candidate.id}@`)))
-  if (entry === undefined) return id
+  if (entry === undefined) return ownModelName(id)
   return brainLabel({ runs_on: entry.id, model: id === entry.id ? null : id.slice(entry.id.length + 1) }, harnesses)
 }
 

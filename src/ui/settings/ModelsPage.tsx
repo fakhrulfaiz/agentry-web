@@ -124,7 +124,7 @@ export function ModelsPage() {
               key={provider.id}
               title={provider.name}
               description={summary(provider)}
-              control={list.can_configure && (
+              control={list.can_configure && provider.managed !== true && (
                 <HStack gap={1}>
                   <IconButton label={`Edit ${provider.name}`} tooltip="Edit" variant="ghost" size="sm" icon={<Icon icon={PencilSquareIcon} size="sm" />} onClick={() => setEditing(provider)} />
                   <IconButton label={`Remove ${provider.name}`} tooltip="Remove" variant="ghost" size="sm" icon={<Icon icon={TrashIcon} size="sm" />} onClick={() => { setRemoveError(null); setRemoving(provider) }} />

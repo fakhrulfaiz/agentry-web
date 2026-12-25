@@ -37,6 +37,9 @@ export default {
     { from: 'resources/sandbox', to: 'sandbox' },
     ...nodeResource,
     ...screenResource,
+    // Agentry Link's parts, for Share this computer (share-windows.mjs).
+    { from: 'resources/link/node_modules', to: 'link/node_modules' },
+    { from: 'resources/link', to: 'link', filter: ['**/*', '!node_modules/**'] },
   ],
   // The default list plus the sound library Electron loads (named libasound2t64 from Ubuntu 24.04).
   deb: { depends: ['libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libuuid1', 'libsecret-1-0', 'libasound2t64 | libasound2'] },

@@ -39,6 +39,7 @@ import { EnvironmentCard, Section } from './EnvironmentCard'
 import { filterEnvironments, groupEnvironments, summarize, type ListFilter } from './overview'
 import { useEnvironmentChats } from './use-environment-chats'
 import { DeleteEnvironmentDialog } from './DeleteEnvironmentDialog'
+import { ElsewhereSection } from './ElsewhereSection'
 import { RenameEnvironmentDialog } from './RenameEnvironmentDialog'
 import { NewFromDialog, SnapshotList } from './SnapshotsPanel'
 import { levelShort, snapshotSource } from './snapshots'
@@ -48,6 +49,7 @@ import { Entrance } from '@/ui/shared/Entrance'
 import { usePageScope } from '@/ui/shared/page-scope'
 import { useInBotMode } from '@/ui/shell/section-href'
 import { RunsOnTab } from './RunsOnTab'
+import { ComputersSection } from './ComputersSection'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 const COLUMN_WIDTH = 1000
@@ -315,7 +317,11 @@ export function SandboxesPage() {
   const [listFilter, setListFilter] = useState<ListFilter>('all')
   const [placeFilter, setPlaceFilter] = useState('')
   const [locationFilter, setLocationFilter] = useState('')
-  const shown = filterEnvironments(environments ?? [], { query, filter: listFilter, place: placeFilter, location: locationFilter, locations }, places, templates ?? [])
+  // This computer is not a sandbox: it has its place under Your computers.
+  const isHere = (env: SandboxEnvironment) => env.provider === 'host' && scope?.featuredEnvironmentIds.has(env.id) !== true
+  const here = (environments ?? []).filter(isHere)
+  const sandboxes = (environments ?? []).filter((env) => !isHere(env))
+  const shown = filterEnvironments(sandboxes, { query, filter: listFilter, place: placeFilter, location: locationFilter, locations }, places, templates ?? [])
   // In Bot mode the bots' computers come first, in a section of their own.
   const featured = scope === null ? [] : shown.filter((e) => scope.featuredEnvironmentIds.has(e.id))
   const groups = groupEnvironments(scope === null ? shown : shown.filter((e) => !scope.featuredEnvironmentIds.has(e.id)), places)
@@ -367,12 +373,27 @@ export function SandboxesPage() {
     }
   }
 
+  const environmentCard = (env: SandboxEnvironment, isBots = false) => (
+    <EnvironmentCard
+      key={env.id}
+      env={env}
+      template={templates?.find((t) => t.id === env.template_id)}
+      places={places}
+      chats={chatsByEnv ? (chatsByEnv.get(env.id)?.length ?? 0) : null}
+      busy={acting === env.id}
+      {...(isBots && scope?.environmentUsers?.get(env.id) ? { users: scope.environmentUsers.get(env.id)! } : {})}
+      onRename={() => setRenaming(env)}
+      onDelete={() => setDeletingEnv(env)}
+      onLifecycle={(action) => void lifecycle(env, action)}
+    />
+  )
+
   return (
     <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
       <VStack gap={4}>
         <VStack gap={1}>
-          <PageTitle>{inBots ? 'Computers' : 'Sandboxes'}</PageTitle>
-          {view === 'environments' && environments && environments.length > 0 && <Text type="supporting" color="secondary">{summarize(environments, places)}</Text>}
+          <PageTitle>{inBots ? 'Sandboxes & computers' : 'Sandboxes'}</PageTitle>
+          {view === 'environments' && sandboxes.length > 0 && <Text type="supporting" color="secondary">{summarize(sandboxes, places)}</Text>}
         </VStack>
         <HStack gap={3} vAlign="center" wrap="wrap">
           <StackItem size="fill">
@@ -387,11 +408,12 @@ export function SandboxesPage() {
         </HStack>
         {error !== null && <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />}
 
+        {view === 'environments' && <ComputersSection services={services} here={here.map((env) => environmentCard(env))} />}
         <Entrance key={view}>
           {loading ? (
             <Skeleton height={160} />
           ) : view === 'environments' ? (
-            environments.length === 0 ? (
+            sandboxes.length === 0 ? (
               <EmptyState
                 icon={<Icon icon={CircleStackIcon} size="lg" color="secondary" />}
                 title="No sandboxes yet."
@@ -421,23 +443,10 @@ export function SandboxesPage() {
                     <Button label="Clear" size="sm" variant="ghost" onClick={clearFilters} />
                   </HStack>
                 )}
-                {([['Bot computers', featured], ['Running', groups.running], ['Stopped', groups.stopped], [serverTitle, groups.server], ['Not reachable', groups.unavailable]] as const).map(([title, list]) =>
+                {([['Bot sandboxes', featured], ['Running', groups.running], ['Stopped', groups.stopped], [serverTitle, groups.server], ['Not reachable', groups.unavailable]] as const).map(([title, list]) =>
                   list.length === 0 ? null : (
                     <Section key={title} title={title} count={list.length}>
-                      {list.map((env) => (
-                        <EnvironmentCard
-                          key={env.id}
-                          env={env}
-                          template={templates.find((t) => t.id === env.template_id)}
-                          places={places}
-                          chats={chatsByEnv ? (chatsByEnv.get(env.id)?.length ?? 0) : null}
-                          busy={acting === env.id}
-                          {...(title === 'Bot computers' && scope?.environmentUsers?.get(env.id) ? { users: scope.environmentUsers.get(env.id)! } : {})}
-                          onRename={() => setRenaming(env)}
-                          onDelete={() => setDeletingEnv(env)}
-                          onLifecycle={(action) => void lifecycle(env, action)}
-                        />
-                      ))}
+                      {list.map((env) => environmentCard(env, title === 'Bot sandboxes'))}
                     </Section>
                   ),
                 )}
@@ -508,6 +517,7 @@ export function SandboxesPage() {
             </RunsOnTab>
           )}
         </Entrance>
+        {view === 'environments' && !loading && scope === null && <ElsewhereSection services={services} environments={environments} onUsed={(made) => setEnvironments((cur) => [made, ...(cur ?? [])])} />}
       </VStack>
 
       <NewEnvironmentDialog isOpen={dialog === 'environment'} onClose={() => setDialog(null)} templates={templates ?? []} locations={locations} places={places} snapshots={snapshots.filter((x) => x.state === 'ready')} environments={environments ?? []} onCreate={startCreate} />
@@ -524,6 +534,7 @@ export function SandboxesPage() {
       <DeleteEnvironmentDialog
         environmentId={deletingEnv?.id ?? ''}
         name={deletingEnv ? environmentName(deletingEnv) : 'this sandbox'}
+        isElsewhere={deletingEnv?.provider_metadata?.['made_elsewhere'] === '1'}
         isOpen={deletingEnv !== null}
         onClose={() => setDeletingEnv(null)}
         onConfirm={(deleteSnapshots) => void removeEnvironment(deleteSnapshots)}

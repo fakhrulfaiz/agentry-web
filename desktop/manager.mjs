@@ -16,6 +16,7 @@ export const titleFor = (c) => (c.kind === 'server' ? `Agentry - ${c.name} (${ho
  *   handle: { webUrl: string, apiUrl: string, key: string, launchToken: string, switchApi(url: string | null): Promise<void> },
  *   windows: { rebuild(next: object): void, showConnections(): void, leaveConnections(): void },
  *   cookies(partition: string): { set(c: object): Promise<void> }, clearPartition(partition: string): Promise<void>, prepare(partition: string): void,
+ *   wake?(): Promise<void>, isAwake?(): boolean, onActivated?(connection: object): void, onRemoved?(id: string): void,
  *   signIn: Function, appVersion: string, colors: Record<string, string>, fetch?: typeof fetch, onChange(): void }} deps
  */
 export function createManager(deps) {
@@ -46,10 +47,12 @@ export function createManager(deps) {
       return result.ok
     },
     activate: async (c) => {
+      if (c.kind === 'local') await deps.wake?.()
       await handle.switchApi(c.kind === 'server' ? c.url : null)
       connections.setActive(c.id)
       deps.prepare(partitionFor(c.id))
       windows.rebuild({ partition: partitionFor(c.id), title: titleFor(c), color: c.kind === 'server' ? deps.colors[c.color] : null })
+      deps.onActivated?.(c)
     },
     onEvent: (event) => {
       switching = event.type === 'connecting' ? event.id : null
@@ -77,6 +80,7 @@ export function createManager(deps) {
   async function botCount(c) {
     const cached = counts.get(c.id)
     if (cached && Date.now() - cached.at < 60_000) return cached.n
+    if (c.kind === 'local' && deps.isAwake?.() === false) return cached?.n ?? null
     const base = c.kind === 'server' ? c.url : handle.apiUrl
     const key = c.kind === 'server' ? connections.key(c.id) : handle.key
     let n = null
@@ -91,6 +95,8 @@ export function createManager(deps) {
     return n
   }
 
+  const sleeps = (c) => c.kind === 'local' && deps.isAwake?.() === false
+
   const dto = async () => {
     const active = connections.active()
     const list = []
@@ -103,6 +109,7 @@ export function createManager(deps) {
         behind: c.kind === 'server' && versionBehind(versions.get(c.id), deps.appVersion),
         bots: await botCount(c),
         switching: switching === c.id,
+        asleep: sleeps(c),
       })
     }
     return { connections: list, failed: Object.fromEntries([...reasons].map(([id, code]) => [id, connectionMessage(code)])) }
@@ -120,7 +127,7 @@ export function createManager(deps) {
       return `${titleFor(c)}${suffix}`
     },
     /** The places this window can show, for the switcher in the app: names and colours, never an address or a key. */
-    places: () => connections.list().map((c) => ({ id: c.id, name: c.name, color: deps.colors[c.color], active: c.id === connections.active().id })),
+    places: () => connections.list().map((c) => ({ id: c.id, name: c.name, color: deps.colors[c.color], active: c.id === connections.active().id, ...(sleeps(c) ? { asleep: true } : {}) })),
     start() { if (!started) { started = true; monitor.start() } },
     stop() { monitor.stop() },
     focus() { monitor.kick() },
@@ -152,6 +159,7 @@ export function createManager(deps) {
       if (!connections.remove(id)) return { error: 'not-allowed' }
       monitor.forget(id)
       await deps.clearPartition(partitionFor(id)).catch(() => {})
+      deps.onRemoved?.(id)
       if (wasActive) await switcher.select(LOCAL_ID)
       deps.onChange()
       return { ok: true }

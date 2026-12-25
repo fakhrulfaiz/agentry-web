@@ -12,7 +12,7 @@ export function isDelegation(name: string): boolean {
 }
 
 /** The coding tools Agentry knows, by id, as shown to people. */
-const CODING_NAMES: Readonly<Record<string, string>> = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI' }
+const CODING_NAMES: Readonly<Record<string, string>> = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI', hermes: 'Hermes', pi: 'Pi' }
 
 export function codingToolName(id: string): string {
   return CODING_NAMES[id] ?? id

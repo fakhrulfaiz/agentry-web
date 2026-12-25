@@ -34,12 +34,12 @@ const REMOVE_OVERLAY = "document.getElementById('agentry-reconnect')?.remove()"
 
 /**
  * @param {{ BrowserWindow: any, shell: any, webUrl: string, preload?: string, pagesDir: string, icon?: string,
- *   onClose(event: any): void, show?: boolean, beforeApp?: () => Promise<void> }} deps
+ *   onClose(event: any): void, show?: boolean, beforeApp?: () => Promise<void>, needsApi?: () => boolean }} deps
  */
 export function createWindowController(deps) {
   const origin = new URL(deps.webUrl).origin
   let win = null
-  let mode = 'status' // status | welcome | app
+  let mode = 'status' // status | welcome | app | connections | down (home, a server, does not answer)
   let state = { api: 'starting', web: 'waiting' }
   let welcomeOptions = {}
   let partition = deps.partition // one browser session per connection (`persist:conn-<id>`)
@@ -47,16 +47,18 @@ export function createWindowController(deps) {
   let notice = ''
   const pageUrl = (name) => pathToFileURL(join(deps.pagesDir, name)).href
 
-  const allUp = () => state.api === 'up' && state.web === 'up'
+  /** While a server is shown, this computer's own API does not matter: it may sleep, start or stop. */
+  const needsApi = () => deps.needsApi?.() !== false
+  const allUp = () => state.web === 'up' && (state.api === 'up' || !needsApi())
   const isOurPage = (url) => url.startsWith('file://')
 
   function render() {
     if (!win || win.isDestroyed()) return
     const wc = win.webContents
-    if (mode === 'connections') return
+    if (mode === 'connections' || mode === 'down') return
     if (mode === 'app') {
       if (allUp()) wc.executeJavaScript(REMOVE_OVERLAY).catch(() => {})
-      else wc.executeJavaScript(OVERLAY(state.api === 'failed' || state.web === 'failed' ? 'Cannot start' : 'Reconnecting')).catch(() => {})
+      else wc.executeJavaScript(OVERLAY((state.api === 'failed' && needsApi()) || state.web === 'failed' ? 'Cannot start' : 'Reconnecting')).catch(() => {})
     } else if (mode === 'status') {
       if (allUp()) enterApp()
       else wc.executeJavaScript(`window.__setState?.(${JSON.stringify(state)})`).catch(() => {})
@@ -110,6 +112,7 @@ export function createWindowController(deps) {
       wc.loadFile(join(deps.pagesDir, 'status.html')).catch(() => {})
     })
     if (mode === 'connections') wc.loadFile(join(deps.pagesDir, 'connections.html'))
+    else if (mode === 'down') wc.loadFile(join(deps.pagesDir, 'home-down.html'))
     else if (mode === 'welcome') wc.loadFile(join(deps.pagesDir, '..', 'firstrun', 'index.html'), welcomeOptions)
     else if (allUp()) enterApp()
     else { mode = 'status'; wc.loadFile(join(deps.pagesDir, 'status.html')) }
@@ -154,6 +157,8 @@ export function createWindowController(deps) {
     /** The manage-servers page instead of the app; `leaveConnections` goes back. */
     showConnections() { mode = 'connections'; if (win) win.webContents.loadFile(join(deps.pagesDir, 'connections.html')) },
     leaveConnections() { mode = 'status'; if (win) win.webContents.loadFile(join(deps.pagesDir, 'status.html')) },
+    /** Home is a server that does not answer: says so, instead of the app or another place's chats. */
+    showDown() { mode = 'down'; if (win) win.webContents.loadFile(join(deps.pagesDir, 'home-down.html')) },
     setIdentity(next) { identity = { title: next.title, color: next.color ?? null }; win?.setTitle(identity.title) },
   }
 }

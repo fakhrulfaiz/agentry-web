@@ -53,7 +53,7 @@ import type {
   WorkflowAppAction,
   WorkflowFile,
   Addon,
-  SandboxServiceList,
+  SandboxServiceList, OwnComputerList, ComputerCode, ElsewhereSandbox,
   SandboxServiceTest,
   WorkflowStep,
   WorkflowVersion,
@@ -757,6 +757,20 @@ export const api = {
   listSandboxProviders(): Promise<SandboxPage<SandboxProvider>> {
     return request('GET', `${AGENTRY}/agents/environments/providers`)
   },
+  /** The person's own computers (Agentry Link). */
+  listOwnComputers(): Promise<OwnComputerList> {
+    return request('GET', `${AGENTRY}/agents/computers`)
+  },
+  createComputerCode(serviceId?: string): Promise<ComputerCode> {
+    return request('POST', `${AGENTRY}/agents/computers/codes`, serviceId === undefined ? {} : { service_id: serviceId })
+  },
+  /** Ends the sharing of all its windows. */
+  stopOwnComputer(id: string): Promise<unknown> {
+    return request('POST', `${AGENTRY}/agents/computers/${seg(id)}/stop`, {})
+  },
+  removeOwnComputer(id: string): Promise<unknown> {
+    return request('DELETE', `${AGENTRY}/agents/computers/${seg(id)}`)
+  },
   /** Every change answers the list. */
   listSandboxServices(): Promise<SandboxServiceList> {
     return request('GET', `${AGENTRY}/agents/sandbox-services`)
@@ -775,6 +789,13 @@ export const api = {
   },
   removeSandboxService(id: string): Promise<SandboxServiceList> {
     return request('DELETE', `${AGENTRY}/agents/sandbox-services/${seg(id)}`)
+  },
+  /** The person's sandboxes on the services that this Agentry did not make. */
+  listElsewhereSandboxes(): Promise<{ data: ElsewhereSandbox[] }> {
+    return request('GET', `${AGENTRY}/agents/environments/elsewhere`)
+  },
+  useElsewhereSandbox(id: string): Promise<SandboxEnvironment> {
+    return request('POST', `${AGENTRY}/agents/environments/elsewhere`, { sandbox_id: id })
   },
   /** Where new sandboxes go; null is this machine. */
   setSandboxDefault(id: string | null): Promise<SandboxServiceList> {

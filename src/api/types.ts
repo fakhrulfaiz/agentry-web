@@ -180,6 +180,8 @@ export interface OAIAgent {
   browser?: boolean | null
   /** This computer's screen (desktop app, chats on This computer): asked first in each chat. */
   screen?: boolean | null
+  /** The person's own computers, by the windows they share in Agentry Link. */
+  computers?: 'off' | 'look' | 'use' | null
   /** Which saved agents this one may delegate to; absent means Any with no ids. */
   delegation?: AgentDelegation | null
   /** Per-agent learning (omitted means all off). */
@@ -315,6 +317,8 @@ export interface CreateAgentParams {
   browser?: boolean | null
   /** This computer's screen (desktop app, chats on This computer): asked first in each chat. */
   screen?: boolean | null
+  /** The person's own computers, by the windows they share in Agentry Link. */
+  computers?: 'off' | 'look' | 'use' | null
   description?: string | null
   delegation?: AgentDelegation | null
   learning?: AgentLearningSettings | null
@@ -934,6 +938,8 @@ export interface BotProfile {
   /** The crowned Agentry bot: its name, look and brief are fixed. */
   crowned?: boolean
   presence: BotPresence
+  /** The server this bot was moved to; it is paused here. */
+  moved_to?: string
   /** `null` means every bot of this owner; otherwise an explicit allow-list. */
   contact_scope: string[] | null
   /** Sandbox environment the bot works in; `null` runs on this server. */
@@ -1439,7 +1445,16 @@ export interface SandboxService {
   /** Admins only, like `sandboxes`. */
   address?: string
   sandboxes?: number
+  /** Connected with the person's own key where several people sign in. */
+  only_you?: boolean
+  /** Whose key Agentry was given; absent when the service is too old to say. */
+  key?: SandboxKeyKind
 }
+
+export type SandboxKeyKind = { kind: 'service' } | { kind: 'access'; owner: string }
+
+/** A sandbox of the person that this Agentry did not make. */
+export interface ElsewhereSandbox { id: string; name: string; state: string; place: string; created_at: number; service_id?: string }
 
 export interface SandboxServiceList {
   object: 'list'
@@ -1450,11 +1465,41 @@ export interface SandboxServiceList {
   data: SandboxService[]
 }
 
+/** One of the person's own computers, connected with Agentry Link. */
+export interface OwnComputer {
+  id: string
+  name: string
+  connected: boolean
+  windows: { id: string; title: string; app: string; minimized: boolean }[]
+  created_at: number
+  service_id: string
+}
+
+export interface OwnComputerList {
+  object: 'list'
+  /** A sandbox service is there to connect one to. */
+  can_connect: boolean
+  /** Names of services that did not answer. */
+  away: string[]
+  data: OwnComputer[]
+}
+
+export interface ComputerCode {
+  code: string
+  /** Unix seconds. */
+  expires_at: number
+  service_id: string
+  address: string
+  /** False: the service is older, so agents get no tools for its computers. */
+  tools: boolean
+}
+
 export interface SandboxServiceTest {
   ok: boolean
   chat_helper?: 'ready' | 'missing' | 'unknown'
-  code?: 'invalid-url' | 'insecure' | 'key-empty' | 'refused' | 'timeout' | 'key-rejected' | 'not-sandbox' | 'server-error'
+  code?: 'invalid-url' | 'insecure' | 'key-empty' | 'refused' | 'timeout' | 'key-rejected' | 'not-sandbox' | 'server-error' | 'one-person'
   message?: string
+  key?: SandboxKeyKind | null
 }
 
 export interface SandboxPlace {
@@ -2106,6 +2151,8 @@ export interface ReplayStepList {
 /** One model the pickers list; an unavailable one stays visible, disabled, with the reason. */
 export interface ModelOption {
   id: string
+  /** Its name when the id says little (a model on the person's own computer). */
+  name?: string
   available: boolean
   reason?: string
   /** Saved as taking images (a provider's list says so for each model). */
@@ -2138,6 +2185,8 @@ export interface ModelProvider {
   /** The models that are not chat models. */
   model_kinds?: Record<string, ModelKind>
   error: string | null
+  /** Not set here: the person's own computers share these. */
+  managed?: boolean
 }
 
 /** What a model is for: chat unless said otherwise; a decision model only answers a workflow's Decide step. */

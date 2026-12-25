@@ -5,6 +5,8 @@
  * stored in the `agentry_theme` cookie) and chat display options.
  */
 import { DesktopRows, DesktopShowSetting } from './DesktopRows'
+import { HomeSetting } from './HomeSetting'
+import { ShareComputerSetting } from './ShareComputerSetting'
 import { SharePanel } from './SharePanel'
 import { Heading } from '@astryxdesign/core/Heading'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
@@ -90,6 +92,8 @@ export function SettingsForm({
           <SettingRow title="Bots" control={<Text color="secondary">{bots ? 'On' : 'Off'}</Text>} />
         </SettingList>
       </VStack>
+      <HomeSetting />
+      <ShareComputerSetting />
       <SharePanel />
       <DesktopShowSetting />
       <DesktopRows label="This computer" rows={[{ action: 'workspace-folder', title: 'Workspace folder', button: 'Choose folder' }, { action: 'servers', title: 'Servers and sandbox service', button: 'Open' }]} />

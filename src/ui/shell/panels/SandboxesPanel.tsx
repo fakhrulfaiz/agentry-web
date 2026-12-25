@@ -11,7 +11,7 @@ import type { ShellIdentity } from '../UserMenu'
 import { PanelRow } from './PanelList'
 import { PanelSection, SectionPanel } from './SectionPanel'
 
-/** Sandboxes (Computers in Bot mode): the named environments, each with its state. */
+/** Sandboxes (Sandboxes & computers in Bot mode): the named environments, each with its state. */
 export function SandboxesPanel({ identity }: { identity: ShellIdentity }) {
   const pathname = usePathname() ?? ''
   const href = useSectionHref()
@@ -23,7 +23,7 @@ export function SandboxesPanel({ identity }: { identity: ShellIdentity }) {
     return () => { alive = false }
   }, [])
   return (
-    <SectionPanel title={inBots ? 'Computers' : 'Sandboxes'} identity={identity}>
+    <SectionPanel title={inBots ? 'Sandboxes & computers' : 'Sandboxes'} identity={identity}>
       <PanelSection title="Environments" index={0}>
         <PanelRow label="Overview" icon={ServerStackIcon} href={href('/sandboxes')} isSelected={pathname === href('/sandboxes')} />
         {(environments ?? []).map((environment) => (

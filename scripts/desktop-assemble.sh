@@ -127,6 +127,17 @@ node "$WEB_REPO/scripts/desktop-check-modules.mjs" "$OUT"
 # The sandbox service in one file, for sandboxes at E2B and Daytona (desktop/hosted-sandboxes.mjs).
 mkdir -p "$OUT/sandbox"; cp -a "$BUILD/sandbox/dist/pack/." "$OUT/sandbox/"
 
+# Agentry Link's parts, for Share this computer (desktop/share-windows.mjs).
+echo "Link ..."
+LINK=$BUILD/sandbox/link
+mkdir -p "$OUT/link/assets" "$OUT/link/linux"
+cp "$LINK"/*.mjs "$OUT/link/"; rm -f "$OUT"/link/{main,update,electron-builder.config}.mjs
+cp -a "$LINK/ui" "$LINK/capture" "$OUT/link/"; cp "$LINK/assets/icon.png" "$OUT/link/assets/"
+cp "$LINK"/linux/{side,allowed,desktop,limited,parts}.mjs "$OUT/link/linux/"
+node -e 'const { dependencies: d } = require(process.argv[1]); const windows = process.argv[2] === "win32"; console.log(JSON.stringify({ name: "agentry-link-parts", private: true, type: "module", dependencies: { ws: d.ws, ...(windows ? { koffi: d.koffi } : {}) } }))' "$LINK/package.json" "$TARGET" > "$OUT/link/package.json"
+(cd "$OUT/link" && npm install "${NPM_TARGET[@]}" --omit=dev --no-audit --no-fund >/dev/null)
+if [ "$TARGET" = win32 ]; then (cd "$LINK" && node scripts/driver.mjs) && cp -a "$LINK/driver" "$OUT/link/"; fi
+
 echo "Web ..."
 W=$BUILD/web
 cp -a "$W/.next/standalone/." "$OUT/web/"

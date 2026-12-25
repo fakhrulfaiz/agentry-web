@@ -23,7 +23,7 @@ const never = () => () => {}
 export const useInDesktopApp = (): boolean => useSyncExternalStore(never, inDesktopApp, () => false)
 
 /** What the desktop app can open for the web app's Settings: its servers window, the model key page, the workspace folder. */
-export type DesktopAction = 'servers' | 'model-key' | 'workspace-folder'
+export type DesktopAction = 'servers' | 'model-key' | 'workspace-folder' | 'share-windows' | 'share-old-versions'
 
 /** Asks the desktop app to open one of its own windows (a no-op outside the app). */
 export function desktopAction(name: DesktopAction): void { void bridge()?.action?.(name) }

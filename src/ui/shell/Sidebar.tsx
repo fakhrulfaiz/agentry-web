@@ -589,7 +589,7 @@ export function Sidebar({ identity, isChats = false }: { identity: ShellIdentity
   const dockItems: DockItem[] = [
     isBots ? { label: 'Files', href: '/bots/files', icon: RectangleStackIcon } : { label: 'Kanban', href: '/kanban', icon: ViewColumnsIcon },
     { label: isBots ? 'Apps' : 'Plugins', href: isBots ? '/bots/apps' : '/plugins', icon: PuzzlePieceIcon },
-    { label: isBots ? 'Computers' : 'Sandboxes', href: isBots ? '/bots/computers' : '/sandboxes', icon: ServerStackIcon },
+    { label: isBots ? 'Sandboxes & computers' : 'Sandboxes', href: isBots ? '/bots/computers' : '/sandboxes', icon: ServerStackIcon },
     { label: 'Published', href: isBots ? '/bots/published' : '/published', icon: GlobeAltIcon },
     { label: 'Memory', href: isBots ? '/bots/memory' : '/memory', icon: BookOpenIcon },
   ]
