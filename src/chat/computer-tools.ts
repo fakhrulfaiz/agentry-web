@@ -5,8 +5,8 @@
 const NAMED = /^mcp__computer(?:_\d+)?__computer_(\w+)$/u
 const PLACE = /\bOn ([^\n:]{1,80}): ([^\n]{1,300}) \(([^()\n]{1,80})\)/u
 
-const DONE: Record<string, string> = { read: 'read', click: 'clicked', type: 'typed', key: 'pressed a key', scroll: 'scrolled', steps: 'did several things' }
-const DOING: Record<string, string> = { read: 'reading', click: 'clicking', type: 'typing', key: 'pressing a key', scroll: 'scrolling', steps: 'doing several things' }
+const DONE: Record<string, string> = { read: 'read', click: 'clicked', type: 'typed', key: 'pressed a key', scroll: 'scrolled', steps: 'did several things', zoom: 'looked closer' }
+const DOING: Record<string, string> = { read: 'reading', click: 'clicking', type: 'typing', key: 'pressing a key', scroll: 'scrolling', steps: 'doing several things', zoom: 'looking closer' }
 
 /** A title for a call, or `null` for other tools. */
 export function computerToolTitle(name: string, output?: unknown): string | null {
