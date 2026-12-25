@@ -19,6 +19,33 @@ afterEach(() => {
 const tool = (over: Record<string, unknown> = {}) => ({ id: 'codex', name: 'Codex', signed_in: false, sign_in: 'device', updated_at: null, model: null, plan: [], plan_seen_at: null, ...over })
 const list = (data: unknown[]) => ({ object: 'list', data, preferred: null, secrets_enabled: true })
 
+describe('an agent that takes a key', () => {
+  it('asks whose key, the key and the model, and shows the key as saved', async () => {
+    const user = userEvent.setup()
+    const opencode = (over: Record<string, unknown> = {}) => tool({ id: 'opencode', name: 'OpenCode', sign_in: 'key', needs_model: true, keys: [{ env: 'OPENROUTER_API_KEY', label: 'OpenRouter' }, { env: 'OPENAI_API_KEY', label: 'OpenAI' }], ...over })
+    let sent: unknown
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url, 'http://x').pathname.replace('/api/agentry/agents/coding-tools', '')
+      if (path === '' && (init?.method ?? 'GET') === 'GET') return Response.json(list([sent === undefined ? opencode() : opencode({ signed_in: true, updated_at: 1_795_000_000, model: 'a/b' })]))
+      if (path === '/opencode/key') {
+        sent = JSON.parse(String(init?.body))
+        return Response.json(opencode({ signed_in: true, updated_at: 1_795_000_000, model: 'a/b' }))
+      }
+      return Response.json({ error: { code: 'nope', message: 'nope' } }, { status: 404 })
+    }))
+    render(<CodingTools />)
+    await user.click(await screen.findByRole('button', { name: 'Add a key for OpenCode' }))
+    await user.type(screen.getByLabelText('API key'), 'sk-1234567890')
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
+    await user.type(screen.getByLabelText('Model'), 'a/b')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/^Key saved/)).toBeInTheDocument()
+    expect(sent).toEqual({ name: 'OPENROUTER_API_KEY', key: 'sk-1234567890', model: 'a/b' })
+    expect(isAllowed('POST', '/agents/coding-tools/opencode/key')).toBe(true)
+    expect(screen.queryByDisplayValue('sk-1234567890')).toBeNull()
+  })
+})
+
 describe('Codex sign-in', () => {
   it('shows the code to type and finishes by itself', async () => {
     const user = userEvent.setup()

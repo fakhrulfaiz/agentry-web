@@ -217,3 +217,13 @@ Few, for what would hurt: who may see what, paths that leave a folder, a pass af
 ## Not in this plan
 
 Owners in Agent dock (everyone with its token sees everything: fine for one person, not for a team); company sign-in (Keycloak) in the desktop app; a copy of a folder that works while the PC sleeps; sharing from a Mac or a phone; add-ons shared by an admin with everyone.
+
+## As built (2026-12-25)
+
+- Agentry Link's files stay in `link/` of the sandbox repo; the desktop app takes the parts it needs from there.
+- Share this computer is offered only while home is a server.
+- Agentry's tools inside a sandbox go to runs where the agent is the chat's brain.
+- Local models and connected folders use the desktop app's own connection to its home server and need no sandbox service.
+- Folders: `folder_copy` brings files to the chat's workspace, `folder_save` puts them back; the approval card is the list of changes.
+- Moving bots does not move folders of the computer that chats worked in.
+- Gemini CLI, OpenCode, Hermes and Pi take an API key, not a subscription: Google forbids other software with a Gemini CLI login, and the other makers' pages do not say it is allowed. They cannot use a desktop's screen.

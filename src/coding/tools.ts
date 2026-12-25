@@ -10,8 +10,8 @@ import type { Brain } from './brain'
 const BASE = '/api/agentry/agents/coding-tools'
 const SESSIONS = '/api/agentry/agents/sessions'
 
-/** `code`: the person pastes a code back (Claude Code). `device`: the person types a code on the tool's page (Codex). `terminal`: sign in inside a sandbox. */
-export type SignInKind = 'code' | 'device' | 'terminal'
+/** `code`: the person pastes a code back (Claude Code). `device`: the person types a code on the tool's page (Codex). `terminal`: sign in inside a sandbox. `key`: the person gives an API key instead. */
+export type SignInKind = 'code' | 'device' | 'terminal' | 'key'
 
 export interface CodingTool {
   id: string
@@ -20,6 +20,9 @@ export interface CodingTool {
   /** Signed in with the person's own login on this computer (desktop app), for chats that run there. */
   signed_in_here?: boolean
   sign_in: SignInKind
+  /** With `key`: whose keys it takes, and whether a model has to be named with the key. */
+  keys?: { env: string; label: string }[]
+  needs_model?: boolean
   updated_at: number | null
   /** The default model; null is the tool's own. */
   model: string | null
@@ -83,6 +86,7 @@ export const codingTools = {
   setModel: (tool: string, model: string | null) => request<CodingTool>('POST', `${BASE}/${enc(tool)}`, { model }),
   /** The models an agent offers (found by starting it once, without a prompt; kept by the API, `refresh` looks again). Never throws for a tool that fails: `ok` is false with `error`. */
   models: (tool: string, refresh = false) => request<AgentCheck>('POST', `${BASE}/${enc(tool)}/models${refresh ? '?refresh=1' : ''}`),
+  setKey: (tool: string, input: { name: string; key: string; model?: string }) => request<CodingTool>('POST', `${BASE}/${enc(tool)}/key`, input),
   startSignIn: (tool: string) => request<SignInStart>('POST', `${BASE}/${enc(tool)}/sign-in`),
   async completeSignIn(tool: string, flow: { id: string; code?: string }): Promise<SignInResult> {
     const answer = await request<CodingTool | { pending: true }>('POST', `${BASE}/${enc(tool)}/sign-in/complete`, flow)

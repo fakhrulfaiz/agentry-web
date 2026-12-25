@@ -288,6 +288,8 @@ Design: `docs/superpowers/specs/2026-12-25-home-design.md`.
 - [ ] A small tool set for local models: an agent's tools and rules alone take about 21,000 tokens, too much for a model with 8,192 or 16,384. M.
 - [ ] Share this computer from a server that is not home, and from the browser. M.
 - [ ] Share this computer on macOS: not tried.
+- [ ] Gemini CLI, OpenCode, Hermes and Pi on a server: only a key and one default model per agent. Missing: their list of models, a desktop's screen (they cannot hide typed secrets), and subscriptions, if a maker says that is allowed. Tried with the real programs and a pretend model; not with a real key. M.
+- [ ] Pi on This computer does not get Agentry's tools (in a sandbox it does, through our extension). S.
 
 ## Storage and monitoring, left out (2026-12-24)
 

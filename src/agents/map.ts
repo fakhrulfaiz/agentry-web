@@ -109,7 +109,7 @@ export interface MapOptions {
 const MAX_OWN_PARTS = 3
 
 /** Agents that get the chat's browser when they are the brain. */
-const BROWSER_BRAINS = new Set(['claude-code', 'codex', 'gemini', 'opencode'])
+const BROWSER_BRAINS = new Set(['claude-code', 'codex', 'gemini', 'opencode', 'hermes'])
 /** Works inside its own sandbox and never asks, so no approval stands before it. */
 const NEVER_ASKS = new Set(['codex'])
 
