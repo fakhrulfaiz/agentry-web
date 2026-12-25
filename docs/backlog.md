@@ -309,6 +309,5 @@ Design: `docs/superpowers/specs/2026-12-25-voice-design.md` (approved 2026-12-25
 - Not wanted (user, 2026-12-25): a spoken message that gets a spoken answer by itself. Reading aloud stays a tap. Ask again before stage 3, whose Talk mode answers aloud.
 - [ ] Spoken single digits are heard badly ("four one seven" gave "for17"), and names come out in odd capitals ("codeX"). A list of the person's own words, put right after the model. S.
 - [ ] Reading aloud in the Linux desktop app: Electron gives no voices there without `enable-speech-dispatcher`; until that is tried on Fedora the speaker is not shown there. S.
-- [ ] Stage 2: measure and shorten the waits of `computer_*`, Esc twice stops the agent. M.
 - [ ] Stage 3: Talk mode, then a trial of a realtime model. L.
 - [ ] Later: Malay (a Whisper model), a wake word, a voice for each bot, a mark on the screen where the agent will click.
