@@ -85,6 +85,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'screen', 'apps'] },
   { methods: ['DELETE'], segments: ['agents', 'screen', 'apps', SCREEN_APP] },
   { methods: ['GET', 'POST'], segments: ['agents', 'screen', 'system-input'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'screen', 'own-display'] },
   // Agent import: a draft from a GitHub/gist link or pasted text; nothing is saved.
   { methods: ['POST'], segments: ['agents', 'import'] },
   // Agent Library sources (label + GitHub folder or gist) and their agent files; adding one goes through import.

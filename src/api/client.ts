@@ -12,6 +12,7 @@ import type {
   ScreenApps, ScreenState,
   ScreenControl,
   ScreenInput,
+  OwnDisplay,
   ScreenSystemInput,
   VaultSecret,
   VaultSource,
@@ -1674,6 +1675,13 @@ export const api = {
 
   setScreenSystemInput(allowed: boolean): Promise<ScreenSystemInput> {
     return request('POST', `${AGENTRY}/agents/screen/system-input`, { allowed })
+  },
+  /** Whether windows that bots open go to a display of their own (Linux with GNOME). */
+  getOwnDisplay(): Promise<OwnDisplay> {
+    return request('GET', `${AGENTRY}/agents/screen/own-display`)
+  },
+  setOwnDisplay(on: boolean): Promise<OwnDisplay> {
+    return request('POST', `${AGENTRY}/agents/screen/own-display`, { on })
   },
 
   /** One input on a desktop sandbox's screen (a person taking control). */

@@ -2397,6 +2397,9 @@ export interface ScreenApps {
   data: ScreenApp[]
 }
 
+/** The display bots have of their own on this computer; `available` is false where it cannot be made. */
+export interface OwnDisplay { on: boolean; available: boolean }
+
 /** Whether requests may use the real mouse and keyboard (one setting for the whole computer). */
 export interface ScreenSystemInput {
   allowed: boolean

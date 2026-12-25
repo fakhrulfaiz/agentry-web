@@ -8,6 +8,7 @@ import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { VStack } from '@astryxdesign/core/VStack'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { ScreenHelper } from '@/ui/agents/ScreenHelper'
+import { OwnDisplaySetting } from '@/ui/agents/OwnDisplaySetting'
 import { ScreenApps } from './ScreenApps'
 
 export function BrowserSetting({ value, onChange }: { value: AgentForm['browser']; onChange(next: AgentForm['browser']): void }) {
@@ -35,6 +36,7 @@ export function ScreenSetting({ value, onChange }: { value: boolean; onChange(ne
         </SettingRow>
       </SettingList>
       {value && <ScreenHelper />}
+      {value && <OwnDisplaySetting />}
       {value && <ScreenApps />}
     </VStack>
   )
