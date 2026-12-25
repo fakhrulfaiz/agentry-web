@@ -295,3 +295,12 @@ Design: `docs/superpowers/specs/2026-12-25-home-design.md`.
 ## Storage and monitoring, left out (2026-12-24)
 
 Design: `docs/superpowers/specs/2026-12-24-operations-design.md`. Backup and restore from Settings, an activity list, attachments of deleted chats, old bot room messages, alerts by rule, trace context passed on to the sandbox service and add-ons, a server-wide limit on how long chats may be kept. Also: a warning in the Inbox when the disk is nearly full (now only on Health and as a Grafana alert); emptying Agent dock's trash from its page (now only `DOCK_TRASH_DAYS`).
+
+## Voice (2026-12-25)
+
+Design: `docs/superpowers/specs/2026-12-25-voice-design.md` (draft, not approved). Freefall and Skydive were studied for it.
+
+- [ ] Stage 1: microphone in the message box, read aloud. M.
+- [ ] Stage 2: measure and shorten the waits of `computer_*`, Esc twice stops the agent. M.
+- [ ] Stage 3: Talk mode, then a trial of a realtime model. L.
+- [ ] Later: Malay (a Whisper model), a wake word, a voice for each bot, a mark on the screen where the agent will click.
