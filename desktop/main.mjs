@@ -36,6 +36,8 @@ import { handOverService } from './sandbox-service.mjs'
 import { createSandboxSetup, setupAction } from './sandbox-setup.mjs'
 import { createServerCall } from './server-call.mjs'
 import { createServerSandbox } from './server-sandbox.mjs'
+import { createShareDirect } from './share-direct.mjs'
+import { createFolders } from './share-folders.mjs'
 import { createShareWindows, linkDir } from './share-windows.mjs'
 import { addonAction, createAddonSetup } from './addon-setup.mjs'
 import { createHostedSandboxes } from './hosted-sandboxes.mjs'
@@ -108,6 +110,7 @@ function run() {
   let hosted = null
   let home = null
   let shareWindows = null
+  let shareDirect = null
   let secrets = null
   let connections = null
   const dotIcons = new Map()
@@ -115,7 +118,7 @@ function run() {
   const lifecycle = createLifecycle({
     getWindow: () => windows?.get() ?? null,
     createWindow: () => windows.create(),
-    stopChildren: async () => { shareWindows?.close(); home?.stop(); manager?.stop(); agentSetup?.stop(); await Promise.all([handle?.stop(), hosted?.stop()]); browserHost?.closeAll(); await browserServer?.close(); screenState.close() },
+    stopChildren: async () => { shareWindows?.close(); shareDirect?.close(); home?.stop(); manager?.stop(); agentSetup?.stop(); await Promise.all([handle?.stop(), hosted?.stop()]); browserHost?.closeAll(); await browserServer?.close(); screenState.close() },
     exit: (code) => app.exit(code),
   })
 
@@ -213,12 +216,17 @@ function run() {
     } catch { /* the API is being restarted */ }
   }
 
+  /** What the home server may use of this computer now, for the tray. */
+  const sharedNow = () => {
+    const [list, direct] = [shareWindows?.tray(), shareDirect?.tray()]
+    return !list && !direct?.shared ? undefined : { list: list !== undefined, shared: (list?.shared ?? 0) + (direct?.shared ?? 0), busy: list?.busy === true || direct?.busy === true }
+  }
   const trayState = () => ({
     connections: (manager?.connections.list() ?? []).map((c) => ({ id: c.id, name: c.id === LOCAL_ID && handle?.isAwake() === false ? `${c.name} (asleep)` : c.name, active: manager.connections.active().id === c.id, icon: dotIcon(c.color) })),
     tooltip: manager?.tooltip() ?? 'Agentry',
     ports: handle === null ? undefined : { api: new URL(handle.apiUrl).port, web: new URL(handle.webUrl).port },
     autostart: settings.autostart, features: settings.features, known: KNOWN_FEATURES, ui: settings.ui,
-    windows: shareWindows?.tray(),
+    windows: sharedNow(),
     screen: screenState.get().available ? { busy: screenState.get().busy, stopped: screenState.get().stopped } : undefined,
     handlers: {
       open: () => lifecycle.onSecondInstance(),
@@ -239,7 +247,7 @@ function run() {
         await handle?.update({ features })
       },
       sharedWindows: () => shareWindows?.show(),
-      stopSharing: () => shareWindows?.stop(),
+      stopSharing: () => { shareWindows?.stop(); void shareDirect?.stop() },
       screenStop: (on) => { void screenState.stop(on).then(() => tray?.refresh(trayState())) },
       quit: () => lifecycle.quit(),
     },
@@ -274,6 +282,27 @@ function run() {
       shareWindows = createShareWindows({
         electron, dir: linkDir(resources, { dev }), userData, driver: screenDriverFor(resources), settings: () => settings, save: (change) => applySettings(change),
         connections, home, words: connectionMessage, onChange: () => tray?.refresh(trayState()),
+      })
+      const keptDir = join(userData, 'folder-versions')
+      const folders = createFolders({ keptDir, own: [userData] })
+      void folders.tidy()
+      const parentWindow = () => { const w = windows?.get(); return w && !w.isDestroyed() ? [w] : [] }
+      const homeName = () => connections.get(home.id())?.name ?? 'your server'
+      shareDirect = createShareDirect({
+        settings: () => settings, save: (change) => applySettings(change), home, connections, headers: () => shareWindows.headers(), words: connectionMessage,
+        onChange: () => tray?.refresh(trayState()), folder: (one, action, args, signal) => folders.handle(one, action, args, signal),
+        async pick(taken) {
+          const picked = await dialog.showOpenDialog(...parentWindow(), { title: `Choose a folder for agents of ${homeName()}`, properties: ['openDirectory'] })
+          return picked.canceled || !picked.filePaths[0] ? {} : folders.add(picked.filePaths[0], taken)
+        },
+        async confirm(one, change) {
+          const { response } = await dialog.showMessageBox(...parentWindow(), {
+            type: 'question', buttons: ['Allow', 'Cancel'], defaultId: 1, cancelId: 1,
+            message: change.write ? `Let agents of ${homeName()} change files in "${one.name}"?` : `Also share what .gitignore leaves out in "${one.name}"?`,
+            detail: change.write ? 'They cannot delete files. Old versions stay here for 7 days.' : 'These are often builds and settings. Files with keys are still left out.',
+          })
+          return response === 0
+        },
       })
       browserHost = createBrowserHost({ BrowserWindow, session })
       browserServer = await startBrowserServer(browserHost)
@@ -356,7 +385,7 @@ function run() {
         // Made here only once this computer is opened: with a server as home, setup never asked for a model.
         if (c.id === LOCAL_ID && settings.home !== null && needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
       },
-      onRemoved: (id) => { if (settings.home === id) home.set(LOCAL_ID); void shareWindows.follow() },
+      onRemoved: (id) => { if (settings.home === id) home.set(LOCAL_ID); void shareWindows.follow(); void shareDirect.follow() },
       signIn, appVersion: app.getVersion(), colors: DOT_COLORS,
       onChange: () => { tray?.refresh(trayState()); windows?.get()?.webContents.send('connections:changed') },
     })
@@ -382,6 +411,7 @@ function run() {
       home.set(c.id)
       home.consider(options)
       void shareWindows.follow()
+      void shareDirect.follow()
       return { ok: true }
     }
     /** The bots that stop when this computer sleeps, by name. */
@@ -440,11 +470,15 @@ function run() {
         },
         'share-windows-state': () => (connections.active().id === home.id() ? shareWindows.state() : null),
         'share-windows-set': (on) => (connections.active().id === home.id() ? shareWindows.set(on === true) : { error: 'Open your home first.' }),
+        'share-direct-state': () => (connections.active().id === home.id() ? shareDirect.state() : null),
+        'share-program-set': (change) => (connections.active().id === home.id() ? shareDirect.setProgram(change) : { error: 'Open your home first.' }),
+        'share-folder-add': () => (connections.active().id === home.id() ? shareDirect.addFolder() : { error: 'Open your home first.' }),
+        'share-folder-set': (change) => (connections.active().id === home.id() ? shareDirect.setFolder(change) : { error: 'Open your home first.' }),
         'server-sandboxes': (id) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : id === undefined ? serverSandbox.servers() : serverSandbox.use(String(id))),
         'addon-setup': (input) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : addonAction(addonSetup, input?.action, input?.id)),
         'screen-helper': (action) => (action === 'set-up' ? gnomeHelper.setUp() : gnomeHelper.state()),
         'screen-stop': async (on) => { const next = await screenState.stop(on === true); tray?.refresh(trayState()); return { ok: true, stopped: next.stopped } }, 'ui-set': async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; await trayState().handlers.ui(scope); tray?.refresh(trayState()); return { ok: true } } },
-      actions: { 'share-windows': () => shareWindows.show(), 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
+      actions: { 'share-windows': () => shareWindows.show(), 'share-old-versions': () => { const dir = join(userData, 'folder-versions'); fs.mkdirSync(dir, { recursive: true }); void shell.openPath(dir) }, 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
     if (settings.home === null) windows.showWelcome({ folder: workspaceRoot, home: 'ask' })
     else if (isDown) windows.showDown()
     else if (connections.active().id !== LOCAL_ID) { /* its own setup is for when this computer is opened */ }
@@ -458,5 +492,6 @@ function run() {
     tray = createTray({ Tray, Menu, nativeImage, icon: join(here, 'assets', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png') }, trayState())
     if (!flag('--hidden')) windows.create()
     void shareWindows.follow()
+    void shareDirect.follow()
   })
 }

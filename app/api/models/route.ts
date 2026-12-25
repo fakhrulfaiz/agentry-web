@@ -2,6 +2,7 @@ import { getConfig } from '@/config/env'
 import { agentryHeaders, agentryUrl, jsonError } from '@/server/agentry'
 import { authFailure, requireCredential } from '@/server/require-auth'
 import { signedOut } from '@/server/upstream'
+import { isOwnModel } from '@/api/model-options'
 import type { ModelOption } from '@/api/types'
 
 export const runtime = 'nodejs'
@@ -76,7 +77,7 @@ export async function GET(req: Request): Promise<Response> {
     if (seen === undefined || (!seen.available && option.available)) state.set(option.id, option)
   }
   const ids = [...new Set([...configured, ...provided.map((option) => option.id), ...saved])]
-  const byId = new Map(ids.map((id) => [id, state.get(id) ?? (configured.includes(id) ? { id, available: true } : { id, ...unlisted })]))
+  const byId = new Map(ids.map((id) => [id, state.get(id) ?? (configured.includes(id) ? { id, available: true } : isOwnModel(id) ? { id, available: false, reason: 'Not shared by that computer now' } : { id, ...unlisted })]))
   const models = [...byId.values()].filter((model) => wanted.has(notChat[model.id] ?? 'chat'))
   return Response.json({ models }, { headers: { 'cache-control': 'no-store' } })
 }

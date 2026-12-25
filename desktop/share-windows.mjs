@@ -69,6 +69,8 @@ export function createShareWindows({ electron, dir, userData, driver, name = hos
   }
   return {
     deviceId,
+    /** The headers that name this computer. */
+    headers: () => ({ 'x-agentry-device': deviceId(), 'x-agentry-device-name': encodeURIComponent(name.slice(0, 100)) }),
     /** For Settings; null while this computer is home, where bots use the screen without a server. */
     state: () => (home.isServer() && load ? { on: isOn(), server: connections.get(home.id())?.name ?? '', connected: now.state === 'connected', shared: now.shared, note: now.note } : null),
     /** For the tray. */

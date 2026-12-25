@@ -7,7 +7,16 @@ export const KNOWN_FEATURES = ['bots']
 export const UI_SCOPES = ['both', 'chat', 'bots']
 /** Bumped when setup gains a step; a person who finished an older setup sees only the steps added since. 2: Show and Brain. */
 export const SETUP_VERSION = 2
-const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null, workspaceGranted: null, sandboxUrl: null, hostedPort: null, ui: 'both', setupSeen: 0, share: false, home: null, shareWindows: null, deviceId: null }
+const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null, workspaceGranted: null, sandboxUrl: null, hostedPort: null, ui: 'both', setupSeen: 0, share: false, home: null, shareWindows: null, deviceId: null, direct: null }
+
+function readDirect(raw) {
+  if (typeof raw?.server !== 'string' || !raw.server) return null
+  return {
+    server: raw.server, programs: Array.isArray(raw.programs) ? raw.programs.filter((one) => typeof one === 'string') : [],
+    folders: (Array.isArray(raw.folders) ? raw.folders : []).filter((f) => typeof f?.id === 'string' && typeof f.name === 'string' && typeof f.path === 'string')
+      .map((f) => ({ id: f.id, name: f.name, path: f.path, write: f.write === true, all: f.all === true, on: f.on === true })),
+  }
+}
 
 /** @returns {{ features: string[], autostart: boolean, setupDone: boolean, workspaceRoot: string | null, firstRun: boolean }} */
 export function loadSettings(dir) {
@@ -28,6 +37,8 @@ export function loadSettings(dir) {
     // The server this computer's windows are shared with, and this computer's name for servers (share-windows.mjs).
     shareWindows: typeof raw.shareWindows === 'string' && raw.shareWindows ? raw.shareWindows : null,
     deviceId: typeof raw.deviceId === 'string' && /^[\w-]{8,64}$/.test(raw.deviceId) ? raw.deviceId : null,
+    // Local models and folders, and the server they are shared with (share-direct.mjs).
+    direct: readDirect(raw.direct),
     ui: UI_SCOPES.includes(raw.ui) ? raw.ui : DEFAULTS.ui,
     sandboxUrl: typeof raw.sandboxUrl === 'string' && raw.sandboxUrl.trim() ? raw.sandboxUrl : null,
     // Set once E2B or Daytona is connected (hosted-sandboxes.mjs).

@@ -2149,6 +2149,8 @@ export interface ReplayStepList {
 /** One model the pickers list; an unavailable one stays visible, disabled, with the reason. */
 export interface ModelOption {
   id: string
+  /** Its name when the id says little (a model on the person's own computer). */
+  name?: string
   available: boolean
   reason?: string
   /** Saved as taking images (a provider's list says so for each model). */
@@ -2181,6 +2183,8 @@ export interface ModelProvider {
   /** The models that are not chat models. */
   model_kinds?: Record<string, ModelKind>
   error: string | null
+  /** Not set here: the person's own computers share these. */
+  managed?: boolean
 }
 
 /** What a model is for: chat unless said otherwise; a decision model only answers a workflow's Decide step. */
