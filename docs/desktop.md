@@ -52,6 +52,10 @@ The desktop app does not ship the LibreOffice runtime (190 to 250 MB; `--with-of
 
 The folder where chats keep their files. Default `<Documents>/Agentry`, created on first use. Choose another with the system folder dialog on the welcome page or from the tray item Workspace folder...; the API restarts on it. Existing chat folders stay where they were (they are not moved). The folder must be writable and cannot be, contain or sit inside the app data folder (below); a symbolic link into it is refused too. Windows drive letters, backslashes and network shares (`\\server\share\folder`) are accepted; a whole drive, a relative path or a device path is not.
 
+## Voice
+
+The microphone in a message box works for Agentry's own page only, in the window of this computer and of each server; pages inside it and the camera are refused (`sessions.mjs`). Speech becomes text in the Agentry the window shows: with this computer that is a model here (239 MB, downloaded on the first use into the app's data folder), with a server it is the server's. The engine (`sherpa-onnx`) ships for the build's own system.
+
 ## Tray
 
 Closing the window hides it; Agentry keeps running. The tray icon has Open, Model key, Workspace folder..., Server, Start at login (on by default), Features (Bots) and Quit. Quit stops both background processes. Launching the app again while it runs shows the existing window.
