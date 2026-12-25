@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '@/api/client'
 import { OwnDisplaySetting } from '@/ui/agents/OwnDisplaySetting'
 import { ScreenHelper } from '@/ui/agents/ScreenHelper'
+import { StopKeySetting } from '@/ui/agents/StopKeySetting'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); delete (window as unknown as { agentryHost?: unknown }).agentryHost })
 
@@ -34,4 +35,18 @@ it('offers bots their own display only where the computer can make one', async (
   fireEvent.click(await screen.findByRole('switch', { name: 'Give them their own display' }))
   await vi.waitFor(() => expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(true))
   expect(set).toHaveBeenCalledWith(true)
+})
+
+it('adds the shortcut that stops bots, and shows nothing where there is none', async () => {
+  const call = vi.fn(async (_name: string, action?: unknown): Promise<unknown> => ({ now: action === 'add' ? 'Ctrl+Super+Esc' : '', keys: 'Ctrl+Super+Esc' }))
+  Object.assign(window, { agentryHost: { call } })
+  render(<StopKeySetting />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Add' }))
+  await vi.waitFor(() => expect(screen.queryByRole('button')).toBeNull())
+  screen.getByText('Ctrl+Super+Esc')
+  cleanup()
+  call.mockResolvedValue(null)
+  const { container } = render(<StopKeySetting />)
+  await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(3))
+  expect(container.textContent).toBe('')
 })

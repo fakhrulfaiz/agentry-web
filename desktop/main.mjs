@@ -58,7 +58,7 @@ import { agentEnv } from './env.mjs'
 import { findProgram, hostPathOf } from './shell-path.mjs'
 import { nodeBinaryFor, screenDriverFor, resolvePaths } from './paths.mjs'
 import { createGnomeHelper } from './gnome-helper.mjs'
-import { createScreenEscape } from './screen-escape.mjs'
+import { createScreenEscape, stopKeyAction } from './screen-escape.mjs'
 import { createScreenState } from './screen-state.mjs'
 import { agentAction } from './firstrun.mjs'
 import { DOT_COLORS, createWindowController } from './window.mjs'
@@ -104,7 +104,7 @@ function run() {
   const screenState = createScreenState({
     apiUrl: () => handle?.apiUrl,
     headers: () => handle ? { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } : {},
-    onChange: () => { tray?.refresh(trayState()); void screenEscape.sync().catch((error) => console.error(`Escape twice does not work: ${error.message}`)) },
+    onChange: () => { tray?.refresh(trayState()); void screenEscape.sync().catch((error) => console.error(`The key that stops bots does not work: ${error.message}`)) },
   })
   const screenEscape = createScreenEscape({ electron, dir: linkDir(resources, { dev }), screen: screenState })
   let agentSetup = null
@@ -487,6 +487,7 @@ function run() {
         'share-folder-set': (change) => (connections.active().id === home.id() ? shareDirect.setFolder(change) : { error: 'Open your home first.' }),
         'server-sandboxes': (id) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : id === undefined ? serverSandbox.servers() : serverSandbox.use(String(id))),
         'addon-setup': (input) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : addonAction(addonSetup, input?.action, input?.id)),
+        'stop-key': (action) => stopKeyAction(action, { dir: linkDir(resources, { dev }) }),
         'screen-helper': (action) => (action === 'set-up' ? gnomeHelper.setUp() : gnomeHelper.state()),
         'screen-stop': async (on) => { const next = await screenState.stop(on === true); tray?.refresh(trayState()); return { ok: true, stopped: next.stopped } }, 'ui-set': async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; await trayState().handlers.ui(scope); tray?.refresh(trayState()); return { ok: true } } },
       actions: { 'share-windows': () => shareWindows.show(), 'share-old-versions': () => { const dir = join(userData, 'folder-versions'); fs.mkdirSync(dir, { recursive: true }); void shell.openPath(dir) }, 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })

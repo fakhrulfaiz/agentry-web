@@ -306,7 +306,7 @@ Design: `docs/superpowers/specs/2026-12-25-voice-design.md` (approved 2026-12-25
 - [ ] A pause to think becomes a full stop ("And then, can you. Can I see the desktop."). S.
 - [x] Stage 2: faster and safer in shared windows. DONE 2026-12-26 (branches `feat/faster-screen`, `feat/voice`); measured on real Excel, 9.9 s to 6.9 s, see the design.
 - [ ] Stage 2, still to try: Esc twice on a real keyboard (needs the person at the PC), and the desktop score once more after the change of the tool texts.
-- [ ] Esc twice on Linux (GNOME): no safe way found yet to tell the person's keys from an agent's; there it stays `s`, `agentry-link stop` or the tray. S to look.
+- [x] A key that stops agents on Linux. DONE 2026-12-26: a GNOME shortcut, Ctrl+Super+Esc, instead of Esc twice, because no program may watch the keys there. Tried with key presses in containers with a real GNOME; still to try on the user's own Fedora.
 - Not wanted (user, 2026-12-25): a spoken message that gets a spoken answer by itself. Reading aloud stays a tap. Ask again before stage 3, whose Talk mode answers aloud.
 - [ ] Spoken single digits are heard badly ("four one seven" gave "for17"), and names come out in odd capitals ("codeX"). A list of the person's own words, put right after the model. S.
 - [ ] Reading aloud in the Linux desktop app: Electron gives no voices there without `enable-speech-dispatcher`; until that is tried on Fedora the speaker is not shown there. S.

@@ -135,7 +135,7 @@ LINK=$BUILD/sandbox/link
 mkdir -p "$OUT/link/assets" "$OUT/link/linux"
 cp "$LINK"/*.mjs "$OUT/link/"; rm -f "$OUT"/link/{main,update,electron-builder.config}.mjs
 cp -a "$LINK/ui" "$LINK/capture" "$OUT/link/"; cp "$LINK/assets/icon.png" "$OUT/link/assets/"
-cp "$LINK"/linux/{side,allowed,desktop,limited,parts}.mjs "$OUT/link/linux/"
+cp "$LINK"/linux/{side,allowed,desktop,limited,parts,stop-key}.mjs "$OUT/link/linux/"
 node -e 'const { dependencies: d } = require(process.argv[1]); const windows = process.argv[2] === "win32"; console.log(JSON.stringify({ name: "agentry-link-parts", private: true, type: "module", dependencies: { ws: d.ws, ...(windows ? { koffi: d.koffi } : {}) } }))' "$LINK/package.json" "$TARGET" > "$OUT/link/package.json"
 (cd "$OUT/link" && npm install "${NPM_TARGET[@]}" --omit=dev --no-audit --no-fund >/dev/null)
 if [ "$TARGET" = win32 ]; then (cd "$LINK" && node scripts/driver.mjs) && cp -a "$LINK/driver" "$OUT/link/"; fi

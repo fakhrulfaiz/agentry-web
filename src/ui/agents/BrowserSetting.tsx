@@ -8,6 +8,7 @@ import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { VStack } from '@astryxdesign/core/VStack'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { ScreenHelper } from '@/ui/agents/ScreenHelper'
+import { StopKeySetting } from '@/ui/agents/StopKeySetting'
 import { OwnDisplaySetting } from '@/ui/agents/OwnDisplaySetting'
 import { ScreenApps } from './ScreenApps'
 
@@ -36,6 +37,7 @@ export function ScreenSetting({ value, onChange }: { value: boolean; onChange(ne
         </SettingRow>
       </SettingList>
       {value && <ScreenHelper />}
+      {value && <StopKeySetting />}
       {value && <OwnDisplaySetting />}
       {value && <ScreenApps />}
     </VStack>
