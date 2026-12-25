@@ -11,7 +11,7 @@ export interface SettingsPage {
 }
 
 export const SETTINGS_PAGES: SettingsPage[] = [
-  { id: 'general', label: 'General', synonyms: ['theme', 'appearance', 'name', 'account', 'dark', 'light', 'workspace', 'folder', 'server', 'tailscale'] },
+  { id: 'general', label: 'General', synonyms: ['theme', 'appearance', 'name', 'account', 'dark', 'light', 'workspace', 'folder', 'server', 'tailscale', 'voice', 'microphone', 'speech', 'read aloud'] },
   { id: 'models', label: 'Models', synonyms: ['llm', 'provider', 'openrouter', 'anthropic', 'openai', 'claude', 'api key', 'endpoint', 'model key'] },
   { id: 'vault', label: 'Vault', synonyms: ['password', 'secret', 'key', 'token', 'credential', 'api key'] },
   { id: 'usage', label: 'Usage', synonyms: ['limits', 'spending', 'cost', 'budget', 'limit', 'price', 'tokens', 'money', 'dollars'] },

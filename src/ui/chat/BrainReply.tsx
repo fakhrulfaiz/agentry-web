@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import { applyItems, initialState, type MessageView } from '@/chat/reducer'
+import { ReplyActions } from '@/ui/shared/ReplyActions'
 import { Markdown } from './Markdown'
 import { Thinking } from './Thinking'
 import { currentStepLabel } from './TurnGroup'
@@ -40,5 +41,5 @@ export function BrainReply({ sessionId, runId, running }: { sessionId: string; r
   const views = useRunViews(sessionId, runId, running, running ? 'running' : 'done')
   if (running) return <Thinking label={stepLabel(views)} />
   const answer = [...(views ?? [])].reverse().find((view): view is Extract<MessageView, { kind: 'assistant' }> => view.kind === 'assistant' && view.text !== '')
-  return answer === undefined ? null : <Markdown text={answer.text} />
+  return answer === undefined ? null : <><Markdown text={answer.text} /><ReplyActions text={answer.text} /></>
 }

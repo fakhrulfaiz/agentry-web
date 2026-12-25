@@ -39,7 +39,7 @@
 import { modelSelectorOptions } from '@/api/model-options'
 import type { ModelOption } from '@/api/types'
 import { Button } from '@astryxdesign/core/Button'
-import { ChatComposer, ChatComposerDrawer, ChatComposerInput, ChatSendButton, type ChatComposerTrigger } from '@astryxdesign/core/Chat'
+import { ChatComposer, ChatComposerDrawer, ChatComposerInput, type ChatComposerInputHandle, ChatSendButton, type ChatComposerTrigger } from '@astryxdesign/core/Chat'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -56,6 +56,7 @@ import { APP_COMMANDS, AppCommandError, parseSlashLine, type AppCommandHandlers 
 import type { UserFile } from '@/chat/attachments'
 import { AttachmentCards, useAttachments } from './ComposerAttachments'
 import { focusEditor } from './focus'
+import { VoiceInput } from './VoiceInput'
 import { directRunProblem } from '@/coding/tools'
 import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
 import { codingTrigger, leadingCodingMention, leadingTool, type CodingMentionTool } from './coding-mention'
@@ -321,6 +322,7 @@ export function Composer({
   }, [sending])
   const takeBack = useRef<(() => void) | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
+  const editor = useRef<ChatComposerInputHandle | null>(null)
   const refocus = useRef(autoFocus)
   const attachments = useAttachments()
   const picker = useRef<HTMLInputElement | null>(null)
@@ -470,6 +472,17 @@ export function Composer({
   }
   const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer.types).includes('Files')
 
+  /** Spoken words go in at the caret, a space away from the word before it. */
+  const addWords = (words: string) => {
+    const caret = window.getSelection()
+    const inEditor = caret?.anchorNode?.nodeType === Node.TEXT_NODE && (caret.anchorNode.parentElement?.closest('[contenteditable="true"]') ?? null) !== null && root.current?.contains(caret.anchorNode) === true
+    const before = inEditor ? caret.anchorNode!.textContent!.slice(0, caret.anchorOffset) : value
+    editor.current?.insertText(before === '' || /\s$/.test(before) ? words : ` ${words}`)
+  }
+  // The recording's controls take the menus' place: a phone has no room for both.
+  const [recording, setRecording] = useState(false)
+  const speak = <VoiceInput onWords={addWords} onRecording={setRecording} isDisabled={isDisabled || sending} />
+
   const attach = canAttach && <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
   // The chosen one stays, so the chat can always go back to Agentry.
   const brainChoices = coding?.run === undefined || coding.brain === undefined ? [] : coding.tools.filter((tool) => tool.reason === undefined || tool.id === coding.brain!.tool)
@@ -539,7 +552,7 @@ export function Composer({
       isDisabled={isDisabled || sending}
       placeholder={placeholder}
       density={density}
-      input={<ChatComposerInput triggers={triggers} maxRows={density === 'spacious' ? 14 : undefined} />}
+      input={<ChatComposerInput handleRef={editor} triggers={triggers} maxRows={density === 'spacious' ? 14 : undefined} />}
       drawer={
         attachments.items.length > 0 || quote ? (
           <ChatComposerDrawer>
@@ -550,7 +563,7 @@ export function Composer({
       }
       sendButton={<ChatSendButton isDisabled={attachments.uploading && !stopShown ? true : undefined} />}
       footerActions={slim ? undefined : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-lead="">{attach}{extraActions}{modeControl}</HStack>}
-      sendActions={slim ? undefined : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-tail="">{brainMenu}{menus}</HStack>}
+      sendActions={slim ? speak : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-tail="">{recording ? null : <>{brainMenu}{menus}</>}{speak}</HStack>}
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />
     {slim && controls}

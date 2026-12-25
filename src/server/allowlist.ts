@@ -184,6 +184,10 @@ const RULES: readonly Rule[] = [
   { methods: ['POST', 'DELETE'], segments: ['agents', 'sandbox-services', { id: 'sandbox_service' }] },
   { methods: ['POST'], segments: ['agents', 'sandbox-services', { id: 'sandbox_service' }, 'check'] },
   { methods: ['POST'], segments: ['agents', 'sandbox-default'] },
+  // Voice: its state, where speech becomes text, the model's download, and one recording to text.
+  { methods: ['GET', 'POST'], segments: ['agents', 'voice'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'voice', 'setup'] },
+  { methods: ['POST'], segments: ['audio', 'transcriptions'] },
   // The person's own computers: list, a code to connect one, stop sharing, remove.
   { methods: ['GET'], segments: ['agents', 'computers'] },
   { methods: ['POST'], segments: ['agents', 'computers', 'codes'] },

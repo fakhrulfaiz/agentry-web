@@ -101,11 +101,13 @@ fi
 # Trim what DSH does not need at run time here (smoke-tested 2026-12-20: app starts, serves, runs a terminal):
 #   - the browser UI packages (dsh-client-ui-*, dsh-experimental-client-ui-*): DSH's own web UI is built into
 #     dsh-web-frontend/dist; Agentry never shows it
-#   - sherpa-onnx-* (local speech-to-text, used only by the voice-input bundle, which the agents profile does not load)
 #   - node-pty prebuilds of other platforms (node-pty loads prebuilds/<platform>-<arch> only)
 PTY_KEEP=linux-x64; [ "$TARGET" = win32 ] && PTY_KEEP=win32-x64
 DSH_MODULES=$OUT/dsh/node_modules
-rm -rf "$DSH_MODULES"/@deepseek-ai/dsh-client-ui-* "$DSH_MODULES"/@deepseek-ai/dsh-experimental-client-ui-* "$DSH_MODULES"/sherpa-onnx-*
+rm -rf "$DSH_MODULES"/@deepseek-ai/dsh-client-ui-* "$DSH_MODULES"/@deepseek-ai/dsh-experimental-client-ui-*
+# Speech to text runs on this (the model itself is downloaded when the person sets voice up).
+SHERPA=sherpa-onnx-linux-x64; [ "$TARGET" = win32 ] && SHERPA=sherpa-onnx-win-x64
+[ -d "$DSH_MODULES/$SHERPA" ] || { echo "The speech engine $SHERPA is missing" >&2; exit 1; }
 if [ -d "$DSH_MODULES/node-pty/prebuilds" ]; then
   (cd "$DSH_MODULES/node-pty/prebuilds" && for d in *; do [ "$d" = "$PTY_KEEP" ] || rm -rf "$d"; done)
 fi

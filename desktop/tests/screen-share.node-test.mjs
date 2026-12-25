@@ -29,7 +29,20 @@ test('this computer\'s own page may show the screen, after a click and without s
   }
   assert.equal(granted(sess, 'https://example.com/'), false)
   assert.equal(granted(sess, 'http://127.0.0.1:3100/', ['video']), false, 'camera')
-  assert.equal(granted(sess, 'http://127.0.0.1:3100/', ['audio']), false, 'microphone')
+})
+
+test('Agentry\'s own page may use the microphone, in every connection\'s window; no other page, no page inside it, never with the camera', () => {
+  for (const partition of ['persist:conn-local', 'persist:conn-nas']) {
+    const sess = guarded().own(partition)
+    const asks = (requestingUrl, mediaTypes, isMainFrame = true) => { let ok; sess.request(null, 'media', (value) => { ok = value }, { requestingUrl, mediaTypes, isMainFrame }); return ok }
+    assert.equal(asks('http://127.0.0.1:3100/c/1', ['audio']), true)
+    assert.equal(sess.check(null, 'media', 'http://127.0.0.1:3100/', { mediaType: 'audio', isMainFrame: true }), true)
+    assert.equal(asks('http://127.0.0.1:3100/app-frame.html', ['audio'], false), false, 'a page inside it')
+    assert.equal(asks('http://127.0.0.1:3100/', ['audio', 'video']), false, 'with the camera')
+    assert.equal(asks('https://example.com/', ['audio']), false)
+    assert.equal(sess.check(null, 'media', 'https://example.com/', { mediaType: 'audio', isMainFrame: true }), false)
+    assert.equal(sess.check(null, 'media', 'http://127.0.0.1:3100/', { mediaType: 'video', isMainFrame: true }), false)
+  }
 })
 
 test('a connected server\'s window gets no screen', () => {

@@ -5,25 +5,32 @@
 //     ports, so a page the person opens cannot talk to Agentry's own servers.
 import { HEADER } from './capability.mjs'
 
-/** The only permissions a window may ask for; camera, microphone, location, USB, HID, serial and the rest are refused. */
+/** What a window may ask for; camera, location, USB, HID, serial and the rest are refused. The microphone has its own rule (`speaks`). */
 export const ALLOWED_PERMISSIONS = new Set(['notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'])
 
 /** @param {{ setPermissionRequestHandler(fn: Function): void, setPermissionCheckHandler(fn: Function): void, setDevicePermissionHandler?(fn: Function): void }} sess */
-export function applyPermissions(sess) {
-  sess.setPermissionRequestHandler((_wc, permission, callback) => callback(ALLOWED_PERMISSIONS.has(permission)))
-  sess.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission))
+export function applyPermissions(sess, origin) {
+  sess.setPermissionRequestHandler((_wc, permission, callback, details) => callback(ALLOWED_PERMISSIONS.has(permission) || speaks(origin, permission, details?.requestingUrl, details, details?.mediaTypes)))
+  sess.setPermissionCheckHandler((_wc, permission, asking, details) => ALLOWED_PERMISSIONS.has(permission) || speaks(origin, permission, asking, details, [details?.mediaType]))
   sess.setDevicePermissionHandler?.(() => false)
 }
+
+const isAt = (url, origin) => { try { return new URL(url).origin === origin } catch { return false } }
+
+/** The microphone alone, for Agentry's own page itself and no page inside it. The page asks only after a click on Speak. */
+const speaks = (origin, permission, url, details, types = []) =>
+  origin !== undefined && permission === 'media' && details?.isMainFrame === true && types.length === 1 && types[0] === 'audio' && isAt(url, origin)
 
 /**
  * The Screen view's live picture (Wayland, where one-off pictures are not taken): only our own local page, only after a
  * click, never with sound. The system still asks the person which screen to share.
  */
 function applyScreenShare(sess, origin, desktopCapturer) {
-  const ours = (url) => { try { return new URL(url).origin === origin } catch { return false } }
-  // Electron asks for a screen as `media` naming no media type; a camera or microphone names its type and stays refused.
+  const ours = (url) => isAt(url, origin)
+  // Electron asks for a screen as `media` naming no media type; a camera names its type and stays refused.
   sess.setPermissionRequestHandler((_wc, permission, callback, details) =>
-    callback(ALLOWED_PERMISSIONS.has(permission) || (permission === 'media' && details?.mediaTypes?.length === 0 && ours(details.requestingUrl))))
+    callback(ALLOWED_PERMISSIONS.has(permission) || (permission === 'media' && details?.mediaTypes?.length === 0 && ours(details.requestingUrl))
+      || speaks(origin, permission, details?.requestingUrl, details, details?.mediaTypes)))
   sess.setDisplayMediaRequestHandler((request, callback) => {
     // Electron throws when a refused video request is answered with nothing; a refusal is all it is.
     const answer = (value) => { try { callback(value) } catch { /* refused */ } }
@@ -56,7 +63,7 @@ export function createSessionGuard({ app, session, ports, token, share }) {
       const sess = session.fromPartition(partition)
       sess.webRequest.onBeforeRequest({ urls: loopbackUrls(ports) }, (_details, callback) => callback({}))
       sess.webRequest.onBeforeSendHeaders({ urls: loopbackUrls([webPort]) }, (details, callback) => callback({ requestHeaders: { ...details.requestHeaders, [HEADER]: token } }))
-      applyPermissions(sess)
+      applyPermissions(sess, `http://127.0.0.1:${webPort}`)
       if (share && partition === share.partition) applyScreenShare(sess, `http://127.0.0.1:${webPort}`, share.desktopCapturer)
       return sess
     },

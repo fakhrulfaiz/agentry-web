@@ -53,7 +53,8 @@ import type {
   WorkflowAppAction,
   WorkflowFile,
   Addon,
-  SandboxServiceList, OwnComputerList, ComputerCode, ElsewhereSandbox,
+  SandboxServiceList, OwnComputerList,
+  VoiceState, ComputerCode, ElsewhereSandbox,
   SandboxServiceTest,
   WorkflowStep,
   WorkflowVersion,
@@ -757,6 +758,31 @@ export const api = {
   listSandboxProviders(): Promise<SandboxPage<SandboxProvider>> {
     return request('GET', `${AGENTRY}/agents/environments/providers`)
   },
+  voice(): Promise<VoiceState> {
+    return request('GET', `${AGENTRY}/agents/voice`)
+  },
+  chooseVoicePlace(place: VoiceState['place']): Promise<VoiceState> {
+    return request('POST', `${AGENTRY}/agents/voice`, { place })
+  },
+  /** Downloads the speech model; `voice()` says how far it is. */
+  setUpVoice(): Promise<VoiceState> {
+    return request('POST', `${AGENTRY}/agents/voice/setup`, {})
+  },
+  cancelVoiceSetup(): Promise<VoiceState> {
+    return request('DELETE', `${AGENTRY}/agents/voice/setup`)
+  },
+  /** The words of one WAV recording. */
+  async transcribe(recording: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<string> {
+    const form = new FormData()
+    form.append('language', 'en')
+    form.append('file', new Blob([recording], { type: 'audio/wav' }), 'voice.wav')
+    const res = await fetch(`${AGENTRY}/audio/transcriptions`, {
+      method: 'POST', body: form, credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json', [CSRF_HEADER]: csrfToken() }, ...(signal ? { signal } : {}),
+    })
+    if (!res.ok) throw await toError(res)
+    return ((await res.json()) as { text: string }).text
+  },
+
   /** The person's own computers (Agentry Link). */
   listOwnComputers(): Promise<OwnComputerList> {
     return request('GET', `${AGENTRY}/agents/computers`)

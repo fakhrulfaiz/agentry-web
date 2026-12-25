@@ -1465,6 +1465,20 @@ export interface SandboxServiceList {
   data: SandboxService[]
 }
 
+/** Whether speech can become text here, and where that happens. */
+export interface VoiceState {
+  object: 'agent.voice'
+  /** `setup`: the model is not downloaded; `sign_in`: the cloud has no DeepSeek key. */
+  status: 'ready' | 'setup' | 'preparing' | 'failed' | 'sign_in'
+  /** `here`: a model on Agentry's own machine; `deepseek`: a paid cloud that gets the recordings. */
+  place: 'here' | 'deepseek'
+  places: Array<'here' | 'deepseek'>
+  progress: { done: number; total: number | null } | null
+  problem: string | null
+  max_seconds: number
+  can_set_up: boolean
+}
+
 /** One of the person's own computers, connected with Agentry Link. */
 export interface OwnComputer {
   id: string

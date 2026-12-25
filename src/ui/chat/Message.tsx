@@ -21,6 +21,7 @@ import { isPublishSite, publishResultOf } from '@/chat/publish-site'
 import { AppBuilding, ChatApp, ReplacedApps } from './AppCard'
 import { PublishCard } from './PublishCard'
 import { ApprovalCard } from './ApprovalCard'
+import { ReplyActions } from '@/ui/shared/ReplyActions'
 import { BrainReply } from './BrainReply'
 import { CommandResult } from './CommandResult'
 import { appLabel } from './ConnectCard'
@@ -104,11 +105,12 @@ export function liveAppRows(calls: readonly LiveCall[]): ReactNode[] {
   ))
 }
 
-function AssistantText({ text, streaming }: { text: string; streaming: boolean }) {
+function AssistantText({ text, streaming, hasActions }: { text: string; streaming: boolean; hasActions: boolean }) {
   const reducedMotion = usePrefersReducedMotion()
   return (
     <VStack aria-live={streaming ? 'polite' : undefined} aria-busy={streaming || undefined} data-testid="assistant-message">
       <Markdown text={text} isStreaming={streaming && !reducedMotion} />
+      {hasActions && !streaming && <ReplyActions text={text} />}
     </VStack>
   )
 }
@@ -121,6 +123,7 @@ export function Message({
   onSend,
   depth = 1,
   highlighted = false,
+  hasActions = false,
 }: {
   view: MessageView
   answer(actionId: string, a: ActionAnswer): Promise<void>
@@ -130,6 +133,8 @@ export function Message({
   onSend?: (text: string) => void
   /** Subagent nesting: 1 in the conversation, one more inside each expanded subagent card. */
   depth?: number
+  /** A reply shows Copy and Read aloud under it; not the words between the steps of a turn. */
+  hasActions?: boolean
   /** Briefly marks the row (revealed from the trajectory). */
   highlighted?: boolean
 }) {
@@ -160,7 +165,7 @@ export function Message({
       if (!view.text) return null
       return (
         <AssistantRow anchor={anchor} highlighted={highlighted}>
-          <AssistantText text={view.text} streaming={view.streaming} />
+          <AssistantText text={view.text} streaming={view.streaming} hasActions={hasActions} />
         </AssistantRow>
       )
     case 'reasoning':

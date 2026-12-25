@@ -19,6 +19,7 @@ import * as stylex from '@stylexjs/stylex'
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
+import { ReplyActions } from '@/ui/shared/ReplyActions'
 import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
 import type { Bot, BotReplay, OAIAgentSession, OAIApprovalAction, OAISubagent, RoomPage } from '@/api/types'
 import type { UserFile } from '@/chat/attachments'
@@ -157,10 +158,30 @@ function bubbleGroup(lines: readonly RoomLine[], index: number, dividerBefore: r
 }
 
 /** A sign-in card's Take control: open the Watch panel and take control as soon as its screen shows. */
+/** All the bot said in a row, on the last bubble of it: what Copy and Read aloud there take. */
+function replyEndingAt(lines: readonly RoomLine[], index: number, dividerBefore: readonly boolean[]): string | undefined {
+  const line = lines[index]!
+  const said = (other: RoomLine) => isBubble(other) && other.steps === undefined && other.text !== ''
+  if (!('bot_id' in line.author) || !said(line)) return undefined
+  for (let i = index + 1; i < lines.length && dividerBefore[i] !== true; i++) {
+    if (isBubble(lines[i]!) && authorKey(lines[i]!) !== authorKey(line)) break
+    if (said(lines[i]!)) return undefined
+  }
+  const texts = [line.text]
+  for (let i = index; i > 0 && dividerBefore[i] !== true; i--) {
+    const before = lines[i - 1]!
+    if (isBubble(before) && authorKey(before) !== authorKey(line)) break
+    if (said(before)) texts.unshift(before.text)
+  }
+  return texts.join('\n\n')
+}
+
 const openWatchWithControl = () => { botPanel.open('watch'); screenControlRequest.ask() }
 
-function TranscriptLine({ line, group, replay, botName, panelSessionId, queuedNote, onSendNow }: {
+function TranscriptLine({ line, group, reply, replay, botName, panelSessionId, queuedNote, onSendNow }: {
   line: RoomLine
+  /** All the bot said up to here, when this line ends it. */
+  reply?: string | undefined
   group: 'first' | 'middle' | 'last'
   /** The recording of the turn this reply ends, if it has one. */
   replay?: OpenReplay | undefined
@@ -232,6 +253,7 @@ function TranscriptLine({ line, group, replay, botName, panelSessionId, queuedNo
     >
       <ChatMessageBubble
         group={group}
+        {...(reply === undefined ? {} : { metadata: <ReplyActions text={reply} /> })}
         {...(line.queued !== true ? {} : {
           metadata: onSendNow === undefined ? queuedNote ?? 'Queued' : (
             <HStack gap={1} vAlign="center" hAlign="end">
@@ -604,6 +626,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
                 key={line.id}
                 line={line}
                 group={bubbleGroup(lines, index, dividerBefore)}
+                reply={replyEndingAt(lines, index, dividerBefore)}
                 botName={dmBot?.name}
                 panelSessionId={compact ? null : sessionId}
                 replay={!compact && replayByLine.has(line.id) && dmBot !== undefined ? { botId: dmBot.id, botName: dmBot.name, replay: replayByLine.get(line.id)! } : undefined}

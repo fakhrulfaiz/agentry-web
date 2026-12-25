@@ -586,12 +586,13 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                   const files = turnFiles ? <DeliveredFiles key={`files-${changes!.turnId}`} files={turnFiles} label="Files from this reply" /> : null
                   const changesCard = changes && sessionId && ready ? <ChangesCard key={`changes-${changes.turnId}`} sessionId={sessionId} turnId={changes.turnId} completed={changes.completed} /> : null
                   const card = files || changesCard ? [files, changesCard].filter(Boolean) : null
-                  const row = (view: MessageView) => {
+                  const row = (view: MessageView, hasActions = false) => {
                     const retryText = retries.get(view.id)
                     return (
                       <Message
                         key={view.id}
                         view={view}
+                        hasActions={hasActions}
                         highlighted={highlight === view.id}
                         answer={onAnswer}
                         onRetry={retryText !== undefined && !running ? () => void onSend(retryText).catch(() => {}) : undefined}
@@ -600,7 +601,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                       />
                     )
                   }
-                  if (entry.type === 'view') return card ? [row(entry.view), ...card] : row(entry.view)
+                  if (entry.type === 'view') return card ? [row(entry.view, true), ...card] : row(entry.view, true)
                   const group = (
                     <TurnGroup
                       key={`group-${entry.turnId}`}
@@ -615,7 +616,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                         })
                       }
                     >
-                      {renderRows(entry.views, row)}
+                      {renderRows(entry.views, (view) => row(view))}
                     </TurnGroup>
                   )
                   return card ? [group, ...card] : group

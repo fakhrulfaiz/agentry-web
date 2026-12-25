@@ -1,6 +1,6 @@
 # Voice: talk to Agentry, and let it work faster while you do
 
-Status: draft, waits for the user's approval. English only for now (user, 2026-12-25). Three stages; each is useful alone and is released before the next begins.
+Status: approved 2026-12-25; stage 1 built the same day (what was tried and what is left: `docs/backlog.md`, Voice). English only for now (user, 2026-12-25). Three stages; each is useful alone and is released before the next begins.
 
 ## Why
 

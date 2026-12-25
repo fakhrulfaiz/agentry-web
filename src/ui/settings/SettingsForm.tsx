@@ -8,6 +8,7 @@ import { DesktopRows, DesktopShowSetting } from './DesktopRows'
 import { HomeSetting } from './HomeSetting'
 import { ShareComputerSetting } from './ShareComputerSetting'
 import { SharePanel } from './SharePanel'
+import { VoiceSetting } from './VoiceSetting'
 import { Heading } from '@astryxdesign/core/Heading'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Switch } from '@astryxdesign/core/Switch'
@@ -86,6 +87,7 @@ export function SettingsForm({
           />
         </SettingList>
       </VStack>
+      <VoiceSetting />
       <VStack gap={2}>
         <Heading level={3}>Features</Heading>
         <SettingList label="Features">
