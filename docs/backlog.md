@@ -10,6 +10,12 @@ All three repos. Size: S under half a day, M about a day, L several days, XL a w
 
 Rule (user, 2026-12-24): what is built first is only the start. Whatever is left out "for now" goes in this list in the same change.
 
+- [ ] **Home** (complete plan 2026-12-25, waiting for the owner's approval; `docs/superpowers/specs/2026-12-25-home-design.md`, eight steps in order: choose a home, keys and owners, tools for agents in a sandbox, share this computer, local models, folders, move bots, other agents on a server). Left out of it:
+  - [ ] Owners in Agent dock: everyone with its token sees all agents and chats. M.
+  - [ ] Company sign-in (Keycloak) in the desktop app. M.
+  - [ ] A copy of a connected folder that works while the PC sleeps. L.
+  - [ ] Sharing windows and folders from a Mac. L.
+  - [ ] Add-ons an admin shares with everyone on the server. M.
 - [ ] **Left from Your computers** (stage 1 built 2026-12-25; design `docs/superpowers/specs/2026-12-25-your-computers-design.md`):
   - [ ] Check owed: a real laptop with Agentry Link, through Agentry, with a real model. S.
   - [ ] Stage 2: watch a shared window live in Agentry. M. Stage 3: take control of it there. M.
