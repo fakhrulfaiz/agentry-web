@@ -58,7 +58,7 @@ describe('your computers', () => {
   it('gives the address and a code, and says what would stop it', async () => {
     const user = userEvent.setup()
     apiMock.listOwnComputers.mockResolvedValue(list([]))
-    apiMock.createComputerCode.mockResolvedValue({ code: 'ABCD-1234', expires_at: Date.now() + 600_000, service_id: 'default', address: 'http://192.168.1.5:3090', tools: false })
+    apiMock.createComputerCode.mockResolvedValue({ code: 'ABCD-1234', expires_at: Math.floor(Date.now() / 1000) + 600, service_id: 'default', address: 'http://192.168.1.5:3090', tools: false })
     render(<ComputersSection services={services('computer')} />)
     expect(await screen.findByText('This computer')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Connect a computer' }))

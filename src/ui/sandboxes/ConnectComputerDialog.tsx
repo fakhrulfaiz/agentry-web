@@ -72,7 +72,7 @@ export function ConnectComputerDialog({ services, known, onClose, onConnected }:
     if (code === null || added !== null || isOver) return
     let live = true
     const timer = setInterval(() => {
-      if (Date.now() >= code.expires_at) return setOver(true)
+      if (Date.now() >= code.expires_at * 1000) return setOver(true)
       void api.listOwnComputers().then((list) => {
         const fresh = list.data.find((computer) => !before.current.has(computer.id))
         if (!live || fresh === undefined) return

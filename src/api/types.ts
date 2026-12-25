@@ -1475,6 +1475,7 @@ export interface OwnComputerList {
 
 export interface ComputerCode {
   code: string
+  /** Unix seconds. */
   expires_at: number
   service_id: string
   address: string
