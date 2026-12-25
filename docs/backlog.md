@@ -301,7 +301,10 @@ Design: `docs/superpowers/specs/2026-12-24-operations-design.md`. Backup and res
 Design: `docs/superpowers/specs/2026-12-25-voice-design.md` (approved 2026-12-25). Freefall and Skydive were studied for it.
 
 - [x] Stage 1: microphone in the message box, read aloud. DONE 2026-12-25. Real sentences of 40 Singapore speakers: 8 wrong words of 476, 21 of 476 in loud noise; about 0.2 s for a sentence of 5 s, 480 MB while in use, freed after 5 idle minutes.
-- [ ] Stage 1, still to try: the user's own voice (ten sentences) on the computer and on the iPhone over Tailscale; the microphone in the Windows and Linux desktop apps.
+- [x] The user's own voice on the iPhone over Tailscale: two spoken messages were understood and answered. DONE 2026-12-25.
+- [ ] Stage 1, still to try: the ten sentences with names and numbers, the user's voice on a computer, the microphone in the Windows desktop app (the Linux app was tried with a recording).
+- [ ] A pause to think becomes a full stop ("And then, can you. Can I see the desktop."). S.
+- [ ] A spoken message gets a spoken answer by itself, with a switch in Settings, Voice (asked, not decided). Safari may need the sound prepared at the tap on Send. S.
 - [ ] Spoken single digits are heard badly ("four one seven" gave "for17"), and names come out in odd capitals ("codeX"). A list of the person's own words, put right after the model. S.
 - [ ] Reading aloud in the Linux desktop app: Electron gives no voices there without `enable-speech-dispatcher`; until that is tried on Fedora the speaker is not shown there. S.
 - [ ] Stage 2: measure and shorten the waits of `computer_*`, Esc twice stops the agent. M.
