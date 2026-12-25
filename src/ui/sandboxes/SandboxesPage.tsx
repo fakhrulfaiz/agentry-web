@@ -48,6 +48,7 @@ import { Entrance } from '@/ui/shared/Entrance'
 import { usePageScope } from '@/ui/shared/page-scope'
 import { useInBotMode } from '@/ui/shell/section-href'
 import { RunsOnTab } from './RunsOnTab'
+import { ComputersSection } from './ComputersSection'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 
 const COLUMN_WIDTH = 1000
@@ -371,7 +372,7 @@ export function SandboxesPage() {
     <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
       <VStack gap={4}>
         <VStack gap={1}>
-          <PageTitle>{inBots ? 'Computers' : 'Sandboxes'}</PageTitle>
+          <PageTitle>{inBots ? 'Sandboxes & computers' : 'Sandboxes'}</PageTitle>
           {view === 'environments' && environments && environments.length > 0 && <Text type="supporting" color="secondary">{summarize(environments, places)}</Text>}
         </VStack>
         <HStack gap={3} vAlign="center" wrap="wrap">
@@ -387,6 +388,7 @@ export function SandboxesPage() {
         </HStack>
         {error !== null && <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />}
 
+        {view === 'environments' && <ComputersSection services={services} />}
         <Entrance key={view}>
           {loading ? (
             <Skeleton height={160} />
@@ -421,7 +423,7 @@ export function SandboxesPage() {
                     <Button label="Clear" size="sm" variant="ghost" onClick={clearFilters} />
                   </HStack>
                 )}
-                {([['Bot computers', featured], ['Running', groups.running], ['Stopped', groups.stopped], [serverTitle, groups.server], ['Not reachable', groups.unavailable]] as const).map(([title, list]) =>
+                {([['Bot sandboxes', featured], ['Running', groups.running], ['Stopped', groups.stopped], [serverTitle, groups.server], ['Not reachable', groups.unavailable]] as const).map(([title, list]) =>
                   list.length === 0 ? null : (
                     <Section key={title} title={title} count={list.length}>
                       {list.map((env) => (
@@ -432,7 +434,7 @@ export function SandboxesPage() {
                           places={places}
                           chats={chatsByEnv ? (chatsByEnv.get(env.id)?.length ?? 0) : null}
                           busy={acting === env.id}
-                          {...(title === 'Bot computers' && scope?.environmentUsers?.get(env.id) ? { users: scope.environmentUsers.get(env.id)! } : {})}
+                          {...(title === 'Bot sandboxes' && scope?.environmentUsers?.get(env.id) ? { users: scope.environmentUsers.get(env.id)! } : {})}
                           onRename={() => setRenaming(env)}
                           onDelete={() => setDeletingEnv(env)}
                           onLifecycle={(action) => void lifecycle(env, action)}

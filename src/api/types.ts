@@ -180,6 +180,8 @@ export interface OAIAgent {
   browser?: boolean | null
   /** This computer's screen (desktop app, chats on This computer): asked first in each chat. */
   screen?: boolean | null
+  /** The person's own computers, by the windows they share in Agentry Link. */
+  computers?: 'off' | 'look' | 'use' | null
   /** Which saved agents this one may delegate to; absent means Any with no ids. */
   delegation?: AgentDelegation | null
   /** Per-agent learning (omitted means all off). */
@@ -315,6 +317,8 @@ export interface CreateAgentParams {
   browser?: boolean | null
   /** This computer's screen (desktop app, chats on This computer): asked first in each chat. */
   screen?: boolean | null
+  /** The person's own computers, by the windows they share in Agentry Link. */
+  computers?: 'off' | 'look' | 'use' | null
   description?: string | null
   delegation?: AgentDelegation | null
   learning?: AgentLearningSettings | null
@@ -1448,6 +1452,34 @@ export interface SandboxServiceList {
   default_id: string | null
   can_manage: boolean
   data: SandboxService[]
+}
+
+/** One of the person's own computers, connected with Agentry Link. */
+export interface OwnComputer {
+  id: string
+  name: string
+  connected: boolean
+  windows: { id: string; title: string; app: string; minimized: boolean }[]
+  created_at: number
+  service_id: string
+}
+
+export interface OwnComputerList {
+  object: 'list'
+  /** A sandbox service is there to connect one to. */
+  can_connect: boolean
+  /** Names of services that did not answer. */
+  away: string[]
+  data: OwnComputer[]
+}
+
+export interface ComputerCode {
+  code: string
+  expires_at: number
+  service_id: string
+  address: string
+  /** False: the service is older, so agents get no tools for its computers. */
+  tools: boolean
 }
 
 export interface SandboxServiceTest {

@@ -902,7 +902,7 @@ describe.skipIf(BOTS_OFF_RUN)('Bots mode', () => {
     chat.unmount()
     nav.pathname = '/bots/memory'
     render(<Sidebar identity={IDENTITY} />)
-    expect(dock()).toEqual([['Files', '/bots/files'], ['Apps', '/bots/apps'], ['Computers', '/bots/computers'], ['Published', '/bots/published'], ['Memory', '/bots/memory']])
+    expect(dock()).toEqual([['Files', '/bots/files'], ['Apps', '/bots/apps'], ['Sandboxes & computers', '/bots/computers'], ['Published', '/bots/published'], ['Memory', '/bots/memory']])
     expect(screen.getByRole('link', { name: 'Memory' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Routines' })).toHaveAttribute('href', '/bots/scheduled')
     expect(screen.getByRole('link', { name: 'Kanban' })).toHaveAttribute('href', '/bots/kanban')

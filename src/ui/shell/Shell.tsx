@@ -47,7 +47,7 @@ function Rail() {
         { id: 'files', label: 'Files', href: '/bots/files', at: '/bots/files', icon: RectangleStackIcon },
         { id: 'published', label: 'Published', href: '/bots/published', at: '/bots/published', icon: GlobeAltIcon },
         { id: 'apps', label: 'Apps', href: '/bots/apps', at: '/bots/apps', icon: PuzzlePieceIcon },
-        { id: 'computers', label: 'Computers', href: '/bots/computers', at: '/bots/computers', icon: ServerStackIcon },
+        { id: 'computers', label: 'Sandboxes & computers', href: '/bots/computers', at: '/bots/computers', icon: ServerStackIcon },
         { id: 'memory', label: 'Memory', href: '/bots/memory', at: '/bots/memory', icon: BookOpenIcon },
       ]
     : [

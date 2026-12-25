@@ -113,7 +113,7 @@ describe('AgentForm', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /Description/ }), 'Researches topics')
     await userEvent.click(screen.getByRole('tab', { name: /^Tools/ }))
     expect(await screen.findByRole('radio', { name: /^Auto/ })).toBeChecked()
-    await userEvent.click(screen.getByRole('radio', { name: label }))
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Web browser' })).getByRole('radio', { name: label }))
     await userEvent.click(screen.getByRole('button', { name: 'Create agent' }))
     await waitFor(() => expect(apiMock.createAgent).toHaveBeenCalled())
     expect((apiMock.createAgent.mock.calls[0] as unknown[])[0]).toMatchObject({ browser: expected })
@@ -129,7 +129,7 @@ describe('AgentForm', () => {
     await waitFor(() => expect(apiMock.createAgent).toHaveBeenCalled())
     expect(apiMock.createAgent).toHaveBeenCalledWith({
       model: 'm1', name: 'Reviewer', description: 'Reviews pull requests', delegation: { mode: 'any', agent_ids: [] },
-      instructions: '', metadata: { icon: expect.any(String), color: expect.any(String) }, host_tools: null, multi_agent: { enabled: true, max_concurrent_subagents: 3 }, hand_over_coding: false, reasoning: null, apps: null, skills: null, send_policy: 'ask', browser: null, screen: false, approval_mode: 'ask', always_allow: [], preset: null, tool_groups: {},
+      instructions: '', metadata: { icon: expect.any(String), color: expect.any(String) }, host_tools: null, multi_agent: { enabled: true, max_concurrent_subagents: 3 }, hand_over_coding: false, reasoning: null, apps: null, skills: null, send_policy: 'ask', browser: null, screen: false, computers: 'off', approval_mode: 'ask', always_allow: [], preset: null, tool_groups: {},
     })
     expect(nav.push).toHaveBeenCalledWith('/agents')
   })

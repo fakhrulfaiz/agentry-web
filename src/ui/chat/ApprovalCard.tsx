@@ -19,7 +19,7 @@ import { SignInCard, parseSignIn } from './SignInCard'
 const TITLE = { tool_approval: 'Approval needed', sandbox_escalation: 'Permission needed', user_question: 'Question' } as const
 
 /** Internal tool names with a better title. */
-const TOOL_TITLES: Record<string, string> = { use_screen: 'Use your screen' }
+const TOOL_TITLES: Record<string, string> = { use_screen: 'Use your screen', use_computer: 'Use your computer' }
 
 /**
  * A heading for an internal tool name (snake_case, no server prefix) that comes with a prompt; `null` when the name should

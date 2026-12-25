@@ -1,6 +1,6 @@
 # Your computers in Agentry
 
-Status: waiting for approval. Asked by the user 2026-12-25. Repos: `dsh-agents-api`, `agentry-web` (web and desktop app), a small change in `agentry-sandbox`.
+Status: approved 2026-12-25; stage 1 built the same day. Asked by the user 2026-12-25. Repos: `dsh-agents-api`, `agentry-web` (web and desktop app), a small change in `agentry-sandbox`.
 
 ## Why
 

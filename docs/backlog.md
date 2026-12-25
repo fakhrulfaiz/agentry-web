@@ -10,6 +10,13 @@ All three repos. Size: S under half a day, M about a day, L several days, XL a w
 
 Rule (user, 2026-12-24): what is built first is only the start. Whatever is left out "for now" goes in this list in the same change.
 
+- [ ] **Left from Your computers** (stage 1 built 2026-12-25; design `docs/superpowers/specs/2026-12-25-your-computers-design.md`):
+  - [ ] Check owed: a real laptop with Agentry Link, through Agentry, with a real model. S.
+  - [ ] Stage 2: watch a shared window live in Agentry. M. Stage 3: take control of it there. M.
+  - [ ] Codex and the other agents as brain get the tools (today Agentry's own loop, and Claude Code on This computer). M.
+  - [ ] A computer connected while a chat is open: its tools come only when the chat is loaded again. S.
+  - [ ] Cards of work in a sandbox name the sandbox too, as those of a computer name the computer. S.
+  - [ ] Agentry Link inside the desktop app, so that this PC can be shared with another Agentry without a second program. L.
 - [ ] **Left from add-ons** (part 3, built 2026-12-24; design `docs/superpowers/specs/2026-12-24-add-ons-design.md`, how to write one: API `docs/add-ons.md`):
   - [ ] More steps: Split a file, Classify a document, Wait for a review (go on when a person has checked it in Tracepage), Write to a sheet or a database. M.
   - [ ] agentry-sandbox as steps: run a command, take a screenshot. M.

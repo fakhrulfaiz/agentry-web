@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-25: **Your computers** on the Sandboxes page: computers connected with Agentry Link, the windows they share, Stop sharing, Remove, and **Connect a computer** (address and code). Each agent and bot has a setting **Your computers**: Off (default), Look or Use. The first use of a computer in a chat asks, also at Full access; a run with nobody there needs **Always allow** for that computer. Tool cards say where the work was done ("On Work laptop · Budget.xlsx: clicked"). Bot mode's Computers is now **Sandboxes & computers**. (App and desktop app; needs the API and the sandbox service of this date.)
 - 2026-12-25: The left panel can be made wider: drag its edge, or use the arrow keys on it. Today's width (260) is the smallest and 340 the largest; this browser remembers it, for every section. (App and desktop app.)
 - 2026-12-25: Bots: a waiting message has a **Send now** icon that gives it to the bot while it works. If it cannot go in, it waits as before. (App and desktop app; needs the API of this date.)
 - 2026-12-25: About 60 text buttons (Stop, Open, Edit, Delete, Download, Refresh, Close, Dismiss and more) are icons with their name on hover. The main button of a page, such as New agent, has a plus. (App and desktop app.)

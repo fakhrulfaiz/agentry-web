@@ -11,7 +11,7 @@ const USE_AGENT = 'agent'
 const OPTIONS = [
   { value: 'ask', label: 'Ask', description: 'Asks before commands, file changes and apps.' },
   { value: 'edits', label: 'Edits', description: 'Changes files without asking; still asks before commands.' },
-  { value: 'full', label: 'Full access', description: 'Never asks, except to sign in, use a secret or publish.' },
+  { value: 'full', label: 'Full access', description: 'Never asks, except to sign in, use a secret, publish or use your own computer.' },
   { value: USE_AGENT, label: "Use agent's setting", description: 'Go back to what the agent is set to.' },
 ]
 

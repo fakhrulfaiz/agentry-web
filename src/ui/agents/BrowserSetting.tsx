@@ -41,3 +41,18 @@ export function ScreenSetting({ value, onChange }: { value: boolean; onChange(ne
     </VStack>
   )
 }
+
+/** What an agent or bot may do in the windows the person shares from their own computers (each chat still asks first). */
+export function YourComputersSetting({ value, onChange }: { value: AgentForm['computers']; onChange(next: AgentForm['computers']): void }) {
+  return (
+    <SettingList>
+      <SettingRow title="Your computers">
+        <SegmentedControl label="Your computers" value={value} onChange={(next) => onChange(next as AgentForm['computers'])}>
+          <SegmentedControlItem value="off" label="Off" />
+          <SegmentedControlItem value="look" label="Look" />
+          <SegmentedControlItem value="use" label="Use" />
+        </SegmentedControl>
+      </SettingRow>
+    </SettingList>
+  )
+}

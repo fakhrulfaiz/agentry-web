@@ -44,7 +44,7 @@ import { useMapKnown } from '@/agents/use-map-known'
 import { AgentMapView } from '@/ui/agents/AgentMapView'
 import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { botParts } from '@/ui/bots/bot-map'
-import { BrowserSetting, ScreenSetting } from '@/ui/agents/BrowserSetting'
+import { BrowserSetting, ScreenSetting, YourComputersSetting } from '@/ui/agents/BrowserSetting'
 import { ConnectAgent } from '@/ui/agents/ConnectAgent'
 import { SubagentsSection, type SubagentSettings } from '@/ui/agents/SubagentsSection'
 import { goToLogin } from '@/chat/use-conversation'
@@ -86,6 +86,7 @@ type BotAgentSettings = {
   toolGroups: ToolGroupModes
   browser: AgentForm['browser']
   screen: boolean
+  computers: AgentForm['computers']
 } & SubagentSettings
 
 /** What every bot does, whatever is stored: learn and remember. Whether new skills need approval is its own choice. */
@@ -101,7 +102,7 @@ const OUTSIDE_OFF: ReadonlySet<Section> = new Set<Section>([...AGENTRY_ONLY, 'me
 const BRIDGED: ReadonlySet<Section> = new Set<Section>(['tools', 'apps'])
 
 /** The section that changes a part of the picture; the brain is on the first page (`null`). */
-const EDIT_AT: Record<string, Section | null> = { basics: null, tools: 'tools', browser: 'tools', apps: 'apps', skills: 'skills', learning: 'memory', screen: 'where', where: 'where', approvals: 'approvals', subagents: 'subagents', behaviour: 'behaviour', routines: 'routines' }
+const EDIT_AT: Record<string, Section | null> = { basics: null, tools: 'tools', browser: 'tools', apps: 'apps', skills: 'skills', learning: 'memory', screen: 'where', computers: 'where', where: 'where', approvals: 'approvals', subagents: 'subagents', behaviour: 'behaviour', routines: 'routines' }
 
 const TITLES: Record<Section, string> = { overview: 'Overview', chats: 'Chats', profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', subagents: 'Subagents', approvals: 'Approvals', replays: 'Replays' }
 
@@ -212,6 +213,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
         toolGroups: agent.tool_groups ?? {},
         browser: form.browser,
         screen: form.screen,
+        computers: form.computers,
         subagents: form.subagents,
         maxSubagents: form.maxSubagents,
         delegation: form.delegation,
@@ -324,7 +326,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     void (async () => {
       if (crowned) {
         // Its name, look and brief are Agentry's own; what it works on and how much it may do are the owner's.
-        if (section === 'where' && agentSettings !== null) await api.updateAgent(bot.id, { screen: agentSettings.screen })
+        if (section === 'where' && agentSettings !== null) await api.updateAgent(bot.id, { screen: agentSettings.screen, computers: agentSettings.computers })
         const saved = await api.updateBot(bot.id, {
           ...(presenceTouched ? { presence } : {}),
           ...computerPatch(),
@@ -335,7 +337,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
         leave()
         return
       }
-      await api.updateAgent(bot.id, { name: name.trim(), description: description.trim(), instructions, ...(section === 'where' && agentSettings !== null ? { screen: agentSettings.screen } : {}) })
+      await api.updateAgent(bot.id, { name: name.trim(), description: description.trim(), instructions, ...(section === 'where' && agentSettings !== null ? { screen: agentSettings.screen, computers: agentSettings.computers } : {}) })
       const saved = await api.updateBot(bot.id, {
         handle: key,
         greeting: greeting.trim() === '' ? null : greeting,
@@ -428,6 +430,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
           tool_groups: agentSettings.toolGroups,
           browser: agentSettings.browser === 'on' ? true : agentSettings.browser === 'off' ? false : null,
           screen: agentSettings.screen,
+          computers: agentSettings.computers,
         })
       } else if (section === 'subagents') {
         const problem = delegationError(agentSettings.delegation)
@@ -750,6 +753,10 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
             {/* This computer's screen works for any brain (an agent too), so it lives with the computer, not under Tools. */}
             {section === 'where' && isComputer && (computerKind === 'server' || (computerKind === 'sandbox' && sandboxes?.find((env) => env.id === environmentId)?.provider === 'host')) && agentSettings !== null && (
               <ScreenSetting value={agentSettings.screen} onChange={(screen) => setAgentSettings((current) => current ? { ...current, screen } : current)} />
+            )}
+            {/* Only a brain that gets Agentry's tools can use them. */}
+            {section === 'where' && agentSettings !== null && (brain === null || bridged) && (
+              <YourComputersSetting value={agentSettings.computers} onChange={(computers) => setAgentSettings((current) => current ? { ...current, computers } : current)} />
             )}
             {section === 'where' && computerKind !== 'server' && (
               <SettingList label="Screen recording">

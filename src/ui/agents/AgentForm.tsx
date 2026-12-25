@@ -47,7 +47,7 @@ import { AppsSection } from './AppsSection'
 import { ServersSection } from './ServersSection'
 import { AvatarPicker } from './AvatarPicker'
 import { EFFORTS } from '@/agents/efforts'
-import { BrowserSetting, ScreenSetting } from './BrowserSetting'
+import { BrowserSetting, ScreenSetting, YourComputersSetting } from './BrowserSetting'
 import { ConnectAgent } from './ConnectAgent'
 import { SubagentsSection } from './SubagentsSection'
 import { HANDED_OVER_TOOLS, codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
@@ -73,7 +73,7 @@ type Section = 'tools' | 'skills' | 'apps' | 'approvals' | 'subagents' | 'learni
 type Place = Section | 'overview' | 'basics'
 
 /** The section that changes a part of the picture, when it is not the part's own. */
-const EDIT_AT: Record<string, Place> = { browser: 'tools', screen: 'tools', servers: 'tools' }
+const EDIT_AT: Record<string, Place> = { browser: 'tools', screen: 'tools', computers: 'tools', servers: 'tools' }
 
 const SECTIONS: { value: Section; label: string }[] = [
   { value: 'tools', label: 'Tools' },
@@ -526,6 +526,7 @@ export function AgentForm({ agentId, fromDraft = false, isOver = false, onClose,
         />
         <BrowserSetting value={form.browser} onChange={(browser) => set({ browser })} />
         <ScreenSetting value={form.screen} onChange={(screen) => set({ screen })} />
+        <YourComputersSetting value={form.computers} onChange={(computers) => set({ computers })} />
         {!isBot && !builtIn && <McpServersSection agentId={agentId} tools={agentTools} onChange={(agent) => setAgentTools(agent.tools)} />}
         <ToolsPicker handedOver={form.handOverCoding ? HANDED_OVER_TOOLS : undefined} tools={tools} allTools={form.allTools} value={form.tools} onChange={(next) => set(next)} />
       </VStack>

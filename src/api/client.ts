@@ -53,7 +53,7 @@ import type {
   WorkflowAppAction,
   WorkflowFile,
   Addon,
-  SandboxServiceList,
+  SandboxServiceList, OwnComputerList, ComputerCode,
   SandboxServiceTest,
   WorkflowStep,
   WorkflowVersion,
@@ -756,6 +756,20 @@ export const api = {
   /** Sandbox providers and what each supports. */
   listSandboxProviders(): Promise<SandboxPage<SandboxProvider>> {
     return request('GET', `${AGENTRY}/agents/environments/providers`)
+  },
+  /** The person's own computers (Agentry Link). */
+  listOwnComputers(): Promise<OwnComputerList> {
+    return request('GET', `${AGENTRY}/agents/computers`)
+  },
+  createComputerCode(serviceId?: string): Promise<ComputerCode> {
+    return request('POST', `${AGENTRY}/agents/computers/codes`, serviceId === undefined ? {} : { service_id: serviceId })
+  },
+  /** Ends the sharing of all its windows. */
+  stopOwnComputer(id: string): Promise<unknown> {
+    return request('POST', `${AGENTRY}/agents/computers/${seg(id)}/stop`, {})
+  },
+  removeOwnComputer(id: string): Promise<unknown> {
+    return request('DELETE', `${AGENTRY}/agents/computers/${seg(id)}`)
   },
   /** Every change answers the list. */
   listSandboxServices(): Promise<SandboxServiceList> {
