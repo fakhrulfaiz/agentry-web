@@ -61,6 +61,10 @@ BUILD=${AGENTRY_DESKTOP_BUILD:-/tmp/agentry-desktop-build}
 OUT=$WEB_REPO/desktop/resources
 mkdir -p "$BUILD"
 
+# A name that is not defined stops the app before anything starts, and the unit tests do not run main.mjs.
+UNDEFINED=$("$WEB_REPO/node_modules/.bin/tsc" --noEmit --allowJs --checkJs --skipLibCheck --target esnext --module nodenext --types node "$WEB_REPO"/desktop/*.mjs 2>/dev/null | grep -E 'error TS(2304|2448|2552|18004):' || true)
+[ -z "$UNDEFINED" ] || { echo "The desktop app uses names that are not defined:" >&2; echo "$UNDEFINED" >&2; exit 1; }
+
 build_cached() { # name repo ref install-and-build-cmd
   local name=$1 repo=$2 ref=$3 cmd=$4 head dir=$BUILD/$1
   head=$ref:$(git -C "$repo" rev-parse "$ref")

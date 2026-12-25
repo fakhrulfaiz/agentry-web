@@ -82,6 +82,7 @@ if (!app.requestSingleInstanceLock()) {
 
 function run() {
   const userData = app.getPath('userData')
+  const resources = app.isPackaged ? process.resourcesPath : join(here, 'resources')
   let settings = loadSettings(userData)
   let handle = null
   let windows = null
@@ -235,7 +236,6 @@ function run() {
       const trustedHosts = await sharing.startNames()
       browserHost = createBrowserHost({ BrowserWindow, session })
       browserServer = await startBrowserServer(browserHost)
-      const resources = app.isPackaged ? process.resourcesPath : join(here, 'resources')
       const nodeFile = nodeBinaryFor(resources)
       const hostPath = hostPathOf(process.platform, prepareAgentPaths({ userData, runtime: process.execPath, ...(nodeFile ? { nodeDir: dirname(nodeFile) } : {}) }))
       const npmCli = join(resources, 'dsh', 'plugin', 'node_modules', 'npm', 'bin', 'npm-cli.js')
@@ -258,7 +258,7 @@ function run() {
       const res = await fetch(`${handle.apiUrl}/v1${path}`, { method, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', 'content-type': 'application/json', [HEADER]: handle.launchToken }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30_000) })
       return { status: res.status, body: await res.json().catch(() => null) }
     }
-    const place = resolvePaths({ resources: app.isPackaged ? process.resourcesPath : join(here, 'resources'), dev })
+    const place = resolvePaths({ resources, dev })
     hosted = createHostedSandboxes({ file: place.hostedSandboxes, runtime: process.execPath, guard: place.guard, userData, secrets, settings: () => settings, save: (change) => applySettings(change), call: callApi })
     handle.ready.then(async () => {
       shareControl?.restore(); screenState.start()
