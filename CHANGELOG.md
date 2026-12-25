@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## 0.10.0
 
+- 2026-12-25: **Desktop app on Windows: Esc twice stops agents that use this computer**, bots on its screen and agents of your home server in shared windows. "Let bots use the screen again" or "Let agents go on" in the tray menu allows them again. An Escape that an agent presses does not count.
 - 2026-12-25: **Speak instead of typing.** Every message box has a microphone: click it, speak, click Done, and the words are in the box to check and send. The first time, an admin downloads the speech model (239 MB); it runs on this Agentry's own machine, and recordings are not stored. English for now. In a browser it needs an https address or this computer. (App and desktop app; needs the API of this date.)
 - 2026-12-25: **Read aloud** and Copy under every finished reply, in chats, Ask Agentry and bot chats. Code, tables and addresses are left out.
 - 2026-12-25: Settings, General, **Voice**: where speech becomes text (this Agentry, or DeepSeek's paid cloud, which gets the recordings), and the voice and speed for reading.

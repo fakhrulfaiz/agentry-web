@@ -74,7 +74,7 @@ export function createShareWindows({ electron, dir, userData, driver, name = hos
     /** For Settings; null while this computer is home, where bots use the screen without a server. */
     state: () => (home.isServer() && load ? { on: isOn(), server: connections.get(home.id())?.name ?? '', connected: now.state === 'connected', shared: now.shared, note: now.note } : null),
     /** For the tray. */
-    tray: () => (sharing ? { shared: now.shared, busy: now.busy || now.watched || now.controlled } : undefined),
+    tray: () => (sharing ? { shared: now.shared, paused: now.paused === true, busy: now.busy || now.watched || now.controlled } : undefined),
     /** @returns {Promise<{ ok: true } | { error: string }>} */
     set: (on) => one(async () => {
       if (!on) { save({ shareWindows: null }); ended(); return { ok: true } }
@@ -92,6 +92,8 @@ export function createShareWindows({ electron, dir, userData, driver, name = hos
     }),
     show: () => sharing?.show(),
     stop: () => sharing?.stop(),
+    /** After Escape twice: agents may go on. */
+    resume: () => sharing?.pause(false),
     /** At the start, and after home changed: it goes on for the server it was turned on for, and for no other. */
     follow: () => one(async () => {
       if (!isOn()) { if (sharing) ended(); return }

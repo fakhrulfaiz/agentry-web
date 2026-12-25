@@ -27,6 +27,7 @@ export function trayTemplate(s) {
     ...(s.windows ? [
       { type: 'separator' },
       ...(s.windows.list ? [{ label: 'Shared windows...', click: () => s.handlers.sharedWindows() }] : []),
+      ...(s.windows.paused ? [{ label: 'Let agents go on', click: () => s.handlers.resumeSharing() }] : []),
       { label: s.windows.shared > 0 ? `Stop sharing (${s.windows.shared})` : 'Nothing is shared', enabled: s.windows.shared > 0, click: () => s.handlers.stopSharing() },
     ] : []),
     { type: 'separator' },
@@ -53,7 +54,7 @@ export function createTray({ Tray, Menu, nativeImage, icon, template }, s) {
   if (process.platform === 'darwin') image.setTemplateImage(true)
   const tray = new Tray(image)
   const build = (state) => {
-    tray.setToolTip(state.windows?.busy ? 'Agentry: your home server is using this computer' : state.screen?.busy && !state.screen.stopped ? 'Agentry: a bot is using your screen' : (state.tooltip ?? 'Agentry'))
+    tray.setToolTip(state.windows?.paused ? 'Agentry: agents may not use this computer now' : state.windows?.busy ? 'Agentry: your home server is using this computer' : state.screen?.busy && !state.screen.stopped ? 'Agentry: a bot is using your screen' : (state.tooltip ?? 'Agentry'))
     tray.setContextMenu(Menu.buildFromTemplate(trayTemplate(state)))
   }
   build(s)

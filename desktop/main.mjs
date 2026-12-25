@@ -58,6 +58,7 @@ import { agentEnv } from './env.mjs'
 import { findProgram, hostPathOf } from './shell-path.mjs'
 import { nodeBinaryFor, screenDriverFor, resolvePaths } from './paths.mjs'
 import { createGnomeHelper } from './gnome-helper.mjs'
+import { createScreenEscape } from './screen-escape.mjs'
 import { createScreenState } from './screen-state.mjs'
 import { agentAction } from './firstrun.mjs'
 import { DOT_COLORS, createWindowController } from './window.mjs'
@@ -103,8 +104,9 @@ function run() {
   const screenState = createScreenState({
     apiUrl: () => handle?.apiUrl,
     headers: () => handle ? { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } : {},
-    onChange: () => tray?.refresh(trayState()),
+    onChange: () => { tray?.refresh(trayState()); void screenEscape.sync().catch((error) => console.error(`Escape twice does not work: ${error.message}`)) },
   })
+  const screenEscape = createScreenEscape({ electron, dir: linkDir(resources, { dev }), screen: screenState })
   let agentSetup = null
   let manager = null
   let guard = null
@@ -120,7 +122,7 @@ function run() {
   const lifecycle = createLifecycle({
     getWindow: () => windows?.get() ?? null,
     createWindow: () => windows.create(),
-    stopChildren: async () => { shareWindows?.close(); shareDirect?.close(); home?.stop(); manager?.stop(); agentSetup?.stop(); await Promise.all([handle?.stop(), hosted?.stop()]); browserHost?.closeAll(); await browserServer?.close(); screenState.close() },
+    stopChildren: async () => { screenEscape.close(); shareWindows?.close(); shareDirect?.close(); home?.stop(); manager?.stop(); agentSetup?.stop(); await Promise.all([handle?.stop(), hosted?.stop()]); browserHost?.closeAll(); await browserServer?.close(); screenState.close() },
     exit: (code) => app.exit(code),
   })
 
@@ -221,7 +223,7 @@ function run() {
   /** What the home server may use of this computer now, for the tray. */
   const sharedNow = () => {
     const [list, direct] = [shareWindows?.tray(), shareDirect?.tray()]
-    return !list && !direct?.shared ? undefined : { list: list !== undefined, shared: (list?.shared ?? 0) + (direct?.shared ?? 0), busy: list?.busy === true || direct?.busy === true }
+    return !list && !direct?.shared ? undefined : { list: list !== undefined, paused: list?.paused === true, shared: (list?.shared ?? 0) + (direct?.shared ?? 0), busy: list?.busy === true || direct?.busy === true }
   }
   const trayState = () => ({
     connections: (manager?.connections.list() ?? []).map((c) => ({ id: c.id, name: c.id === LOCAL_ID && handle?.isAwake() === false ? `${c.name} (asleep)` : c.name, active: manager.connections.active().id === c.id, icon: dotIcon(c.color) })),
@@ -249,6 +251,7 @@ function run() {
         await handle?.update({ features })
       },
       sharedWindows: () => shareWindows?.show(),
+      resumeSharing: () => shareWindows?.resume(),
       stopSharing: () => { shareWindows?.stop(); void shareDirect?.stop() },
       screenStop: (on) => { void screenState.stop(on).then(() => tray?.refresh(trayState())) },
       quit: () => lifecycle.quit(),
