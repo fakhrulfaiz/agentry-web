@@ -2,7 +2,7 @@
 
 All notable changes to Agentry Web are recorded here.
 
-## Unreleased
+## 0.8.22
 
 - 2026-12-25: Desktop app: **Use E2B or Daytona** in Sandboxes → Runs on → Connect a sandbox service. Paste a key, and new sandboxes can run there; no Docker and no service of your own. The app runs a small copy of the sandbox service for these two only, reachable only from this computer; the key is sealed there, and the API never gets it. A server's sandbox service has them under Places, and needs no Docker for them either.
 - 2026-12-25: On GNOME 50 the bot's screen settings say what works: bots can press buttons and fill in text, but see no pictures.
