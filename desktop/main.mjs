@@ -32,6 +32,7 @@ import { LOCAL_ID, createConnections, partitionFor } from './connections.mjs'
 import { registerConnectionsIpc } from './connections-ipc.mjs'
 import { handOverService } from './sandbox-service.mjs'
 import { createSandboxSetup, setupAction } from './sandbox-setup.mjs'
+import { addonAction, createAddonSetup } from './addon-setup.mjs'
 import { dotPng } from './dots.mjs'
 import { createManager, titleFor } from './manager.mjs'
 import { createSessionGuard } from './sessions.mjs'
@@ -261,9 +262,11 @@ function run() {
       if (saved === 'kept') console.error('the saved sandbox service was not taken over; trying again at the next start')
     }).catch(() => {})
     const dockerPath = hostPathOf(process.platform)
+    const dockerFor = { docker: () => findProgram('docker', dockerPath), env: () => agentEnv(process.platform, { home: homedir(), path: dockerPath }), call: callApi }
+    const addonSetup = createAddonSetup(dockerFor)
     const sandboxSetup = createSandboxSetup({
       composeFile: app.isPackaged ? join(process.resourcesPath, 'sandbox-setup', 'compose.yaml') : join(here, 'sandbox-setup', 'compose.yaml'),
-      docker: () => findProgram('docker', dockerPath), env: () => agentEnv(process.platform, { home: homedir(), path: dockerPath }), call: callApi,
+      ...dockerFor,
       ...(process.env.AGENTRY_SANDBOX_TAG ? { tag: process.env.AGENTRY_SANDBOX_TAG } : {}),
     })
 
@@ -349,6 +352,7 @@ function run() {
           const size = main.thumbnail.getSize()
           return { image: `data:image/jpeg;base64,${main.thumbnail.toJPEG(72).toString('base64')}`, width: size.width, height: size.height, busy: screenState.get().busy, stopped: screenState.get().stopped }
         },
+        'addon-setup': (input) => addonAction(addonSetup, input?.action, input?.id),
         'screen-helper': (action) => (action === 'set-up' ? gnomeHelper.setUp() : gnomeHelper.state()),
         'screen-stop': async (on) => { const next = await screenState.stop(on === true); tray?.refresh(trayState()); return { ok: true, stopped: next.stopped } }, 'ui-set': async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; await trayState().handlers.ui(scope); tray?.refresh(trayState()); return { ok: true } } },
       actions: { 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })

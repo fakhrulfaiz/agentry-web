@@ -16,7 +16,7 @@ import { tracepage } from '../fixtures/addon'
 
 const page = (data: unknown[]) => ({ object: 'list', data }) as never
 beforeEach(() => { vi.spyOn(api, 'listAddons').mockResolvedValue(page([tracepage])) })
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); delete (window as unknown as { agentryHost?: unknown }).agentryHost })
 
 it('adds an add-on by its address and key, and says why one is refused', async () => {
   const add = vi.spyOn(api, 'addAddon').mockRejectedValueOnce(new Error('The key was not accepted')).mockResolvedValue(tracepage)
@@ -47,4 +47,23 @@ it('draws the fields the add-on names, and says when it is gone', () => {
   expect(screen.getByLabelText('Limit')).toHaveValue('5')
   rerender(<StepSettings {...settings} addons={[]} />)
   expect(screen.getByText('Its add-on is not there.')).toBeInTheDocument()
+})
+
+it('installs one in the desktop app, says why it failed, and ends its program when it is removed', async () => {
+  let one: Record<string, unknown> = { id: 'agent-dock', name: 'Agent dock' }
+  const call = vi.fn(async (_name: string, { action }: { action: string }) => {
+    if (action === 'install') { one = { ...one, progress: { step: 'download', error: 'Agent dock of this version cannot be downloaded yet.' } }; return { ok: true } }
+    return action === 'state' ? { docker: 'found', addons: [{ id: 'tracepage', name: 'Tracepage', address: tracepage.address }, one] } : { ok: true }
+  })
+  Object.assign(window, { agentryHost: { call } })
+  vi.spyOn(api, 'removeAddon').mockResolvedValue(undefined as never)
+  render(<AddonsPanel />)
+  // The connected one is not offered again.
+  await userEvent.click(await screen.findByRole('button', { name: 'Install' }))
+  expect(await screen.findByText('Agent dock of this version cannot be downloaded yet.', {}, { timeout: 3000 })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'More for Tracepage' }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }))
+  expect(screen.getByText(/What you saved in it stays in Docker/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  await waitFor(() => expect(call).toHaveBeenCalledWith('addon-setup', { action: 'remove', id: 'tracepage' }))
 })

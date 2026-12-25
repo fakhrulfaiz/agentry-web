@@ -19,6 +19,7 @@ import type { Addon } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { NameTile } from '@/ui/shared/NameTile'
+import { InstallAddons, useInstalls } from '@/ui/plugins/InstallAddons'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 
 /** What it brings, in a line. */
@@ -44,6 +45,7 @@ export function AddonsPanel() {
   }, [])
   const refresh = useCallback(() => api.listAddons().then((page) => setAddons(page.data), (e: unknown) => refused(e, 'Could not load the add-ons.')), [refused])
   useEffect(() => { void refresh() }, [refresh])
+  const { installs, at, install, end, copyToken } = useInstalls(refresh)
 
   const act = async (id: string, work: () => Promise<unknown>, fallback: string) => {
     setBusy(id)
@@ -88,6 +90,7 @@ export function AddonsPanel() {
                     items={[
                       { label: 'Check again', onClick: () => void act(addon.id, () => api.checkAddon(addon.id), 'Could not check the add-on.') },
                       { label: 'Address and key', onClick: () => setEditing(addon) },
+                      ...(at(addon.address) === undefined ? [] : [{ label: 'Copy sign-in token', onClick: () => void copyToken(addon.address).catch((e: unknown) => refused(e, 'Could not copy the sign-in token.')) }]),
                       { type: 'divider' },
                       { label: 'Remove', variant: 'destructive', onClick: () => setRemoving(addon) },
                     ]}
@@ -100,14 +103,15 @@ export function AddonsPanel() {
           ))}
         </SettingList>
       )}
+      {addons !== null && <InstallAddons installs={installs} connected={addons.map((addon) => addon.address)} onInstall={(id) => void install(id)} />}
       {editing !== null && <ConnectionDialog addon={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void refresh() }} />}
       <AlertDialog
         isOpen={removing !== null}
         onOpenChange={(open) => { if (!open) setRemoving(null) }}
         title={`Remove ${removing?.manifest.name ?? ''}?`}
-        description="Agents lose its tools, and workflows with its steps fail."
+        description={`Agents lose its tools, and workflows with its steps fail.${removing !== null && at(removing.address) !== undefined ? ' Its program stops. What you saved in it stays in Docker.' : ''}`}
         actionLabel="Remove"
-        onAction={() => { const gone = removing; setRemoving(null); if (gone) void act(gone.id, () => api.removeAddon(gone.id), 'Could not remove the add-on.') }}
+        onAction={() => { const gone = removing; setRemoving(null); if (gone) void act(gone.id, async () => { await api.removeAddon(gone.id); await end(gone.address) }, 'Could not remove the add-on.') }}
       />
     </VStack>
   )

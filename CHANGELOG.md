@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-25: Plugins → Add-ons: **Install** for Tracepage and Agent dock. The app runs them in this computer's Docker, reachable only from this computer, and connects them; Update brings another version with the same data; Remove also ends the program and keeps what was saved in Docker; Copy sign-in token is in its menu. It needs their images to be published (`ghcr.io/fakhrulfaiz/tracepage:0.2.0`, `ghcr.io/fakhrulfaiz/agent-dock:0.1.0`), which they are not yet. (Desktop app only; a server connects them by address and key.)
 - 2026-12-25: Linux desktop app: "This computer's screen" works in the installed app. The screen adapter was packed but the profile had no link to it, so it did not load. On GNOME with Wayland, an agent's or bot's settings also show **GNOME extension** with Set up (then log out and in once); GNOME 50 is refused, because the extension can end the whole session there. (Desktop app, Linux only.)
 - 2026-12-25: Plugins → Connect agents: **Run beside Vault secrets**, off at first. Claude Code, Codex and other agents do not start in a sandbox that holds Vault secrets, which they could read, until it is on. (App and desktop app; needs the API of this date.)
 

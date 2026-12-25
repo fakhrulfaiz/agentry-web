@@ -10,19 +10,20 @@ export const SERVICE_NAME = 'Docker on this computer'
 const PROJECT = 'agentry-sandbox-standalone'
 const FIRST_PORT = 3090
 
-const free = (port) => new Promise((resolve) => {
+/** Whether nothing on this computer listens on the port. */
+export const free = (port) => new Promise((resolve) => {
   const server = createServer().once('error', () => resolve(false)).once('listening', () => server.close(() => resolve(true)))
   server.listen(port, '127.0.0.1')
 })
 
 /** What went wrong, in words, from what Docker printed. */
-export function dockerProblem(text) {
+export function dockerProblem(text, what = 'the sandbox service') {
   if (/cannot connect to the docker daemon|docker daemon is not running|error during connect|dockerdesktoplinuxengine|docker\.sock/iu.test(text)) return 'Docker is not running. Start it and try again.'
   if (/getting credentials/iu.test(text)) return 'Docker could not read its saved sign-in. Sign out of Docker Desktop or sign in again, then try again.'
-  if (/manifest unknown|not found|denied|failed to resolve reference|unauthorized/iu.test(text)) return 'The sandbox service of this version cannot be downloaded yet.'
+  if (/manifest unknown|not found|denied|failed to resolve reference|unauthorized/iu.test(text)) return `${what[0].toUpperCase()}${what.slice(1)} of this version cannot be downloaded yet.`
   if (/no space left/iu.test(text)) return 'The disk is full.'
   if (/timeout|no such host|network is unreachable|connection refused|tls/iu.test(text)) return 'The download failed. Check the internet connection and try again.'
-  return 'Docker could not start the sandbox service.'
+  return `Docker could not start ${what}.`
 }
 
 /**
