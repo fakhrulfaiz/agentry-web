@@ -5,8 +5,10 @@
  * refused for this computer's screen, each with Remove, and the one switch for the real mouse and keyboard.
  * Generic: no bot imports.
  */
+import { XMarkIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Avatar } from '@astryxdesign/core/Avatar'
-import { Button } from '@astryxdesign/core/Button'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { useCallback, useEffect, useState } from 'react'
@@ -66,7 +68,7 @@ export function ScreenApps() {
               media={<Avatar src={app.icon ?? undefined} name={app.name} size={24} shape="rounded" tooltip={false} />}
               title={app.name}
               description={app.state === 'allowed' ? 'Allowed' : 'Refused'}
-              control={<Button label="Remove" variant="ghost" size="sm" isLoading={removing === app.id} onClick={() => void remove(app.id)} />}
+              control={<IconButton label="Remove" tooltip="Remove" icon={<Icon icon={XMarkIcon} size="sm" />} variant="ghost" size="sm" isLoading={removing === app.id} onClick={() => void remove(app.id)} />}
             />
           ))}
         </SettingList>

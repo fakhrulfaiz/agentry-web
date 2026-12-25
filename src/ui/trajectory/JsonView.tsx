@@ -5,6 +5,9 @@
  * container open, each one collapsible), with a `{}` toggle for the raw JSON
  * and a copy button; anything else as preserved text.
  */
+import { ClipboardDocumentIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Button } from '@astryxdesign/core/Button'
 import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
@@ -84,7 +87,7 @@ export function JsonView({ value, label, language = 'plaintext' }: { value: unkn
         <Button label={raw ? `Show ${label} as a tree` : `Show ${label} as raw JSON`} variant="ghost" size="sm" aria-pressed={raw} onClick={() => setRaw((r) => !r)}>
           {'{}'}
         </Button>
-        <Button label={`Copy ${label}`} variant="ghost" size="sm" onClick={() => void navigator.clipboard?.writeText(text)} />
+        <IconButton label={`Copy ${label}`} tooltip="Copy" icon={<Icon icon={ClipboardDocumentIcon} size="sm" />} variant="ghost" size="sm" onClick={() => void navigator.clipboard?.writeText(text)} />
       </HStack>
       {raw ? (
         <CodeBlock code={text} language="json" width="100%" maxHeight={360} isWrapped />

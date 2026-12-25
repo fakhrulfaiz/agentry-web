@@ -17,7 +17,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useEffect, useState } from 'react'
 import { api, isSignedOut } from '@/api/client'
 import { announceModelsChanged } from '@/api/models-changed'
@@ -96,7 +96,7 @@ export function ModelsPage() {
     <VStack gap={4} padding={4} width="100%" maxWidth={720}>
       <HStack hAlign="between" vAlign="center" gap={2}>
         <Heading level={2}>Models</Heading>
-        {list?.can_configure === true && <Button label="Add provider" variant="primary" onClick={() => setEditing('new')} />}
+        {list?.can_configure === true && <Button label="Add provider" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" onClick={() => setEditing('new')} />}
       </HStack>
       <DesktopRows label="This computer" rows={[{ action: 'model-key', title: 'Model key', button: 'Open' }]} />
       {error !== null && <Banner status="error" title="Could not load model providers" description={error} />}

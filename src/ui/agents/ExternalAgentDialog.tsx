@@ -12,7 +12,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { ArrowTopRightOnSquareIcon, ExclamationTriangleIcon, RectangleGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ArrowTopRightOnSquareIcon, ExclamationTriangleIcon, PlusIcon, RectangleGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, isSignedOut } from '@/api/client'
@@ -129,7 +129,7 @@ function Opened({ id, entry, onClose, onLookedAgain, isOverEditor }: { id: strin
         <div {...stylex.props(styles.close)}><IconButton label="Close" icon={<Icon icon={XMarkIcon} />} variant="ghost" size="sm" onClick={onClose} /></div>
         <div {...stylex.props(styles.actions)}>
           {edit !== undefined && <Button label="Edit in Agent dock" variant="ghost" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} href={edit} target="_blank" rel="noopener noreferrer" />}
-          {!isOverEditor && <Button label="New chat" variant="primary" isDisabled={!isReady} href={`/?runs_on=${encodeURIComponent(id)}`} />}
+          {!isOverEditor && <Button label="New chat" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" isDisabled={!isReady} href={`/?runs_on=${encodeURIComponent(id)}`} />}
         </div>
       </div>
       {error !== null ? (

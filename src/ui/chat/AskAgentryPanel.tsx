@@ -14,7 +14,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { VStack } from '@astryxdesign/core/VStack'
-import { SparklesIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, SparklesIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useMemo, useState } from 'react'
 import { api, ApiError, isSignedOut, SETTING_NOT_LIVE } from '@/api/client'
@@ -268,7 +268,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
           headingLevel={2}
           title="This chat is no longer available"
           description="It may have been deleted. Start a new one to keep asking Agentry."
-          actions={<Button label="New chat" onClick={onNewChat} />}
+          actions={<Button label="New chat" icon={<Icon icon={PlusIcon} size="sm" />} onClick={onNewChat} />}
         />
       </VStack>
     )

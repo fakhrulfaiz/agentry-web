@@ -5,6 +5,7 @@
  * is working now (a card per active bot with a live look at its screen) and what finished today; beside it every bot by
  * department, with its menu. Refreshes on focus and every 10 s, but only while the tab is visible.
  */
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Center } from '@astryxdesign/core/Center'
@@ -18,7 +19,7 @@ import { List } from '@astryxdesign/core/List'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { PlusIcon, Squares2X2Icon } from '@heroicons/react/24/outline'
+import { ArrowTopRightOnSquareIcon, PlusIcon, Squares2X2Icon } from '@heroicons/react/24/outline'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { PageTitle } from '@/ui/shared/PageTitle'
 import * as stylex from '@stylexjs/stylex'
@@ -264,7 +265,7 @@ export function OverviewPage() {
           <EmptyState
             icon={<Icon icon={Squares2X2Icon} size="lg" color="secondary" />}
             title="No bots yet."
-            actions={<Button label="New bot" variant="primary" isLoading={busy} onClick={() => void addBot()} />}
+            actions={<Button label="New bot" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" isLoading={busy} onClick={() => void addBot()} />}
           />
         )}
         {loaded && !isEmpty && (
@@ -279,7 +280,7 @@ export function OverviewPage() {
                         as="li"
                         label={<Link href={need.href}>{need.roomName}</Link>}
                         description={`${need.botName}: ${need.prompt}`}
-                        endContent={<Button label="Open" size="sm" variant="secondary" onClick={() => router.push(need.href)} />}
+                        endContent={<IconButton label="Open" tooltip="Open" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" variant="ghost" onClick={() => router.push(need.href)} />}
                       />
                     ))}
                   </List>}

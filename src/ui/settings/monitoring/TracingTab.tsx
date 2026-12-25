@@ -15,7 +15,7 @@ import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { XMarkIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '@/api/client'
 import type { TracingInput, TracingSettings, TracingTest } from '@/api/types'
@@ -111,7 +111,7 @@ export function TracingTab() {
             </HStack>
           )
         })}
-        <HStack><Button label="Add header" size="sm" onClick={() => setRows((current) => [...current, { key: nextKey.current++, name: '', value: '', saved: false }])} /></HStack>
+        <HStack><Button label="Add header" icon={<Icon icon={PlusIcon} size="sm" />} size="sm" onClick={() => setRows((current) => [...current, { key: nextKey.current++, name: '', value: '', saved: false }])} /></HStack>
         {dropsSaved && <Banner status="warning" title="The address moved to another host, so saving removes the saved headers. Type them again to keep them." />}
       </VStack>
       <Switch label="Include chat text" description="Prompts, replies and tool results are sent to that address." value={includeText} onChange={setIncludeText} />

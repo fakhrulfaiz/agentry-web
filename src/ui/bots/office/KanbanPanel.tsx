@@ -1,6 +1,8 @@
 'use client'
 
 /** The Kanban board as a panel over the office: the cards by column, each opening its drawer, and New card. */
+import { PlusIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -39,7 +41,7 @@ export function KanbanPanel({ cards, botName, error, focus, onOpen, onNew, onClo
       title="Kanban"
       extra={
         <HStack gap={2} vAlign="center">
-          <Button label="New card" size="sm" variant="secondary" onClick={onNew} />
+          <Button label="New card" icon={<Icon icon={PlusIcon} size="sm" />} size="sm" variant="secondary" onClick={onNew} />
           <Link href="/bots/kanban">Open board</Link>
         </HStack>
       }

@@ -6,6 +6,7 @@
  * its chat, Copy link and Unpublish (asks first). Shared by Chat mode (`/published`) and
  * Bot mode (`/bots/published`, narrowed to bots through the page scope, with a From picker).
  */
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
@@ -18,7 +19,7 @@ import { pixel, Table, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { Timestamp } from '@astryxdesign/core/Timestamp'
 import { VStack } from '@astryxdesign/core/VStack'
-import { GlobeAltIcon } from '@heroicons/react/24/outline'
+import { ArrowTopRightOnSquareIcon, GlobeAltIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
@@ -130,7 +131,7 @@ export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
     { key: 'by', header: 'By', width: pixel(140), renderCell: (site) => <Text type="supporting" color="secondary" maxLines={1}>{byWhom(site) || '—'}</Text> },
     { key: 'actions', header: '', width: pixel(300), align: 'end', renderCell: (site) => (
       <HStack gap={1} wrap="wrap" vAlign="center" hAlign="end">
-        <Button label="Open" size="sm" variant="secondary" href={site.url} target="_blank" rel="noopener noreferrer" />
+        <IconButton label="Open" tooltip="Open" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" variant="ghost" href={site.url} target="_blank" rel="noopener noreferrer" />
         {/* Its chat is where to ask for changes; publishing the same name updates the same address. */}
         {site.session_id !== null && (site.bot_id === null || scope !== null) && <Button label="Change" size="sm" variant="ghost" href={chatHref(site.session_id)} />}
         <CopyButton text={site.url} label={`Copy link to ${site.name}`} />

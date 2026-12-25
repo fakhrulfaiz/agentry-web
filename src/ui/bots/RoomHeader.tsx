@@ -13,7 +13,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Text } from '@astryxdesign/core/Text'
-import { ComputerDesktopIcon, InboxIcon } from '@heroicons/react/24/outline'
+import { ComputerDesktopIcon, InboxIcon, StopIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
 import type { Bot, Room } from '@/api/types'
@@ -138,7 +138,7 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
         icon={<Icon icon={PanelRightIcon} size="sm" />}
         onClick={() => { botPanel.close(); preview.actions.toggle() }}
       />
-      {room?.busy === true && <Button label="Stop" size="sm" variant="secondary" onClick={onStop} />}
+      {room?.busy === true && <IconButton label="Stop" tooltip="Stop" icon={<Icon icon={StopIcon} size="sm" />} size="sm" variant="secondary" onClick={onStop} />}
       <MoreMenu label="Room options" size="sm" alignment="end" items={items} />
       {room !== null && <RoomComputerDialog room={room} isOpen={computerOpen} onClose={() => setComputerOpen(false)} onSaved={onChanged} onError={onError} />}
     </HStack>

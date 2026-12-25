@@ -45,6 +45,7 @@ import { announceProjects, useProjectChanges } from './project-events'
 import { groupSessionsForSidebar, type SidebarSection } from './project-groups'
 import { DeleteDialog, isStarred, RenameDialog, SESSIONS_CHANGED, useSessionChanges, useStarToggle } from './session-actions'
 import { PlaceSwitcher } from './PlaceSwitcher'
+import { usePanelWidth } from './panels/panel-width'
 import { UserMenu, type ShellIdentity } from './UserMenu'
 import { SectionHeader } from './SectionHeader'
 import { SidebarDock, type DockItem } from './SidebarDock'
@@ -179,6 +180,7 @@ export function Sidebar({ identity, isChats = false }: { identity: ShellIdentity
   const [loadError, setLoadError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [collapsed, setCollapsed] = useState(false)
+  const panelWidth = usePanelWidth(collapsed)
   const [renaming, setRenaming] = useState<Session | null>(null)
   const [deleting, setDeleting] = useState<Session | null>(null)
   const [projectDialog, setProjectDialog] = useState<{ isOpen: boolean; project: OAIProject | null }>({ isOpen: false, project: null })
@@ -604,6 +606,7 @@ export function Sidebar({ identity, isChats = false }: { identity: ShellIdentity
   return (
     <>
       <SideNav
+        {...panelWidth}
         // The collapse/expand control is always the first header control; the Chat/Bot
         // switch sits at the far right of the open header and is hidden when collapsed.
         collapsible={{ isCollapsed: collapsed, onCollapsedChange, hasButton: false }}

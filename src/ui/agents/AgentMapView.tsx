@@ -5,6 +5,7 @@
  * choose beside it, or in its place where there is no room. Edit goes to the section that changes the part; an agent it hands
  * work to opens over the editor, so unsaved changes stay.
  */
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
@@ -15,7 +16,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { VStack } from '@astryxdesign/core/VStack'
-import { AcademicCapIcon, BookOpenIcon, ChatBubbleLeftRightIcon, ClockIcon, CodeBracketIcon, ComputerDesktopIcon, CpuChipIcon, CubeIcon, ExclamationTriangleIcon, GlobeAltIcon, PuzzlePieceIcon, ServerStackIcon, ShieldCheckIcon, UserGroupIcon, UserIcon, UsersIcon, WindowIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
+import { AcademicCapIcon, ArrowTopRightOnSquareIcon, BookOpenIcon, ChatBubbleLeftRightIcon, ClockIcon, CodeBracketIcon, ComputerDesktopIcon, CpuChipIcon, CubeIcon, ExclamationTriangleIcon, GlobeAltIcon, PencilIcon, PuzzlePieceIcon, ServerStackIcon, ShieldCheckIcon, UserGroupIcon, UserIcon, UsersIcon, WindowIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AgentMap, MapItem, MapPart, MapTarget } from '@/agents/map'
@@ -83,9 +84,9 @@ function PartDetails({ part, canEdit, onEdit, onOpen, onClose }: { part: MapPart
       <DetailsHead title={part.title} icon={iconOf(part)} closeLabel={`Close ${part.title}`} onClose={onClose}>{part.id === 'brain' ? 'Brain' : part.isProblem && part.lists === undefined ? part.note : undefined}</DetailsHead>
       {(open !== undefined || canEdit || part.editHref !== undefined) && (
         <HStack gap={2}>
-          {open !== undefined && <Button label="Open" size="sm" variant="secondary" {...(open.kind === 'link' ? { href: open.href } : { onClick: () => onOpen(open) })} />}
-          {canEdit && <Button label="Edit" size="sm" variant="secondary" onClick={() => onEdit(part.edit!)} />}
-          {part.editHref !== undefined && <Button label="Edit" size="sm" variant="secondary" href={part.editHref} />}
+          {open !== undefined && <IconButton label="Open" tooltip="Open" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" variant="ghost" {...(open.kind === 'link' ? { href: open.href } : { onClick: () => onOpen(open) })} />}
+          {canEdit && <IconButton label="Edit" tooltip="Edit" icon={<Icon icon={PencilIcon} size="sm" />} size="sm" variant="ghost" onClick={() => onEdit(part.edit!)} />}
+          {part.editHref !== undefined && <IconButton label="Edit" tooltip="Edit" icon={<Icon icon={PencilIcon} size="sm" />} size="sm" variant="ghost" href={part.editHref} />}
         </HStack>
       )}
       {(part.facts ?? []).length > 0 && <VStack gap={3}>{part.facts!.map((fact) => <DefinitionRow key={fact.label} label={fact.label}>{fact.value}</DefinitionRow>)}</VStack>}

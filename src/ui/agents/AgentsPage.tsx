@@ -21,7 +21,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
-import { AcademicCapIcon, ArrowDownTrayIcon, EllipsisHorizontalIcon, MagnifyingGlassIcon, PuzzlePieceIcon, UserGroupIcon, UsersIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
+import { AcademicCapIcon, ArrowDownTrayIcon, EllipsisHorizontalIcon, MagnifyingGlassIcon, PlusIcon, PuzzlePieceIcon, UserGroupIcon, UsersIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { useSearchParams } from 'next/navigation'
@@ -149,7 +149,7 @@ export function AgentsPage() {
             <ViewToggle value={view} onChange={setView} />
             <Button label="Presets" variant="ghost" size="sm" onClick={() => setPresetsOpen(true)} />
             <IconButton label="Import an agent" tooltip="Import from a link or pasted text" variant="ghost" size="sm" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => setImporting(true)} />
-            <Button label="New agent" variant="primary" onClick={() => go('/agents?new=1')} />
+            <Button label="New agent" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" onClick={() => go('/agents?new=1')} />
           </HStack>
         </HStack>
         {error !== null && (

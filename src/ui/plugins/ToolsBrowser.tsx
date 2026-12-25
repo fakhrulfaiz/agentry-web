@@ -4,6 +4,7 @@
  * Plugins > Tools: every tool Agentry knows about in one searchable list (built-in groups, saved app tools and the
  * tools of MCP servers), with the chosen tool's description, inputs and actions beside it. `?tool=<key>` opens one.
  */
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -188,7 +189,7 @@ function Detail({ tool, onClose, onDelete }: { tool: ToolEntry; onClose(): void;
               {tool.run ? (
                 trying ? <Button label="Back to inputs" variant="ghost" size="sm" onClick={() => setTrying(false)} /> : <Button label="Try it" variant="secondary" size="sm" icon={<Icon icon={PlayIcon} size="sm" />} onClick={() => setTrying(true)} />
               ) : <span />}
-              {tool.appTool && <Button label="Delete" variant="ghost" size="sm" icon={<Icon icon={TrashIcon} size="sm" />} onClick={onDelete} />}
+              {tool.appTool && <IconButton label="Delete" tooltip="Delete" icon={<Icon icon={TrashIcon} size="sm" />} variant="ghost" size="sm" onClick={onDelete} />}
             </HStack>
           )}
         </VStack>

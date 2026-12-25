@@ -1,6 +1,9 @@
 'use client'
 
 /** Add-ons: programs that bring chat tools and workflow steps. Switch one on or off, open it, or change its address and key. */
+import { ArrowTopRightOnSquareIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -65,7 +68,7 @@ export function AddonsPanel() {
       <HStack gap={3} vAlign="center" wrap="wrap">
         <Text weight="medium">Add-ons</Text>
         <StackItem size="fill" />
-        <Button label="Add an add-on" onClick={() => setEditing('new')} />
+        <Button label="Add an add-on" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setEditing('new')} />
       </HStack>
       {error !== null && <Banner status="error" title={error} />}
       {addons === null && error === null && <Text type="supporting" color="secondary">Loading add-ons…</Text>}
@@ -81,7 +84,7 @@ export function AddonsPanel() {
               control={
                 <HStack gap={2} vAlign="center">
                   {addon.enabled && !addon.last_check.ok && <Badge label="Not answering" variant="warning" />}
-                  {addon.open_url !== null && addon.enabled && <Button label="Open" size="sm" variant="secondary" href={addon.open_url} target="_blank" rel="noreferrer" />}
+                  {addon.open_url !== null && addon.enabled && <IconButton label="Open" tooltip="Open" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" variant="ghost" href={addon.open_url} target="_blank" rel="noreferrer" />}
                   <Switch label={`${addon.manifest.name} on`} isLabelHidden value={addon.enabled} isDisabled={busy === addon.id} onChange={(enabled) => void act(addon.id, () => api.updateAddon(addon.id, { enabled }), 'Could not change the add-on.')} />
                   <MoreMenu
                     label={`More for ${addon.manifest.name}`}

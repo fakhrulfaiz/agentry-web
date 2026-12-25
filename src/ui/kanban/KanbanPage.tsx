@@ -14,7 +14,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { ArchiveBoxIcon, ArrowPathIcon, BoltIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { ArchiveBoxIcon, ArrowPathIcon, BoltIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, useState } from 'react'
 import type { KanbanCard, OAIAgent } from '@/api/types'
@@ -119,7 +119,7 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
 
       <Text role="status" aria-live="polite" xstyle={styles.announce}>{announcement}</Text>
       {board.error !== null && <Banner status="error" title={board.error} />}
-      {board.actionError !== null && <Banner status="error" title={board.actionError} endContent={<Button label="Dismiss" size="sm" onClick={board.clearActionError} />} />}
+      {board.actionError !== null && <Banner status="error" title={board.actionError} endContent={<IconButton variant="ghost" label="Dismiss" tooltip="Dismiss" icon={<Icon icon={XMarkIcon} size="sm" />} size="sm" onClick={board.clearActionError} />} />}
 
       {board.cards === null && board.error === null
         ? <HStack gap={3}><Skeleton height={320} width={248} index={0} /><Skeleton height={320} width={248} index={1} /><Skeleton height={320} width={248} index={2} /></HStack>

@@ -1,6 +1,7 @@
 'use client'
 
 /** The Runs on tab: this machine and the connected sandbox services, which one is the default, and each service's machines. */
+import { Icon } from '@astryxdesign/core/Icon'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -11,7 +12,7 @@ import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ComputerDesktopIcon, CubeTransparentIcon, ServerIcon } from '@heroicons/react/24/outline'
+import { ComputerDesktopIcon, CubeTransparentIcon, PlusIcon, ServerIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Me, SandboxEnvironment, SandboxPlace, SandboxService, SandboxServiceList } from '@/api/types'
@@ -115,7 +116,7 @@ export function RunsOnTab({ locations, services, environments, places, me, onSer
       <VStack gap={3}>
         <HStack gap={3} vAlign="center" wrap="wrap">
           <StackItem size="fill"><Heading level={2}>Runs on</Heading></StackItem>
-          {canManage && <Button label="Connect a sandbox service" onClick={() => setDialog(canSetUp ? 'set-up' : 'new')} />}
+          {canManage && <Button label="Connect a sandbox service" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setDialog(canSetUp ? 'set-up' : 'new')} />}
         </HStack>
         {error !== null && <Banner status="error" title={error} />}
         <SettingList label="Runs on">{locations.map(row)}</SettingList>

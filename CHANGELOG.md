@@ -2,6 +2,12 @@
 
 All notable changes to Agentry Web are recorded here.
 
+## Unreleased
+
+- 2026-12-25: The left panel can be made wider: drag its edge, or use the arrow keys on it. Today's width (260) is the smallest and 340 the largest; this browser remembers it, for every section. (App and desktop app.)
+- 2026-12-25: Bots: a waiting message has a **Send now** icon that gives it to the bot while it works. If it cannot go in, it waits as before. (App and desktop app; needs the API of this date.)
+- 2026-12-25: About 60 text buttons (Stop, Open, Edit, Delete, Download, Refresh, Close, Dismiss and more) are icons with their name on hover. The main button of a page, such as New agent, has a plus. (App and desktop app.)
+
 ## 0.8.22
 
 - 2026-12-25: Desktop app: **Use E2B or Daytona** in Sandboxes → Runs on → Connect a sandbox service. Paste a key, and new sandboxes can run there; no Docker and no service of your own. The app runs a small copy of the sandbox service for these two only, reachable only from this computer; the key is sealed there, and the API never gets it. A server's sandbox service has them under Places, and needs no Docker for them either.

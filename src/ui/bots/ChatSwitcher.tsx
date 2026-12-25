@@ -14,7 +14,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
-import { ChevronDownIcon, SparklesIcon } from '@heroicons/react/24/outline'
+import { ChevronDownIcon, PlusIcon, SparklesIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
@@ -225,7 +225,7 @@ export function ChatSwitcher({ botId, botName, room, isEmpty, onError }: {
           <>
             <StackItem size="fill"><Heading level={3}>{botName === undefined ? 'Chats' : `Chats with ${botName}`}</Heading></StackItem>
             <Button label="Select" variant="ghost" size="sm" isDisabled={chats.length === 0} onClick={() => setSelecting(true)} />
-            <Button label="New chat" variant="primary" size="sm" isDisabled={isEmpty} onClick={() => void start()} />
+            <Button label="New chat" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" size="sm" isDisabled={isEmpty} onClick={() => void start()} />
           </>
         )}
       </HStack>

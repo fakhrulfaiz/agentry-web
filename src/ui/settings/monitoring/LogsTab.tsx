@@ -1,6 +1,9 @@
 'use client'
 
 /** Monitoring → Logs: the kept lines newest first, with filter, search, download, clear and what is kept. */
+import { ArrowPathIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -122,7 +125,7 @@ export function LogsTab({ initialLevel = 'info' }: { initialLevel?: LogLevel }) 
           </StackItem>
         </HStack>
         <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button label="Refresh" size="sm" isLoading={busy} onClick={() => void load()} />
+          <IconButton label="Refresh" tooltip="Refresh" icon={<Icon icon={ArrowPathIcon} size="sm" />} size="sm" isLoading={busy} onClick={() => void load()} />
           {/* A plain anchor: the router must not prefetch or route the file. */}
           <Link as="a" href={api.logsDownloadUrl} download>Download</Link>
           <StackItem size="fill">{null}</StackItem>

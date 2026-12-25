@@ -10,6 +10,7 @@ import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
 import { SidebarLeftIcon } from '@/ui/brand/Wordmark'
 import { PanelList } from './PanelList'
+import { usePanelWidth } from './panel-width'
 import { PlaceSwitcher } from '../PlaceSwitcher'
 import { UserMenu, type ShellIdentity } from '../UserMenu'
 
@@ -46,8 +47,10 @@ export interface PanelFold { isCollapsed: boolean; onChange(next: boolean): void
 /** The frame of every section panel except the chat list: the section's name and a main action on top, the rows, the profile below. */
 export function SectionPanel({ title, action, identity, topContent, fold, children }: { title: string; action?: ReactNode; identity: ShellIdentity; topContent?: ReactNode; fold?: PanelFold; children: ReactNode }) {
   const folded = fold?.isCollapsed === true
+  const width = usePanelWidth(folded)
   return (
     <SideNav
+      {...width}
       {...(fold === undefined ? {} : { collapsible: { isCollapsed: folded, onCollapsedChange: fold.onChange, hasButton: false } })}
       header={folded ? <IconButton label="Expand sidebar" tooltip="Expand sidebar" icon={<Icon icon={SidebarLeftIcon} />} variant="ghost" onClick={() => fold?.onChange(false)} /> :
         <HStack gap={2} vAlign="center" width="100%">

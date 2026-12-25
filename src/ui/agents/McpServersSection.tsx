@@ -4,6 +4,9 @@
  * The agent's MCP servers (Tools tab): one row per `mcp` tool with where it connects, Remove, and Add MCP server.
  * Saved agents only.
  */
+import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -73,7 +76,7 @@ export function McpServersSection({ agentId, tools, onChange }: {
         <VStack gap={0.5}>
           <Heading level={3}>MCP servers</Heading>
         </VStack>
-        {agentId !== undefined && <Button label="Add MCP server" variant="secondary" size="sm" onClick={() => setAdding(true)} />}
+        {agentId !== undefined && <Button label="Add MCP server" icon={<Icon icon={PlusIcon} size="sm" />} variant="secondary" size="sm" onClick={() => setAdding(true)} />}
       </HStack>
       {agentId === undefined && <Text type="supporting" color="secondary">Save the agent first, then add servers.</Text>}
       {error !== null && <Banner status="error" title="Not removed" description={error} />}
@@ -84,7 +87,7 @@ export function McpServersSection({ agentId, tools, onChange }: {
               key={row.label}
               title={row.label}
               description={`${row.where}${row.vault.length > 0 ? ` · Uses Vault: ${row.vault.join(', ')}` : ''}`}
-              control={<Button label="Remove" size="sm" variant="ghost" isLoading={removing === row.label} isDisabled={agentId === undefined || removing !== null} onClick={() => setConfirm(row.label)} />}
+              control={<IconButton label="Remove" tooltip="Remove" icon={<Icon icon={TrashIcon} size="sm" />} size="sm" variant="ghost" isLoading={removing === row.label} isDisabled={agentId === undefined || removing !== null} onClick={() => setConfirm(row.label)} />}
             />
           ))}
         </SettingList>

@@ -1,11 +1,12 @@
 'use client'
 
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { Squares2X2Icon } from '@heroicons/react/24/outline'
+import { PlusIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { VStack } from '@astryxdesign/core/VStack'
 import { OfficeLoading } from './office/OfficeLoading'
@@ -285,7 +286,7 @@ export function BotsOfficePage() {
               <div {...stylex.props(styles.alerts)}>
                 <VStack gap={2}>
                   {roster.error && <Banner status="error" title={roster.error} />}
-                  {board.actionError !== null && <Banner status="error" title={board.actionError} endContent={<Button label="Dismiss" size="sm" onClick={board.clearActionError} />} />}
+                  {board.actionError !== null && <Banner status="error" title={board.actionError} endContent={<IconButton variant="ghost" label="Dismiss" tooltip="Dismiss" icon={<Icon icon={XMarkIcon} size="sm" />} size="sm" onClick={board.clearActionError} />} />}
                 </VStack>
               </div>
             )}
@@ -295,7 +296,7 @@ export function BotsOfficePage() {
                   <EmptyState
                     icon={<Icon icon={Squares2X2Icon} size="lg" color="secondary" />}
                     title="No bots yet."
-                    actions={<Button label="New bot" variant="primary" isLoading={isAddingBot} onClick={() => void addBot()} />}
+                    actions={<Button label="New bot" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" isLoading={isAddingBot} onClick={() => void addBot()} />}
                   />
                 </div>
               </div>

@@ -10,7 +10,7 @@ import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ClockIcon, PauseIcon, RocketLaunchIcon } from '@heroicons/react/24/outline'
+import { ClockIcon, PauseIcon, PlusIcon, RocketLaunchIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
@@ -69,7 +69,7 @@ export function WorkflowsPage() {
     }
   }
 
-  const newButton = <Button label="New workflow" variant="primary" size="sm" isLoading={creating} onClick={() => void create()} />
+  const newButton = <Button label="New workflow" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" size="sm" isLoading={creating} onClick={() => void create()} />
 
   return (
     <div {...stylex.props(styles.page)}>

@@ -1725,6 +1725,11 @@ export const api = {
     return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text, ...(files.length === 0 ? {} : { files }), ...(extra.page === undefined ? {} : { page: extra.page }) })
   },
 
+  /** Gives a queued line to the running turn; `sent: false` means it waits as before. */
+  sendRoomMessageNow(id: string, messageId: string): Promise<{ id: string; object: 'room.message.sent'; sent: boolean }> {
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages/${seg(messageId)}/send_now`)
+  },
+
   /** Cancels only the in-flight turn; queued lines are kept and replayed. */
   stopRoom(id: string): Promise<RoomStopResult> {
     return request('POST', `${AGENTRY}/rooms/${seg(id)}/stop`)

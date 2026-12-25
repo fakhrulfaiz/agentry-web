@@ -24,7 +24,9 @@ import type { Bot, BotReplay, OAIAgentSession, OAIApprovalAction, OAISubagent, R
 import type { UserFile } from '@/chat/attachments'
 import { brainOf, isOutside, type Brain } from '@/coding/brain'
 import { Button } from '@astryxdesign/core/Button'
-import { PlayCircleIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { ArrowUpCircleIcon, PlayCircleIcon } from '@heroicons/react/24/outline'
 import { clockText } from '@/preview/replay'
 import { matchReplays } from './replay-match'
 import { EMPTY_PANEL, PanelConversationContext, type PanelConversation } from '@/chat/panel-data'
@@ -157,7 +159,7 @@ function bubbleGroup(lines: readonly RoomLine[], index: number, dividerBefore: r
 /** A sign-in card's Take control: open the Watch panel and take control as soon as its screen shows. */
 const openWatchWithControl = () => { botPanel.open('watch'); screenControlRequest.ask() }
 
-function TranscriptLine({ line, group, replay, botName, panelSessionId, queuedNote }: {
+function TranscriptLine({ line, group, replay, botName, panelSessionId, queuedNote, onSendNow }: {
   line: RoomLine
   group: 'first' | 'middle' | 'last'
   /** The recording of the turn this reply ends, if it has one. */
@@ -167,6 +169,8 @@ function TranscriptLine({ line, group, replay, botName, panelSessionId, queuedNo
   panelSessionId: string | null
   /** What a queued line is waiting for. */
   queuedNote?: string | undefined
+  /** Gives a queued line to the running turn. */
+  onSendNow?: (() => Promise<void>) | undefined
 }) {
   // A chat is just you and one bot: names and avatars on every line are noise.
   const fromBot = 'bot_id' in line.author
@@ -228,7 +232,14 @@ function TranscriptLine({ line, group, replay, botName, panelSessionId, queuedNo
     >
       <ChatMessageBubble
         group={group}
-        {...(line.queued === true ? { metadata: queuedNote ?? 'Queued' } : {})}
+        {...(line.queued !== true ? {} : {
+          metadata: onSendNow === undefined ? queuedNote ?? 'Queued' : (
+            <HStack gap={1} vAlign="center" hAlign="end">
+              <Text type="supporting">{queuedNote ?? 'Queued'}</Text>
+              <IconButton label="Send now" tooltip="Send now" size="sm" variant="ghost" icon={<Icon icon={ArrowUpCircleIcon} size="sm" />} clickAction={onSendNow} />
+            </HStack>
+          ),
+        })}
       >
         {line.files !== undefined && (
           <MessageFiles files={line.files.map((file) => ({ id: file.id, name: file.name, bytes: file.bytes, mediaType: file.media_type }))} />
@@ -458,6 +469,17 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
     }
   }
 
+  const sendNow = async (messageId: string) => {
+    try {
+      const { sent } = await api.sendRoomMessageNow(roomId, messageId)
+      await load()
+      if (!sent) dispatch({ type: 'error', message: 'This message could not go in now. It runs when this turn ends.' })
+    } catch (err) {
+      if (isSignedOut(err)) return goToLogin()
+      dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not send this message now.' })
+    }
+  }
+
   const responder = activeBot(state)
   const streamBot = state.bots.find((bot) => bot.id === addressed.current) ?? responder
   // While its card is up, the stored question would only repeat it.
@@ -613,6 +635,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
               line={line}
               group={bubbleGroup(lines, index, dividerBefore)}
               panelSessionId={compact ? null : sessionId}
+              onSendNow={state.approvals.length > 0 ? undefined : () => sendNow(line.id)}
               queuedNote={state.approvals.length > 0 ? 'Queued · runs after you answer the card above' : 'Queued · runs when this turn ends'}
             />,
           ])}

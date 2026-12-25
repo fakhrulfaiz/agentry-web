@@ -360,6 +360,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST'], segments: ['rooms'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['rooms', ROOM] },
   { methods: ['GET', 'POST'], segments: ['rooms', ROOM, 'messages'] },
+  { methods: ['POST'], segments: ['rooms', ROOM, 'messages', ROOM, 'send_now'] },
   { methods: ['POST'], segments: ['rooms', ROOM, 'stop'] },
 ]
 

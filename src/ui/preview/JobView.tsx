@@ -6,9 +6,11 @@
  * re-read every `JOB_POLL_MS` while it runs, with a Stop button that asks first.
  * The status itself also follows the chat's `job.*` events.
  */
+import { StopIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
-import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
@@ -144,7 +146,7 @@ export function JobTab({ sessionId, jobId }: { sessionId: string; jobId: string 
           </VStack>
         </StackItem>
         <Token size="sm" label={state.label} color={JOB_COLOR[state.tone]} />
-        {job.status === 'running' && <Button label="Stop" size="sm" variant="secondary" onClick={() => setConfirming(true)} />}
+        {job.status === 'running' && <IconButton label="Stop" tooltip="Stop" icon={<Icon icon={StopIcon} size="sm" />} size="sm" variant="secondary" onClick={() => setConfirming(true)} />}
       </HStack>
       {error && <Banner status="error" title={error} />}
       {job.output?.truncated && <Text type="supporting" color="secondary">Showing the newest output only.</Text>}

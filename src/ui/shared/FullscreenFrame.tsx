@@ -6,13 +6,12 @@
  * With `lockKeys` (you are in control) Chrome's Keyboard Lock sends Esc to the content, and the bar says
  * to hold Esc to leave; otherwise Esc leaves as the browser normally does. The fade respects reduced motion.
  */
-import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Text } from '@astryxdesign/core/Text'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { ArrowsPointingOutIcon } from '@heroicons/react/24/outline'
+import { ArrowsPointingInIcon, ArrowsPointingOutIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
@@ -105,7 +104,7 @@ export function FullscreenFrame({ children, bar, lockKeys = false, note, stretch
           <HStack gap={3} vAlign="center">
             {hint && <Text type="supporting" color="secondary">Hold Esc to leave full screen</Text>}
             {bar}
-            <Button label="Exit full screen" size="sm" variant="secondary" onClick={leave} />
+            <IconButton label="Exit full screen" tooltip="Exit full screen" icon={<Icon icon={ArrowsPointingInIcon} size="sm" />} size="sm" variant="secondary" onClick={leave} />
           </HStack>
         </div>
       )}
@@ -114,7 +113,7 @@ export function FullscreenFrame({ children, bar, lockKeys = false, note, stretch
           {note}
           <HStack gap={2} vAlign="center">
             {bar}
-            <Button label="Full screen" size="sm" variant="secondary" onClick={enter} />
+            <IconButton label="Full screen" tooltip="Full screen" icon={<Icon icon={ArrowsPointingOutIcon} size="sm" />} size="sm" variant="secondary" onClick={enter} />
           </HStack>
         </HStack>
       )}

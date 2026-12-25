@@ -12,31 +12,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Text } from '@astryxdesign/core/Text'
 import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
-import {
-  ArrowDownTrayIcon,
-  CheckIcon,
-  ClipboardDocumentIcon,
-  CodeBracketIcon,
-  DocumentIcon,
-  DocumentTextIcon,
-  FolderIcon,
-  GlobeAltIcon,
-  ListBulletIcon,
-  UserGroupIcon,
-  WindowIcon,
-  PhotoIcon,
-  PlusIcon,
-  CommandLineIcon,
-  TableCellsIcon,
-  XMarkIcon,
-  HomeIcon,
-  PencilSquareIcon,
-  DocumentMagnifyingGlassIcon,
-  ChevronRightIcon,
-  FilmIcon,
-  ComputerDesktopIcon,
-  PlayCircleIcon,
-} from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, ArrowTopRightOnSquareIcon, CheckIcon, ChevronRightIcon, ClipboardDocumentIcon, CodeBracketIcon, CommandLineIcon, ComputerDesktopIcon, DocumentIcon, DocumentMagnifyingGlassIcon, DocumentTextIcon, FilmIcon, FolderIcon, GlobeAltIcon, HomeIcon, ListBulletIcon, PencilSquareIcon, PhotoIcon, PlayCircleIcon, PlusIcon, TableCellsIcon, UserGroupIcon, WindowIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent, type SVGProps } from 'react'
@@ -64,7 +40,6 @@ import { RendererBody } from './renderers'
 import { useOpenFile } from '@/chat/open-file'
 import { isSheetFile } from '@/chat/sheet-file'
 import { FileCanvas, opensInCanvas } from './FileCanvas'
-import { Button } from '@astryxdesign/core/Button'
 
 const SLIDE_MS = '220ms'
 
@@ -287,7 +262,7 @@ function FileView({
               <ToggleButton value="code" label={codeId === 'docx' ? 'Text' : 'Code'} />
             </ToggleButtonGroup>
           )}
-          {onOpenCanvas && opensInCanvas(path) && <Button label="Open in canvas" size="sm" variant="secondary" onClick={() => onOpenCanvas(path)} />}
+          {onOpenCanvas && opensInCanvas(path) && <IconButton label="Open in canvas" tooltip="Open in canvas" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" variant="ghost" onClick={() => onOpenCanvas(path)} />}
           <IconButton label={copied ? 'Copied' : 'Copy'} tooltip={copied ? 'Copied' : 'Copy'} variant="ghost" size="sm" icon={<Icon icon={copied ? CheckIcon : ClipboardDocumentIcon} size="sm" />} onClick={() => void copy()} />
           <IconButton label="Download" tooltip="Download" variant="ghost" size="sm" href={fileUrl(sessionId, path, true)} icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} />
           <IconButton label="Files" tooltip="Files" variant="ghost" size="sm" icon={<Icon icon={FolderIcon} size="sm" />} onClick={actions.toggleTree} />

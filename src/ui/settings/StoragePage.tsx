@@ -18,7 +18,7 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { TrashIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, TrashIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
@@ -115,7 +115,7 @@ function Used({ report, onMeasure }: { report: StorageReport; onMeasure(): void 
             {report.measuring ? 'Measuring…' : report.measured_at === null ? 'Not measured yet' : `Measured ${ago(report.measured_at)}`}
           </Text>
         </HStack>
-        <Button label="Measure again" size="sm" isDisabled={report.measuring} onClick={onMeasure} />
+        <IconButton variant="ghost" label="Measure again" tooltip="Measure again" icon={<Icon icon={ArrowPathIcon} size="sm" />} size="sm" isDisabled={report.measuring} onClick={onMeasure} />
       </HStack>
       {total > 0 && (
         <HStack aria-hidden xstyle={styles.bar}>

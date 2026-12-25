@@ -17,7 +17,7 @@ import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { CircleStackIcon, CloudIcon, CommandLineIcon, CpuChipIcon, ServerIcon, ServerStackIcon } from '@heroicons/react/24/outline'
+import { CircleStackIcon, CloudIcon, CommandLineIcon, CpuChipIcon, PlusIcon, ServerIcon, ServerStackIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { AllowedBrowser, LimitValues, Machine, Me, SandboxLimits, SandboxPlace } from '@/api/types'
@@ -189,7 +189,7 @@ export function MachinesTab({ me, title = 'Machines', places, onChanged }: { me:
               <Heading level={2}>{title}</Heading>
             </VStack>
           </StackItem>
-          {manage && <Button label="Add a machine" variant="primary" onClick={() => setAdding(true)} />}
+          {manage && <Button label="Add a machine" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" onClick={() => setAdding(true)} />}
         </HStack>
         {me?.is_admin && !me.can_manage_machines && (
           <Banner

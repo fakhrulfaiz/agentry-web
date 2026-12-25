@@ -6,6 +6,9 @@
  * POSTs. The browser never learns an address into the sandbox. Closing the
  * view (or leaving the page) closes the terminal.
  */
+import { XMarkIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -165,7 +168,7 @@ export function Terminal({ environmentId, isDisabled = false, variant = 'inline'
         <StackItem size="fill"></StackItem>
         {!showing && <Button label="Open terminal" size="sm" isDisabled={isDisabled} onClick={() => void start()} />}
         {phase === 'ended' && <Button label="New terminal" size="sm" onClick={() => void start()} />}
-        {showing && <Button label="Close" size="sm" variant="ghost" onClick={close} />}
+        {showing && <IconButton label="Close" tooltip="Close" icon={<Icon icon={XMarkIcon} size="sm" />} size="sm" variant="ghost" onClick={close} />}
       </HStack>
       {error !== null && <Banner status="error" title={error} />}
       <div ref={host} data-testid="terminal-host" aria-label="Terminal" style={{ display: showing ? 'block' : 'none', height: HEIGHT, padding: 8, background: '#0b0d10', borderRadius: 4, overflow: 'hidden' }} />

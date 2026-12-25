@@ -4,6 +4,7 @@
  * MCP server registry (owner-level): list, add (paste config), test, and add to an agent. Each tool opens in the Tools tab, where it can be tried.
  * Separate from Connectors (Composio apps). Registry servers can be attached to agents by id.
  */
+import { Icon } from '@astryxdesign/core/Icon'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
@@ -18,7 +19,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ArrowPathIcon, ChevronDownIcon, ChevronUpIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, ChevronDownIcon, ChevronUpIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useEffect, useMemo, useState } from 'react'
 import { api, isSignedOut } from '@/api/client'
 import type { OAIAgent, McpHttpTransport, McpServer, McpServerCreateInput, McpStdioTransport, McpTestResult, VaultSecret } from '@/api/types'
@@ -121,7 +122,7 @@ export function McpServersPanel() {
       <HStack gap={3} vAlign="center" wrap="wrap">
         <Text weight="medium">MCP servers</Text>
         <StackItem size="fill" />
-        <Button label="Add MCP server" onClick={() => setShowAdd(true)} />
+        <Button label="Add MCP server" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setShowAdd(true)} />
       </HStack>
       {error && <Banner status="error" title={error} />}
       {servers === null && !error && <Text type="supporting" color="secondary">Loading MCP servers…</Text>}

@@ -369,7 +369,7 @@ export function SubagentCard({
           <StackItem xstyle={styles.fixed}>
             <HStack gap={0}>
               {running && view.titled === true && (
-                <Button variant="ghost" size="sm" label="Stop" icon={<Icon icon={StopIcon} size="sm" />} onClick={() => void stop()} isLoading={stopping} xstyle={styles.stop} />
+                <IconButton variant="ghost" size="sm" label="Stop" tooltip="Stop" icon={<Icon icon={StopIcon} size="sm" />} onClick={() => void stop()} isLoading={stopping} xstyle={styles.stop} />
               )}
               {resumeId !== undefined && (
                 <IconButton

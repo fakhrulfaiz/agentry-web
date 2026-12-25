@@ -23,18 +23,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { VStack } from '@astryxdesign/core/VStack'
-import {
-  CircleStackIcon,
-  CommandLineIcon,
-  CubeTransparentIcon,
-  DocumentDuplicateIcon,
-  ExclamationTriangleIcon,
-  FolderOpenIcon,
-  PencilIcon,
-  ServerIcon,
-  MagnifyingGlassIcon,
-  Square3Stack3DIcon,
-} from '@heroicons/react/24/outline'
+import { CircleStackIcon, CommandLineIcon, CubeTransparentIcon, DocumentDuplicateIcon, ExclamationTriangleIcon, FolderOpenIcon, MagnifyingGlassIcon, PencilIcon, PlusIcon, ServerIcon, Square3Stack3DIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useState, useMemo } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { EnvironmentSnapshot, Me, SandboxEnvironment, SandboxPlace, SandboxProvider, SandboxRuntimes, SandboxServiceList, SandboxTemplate } from '@/api/types'
@@ -393,8 +382,8 @@ export function SandboxesPage() {
               <ToggleButton label="Runs on" size="sm" isPressed={view === 'runs-on'} onPressedChange={() => setView('runs-on')} />
             </HStack>
           </StackItem>
-          {view === 'environments' && <Button label="New sandbox" variant="primary" onClick={() => setDialog('environment')} />}
-          {view === 'templates' && <Button label="New template" variant="primary" onClick={() => setDialog('template')} />}
+          {view === 'environments' && <Button label="New sandbox" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" onClick={() => setDialog('environment')} />}
+          {view === 'templates' && <Button label="New template" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" onClick={() => setDialog('template')} />}
         </HStack>
         {error !== null && <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />}
 
@@ -406,7 +395,7 @@ export function SandboxesPage() {
               <EmptyState
                 icon={<Icon icon={CircleStackIcon} size="lg" color="secondary" />}
                 title="No sandboxes yet."
-                actions={<Button label="New sandbox" onClick={() => setDialog('environment')} />}
+                actions={<Button label="New sandbox" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setDialog('environment')} />}
               />
             ) : (
               <VStack gap={5}>
@@ -468,7 +457,7 @@ export function SandboxesPage() {
               <EmptyState
                 icon={<Icon icon={DocumentDuplicateIcon} size="lg" color="secondary" />}
                 title="No templates yet."
-                actions={<Button label="New template" onClick={() => setDialog('template')} />}
+                actions={<Button label="New template" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setDialog('template')} />}
               />
             ) : (
               <CardGrid label="Templates">

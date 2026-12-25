@@ -17,6 +17,7 @@ import { Sidebar } from './Sidebar'
 import { AgentsPanel } from './panels/AgentsPanel'
 import { ArtifactsPanel } from './panels/ArtifactsPanel'
 import { PanelHost } from './panels/PanelHost'
+import { PanelWidthProvider } from './panels/panel-width'
 import { PanelVisibleProvider } from './panels/use-panel-visible'
 import { panelKindOf, type PanelKind } from './panels/panel-kind'
 import { PluginsPanel } from './panels/PluginsPanel'
@@ -86,7 +87,7 @@ function Panel({ identity }: { identity: ShellIdentity }) {
       default: return chatOn ? <Sidebar identity={identity} isChats /> : null
     }
   }
-  return <PanelHost kind={kind} render={render} />
+  return <PanelWidthProvider><PanelHost kind={kind} render={render} /></PanelWidthProvider>
 }
 
 /** The signed-in frame: the rail, the section's panel and the page (the chat sidebar is a drawer below 768px). */

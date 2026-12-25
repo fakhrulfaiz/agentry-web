@@ -1050,7 +1050,7 @@ async function routeRooms(req: IncomingMessage, res: ServerResponse, method: str
     if (typeof body.text !== 'string') throw new HttpError(400, 'invalid_request_error', 'text is required')
     const message: RoomMessage = {
       id: `msg_mock${++messageCounter}`, object: 'room.message', room_id: id, author: { kind: 'you' },
-      role: 'user', text: body.text, session_id: null, created_at: isoNow(),
+      role: 'user', text: body.text, session_id: null, created_at: isoNow(), ...(room.busy ? { queued: true } : {}),
     }
     roomMessages.get(id)?.push(message)
     const text = body.text.toLowerCase()
@@ -1066,6 +1066,11 @@ async function routeRooms(req: IncomingMessage, res: ServerResponse, method: str
       })
     }
     send(res, 200, { responders: room.busy ? [] : responders, queued: room.busy, ambiguous: false, message })
+    return true
+  }
+  if (parts.length === 5 && parts[4] === 'send_now' && method === 'POST') {
+    roomMessages.set(id, (roomMessages.get(id) ?? []).map((line) => (line.id === parts[3] ? { ...line, queued: false } : line)))
+    send(res, 200, { id: parts[3], object: 'room.message.sent', sent: room.busy })
     return true
   }
   if (parts.length === 3 && parts[2] === 'stop' && method === 'POST') {

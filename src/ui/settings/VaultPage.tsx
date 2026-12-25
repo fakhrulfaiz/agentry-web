@@ -13,7 +13,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useEffect, useState } from 'react'
 import { api, isSignedOut } from '@/api/client'
 import type { VaultSecret, VaultSource } from '@/api/types'
@@ -87,7 +87,7 @@ export function VaultPage() {
         <VStack gap={1}>
           <Heading level={2}>Vault</Heading>
         </VStack>
-        {enabled && <Button label="Add" variant="primary" onClick={() => setEditing('new')} />}
+        {enabled && <Button label="Add" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" onClick={() => setEditing('new')} />}
       </HStack>
       {failed && <Banner status="error" title="Could not load the Vault" description="Reload to try again." />}
       {!enabled && <Text type="supporting">This server can&apos;t store secrets yet. Ask the administrator to set AGENTRY_SECRETS_KEY.</Text>}

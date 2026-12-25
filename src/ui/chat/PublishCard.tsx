@@ -4,7 +4,9 @@
  * A site an agent or bot published (`publish_site`): the address, Open, Copy link, "Updated" when the same name was
  * published again, and the files that were left out under a small disclosure. Generic: any chat can show it.
  */
-import { Button } from '@astryxdesign/core/Button'
+import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Card } from '@astryxdesign/core/Card'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -26,7 +28,7 @@ export function PublishCard({ site }: { site: PublishSiteResult }) {
         </HStack>
         <HStack gap={2} vAlign="center">
           <StackItem size="fill"><Link href={site.url} target="_blank" rel="noopener noreferrer"><Text maxLines={1}>{site.url}</Text></Link></StackItem>
-          <Button label="Open" size="sm" variant="secondary" href={site.url} target="_blank" rel="noopener noreferrer" />
+          <IconButton label="Open" tooltip="Open" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" variant="ghost" href={site.url} target="_blank" rel="noopener noreferrer" />
           <CopyButton text={site.url} label="Copy link" />
         </HStack>
         {site.skipped.length > 0 && (
