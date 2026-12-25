@@ -938,6 +938,8 @@ export interface BotProfile {
   /** The crowned Agentry bot: its name, look and brief are fixed. */
   crowned?: boolean
   presence: BotPresence
+  /** The server this bot was moved to; it is paused here. */
+  moved_to?: string
   /** `null` means every bot of this owner; otherwise an explicit allow-list. */
   contact_scope: string[] | null
   /** Sandbox environment the bot works in; `null` runs on this server. */

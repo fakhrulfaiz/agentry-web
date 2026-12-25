@@ -78,6 +78,20 @@ Where the app's Agentry is (`home.mjs`, `settings.json` `home`): `null` asks at 
 
 `server-call.mjs` makes calls to a saved server with its key from the main process, only after the address still answers as the same server. `server-sandbox.mjs` ("Use my server's") asks that server for a key of the person's own (`POST /agents/sandbox-services/keys`), tries it here and takes it back when it does not work. A loopback address from the server becomes the server's own host name.
 
+### Share this computer with home
+
+While home is a server, Settings, General, Share this computer offers this computer to the agents of that server. Everything is off until it is turned on there, the app checks each request itself, and the tray shows use and has Stop sharing.
+
+- **Open windows** (`share-windows.mjs`, Agentry Link's own parts from `resources/link`): needs a sandbox service on the server.
+- **Ollama and LM Studio** (`share-direct.mjs`): their models are in the server's model list, for you only. No sandbox service is needed. An agent's tools and rules alone take about 21,000 tokens, so give the model a context of 32,768 or more; the page warns when it is less.
+- **Folders** (`share-folders.mjs`): reading only until you allow changes in a window of the app. Left out: files with keys and sign-ins, what `.gitignore` names (unless included), and links that leave the folder. A file you changed after the agent read it is not written over. Old versions are kept 7 days in `<userData>/folder-versions`. No command runs on this computer through it.
+
+Models and folders use one connection that the app opens to the server (`POST /v1/agents/computers/direct`). A proxy in front of the server must not hold bodies back: with nginx, `proxy_request_buffering off` and `proxy_buffering off` for `/v1/agents/computers/`.
+
+### Move bots to a server
+
+`move.mjs` carries the records from this computer's API to the server's (`/v1/agents/moves`) in parts of 900 KB, below nginx's usual limit. The bots here are paused first. The server's copy rests until the person starts it; a copy that breaks off, or an app that is closed before the start, leaves the bots here working and the copy is removed. Undo asks the server to pause its copy first, and changes nothing when the server does not answer. Moving again after an Undo makes a second copy with new names.
+
 ## Servers (connections)
 
 Each place (This computer, every server) keeps its own chats, bots and files; nothing is copied or mixed. The place shown is named above the profile in the sidebar, where you also switch.

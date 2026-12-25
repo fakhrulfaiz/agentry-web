@@ -278,6 +278,17 @@ Full list with file references: `docs/research/2026-12-19-openmausbot-ports.md`.
 - [ ] To check: the Windows check for an unavailable fence always says that it is available; OpenCode and Gemini may not reach their own state folders inside the fence. S.
 - [ ] The place picker should say that agents on This computer can read other files and use the network. S.
 
+## Home, left out (2026-12-25)
+
+Design: `docs/superpowers/specs/2026-12-25-home-design.md`.
+
+- [ ] Named roles for keys of the sandbox service (what a key may do), instead of one admin key. Only sandboxes and computers have an owner; people see their own. M.
+- [ ] Templates saved on the sandbox service belong to a person; let them be shared. S.
+- [ ] Move bots: Kanban cards, workflows, tool presets and add-ons do not go; moving again after an Undo makes a second copy instead of bringing the first up to date. M.
+- [ ] A small tool set for local models: an agent's tools and rules alone take about 21,000 tokens, too much for a model with 8,192 or 16,384. M.
+- [ ] Share this computer from a server that is not home, and from the browser. M.
+- [ ] Share this computer on macOS: not tried.
+
 ## Storage and monitoring, left out (2026-12-24)
 
 Design: `docs/superpowers/specs/2026-12-24-operations-design.md`. Backup and restore from Settings, an activity list, attachments of deleted chats, old bot room messages, alerts by rule, trace context passed on to the sandbox service and add-ons, a server-wide limit on how long chats may be kept. Also: a warning in the Inbox when the disk is nearly full (now only on Health and as a Grafana alert); emptying Agent dock's trash from its page (now only `DOCK_TRASH_DAYS`).

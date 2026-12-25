@@ -9,11 +9,12 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Selector } from '@astryxdesign/core/Selector'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { desktopAction, desktopCall, useInDesktopApp } from '@/ui/shared/choose-folder'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { MoveBotsDialog, MoveBotsRow, type MoveState } from './MoveBots'
 
-interface HomeState { home: string; places: { id: string; name: string }[]; bots: string[] }
+interface HomeState { home: string; places: { id: string; name: string }[]; bots: string[]; hasLocal?: boolean; move?: MoveState }
 
 /** "Sara, Tom and 3 more". */
 export function named(names: readonly string[]): string {
@@ -29,14 +30,17 @@ export function HomeSetting() {
   const [wanted, setWanted] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const read = useCallback(async () => {
+    const answer = await desktopCall<HomeState>('home-state').catch(() => undefined)
+    if (Array.isArray(answer?.places)) setState(answer)
+  }, [])
   useEffect(() => {
     if (!inApp) return
-    let alive = true
-    const read = () => void desktopCall<HomeState>('home-state').then((answer) => { if (alive && Array.isArray(answer?.places)) setState(answer) }, () => undefined)
-    read()
-    window.addEventListener('focus', read)
-    return () => { alive = false; window.removeEventListener('focus', read) }
-  }, [inApp])
+    void read()
+    const again = () => void read()
+    window.addEventListener('focus', again)
+    return () => { window.removeEventListener('focus', again) }
+  }, [inApp, read])
   if (!inApp || state === null) return null
 
   async function change(id: string) {
@@ -68,9 +72,17 @@ export function HomeSetting() {
               />
             )}
         />
+        {state.move !== undefined && <MoveBotsRow home={state.home} name={state.places.find((place) => place.id === state.home)?.name ?? ''} hasLocal={state.hasLocal === true} state={state.move} onLook={read} />}
       </SettingList>
+      {target !== undefined && state.move !== undefined && (
+        <MoveBotsDialog
+          server={target.id} name={target.name} state={state.move} onLook={read}
+          onClose={() => setWanted(null)} leave={() => void change(target.id)}
+        />
+      )}
+      {/* An older desktop app cannot move bots. */}
       <AlertDialog
-        isOpen={target !== undefined}
+        isOpen={target !== undefined && state.move === undefined}
         onOpenChange={(open) => { if (!open) setWanted(null) }}
         title={`Make ${target?.name ?? ''} your home?`}
         description={`${named(state.bots)} ${state.bots.length === 1 ? 'stops' : 'stop'} while this computer's Agentry is asleep. Nothing is deleted.`}

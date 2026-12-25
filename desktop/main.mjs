@@ -36,6 +36,7 @@ import { handOverService } from './sandbox-service.mjs'
 import { createSandboxSetup, setupAction } from './sandbox-setup.mjs'
 import { createServerCall } from './server-call.mjs'
 import { createServerSandbox } from './server-sandbox.mjs'
+import { createMove } from './move.mjs'
 import { createShareDirect } from './share-direct.mjs'
 import { createFolders } from './share-folders.mjs'
 import { createShareWindows, linkDir } from './share-windows.mjs'
@@ -111,6 +112,7 @@ function run() {
   let home = null
   let shareWindows = null
   let shareDirect = null
+  let move = null
   let secrets = null
   let connections = null
   const dotIcons = new Map()
@@ -274,10 +276,14 @@ function run() {
       home = createHome({
         settings: () => settings, save: (change) => applySettings(change), connections, handle: () => handle,
         // Work that is still running here is never cut off.
-        busy: async () => { const { status, body } = await callApi('GET', '/agents/sessions?limit=100&order=desc'); return status !== 200 || (body?.data ?? []).some((one) => one.status === 'running') },
+        busy: async () => { if (move?.isBusy()) return true; const { status, body } = await callApi('GET', '/agents/sessions?limit=100&order=desc'); return status !== 200 || (body?.data ?? []).some((one) => one.status === 'running') },
         onAwake: () => { void besideApi() },
         onAsleep: async () => { screenState.close(); await hosted?.stop() },
         onChange: () => { tray?.refresh(trayState()); windows?.get()?.webContents.send('connections:changed') },
+      })
+      move = createMove({
+        settings: () => settings, save: (change) => applySettings(change), home, connections, words: connectionMessage,
+        local: () => ({ apiUrl: handle.apiUrl, headers: { authorization: `Bearer ${handle.key}`, [HEADER]: handle.launchToken } }),
       })
       shareWindows = createShareWindows({
         electron, dir: linkDir(resources, { dev }), userData, driver: screenDriverFor(resources), settings: () => settings, save: (change) => applySettings(change),
@@ -456,7 +462,9 @@ function run() {
       },
     })
     registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: {
-        'home-state': async () => ({ home: home.id(), places: manager.places(), bots: home.isServer() ? [] : await localBots() }),
+        'home-state': async () => ({ home: home.id(), places: manager.places(), bots: home.isServer() ? [] : await localBots(), hasLocal: ownServerId(userData) !== undefined, move: move.state() }),
+        'move-preview': (id) => move.preview(String(id ?? '')), 'move-copy': async (id) => { const done = await move.copy(String(id ?? '')); home.consider(); return done }, 'move-cancel': async () => { const done = await move.cancel(); home.consider(); return done },
+        'move-start': async () => { const done = await move.start(); return done.ok ? changeHome(done.server) : done }, 'move-undo': async () => { const done = await move.undo(); return done.ok ? changeHome(LOCAL_ID) : done },
         'home-set': (id) => changeHome(id),
         // Sharing is this computer's own: a server's settings do not show it.
         'share-state': () => (connections.active().id === LOCAL_ID ? shareControl.state() : null), 'share-set': async (on) => { await home.wake(); const done = await shareControl.set(on === true); home.consider(); return done }, places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), 'sandbox-setup': (input) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : setupAction(sandboxSetup, input?.action, hosted, input)), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value), 'ui-state': () => ({ ui: settings.ui ?? 'both' }),
@@ -491,6 +499,7 @@ function run() {
     }
     tray = createTray({ Tray, Menu, nativeImage, icon: join(here, 'assets', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png') }, trayState())
     if (!flag('--hidden')) windows.create()
+    void move.tidy()
     void shareWindows.follow()
     void shareDirect.follow()
   })

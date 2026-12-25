@@ -7,8 +7,9 @@ export const KNOWN_FEATURES = ['bots']
 export const UI_SCOPES = ['both', 'chat', 'bots']
 /** Bumped when setup gains a step; a person who finished an older setup sees only the steps added since. 2: Show and Brain. */
 export const SETUP_VERSION = 2
-const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null, workspaceGranted: null, sandboxUrl: null, hostedPort: null, ui: 'both', setupSeen: 0, share: false, home: null, shareWindows: null, deviceId: null, direct: null }
+const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null, workspaceGranted: null, sandboxUrl: null, hostedPort: null, ui: 'both', setupSeen: 0, share: false, home: null, shareWindows: null, deviceId: null, direct: null, move: null }
 
+const MOVE_PHASES = ['copying', 'ready', 'starting', 'moved', 'leftover']
 function readDirect(raw) {
   if (typeof raw?.server !== 'string' || !raw.server) return null
   return {
@@ -39,6 +40,8 @@ export function loadSettings(dir) {
     deviceId: typeof raw.deviceId === 'string' && /^[\w-]{8,64}$/.test(raw.deviceId) ? raw.deviceId : null,
     // Local models and folders, and the server they are shared with (share-direct.mjs).
     direct: readDirect(raw.direct),
+    // Bots on their way to a server, or there (move.mjs).
+    move: typeof raw.move?.id === 'string' && typeof raw.move.server === 'string' && MOVE_PHASES.includes(raw.move.phase) ? { id: raw.move.id, server: raw.move.server, phase: raw.move.phase, at: Number(raw.move.at) || 0 } : null,
     ui: UI_SCOPES.includes(raw.ui) ? raw.ui : DEFAULTS.ui,
     sandboxUrl: typeof raw.sandboxUrl === 'string' && raw.sandboxUrl.trim() ? raw.sandboxUrl : null,
     // Set once E2B or Daytona is connected (hosted-sandboxes.mjs).

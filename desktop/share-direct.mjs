@@ -12,7 +12,7 @@ const QUIET_MS = 60_000 // the server says something every 20 s
 const FIRST_MS = 1_000
 const LONGEST_MS = 30_000
 /** Below this an agent's tools and rules alone fill a model. */
-const ENOUGH = 16_384
+const ENOUGH = 32_768
 
 const readJson = async (doFetch, url, init = {}) => {
   const res = await doFetch(url, { ...init, signal: AbortSignal.timeout(3_000) })
