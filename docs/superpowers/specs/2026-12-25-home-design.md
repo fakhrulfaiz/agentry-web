@@ -1,6 +1,6 @@
 # Home: one place for everything, and a computer it can use
 
-Status: plan, waiting for the owner's approval. Nothing here is built. It continues `2026-12-25-your-computers-design.md` (stage 1 built, not merged).
+Status: approved 2026-12-25, all eight steps; built in order on local branches `feat/home`. It continues `2026-12-25-your-computers-design.md` (stage 1 built, not merged).
 
 ## Why
 
@@ -58,7 +58,7 @@ A person with a server, a PC and a laptop has a full Agentry on each, and sets u
 - First start: *Where is your Agentry?* **My server** (address, then key or code) or **This computer** (today's setup).
 - Settings, General: **Home**, with the place and Change.
 - With a server as home, This computer stays in the place switcher as *This computer (asleep)*. Choosing it wakes it.
-- Changing home from This computer: a warning when local bots have schedules or channels, with their names: they stop while it sleeps.
+- Changing home from This computer to a server, when there are local bots: **Move my bots to the server** (step 7) or **Leave them here**, where they sleep. Until step 7 is built, only a warning with the names of bots that have schedules or channels.
 - Server does not answer: a page saying so, with **Try again** and **Open This computer**.
 
 **How it works**
@@ -125,7 +125,7 @@ With a server as home, the PC needs no sandbox key at all.
 - Link's parts move to `link/core/`, without a window of their own. Agentry Link and the desktop app both build from it.
 - The app opens one connection to the API it already talks to: `GET /v1/agents/computers/socket`, with its Agentry key. The API knows the person, registers the computer at the sandbox service for that owner, keeps that computer key encrypted, and passes the connection on.
 - The desktop app's web child adds the computer's id to each message it sends.
-- The straight way (Link to the sandbox service, with a code) stays, for PCs without the desktop app.
+- The page that gives a code gives its own address with it. Agentry gives the address of its API (the one typed in the desktop app under Add a server), so Agentry Link connects there too and the sandbox service can stay private. The sandbox service's own page still gives the sandbox service's address, for use without Agentry.
 - The server needs a sandbox service for this. Without one the switch says so.
 
 **Platforms:** Windows and Linux as Link does now, with Link's limits on GNOME 50. macOS: not offered.
@@ -168,7 +168,7 @@ With a server as home, the PC needs no sandbox key at all.
 
 ## Step 7. Move my bots here
 
-**The person sees:** on the server, **Move my bots here** from This computer: what goes, what does not, then progress. Afterwards the bots on the PC are paused and marked *Moved*.
+**The person sees:** it is part of changing home (step 1), and stays in Settings, General for later: what goes, what does not, then progress. Afterwards the bots on the PC are paused and marked *Moved*. Someone who picks a server at first start has nothing to move and never sees this.
 
 - **Goes:** bots, their chats, memory, skills, schedules, saved agents, projects and their files.
 - **Does not go:** keys, sign-ins, channel tokens and sandboxes. The page lists what to sign in to again.
