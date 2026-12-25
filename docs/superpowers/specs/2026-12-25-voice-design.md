@@ -92,6 +92,21 @@ Not in this stage: running steps while the model still writes them. Our agents c
 
 The Excel job runs five times before and after, all right, with the times in the document; Esc twice stops a running `computer_steps` before its next step; an agent's own Escape does not; the desktop score is still 20 of 20.
 
+### Measured, 2026-12-26
+
+Real Excel, no agent: read, type six formulas, click, Ctrl+B, read. Old and new in turns on the same computer.
+
+| | Old (4 runs) | New (5 runs) |
+|---|---|---|
+| Middle value | 9.9 s | 6.9 s |
+| All values right | 4 of 4 | 5 of 5 |
+
+- The target, half the time, was not reached. What is left is Windows: one read of the window takes about 0.5 s, and there are five in this job; the driver moves its cursor for 0.5 s before a click by position.
+- The largest single wait was a wireless mouse that sends tiny movements by itself. Link took it for the person and waited up to 4 s before a key.
+- Excel lost a cell in 9 of 15 tables; with 120 ms after each cell in 0 of 10 (five in a trial, five above).
+- Found on the way: text for a cell cut off at the edge went into the cell selected before. Now Link looks first, and refuses.
+- Three Escapes sent by a program did not stop anything. A press on a real keyboard is still to be tried.
+
 ## Stage 3: Talk mode
 
 A chat where the person speaks without clicking for every sentence, hears short answers, and can interrupt.
