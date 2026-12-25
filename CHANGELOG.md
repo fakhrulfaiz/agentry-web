@@ -2,7 +2,7 @@
 
 All notable changes to Agentry Web are recorded here.
 
-## Unreleased
+## 0.10.0
 
 - 2026-12-25: **Speak instead of typing.** Every message box has a microphone: click it, speak, click Done, and the words are in the box to check and send. The first time, an admin downloads the speech model (239 MB); it runs on this Agentry's own machine, and recordings are not stored. English for now. In a browser it needs an https address or this computer. (App and desktop app; needs the API of this date.)
 - 2026-12-25: **Read aloud** and Copy under every finished reply, in chats, Ask Agentry and bot chats. Code, tables and addresses are left out.
