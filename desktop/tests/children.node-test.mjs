@@ -201,6 +201,7 @@ test('the screen rows of the profile patch (the setting DSH saved on one, the ad
 
 test('an update that moved the API folder replaces the link an older version left, and touches nothing behind it', async () => {
   const { linkProfile } = await import('../children.mjs')
+  const { SCREEN_ADAPTER } = await import('../paths.mjs')
   const fs = await import('node:fs')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
@@ -218,5 +219,11 @@ test('an update that moved the API folder replaces the link an older version lef
       assert.equal(fs.readFileSync(join(link, 'keep.txt'), 'utf8'), name)
     }
     assert.equal(fs.existsSync(join(dir, 'one', 'keep.txt')), true)
+    // The adapter of the Linux screen helper is found from the profile too, when this build has it.
+    const adapter = join(dir, 'profile', 'node_modules', ...SCREEN_ADAPTER.split('/'))
+    linkProfile(join(dir, 'profile'), join(dir, 'two'), patch, join(dir, 'not there'))
+    assert.equal(fs.existsSync(adapter), false)
+    linkProfile(join(dir, 'profile'), join(dir, 'two'), patch, join(dir, 'one'))
+    assert.equal(fs.readFileSync(join(adapter, 'keep.txt'), 'utf8'), 'one')
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })

@@ -7,6 +7,7 @@ import type { AgentForm } from '@/agents/form'
 import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { VStack } from '@astryxdesign/core/VStack'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { ScreenHelper } from '@/ui/agents/ScreenHelper'
 import { ScreenApps } from './ScreenApps'
 
 export function BrowserSetting({ value, onChange }: { value: AgentForm['browser']; onChange(next: AgentForm['browser']): void }) {
@@ -33,6 +34,7 @@ export function ScreenSetting({ value, onChange }: { value: boolean; onChange(ne
           <Switch label="This computer's screen" isLabelHidden value={value} onChange={onChange} />
         </SettingRow>
       </SettingList>
+      {value && <ScreenHelper />}
       {value && <ScreenApps />}
     </VStack>
   )

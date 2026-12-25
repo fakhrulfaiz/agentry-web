@@ -2,6 +2,11 @@
 
 All notable changes to Agentry Web are recorded here.
 
+## Unreleased
+
+- 2026-12-25: Linux desktop app: "This computer's screen" works in the installed app. The screen adapter was packed but the profile had no link to it, so it did not load. On GNOME with Wayland, an agent's or bot's settings also show **GNOME extension** with Set up (then log out and in once); GNOME 50 is refused, because the extension can end the whole session there. (Desktop app, Linux only.)
+- 2026-12-25: Plugins → Connect agents: **Run beside Vault secrets**, off at first. Claude Code, Codex and other agents do not start in a sandbox that holds Vault secrets, which they could read, until it is on. (App and desktop app; needs the API of this date.)
+
 ## 0.8.21
 
 - 2026-12-24: Settings → Storage: what chats take on disk by kind, the largest chats (open or delete), Clear for the files of chats deleted earlier, and auto-delete for unused chats and old workflow runs, which shows how many would go and asks first. (App and desktop app; needs the API of this date.)

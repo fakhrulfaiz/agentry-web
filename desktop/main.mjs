@@ -47,6 +47,7 @@ import { createAgentSetup, prepareAgentPaths } from './agent-setup.mjs'
 import { agentEnv } from './env.mjs'
 import { findProgram, hostPathOf } from './shell-path.mjs'
 import { nodeBinaryFor, screenDriverFor } from './paths.mjs'
+import { createGnomeHelper } from './gnome-helper.mjs'
 import { createScreenState } from './screen-state.mjs'
 import { agentAction } from './firstrun.mjs'
 import { DOT_COLORS, createWindowController } from './window.mjs'
@@ -87,6 +88,7 @@ function run() {
   let browserHost = null
   let browserServer = null
   // Screen use by bots, as the API reports it (DSH's computer use runs inside the API host).
+  const gnomeHelper = createGnomeHelper({ driver: screenDriverFor(resources) })
   const screenState = createScreenState({
     apiUrl: () => handle?.apiUrl,
     headers: () => handle ? { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } : {},
@@ -347,6 +349,7 @@ function run() {
           const size = main.thumbnail.getSize()
           return { image: `data:image/jpeg;base64,${main.thumbnail.toJPEG(72).toString('base64')}`, width: size.width, height: size.height, busy: screenState.get().busy, stopped: screenState.get().stopped }
         },
+        'screen-helper': (action) => (action === 'set-up' ? gnomeHelper.setUp() : gnomeHelper.state()),
         'screen-stop': async (on) => { const next = await screenState.stop(on === true); tray?.refresh(trayState()); return { ok: true, stopped: next.stopped } }, 'ui-set': async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; await trayState().handlers.ui(scope); tray?.refresh(trayState()); return { ok: true } } },
       actions: { 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
     if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })

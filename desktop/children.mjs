@@ -5,14 +5,14 @@
 // an allow-list (env.mjs). Nothing is read from the shell's environment or from any .env file.
 import { createHash, randomBytes } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync, readlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { HEADER } from './capability.mjs'
 import { homedir, userInfo } from 'node:os'
 import { BLANKED_NAMES, baseEnv, childEnv, cuaSession, hostEnv } from './env.mjs'
 import { loginShellPath, mergePaths } from './shell-path.mjs'
 import { fileUrl } from './fileurl.mjs'
 import { freePort } from './ports.mjs'
-import { resolvePaths } from './paths.mjs'
+import { resolvePaths, SCREEN_ADAPTER } from './paths.mjs'
 import { KNOWN_FEATURES } from './settings.mjs'
 import { supervise as realSupervise } from './supervisor.mjs'
 
@@ -88,16 +88,22 @@ export function keptRows(text) {
   }).map((row) => row.trimEnd()).join('\n')
 }
 
-export function linkProfile(profileDir, apiPackage, patchFile) {
-  const link = join(profileDir, 'node_modules', '@agentry', 'api')
-  mkdirSync(join(profileDir, 'node_modules', '@agentry'), { recursive: true })
+/** Makes `<profile>/node_modules/<name>` a link to `target`. */
+function linkPackage(profileDir, name, target) {
+  const link = join(profileDir, 'node_modules', ...name.split('/'))
+  mkdirSync(dirname(link), { recursive: true })
   let current
   try { current = readlinkSync(link) } catch { /* none yet */ }
-  if (current !== apiPackage) {
-    // `rmSync` with `force` leaves a Windows link whose folder is gone (an update moved it), and making the new one then fails.
-    try { unlinkSync(link) } catch { rmSync(link, { recursive: true, force: true }) }
-    symlinkSync(apiPackage, link, process.platform === 'win32' ? 'junction' : 'dir')
-  }
+  if (current === target) return
+  // `rmSync` with `force` leaves a Windows link whose folder is gone (an update moved it), and making the new one then fails.
+  try { unlinkSync(link) } catch { rmSync(link, { recursive: true, force: true }) }
+  symlinkSync(target, link, process.platform === 'win32' ? 'junction' : 'dir')
+}
+
+export function linkProfile(profileDir, apiPackage, patchFile, screenAdapter) {
+  linkPackage(profileDir, '@agentry/api', apiPackage)
+  // Named by a row of our patch, and DSH looks for it from the profile's folder.
+  if (screenAdapter !== undefined && existsSync(screenAdapter)) linkPackage(profileDir, SCREEN_ADAPTER, screenAdapter)
   // `live` (DSH's default for custom profiles, and what its own web profile uses): settings saved while the app runs, such as
   // computer use turned on by the API (src/screen/host-switch.ts there), apply at once. `startup` (and the old 'off') read them
   // only at the next start.
@@ -142,7 +148,7 @@ export async function startAgentry(opts, deps = {}) {
 
   const patch = join(paths.apiPackage, 'profiles', 'local.patch.yml')
   if (!existsSync(patch)) throw new Error(`The API package has no profiles/local.patch.yml (${paths.apiPackage})`)
-  linkProfile(join(dshHome, 'profiles', 'agents'), paths.apiPackage, patch)
+  linkProfile(join(dshHome, 'profiles', 'agents'), paths.apiPackage, patch, opts.cuaDriver ? paths.screenAdapter : undefined)
 
   const { key, hash } = ensureLocalKey(dataDir)
   const secretsKey = persistent(opts.secrets, dataDir, 'secrets-key', () => randomBytes(32).toString('hex'))

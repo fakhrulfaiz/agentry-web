@@ -54,6 +54,8 @@ export interface CodingToolList {
   git?: GitIdentity | null
   /** Where a new chat or a bot with no brain of its own thinks; null (or absent on an older API) is Agentry's own loop. */
   default_brain?: Brain | null
+  /** Whether a run may start in a sandbox that holds Vault secrets (it can read them). Absent on an older API. */
+  with_secrets?: boolean
 }
 
 export interface GitIdentity {
@@ -76,6 +78,7 @@ export const codingTools = {
   list: () => request<CodingToolList>('GET', BASE),
   setPreferred: (preferred: string | null) => request<CodingToolList>('POST', BASE, { preferred }),
   setDefaultBrain: (brain: Brain | null) => request<CodingToolList>('POST', BASE, { default_brain: brain }),
+  setWithSecrets: (allowed: boolean) => request<CodingToolList>('POST', BASE, { with_secrets: allowed }),
   setGit: (git: GitIdentity | null) => request<CodingToolList>('POST', BASE, { git }),
   setModel: (tool: string, model: string | null) => request<CodingTool>('POST', `${BASE}/${enc(tool)}`, { model }),
   /** The models an agent offers (found by starting it once, without a prompt; kept by the API, `refresh` looks again). Never throws for a tool that fails: `ok` is false with `error`. */

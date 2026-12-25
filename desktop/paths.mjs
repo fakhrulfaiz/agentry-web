@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
+/** DSH's adapter for the Linux screen helper. It is no dependency of a profile's bundles, so the profile needs a link to it (children.mjs). */
+export const SCREEN_ADAPTER = '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp'
+
 /**
  * The plain `node.exe` the API host runs on in Windows builds (spike 2026-12-19): DSH's Windows sandbox runner needs a
  * console-subsystem Node, and `electron.exe` has none. Only win32 packaged builds ship one (`resources/node/node.exe`,
@@ -38,6 +41,7 @@ export function resolvePaths(opts) {
       guard,
       dsh: { args: [assembled] },
       apiPackage: join(opts.resources, 'dsh', 'plugin', 'node_modules', '@agentry', 'api'),
+      screenAdapter: join(opts.resources, 'dsh', 'node_modules', ...SCREEN_ADAPTER.split('/')),
       webDir: join(opts.resources, 'web'),
       webArgs: [],
       webStandalone: true,

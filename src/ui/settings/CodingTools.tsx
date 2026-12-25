@@ -14,6 +14,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Icon } from '@astryxdesign/core/Icon'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
+import { Switch } from '@astryxdesign/core/Switch'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
@@ -544,15 +545,16 @@ export function CodingTools() {
   const signedIn = list.data.filter((t) => t.signed_in && !isAcp(t))
   // In the desktop app the agents on this computer have their own list; what is left is the sign-in sandboxes use.
   const shownTools = list.data.filter((tool) => tool.source !== 'custom' && (!inApp || (hasSandboxes && !isAcp(tool))))
-  const setPreferred = async (id: string | null) => {
+  const save = async (change: () => Promise<CodingToolList>, problem: string) => {
     setPreferredError(null)
     try {
-      setList(await codingTools.setPreferred(id))
+      setList(await change())
     } catch (e) {
       if (isSignedOut(e)) return goToLogin()
-      setPreferredError(codingProblem(e, 'Could not change the tool.'))
+      setPreferredError(codingProblem(e, problem))
     }
   }
+  const setPreferred = (id: string | null) => save(() => codingTools.setPreferred(id), 'Could not change the tool.')
 
   return (
     <VStack gap={3}>
@@ -577,6 +579,13 @@ export function CodingTools() {
               />
             )}
             <GitIdentityRow git={list.git ?? null} onSaved={setList} />
+            {list.with_secrets !== undefined && signedIn.length > 0 && (
+              <SettingRow
+                title="Run beside Vault secrets"
+                description="Agents in a sandbox can then read them"
+                control={<Switch label="Run beside Vault secrets" isLabelHidden value={list.with_secrets} onChange={(allowed) => void save(() => codingTools.setWithSecrets(allowed), 'Could not change the setting.')} />}
+              />
+            )}
           </SettingList>
           {preferredError !== null && <Text type="supporting" role="alert">{preferredError}</Text>}
         </VStack>
