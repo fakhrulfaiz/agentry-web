@@ -2,7 +2,7 @@
 
 All notable changes to Agentry Web are recorded here.
 
-## Unreleased
+## 0.9.0
 
 - 2026-12-25: **Gemini CLI, OpenCode, Hermes and Pi on a server** (Plugins, Connect agents): **Add key** takes an API key of your own and, where the agent needs it, a model. They run in the chat's sandbox like Claude Code and Codex, billed by use by the key's maker. The key is stored encrypted and never shown again. In the desktop app this shows while home is a server; Hermes and Pi installed on this computer can be picked there too. (App and desktop app; needs the API of this date.)
 - 2026-12-25: **Move your bots to your server** (desktop app, Settings, General, Home). Making a server your home offers to move the bots, their chats, memory, skills, schedules, agents and projects with their files; it says first what has to be set up again there. The copy rests until you start it, and names that are taken get a number. If the copy breaks off, or the app or a server stops in the middle, the bots here go on. **Undo** brings them back, and only after the server confirmed that its copy is paused. Kanban cards and workflows stay.

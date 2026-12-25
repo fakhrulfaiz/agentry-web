@@ -1,7 +1,7 @@
 {
   "name": "agentry-desktop",
   "productName": "Agentry",
-  "version": "0.8.22",
+  "version": "0.9.0",
   "private": true,
   "description": "Agentry desktop app: the local API host and web server in a tray app",
   "author": "fakhrulfaiz <fakhrulfaiz2003@gmail.com>",
