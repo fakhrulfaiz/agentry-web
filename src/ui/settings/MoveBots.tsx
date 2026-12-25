@@ -135,7 +135,7 @@ export function MoveBotsDialog({ server, name, state, onLook, onClose, leave }: 
       {preview !== null && !nothing && (
         <>
           <VStack gap={1}><Text weight="semibold">Moves</Text><Text>{goesWords(preview)}</Text></VStack>
-          <VStack gap={1}><Text weight="semibold">Set up again on {name}</Text>{staysWords(preview.stays).map((line) => <Text key={line}>{line}</Text>)}</VStack>
+          <VStack gap={1}><Text weight="semibold">Does not move</Text>{staysWords(preview.stays).map((line) => <Text key={line}>{line}</Text>)}</VStack>
         </>
       )}
     </FormDialog>
