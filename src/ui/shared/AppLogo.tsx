@@ -14,13 +14,16 @@ import { logoUrl } from '@/connectors/catalog'
 /** Slugs with a saved copy in `public/logos/<slug>.svg`. */
 const SAVED = new Set(['claude', 'codex', 'openai', 'gemini', 'cursor', 'grok', 'openclaw', 'opencode', 'chrome', 'edge', 'brave', 'firefox', 'chromium', 'langgraph', 'crewai'])
 
+const NO_LOGO = new Set(['hermes', 'pi'])
+
 // Logos are drawn for light pages, so they sit on a white tile in both themes.
 const styles = stylex.create({
   tile: { display: 'inline-flex', flexShrink: 0, padding: 3, borderRadius: radiusVars['--radius-inner'], backgroundColor: 'white' },
 })
 
 export function AppLogo({ slug, name, size = 20 }: { slug: string; name: string; size?: 16 | 20 | 24 | 32 | 40 }) {
-  const [failed, setFailed] = useState(false)
+  // The logo host answers a name it does not know with a mark of its own, so these start as a letter.
+  const [failed, setFailed] = useState(NO_LOGO.has(slug))
   if (failed) return <Avatar name={name} size={size} tooltip={false} />
   return (
     <span {...stylex.props(styles.tile)}>
