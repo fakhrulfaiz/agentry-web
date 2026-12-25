@@ -7,6 +7,7 @@ All notable changes to Agentry Web are recorded here.
 - 2026-12-25: The left panel can be made wider: drag its edge, or use the arrow keys on it. Today's width (260) is the smallest and 340 the largest; this browser remembers it, for every section. (App and desktop app.)
 - 2026-12-25: Bots: a waiting message has a **Send now** icon that gives it to the bot while it works. If it cannot go in, it waits as before. (App and desktop app; needs the API of this date.)
 - 2026-12-25: About 60 text buttons (Stop, Open, Edit, Delete, Download, Refresh, Close, Dismiss and more) are icons with their name on hover. The main button of a page, such as New agent, has a plus. (App and desktop app.)
+- 2026-12-24: Fix: resizing the window or turning a tablet across 768px keeps the page as it was. Before, the page was loaded anew, so the selected record in Trajectory and anything else it held were lost. (Web and desktop app.)
 
 ## 0.8.22
 

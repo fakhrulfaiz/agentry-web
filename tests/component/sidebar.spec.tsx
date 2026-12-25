@@ -825,6 +825,29 @@ describe('Shell', () => {
     const drawer = await screen.findByRole('dialog')
     expect(await within(drawer).findByRole('link', { name: 'Plan the launch' })).toBeInTheDocument()
   })
+
+  it('keeps the page mounted when the window crosses 768px', async () => {
+    let mobile = false
+    const listeners = new Set<() => void>()
+    window.matchMedia = ((query: string) => ({
+      get matches() { return mobile && query.includes('768') },
+      media: query,
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+      addListener: () => {},
+      removeListener: () => {},
+    })) as unknown as typeof window.matchMedia
+    render(<Shell identity={IDENTITY} settings={{ theme: 'system', canConfigureChannels: false }}><input aria-label="Page state" /></Shell>)
+    const field = screen.getByRole('textbox', { name: 'Page state' })
+    for (const next of [true, false]) {
+      act(() => {
+        mobile = next
+        for (const listener of [...listeners]) listener()
+      })
+      // The same element, so whatever the page holds is still there.
+      expect(screen.getByRole('textbox', { name: 'Page state' })).toBe(field)
+    }
+  })
 })
 
 describe.skipIf(BOTS_OFF_RUN)('Bots mode', () => {
