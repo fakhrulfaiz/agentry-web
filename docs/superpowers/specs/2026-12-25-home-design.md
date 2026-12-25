@@ -94,6 +94,8 @@ A person with a server, a PC and a laptop has a full Agentry on each, and sets u
 - The service's address must be reachable from the PC. If it is not, the app says so and offers nothing else.
 - Sandboxes made elsewhere: the API joins the service's list with its own by id. Only the Agentry that made one stops or deletes it automatically.
 
+The person's rule (2026-12-25): only sandboxes and computers have an owner, and people see their own. There are no accounts to manage on the service and nobody needs to be admin to use it. Roles come later, on top of the limits a key can already have. Two additions while building: **Use here** on a sandbox made elsewhere, and removing such a sandbox here never deletes it.
+
 With a server as home, the PC needs no sandbox key at all.
 
 **Done when:** two Agentrys with the same owner see each other's sandboxes; two people on one server never do; no key appears in any page or answer to the browser.

@@ -12,7 +12,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
 import { desktopAction, desktopCall, useInDesktopApp } from '@/ui/shared/choose-folder'
 
-interface Place { id: string; name: string; active: boolean }
+interface Place { id: string; name: string; active: boolean; asleep?: boolean }
 
 const styles = stylex.create({ button: { justifyContent: 'flex-start' } })
 
@@ -44,7 +44,7 @@ export function PlaceSwitcher() {
   return (
     <DropdownMenu
       button={{
-        label: opening === null ? active.name : `Opening ${opening.name}`,
+        label: opening === null ? active.name : opening.asleep === true ? `Waking ${opening.name}` : `Opening ${opening.name}`,
         'aria-label': `Showing ${active.name}. Switch to another Agentry`,
         variant: 'ghost',
         width: '100%',
@@ -57,7 +57,7 @@ export function PlaceSwitcher() {
       placement="above"
       items={[
         ...places.map((place) => ({
-          label: place.name,
+          label: place.asleep === true ? `${place.name} (asleep)` : place.name,
           icon: place.id === 'local' ? ComputerDesktopIcon : ServerStackIcon,
           ...(place.active ? { endContent: <Icon icon={CheckIcon} size="sm" color="accent" /> } : {}),
           onClick: () => { if (!place.active) void open(place) },

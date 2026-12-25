@@ -39,6 +39,7 @@ import { EnvironmentCard, Section } from './EnvironmentCard'
 import { filterEnvironments, groupEnvironments, summarize, type ListFilter } from './overview'
 import { useEnvironmentChats } from './use-environment-chats'
 import { DeleteEnvironmentDialog } from './DeleteEnvironmentDialog'
+import { ElsewhereSection } from './ElsewhereSection'
 import { RenameEnvironmentDialog } from './RenameEnvironmentDialog'
 import { NewFromDialog, SnapshotList } from './SnapshotsPanel'
 import { levelShort, snapshotSource } from './snapshots'
@@ -516,6 +517,7 @@ export function SandboxesPage() {
             </RunsOnTab>
           )}
         </Entrance>
+        {view === 'environments' && !loading && scope === null && <ElsewhereSection services={services} environments={environments} onUsed={(made) => setEnvironments((cur) => [made, ...(cur ?? [])])} />}
       </VStack>
 
       <NewEnvironmentDialog isOpen={dialog === 'environment'} onClose={() => setDialog(null)} templates={templates ?? []} locations={locations} places={places} snapshots={snapshots.filter((x) => x.state === 'ready')} environments={environments ?? []} onCreate={startCreate} />
@@ -532,6 +534,7 @@ export function SandboxesPage() {
       <DeleteEnvironmentDialog
         environmentId={deletingEnv?.id ?? ''}
         name={deletingEnv ? environmentName(deletingEnv) : 'this sandbox'}
+        isElsewhere={deletingEnv?.provider_metadata?.['made_elsewhere'] === '1'}
         isOpen={deletingEnv !== null}
         onClose={() => setDeletingEnv(null)}
         onConfirm={(deleteSnapshots) => void removeEnvironment(deleteSnapshots)}

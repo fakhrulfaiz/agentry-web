@@ -7,6 +7,7 @@
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Selector } from '@astryxdesign/core/Selector'
 import { SelectableCard } from '@astryxdesign/core/SelectableCard'
 import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
@@ -47,7 +48,12 @@ export function SetUpServiceDialog({ start = false, onClose, onManual, onDone }:
   onManual(): void
   onDone(): void
 }) {
-  const [choice, setChoice] = useState<'here' | 'hosted' | 'other'>('here')
+  const [choice, setChoice] = useState<'here' | 'hosted' | 'server' | 'other'>('here')
+  const [servers, setServers] = useState<{ id: string; name: string }[]>([])
+  const [server, setServer] = useState('')
+  useEffect(() => {
+    if (!start) void desktopCall<{ id: string; name: string }[]>('server-sandboxes').then((list) => { if (Array.isArray(list)) { setServers(list); setServer(list[0]?.id ?? '') } }, () => undefined)
+  }, [start])
   const [kind, setKind] = useState<keyof typeof HOSTED>('e2b')
   const [key, setKey] = useState('')
   const [refused, setRefused] = useState<string | null>(null)
@@ -57,7 +63,7 @@ export function SetUpServiceDialog({ start = false, onClose, onManual, onDone }:
   const connect = async () => {
     setIsConnecting(true)
     setRefused(null)
-    const answer = await desktopCall<{ ok?: boolean; error?: string }>('sandbox-setup', { action: 'hosted', kind, key }).catch(() => undefined)
+    const answer = await (choice === 'server' ? desktopCall<{ ok?: boolean; error?: string }>('server-sandboxes', server) : desktopCall<{ ok?: boolean; error?: string }>('sandbox-setup', { action: 'hosted', kind, key })).catch(() => undefined)
     setIsConnecting(false)
     if (answer?.ok !== true) return setRefused(answer?.error ?? 'It could not be connected.')
     onDone()
@@ -103,10 +109,10 @@ export function SetUpServiceDialog({ start = false, onClose, onManual, onDone }:
       isOpen
       onClose={onClose}
       title="Connect a sandbox service"
-      action={{ label: isDone ? 'Done' : choice === 'other' ? 'Continue' : choice === 'hosted' ? 'Connect' : progress?.error !== undefined ? 'Try again' : 'Set up', isLoading: isRunning || isConnecting, isDisabled: (choice === 'here' && noDocker) || (choice === 'hosted' && key.trim() === '') }}
+      action={{ label: isDone ? 'Done' : choice === 'other' ? 'Continue' : choice === 'hosted' || choice === 'server' ? 'Connect' : progress?.error !== undefined ? 'Try again' : 'Set up', isLoading: isRunning || isConnecting, isDisabled: (choice === 'here' && noDocker) || (choice === 'hosted' && key.trim() === '') }}
       cancel={{ label: isRunning ? 'Hide' : 'Cancel', onClick: onClose }}
       hideCancel={isDone}
-      onSubmit={(event) => { event.preventDefault(); if (isDone) onClose(); else if (choice === 'other') onManual(); else if (choice === 'hosted') { if (!isConnecting && key.trim() !== '') void connect() } else if (!isRunning) void begin() }}
+      onSubmit={(event) => { event.preventDefault(); if (isDone) onClose(); else if (choice === 'other') onManual(); else if (choice === 'server') { if (!isConnecting && server !== '') void connect() } else if (choice === 'hosted') { if (!isConnecting && key.trim() !== '') void connect() } else if (!isRunning) void begin() }}
     >
       <VStack gap={4}>
         {progress === undefined && (
@@ -114,6 +120,11 @@ export function SetUpServiceDialog({ start = false, onClose, onManual, onDone }:
             <SelectableCard label="Set up on this computer" isSelected={choice === 'here'} onChange={(on) => on && setChoice('here')} padding={3}>
               <Text weight="medium">Set up on this computer</Text>
             </SelectableCard>
+            {servers.length > 0 && (
+              <SelectableCard label="Use my server's" isSelected={choice === 'server'} onChange={(on) => { if (on) { setChoice('server'); setRefused(null) } }} padding={3}>
+                <Text weight="medium">Use my server&apos;s</Text>
+              </SelectableCard>
+            )}
             {state?.hosted === true && (
               <SelectableCard label="Use E2B or Daytona" isSelected={choice === 'hosted'} onChange={(on) => on && setChoice('hosted')} padding={3}>
                 <Text weight="medium">Use E2B or Daytona</Text>
@@ -122,6 +133,12 @@ export function SetUpServiceDialog({ start = false, onClose, onManual, onDone }:
             <SelectableCard label="Connect one that is running" isSelected={choice === 'other'} onChange={(on) => on && setChoice('other')} padding={3}>
               <Text weight="medium">Connect one that is running</Text>
             </SelectableCard>
+          </VStack>
+        )}
+        {choice === 'server' && progress === undefined && (
+          <VStack gap={3}>
+            {servers.length > 1 && <Selector label="Server" value={server} onChange={(value) => { setServer(value ?? ''); setRefused(null) }} options={servers.map(({ id, name }) => ({ value: id, label: name }))} />}
+            {refused !== null && <Banner status="error" title={refused} />}
           </VStack>
         )}
         {choice === 'hosted' && progress === undefined && (

@@ -122,7 +122,7 @@
       const status = c.switching ? 'Connecting'
         : c.state === 'blocked' ? c.message
         : c.state === 'transient' ? (c.cantReach ? "Can't reach" : 'Reconnecting')
-        : c.notice === 'needs-update' ? 'The server needs updating' : c.behind ? 'Older than this app' : c.active ? 'Active' : ''
+        : c.notice === 'needs-update' ? 'The server needs updating' : c.behind ? 'Older than this app' : c.active ? 'Active' : c.asleep ? 'Asleep' : ''
       const sub = el('div', { className: `sub${c.state === 'blocked' || failed[c.id] ? ' bad' : ''}` }, [c.host, failed[c.id] || status].filter(Boolean).join(' · '))
       const info = el('div', { className: 'grow' }, el('div', { className: 'name' }, c.name), sub)
       const row = el('div', { className: `row${c.active ? ' active' : ''}` }, dot, info)

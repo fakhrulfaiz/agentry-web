@@ -12,6 +12,7 @@ export const CHANNEL_SAVE_UI = 'firstrun:save-ui'
 export const CHANNEL_AGENT = 'firstrun:agent'
 export const CHANNEL_PICK_FOLDER = 'firstrun:pick-folder'
 export const CHANNEL_FINISH = 'firstrun:finish'
+export const CHANNEL_HOME = 'firstrun:home'
 
 /** One call for everything a page may do with an agent (`agent-setup.mjs`); only these names do anything. */
 export function agentAction(agents, action, id, value) {
@@ -26,6 +27,9 @@ export function agentAction(agents, action, id, value) {
     default: return { error: 'unknown' }
   }
 }
+
+/** What a person typed as the key of a server: a key, or the one-time code the other computer shows. */
+export const keyOrCode = (text) => { const given = String(text ?? '').trim(); return /^[A-HJKMNP-Z2-9]{12}$/i.test(given.replace(/[\s-]/g, '')) ? { code: given, key: '' } : { key: given, code: '' } }
 
 /** Show the welcome page when there is no model key and the person has not chosen "Set up later". */
 export function needsWelcome(settings, secrets) {
@@ -42,7 +46,7 @@ export function needsWelcome(settings, secrets) {
  *   `folder` is the workspace step: `pick` the native folder dialog (run
  *   here, in the main process), `finish` saves the choice (null = the default) and leaves the welcome page.
  */
-export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater, folder, brain, ui, models, agents }) {
+export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLater, folder, brain, ui, models, agents, home }) {
   // Only the app's own local pages may call these, never the web app's pages.
   const trusted = (event) => isOurPage(event.senderFrame?.url ?? '')
   ipcMain.handle(CHANNEL_SAVE, async (event, value, force) => {
@@ -63,6 +67,13 @@ export function registerFirstRunIpc({ ipcMain, secrets, isOurPage, onSaved, onLa
     onLater()
     return { ok: true }
   })
+  if (home) {
+    // null: this computer. Otherwise a server's address and its key or code.
+    ipcMain.handle(CHANNEL_HOME, async (event, input) => {
+      if (!trusted(event)) return { error: 'forbidden' }
+      return home(input === null ? null : { url: String(input?.url ?? ''), ...keyOrCode(input?.secret) })
+    })
+  }
   if (models) {
     ipcMain.handle(CHANNEL_PROVIDERS, async (event) => (trusted(event) ? { providers: await models.list() } : { error: 'forbidden' }))
     ipcMain.handle(CHANNEL_DISCOVER, async (event, id, key) => (trusted(event) ? models.discover(String(id), String(key)) : { error: 'forbidden' }))

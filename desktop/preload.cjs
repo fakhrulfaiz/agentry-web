@@ -9,6 +9,7 @@ if (location.protocol === 'file:') {
     providers: () => ipcRenderer.invoke('firstrun:providers'),
     discover: (id, key) => ipcRenderer.invoke('firstrun:discover', String(id), String(key)),
     saveProvider: (id, key, models) => ipcRenderer.invoke('firstrun:save-provider', String(id), String(key), Array.isArray(models) ? models.map(String) : []),
+    chooseHome: (input) => ipcRenderer.invoke('firstrun:home', input === null ? null : { url: String(input?.url ?? ''), secret: String(input?.secret ?? '') }),
     saveUi: (scope) => ipcRenderer.invoke('firstrun:save-ui', String(scope)),
     brains: () => ipcRenderer.invoke('firstrun:brains'),
     saveBrain: (brain) => ipcRenderer.invoke('firstrun:save-brain', brain === null ? null : { tool: String(brain?.tool ?? '') }),
@@ -28,6 +29,16 @@ if (location.protocol === 'file:' && location.pathname.endsWith('/pages/connecti
     select: (id) => ipcRenderer.invoke('connections:select', id),
     close: () => ipcRenderer.invoke('connections:close'),
     onChange: (fn) => ipcRenderer.on('connections:changed', () => fn()),
+  })
+}
+
+// The page that says home (a server) is not answering.
+if (location.protocol === 'file:' && location.pathname.endsWith('/pages/home-down.html')) {
+  contextBridge.exposeInMainWorld('agentryHome', {
+    state: () => ipcRenderer.invoke('home:state'),
+    retry: () => ipcRenderer.invoke('home:retry'),
+    openLocal: () => ipcRenderer.invoke('home:open-local'),
+    servers: () => ipcRenderer.invoke('home:servers'),
   })
 }
 

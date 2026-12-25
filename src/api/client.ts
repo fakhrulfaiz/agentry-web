@@ -53,7 +53,7 @@ import type {
   WorkflowAppAction,
   WorkflowFile,
   Addon,
-  SandboxServiceList, OwnComputerList, ComputerCode,
+  SandboxServiceList, OwnComputerList, ComputerCode, ElsewhereSandbox,
   SandboxServiceTest,
   WorkflowStep,
   WorkflowVersion,
@@ -789,6 +789,13 @@ export const api = {
   },
   removeSandboxService(id: string): Promise<SandboxServiceList> {
     return request('DELETE', `${AGENTRY}/agents/sandbox-services/${seg(id)}`)
+  },
+  /** The person's sandboxes on the services that this Agentry did not make. */
+  listElsewhereSandboxes(): Promise<{ data: ElsewhereSandbox[] }> {
+    return request('GET', `${AGENTRY}/agents/environments/elsewhere`)
+  },
+  useElsewhereSandbox(id: string): Promise<SandboxEnvironment> {
+    return request('POST', `${AGENTRY}/agents/environments/elsewhere`, { sandbox_id: id })
   },
   /** Where new sandboxes go; null is this machine. */
   setSandboxDefault(id: string | null): Promise<SandboxServiceList> {

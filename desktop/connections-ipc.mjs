@@ -8,6 +8,18 @@ export const CHANNELS = {
 /** True only for the connections page itself. */
 export const isOwnPage = (url, pageUrl) => typeof url === 'string' && url.split(/[?#]/)[0] === pageUrl
 
+export const HOME_CHANNELS = { state: 'home:state', retry: 'home:retry', openLocal: 'home:open-local', servers: 'home:servers' }
+
+/** The calls of the page that says home is not answering (`pages/home-down.html`), from that page only. */
+export function registerHomeIpc({ ipcMain, pageUrl, actions }) {
+  for (const [name, channel] of Object.entries(HOME_CHANNELS)) {
+    ipcMain.handle(channel, async (event) => {
+      if (!isOwnPage(event.senderFrame?.url, pageUrl)) return { error: 'forbidden' }
+      try { return await actions[name]() } catch { return { message: 'Something went wrong on this computer. Try again.' } }
+    })
+  }
+}
+
 /**
  * @param {{ ipcMain: any, pageUrl: string, manager: { state(): Promise<object>, add(i: object): Promise<object>, rekey(id: string, key: string): Promise<object>,
  *   remove(id: string): Promise<object>, select(id: string): Promise<object>, leave(): void } }} deps

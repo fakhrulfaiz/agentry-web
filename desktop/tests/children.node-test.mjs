@@ -60,6 +60,23 @@ test('both children start together and ready waits for the API and the web serve
   } finally { await handle.stop() }
 })
 
+test('asleep, only the web server runs; waking starts the API and sleeping ends it', async () => {
+  const { handle } = await run(join(root, 'u-asleep'), { asleep: true })
+  try {
+    assert.equal(handle.state().api, 'asleep')
+    assert.equal(handle.pids().api, undefined)
+    await handle.update({ modelKey: 'kept-for-later' })
+    assert.equal(handle.pids().api, undefined)
+    await handle.wake()
+    assert.equal(handle.state().api, 'up')
+    assert.equal(read('api.json').env.DEEPSEEK_API_KEY, 'kept-for-later')
+    const pid = handle.pids().api
+    await handle.sleep()
+    assert.equal(handle.state().api, 'asleep')
+    assert.throws(() => process.kill(pid, 0))
+  } finally { await handle.stop() }
+})
+
 test('the web child gets the API address, apikey mode, a long session secret and a free port', async () => {
   const { handle } = await run(join(root, 'u2'))
   try {

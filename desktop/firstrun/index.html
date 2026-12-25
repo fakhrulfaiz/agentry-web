@@ -25,11 +25,11 @@
   ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
   h1 { text-wrap: balance; font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 4px; font-weight: 600; }
   label:not(.card):not(.force) { font-weight: 500; margin-bottom: -6px; }
-  input[type=password], input#modelId, select, .path { width: 100%; min-height: 42px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; transition: border-color 140ms ease; }
+  input[type=password], input#modelId, input#homeUrl, select, .path { width: 100%; min-height: 42px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; transition: border-color 140ms ease; }
   select { appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 5px 5px; background-position: right 19px center, right 14px center; background-repeat: no-repeat; }
   option { background: var(--card); color: var(--text); }
-  input[type=password]:hover, input#modelId:hover, select:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
-  input[type=password]:focus, input#modelId:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+  input[type=password]:hover, input#modelId:hover, input#homeUrl:hover, select:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  input[type=password]:focus, input#modelId:focus, input#homeUrl:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
   input[type=radio], input[type=checkbox] { accent-color: var(--accent); margin: 0; width: 16px; height: 16px; }
   .row { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 4px; }
   .row .start { margin-right: auto; }
@@ -45,6 +45,7 @@
   .error:empty { display: none; }
   .force { display: none; font-size: 13px; gap: 8px; align-items: center; }
   .force.show { display: flex; }
+  #homeServer { display: grid; gap: 12px; }
   [hidden] { display: none !important; }
   .cards { display: grid; grid-auto-rows: max-content; gap: 8px; max-height: min(46vh, 380px); overflow-y: auto; margin: -3px; padding: 3px; }
   .card { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; }
@@ -83,6 +84,20 @@
   <div class="brand"><svg class="mark" viewBox="64 64 384 384" aria-hidden="true"><rect x="64" y="176" width="112" height="272" rx="32" fill="currentColor"/><rect x="200" y="64" width="112" height="384" rx="32" fill="currentColor"/><rect x="336" y="256" width="112" height="192" rx="32" fill="currentColor"/><rect x="336" y="96" width="112" height="112" rx="32" fill="#f2b54b"/></svg>Agentry</div>
   <div class="dots" id="dots" aria-hidden="true"></div>
 </header>
+<form id="homeForm" hidden>
+  <h1>Where is your Agentry?</h1>
+  <div class="cards" id="homeCards" role="radiogroup" aria-label="Where is your Agentry?"></div>
+  <div id="homeServer" hidden>
+    <label for="homeUrl">Address</label>
+    <input id="homeUrl" type="text" autocomplete="off" spellcheck="false" placeholder="https://">
+    <label for="homeKey">Key or code</label>
+    <input id="homeKey" type="password" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="error" id="homeError" role="alert"></div>
+  <div class="row">
+    <button type="submit" class="primary" id="homeContinue">Continue</button>
+  </div>
+</form>
 <form id="form">
   <h1>Connect a model</h1>
   <label for="provider">Model provider</label>
@@ -133,9 +148,34 @@
   const $ = (id) => document.getElementById(id)
   // Where setup is: one dot per step it will show (none when only one step shows).
   const only = new URLSearchParams(location.search).get('only')
-  const steps = only === 'key' ? [] : only === 'new' ? ['uiForm', 'brainForm'] : ['form', 'uiForm', 'brainForm', 'folderForm']
+  const askHome = new URLSearchParams(location.search).get('home') === 'ask'
+  const steps = only === 'key' ? [] : only === 'new' ? ['uiForm', 'brainForm'] : [...(askHome ? ['homeForm'] : []), 'form', 'uiForm', 'brainForm', 'folderForm']
   function at(id) { $('dots').replaceChildren(...(steps.length > 1 ? steps : []).map((step, i) => { const dot = document.createElement('span'); dot.className = step === id ? 'on' : i < steps.indexOf(id) ? 'done' : ''; return dot })) }
   at('form')
+  // First: where the work is done. A server needs nothing else here; this computer goes on with its own setup.
+  let where = 'server'
+  if (askHome) {
+    $('form').hidden = true; $('homeForm').hidden = false; at('homeForm')
+    const rows = [['server', 'My server', 'An Agentry that already runs somewhere'], ['local', 'This computer', 'Everything runs here']]
+    const pick = (value) => { where = value; $('homeServer').hidden = value !== 'server'; $('homeError').textContent = '' }
+    $('homeCards').replaceChildren(...rows.map(([value, name, why]) => {
+      const el = document.createElement('label'); el.className = 'card' + (value === where ? ' on' : '')
+      const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'home'; radio.checked = value === where
+      radio.addEventListener('change', () => { pick(value); for (const c of $('homeCards').children) c.classList.toggle('on', c === el) })
+      const title = document.createElement('span'); title.className = 'name'; title.textContent = name
+      const line = document.createElement('span'); line.className = 'why'; line.textContent = why
+      el.append(radio, title, line); return el
+    }))
+    where = 'local'; $('homeCards').lastElementChild.querySelector('input').click()
+  }
+  $('homeForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    $('homeError').textContent = ''; $('homeContinue').disabled = true; $('homeContinue').textContent = where === 'server' ? 'Connecting' : 'Continue'
+    const result = await window.agentryDesktop.chooseHome(where === 'server' ? { url: $('homeUrl').value, secret: $('homeKey').value } : null).catch(() => ({ error: 'failed' }))
+    $('homeContinue').disabled = false; $('homeContinue').textContent = 'Continue'
+    if (result && result.error) { $('homeError').textContent = result.message || 'Could not connect. Try again.'; return }
+    if (where === 'local') { $('homeForm').hidden = true; $('form').hidden = false; at('form'); $('key').focus() }
+  })
   const messages = { empty: 'Enter a key', weak: 'No system keychain was found', failed: 'Could not save the key', forbidden: 'Could not save the key' }
   // Any provider the API can talk to; DeepSeek (the first, empty value) keeps the one-key path.
   const other = () => $('provider').value !== ''

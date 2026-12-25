@@ -68,11 +68,21 @@ If the API or the web process stops, it restarts after 1 s, 2 s, 4 s and then ev
 
 Quit from the tray, then delete the data directory (all chats, agents and keys go with it). To keep the data but start fresh settings, delete only `settings.json` and `secrets/`.
 
+## Home
+
+Where the app's Agentry is (`home.mjs`, `settings.json` `home`): `null` asks at the first start, `local` is this computer, anything else is a saved server's id. Older installs read as `local`.
+
+- Home is a server: this computer's API is **asleep** (the supervisor's `asleep` state, no process). It wakes when the window opens This computer, when sharing is turned on, or for a call that needs it, and goes back to sleep after 10 minutes when the window shows a server, no chat runs and nothing is shared. Bots, channels and schedules of this computer do not run while it sleeps; changing home says which bots that stops.
+- The home server does not answer at the start: `pages/home-down.html`. The app never opens the local chats in its place.
+- What belongs to this computer (sharing, the sandbox service and add-on setup) is not offered while the window shows a server.
+
+`server-call.mjs` makes calls to a saved server with its key from the main process, only after the address still answers as the same server. `server-sandbox.mjs` ("Use my server's") asks that server for a key of the person's own (`POST /agents/sandbox-services/keys`), tries it here and takes it back when it does not work. A loopback address from the server becomes the server's own host name.
+
 ## Servers (connections)
 
 Each place (This computer, every server) keeps its own chats, bots and files; nothing is copied or mixed. The place shown is named above the profile in the sidebar, where you also switch.
 
-The tray item Server lists This computer and any hosted Agentry servers you added by address and key (Add server... / Manage...). Only the web server restarts when you switch; the local API keeps running (bots and schedules on this computer keep working). The window title, the tray tooltip, a coloured bar along the top of the page and a coloured dot in the list say which one is active. Bots live where they were made: do not give one Telegram bot token to This computer and a server.
+The tray item Server lists This computer and any hosted Agentry servers you added by address and key (Add server... / Manage...). Only the web server restarts when you switch; with This computer as home the local API keeps running (its bots and schedules keep working). The window title, the tray tooltip, a coloured bar along the top of the page and a coloured dot in the list say which one is active. Bots live where they were made: do not give one Telegram bot token to This computer and a server.
 
 Design choices:
 - Address rule: https, or plain http only to this computer or a `*.ts.net` name. Other plain http (LAN addresses included) is refused, because a key in a header would travel in the clear. No user name or password in the address; `/v1` and a trailing slash are dropped.

@@ -17,7 +17,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Me, SandboxEnvironment, SandboxPlace, SandboxService, SandboxServiceList } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
-import { HERE, locationOf, type Location } from '@/sandboxes/services'
+import { HERE, isLoopback, locationOf, type Location } from '@/sandboxes/services'
 import { IconTile } from '@/ui/shared/IconTile'
 import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
@@ -86,7 +86,10 @@ export function RunsOnTab({ locations, services, environments, places, me, onSer
       ] : []),
     ]
     const status = location.isDown ? 'Not reachable' : location.hasNoChat ? 'No chats' : 'Ready'
-    const detail = [service?.address, countWords(count)].filter(Boolean).join(' · ')
+    // A key of its own service on this computer is for this computer alone.
+    const whose = service?.only_you === true ? 'Only you' : service?.key === undefined || isOwn ? undefined : service.key.kind === 'service' ? 'Can act for everyone' : `Belongs to ${service.key.owner}`
+    const detail = [service?.address, countWords(count), whose].filter(Boolean).join(' · ')
+    const isTooStrong = canSetUp && !isOwn && !location.isDown && service?.key?.kind === 'service' && !isLoopback(service.address ?? '')
     return (
       <SettingRow
         key={location.id}
@@ -106,7 +109,7 @@ export function RunsOnTab({ locations, services, environments, places, me, onSer
           </HStack>
         }
       >
-        {location.isDown && location.reason !== undefined ? <Banner status="error" title={location.reason} /> : location.hasNoChat ? <Banner status="warning" title={NO_CHAT_HELPER} /> : undefined}
+        {location.isDown && location.reason !== undefined ? <Banner status="error" title={location.reason} /> : location.hasNoChat ? <Banner status="warning" title={NO_CHAT_HELPER} /> : isTooStrong ? <Banner status="warning" title="This key can act for everyone who uses that service. Use an access key of your own on this computer." /> : undefined}
       </SettingRow>
     )
   }

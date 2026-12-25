@@ -126,10 +126,10 @@ export function linkProfile(profileDir, apiPackage, patchFile, screenAdapter) {
  * @param {{ resources: string, userData: string, dev?: boolean, features?: string[], ui?: string, modelKey?: string, workspaceRoot?: string,
  *   hostHome?: string, hostSystem?: Record<string, string | undefined>,
  *   secrets?: { get(name: string): string | undefined, set(name: string, value: string): void },
- *   checkouts?: object, runtime?: string, onState?: (state: AppState) => void }} opts
+ *   checkouts?: object, runtime?: string, asleep?: boolean, onState?: (state: AppState) => void }} opts
  * @param {{ supervise?: typeof realSupervise, paths?: ReturnType<typeof resolvePaths> }} [deps]
  * @returns {Promise<{ webUrl: string, apiUrl: string, key: string, ready: Promise<void>, pids(): { api?: number, web?: number },
- *   state(): AppState, update(change: { features?: string[], ui?: string, modelKey?: string, workspaceRoot?: string }): Promise<void>, stop(): Promise<void> }>}
+ *   state(): AppState, wake(): Promise<void>, sleep(): Promise<void>, isAwake(): boolean, update(change: { features?: string[], ui?: string, modelKey?: string, workspaceRoot?: string }): Promise<void>, stop(): Promise<void> }>}
  */
 export async function startAgentry(opts, deps = {}) {
   const supervise = deps.supervise ?? realSupervise
@@ -208,12 +208,15 @@ export async function startAgentry(opts, deps = {}) {
   let features = opts.features ?? ['bots']
   let ui = opts.ui ?? 'both'
   let modelKey = opts.modelKey
-  const state = { api: 'starting', web: 'waiting', apiPort, webPort }
+  const state = { api: opts.asleep ? 'asleep' : 'starting', web: 'waiting', apiPort, webPort }
+  let awake = opts.asleep !== true // whether this computer's own API is wanted now (its home is here, or its window shows it)
   const emit = () => opts.onState?.({ ...state })
   let webSup = null
   let stopped = false
-  let apiUp
-  const apiFirstUp = new Promise((resolve) => { apiUp = resolve })
+  const waiting = new Set()
+  /** Resolves when the API answers, at once when it does; ends with an error when it cannot start or is put to sleep. */
+  const apiAnswers = () => (state.api === 'up' ? Promise.resolve() : new Promise((resolve, reject) => { waiting.add({ resolve, reject }) }))
+  const tell = (error) => { for (const one of waiting) { if (error) one.reject(error); else one.resolve() } waiting.clear() }
 
   const startWeb = () => {
     if (stopped || webSup) return
@@ -230,18 +233,19 @@ export async function startAgentry(opts, deps = {}) {
   const apiSup = supervise({
     name: 'api', command: apiRuntime, cwd: paths.dsh.cwd ?? dshRoot,
     args: apiArgs(),
-    env: apiEnv(features, modelKey), stdin: apiStdinLine, probeHeaders, healthUrl: `${apiUrl}/health`, logFile: join(userData, 'logs', 'api.log'),
+    env: apiEnv(features, modelKey), stdin: apiStdinLine, probeHeaders, healthUrl: `${apiUrl}/health`, logFile: join(userData, 'logs', 'api.log'), asleep: !awake,
     onState: (s) => {
       state.api = s
       emit()
-      if (s === 'up') apiUp()
+      if (s === 'up') tell()
+      else if (s === 'asleep') tell(new Error('asleep'))
     },
   })
   // The web server does not need the API to boot (only to answer pages), so both start at once and the wait is the slower of the two.
   startWeb()
 
   const ready = (async () => {
-    await apiFirstUp
+    if (awake) await apiAnswers().catch(() => {}) // put to sleep before it answered: the web server is all there is
     // Wait for the web server to answer as well.
     while (!stopped && state.web !== 'up') await new Promise((r) => setTimeout(r, 100))
   })()
@@ -254,6 +258,16 @@ export async function startAgentry(opts, deps = {}) {
       if (webSup) await webSup.restart({ env: webEnvFor(upstreamUrl) })
     },
     upstream: () => upstreamUrl,
+    isAwake: () => awake,
+    /** Starts this computer's own API (when home is a server it sleeps) and waits until it answers. */
+    async wake({ timeoutMs = 120_000 } = {}) {
+      awake = true
+      await apiSup.wake()
+      let timer
+      const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Agentry on this computer did not start')), timeoutMs) })
+      try { await Promise.race([apiAnswers(), late]) } finally { clearTimeout(timer) }
+    },
+    async sleep() { awake = false; await apiSup.sleep() },
     pids: () => ({ api: apiSup.pid(), web: webSup?.pid() }),
     state: () => ({ ...state }),
     async update(change) {

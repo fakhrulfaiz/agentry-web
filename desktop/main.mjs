@@ -28,10 +28,13 @@ import { createLifecycle } from './lifecycle.mjs'
 import { runtimeProblem } from './runtime-check.mjs'
 import { signIn } from './signin.mjs'
 import { HEADER } from './capability.mjs'
-import { LOCAL_ID, createConnections, partitionFor } from './connections.mjs'
-import { registerConnectionsIpc } from './connections-ipc.mjs'
+import { LOCAL_ID, connectionMessage, createConnections, parseServerUrl, partitionFor } from './connections.mjs'
+import { createHome, ownServerId } from './home.mjs'
+import { registerConnectionsIpc, registerHomeIpc } from './connections-ipc.mjs'
 import { handOverService } from './sandbox-service.mjs'
 import { createSandboxSetup, setupAction } from './sandbox-setup.mjs'
+import { createServerCall } from './server-call.mjs'
+import { createServerSandbox } from './server-sandbox.mjs'
 import { addonAction, createAddonSetup } from './addon-setup.mjs'
 import { createHostedSandboxes } from './hosted-sandboxes.mjs'
 import { dotPng } from './dots.mjs'
@@ -101,12 +104,15 @@ function run() {
   let manager = null
   let guard = null
   let hosted = null
+  let home = null
+  let secrets = null
+  let connections = null
   const dotIcons = new Map()
 
   const lifecycle = createLifecycle({
     getWindow: () => windows?.get() ?? null,
     createWindow: () => windows.create(),
-    stopChildren: async () => { manager?.stop(); agentSetup?.stop(); await Promise.all([handle?.stop(), hosted?.stop()]); browserHost?.closeAll(); await browserServer?.close(); screenState.close() },
+    stopChildren: async () => { home?.stop(); manager?.stop(); agentSetup?.stop(); await Promise.all([handle?.stop(), hosted?.stop()]); browserHost?.closeAll(); await browserServer?.close(); screenState.close() },
     exit: (code) => app.exit(code),
   })
 
@@ -188,8 +194,24 @@ function run() {
     }
   }
 
+  /** One call to this computer's own API. */
+  const callApi = async (method, path, body) => {
+    const res = await fetch(`${handle.apiUrl}/v1${path}`, { method, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', 'content-type': 'application/json', [HEADER]: handle.launchToken }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30_000) })
+    return { status: res.status, body: await res.json().catch(() => null) }
+  }
+
+  /** What runs beside this computer's own API, started each time it wakes. */
+  async function besideApi() {
+    try {
+      shareControl?.restore(); screenState.start()
+      const saved = await handOverService({ secrets, settings: () => settings, save: (change) => applySettings(change), call: callApi })
+      if (saved === 'kept') console.error('the saved sandbox service was not taken over; trying again at the next start')
+      await hosted?.resume().catch((error) => console.error(`hosted sandboxes: ${error.message}`))
+    } catch { /* the API is being restarted */ }
+  }
+
   const trayState = () => ({
-    connections: (manager?.connections.list() ?? []).map((c) => ({ id: c.id, name: c.name, active: manager.connections.active().id === c.id, icon: dotIcon(c.color) })),
+    connections: (manager?.connections.list() ?? []).map((c) => ({ id: c.id, name: c.id === LOCAL_ID && handle?.isAwake() === false ? `${c.name} (asleep)` : c.name, active: manager.connections.active().id === c.id, icon: dotIcon(c.color) })),
     tooltip: manager?.tooltip() ?? 'Agentry',
     ports: handle === null ? undefined : { api: new URL(handle.apiUrl).port, web: new URL(handle.webUrl).port },
     autostart: settings.autostart, features: settings.features, known: KNOWN_FEATURES, ui: settings.ui,
@@ -218,7 +240,7 @@ function run() {
   })
 
   app.whenReady().then(async () => {
-    const secrets = createSecrets({ safeStorage, dir: join(userData, 'secrets') })
+    secrets = createSecrets({ safeStorage, dir: join(userData, 'secrets') })
     if (settings.firstRun && !noWindow) {
       setAutostart(settings.autostart, process.platform, { app, fs, home: homedir(), exec: process.env.APPIMAGE ?? process.execPath })
     }
@@ -234,6 +256,15 @@ function run() {
       const sharing = createSharing({ get: () => settings, save: (next) => applySettings(next), handle: () => handle })
       shareControl = sharing
       const trustedHosts = await sharing.startNames()
+      connections = createConnections({ dir: userData, secrets, own: () => ({ apiUrl: handle?.apiUrl, serverId: ownServerId(userData) }) })
+      home = createHome({
+        settings: () => settings, save: (change) => applySettings(change), connections, handle: () => handle,
+        // Work that is still running here is never cut off.
+        busy: async () => { const { status, body } = await callApi('GET', '/agents/sessions?limit=100&order=desc'); return status !== 200 || (body?.data ?? []).some((one) => one.status === 'running') },
+        onAwake: () => { void besideApi() },
+        onAsleep: async () => { screenState.close(); await hosted?.stop() },
+        onChange: () => { tray?.refresh(trayState()); windows?.get()?.webContents.send('connections:changed') },
+      })
       browserHost = createBrowserHost({ BrowserWindow, session })
       browserServer = await startBrowserServer(browserHost)
       const nodeFile = nodeBinaryFor(resources)
@@ -245,7 +276,7 @@ function run() {
         openExternal: (url) => { void shell.openExternal(url) },
         changed: () => { if (handle) void listBrains({ apiUrl: handle.apiUrl, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } }, { refresh: true }) },
       })
-      handle = await startAgentry({ trustedHosts, hostPath, cuaDriver: screenDriverFor(resources), browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState })
+      handle = await startAgentry({ asleep: !home.startsAwake(), trustedHosts, hostPath, cuaDriver: screenDriverFor(resources), browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState })
     } catch (error) {
       console.error(String(error?.message ?? error))
       if (noWindow) app.exit(1)
@@ -253,22 +284,14 @@ function run() {
       return
     }
 
-    /** One call to this computer's own API. */
-    const callApi = async (method, path, body) => {
-      const res = await fetch(`${handle.apiUrl}/v1${path}`, { method, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', 'content-type': 'application/json', [HEADER]: handle.launchToken }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30_000) })
-      return { status: res.status, body: await res.json().catch(() => null) }
-    }
     const place = resolvePaths({ resources, dev })
     hosted = createHostedSandboxes({ file: place.hostedSandboxes, runtime: process.execPath, guard: place.guard, userData, secrets, settings: () => settings, save: (change) => applySettings(change), call: callApi })
-    handle.ready.then(async () => {
-      shareControl?.restore(); screenState.start()
-      const saved = await handOverService({ secrets, settings: () => settings, save: (change) => applySettings(change), call: callApi })
-      if (saved === 'kept') console.error('the saved sandbox service was not taken over; trying again at the next start')
-      await hosted.resume().catch((error) => console.error(`hosted sandboxes: ${error.message}`))
-    }).catch(() => {})
+    handle.ready.then(() => { if (handle.isAwake()) home.awake() }).catch(() => {})
     const dockerPath = hostPathOf(process.platform)
     const dockerFor = { docker: () => findProgram('docker', dockerPath), env: () => agentEnv(process.platform, { home: homedir(), path: dockerPath }), call: callApi }
     const addonSetup = createAddonSetup(dockerFor)
+    const callServer = createServerCall({ connections })
+    const serverSandbox = createServerSandbox({ connections, callServer, call: callApi })
     const sandboxSetup = createSandboxSetup({
       composeFile: app.isPackaged ? join(process.resourcesPath, 'sandbox-setup', 'compose.yaml') : join(here, 'sandbox-setup', 'compose.yaml'),
       ...dockerFor,
@@ -294,16 +317,12 @@ function run() {
     const ports = [Number(new URL(handle.webUrl).port), Number(new URL(handle.apiUrl).port)]
     guard = createSessionGuard({ app, session, ports, token: handle.launchToken, share: process.platform === 'linux' ? { partition: partitionFor(LOCAL_ID), desktopCapturer } : undefined })
     guard.block(session.defaultSession)
-    const own = { apiUrl: handle.apiUrl, serverId: undefined }
-    fetch(`${handle.apiUrl}/v1/agents/server`, { headers: { [HEADER]: handle.launchToken }, signal: AbortSignal.timeout(60_000) })
-      .then((r) => r.json()).then((b) => { own.serverId = b?.data?.id }).catch(() => {})
-    const connections = createConnections({ dir: userData, secrets, own: () => own })
     const local = connections.get(LOCAL_ID)
-    const start = await startupConnection({
-      active: connections.active(), local,
-      reachable: async (c) => (await connections.reach(c.id, 3000)).ok,
-    })
-    if (start.fellBack) connections.setActive(LOCAL_ID)
+    const reachable = async (c) => (await connections.reach(c.id, 3000)).ok
+    // Home opens first. A home that is a server and does not answer is said so: never another place's chats in its stead.
+    const start = home.isServer() ? { connection: connections.get(home.id()) } : await startupConnection({ active: connections.active(), local, reachable })
+    const isDown = home.isServer() && !(await reachable(start.connection).catch(() => false))
+    if (start.fellBack || home.isServer()) connections.setActive(start.connection.id)
     await handle.switchApi(start.connection.kind === 'server' ? start.connection.url : null)
     guard.own(partitionFor(start.connection.id))
 
@@ -312,6 +331,7 @@ function run() {
       partition: partitionFor(start.connection.id), title: titleFor(start.connection),
       onClose: (event) => lifecycle.onWindowClose(event),
       beforeApp: () => manager.signInActive(),
+      needsApi: () => connections.active().id === LOCAL_ID,
     })
     windows.setIdentity({ title: titleFor(start.connection), color: start.connection.kind === 'server' ? DOT_COLORS[start.connection.color] : null })
     if (start.fellBack) windows.setNotice(`${start.fellBack.name} did not answer, showing This computer`)
@@ -320,10 +340,45 @@ function run() {
       cookies: (partition) => guard.own(partition).cookies,
       prepare: (partition) => guard.own(partition),
       clearPartition: async (partition) => { const sess = session.fromPartition(partition); await sess.clearStorageData(); await sess.clearCache() },
+      wake: () => home.wake(), isAwake: () => handle.isAwake(),
+      onActivated: (c) => {
+        home.consider()
+        // Made here only once this computer is opened: with a server as home, setup never asked for a model.
+        if (c.id === LOCAL_ID && settings.home !== null && needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
+      },
+      onRemoved: (id) => { if (settings.home === id) home.set(LOCAL_ID) },
       signIn, appVersion: app.getVersion(), colors: DOT_COLORS,
       onChange: () => { tray?.refresh(trayState()); windows?.get()?.webContents.send('connections:changed') },
     })
     registerConnectionsIpc({ ipcMain, pageUrl: windows.pageUrl('connections.html'), manager })
+    /** What the page about a home that does not answer shows. */
+    const downState = async () => {
+      const c = connections.active()
+      const found = c.kind === 'server' ? await connections.reach(c.id, 3000) : { ok: true }
+      return { name: c.name, ok: found.ok === true, ...(found.ok ? {} : { message: connectionMessage(found.error) }) }
+    }
+    registerHomeIpc({ ipcMain, pageUrl: windows.pageUrl('home-down.html'), actions: {
+      state: downState,
+      retry: async () => { const now = await downState(); if (now.ok) windows.leaveConnections(); return now },
+      openLocal: async () => { const r = await manager.select(LOCAL_ID); return r.result === 'switched' ? {} : { message: 'Agentry on this computer did not start.' } },
+      servers: () => { windows.showConnections(); return {} },
+    } })
+    /** Where Agentry does its work from now on: a place that answers, shown at once. */
+    async function changeHome(id, options) {
+      const c = connections.get(String(id ?? ''))
+      if (!c) return { error: 'That place is not saved here.' }
+      const moved = await manager.select(c.id)
+      if (moved.result !== 'switched') return { error: c.kind === 'server' ? `${c.name} is not answering.` : 'Agentry on this computer did not start.' }
+      home.set(c.id)
+      home.consider(options)
+      return { ok: true }
+    }
+    /** The bots that stop when this computer sleeps, by name. */
+    const localBots = async () => {
+      if (!handle.isAwake()) return []
+      const { body } = await callApi('GET', '/bots?limit=100')
+      return (body?.data ?? []).map((bot) => String(bot.name ?? '')).filter(Boolean)
+    }
     app.on('browser-window-focus', () => manager.focus())
     manager.start()
     windows.setState(handle.state())
@@ -333,6 +388,17 @@ function run() {
       ui: { save: async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; applySettings({ ui: scope }); await handle.update({ ui: scope }); return { ok: true } } },
       models: { list: () => listProviders(apiCall), discover: (id, key) => discoverModels(apiCall, id, key), save: (id, key, chosen) => saveProvider(apiCall, id, key, chosen) },
       agents: agentSetup,
+      home: async (input) => {
+        if (input === null) { applySettings({ home: LOCAL_ID }); return { ok: true } }
+        const added = await manager.add(input)
+        // Saved already, by a try before this one that did not finish.
+        const id = added.id ?? (added.error === 'duplicate' ? connections.list().find((c) => c.kind === 'server' && c.url === parseServerUrl(input.url).url)?.id : undefined)
+        if (id === undefined) return added
+        applySettings({ home: id })
+        windows.leaveWelcome()
+        const moved = await changeHome(id, { now: true })
+        return moved.error ? { error: 'failed', message: moved.error } : moved
+      },
       brain: { list: () => listBrains(apiCall, { refresh: true }), save: (brain) => saveBrain(apiCall, brain) }, isOurPage: (url) => url.startsWith('file://'),
       onSaved: async (key) => { applySettings({ setupDone: true }); await handle.update({ modelKey: key }) },
       onLater: () => { applySettings({ setupDone: true }) },
@@ -348,7 +414,11 @@ function run() {
         },
       },
     })
-    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: { 'share-state': () => shareControl.state(), 'share-set': (on) => shareControl.set(on === true), places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), 'sandbox-setup': (input) => setupAction(sandboxSetup, input?.action, hosted, input), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value), 'ui-state': () => ({ ui: settings.ui ?? 'both' }),
+    registerFolderDialogIpc({ ipcMain, dialog, window: () => windows?.get(), webUrl: () => handle.webUrl, calls: {
+        'home-state': async () => ({ home: home.id(), places: manager.places(), bots: home.isServer() ? [] : await localBots() }),
+        'home-set': (id) => changeHome(id),
+        // Sharing is this computer's own: a server's settings do not show it.
+        'share-state': () => (connections.active().id === LOCAL_ID ? shareControl.state() : null), 'share-set': async (on) => { await home.wake(); const done = await shareControl.set(on === true); home.consider(); return done }, places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), 'sandbox-setup': (input) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : setupAction(sandboxSetup, input?.action, hosted, input)), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value), 'ui-state': () => ({ ui: settings.ui ?? 'both' }),
         // This computer's screen for its view beside a bot's chat: one picture of the main screen, only to the app's own local page (checked by origin in folder-dialog.mjs). Wayland asks through a system dialog each time, so there it is not offered.
         'screen-frame': async () => {
           if (process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland') return { error: 'unsupported' }
@@ -357,11 +427,15 @@ function run() {
           const size = main.thumbnail.getSize()
           return { image: `data:image/jpeg;base64,${main.thumbnail.toJPEG(72).toString('base64')}`, width: size.width, height: size.height, busy: screenState.get().busy, stopped: screenState.get().stopped }
         },
-        'addon-setup': (input) => addonAction(addonSetup, input?.action, input?.id),
+        'server-sandboxes': (id) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : id === undefined ? serverSandbox.servers() : serverSandbox.use(String(id))),
+        'addon-setup': (input) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : addonAction(addonSetup, input?.action, input?.id)),
         'screen-helper': (action) => (action === 'set-up' ? gnomeHelper.setUp() : gnomeHelper.state()),
         'screen-stop': async (on) => { const next = await screenState.stop(on === true); tray?.refresh(trayState()); return { ok: true, stopped: next.stopped } }, 'ui-set': async (scope) => { if (!UI_SCOPES.includes(scope)) return { error: 'bad' }; await trayState().handlers.ui(scope); tray?.refresh(trayState()); return { ok: true } } },
       actions: { 'servers': () => trayState().handlers.manageConnections(), 'model-key': () => trayState().handlers.modelKey(), 'workspace-folder': () => { void trayState().handlers.workspaceFolder() } }, defaultPath: () => workspaceRoot ?? undefined })
-    if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
+    if (settings.home === null) windows.showWelcome({ folder: workspaceRoot, home: 'ask' })
+    else if (isDown) windows.showDown()
+    else if (connections.active().id !== LOCAL_ID) { /* its own setup is for when this computer is opened */ }
+    else if (needsWelcome(settings, secrets)) windows.showWelcome({ folder: workspaceRoot })
     // Setup was finished before it had these steps: show only the new ones (what the window shows, the brain).
     else if (settings.setupSeen < SETUP_VERSION) { keyOnly = true; windows.showWelcome({ only: 'new' }) }
     {

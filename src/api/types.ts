@@ -1443,7 +1443,16 @@ export interface SandboxService {
   /** Admins only, like `sandboxes`. */
   address?: string
   sandboxes?: number
+  /** Connected with the person's own key where several people sign in. */
+  only_you?: boolean
+  /** Whose key Agentry was given; absent when the service is too old to say. */
+  key?: SandboxKeyKind
 }
+
+export type SandboxKeyKind = { kind: 'service' } | { kind: 'access'; owner: string }
+
+/** A sandbox of the person that this Agentry did not make. */
+export interface ElsewhereSandbox { id: string; name: string; state: string; place: string; created_at: number; service_id?: string }
 
 export interface SandboxServiceList {
   object: 'list'
@@ -1486,8 +1495,9 @@ export interface ComputerCode {
 export interface SandboxServiceTest {
   ok: boolean
   chat_helper?: 'ready' | 'missing' | 'unknown'
-  code?: 'invalid-url' | 'insecure' | 'key-empty' | 'refused' | 'timeout' | 'key-rejected' | 'not-sandbox' | 'server-error'
+  code?: 'invalid-url' | 'insecure' | 'key-empty' | 'refused' | 'timeout' | 'key-rejected' | 'not-sandbox' | 'server-error' | 'one-person'
   message?: string
+  key?: SandboxKeyKind | null
 }
 
 export interface SandboxPlace {

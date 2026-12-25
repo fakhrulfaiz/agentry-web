@@ -49,13 +49,14 @@ export function EnvironmentCard({ env, template, places, chats, users, busy, onR
   const image = env.sandbox?.image ?? template?.image
   const gpus = env.sandbox?.gpus ?? template?.gpus
   const gpuText = gpus === 'all' ? 'All GPUs' : typeof gpus === 'number' && gpus > 0 ? `${gpus} ${gpus === 1 ? 'GPU' : 'GPUs'}` : null
-  const origin = env.template_id ? (template?.name || 'Deleted template') : 'Custom'
+  const isElsewhere = env.provider_metadata?.['made_elsewhere'] === '1'
+  const origin = isElsewhere ? 'Made elsewhere' : env.template_id ? (template?.name || 'Deleted template') : 'Custom'
   const open = href(`/sandboxes/${env.id}`)
   const menu = [
     { label: 'Open', onClick: () => router.push(open) },
     { label: 'Rename', onClick: onRename },
     { type: 'divider' as const },
-    { label: 'Delete', variant: 'destructive' as const, onClick: onDelete },
+    { label: isElsewhere ? 'Remove from here' : 'Delete', variant: 'destructive' as const, onClick: onDelete },
   ]
   const hasFacts = image || facts.cpu || facts.memory || gpuText || facts.internet || (chats ?? 0) > 0
   return (

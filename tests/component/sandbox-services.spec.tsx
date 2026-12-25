@@ -139,6 +139,28 @@ describe('sandbox services', () => {
     expect(call).toHaveBeenCalledWith('sandbox-setup', { action: 'hosted', kind: 'daytona', key: 'dtn_1' })
   })
 
+  it('the desktop app takes the service of a saved server without showing a key, and says whose keys are', async () => {
+    const user = userEvent.setup()
+    let answer: unknown = { error: 'Office is not answering.' }
+    const call = vi.fn(async (name: string, input?: unknown) => (name === 'sandbox-setup' ? { docker: 'missing' } : input === undefined ? [{ id: 'c1', name: 'Office' }] : answer))
+    Object.assign(window, { agentryHost: { chooseFolder: vi.fn(), call } })
+    apiMock.listSandboxServices.mockResolvedValue(list([service()]))
+    show(list([service({ name: 'Office sandboxes', address: 'http://office.ts.net:3090', key: { kind: 'access', owner: 'faiz' } }), service({ id: `sbs_${'b'.repeat(32)}`, name: 'Lab', address: 'http://lab.ts.net:3090', key: { kind: 'service' } })]))
+    expect(screen.getByText(/Belongs to faiz/)).toBeInTheDocument()
+    expect(screen.getByText(/Can act for everyone/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Use an access key of your own/)).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Connect a sandbox service' }))
+    await user.click(await screen.findByLabelText("Use my server's"))
+    await user.click(screen.getByRole('button', { name: 'Connect' }))
+    expect(await screen.findByText('Office is not answering.')).toBeInTheDocument()
+    answer = { ok: true }
+    await user.click(screen.getByRole('button', { name: 'Connect' }))
+    await waitFor(() => expect(onServices).toHaveBeenCalledWith(list([service()])))
+    expect(call).toHaveBeenCalledWith('server-sandboxes', 'c1')
+    // A page can never ask for the key itself.
+    expect(isAllowed('POST', '/agents/sandbox-services/keys')).toBe(false)
+  })
+
   it('a window that shows a server offers only an address and a key, never this computer\'s Docker', async () => {
     const user = userEvent.setup()
     const call = vi.fn(async () => ({}))

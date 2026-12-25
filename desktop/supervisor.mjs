@@ -11,7 +11,7 @@ export const LONG_BACKOFF_MS = 300_000
 const STABLE_UP_MS = 60_000
 const POLL_MS = 500
 
-/** @typedef {'starting'|'up'|'restarting'|'failed'} SupervisorState */
+/** @typedef {'starting'|'up'|'restarting'|'failed'|'asleep'} SupervisorState */
 
 async function defaultProbe(url, anyResponse, headers) {
   try {
@@ -48,18 +48,19 @@ function openLog(file) {
 /**
  * @param {{ name: string, command: string, args: string[], env: Record<string,string>, cwd: string,
  *   stdin?: string | (() => string), probeHeaders?: Record<string, string>,
- *   healthUrl?: string, healthAny?: boolean, healthTimeoutMs?: number, logFile?: string,
+ *   healthUrl?: string, healthAny?: boolean, healthTimeoutMs?: number, logFile?: string, asleep?: boolean,
  *   onState?: (state: SupervisorState, info: { attempt: number, nextInMs?: number, pid?: number }) => void }} spec
  * @param {{ spawn?: typeof nodeSpawn, probe?: (url: string, any: boolean) => Promise<boolean> }} [deps]
- * @returns {{ stop(): Promise<void>, state(): SupervisorState, pid(): number | undefined, restart(patch?: object): Promise<void> }}
+ * @returns {{ stop(): Promise<void>, state(): SupervisorState, pid(): number | undefined, restart(patch?: object): Promise<void>, sleep(): Promise<void>, wake(): Promise<void> }}
  */
 export function supervise(spec, deps = {}) {
   const spawn = deps.spawn ?? nodeSpawn
   const probe = deps.probe ?? defaultProbe
   const healthTimeoutMs = spec.healthTimeoutMs ?? 180_000
-  let state = 'starting'
+  let state = spec.asleep ? 'asleep' : 'starting'
   let child = null
-  let stopped = false
+  let stopped = spec.asleep === true
+  let asleep = stopped // not wanted now: nothing starts until `wake()`, a restart only takes the new settings
   let closed = false // stop() was called: nothing starts again
   let turn = Promise.resolve() // restarts, one at a time
   let attempt = 0
@@ -152,7 +153,7 @@ export function supervise(spec, deps = {}) {
     if (process.platform !== 'win32') { try { process.kill(-proc.pid, 'SIGKILL') } catch { /* none left */ } }
   }
 
-  start()
+  if (!asleep) start()
   return {
     state: () => state,
     pid: () => child?.pid,
@@ -167,13 +168,37 @@ export function supervise(spec, deps = {}) {
       if (closed) return Promise.resolve()
       if (patch) Object.assign(spec, patch)
       const run = async () => {
-        if (closed) return
+        if (closed || asleep) return
         stopped = true
         await end()
         if (closed) return
         stopped = false
         attempt = 0
         child = null
+        start()
+      }
+      turn = turn.then(run, run)
+      return turn
+    },
+    /** Ends the child until `wake()`. */
+    sleep() {
+      const run = async () => {
+        if (closed || asleep) return
+        asleep = true
+        stopped = true
+        await end()
+        child = null
+        if (!closed) emit('asleep')
+      }
+      turn = turn.then(run, run)
+      return turn
+    },
+    wake() {
+      const run = async () => {
+        if (closed || !asleep) return
+        asleep = false
+        stopped = false
+        attempt = 0
         start()
       }
       turn = turn.then(run, run)

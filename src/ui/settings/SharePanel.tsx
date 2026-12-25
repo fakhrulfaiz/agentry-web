@@ -39,6 +39,7 @@ export function SharePanel() {
   const load = useCallback(async () => {
     const state = await desktopCall<ShareState>('share-state')
     if (state && 'tailscale' in state) setShare(state)
+    else return // another place is shown: this row is about this computer
     setDevices(await api.listDevices().catch(() => []))
   }, [])
   useEffect(() => { if (inApp) void load() }, [inApp, load])
