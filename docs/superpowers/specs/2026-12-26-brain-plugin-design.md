@@ -163,3 +163,15 @@ Each step works by itself, sits behind the same `brain` setting, and is shown in
 - Clean by default on this computer too.
 - No automatic fallback to another brain.
 - Project instructions and files come after step 2; they reach every brain as text and files.
+
+## Others who have this (looked up 2026-12-26)
+
+- DSH plugins that make Claude Code a model of DSH: `lcestou/dsh-oh-my-claude` (MIT, the most complete, 1.8.2 of
+  2026-12-24), `shaneconner/dsh-claude-bridge`, `katsos/dsh-claude-cli`, `clioo/dsh-claude-agent`,
+  `zhangjunjesse/dsh-claude-driver`. Outside DSH, `OrchestratorInc/agent-orchestrator` changes agents in the middle of a chat.
+- Why not use `dsh-oh-my-claude`: it is for Claude Code only, runs it on DSH's own computer or over SSH (not in our
+  sandboxes, with our sign-ins, Vault rules and owners), and much of it is panels for DSH's own web page.
+- It saves the agent's steps as DSH's own `tool/call` and `tool/result`. That broke saved chats three times (its
+  "Failed to load history" part and repair tool), because DSH checks those events strictly. Plugin records avoid it: keep them.
+- Ideas to take: one agent process stays alive between messages, so later answers start in about a second; the tool calls of
+  another brain go along as short text (2,000 characters each); DSH's own subagents and tools reach Claude over MCP.
