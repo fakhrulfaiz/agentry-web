@@ -123,7 +123,7 @@ export function useWindowScreen({ computer, shown, take, onOpen }: {
   const words = isOn ? (state.waiting ? 'Somebody uses that computer. Wait a moment.' : isPhone ? 'You have control.' : 'You have control. Hold Esc to give it back.') : now === 'live' ? 'You are watching.' : ''
   const cover = !able ? 'Live video needs an https address.'
     : now === 'unable' ? 'This browser cannot show this video. Try Chrome or Edge.'
-      : now === 'none' ? 'No live picture of this window. Agentry Link on Linux cannot send one yet. Your bots can still use the window.'
+      : now === 'none' ? 'No live picture of this window. On Linux, GNOME asks first on that computer. Your bots can still use the window.'
       : now === 'minimized' ? 'This window is minimized. Open it on that computer to see it.'
         : now === 'closed' ? 'This window is not shared any more.'
           : now === 'connecting' ? null : undefined
