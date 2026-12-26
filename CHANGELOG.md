@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-26: You stay signed in for a year on a device instead of two weeks. A key that is taken back still stops working at once.
 - 2026-12-26: **A calmer phone view** (below 768px; the computer view stays). One top row: the menu, the chat's title and ⋯, which has Trajectory, files, the canvas and where the chat runs. The menu comes from the left, its pages have names (the rest under More), only the chats scroll, and your profile and Settings stay at the bottom. The message box is one line until you tap it; then it opens with one button for the model, effort and approvals. Stop always shows while the agent works, also in bot chats. A chat uses the whole width.
 
 ## 0.11.0
