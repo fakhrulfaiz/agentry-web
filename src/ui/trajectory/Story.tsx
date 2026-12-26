@@ -28,7 +28,7 @@ const styles = stylex.create({
   picked: { backgroundColor: colorVars['--color-accent-muted'] },
   words: { flexGrow: 1, minInlineSize: 0, overflowWrap: 'anywhere' },
   who: { fontWeight: fontWeightVars['--font-weight-semibold'], color: colorVars['--color-text-primary'] },
-  chip: { paddingInline: 6, borderRadius: radiusVars['--radius-inner'], backgroundColor: colorVars['--color-background-muted'], color: colorVars['--color-text-primary'], display: 'inline-block', maxInlineSize: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' },
+  chip: { paddingInline: 6, borderRadius: radiusVars['--radius-inner'], backgroundColor: `color-mix(in srgb, ${colorVars['--color-text-primary']} 7%, transparent)`, color: colorVars['--color-text-primary'], display: 'inline-block', maxInlineSize: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' },
   quote: { color: colorVars['--color-text-primary'] },
   failed: { color: colorVars['--color-text-error'] },
   time: { flexShrink: 0, fontSize: 12, fontVariantNumeric: 'tabular-nums' },

@@ -52,10 +52,11 @@ const styles = stylex.create({
   trunk: { backgroundColor: 'transparent', borderBlockStartWidth: 2, borderBlockStartStyle: 'dashed', opacity: 0.6 },
   bar: {
     boxSizing: 'border-box', minInlineSize: 5, margin: 0, paddingBlock: 0, paddingInline: 6, borderWidth: 1, borderStyle: 'solid', borderRadius: radiusVars['--radius-inner'],
-    overflow: 'hidden', whiteSpace: 'nowrap', textAlign: 'start', fontFamily: 'inherit', fontSize: 12, lineHeight: 1, color: colorVars['--color-text-primary'], cursor: 'pointer',
+    containerType: 'inline-size', overflow: 'hidden', whiteSpace: 'nowrap', textAlign: 'start', fontFamily: 'inherit', fontSize: 12, lineHeight: 1, color: colorVars['--color-text-primary'], cursor: 'pointer',
     outlineColor: colorVars['--color-accent'], outlineStyle: { default: 'none', ':focus-visible': 'solid' }, outlineWidth: 2, outlineOffset: 1,
   },
-  barText: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' },
+  // A bar without room for a few letters shows none; its tooltip has the words.
+  barText: { display: { default: 'block', '@container (max-width: 44px)': 'none' }, overflow: 'hidden', textOverflow: 'ellipsis' },
   picked: { boxShadow: `0 0 0 2px ${colorVars['--color-accent']}` },
   running: { borderInlineEndWidth: 4 },
   failed: { ...tone(colorVars['--color-error']), color: colorVars['--color-text-error'] },
@@ -189,17 +190,18 @@ export function BranchPicture({ lanes, scale, now, marks = [], names, label, isL
             {shown.map((lane, i) => {
               const first = lane.bars[0]
               const last = lane.bars.at(-1)
-              if (first === undefined || last === undefined) return null
-              const start = x(first.start)
-              const end = x(last.end ?? now)
+              // One that did nothing itself yet (it only gave work away) still has its name and line.
+              const start = first === undefined ? x(lane.forkAt ?? scale.from) : x(first.start)
+              const end = last === undefined ? x(lane.parentId === undefined ? scale.to : lane.forkAt ?? now) : x(last.end ?? now)
+              const forkAt = lane.forkAt === undefined ? 0 : Math.min(lane.forkAt, first?.start ?? lane.forkAt)
               const parent = lane.parentId === undefined ? undefined : laneIndex.get(lane.parentId)
               const nudge = (i % 4) * 3
               const live = isLive && styles.drawn
               return (
                 <div key={lane.id} data-lane={lane.id} data-status={lane.status}>
-                  {lane.parentId === undefined && lane.bars.length > 1 && <div aria-hidden {...stylex.props(styles.box(at(start), wide(end - start), middle(i), 0), styles.line, toneOf(i), styles.trunk, glide)} />}
+                  {lane.parentId === undefined && lane.bars.length !== 1 && <div aria-hidden {...stylex.props(styles.box(at(start), wide(end - start), middle(i), 0), styles.line, toneOf(i), styles.trunk, glide)} />}
                   {parent !== undefined && lane.forkAt !== undefined && (
-                    <div aria-hidden {...stylex.props(styles.box(`calc(${at(x(Math.min(lane.forkAt, first.start)))} - ${8 - nudge}px)`, wide(start - x(Math.min(lane.forkAt, first.start)), 9 - nudge), middle(parent), middle(i) - middle(parent)), styles.line, toneOf(i), styles.fork, styles.none, glide, live)} />
+                    <div aria-hidden {...stylex.props(styles.box(`calc(${at(x(forkAt))} - ${8 - nudge}px)`, wide(start - x(forkAt), 9 - nudge), middle(parent), middle(i) - middle(parent)), styles.line, toneOf(i), styles.fork, styles.none, glide, live)} />
                   )}
                   {parent !== undefined && lane.joinAt !== undefined && (
                     <div aria-hidden {...stylex.props(styles.box(at(end), wide(x(lane.joinAt) - end, -nudge), middle(parent), middle(i) - middle(parent)), styles.line, toneOf(i), styles.join, styles.none, glide, live)} />

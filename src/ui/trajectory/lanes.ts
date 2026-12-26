@@ -2,7 +2,7 @@
 import { joinSteps, joinTime, type Lane, type LaneStatus, type LaneStep } from '@/agents/branches'
 import { startsHelper } from '@/chat/delegation'
 import { isWaiting, toolWords } from '@/chat/tool-words'
-import { turnRecordStatus, type RecordStatus, type TrajectoryRecord, type TrajectoryTurn } from './build-trajectory'
+import { helperName, turnRecordStatus, type RecordStatus, type TrajectoryRecord, type TrajectoryTurn } from './build-trajectory'
 
 export const LEAD = 'lead'
 
@@ -55,7 +55,7 @@ export function turnLanes(turns: readonly TrajectoryTurn[], options: { leadName:
     const joinAt = joinTime(parent, call.endedAt)
     lanes.push({
       id: call.subagentId!,
-      name: call.title || 'Subagent',
+      name: helperName(call),
       status,
       // Work the person sent to it did not come from the chat's agent.
       ...(call.isDirect === true ? {} : { parentId, forkAt: call.startedAt!, ...(joinAt === undefined ? {} : { joinAt }) }),

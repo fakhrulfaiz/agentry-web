@@ -1,7 +1,7 @@
 /** What happened in a chat as plain sentences, one per record. Written from tool names and arguments, never by a model. Pure. */
 import { startsHelper } from '@/chat/delegation'
 import { isWaiting, toolWords } from '@/chat/tool-words'
-import { firstLine, type TrajectoryRecord, type TrajectoryTurn } from './build-trajectory'
+import { firstLine, helperName, type TrajectoryRecord, type TrajectoryTurn } from './build-trajectory'
 import { isWriting, LEAD } from './lanes'
 
 export interface StoryLine {
@@ -44,7 +44,7 @@ function lineOf(record: TrajectoryRecord, who: string, isLast: boolean): StoryLi
   // The person's own line says what was asked.
   if (record.isDirect === true) return { ...base, who: 'you', state: 'done', what: 'gave this to', chip: record.title }
   if (isWaiting(name)) return null
-  if (startsHelper(name)) return { ...base, state: record.status === 'failed' && record.subagentId === undefined ? 'failed' : 'done', what: record.status === 'failed' && record.subagentId === undefined ? 'could not give work to' : 'gave work to', chip: record.title }
+  if (startsHelper(name)) return { ...base, state: record.status === 'failed' && record.subagentId === undefined ? 'failed' : 'done', what: record.status === 'failed' && record.subagentId === undefined ? 'could not give work to' : 'gave work to', chip: helperName(record) }
   const words = toolWords(name, record.input)
   if (base.state === 'failed') return { ...base, what: 'could not finish:', chip: `${words.bar(1)}${words.chip === undefined || words.chip === words.bar(1) ? '' : ` · ${words.chip}`}` }
   return { ...base, what: running ? words.doing : words.did, ...(words.chip === undefined ? {} : { chip: words.chip }) }

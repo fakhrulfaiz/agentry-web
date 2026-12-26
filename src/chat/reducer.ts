@@ -401,7 +401,11 @@ export function isAtOrBefore(id: string, last: string | null): boolean {
 function upsertLog(s: ConversationState, item: StoredSessionItem): ConversationState {
   if (item.subagent_id) return s
   const index = s.log.findIndex((i) => i.id === item.id)
-  return { ...s, log: index === -1 ? [...s.log, item] : s.log.with(index, item) }
+  if (index === -1) return { ...s, log: [...s.log, item] }
+  // The event of a message had no times before the API of 2026-12-26; the ones read with the history stay.
+  const known = s.log[index]
+  const timing = 'timing' in known && !('timing' in item) ? { timing: known.timing } : {}
+  return { ...s, log: s.log.with(index, { ...item, ...timing } as StoredSessionItem) }
 }
 
 type SubagentEvent = Extract<OAISessionEvent, { type: `agent.session.subagent.${string}` }>

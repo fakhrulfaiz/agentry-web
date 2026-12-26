@@ -90,6 +90,12 @@ export interface Trajectory {
   between: TrajectoryRecord[]
 }
 
+/** What to call the one a call gave work to: its name, or its task when it is just a helper. */
+export function helperName(call: TrajectoryRecord): string {
+  const isPlain = call.title === '' || call.title === 'Helper' || call.title === 'Fork'
+  return isPlain && call.prompt ? firstLine(call.prompt, 40) : call.title || 'Subagent'
+}
+
 /** One subagent with its turns and, once loaded, its items. */
 export interface SubagentRun {
   subagent: OAISubagent

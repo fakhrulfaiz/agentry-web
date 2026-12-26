@@ -38,6 +38,7 @@ export function currentStepLabel(view: MessageView | undefined): string {
   if (view.kind === 'reasoning') return view.streaming ? 'Thinking…' : 'Thought'
   if (view.kind === 'subagent') return `Subagent: ${view.name}`
   if (view.kind === 'tool') {
+    if (view.name === 'wait_agent') return 'Waiting for its subagents'
     const title = browserToolTitle(view.name, view.args) ?? screenToolTitle(view.name, view.args) ?? computerToolTitle(view.name, view.output) ?? familyToolTitle(view.name, view.args)
     if (title) return title
     const args = summarizeArgs(view.args)
