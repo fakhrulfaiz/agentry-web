@@ -172,7 +172,7 @@ body:has([data-testid='ask-dock'], [data-testid='canvas-split']) [data-ask-float
   .astryx-chat-composer .astryx-selector {
     padding-inline: var(--spacing-2);
   }
-  .astryx-chat-composer :is([data-composer-lead], [data-composer-tail]) .astryx-selector-indicator-icon,
+  .astryx-chat-composer :is([data-composer-lead], [data-composer-tail]) .astryx-selector-indicator-icon:not([data-composer-sheet] *),
   [data-composer-word],
   .astryx-chat-composer span:has(> [data-composer-icon]) {
     display: none;
@@ -185,4 +185,78 @@ body:has([data-testid='ask-dock'], [data-testid='canvas-split']) [data-ask-float
   background: transparent;
   border-color: transparent;
   box-shadow: none;
+}
+
+/* The phone's top row is part of the page, not a strip over it. */
+.astryx-app-shell-header:has([data-phone-bar]),
+.astryx-app-shell-header:has([data-phone-bar]) > * {
+  background: var(--color-background-surface);
+}
+
+/* The phone's top row: Agentry's name gives way to what the page puts there. */
+[data-phone-slot]:not(:empty) ~ [data-phone-brand] {
+  display: none;
+}
+
+/* A phone reads a chat edge to edge: one margin at the side, not the list's and the bubble's on top of the page's. */
+@media (width < 768px) {
+  .astryx-chat-message-list > div {
+    padding-inline: 0;
+  }
+  /* The touch area of a tool row reaches this far past its text. */
+  .astryx-chat-message-bubble:not([data-sender='user']) {
+    padding-inline: var(--spacing-1);
+  }
+}
+
+/* A phone's message box. Closed it is one line: attach, the text, the microphone (and Stop while the agent works). */
+[data-phone-box] .astryx-chat-composer > div:has([aria-label="Message input"]) {
+  border-radius: 1.625rem;
+}
+[data-phone-box='closed'] .astryx-chat-composer > div:has([aria-label="Message input"]) {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--spacing-1);
+  min-height: 3.25rem;
+  padding-block: var(--spacing-1);
+}
+[data-phone-box='closed'] .astryx-chat-composer > div > :has([aria-label="Message input"]) {
+  flex: 1;
+  min-width: 0;
+  order: 1;
+}
+[data-phone-box='closed'] .astryx-chat-composer div:has(> * > [data-composer-lead]) {
+  display: contents;
+}
+[data-phone-box='closed'] .astryx-chat-composer :has(> [data-composer-lead]) {
+  order: 0;
+}
+[data-phone-box='closed'] .astryx-chat-composer :has(> [data-composer-tail]) {
+  order: 2;
+  flex-shrink: 0;
+}
+/* The choices around a new chat (agent, where it runs) come with the open box. */
+[data-phone-box='closed'] ~ [data-testid='composer-context'] {
+  display: none;
+}
+[data-phone-box='open'] [data-composer-lead],
+[data-phone-box='open'] ~ [data-testid='composer-context'] {
+  animation: phone-box-in var(--duration-fast) var(--ease-standard);
+}
+/* Rows a finger can hit. */
+[data-phone-menu] .astryx-side-nav-item,
+[data-composer-sheet] .astryx-selector,
+[data-composer-sheet] .astryx-button {
+  min-height: 2.75rem;
+}
+@keyframes phone-box-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-phone-box] * {
+    animation: none;
+  }
 }

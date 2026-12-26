@@ -1,7 +1,6 @@
 'use client'
 
 import { AppShell } from '@astryxdesign/core/AppShell'
-import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { BookOpenIcon, BuildingOffice2Icon, ChatBubbleLeftRightIcon, ClockIcon, GlobeAltIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, UserGroupIcon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import dynamic from 'next/dynamic'
@@ -13,6 +12,7 @@ import { useSkillsLoader } from '@/skills/skills-store'
 import { AskAgentryLauncher } from './AskAgentryLauncher'
 import { FeaturesProvider, useFeature } from './features'
 import { NavRail, type RailItem } from './NavRail'
+import { PhoneBar, PhoneBarProvider } from './PhoneBar'
 import { Sidebar } from './Sidebar'
 import { AgentsPanel } from './panels/AgentsPanel'
 import { ArtifactsPanel } from './panels/ArtifactsPanel'
@@ -25,6 +25,7 @@ import { BotsPanel } from '@/ui/bots/BotsPanel'
 import { SandboxesPanel } from './panels/SandboxesPanel'
 import { ALL_FEATURES_ON, type Features } from '@/features/parse'
 import type { ShellIdentity } from './UserMenu'
+import { useIsPhone, usePhoneGuess } from './use-is-phone'
 import { SettingsDialog, type SettingsDialogProps } from '@/ui/settings/SettingsDialog'
 
 // Loaded with the first open of the drawer: a bot chat brings its cards and renderers.
@@ -90,26 +91,32 @@ function Panel({ identity }: { identity: ShellIdentity }) {
   return <PanelWidthProvider><PanelHost kind={kind} render={render} /></PanelWidthProvider>
 }
 
-/** The signed-in frame: the rail, the section's panel and the page (the chat sidebar is a drawer below 768px). */
+/** AppShell has a menu only beside a side panel; a phone has the menu alone, mounted all the time so its chats are there when it opens. */
+const NO_PANEL = <></>
+
+/** The signed-in frame: the rail, the section's panel and the page (below 768px one top row and a menu). */
 export function Shell({ identity, settings, features, children }: { identity: ShellIdentity; settings: Omit<SettingsDialogProps, 'identity'>; features?: Features; children: ReactNode }) {
   useSkillsLoader()
-  // Wide screens have the rail and the section panel; the page's own sidebar slot (its top bar and drawer) is for narrow ones.
-  const narrow = useMediaQuery('(width < 768px)')
+  // Wide screens have the rail and the section panel; a phone has one top row (`PhoneBar`) and the sidebar as its menu.
+  const narrow = useIsPhone()
+  const defaultIsMobile = usePhoneGuess()
   const panelShown = !narrow && panelKindOf(usePathname() ?? '/') !== null
   return (
     <FeaturesProvider features={features ?? ALL_FEATURES_ON}>
+      <PhoneBarProvider>
       <div {...stylex.props(frame.row)}>
         <Rail />
         {!narrow && <Panel identity={identity} />}
         <div {...stylex.props(frame.main)}>
           <PanelVisibleProvider visible={panelShown}>
           {/* No `key` by width: AppShell keeps the page mounted across the breakpoint, so what it holds survives a resize. */}
-          <AppShell {...(narrow ? { sideNav: <Sidebar identity={identity} /> } : {})} variant="elevated" contentPadding={0}>
+          <AppShell {...(narrow ? { sideNav: NO_PANEL, mobileNav: { hasToggle: false, defaultIsMobile, content: <Sidebar identity={identity} isPhone /> }, banner: <PhoneBar /> } : {})} variant="elevated" contentPadding={0}>
             {children}
           </AppShell>
           </PanelVisibleProvider>
         </div>
       </div>
+      </PhoneBarProvider>
       <AskAgentryLauncher Chat={(features ?? ALL_FEATURES_ON).bots ? AgentryDrawerChat : undefined} />
       <Suspense fallback={null}>
         <SettingsDialog identity={identity} {...settings} />

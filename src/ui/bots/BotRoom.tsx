@@ -64,6 +64,8 @@ import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { BotDock } from './BotDock'
 import { announceBotRosterChanged } from './bot-roster-events'
+import { InPhoneBar } from '@/ui/shell/PhoneBar'
+import { useIsPhone } from '@/ui/shell/use-is-phone'
 import { RoomHeader } from './RoomHeader'
 import { chatHref } from './room-navigation'
 import { StarterCard } from './StarterCard'
@@ -288,6 +290,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
   // Tool steps are hidden unless the person asks to see them (remembered in this browser).
   const [steps, setSteps] = useStoredChoice('bot-chat-steps', 'hidden', ['hidden', 'shown'] as const)
   const showSteps = steps === 'shown'
+  const isPhone = useIsPhone()
   const [confirmStop, setConfirmStop] = useState(false)
   const [limitMessage, setLimitMessage] = useState<string | null>(null)
   const [starterClosed, setStarterClosed] = useState(false)
@@ -601,7 +604,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
               density="compact"
               slim
               canAttach={!isOutside(chatBrain ?? undefined) && !(dmBot !== undefined && isOutside(brainOf(dmBot)))}
-              {...(compact ? { autoFocus: true, onStop: () => void stop() } : {})}
+              {...(compact ? { autoFocus: true, onStop: () => void stop() } : isPhone ? { onStop: () => setConfirmStop(true) } : {})}
               placeholder={dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
               coding={{ tools: codingMentions, botHandles: state.bots.map((bot) => bot.handle), lead: mention }}
             />
@@ -683,6 +686,23 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
     )
   }
 
+  const header = (
+    <RoomHeader
+      room={state.room}
+      bots={state.bots}
+      status={status}
+      queuedCount={queuedCount}
+      chatBrain={chatBrain}
+      hasSession={sessionId !== null}
+      onStop={() => setConfirmStop(true)}
+      isEmpty={!lines.some((line) => line.role === 'user')}
+      onError={(message) => dispatch({ type: 'error', message })}
+      onChanged={() => void load()}
+      showSteps={showSteps}
+      onShowSteps={(next) => setSteps(next ? 'shown' : 'hidden')}
+    />
+  )
+
   return (
     <PreviewPanelProvider sessionId={sessionId}>
     <PanelConversationContext.Provider value={sessionId === null ? EMPTY_PANEL : panel}>
@@ -701,24 +721,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
     <Layout
       xstyle={styles.roomMain}
       height="fill"
-      header={
-        <LayoutHeader padding={3} hasDivider>
-          <RoomHeader
-            room={state.room}
-            bots={state.bots}
-            status={status}
-            queuedCount={queuedCount}
-            chatBrain={chatBrain}
-            hasSession={sessionId !== null}
-            onStop={() => setConfirmStop(true)}
-            isEmpty={!lines.some((line) => line.role === 'user')}
-            onError={(message) => dispatch({ type: 'error', message })}
-            onChanged={() => void load()}
-            showSteps={showSteps}
-            onShowSteps={(next) => setSteps(next ? 'shown' : 'hidden')}
-          />
-        </LayoutHeader>
-      }
+      header={isPhone ? <InPhoneBar>{header}</InPhoneBar> : <LayoutHeader padding={3} hasDivider>{header}</LayoutHeader>}
       content={
         <LayoutContent padding={0} isScrollable={false}>
           <HStack gap={0} xstyle={styles.page}>

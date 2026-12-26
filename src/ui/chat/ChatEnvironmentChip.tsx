@@ -6,9 +6,10 @@ import { Token } from '@astryxdesign/core/Token'
 import { useEffect, useRef, useState } from 'react'
 import { api, type ApiError } from '@/api/client'
 import type { OAIEnvironmentConfig, SandboxEnvironment } from '@/api/types'
-import { environmentChip, sandboxEnvironmentId } from '@/ui/chat/environment-chip'
+import { environmentChip, sandboxEnvironmentId, type EnvironmentChip } from '@/ui/chat/environment-chip'
 
-export function ChatEnvironmentChip({ environment }: { environment: OAIEnvironmentConfig | undefined }): React.JSX.Element {
+/** The chat's environment in words, with its live state. */
+export function useEnvironmentChip(environment: OAIEnvironmentConfig | undefined): EnvironmentChip {
   const id = sandboxEnvironmentId(environment)
   const [env, setEnv] = useState<SandboxEnvironment | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
@@ -56,7 +57,11 @@ export function ChatEnvironmentChip({ environment }: { environment: OAIEnvironme
     }
   }, [id])
 
-  const chip = environmentChip(environment, env, error)
+  return environmentChip(environment, env, error)
+}
+
+export function ChatEnvironmentChip({ environment }: { environment: OAIEnvironmentConfig | undefined }): React.JSX.Element {
+  const chip = useEnvironmentChip(environment)
   return (
     <Token
       label={chip.label}

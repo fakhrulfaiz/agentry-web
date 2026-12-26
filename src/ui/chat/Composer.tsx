@@ -40,10 +40,12 @@ import { modelSelectorOptions } from '@/api/model-options'
 import type { ModelOption } from '@/api/types'
 import { Button } from '@astryxdesign/core/Button'
 import { ChatComposer, ChatComposerDrawer, ChatComposerInput, type ChatComposerInputHandle, ChatSendButton, type ChatComposerTrigger } from '@astryxdesign/core/Chat'
+import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
 import { StackItem } from '@astryxdesign/core/Layout'
+import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
@@ -66,6 +68,8 @@ import { brainName, isOutside, type OutsideBrain } from '@/coding/brain'
 import type { Harness } from '@/coding/tools'
 import { BrainPickers } from '@/ui/agents/BrainPickers'
 import { brainIcon } from '@/ui/agents/brain-options'
+import { useIsPhone } from '@/ui/shell/use-is-phone'
+import { usePhoneBox } from './use-phone-box'
 
 /** Efforts offered; `auto` sends none (the agent's default). */
 export type EffortChoice = 'auto' | Extract<ReasoningEffort, 'low' | 'medium' | 'high'>
@@ -187,9 +191,10 @@ function environmentOptions(environments: NonNullable<ComposerSettings['environm
 /** Right of the footer, beside the send button: the model and its reasoning effort. */
 const menuStyles = stylex.create({
   plain: { minInlineSize: 0, marginInlineStart: 'auto' },
+  phone: { flexShrink: 1, minInlineSize: 0, borderRadius: radiusVars['--radius-full'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'] },
 })
 
-function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { settings: ComposerSettings; isPlain?: boolean; /** Leave out the provider's prefix (the new-chat page has room for it). */ hasShortNames?: boolean }) {
+function ModelMenus({ settings, isPlain = false, isSheet = false, hasShortNames = isPlain }: { settings: ComposerSettings; isPlain?: boolean; /** As labelled fields, one under the other (a phone's sheet). */ isSheet?: boolean; /** Leave out the provider's prefix (the new-chat page has room for it). */ hasShortNames?: boolean }) {
   const { models, model, onModelChange, effort, onEffortChange, efforts, hint, outside } = settings
   // A disabled menu still names its current value.
   const ownOptions = modelSelectorOptions(models ?? [], model, (id) => (hasShortNames ? id.slice(id.lastIndexOf('/') + 1) : id))
@@ -198,7 +203,7 @@ function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { se
   return (
     <>
       <BrainPickers
-        look="composer"
+        look={isSheet ? 'field' : 'composer'}
         only="external"
         value={answering}
         harnesses={outside?.harnesses ?? []}
@@ -212,18 +217,38 @@ function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { se
       />
       <Selector
         label="Reasoning effort"
-        isLabelHidden
-        size="sm"
-        variant="ghost"
-        startIcon={isPlain ? undefined : LightBulbIcon}
+        {...(isSheet ? {} : { isLabelHidden: true, size: 'sm' as const, variant: 'ghost' as const })}
+        startIcon={isPlain || isSheet ? undefined : LightBulbIcon}
         options={efforts ? EFFORTS.filter((e) => efforts.includes(e.value)) : EFFORTS}
         value={effort}
         onChange={(value) => onEffortChange?.(value as EffortChoice)}
         /* In a narrow message box the light bulb stands for the effort (`globals.css`). */
-        {...(isPlain ? {} : { renderValue: (option: { label?: string }) => <span data-composer-word="">{option.label}</span> })}
+        {...(isPlain || isSheet ? {} : { renderValue: (option: { label?: string }) => <span data-composer-word="">{option.label}</span> })}
         isDisabled={!onEffortChange || answering !== null}
         disabledMessage={onEffortChange && answering === null ? undefined : effortHint}
       />
+    </>
+  )
+}
+
+/** A row of the sheet: what it is, then the control. */
+function SheetRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <HStack gap={3} vAlign="center" hAlign="between">
+      <Text weight="medium">{label}</Text>
+      {children}
+    </HStack>
+  )
+}
+
+/** A phone's one button for the model, and the sheet it opens with every choice of this chat, named. */
+function PhoneSettings({ label, icon, isOpen, onOpenChange, children }: { label: string; icon?: ReactNode; isOpen: boolean; onOpenChange(isOpen: boolean): void; children: ReactNode }) {
+  return (
+    <>
+      <Button label={`Model and settings: ${label}`} variant="ghost" size="sm" icon={icon} onClick={() => onOpenChange(true)} aria-haspopup="dialog" xstyle={menuStyles.phone}>{label}</Button>
+      <BottomSheet isOpen={isOpen} onOpenChange={onOpenChange} label="Model and settings" height="hug" padding={4}>
+        <VStack gap={4} data-composer-sheet="">{children}</VStack>
+      </BottomSheet>
     </>
   )
 }
@@ -250,7 +275,7 @@ export function Composer({
   density = 'balanced',
   extraActions,
   modeControl,
-  slim = false,
+  slim: slimProp = false,
   tucked = false,
   canAttach = true,
   coding,
@@ -309,7 +334,10 @@ export function Composer({
   }
 }) {
   const toast = useToast()
-  const placeholder = placeholderProp ?? (slim ? 'Reply…' : 'Message Agentry…')
+  // On a phone every chat has the same box: one line until it is used. Over a canvas it is opened on purpose, so it is open.
+  const isPhone = useIsPhone() && !tucked
+  const slim = slimProp && !isPhone
+  const placeholder = placeholderProp ?? (slimProp ? 'Reply…' : 'Message Agentry…')
   const [value, setValue] = useState(initialValue)
   const [sending, setSending] = useState(false)
   // Stop is offered once a send is slow (not at once: a double click on Send would take the message back).
@@ -322,10 +350,12 @@ export function Composer({
   const takeBack = useRef<(() => void) | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
   const editor = useRef<ChatComposerInputHandle | null>(null)
-  const refocus = useRef(autoFocus)
+  // A phone's keyboard comes up when the person asks for it, not with the page or after each message.
+  const refocus = useRef(autoFocus && !isPhone)
   const attachments = useAttachments()
   const picker = useRef<HTMLInputElement | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
   // The tool and whether "New session" was picked from the `@` menu, until the message is sent.
   const picked = useRef<{ tool: string; newSession: boolean } | null>(null)
 
@@ -333,6 +363,10 @@ export function Composer({
   useEffect(() => {
     if (!sending && !isDisabled && refocus.current && focusEditor(root.current)) refocus.current = false
   }, [sending, isDisabled])
+
+  // The recording's controls take the menus' place: a phone has no room for both.
+  const [recording, setRecording] = useState(false)
+  const box = usePhoneBox(root, isPhone, value.trim() !== '' || attachments.items.length > 0 || quote != null || recording || sending)
 
   const submitRef = useRef<(text: string) => Promise<void>>(async () => {})
   const app = useMemo(() => APP_COMMANDS.filter((c) => appHandlers?.[c.name]), [appHandlers])
@@ -379,6 +413,7 @@ export function Composer({
 
   /** Opens the model or effort menu by clicking its trigger. */
   const openMenu = (menu: 'model' | 'effort'): boolean => {
+    if (isPhone) { setSheetOpen(true); return true }
     const trigger = root.current?.querySelector<HTMLElement>(`[aria-label="${menu === 'model' ? 'Model' : 'Reasoning effort'}"]:not([disabled])`)
     trigger?.click()
     return trigger != null
@@ -418,13 +453,14 @@ export function Composer({
       attachments.clear()
       picked.current = null
       setValue('')
+      if (isPhone) { (document.activeElement as HTMLElement | null)?.blur(); box.close() }
     } catch (error) {
       if (error instanceof AppCommandError) toast({ type: 'error', body: error.message })
       // Otherwise the caller shows the error; either way the text comes back so it can be sent again.
       setValue(text)
     } finally {
       takeBack.current = null
-      refocus.current = true
+      refocus.current = !isPhone
       setSending(false)
     }
   }
@@ -479,17 +515,27 @@ export function Composer({
     const before = inEditor ? caret.anchorNode!.textContent!.slice(0, caret.anchorOffset) : value
     editor.current?.insertText(before === '' || /\s$/.test(before) ? words : ` ${words}`)
   }
-  // The recording's controls take the menus' place: a phone has no room for both.
-  const [recording, setRecording] = useState(false)
   const speak = <VoiceInput onWords={addWords} onRecording={setRecording} isDisabled={isDisabled || sending} />
 
-  const attach = canAttach && <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
+  const attach = canAttach && <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim || isPhone ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
   // The chosen one stays, so the chat can always go back to Agentry.
   const brainChoices = coding?.run === undefined || coding.brain === undefined ? [] : coding.tools.filter((tool) => tool.reason === undefined || tool.id === coding.brain!.tool)
   const brainMenu = coding?.brain !== undefined && brainChoices.length > 0
     ? <Selector label="Brain" isLabelHidden size="sm" variant="ghost" value={coding.brain.tool !== null && brainChoices.some((tool) => tool.id === coding.brain!.tool) ? coding.brain.tool : ''} onChange={(next) => coding.brain!.onChange(next === null || next === '' ? null : next)} options={[{ value: '', label: 'Agentry', icon: brainIcon(null) }, ...brainChoices.map((tool) => ({ value: tool.id, label: tool.name, icon: brainIcon({ tool: tool.id }, tool.name) }))]} />
     : null
   const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} hasShortNames={density !== 'spacious'} /> : null
+
+  // What the phone's one button says: who answers, or the model and how hard it thinks.
+  const answering = settings?.outside?.value ?? null
+  const shownEffort = settings?.onEffortChange !== undefined && toolSettings === undefined && settings.effort !== 'auto' ? EFFORTS.find((effort) => effort.value === settings.effort)?.label : undefined
+  const phoneLabel = shownTool !== undefined ? shownTool.name : answering !== null ? brainName(answering, settings?.outside?.harnesses ?? []) : [settings?.model.slice(settings.model.lastIndexOf('/') + 1) || 'Model', shownEffort].filter(Boolean).join(' · ')
+  const phoneSettings = isPhone && (settings || brainMenu) ? (
+    <PhoneSettings label={phoneLabel} icon={shownTool !== undefined ? brainIcon({ tool: shownTool.id }, shownTool.name) : answering !== null ? brainIcon(answering, phoneLabel) : undefined} isOpen={sheetOpen} onOpenChange={setSheetOpen}>
+      {brainMenu && <SheetRow label="Who answers">{brainMenu}</SheetRow>}
+      {settings && <ModelMenus settings={toolSettings ?? settings} isSheet hasShortNames />}
+      {modeControl && <SheetRow label="Asks before it acts">{modeControl}</SheetRow>}
+    </PhoneSettings>
+  ) : null
 
   const controls = (attach || extraActions || brainMenu || menus || modeControl) && (
       <HStack gap={2} hAlign="between" vAlign="center" data-composer-controls="">
@@ -521,8 +567,9 @@ export function Composer({
         attachments.add(files)
       }}
       data-dragging={dragging || undefined}
-      data-tall={density === 'spacious' || undefined}
+      data-tall={(density === 'spacious' && !isPhone) || undefined}
       data-slim={slim || undefined}
+      data-phone-box={isPhone ? (box.isOpen ? 'open' : 'closed') : undefined}
       data-tucked={tucked || undefined}
       style={dragging ? { outline: '2px dashed var(--color-accent)', outlineOffset: 2, borderRadius: 16 } : undefined}
     >
@@ -551,8 +598,8 @@ export function Composer({
       isStopShown={stopShown}
       isDisabled={isDisabled || sending}
       placeholder={placeholder}
-      density={density}
-      input={<ChatComposerInput handleRef={editor} triggers={triggers} maxRows={density === 'spacious' ? 14 : undefined} />}
+      density={isPhone ? 'compact' : density}
+      input={<ChatComposerInput handleRef={editor} triggers={triggers} maxRows={density === 'spacious' && !isPhone ? 14 : undefined} />}
       drawer={
         attachments.items.length > 0 || quote ? (
           <ChatComposerDrawer>
@@ -561,9 +608,9 @@ export function Composer({
           </ChatComposerDrawer>
         ) : undefined
       }
-      sendButton={<ChatSendButton isDisabled={attachments.uploading && !stopShown ? true : undefined} />}
-      footerActions={slim ? undefined : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-lead="">{attach}{extraActions}{modeControl}</HStack>}
-      sendActions={slim ? speak : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-tail="">{recording ? null : <>{brainMenu}{menus}</>}{speak}</HStack>}
+      sendButton={!box.isOpen && !stopShown ? <></> : <ChatSendButton isDisabled={attachments.uploading && !stopShown ? true : undefined} />}
+      footerActions={slim ? undefined : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-lead="">{attach}{box.isOpen && extraActions}{isPhone ? box.isOpen && phoneSettings : modeControl}</HStack>}
+      sendActions={slim ? speak : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-tail="">{recording || isPhone ? null : <>{brainMenu}{menus}</>}{speak}</HStack>}
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />
     {slim && controls}

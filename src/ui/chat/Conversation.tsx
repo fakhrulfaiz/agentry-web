@@ -31,7 +31,7 @@ import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { VStack } from '@astryxdesign/core/VStack'
-import { XMarkIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ChevronDownIcon, ListBulletIcon, RectangleGroupIcon, ServerStackIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
@@ -47,7 +47,7 @@ import { useSkillCommands, useSkillsLoader } from '@/skills/skills-store'
 import { goToLogin, useConversation, type ActionAnswer, type ClosedReason } from '@/chat/use-conversation'
 import { ErrorBanner, isUnavailable } from '@/ui/errors/ErrorBanner'
 import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
-import { ChatEnvironmentChip } from './ChatEnvironmentChip'
+import { ChatEnvironmentChip, useEnvironmentChip } from './ChatEnvironmentChip'
 import { SignInHandoffContext } from './sign-in-handoff'
 import { ChatTitleMenu } from '@/ui/shell/ChatTitleMenu'
 import { RenameDialog, SESSIONS_CHANGED, type SessionRef } from '@/ui/shell/session-actions'
@@ -59,6 +59,7 @@ import { BrowserAutoOpen } from '@/ui/preview/BrowserView'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 import { CanvasAutoOpen } from '@/ui/preview/CanvasView'
 import { useSessionView, ViewTabs, type ViewOption } from '@/ui/shell/ViewTabs'
+import { useIsPhone } from '@/ui/shell/use-is-phone'
 import { buildTrajectory, type TrajectoryRecord } from '@/ui/trajectory/build-trajectory'
 import { TrajectoryView } from '@/ui/trajectory/TrajectoryView'
 import { useChatSettings, withSettings } from './chat-settings'
@@ -128,14 +129,19 @@ function sandboxEnvironmentProp(environment: { type?: string; environment_id?: u
   return environment?.type === 'sandbox' && typeof environment.environment_id === 'string' ? { environmentId: environment.environment_id } : {}
 }
 
-/** Workspace button in the chat header (opens the panel's Start page); also opens `?file=<path>` (from the Artifacts page) once. */
-function PreviewControls() {
+/** Opens `?file=<path>` (from the Artifacts page) once, on every screen. */
+function OpenLinkedFile() {
   const { actions } = usePreviewPanel()
   useEffect(() => {
     const file = new URLSearchParams(window.location.search).get('file')
     if (file) actions.openFile(file)
   }, [actions])
-  const { state } = usePreviewPanel()
+  return null
+}
+
+/** Workspace button in the chat header (opens the panel's Start page). */
+function PreviewControls() {
+  const { actions, state } = usePreviewPanel()
   return (
     <IconButton
       label={state.open ? 'Close workspace panel' : 'Open workspace panel'}
@@ -144,6 +150,41 @@ function PreviewControls() {
       size="sm"
       icon={<Icon icon={PanelRightIcon} size="sm" />}
       onClick={actions.toggle}
+    />
+  )
+}
+
+/** The open chat's top row: its title, then the canvas, where it runs and the workspace; on a phone all but the title is behind ⋯. */
+function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }: {
+  session: OAIAgentSession | null
+  isBlank: boolean
+  view: View
+  onView(view: View): void
+  /** Absent while the chat has nothing for the canvas. */
+  onOpenCanvas?: (() => void) | undefined
+  connection: ReactNode
+}) {
+  const { actions } = usePreviewPanel()
+  const chip = useEnvironmentChip(session?.environment)
+  if (session === null || isBlank) return <TopBar status={connection} />
+  return (
+    <TopBar
+      title={<ChatTitleMenu sessionId={session.id} metadata={session.metadata} />}
+      end={
+        <>
+          {onOpenCanvas && <Button label="Open in canvas" size="sm" variant="secondary" onClick={onOpenCanvas} />}
+          <ChatEnvironmentChip environment={session.environment} />
+          <PreviewControls />
+        </>
+      }
+      menu={[
+        ...VIEWS.filter((other) => other.value !== view).map((other) => ({ label: other.label, icon: <Icon icon={other.value === 'chat' ? ChatBubbleLeftIcon : ListBulletIcon} />, onClick: () => onView(other.value) })),
+        { label: 'Files and terminal', icon: <Icon icon={PanelRightIcon} />, onClick: actions.toggle },
+        ...(onOpenCanvas ? [{ label: 'Open in canvas', icon: <Icon icon={RectangleGroupIcon} />, onClick: onOpenCanvas }] : []),
+        { type: 'divider' as const },
+        { label: `Runs on: ${chip.label}`, description: chip.description, icon: <Icon icon={ServerStackIcon} />, isDisabled: true },
+      ]}
+      status={connection}
     />
   )
 }
@@ -199,6 +240,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const settings = useChatSettings(session)
   const [missing, setMissing] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
+  const isPhone = useIsPhone()
   const [view, setView] = useSessionView<View>(sessionId, VIEW_VALUES, 'chat')
   const [selected, setSelected] = useState<string | null>(null)
   const [reveal, setReveal] = useState<string | null>(null)
@@ -699,22 +741,21 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     <SessionFilesContext.Provider value={session?.id ?? null}>
     <HStack gap={0} xstyle={styles.page}>
     <VStack xstyle={[styles.page, styles.column]}>
-      <TopBar
-        title={session && !blank ? <ChatTitleMenu sessionId={session.id} metadata={session.metadata} /> : undefined}
-        end={
-          <HStack gap={2} vAlign="center">
-            {session && !blank && (canvasMade !== undefined || canvasApp !== undefined) && <Button label="Open in canvas" size="sm" variant="secondary" onClick={openCanvas} />}
-            {session && !blank && <ChatEnvironmentChip environment={session.environment} />}
-            {session && !blank && <PreviewControls />}
-            <ConnectionPill connection={connection} />
-          </HStack>
-        }
+      <OpenLinkedFile />
+      <ChatTopBar
+        session={session}
+        isBlank={blank}
+        view={shown}
+        onView={setView}
+        onOpenCanvas={canvasMade !== undefined || canvasApp !== undefined ? openCanvas : undefined}
+        connection={<ConnectionPill connection={connection} />}
       />
       {closedReason && <Banner status="warning" container="section" {...CLOSED_NOTICE[closedReason]} />}
       {failure?.limit && <UsageLimitBanner message={failure.message} />}
       {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={() => failure.retry?.()} />}
       <VStack xstyle={styles.views}>
-        {!blank && <ViewTabs views={VIEWS} value={view} onChange={setView} hasFade={shown === 'chat'} />}
+        {/* A phone has the choice behind ⋯; the pill is its way back. */}
+        {!blank && (!isPhone || shown === 'trajectory') && <ViewTabs views={VIEWS} value={view} onChange={setView} hasFade={shown === 'chat'} />}
         <VStack xstyle={[styles.chat, shown !== 'chat' && styles.inactive]} inert={shown !== 'chat'} data-testid="chat-pane">
           {chatLayout}
         </VStack>

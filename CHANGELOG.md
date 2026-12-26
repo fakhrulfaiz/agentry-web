@@ -2,6 +2,10 @@
 
 All notable changes to Agentry Web are recorded here.
 
+## Unreleased
+
+- 2026-12-26: **A calmer phone view** (below 768px; the computer view stays). One top row: the menu, the chat's title and ⋯, which has Trajectory, files, the canvas and where the chat runs. The menu comes from the left, its pages have names (the rest under More), only the chats scroll, and your profile and Settings stay at the bottom. The message box is one line until you tap it; then it opens with one button for the model, effort and approvals. Stop always shows while the agent works, also in bot chats. A chat uses the whole width.
+
 ## 0.11.0
 
 - 2026-12-26: **See who did what, and when.** A chat where two or more subagents work shows them as lines that split and come together, live, and folds to one row when the answer is there. Trajectory shows the same picture for the whole chat, and a new **Story** view tells what happened in plain sentences (Details is the list as before). The Tasks tab's Flow view and the runs of a workflow use the picture too. Each line says what that agent does now, or what came out, and who needs you. It shows only times that were recorded.
