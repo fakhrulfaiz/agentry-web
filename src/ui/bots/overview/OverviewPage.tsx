@@ -16,6 +16,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Item } from '@astryxdesign/core/Item'
 import { Link } from '@astryxdesign/core/Link'
 import { List } from '@astryxdesign/core/List'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
@@ -42,12 +43,15 @@ import { useBotRoster } from '@/ui/bots/use-bot-roster'
 import { botComputerRow } from '@/ui/bots/computer'
 import { useProblems } from '@/problems/use-problems'
 import { ProblemRows } from '@/ui/problems/ProblemRows'
+import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { LiveScreenThumb } from '@/ui/shared/LiveScreenThumb'
 import { ActiveBotCard, ReadyBotTile, StateWord } from './ActiveBotCard'
+import { BotBoard } from './BotBoard'
 import { loadComingUp, type ComingUp } from './coming-up'
 import { finishedRecently, finishedToday, lastActiveWords, nextRunWords, statusDetail, statusHeadline, type OverviewChat } from './overview-sections'
 
 const REFRESH_MS = 10_000
+const LOOKS = ['list', 'board'] as const
 /** Idle bots shown as tiles while none works; the full list is beside them. */
 const READY_SHOWN = 6
 /** Routine runs listed under Coming up. */
@@ -123,6 +127,7 @@ export function OverviewPage() {
   const { problems, refresh: refreshProblems } = useProblems()
   const needCount = roster.needs.length + problems.length
   const [showAll, setShowAll] = useState(false)
+  const [look, setLook] = useStoredChoice('overview-look', 'list', LOOKS)
   const [menuError, setMenuError] = useState<string | null>(null)
   const { addBot, error: addError, busy } = useNewBot()
   const { refresh } = roster
@@ -250,7 +255,13 @@ export function OverviewPage() {
         {!loaded && <LoadingShape />}
         {loaded && !isEmpty && (
           <VStack gap={1}>
-            <PageTitle>Overview</PageTitle>
+            <HStack gap={2} justify="between" align="center">
+              <PageTitle>Overview</PageTitle>
+              <SegmentedControl label="Show as" size="sm" value={look} onChange={(value) => setLook(value === 'board' ? 'board' : 'list')}>
+                <SegmentedControlItem value="list" label="List" />
+                <SegmentedControlItem value="board" label="Board" />
+              </SegmentedControl>
+            </HStack>
             {/* One quiet line; it only raises its voice when something needs you. */}
             <Text color="secondary">
               {needCount > 0 && <Text weight="semibold" xstyle={styles.needs}>{statusHeadline(needCount)}</Text>}
@@ -268,7 +279,8 @@ export function OverviewPage() {
             actions={<Button label="New bot" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" isLoading={busy} onClick={() => void addBot()} />}
           />
         )}
-        {loaded && !isEmpty && (
+        {loaded && !isEmpty && look === 'board' && <BotBoard rows={rows} roster={roster} problems={problems} />}
+        {loaded && !isEmpty && look === 'list' && (
           <div {...stylex.props(styles.columns)}>
             <VStack gap={6}>
               {needCount > 0 && (

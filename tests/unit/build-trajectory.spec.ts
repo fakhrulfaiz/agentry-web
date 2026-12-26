@@ -10,6 +10,8 @@ import {
   type SubagentRun,
 } from '@/ui/trajectory/build-trajectory'
 import { STATUS } from '@/ui/trajectory/labels'
+import { turnLanes } from '@/ui/trajectory/lanes'
+import { storyOf } from '@/ui/trajectory/story'
 import delegation from '../fixtures/live/subagent.json'
 import live from '../fixtures/live/web-search.json'
 
@@ -175,5 +177,50 @@ describe('search and the interval filter', () => {
       ['turn', 'Turn 2'],
     ])
     expect(spans[2].end).toBeUndefined()
+  })
+})
+
+describe('an agent such as Claude Code that answers instead of the chat\'s own loop', () => {
+  const at = (from: number | undefined, to?: number) => ({ timing: { ...(from === undefined ? {} : { started_at_ms: from * 1000 }), ...(to === undefined ? {} : { completed_at_ms: to * 1000 }) } })
+  const base = { turn_id: 'turn_r1', subagent_id: 'r1', status: 'completed' }
+  const items = [
+    { ...base, id: 'r1_user', type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Add both numbers' }], ...at(undefined, 100) },
+    { ...base, id: 's1', type: 'function_call', name: 'Agent', call_id: 's1', arguments: '{"description":"Read a.txt","prompt":"Read it"}', ...at(102, 110) },
+    { ...base, id: 's2', type: 'function_call', name: 'Agent', call_id: 's2', arguments: '{"description":"Read b.txt"}', ...at(103, 104) },
+    { ...base, id: 's3', type: 'function_call', name: 'Read', call_id: 's3', arguments: '{"file_path":"/w/a.txt"}', parent_call_id: 's1', ...at(105, 106) },
+    { ...base, id: 's4', type: 'function_call', name: 'Read', call_id: 's4', arguments: '{"file_path":"/w/b.txt"}', parent_call_id: 's2', ...at(105, 109) },
+    { ...base, id: 's5', type: 'function_call', name: 'mcp__agentry__delegate', call_id: 's5', arguments: '{"to":"Reviewer (Yours)","task":"Check"}', ...at(110, 111) },
+    { ...base, id: 's6', type: 'function_call_output', call_id: 's5', output: 'started subagent child-9', ...at(undefined, 111) },
+    { ...base, id: 's7', type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Eight' }], ...at(120, 124) },
+  ] as unknown as StoredSessionItem[]
+  const turn = (id: string, from: number, to: number) => ({ id, status: 'completed', created_at: from, started_at: from, completed_at: to }) as OAITurn
+  const run = (over: object): SubagentRun => ({ subagent: { id: 'r1', name: 'Claude Code', status: 'closed', created_at: 100, direct: true, task: 'Add both numbers', ...over } as SubagentRun['subagent'], turns: [turn('turn_r1', 100, 125)], items })
+  const child: SubagentRun = { subagent: { id: 'child-9', status: 'closed', created_at: 110 } as SubagentRun['subagent'], turns: [turn('turn_c', 111, 119)], items: [] }
+
+  it('as the brain its run is a turn, with a lane for each helper: its own and Agentry\'s', () => {
+    const t = buildTrajectory([], [], [run({ brain: true }), child])
+    expect(t.turns.map((x) => [x.id, x.status, x.endedAt])).toEqual([['turn_r1', 'completed', 125]])
+    const lanes = turnLanes(t.turns, { leadName: 'Ada' })
+    expect(lanes.map((l) => [l.name, l.parentId, l.bars.map((b) => b.label).join()])).toEqual([
+      ['Ada', undefined, 'Write'],
+      ['Read a.txt', 'lead', 'Read a file'],
+      ['Read b.txt', 'lead', 'Read a file'],
+      ['Reviewer', 'lead', 'Work'],
+    ])
+    // Answered at once and worked on: its last step says how long.
+    expect(t.turns[0].records.find((r) => r.id === 'r1/s2')?.endedAt).toBe(109)
+    expect(storyOf(t.turns[0]).map((l) => l.what)).toEqual(['asked', 'gave work to', 'read', 'read', 'gave work to', 'answered'])
+  })
+
+  it('sent with @ it has a lane of its own that nobody gave away', () => {
+    const t = buildTrajectory([], [], [run({ brain: false }), child])
+    const lanes = turnLanes(t.turns, { leadName: 'Ada' })
+    expect(lanes.map((l) => [l.name, l.parentId])).toEqual([['Ada', undefined], ['Claude Code', undefined], ['Read a.txt', 'r1'], ['Read b.txt', 'r1'], ['Reviewer', 'r1']])
+    expect(storyOf(t.turns[0]).slice(0, 2)).toMatchObject([{ who: 'you', what: 'asked' }, { who: 'you', what: 'gave this to', chip: 'Claude Code' }])
+  })
+
+  it('steps whose call was not kept stay with the agent', () => {
+    const t = buildTrajectory([], [], [{ ...run({ brain: true }), items: items.filter((i) => i.id !== 's1') }])
+    expect(t.turns[0].records.map((r) => r.id)).toContain('r1/s3')
   })
 })

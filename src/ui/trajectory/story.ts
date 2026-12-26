@@ -22,6 +22,8 @@ export interface StoryLine {
 /** Thinking shorter than this is left out: it comes before almost every step. */
 const LONG_THOUGHT = 5
 const QUOTE_MAX = 160
+/** Work given to several within this many seconds is one sentence. */
+const TOGETHER = 5
 
 const quoteOf = (value: unknown) => firstLine((typeof value === 'string' ? value : '').replace(/^#+\s*/gm, '').replace(/[*_`]+/g, ''), QUOTE_MAX)
 
@@ -83,7 +85,7 @@ export function storyOf(turn: TrajectoryTurn): StoryLine[] {
     const line = lineOf(record, LEAD, record.id === answer)
     at = record.startedAt ?? at
     const handedOver = line !== null && record.name !== undefined && startsHelper(record.name) && line.state === 'done'
-    if (handedOver && calls !== null) {
+    if (handedOver && calls !== null && at - (calls.at ?? at) <= TOGETHER) {
       calls.ids.push(record.id)
       calls.chip = `${calls.ids.length} subagents`
     } else {

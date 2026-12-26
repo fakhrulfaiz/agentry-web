@@ -226,6 +226,7 @@ test('the Trajectory view shows the turn, its tool rows and an inspector, and re
   await expect(composer(page)).toHaveCount(0)
   const turn = page.getByRole('region', { name: 'Turn 1' })
   for (const label of ['Input', 'Output', 'Think', 'Time']) await expect(turn.getByText(label, { exact: true })).toBeVisible()
+  await page.getByRole('radio', { name: 'Details' }).click()
   const fetchRow = page.getByTestId('trajectory-row').filter({ hasText: 'web_fetch' })
   await expect(fetchRow).toBeVisible()
   await expect(page.getByTestId('trajectory-span')).toHaveCount(1) // the turn; items have no timing
