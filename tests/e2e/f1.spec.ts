@@ -224,9 +224,11 @@ test('the Trajectory view shows the turn, its tool rows and an inspector, and re
   const views = page.getByRole('group', { name: 'Views' })
   await views.getByRole('button', { name: 'Trajectory' }).click()
   await expect(composer(page)).toHaveCount(0)
+  // It opens as a story; the times and rows are under Details.
+  await expect(page.getByTestId('story-line').first()).toContainText('You asked')
+  await page.getByRole('radio', { name: 'Details' }).click()
   const turn = page.getByRole('region', { name: 'Turn 1' })
   for (const label of ['Input', 'Output', 'Think', 'Time']) await expect(turn.getByText(label, { exact: true })).toBeVisible()
-  await page.getByRole('radio', { name: 'Details' }).click()
   const fetchRow = page.getByTestId('trajectory-row').filter({ hasText: 'web_fetch' })
   await expect(fetchRow).toBeVisible()
   await expect(page.getByTestId('trajectory-span')).toHaveCount(1) // the turn; items have no timing
