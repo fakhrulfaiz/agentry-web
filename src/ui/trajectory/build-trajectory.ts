@@ -16,13 +16,17 @@
  * Assistant record "Step k" (k counts steps in the turn). Tool calls belong to
  * the step before them (`stepId`), which is what the Calls fold groups.
  *
+ * An agent such as Claude Code that answers instead of Agentry's own loop
+ * leaves no turn: each of its runs is a turn here, with its steps as the
+ * chat's own. Helpers it starts itself nest under their call.
+ *
  * Status: a tool call is completed or failed once its output arrives; without
  * output it is pending while its turn runs, and settles with the turn
  * (completed, failed when the turn failed, cancelled when it was stopped).
  * Steps are pending while their turn runs; the last step of a failed or
  * cancelled turn takes that status.
  */
-import { delegationAsk, isDelegation } from '@/chat/delegation'
+import { delegationAsk, isOwnHelper, startsHelper } from '@/chat/delegation'
 import type { OAIItemTiming, OAISubagent, OAITokenUsage, OAITurn, StoredSessionItem, TurnStatus } from '@/api/types'
 
 export type RecordKind = 'user' | 'assistant' | 'tool' | 'subtool'
@@ -63,7 +67,10 @@ export interface TrajectoryRecord {
   stepId?: string
   /** A subagent's activity under the call that delegated to it. */
   subcalls?: TrajectoryRecord[]
+  /** The run it started: a subagent's id, or this record's own id for a helper an agent started inside its run. */
   subagentId?: string
+  /** The person sent the work, not the chat's agent (`@Claude Code …`). */
+  isDirect?: boolean
 }
 
 export interface TrajectoryTurn {
@@ -131,8 +138,10 @@ export function argumentSummary(args: unknown): string {
 interface Scope {
   /** Prefix for record ids (a subagent's items reuse the parent's item ids). */
   prefix: string
-  /** Subtool records point at this chat row; otherwise each record at its own item. */
+  /** The chat row that shows the records; absent: each record at its own item. */
   chatItemId?: string
+  /** The records belong to a call (subtools). */
+  isNested?: boolean
   turnStatus(turnId: string): TurnStatus | undefined
   model?: string
 }
@@ -183,7 +192,7 @@ function recordsOf(items: StoredSessionItem[], scope: Scope): TrajectoryRecord[]
   const stepCount = new Map<string, number>()
   const lastStep = new Map<string, TrajectoryRecord>()
   const calls = new Map<string, TrajectoryRecord>()
-  const sub = scope.chatItemId !== undefined
+  const sub = scope.isNested === true
 
   const make = (kind: Exclude<RecordKind, 'subtool'>, itemId: string, turnId: string, fields: Partial<TrajectoryRecord>): TrajectoryRecord => ({
     id: `${scope.prefix}${itemId}`,
@@ -231,7 +240,7 @@ function recordsOf(items: StoredSessionItem[], scope: Scope): TrajectoryRecord[]
         step.output = text
         if (text.trim()) {
           step.title = firstLine(plain(text))
-          if (!sub) step.chatItemId = item.id
+          if (!sub && scope.chatItemId === undefined) step.chatItemId = item.id
         }
         break
       }
@@ -291,6 +300,40 @@ function recordsOf(items: StoredSessionItem[], scope: Scope): TrajectoryRecord[]
   return out
 }
 
+const textValue = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined)
+const argsOf = (record: TrajectoryRecord): Record<string, unknown> => (record.input && typeof record.input === 'object' ? (record.input as Record<string, unknown>) : {})
+
+/** The records of an agent's run, each helper it started itself under the call that started it. */
+function runRecords(items: StoredSessionItem[], scope: Scope): TrajectoryRecord[] {
+  const ids = new Set(items.map((item) => item.id))
+  // The items kept of a run are limited, so a call can be missing: then its steps stay with the agent.
+  const parentOf = (item: StoredSessionItem) => (item.parent_call_id !== undefined && ids.has(item.parent_call_id) ? item.parent_call_id : undefined)
+  const records = recordsOf(items.filter((item) => parentOf(item) === undefined), scope)
+  const nest = (list: TrajectoryRecord[]) => {
+    for (const record of list) {
+      const inner = items.filter((item) => { const parent = parentOf(item); return parent !== undefined && `${scope.prefix}${parent}` === record.id })
+      if (inner.length === 0 && !(record.name !== undefined && isOwnHelper(record.name))) continue
+      const args = argsOf(record)
+      record.subagentId = record.id
+      record.title = firstLine(textValue(args.description) ?? textValue(args.subagent_type) ?? 'Helper', 80)
+      const prompt = textValue(args.prompt)
+      if (prompt) record.prompt = prompt
+      record.subcalls = recordsOf(inner, { ...scope, isNested: true, chatItemId: record.chatItemId })
+      // One in the background is answered at once and works on: its last step says how long.
+      const last = Math.max(...record.subcalls.map((r) => r.endedAt ?? r.startedAt ?? 0), 0)
+      if (record.endedAt !== undefined && last > record.endedAt) record.endedAt = last
+      nest(record.subcalls)
+    }
+  }
+  nest(records)
+  return records
+}
+
+const itemsOf = (run: SubagentRun) => (run.items ?? []).map(({ subagent_id: _child, ...item }) => item as StoredSessionItem)
+
+/** The row of the chat that shows a run the person started directly. */
+const directRow = (runId: string) => `subagent:${runId}`
+
 function runStatus(run: SubagentRun): RecordStatus {
   const last = run.turns.at(-1)
   if (!last) return run.subagent.status === 'closed' ? 'completed' : 'pending'
@@ -306,25 +349,29 @@ export function buildTrajectory(turns: OAITurn[], items: StoredSessionItem[], su
     { prefix: '', turnStatus: (id) => statusOf.get(id), ...(options.model ? { model: options.model } : {}) },
   )
 
-  // Subagent activity nests under the call that started it ("started subagent <id>").
-  for (const record of records) {
-    if (record.kind !== 'tool' || record.name === undefined || !isDelegation(record.name) || record.name === 'delegate_to_bot' || typeof record.output !== 'string') continue
-    const run = subagents.find((r) => (record.output as string).includes(r.subagent.id))
-    const args = record.input && typeof record.input === 'object' ? (record.input as Record<string, unknown>) : {}
-    const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
-    const description = text(args.description) ?? delegationAsk(args).name
-    if (description) record.title = firstLine(description, 80)
-    const prompt = text(args.prompt) ?? text(args.task)
-    if (prompt) record.prompt = prompt
-    const model = run?.subagent.model ?? text(args.model)
-    if (model) record.model = model
-    if (!run) continue
+  // Subagent activity nests under the call that started it ("started subagent <id>"), at any depth.
+  const link = (list: TrajectoryRecord[], above: ReadonlySet<string>) => {
+    for (const record of list) {
+      if ((record.subKind ?? record.kind) !== 'tool' || record.name === undefined) continue
+      if (record.subcalls) { link(record.subcalls, above); continue }
+      if (!startsHelper(record.name) || record.name === 'delegate_to_bot' || typeof record.output !== 'string') continue
+      const run = subagents.find((r) => !above.has(r.subagent.id) && (record.output as string).includes(r.subagent.id))
+      const args = argsOf(record)
+      const description = textValue(args.description) ?? delegationAsk(args).name
+      if (description) record.title = firstLine(description, 80)
+      const prompt = textValue(args.prompt) ?? textValue(args.task)
+      if (prompt) record.prompt = prompt
+      const model = run?.subagent.model ?? textValue(args.model)
+      if (model) record.model = model
+      if (!run) continue
+      nestRun(record, run, model)
+      link(record.subcalls!, new Set([...above, run.subagent.id]))
+    }
+  }
+  const nestRun = (record: TrajectoryRecord, run: SubagentRun, model: string | undefined) => {
     const childStatus = new Map(run.turns.map((t) => [t.id, t.status]))
     record.subagentId = run.subagent.id
-    record.subcalls = recordsOf(
-      (run.items ?? []).map(({ subagent_id: _child, ...item }) => item as StoredSessionItem),
-      { prefix: `${run.subagent.id}/`, chatItemId: record.chatItemId, turnStatus: (id) => childStatus.get(id), ...(model ? { model } : {}) },
-    )
+    record.subcalls = runRecords(itemsOf(run), { prefix: `${run.subagent.id}/`, chatItemId: record.chatItemId, isNested: true, turnStatus: (id) => childStatus.get(id), ...(model ? { model } : {}) })
     const first = run.turns[0]
     const last = run.turns.at(-1)
     const start = first?.started_at ?? first?.created_at
@@ -338,6 +385,23 @@ export function buildTrajectory(turns: OAITurn[], items: StoredSessionItem[], su
     // The call's own status follows the run it started.
     record.status = status
   }
+  link(records, new Set())
+
+  // A run the person started without a turn of the chat's agent: the chat's brain answering, or `@Claude Code …`.
+  const directTurns = subagents.filter((run) => run.subagent.direct === true).flatMap((run): { turn: OAITurn; records: TrajectoryRecord[] }[] => {
+    const turn = run.turns[0]
+    if (turn === undefined) return []
+    const id = run.subagent.id
+    const own = runRecords(itemsOf(run), { prefix: `${id}/`, chatItemId: directRow(id), turnStatus: (turnId) => run.turns.find((t) => t.id === turnId)?.status })
+    if (run.subagent.brain === true) {
+      link(own, new Set([id]))
+      return [{ turn, records: own }]
+    }
+    const call: TrajectoryRecord = { id: `${id}/call`, kind: 'tool', chatItemId: directRow(id), turnId: turn.id, status: 'pending', title: run.subagent.name ?? 'Subagent', name: 'delegate', input: { to: run.subagent.name, task: run.subagent.task }, isDirect: true }
+    nestRun(call, run, undefined)
+    link(call.subcalls!, new Set([id]))
+    return [{ turn, records: [...own.filter((r) => r.kind === 'user'), call] }]
+  })
 
   const byTurn = new Map<string, TrajectoryRecord[]>()
   const between: TrajectoryRecord[] = []
@@ -348,7 +412,8 @@ export function buildTrajectory(turns: OAITurn[], items: StoredSessionItem[], su
       else byTurn.set(record.turnId, [record])
     } else between.push(record)
   }
-  const ordered = top
+  for (const direct of directTurns) byTurn.set(direct.turn.id, direct.records)
+  const ordered = [...top, ...directTurns.map((direct) => direct.turn)]
     .map((turn, i) => ({ turn, i }))
     .sort((a, b) => a.turn.created_at - b.turn.created_at || a.i - b.i)
     .map(({ turn }, index): TrajectoryTurn => ({

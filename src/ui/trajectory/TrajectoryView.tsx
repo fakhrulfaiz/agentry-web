@@ -1,8 +1,9 @@
 'use client'
 
 /**
- * The Trajectory view of a chat: a toolbar (Duration, fold toggles for
- * Turns / Calls / Subcalls, Search), the timing overview, and the ledger.
+ * The Trajectory view of a chat: a toolbar (Story or Details, Duration, fold
+ * toggles for Turns / Calls / Subcalls, Search), the timing overview (a lane
+ * per agent once there are subagents), and the story or the ledger.
  * The selected record's inspector opens in the right panel (a drawer on
  * narrow screens). The ledger stays at the tail as records arrive, until the
  * user scrolls up.
@@ -11,6 +12,7 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { ScrollableArea } from '@astryxdesign/core/ScrollableArea'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { VStack } from '@astryxdesign/core/VStack'
@@ -18,11 +20,15 @@ import { ClockIcon, ListBulletIcon, MagnifyingGlassIcon, QueueListIcon, Rectangl
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { SidePanelLayout } from '@/ui/shell/SidePanel'
 import { allRecords, recordsInInterval, searchRecords, timelineSpans, type Trajectory, type TrajectoryRecord } from './build-trajectory'
 import { Inspector } from './Inspector'
+import { turnLanes } from './lanes'
+import { LanesOverview } from './LanesOverview'
 import { Ledger, type Folds } from './Ledger'
 import { Overview, type Interval } from './Overview'
+import { Story } from './Story'
 
 const styles = stylex.create({
   page: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0 },
@@ -30,6 +36,9 @@ const styles = stylex.create({
 })
 
 const SEARCH_WIDTH = `calc(${spacingVars['--spacing-12']} * 4)`
+
+const NOBODY: ReadonlySet<string> = new Set()
+const LOOKS = ['story', 'details'] as const
 
 /** Unix seconds, ticking every second while `live`. */
 function useNow(live: boolean): number {
@@ -48,11 +57,17 @@ const intersect = (a: ReadonlySet<string> | null, b: ReadonlySet<string> | null)
 
 export function TrajectoryView({
   trajectory,
+  agentName = 'Agent',
+  waiting = NOBODY,
   selectedId,
   onSelect,
   onShowInChat,
 }: {
   trajectory: Trajectory
+  /** Who answers in this chat. */
+  agentName?: string
+  /** Subagents that wait for the person. */
+  waiting?: ReadonlySet<string>
   selectedId: string | null
   onSelect(id: string | null): void
   onShowInChat(record: TrajectoryRecord): void
@@ -67,6 +82,9 @@ export function TrajectoryView({
   const records = useMemo(() => allRecords(trajectory), [trajectory])
   const selected = records.find((r) => r.id === selectedId) ?? null
   const spans = useMemo(() => timelineSpans(trajectory), [trajectory])
+  const lanes = useMemo(() => turnLanes(trajectory.turns, { leadName: agentName, waiting }), [trajectory, agentName, waiting])
+  const turnSpans = useMemo(() => trajectory.turns.map((t) => ({ start: t.startedAt, ...(t.endedAt === undefined ? {} : { end: t.endedAt }) })), [trajectory])
+  const [look, setLook] = useStoredChoice('trajectory-look', 'story', LOOKS)
   const visible = useMemo(() => {
     const hits = query.trim() ? searchRecords(trajectory, query) : null
     const inRange = interval ? recordsInInterval(trajectory, interval.from, interval.to, now) : null
@@ -113,6 +131,10 @@ export function TrajectoryView({
     >
       <VStack gap={2} paddingBlock={2} paddingInline={3} xstyle={styles.page} data-testid="trajectory-view">
         <HStack gap={1} vAlign="center" wrap="wrap" role="toolbar" aria-label="Trajectory toolbar">
+          <SegmentedControl label="Show as" size="sm" value={look} onChange={(v) => { setLook(v === 'details' ? 'details' : 'story') }}>
+            <SegmentedControlItem value="story" label="Story" />
+            <SegmentedControlItem value="details" label="Details" />
+          </SegmentedControl>
           <ToggleButton
             label="Duration"
             icon={<Icon icon={ClockIcon} size="sm" />}
@@ -123,6 +145,7 @@ export function TrajectoryView({
           >
             Duration
           </ToggleButton>
+          {look === 'details' && <>
           <ToggleButton
             label="Turns"
             icon={<Icon icon={RectangleStackIcon} size="sm" />}
@@ -153,6 +176,7 @@ export function TrajectoryView({
           >
             Subcalls
           </ToggleButton>
+          </>}
           <StackItem size="fill" />
           <TextInput
             label="Search trajectory"
@@ -165,8 +189,11 @@ export function TrajectoryView({
             width={SEARCH_WIDTH}
           />
         </HStack>
-        <Overview spans={spans} now={now} actual={actual} interval={interval} onIntervalChange={setInterval_} />
+        {lanes.length > 1
+          ? <LanesOverview lanes={lanes} spans={turnSpans} now={now} actual={actual} isLive={live} interval={interval} onIntervalChange={setInterval_} selectedId={selectedId} onSelect={onSelect} />
+          : <Overview spans={spans} now={now} actual={actual} interval={interval} onIntervalChange={setInterval_} />}
         <ScrollableArea label="Trajectory ledger" xstyle={styles.ledger}>
+          {look === 'story' ? <Story turns={trajectory.turns} lanes={lanes} visible={visible} selectedId={selectedId} isLive={live} onSelect={onSelect} /> : (
           <Ledger
             turns={trajectory.turns}
             between={trajectory.between}
@@ -177,6 +204,7 @@ export function TrajectoryView({
             onSelect={(r) => onSelect(r.id)}
             now={now}
           />
+          )}
           <VStack ref={tail} aria-hidden />
         </ScrollableArea>
       </VStack>

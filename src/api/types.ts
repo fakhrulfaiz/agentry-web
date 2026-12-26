@@ -791,7 +791,11 @@ export interface CommandRunResponse {
 }
 
 /** One saved item, with the child id when it belongs to a subagent (`GET .../items`). */
-export type StoredSessionItem = OAISessionItem & { subagent_id?: string }
+export type StoredSessionItem = OAISessionItem & {
+  subagent_id?: string
+  /** Runs of coding agents only: the call that started the agent's own helper this item belongs to. */
+  parent_call_id?: string
+}
 
 /** User, assistant, or system input message. */
 export interface OAIInputMessage {

@@ -92,7 +92,8 @@ import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { SubagentActions, SubagentItems } from './SubagentCard'
 import { waitingOnSubagentsOnly } from '@/chat/subagent-actions'
 import { Thinking } from './Thinking'
-import { groupTurns } from './group-turns'
+import { groupTurns, teamPlaces } from './group-turns'
+import { TeamPicture } from './TeamPicture'
 import { TurnGroup } from './TurnGroup'
 import { hasVisibleOutput, readShowSteps, shouldWaitForOutput, waitingLabel } from '@/chat/show-steps'
 import { readOpenFolds, writeOpenFolds } from '@/chat/open-folds'
@@ -432,6 +433,9 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const onStop = useCallback(() => void run(stop).catch(() => {}), [run, stop])
   const { panel: panelData, split, subagentItems, onAnswer } = usePanelData(session?.agent.name ?? undefined, state, answer)
 
+  const waitingHelpers = useMemo(() => new Set(split.bySubagent.keys()), [split.bySubagent])
+  const agentName = session?.agent.name ?? 'Agent'
+
   const running =
     state.status === 'in_progress' || (state.status === 'requires_action' && !waitingOnSubagentsOnly(state))
   const openId = session?.id
@@ -492,7 +496,8 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   // Continue is offered only on the newest item: a later turn means it already went on.
   const lastItemId = state.items.at(-1)?.id
   // A running turn folds into one live line too, unless "Always show steps" is on.
-  const entries = groupTurns(split.items, state.turnOf, state.turns, { live: !showSteps, waitingSubagents: new Set(split.bySubagent.keys()) })
+  const entries = groupTurns(split.items, state.turnOf, state.turns, { live: !showSteps, waitingSubagents: waitingHelpers })
+  const teams = teamPlaces(entries, state.turnOf, trajectory.turns)
   const changesAt = changesPlacement(entries, state.turnOf, state.turns)
   const placedTurns = new Set([...changesAt.values()].map((c) => c.turnId))
   const unplacedFiles = [...deliverables.byTurn].filter(([turnId]) => !placedTurns.has(turnId)).flatMap(([, files]) => files)
@@ -581,6 +586,8 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
               <ChatMessageList isStreaming={streaming}>
                 <OpenApps sessionId={sessionId} canvas={panelData.canvas} />
                 {entries.map((entry, entryIndex) => {
+                  const team = teams.get(entryIndex)
+                  const picture = team ? [<TeamPicture key={`team-${team.id}`} turn={team} agentName={agentName} waiting={waitingHelpers} />] : []
                   const changes = changesAt.get(entryIndex)
                   const turnFiles = changes ? deliverables.byTurn.get(changes.turnId) : undefined
                   const files = turnFiles ? <DeliveredFiles key={`files-${changes!.turnId}`} files={turnFiles} label="Files from this reply" /> : null
@@ -601,7 +608,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                       />
                     )
                   }
-                  if (entry.type === 'view') return card ? [row(entry.view, true), ...card] : row(entry.view, true)
+                  if (entry.type === 'view') return [...picture, row(entry.view, true), ...(card ?? [])]
                   const group = (
                     <TurnGroup
                       key={`group-${entry.turnId}`}
@@ -619,7 +626,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                       {renderRows(entry.views, (view) => row(view))}
                     </TurnGroup>
                   )
-                  return card ? [group, ...card] : group
+                  return [...picture, group, ...(card ?? [])]
                 })}
                 <LearningNotices notices={state.learning} dismissed={dismissedLearning} onDismiss={(id) => setDismissedLearning((cur) => new Set(cur).add(id))} onReview={(agentId) => router.push(`/agents?agent=${encodeURIComponent(agentId)}#learning`)} />
                 {liveApps}
@@ -710,7 +717,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
         </VStack>
         {!blank && (
           <VStack xstyle={[styles.chat, styles.belowChips, shown !== 'trajectory' && styles.inactive]} inert={shown !== 'trajectory'} data-testid="trajectory-pane">
-            <TrajectoryView trajectory={trajectory} selectedId={shown === 'trajectory' ? selected : null} onSelect={setSelected} onShowInChat={showInChat} />
+            <TrajectoryView trajectory={trajectory} agentName={agentName} waiting={waitingHelpers} selectedId={shown === 'trajectory' ? selected : null} onSelect={setSelected} onShowInChat={showInChat} />
           </VStack>
         )}
       </VStack>

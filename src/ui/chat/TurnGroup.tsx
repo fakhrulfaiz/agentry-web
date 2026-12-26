@@ -5,7 +5,7 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { MessageView } from '@/chat/reducer'
 import { browserToolTitle } from '@/chat/browser-tools'
 import { screenToolTitle, shownToolName } from '@/chat/screen-tools'
@@ -14,6 +14,7 @@ import { computerToolTitle } from '@/chat/computer-tools'
 import type { ChatEntry } from './group-turns'
 import { formatDuration } from './group-turns'
 import { summarizeArgs } from './ToolCard'
+import { useNow } from './use-now'
 
 type Group = Extract<ChatEntry, { type: 'group' }>
 
@@ -52,17 +53,6 @@ export function runningLabel(group: Pick<Group, 'current' | 'steps' | 'startedAt
   if (group.steps > 1) parts.push(`${String(group.steps)} steps`)
   if (group.startedAt !== undefined && now >= group.startedAt) parts.push(formatDuration(now - group.startedAt))
   return parts.join(' · ')
-}
-
-/** Epoch seconds, ticking once a second while `active`. */
-function useNow(active: boolean): number {
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(() => { setNow(Math.floor(Date.now() / 1000)) }, 1000)
-    return () => { clearInterval(timer) }
-  }, [active])
-  return now
 }
 
 /**

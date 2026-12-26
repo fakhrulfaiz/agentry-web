@@ -11,11 +11,40 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
+import { useMemo } from 'react'
 import { api } from '@/api/client'
-import type { WorkflowGraph } from '@/api/types'
+import type { WorkflowGraph, WorkflowRun, WorkflowStep } from '@/api/types'
 import { NODE_LABEL } from '@/workflows/graph'
 import { STATUS, tookWords } from '@/ui/workflows/node-look'
 import type { useWorkflowRuns } from '@/ui/workflows/use-workflow'
+import { useNow } from '@/ui/chat/use-now'
+import { BranchPicture } from '@/ui/shared/BranchPicture'
+import { useLanesAxis } from '@/ui/trajectory/use-lanes-axis'
+import { runLanes } from '@/workflows/run-lanes'
+
+/** The run as a picture: which steps ran at the same time, and how long each took. A click goes to the step below. */
+function RunPicture({ run, graph, steps, nameOf }: { run: WorkflowRun; graph: WorkflowGraph; steps: readonly WorkflowStep[]; nameOf(nodeId: string): string }) {
+  const isLive = run.ended_at === null
+  const now = useNow(isLive)
+  const lanes = runLanes(graph, steps, nameOf)
+  const spans = useMemo(() => [{ start: run.started_at, ...(run.ended_at === null ? {} : { end: run.ended_at }) }], [run.started_at, run.ended_at])
+  const axis = useLanesAxis(lanes, spans, now)
+  if (axis === null || steps.length < 2) return null
+  return (
+    <BranchPicture
+      lanes={lanes}
+      scale={axis.scale}
+      marks={axis.marks}
+      now={now}
+      names="above"
+      label="Steps of this run, over time"
+      isLive={isLive}
+      onSelect={(bar) => { document.getElementById(rowId(bar.id))?.scrollIntoView({ block: 'center' }) }}
+    />
+  )
+}
+
+const rowId = (stepId: string) => `run-step-${stepId}`
 
 export function WorkflowRuns({ workflowId, graph, state }: {
   workflowId: string
@@ -45,10 +74,11 @@ export function WorkflowRuns({ workflowId, graph, state }: {
             options={runs.map((run) => ({ value: run.id, label: `#${run.number} · ${STATUS[run.status].words} · ${new Date(run.started_at * 1000).toLocaleString()}` }))}
           />
           {detail.run.error !== null && <Banner status="error" title={detail.run.error} />}
+          <RunPicture key={`picture-${detail.run.id}`} run={detail.run} graph={graph} steps={steps} nameOf={nameOf} />
           {steps.map((step) => {
             const took = tookWords(step, graph.nodes.find((n) => n.id === step.node_id))
             return (
-            <VStack key={step.id} gap={1}>
+            <VStack key={step.id} id={rowId(step.id)} gap={1}>
               <Divider />
               <HStack gap={2} vAlign="center">
                 <StatusDot variant={STATUS[step.status].variant} label={STATUS[step.status].words} isPulsing={step.status === 'running'} />
