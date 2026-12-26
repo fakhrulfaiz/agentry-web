@@ -1,12 +1,13 @@
 /** The live video of a window that a person shares from their own computer, drawn on a canvas with WebCodecs. Browser only. */
 
-export type VideoNow = 'connecting' | 'live' | 'minimized' | 'closed' | 'unable'
+/** `none`: that computer has no live picture to send. */
+export type VideoNow = 'connecting' | 'live' | 'minimized' | 'closed' | 'unable' | 'none'
 
 const AGAIN_MS = 1_500
 /** One byte that says if it is a whole picture, and the time. */
 const HEAD_BYTES = 9
 
-type Told = { type: 'video'; codec: string } | { type: 'state'; state: 'waiting' | 'minimized' | 'closed' }
+type Told = { type: 'video'; codec: string } | { type: 'state'; state: 'waiting' | 'minimized' | 'closed' | 'none' }
 
 /** WebCodecs is only there on an https address or on the same computer. */
 export const canShowVideo = (): boolean => 'VideoDecoder' in globalThis
