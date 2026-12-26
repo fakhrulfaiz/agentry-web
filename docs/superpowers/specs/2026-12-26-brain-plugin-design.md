@@ -175,3 +175,7 @@ Each step works by itself, sits behind the same `brain` setting, and is shown in
   "Failed to load history" part and repair tool), because DSH checks those events strictly. Plugin records avoid it: keep them.
 - Ideas to take: one agent process stays alive between messages, so later answers start in about a second; the tool calls of
   another brain go along as short text (2,000 characters each); DSH's own subagents and tools reach Claude over MCP.
+
+## Progress
+
+- 2026-12-27: Claude Code in a sandbox answers in the real session (new chats, web and API): steps, helpers on cards, Trajectory, Stop, and changing the brain midway were tried with the real Claude Code. Still to try live: an approval of an Agentry tool, and a restart of the API during an answer. Still to build: the clean start, the plugin in Docker and the desktop app, this computer, the other agents, bots.
