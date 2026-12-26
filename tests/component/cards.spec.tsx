@@ -247,6 +247,16 @@ describe('ApprovalCard', () => {
     expect(screen.getByText(/includes scripts that run in your agent's sandbox/u)).toBeInTheDocument()
   })
 
+  it('a long command is one line until it is opened', async () => {
+    const command = `cat ${'very/long/path/'.repeat(12)}file.txt`
+    render(<Message view={{ kind: 'action', id: 'action:appr_1', action: { ...approval, prompt: `Run: ${command}`, tool_name: 'bash' } }} answer={vi.fn(async () => {})} />)
+    expect(screen.getByText('Run a command')).toBeInTheDocument()
+    expect(screen.getByText(command)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Allow' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
   it('Allow answers approve, and focus starts on Allow', async () => {
     const user = userEvent.setup()
     const answer = vi.fn(async () => {})
