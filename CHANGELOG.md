@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-26: Fix: a window of a Linux computer said "Connecting to the window" for ever. It says now that there is no live picture (needs the sandbox service of this date).
 - 2026-12-26: **The screen icon of a bot's chat opens its screen at once, and you change screens there.** The list at the top has the bot's desktop (or browser) and every window your computers share; what you pick is where the bot works from your next message, without looking for it first. Ask for another screen in the chat ("use my laptop") and the panel follows once you allowed it. A bot that may not use your computers yet gets it with one press. Needs the API of the same day.
 - 2026-12-26: **Claude Code and Codex are in the Brain menu of a new chat**, with their models; before, they were only there once a chat was open. One that is not ready is greyed with the reason. With one as your default brain, it now answers the first message too, not Agentry. It gets a sandbox of its own when it needs one. A chat's brain answers as the chat itself, with the chat's tools; only `@Claude Code` and work handed over show as a card.
 - 2026-12-26: A chat without an agent of its own can use your computers too. It asks before the first use in each chat.
