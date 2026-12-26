@@ -433,7 +433,8 @@ export function Composer({
   /** Sends `text` where it belongs: a coding tool, a slash command, or the chat. */
   async function deliver(text: string): Promise<void> {
     const files = attachments.files()
-    const brainTool = coding?.brain?.tool == null ? undefined : coding.tools.find((candidate) => candidate.id === coding.brain!.tool)
+    // The list of agents can still be loading; the brain that is set gets the message all the same, never another model.
+    const brainTool = coding?.brain?.tool == null ? undefined : (coding.tools.find((candidate) => candidate.id === coding.brain!.tool) ?? { id: coding.brain.tool, name: coding.brain.tool, hasSession: false, model: null })
     const direct = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles) ?? (brainTool === undefined || text.trimStart().startsWith('/') ? undefined : { tool: brainTool, task: text.trim() })
     if (direct !== undefined && coding?.run !== undefined) {
       if (direct.tool.reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${direct.tool.reason}`)

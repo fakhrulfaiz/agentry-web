@@ -8,6 +8,7 @@ import { colorVars, durationVars, easeVars, fontWeightVars, radiusVars } from '@
 import * as stylex from '@stylexjs/stylex'
 import { useMemo } from 'react'
 import type { Lane } from '@/agents/branches'
+import { StepIcon } from '@/ui/shared/step-icon'
 import { LaneDot } from '@/ui/shared/BranchPicture'
 import type { TrajectoryTurn } from './build-trajectory'
 import { storyOf, type StoryLine } from './story'
@@ -29,6 +30,7 @@ const styles = stylex.create({
   words: { flexGrow: 1, minInlineSize: 0, overflowWrap: 'anywhere' },
   who: { fontWeight: fontWeightVars['--font-weight-semibold'], color: colorVars['--color-text-primary'] },
   chip: { paddingInline: 6, borderRadius: radiusVars['--radius-inner'], backgroundColor: `color-mix(in srgb, ${colorVars['--color-text-primary']} 7%, transparent)`, color: colorVars['--color-text-primary'], display: 'inline-block', maxInlineSize: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' },
+  icon: { display: 'inline-flex', verticalAlign: '-2px', marginInlineEnd: 5, color: colorVars['--color-text-secondary'] },
   quote: { color: colorVars['--color-text-primary'] },
   failed: { color: colorVars['--color-text-error'] },
   time: { flexShrink: 0, fontSize: 12, fontVariantNumeric: 'tabular-nums' },
@@ -50,7 +52,7 @@ function Line({ line, start, name, index, isNew, isPicked, onSelect }: { line: S
         <span {...stylex.props(styles.words)}>
           <span {...stylex.props(styles.who)}>{name}</span>{' '}
           <span {...stylex.props(line.state === 'failed' && styles.failed)}>{line.what}</span>
-          {line.chip !== undefined && line.chip !== '' && <> <span {...stylex.props(styles.chip)}>{line.chip}</span></>}
+          {line.chip !== undefined && line.chip !== '' && <> <span {...stylex.props(styles.chip)}>{line.icon !== undefined && <span {...stylex.props(styles.icon)}><StepIcon kind={line.icon} /></span>}{line.chip}</span></>}
           {line.quote !== undefined && line.quote !== '' && <> <span {...stylex.props(styles.quote)}>“{line.quote}”</span></>}
         </span>
         {line.at !== undefined && <span {...stylex.props(styles.time)}>{sinceStart(line.at - start)}</span>}

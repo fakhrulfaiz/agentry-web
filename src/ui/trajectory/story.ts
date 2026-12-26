@@ -13,6 +13,8 @@ export interface StoryLine {
   who: string
   what: string
   chip?: string
+  /** The kind of step, for the chip's icon (`StepIcon`). */
+  icon?: string
   quote?: string
   state: 'done' | 'running' | 'failed'
   /** Unix seconds, when recorded. */
@@ -27,9 +29,10 @@ const TOGETHER = 5
 
 const quoteOf = (value: unknown) => firstLine((typeof value === 'string' ? value : '').replace(/^#+\s*/gm, '').replace(/[*_`]+/g, ''), QUOTE_MAX)
 
+/** A step has its end before its turn has: until then its status is open, but it is over. */
 function lineOf(record: TrajectoryRecord, who: string, isLast: boolean): StoryLine | null {
   const kind = record.subKind ?? record.kind
-  const base = { id: record.id, ids: [record.id], who, state: record.status === 'pending' ? 'running' : record.status === 'failed' ? 'failed' : 'done', ...(record.startedAt === undefined ? {} : { at: record.startedAt }) } satisfies Partial<StoryLine>
+  const base = { id: record.id, ids: [record.id], who, state: record.status === 'pending' && record.endedAt === undefined ? 'running' : record.status === 'failed' ? 'failed' : 'done', ...(record.startedAt === undefined ? {} : { at: record.startedAt }) } satisfies Partial<StoryLine>
   const running = base.state === 'running'
   // A subagent's "user" is the agent that gave it the task: that line is there already.
   if (kind === 'user') return who === LEAD ? { ...base, who: 'you', what: 'asked', quote: quoteOf(record.input) } : null
@@ -47,7 +50,7 @@ function lineOf(record: TrajectoryRecord, who: string, isLast: boolean): StoryLi
   if (startsHelper(name)) return { ...base, state: record.status === 'failed' && record.subagentId === undefined ? 'failed' : 'done', what: record.status === 'failed' && record.subagentId === undefined ? 'could not give work to' : 'gave work to', chip: helperName(record) }
   const words = toolWords(name, record.input)
   if (base.state === 'failed') return { ...base, what: 'could not finish:', chip: `${words.bar(1)}${words.chip === undefined || words.chip === words.bar(1) ? '' : ` · ${words.chip}`}` }
-  return { ...base, what: running ? words.doing : words.did, ...(words.chip === undefined ? {} : { chip: words.chip }) }
+  return { ...base, what: running ? words.doing : words.did, ...(words.chip === undefined ? {} : { chip: words.chip, icon: words.kind }) }
 }
 
 /** The last thing written among records: an answer when nothing came after it. */
@@ -61,7 +64,8 @@ export function storyOf(turn: TrajectoryTurn): StoryLine[] {
   // A line without a time keeps its place after the one before it.
   let at = turn.startedAt
   const add = (line: StoryLine | null, fallback: number) => {
-    if (line !== null) rows.push({ line, order: rows.length, at: line.at ?? fallback })
+    // What was asked comes first: the first step can start a moment before the message is saved.
+    if (line !== null) rows.push({ line, order: rows.length, at: rows.length === 0 && line.who === 'you' ? -Infinity : (line.at ?? fallback) })
   }
   const told = new Set<string>()
   /** What the helper of `call` did, and its own helpers. */

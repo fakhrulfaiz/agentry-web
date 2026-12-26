@@ -434,6 +434,8 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const { panel: panelData, split, subagentItems, onAnswer } = usePanelData(session?.agent.name ?? undefined, state, answer)
 
   const waitingHelpers = useMemo(() => new Set(split.bySubagent.keys()), [split.bySubagent])
+  // Also the calls: a helper that an agent such as Claude Code started itself is known by its call only.
+  const waitingWork = useMemo(() => new Set([...waitingHelpers, ...split.items.flatMap((v) => (v.kind === 'action' && v.action.type === 'approval' && v.action.call_id !== undefined ? [v.action.call_id] : []))]), [waitingHelpers, split.items])
   const agentName = session?.agent.name ?? 'Agent'
 
   const running =
@@ -587,7 +589,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                 <OpenApps sessionId={sessionId} canvas={panelData.canvas} />
                 {entries.map((entry, entryIndex) => {
                   const team = teams.get(entryIndex)
-                  const picture = team ? [<TeamPicture key={`team-${team.id}`} turn={team} agentName={agentName} waiting={waitingHelpers} />] : []
+                  const picture = team ? [<TeamPicture key={`team-${team.id}`} turn={team} agentName={agentName} waiting={waitingWork} />] : []
                   const changes = changesAt.get(entryIndex)
                   const turnFiles = changes ? deliverables.byTurn.get(changes.turnId) : undefined
                   const files = turnFiles ? <DeliveredFiles key={`files-${changes!.turnId}`} files={turnFiles} label="Files from this reply" /> : null
@@ -717,7 +719,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
         </VStack>
         {!blank && (
           <VStack xstyle={[styles.chat, styles.belowChips, shown !== 'trajectory' && styles.inactive]} inert={shown !== 'trajectory'} data-testid="trajectory-pane">
-            <TrajectoryView trajectory={trajectory} agentName={agentName} waiting={waitingHelpers} selectedId={shown === 'trajectory' ? selected : null} onSelect={setSelected} onShowInChat={showInChat} />
+            <TrajectoryView trajectory={trajectory} agentName={agentName} waiting={waitingWork} selectedId={shown === 'trajectory' ? selected : null} onSelect={setSelected} onShowInChat={showInChat} />
           </VStack>
         )}
       </VStack>

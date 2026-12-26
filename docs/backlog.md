@@ -179,6 +179,8 @@ Built and tested, but not yet tried for real.
 **Phone**
 - [ ] Install the web app on the phone, and notifications there for "needs you" and finished runs. M.
 
+- [ ] A message sent in the first moment after opening a chat, before the chat is loaded, goes to Agentry's own model even when Claude Code is its brain, and shows above older messages until a reload. Hold it until the chat is loaded. S.
+
 **Who did what** (design: `2026-12-26-branches-design.md`)
 - [ ] The picture of subagents inside a bot's chat and in the Ask Agentry button; a bot's Tasks tab has it. S.
 - [ ] Kanban cards and published sites on the bots Board. A card belongs to a saved agent, so first decide which bot it counts for. M.

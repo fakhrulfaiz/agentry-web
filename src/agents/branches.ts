@@ -24,6 +24,8 @@ export interface LaneBar {
   /** Every step in it. */
   ids: string[]
   label: string
+  /** What kind of work: `think` is a thin line, the others get an icon. */
+  kind?: string
   start: number
   end?: number
   failed: boolean
@@ -33,6 +35,8 @@ export interface Lane {
   id: string
   name: string
   status: LaneStatus
+  /** Beside the name: what it does now, or what came out. */
+  note?: string
   /** The lane it came from; absent for the main one. */
   parentId?: string
   forkAt?: number
@@ -56,7 +60,7 @@ export function joinSteps(steps: readonly LaneStep[]): LaneBar[] {
     }
     out.push({ id: step.id, ids: [step.id], label: step.label(1), start: step.start, ...(step.end === undefined ? {} : { end: step.end }), failed, kind: step.kind, labelOf: step.label })
   }
-  return out.map(({ kind: _kind, labelOf: _label, ...bar }) => bar)
+  return out.map(({ labelOf: _label, ...bar }) => bar)
 }
 
 /** Child times are whole seconds, the parent's are not: within this many seconds they count as the same moment. */

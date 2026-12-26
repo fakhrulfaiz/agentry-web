@@ -48,6 +48,8 @@ export interface TrajectoryRecord {
   step?: number
   /** Tool name as recorded. */
   name?: string
+  /** The call's own id: what an approval names. */
+  callId?: string
   /** User text, or tool arguments. */
   input?: unknown
   /** Assistant text, or tool output. */
@@ -113,7 +115,7 @@ export function firstLine(text: string, max = PREVIEW_MAX): string {
 }
 
 /** Text without Markdown emphasis, code and heading marks (for previews). */
-function plain(markdown: string): string {
+export function plain(markdown: string): string {
   return markdown.replace(/^#+\s*/gm, '').replace(/[*_`]+/g, '')
 }
 
@@ -263,7 +265,7 @@ function recordsOf(items: StoredSessionItem[], scope: Scope): TrajectoryRecord[]
         const name = item.type === 'function_call' ? item.name : item.type === 'mcp_call' ? `${item.server_label}.${item.name}` : COMMAND
         const input = item.type === 'command_execution' ? { command: item.command, ...(item.cwd === undefined ? {} : { cwd: item.cwd }) } : parseArgs(item.arguments)
         const step = lastStep.get(turnId)
-        const record = make('tool', item.id, turnId, { name, input, title: argumentSummary(input), ...(step ? { stepId: step.id } : {}) })
+        const record = make('tool', item.id, turnId, { name, callId: item.type === 'function_call' ? item.call_id : item.id, input, title: argumentSummary(input), ...(step ? { stepId: step.id } : {}) })
         if (item.type !== 'mcp_call') applyTiming(record, item.timing)
         if (item.type !== 'function_call') {
           const output = item.type === 'mcp_call' ? (item.error ?? item.output) : item.output

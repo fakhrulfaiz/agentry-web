@@ -189,7 +189,7 @@ export function TrajectoryView({
             width={SEARCH_WIDTH}
           />
         </HStack>
-        {lanes.length > 1
+        {lanes.length > 1 || (look === 'story' && lanes[0].bars.length > 0)
           ? <LanesOverview lanes={lanes} spans={turnSpans} now={now} actual={actual} isLive={live} interval={interval} onIntervalChange={setInterval_} selectedId={selectedId} onSelect={onSelect} />
           : <Overview spans={spans} now={now} actual={actual} interval={interval} onIntervalChange={setInterval_} />}
         <ScrollableArea label="Trajectory ledger" xstyle={styles.ledger}>

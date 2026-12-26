@@ -56,7 +56,7 @@ export function TeamPicture({ turn, agentName, waiting }: { turn: TrajectoryTurn
   const now = useNow(isLive)
   const [choice, setChoice] = useState<boolean | null>(null)
   const turns = useMemo(() => [turn], [turn])
-  const helpers = lanes.length - 1
+  const helpers = lanes.filter((lane) => lane.parentId !== undefined).length
   if (helpers < 2) return null
   const end = Math.max(turn.endedAt ?? now, ...lanes.flatMap((lane) => lane.bars.map((bar) => bar.end ?? now)))
   const failed = lanes.filter((lane) => lane.status === 'failed' && lane.parentId !== undefined).length
@@ -71,7 +71,7 @@ export function TeamPicture({ turn, agentName, waiting }: { turn: TrajectoryTurn
           <Text type="supporting" weight="medium" hasTabularNumbers>
             {[`${helpers} subagents`, formatDuration(end - turn.startedAt), ...(failed > 0 ? [`${failed} failed`] : [])].join(' · ')}
           </Text>
-          <HStack gap={1} vAlign="center">{lanes.slice(1, LANES_SHOWN).map((lane, i) => <LaneDot key={lane.id} index={i + 1} />)}</HStack>
+          <HStack gap={1} vAlign="center">{lanes.slice(0, LANES_SHOWN).map((lane, i) => (lane.parentId === undefined ? null : <LaneDot key={lane.id} index={i} />))}</HStack>
         </HStack>
       }
     >

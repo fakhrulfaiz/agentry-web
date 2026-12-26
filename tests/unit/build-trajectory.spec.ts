@@ -215,8 +215,15 @@ describe('an agent such as Claude Code that answers instead of the chat\'s own l
   it('sent with @ it has a lane of its own that nobody gave away', () => {
     const t = buildTrajectory([], [], [run({ brain: false }), child])
     const lanes = turnLanes(t.turns, { leadName: 'Ada' })
-    expect(lanes.map((l) => [l.name, l.parentId])).toEqual([['Ada', undefined], ['Claude Code', undefined], ['Read a.txt', 'r1'], ['Read b.txt', 'r1'], ['Reviewer', 'r1']])
+    expect(lanes.map((l) => [l.name, l.parentId])).toEqual([['Claude Code', undefined], ['Read a.txt', 'r1'], ['Read b.txt', 'r1'], ['Reviewer', 'r1']])
     expect(storyOf(t.turns[0]).slice(0, 2)).toMatchObject([{ who: 'you', what: 'asked' }, { who: 'you', what: 'gave this to', chip: 'Claude Code' }])
+  })
+
+  it('a helper whose call waits for an approval needs the person', () => {
+    const open = items.map((i) => (i.id === 's3' ? { ...i, status: 'in_progress', ...at(105) } : i)) as StoredSessionItem[]
+    const running = { ...run({ brain: true, status: 'active' }), items: open, turns: [{ ...turn('turn_r1', 100, 125), status: 'in_progress', completed_at: null } as unknown as OAITurn] }
+    const lanes = turnLanes(buildTrajectory([], [], [running, child]).turns, { leadName: 'Ada', waiting: new Set(['s3']) })
+    expect(lanes.find((l) => l.name === 'Read a.txt')).toMatchObject({ status: 'needs', note: 'a.txt' })
   })
 
   it('steps whose call was not kept stay with the agent', () => {
@@ -246,6 +253,11 @@ describe('a chat while its subagent works', () => {
   it('its shell command runs until the result comes', () => {
     expect(lanes[1]).toMatchObject({ name: 'Pricing', bars: [{ start: 5 }] })
     expect(lanes[1].bars[0].end).toBeUndefined()
+  })
+  it('what was asked comes first, also when the first step started before it was saved', () => {
+    const asked = { id: 'u', type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Hi' }], status: 'completed', turn_id: 't1', timing: { completed_at_ms: 1500 } } as unknown as StoredSessionItem
+    const [turn] = buildTrajectory([{ id: 't1', ...running } as unknown as OAITurn], [asked, ...items], [kid]).turns
+    expect(storyOf(turn).map((l) => l.what).slice(0, 2)).toEqual(['asked', 'gave work to'])
   })
   it('the time the agent waits is in no bar', () => {
     expect(lanes[0].bars.map((b) => [b.start, b.end])).toEqual([[1, 4], [20, 21]])
