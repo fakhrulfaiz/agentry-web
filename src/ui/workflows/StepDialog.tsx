@@ -27,7 +27,8 @@ import { canFail, isAnnotation, NODE_LABEL, triggerSample } from '@/workflows/gr
 import { fill, inWords, upstream } from '@/workflows/data'
 import { missingBefore } from '@/workflows/test-run'
 import { DataTree } from '@/ui/workflows/DataTree'
-import { NODE_ICON, STATUS, tookWords } from '@/ui/workflows/node-look'
+import { IconTile } from '@/ui/shared/IconTile'
+import { NODE_HUE, NODE_ICON, STATUS, tookWords } from '@/ui/workflows/node-look'
 import { StepSettings } from '@/ui/workflows/StepSettings'
 
 const NARROW = '@media (max-width: 900px)'
@@ -128,7 +129,7 @@ export function StepDialog({ graph, settings, steps, testing, onRun, onDuplicate
           <DialogHeader
             title={nameOf(node) === node.id ? NODE_LABEL[node.kind] : nameOf(node)}
             subtitle={node.kind === 'addon' && node.fields.addonName ? String(node.fields.addonName) : NODE_LABEL[node.kind]}
-            startContent={<Icon icon={NODE_ICON[node.kind]} size="md" color="accent" />}
+            startContent={<IconTile icon={NODE_ICON[node.kind]} hue={NODE_HUE[node.kind]} size="sm" />}
             onOpenChange={onClose}
             endContent={
               <HStack gap={2} vAlign="center">

@@ -4,11 +4,18 @@ import type { ComponentType, SVGProps } from 'react'
 import type { OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStepStatus } from '@/api/types'
 import { nodeMode, OPERATORS, wayTitle } from '@/workflows/graph'
 import { readable } from '@/workflows/template'
+import type { HueName } from '@/ui/brand/palette'
 
 export const NODE_ICON: Record<WorkflowNodeKind, ComponentType<SVGProps<SVGSVGElement>>> = {
   trigger: BoltIcon, prompt: ChatBubbleBottomCenterTextIcon, agent: UserCircleIcon, llm: CpuChipIcon, code: CodeBracketIcon, http: GlobeAltIcon, condition: ArrowsRightLeftIcon,
   set: ListBulletIcon, app: PuzzlePieceIcon, addon: CubeTransparentIcon, tool: WrenchScrewdriverIcon, switch: QueueListIcon, wait: ClockIcon,
   approval: HandRaisedIcon, output: BellIcon, text: DocumentTextIcon, note: DocumentTextIcon, shape: DocumentTextIcon,
+}
+
+/** A colour per family, so a large workflow reads at a glance: what starts it, AI, apps and the web, the way it goes, and plain data. */
+export const NODE_HUE: Record<WorkflowNodeKind, HueName> = {
+  trigger: 'violet', prompt: 'violet', agent: 'blue', llm: 'blue', app: 'teal', addon: 'teal', tool: 'teal', http: 'teal', output: 'teal',
+  condition: 'orange', switch: 'orange', wait: 'orange', approval: 'pink', code: 'slate', set: 'slate', text: 'slate', note: 'slate', shape: 'slate',
 }
 
 export const STATUS: Record<WorkflowStepStatus | 'stopping', { variant: 'success' | 'warning' | 'error' | 'accent' | 'neutral'; words: string }> = {

@@ -5,6 +5,8 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Center } from '@astryxdesign/core/Center'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -20,7 +22,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { api } from '@/api/client'
-import type { Addon, AddonNode, OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStep, WorkflowVersion } from '@/api/types'
+import type { WorkflowGraph, Addon, AddonNode, OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStep, WorkflowVersion } from '@/api/types'
 import { addonFields, COLUMN, connect, duplicate, edit, newNode, NODE_LABEL, remove, ROW, stepName, tidy, triggerSample, ways } from '@/workflows/graph'
 import { PUBLISH_WORDS, publishState } from '@/workflows/publish'
 import { testMessage } from '@/workflows/graph'
@@ -28,6 +30,9 @@ import { FormDialog } from '@/ui/shared/FormDialog'
 import { DEFAULT_AGENT, NODE_ICON } from '@/ui/workflows/node-look'
 import { explain, useWorkflow, useWorkflowRuns } from '@/ui/workflows/use-workflow'
 import { WorkflowCanvas } from '@/ui/workflows/WorkflowCanvas'
+import { WorkflowSteps } from '@/ui/workflows/WorkflowSteps'
+import { stepGroups } from '@/workflows/step-list'
+import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { WorkflowRuns } from '@/ui/workflows/WorkflowRuns'
 import { StepDialog } from '@/ui/workflows/StepDialog'
 import { testStep } from '@/workflows/test-run'
@@ -37,6 +42,7 @@ const SAVE_WORDS = { saved: 'Saved', saving: 'Saving…', error: 'Not saved', co
 const NARROW = '@media (max-width: 800px)'
 
 const styles = stylex.create({
+  look: { flexShrink: 0 },
   page: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 },
   body: { display: 'flex', flexDirection: { default: 'row', [NARROW]: 'column' }, flexGrow: 1, minHeight: 0 },
   canvas: { flexGrow: 1, minWidth: 0, minHeight: { default: 0, [NARROW]: 320 } },
@@ -66,6 +72,12 @@ export function WorkflowEditor({ id }: { id: string }) {
   const [addons, setAddons] = useState<Addon[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [showRuns, setShowRuns] = useState(false)
+  // A canvas is hard to use on a small screen, so the steps are a list there; the canvas stays one tap away.
+  const isNarrow = useMediaQuery('(max-width: 800px)')
+  const [look, setLook] = useStoredChoice<'steps' | 'canvas'>('workflow-look', 'steps', ['steps', 'canvas'])
+  const isList = isNarrow && look === 'steps'
+  // What the last Run ran: on a phone its result stays on the steps until they are edited.
+  const [ranGraph, setRanGraph] = useState<WorkflowGraph | null>(null)
   const [clearKey, setClearKey] = useState(0)
   /** The last run of each step on its own, by node id. */
   const [solos, setSolos] = useState<Record<string, WorkflowStep>>({})
@@ -110,18 +122,20 @@ export function WorkflowEditor({ id }: { id: string }) {
   const state = publishState(detail.workflow)
   const publish = (published: boolean) => void editor.flush().then((ok) => ok ? api.publishWorkflow(id, published).then(editor.adopt) : undefined).catch(fail(published ? 'Could not publish.' : 'Could not unpublish.'))
   const running = runs.active
+  const watched = showRuns || runs.active || (isNarrow && ranGraph === graph) ? runs.detail?.run ?? null : null
 
   const add = (kind: WorkflowNodeKind, from?: { addon: Addon; step: AddonNode }) => {
-    // Right of the selected step, else right of everything, on the first free row.
-    const x = node ? node.at.x + COLUMN : graph.nodes.length === 0 ? 0 : Math.max(...graph.nodes.map((n) => n.at.x)) + COLUMN
-    let y = node?.at.y ?? 0
+    // Right of the selected step, else right of everything, on the first free row. In the list it goes under the last one.
+    const before = node ?? (isList ? stepGroups(graph).at(-1)?.at(-1)?.node ?? null : null)
+    const x = before ? before.at.x + COLUMN : graph.nodes.length === 0 ? 0 : Math.max(...graph.nodes.map((n) => n.at.x)) + COLUMN
+    let y = before?.at.y ?? 0
     while (graph.nodes.some((n) => Math.abs(n.at.x - x) < COLUMN - 40 && Math.abs(n.at.y - y) < ROW - 20)) y += ROW
     const made = newNode(kind, { x, y }, { agentId: DEFAULT_AGENT })
     if (from) made.fields = addonFields(from.addon, from.step)
     if (kind !== 'note') made.fields.stepName = stepName(graph, kind, from?.step.title)
     const next = { ...graph, nodes: [...graph.nodes, made] }
     // Added from a step, it follows that step (which way out of several is the owner's choice).
-    change({ graph: node && ways(node).length === 1 ? connect(next, node.id, made.id) : next })
+    change({ graph: before && ways(before).length === 1 ? connect(next, before.id, made.id) : next })
   }
 
   // The panel beside the canvas holds one thing, so showing the runs lets go of the selected step.
@@ -131,6 +145,8 @@ export function WorkflowEditor({ id }: { id: string }) {
     setClearKey((key) => key + 1)
   }
 
+  const toggleRuns = () => { if (showRuns) setShowRuns(false); else openRuns() }
+
   const run = (input?: string) => void (async () => {
     setError(null)
     // The run takes the saved graph, so what is on screen goes first.
@@ -138,7 +154,9 @@ export function WorkflowEditor({ id }: { id: string }) {
     try {
       const started = await api.startWorkflowRun(id, crypto.randomUUID(), input)
       runs.choose(started.id)
-      openRuns()
+      setRanGraph(graph)
+      // On a phone the steps themselves show the run; the panel would cover half of them.
+      if (!isNarrow) openRuns()
     } catch (e) {
       setError(explain(e, 'Could not start the run.'))
     }
@@ -202,53 +220,84 @@ export function WorkflowEditor({ id }: { id: string }) {
     else editor.undo()
   }
 
+  // The toolbar's parts: one row on a wide screen, two short ones on a phone.
+  const addStep = (
+        <DropdownMenu
+      hasChevron={!isNarrow}
+          menuMaxHeight={640}
+          button={{ label: 'Add step', size: 'sm', variant: 'secondary', isIconOnly: isNarrow, icon: <Icon icon={PlusIcon} size="sm" /> }}
+          items={[
+            ...ADDABLE.map((kind) => ({ label: NODE_LABEL[kind], icon: NODE_ICON[kind], onClick: () => add(kind) })),
+            ...addons.filter((addon) => addon.enabled && addon.manifest.nodes.length > 0).map((addon) => ({
+              type: 'section' as const,
+              title: addon.manifest.name,
+              items: addon.manifest.nodes.map((step) => ({ label: step.title, icon: NODE_ICON.addon, onClick: () => add('addon', { addon, step }) })),
+            })),
+          ]}
+        />
+  )
+  const undo = <IconButton label="Undo" tooltip="Undo" variant="ghost" size="sm" isDisabled={!editor.canUndo} icon={<Icon icon={ArrowUturnLeftIcon} size="sm" />} onClick={editor.undo} />
+  const status = <Text type="supporting" color="secondary" maxLines={1}>{SAVE_WORDS[editor.save.state]} · {paused ? 'Paused' : PUBLISH_WORDS[state]}</Text>
+  const back = <IconButton label="All workflows" tooltip="All workflows" variant="ghost" size="sm" icon={<Icon icon={ArrowLeftIcon} size="sm" />} onClick={() => router.push('/workflows')} />
+  const title = <TextInput label="Workflow name" isLabelHidden size="sm" value={doc.title} onChange={(title) => { if (title.trim() !== '') change({ title }, 'title') }} />
+  const more = (
+        <MoreMenu
+          label="More options"
+          size="sm"
+          alignment="end"
+          items={[
+            ...(isNarrow ? [
+              { label: 'Redo', isDisabled: !editor.canRedo, onClick: editor.redo },
+              ...(isList ? [] : [{ label: 'Tidy layout', onClick: () => change({ graph: tidy(graph) }) }]),
+            ] : []),
+            ...(state === 'draft' && !paused ? [] : [{ label: 'Unpublish', onClick: () => publish(false) }]),
+            { label: 'Versions', onClick: () => void api.listWorkflowVersions(id).then((page) => setVersions(page.data)).catch(fail('Could not load versions.')) },
+            { type: 'divider' },
+            { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(true) },
+          ]}
+        />
+  )
+  const runOrStop = running
+      ? <Button label="Stop" size="sm" variant="secondary" icon={<Icon icon={StopIcon} size="sm" />} onClick={() => void runs.act(() => api.cancelWorkflowRun(id, runs.detail!.run.id), 'Could not stop the run.')} />
+      : <Button label="Run" size="sm" variant="secondary" icon={<Icon icon={PlayIcon} size="sm" />} isDisabled={paused || graph.nodes.length === 0} onClick={() => run(testMessage(graph))} />
+  const publishButton = (state !== 'published' || paused) && <Button label={state === 'changed' ? 'Publish changes' : 'Publish'} isIconOnly={isNarrow} size="sm" variant="primary" icon={<Icon icon={RocketLaunchIcon} size="sm" />} isDisabled={graph.nodes.length === 0} onClick={() => publish(true)} />
+
   return (
     <div {...stylex.props(styles.page)} onKeyDown={onKeyDown}>
       <VStack gap={2} paddingInline={3} paddingBlock={2}>
-        <HStack gap={2} vAlign="center" wrap="wrap">
-          <IconButton label="All workflows" tooltip="All workflows" variant="ghost" size="sm" icon={<Icon icon={ArrowLeftIcon} size="sm" />} onClick={() => router.push('/workflows')} />
-          <TextInput label="Workflow name" isLabelHidden size="sm" value={doc.title} onChange={(title) => { if (title.trim() !== '') change({ title }, 'title') }} />
-          <Text type="supporting" color="secondary">{SAVE_WORDS[editor.save.state]} · {paused ? 'Paused' : PUBLISH_WORDS[state]}</Text>
-          <StackItem size="fill" />
-          <DropdownMenu
-            menuMaxHeight={640}
-            button={{ label: 'Add step', size: 'sm', variant: 'secondary', icon: <Icon icon={PlusIcon} size="sm" /> }}
-            items={[
-              ...ADDABLE.map((kind) => ({ label: NODE_LABEL[kind], icon: NODE_ICON[kind], onClick: () => add(kind) })),
-              ...addons.filter((addon) => addon.enabled && addon.manifest.nodes.length > 0).map((addon) => ({
-                type: 'section' as const,
-                title: addon.manifest.name,
-                items: addon.manifest.nodes.map((step) => ({ label: step.title, icon: NODE_ICON.addon, onClick: () => add('addon', { addon, step }) })),
-              })),
-            ]}
-          />
-          <IconButton label="Tidy layout" tooltip="Tidy layout" variant="ghost" size="sm" icon={<Icon icon={Squares2X2Icon} size="sm" />} onClick={() => change({ graph: tidy(graph) })} />
-          <IconButton label="Undo" tooltip="Undo" variant="ghost" size="sm" isDisabled={!editor.canUndo} icon={<Icon icon={ArrowUturnLeftIcon} size="sm" />} onClick={editor.undo} />
-          <IconButton label="Redo" tooltip="Redo" variant="ghost" size="sm" isDisabled={!editor.canRedo} icon={<Icon icon={ArrowUturnRightIcon} size="sm" />} onClick={editor.redo} />
-          <Button label="Runs" size="sm" variant="ghost" icon={<Icon icon={ClockIcon} size="sm" />} onClick={() => { if (showRuns) setShowRuns(false); else openRuns() }} />
-          <MoreMenu
-            label="More options"
-            size="sm"
-            alignment="end"
-            items={[
-              ...(state === 'draft' && !paused ? [] : [{ label: 'Unpublish', onClick: () => publish(false) }]),
-              { label: 'Versions', onClick: () => void api.listWorkflowVersions(id).then((page) => setVersions(page.data)).catch(fail('Could not load versions.')) },
-              { type: 'divider' },
-              { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(true) },
-            ]}
-          />
-          {running
-            ? <Button label="Stop" size="sm" variant="secondary" icon={<Icon icon={StopIcon} size="sm" />} onClick={() => void runs.act(() => api.cancelWorkflowRun(id, runs.detail!.run.id), 'Could not stop the run.')} />
-            : <Button label="Run" size="sm" variant="secondary" icon={<Icon icon={PlayIcon} size="sm" />} isDisabled={paused || graph.nodes.length === 0} onClick={() => run(testMessage(graph))} />}
-          {(state !== 'published' || paused) && <Button label={state === 'changed' ? 'Publish changes' : 'Publish'} size="sm" variant="primary" icon={<Icon icon={RocketLaunchIcon} size="sm" />} isDisabled={graph.nodes.length === 0} onClick={() => publish(true)} />}
-        </HStack>
+        {isNarrow ? (
+          <>
+            <HStack gap={2} vAlign="center">{back}<StackItem size="fill">{title}</StackItem>{more}{runOrStop}{publishButton}</HStack>
+            <HStack gap={2} vAlign="center">
+              <SegmentedControl label="View" size="sm" xstyle={styles.look} value={look} onChange={(next) => { setLook(next === 'canvas' ? 'canvas' : 'steps') }}>
+                <SegmentedControlItem value="steps" label="Steps" />
+                <SegmentedControlItem value="canvas" label="Canvas" />
+              </SegmentedControl>
+              <StackItem size="fill">{status}</StackItem>
+              {undo}
+              <IconButton label="Runs" tooltip="Runs" variant="ghost" size="sm" icon={<Icon icon={ClockIcon} size="sm" />} onClick={toggleRuns} />
+              {addStep}
+            </HStack>
+          </>
+        ) : (
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            {back}{title}{status}
+            <StackItem size="fill" />
+            {addStep}
+            <IconButton label="Tidy layout" tooltip="Tidy layout" variant="ghost" size="sm" icon={<Icon icon={Squares2X2Icon} size="sm" />} onClick={() => change({ graph: tidy(graph) })} />
+            {undo}
+            <IconButton label="Redo" tooltip="Redo" variant="ghost" size="sm" isDisabled={!editor.canRedo} icon={<Icon icon={ArrowUturnRightIcon} size="sm" />} onClick={editor.redo} />
+            <Button label="Runs" size="sm" variant="ghost" icon={<Icon icon={ClockIcon} size="sm" />} onClick={toggleRuns} />
+            {more}{runOrStop}{publishButton}
+          </HStack>
+        )}
         {editor.save.state === 'conflict' && <Banner status="warning" title="This workflow was changed somewhere else. Your latest edits are not saved." endContent={<Button label="Reload" size="sm" onClick={() => void editor.load()} />} />}
         {editor.save.state === 'error' && <Banner status="error" title={editor.save.message ?? 'Could not save.'} />}
         {error !== null && <Banner status="error" title={error} isDismissable onDismiss={() => setError(null)} />}
       </VStack>
       <div {...stylex.props(styles.body)}>
         <div {...stylex.props(styles.canvas)}>
-          <WorkflowCanvas graph={graph} agents={agents} steps={ranSteps} run={showRuns || runs.active ? runs.detail?.run ?? null : null} focus={focus} onDecide={decide} clearKey={clearKey} onChange={(next) => change({ graph: next })} onSelect={setSelected} onOpen={setOpen} isLocked={opened !== null} />
+          {isList ? <WorkflowSteps graph={graph} agents={agents} steps={ranSteps} run={watched} focus={focus} onOpen={setOpen} onDecide={decide} /> : <WorkflowCanvas graph={graph} agents={agents} steps={ranSteps} run={watched} focus={focus} onDecide={decide} clearKey={clearKey} onChange={(next) => change({ graph: next })} onSelect={setSelected} onOpen={setOpen} isLocked={opened !== null} />}
         </div>
         {showRuns && (
           <div {...stylex.props(styles.side)}>

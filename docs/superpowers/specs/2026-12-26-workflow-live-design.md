@@ -1,6 +1,6 @@
 # Workflows: watching a run
 
-Status: approved in chat 2026-12-26 (items 1 to 4). Items 5 and 6 (a colour per type of step, a list on phones) come after.
+Status: approved in chat 2026-12-26 (items 1 to 4, then 5 and 6).
 
 ## Why
 
@@ -18,6 +18,9 @@ DSH's `packages/workflow` is a tool with which a model writes a script of agent 
 2. **A step that needs you has Approve and Decline on it**, or Answer in chat when its agent asks.
 3. **Runs panel: one line per step** (mark, name, time). It opens for the output; a failed step and one that needs you are open from the start.
 4. **Picture and canvas go together**: a bar in the picture moves the canvas to its step and opens its line.
+
+5. **A coloured tile per type of step**, by family: what starts it (violet), AI (blue), apps and the web (teal), the way it goes and waiting (orange), asking you (pink), plain data (grey). `NODE_HUE` in `node-look.ts`; the same tile is in the step's dialog.
+6. **On a phone the steps are a list** from top to bottom, with Canvas one tap away (remembered). Steps that can run at the same time stand beside a rail; a step says what it follows when that is not simply the ones above. The list follows the run and stops at the step that needs you; the result stays until the steps are edited. The toolbar is two short rows (Redo and Tidy layout are under More). Order: `src/workflows/step-list.ts` (pure); `WorkflowSteps.tsx` draws it with the same `StepFace` as the canvas.
 
 The rules are in `src/workflows/canvas-run.ts` (pure). The editor itself (dragging, settings, Add step) does not change.
 
