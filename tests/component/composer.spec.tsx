@@ -341,3 +341,39 @@ describe('Composer model menu with an unavailable model', () => {
     expect(screen.getByRole('option', { name: /m2/ }).getAttribute('aria-disabled')).toBe('true')
   })
 })
+
+describe('Composer on a phone', () => {
+  const box = (container: HTMLElement) => container.querySelector('[data-phone-box]')?.getAttribute('data-phone-box')
+  const settings: ComposerSettings = { model: 'deepseek/deepseek-v4', models: [{ id: 'deepseek/deepseek-v4', available: true }], onModelChange: () => {}, effort: 'high', onEffortChange: () => {} } as ComposerSettings
+
+  afterEach(() => {
+    // @ts-expect-error jsdom has none of its own; without it the page is a computer's.
+    delete window.matchMedia
+  })
+
+  it('is one line until it is used, stays open with text in it, and keeps Stop in reach', async () => {
+    window.matchMedia = ((query: string) => ({ matches: query.includes('768'), media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+    const user = userEvent.setup()
+    const page = (onStop?: () => void) => <><button>Elsewhere</button><Composer onSend={async () => {}} settings={settings} {...(onStop ? { isRunning: true, onStop } : {})} /></>
+    const { container, rerender } = render(page())
+    expect(box(container)).toBe('closed')
+    expect(screen.queryByRole('button', { name: /^Model and settings/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('textbox', { name: 'Message input' }))
+    expect(box(container)).toBe('open')
+    expect(screen.getByRole('button', { name: 'Model and settings: deepseek-v4 · High' })).toBeInTheDocument()
+
+    await user.keyboard('hello')
+    await user.click(screen.getByRole('button', { name: 'Elsewhere' }))
+    expect(box(container)).toBe('open')
+
+    // Sent: the box is empty again and gives the screen back to the conversation.
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(box(container)).toBe('closed'))
+    expect(screen.queryByRole('button', { name: /send/i })).not.toBeInTheDocument()
+
+    rerender(page(() => {}))
+    expect(box(container)).toBe('closed')
+    expect(screen.getByRole('button', { name: /stop/i })).toBeInTheDocument()
+  })
+})

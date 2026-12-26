@@ -26,13 +26,15 @@ import { SCREEN_TITLE, SCREEN_VIEW } from '@/ui/preview/ScreenView'
 import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { useLocations } from '@/sandboxes/use-locations'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
+import { useIsPhone } from '@/ui/shell/use-is-phone'
 import { ChatSwitcher } from './ChatSwitcher'
 import { computerOf } from './computer'
 import { RoomComputerDialog } from './RoomComputerDialog'
 import { botPanel, useBotPanelView } from './panel-store'
 import type { RoomStatus } from './room-status'
 
-const styles = stylex.create({ chat: { flexShrink: 1, minInlineSize: 0, overflow: 'hidden' } })
+// The name's heading is in line with the row, not on its own text line.
+const styles = stylex.create({ name: { display: 'flex' }, chat: { flexShrink: 1, minInlineSize: 0, overflow: 'hidden' } })
 
 export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSession, onStop, isEmpty, onError, onChanged, showSteps, onShowSteps }: {
   room: Room | null
@@ -53,6 +55,7 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
   onShowSteps?(next: boolean): void
 }) {
   const [computerOpen, setComputerOpen] = useState(false)
+  const isPhone = useIsPhone()
   const preview = usePreviewPanel()
   const panelView = useBotPanelView()
   const closeWorkspace = preview.actions.close
@@ -84,10 +87,27 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
   const view = ownScreen ? { key: SCREEN_VIEW, title: SCREEN_TITLE } : { key: BROWSER_VIEW, title: BROWSER_TITLE }
   const onComputer = desktop ? panelView === 'watch' : preview.state.open && preview.state.active === `view:${view.key}`
 
+  const toggleComputer = () => {
+    if (desktop) return botPanel.toggle('watch')
+    botPanel.close()
+    if (onComputer) preview.actions.close()
+    else preview.actions.openView(view.key, view.title)
+  }
+  const canWatch = desktop || ownScreen || hasSession
+  const toggleFiles = () => { botPanel.close(); preview.actions.toggle() }
+  // A phone's row has the bot and its chats; the rest is behind ⋯ by name.
+  const phoneItems: DropdownMenuOption[] = [
+    ...(bot !== undefined ? [{ label: desktop || ownScreen ? 'Its screen' : 'Its browser', icon: <Icon icon={ComputerDesktopIcon} />, isDisabled: !canWatch, onClick: toggleComputer }] : []),
+    { label: 'Files', icon: <Icon icon={PanelRightIcon} />, isDisabled: !hasSession, onClick: toggleFiles },
+    { label: 'Inbox', icon: <Icon icon={InboxIcon} />, onClick: () => botPanel.toggle('inbox') },
+    { type: 'divider' },
+    ...items,
+  ]
+
   return (
-    <HStack gap={2} vAlign="center" wrap="nowrap">
+    <HStack gap={isPhone ? 1 : 2} vAlign="center" wrap="nowrap" width="100%">
       {bot === undefined ? <Heading level={1}>{title}</Heading> : (
-        <Heading level={1}>
+        <Heading level={1} xstyle={styles.name}>
           <Button
             label={`${bot.name} details`}
             tooltip="Bot details"
@@ -99,11 +119,12 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
           </Button>
         </Heading>
       )}
-      {bot !== undefined && <BrainButton brain={brain} onClick={() => botPanel.toggle('details')} />}
+      {bot !== undefined && !isPhone && <BrainButton brain={brain} onClick={() => botPanel.toggle('details')} />}
       {/* Beside an open panel the chat's name gives way, never the buttons. */}
       {bot !== undefined && room !== null && <HStack xstyle={styles.chat}><ChatSwitcher botId={bot.id} botName={bot.name} room={room} isEmpty={isEmpty} onError={onError} /></HStack>}
       {statusText !== null && <Text type="supporting" color="secondary" textWrap="nowrap">{statusText}</Text>}
       <StackItem size="fill" />
+      {!isPhone && <>
       <IconButton
         label="Inbox"
         tooltip="Inbox"
@@ -119,14 +140,9 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
           size="sm"
           variant="ghost"
           aria-pressed={onComputer}
-          isDisabled={!desktop && !ownScreen && !hasSession}
+          isDisabled={!canWatch}
           icon={<Icon icon={ComputerDesktopIcon} color={onComputer ? 'accent' : undefined} />}
-          onClick={() => {
-            if (desktop) return botPanel.toggle('watch')
-            botPanel.close()
-            if (onComputer) preview.actions.close()
-            else preview.actions.openView(view.key, view.title)
-          }}
+          onClick={toggleComputer}
         />
       )}
       <IconButton
@@ -136,10 +152,11 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
         variant="ghost"
         isDisabled={!hasSession}
         icon={<Icon icon={PanelRightIcon} size="sm" />}
-        onClick={() => { botPanel.close(); preview.actions.toggle() }}
+        onClick={toggleFiles}
       />
-      {room?.busy === true && <IconButton label="Stop" tooltip="Stop" icon={<Icon icon={StopIcon} size="sm" />} size="sm" variant="secondary" onClick={onStop} />}
-      <MoreMenu label="Room options" size="sm" alignment="end" items={items} />
+      </>}
+      {room?.busy === true && !isPhone && <IconButton label="Stop" tooltip="Stop" icon={<Icon icon={StopIcon} size="sm" />} size="sm" variant="secondary" onClick={onStop} />}
+      <MoreMenu label="Room options" {...(isPhone ? { presentation: 'bottom-sheet' as const } : { size: 'sm' as const })} alignment="end" items={isPhone ? phoneItems : items} />
       {room !== null && <RoomComputerDialog room={room} isOpen={computerOpen} onClose={() => setComputerOpen(false)} onSaved={onChanged} onError={onError} />}
     </HStack>
   )

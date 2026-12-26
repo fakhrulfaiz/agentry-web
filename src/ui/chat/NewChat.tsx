@@ -15,6 +15,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { Text } from '@astryxdesign/core/Text'
 import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import * as stylex from '@stylexjs/stylex'
+import { useIsPhone } from '@/ui/shell/use-is-phone'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isCancelledSend, isSignedOut, isUsageLimit } from '@/api/client'
@@ -70,6 +71,8 @@ import { useDefaultBrain } from './use-chat-brain'
 const styles = stylex.create({
   page: { blockSize: '100%', minBlockSize: 0 },
   chat: { flexGrow: 1, minBlockSize: 0 },
+  phoneStart: { flexGrow: 1, flexBasis: 0, minBlockSize: 0, overflowY: 'auto', paddingInline: 16, paddingBlock: 24, justifyContent: 'safe center' },
+  phoneBox: { flexShrink: 0, paddingInline: 12, paddingBlockEnd: 'max(12px, env(safe-area-inset-bottom))' },
   draftStage: { flexGrow: 1, minBlockSize: 0, display: 'flex', flexDirection: 'column' },
   draftChat: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, padding: 12, gap: 12 },
   draftIntro: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'safe center', gap: 12, flexGrow: 1, minBlockSize: 0, overflowY: 'auto', textAlign: 'center' },
@@ -90,6 +93,7 @@ type Failure = { message: string; unavailable: boolean; limit?: boolean; retry: 
 
 
 function NewChatInner() {
+  const isPhone = useIsPhone()
   const toast = useToast()
   const router = useRouter()
   const params = useSearchParams()
@@ -517,6 +521,15 @@ function NewChatInner() {
               <Thinking label={environmentId?.startsWith(NEW_SANDBOX) ? 'Starting a sandbox…' : 'Starting the chat…'} />
             </ChatMessageList>
           </ChatLayout>
+        </VStack>
+      ) : isPhone && !createKind ? (
+        // On a phone the box is where the thumb is, as in an open chat.
+        <VStack xstyle={styles.chat} data-testid="new-chat-start">
+          <VStack gap={6} xstyle={styles.phoneStart}>
+            <Center><Wordmark size="lg" /></Center>
+            <RecentFiles />
+          </VStack>
+          <VStack xstyle={styles.phoneBox}>{composer}</VStack>
         </VStack>
       ) : (
         <Center axis="both" padding={6} paddingBlockStart={10} minHeight="85%" data-testid="new-chat-start">
