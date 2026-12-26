@@ -224,3 +224,30 @@ describe('an agent such as Claude Code that answers instead of the chat\'s own l
     expect(t.turns[0].records.map((r) => r.id)).toContain('r1/s3')
   })
 })
+
+describe('a chat while its subagent works', () => {
+  const ms = (from: number, to?: number) => ({ timing: { started_at_ms: from * 1000, ...(to === undefined ? {} : { completed_at_ms: to * 1000 }) } })
+  const think = (id: string, from: number, to: number) => ({ id, type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '' }], status: 'completed', turn_id: 't1', ...ms(from, to) })
+  const items = [
+    think('item_msg_1', 1, 3),
+    { id: 'c1', type: 'function_call', name: 'delegate', call_id: 'c1', arguments: '{"to":"helper","task":"Pricing"}', status: 'in_progress', turn_id: 't1', ...ms(3, 3) },
+    { id: 'o1', type: 'function_call_output', call_id: 'c1', output: '{"started":true,"id":"kid"}', status: 'completed', turn_id: 't1' },
+    think('item_msg_2', 3, 4),
+    { id: 'c2', type: 'function_call', name: 'wait_agent', call_id: 'c2', arguments: '{}', status: 'in_progress', turn_id: 't1', ...ms(4, 20) },
+    { id: 'o2', type: 'function_call_output', call_id: 'c2', output: '{}', status: 'completed', turn_id: 't1' },
+    think('item_msg_3', 20, 21),
+  ] as unknown as StoredSessionItem[]
+  // The API sends a shell command as completed when it starts.
+  const command = { id: 'item_cmd_1', type: 'command_execution', command: 'sleep 9', status: 'completed', turn_id: 'k1', subagent_id: 'kid', ...ms(5) } as unknown as StoredSessionItem
+  const running = { started_at: 1, created_at: 1, status: 'in_progress' }
+  const kid: SubagentRun = { subagent: { id: 'kid', name: 'Helper', status: 'active', created_at: 3 } as SubagentRun['subagent'], turns: [{ id: 'k1', ...running } as unknown as OAITurn], items: [command as never] }
+  const lanes = turnLanes(buildTrajectory([{ id: 't1', ...running } as unknown as OAITurn], items, [kid]).turns, { leadName: 'Ada' })
+
+  it('its shell command runs until the result comes', () => {
+    expect(lanes[1]).toMatchObject({ name: 'Pricing', bars: [{ start: 5 }] })
+    expect(lanes[1].bars[0].end).toBeUndefined()
+  })
+  it('the time the agent waits is in no bar', () => {
+    expect(lanes[0].bars.map((b) => [b.start, b.end])).toEqual([[1, 4], [20, 21]])
+  })
+})

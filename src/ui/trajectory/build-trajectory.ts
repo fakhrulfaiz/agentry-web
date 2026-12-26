@@ -268,7 +268,9 @@ function recordsOf(items: StoredSessionItem[], scope: Scope): TrajectoryRecord[]
         if (item.type !== 'function_call') {
           const output = item.type === 'mcp_call' ? (item.error ?? item.output) : item.output
           if (output !== undefined && output !== null) record.output = output
-          if (item.status === 'completed') record.status = 'completed'
+          // A shell command is sent as completed when it starts; one with a start, no end and no output still runs.
+          const runs = item.type === 'command_execution' && record.output === undefined && record.startedAt !== undefined && record.endedAt === undefined
+          if (item.status === 'completed') record.status = runs ? 'pending' : 'completed'
           else if (item.status === 'failed' || item.status === 'incomplete' || (item.type === 'mcp_call' && item.error)) record.status = 'failed'
         }
         calls.set(item.type === 'function_call' ? item.call_id : item.id, record)

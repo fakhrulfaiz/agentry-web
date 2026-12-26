@@ -15,15 +15,20 @@ export function isWriting(record: TrajectoryRecord): boolean {
 
 /** The agent's own work among records. Handing work over and waiting for it is not work of its own. */
 function stepsOf(records: readonly TrajectoryRecord[]): LaneStep[] {
+  let waited = false
   return records.flatMap((record): LaneStep[] => {
     const kind = record.subKind ?? record.kind
     if (record.startedAt === undefined || kind === 'user' || record.subagentId !== undefined) return []
-    const base = { id: record.id, start: record.startedAt, ...(record.endedAt === undefined ? {} : { end: record.endedAt }), failed: record.status === 'failed' }
+    const afterPause = waited
+    const base = { id: record.id, ...(afterPause ? { afterPause } : {}), start: record.startedAt, ...(record.endedAt === undefined ? {} : { end: record.endedAt }), failed: record.status === 'failed' }
     // A step that is over but has no end is a moment, not something still running.
     if (record.endedAt === undefined && record.status !== 'pending') base.end = record.startedAt
+    if (kind === 'assistant') waited = false
     if (kind === 'assistant') return [isWriting(record) ? { ...base, kind: 'write', label: () => 'Write' } : { ...base, kind: 'think', label: () => 'Think' }]
     const name = record.name ?? 'tool'
+    if (isWaiting(name)) waited = true
     if (startsHelper(name) || isWaiting(name)) return []
+    waited = false
     const words = toolWords(name, record.input)
     return [{ ...base, kind: words.kind, label: words.bar }]
   })

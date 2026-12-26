@@ -185,7 +185,7 @@ export function BranchPicture({ lanes, scale, now, marks = [], names, label, isL
           <div {...stylex.props(styles.plot(size, Math.min(barCount * 34, 1400)), isLive && styles.plotMotion)} onKeyDown={onKeyDown}>
             {marks.map((mark) => {
               const share = x(mark.at)
-              return share < 0 || share > 1 ? null : <div key={mark.at} aria-hidden {...stylex.props(styles.mark(at(share), size), styles.markLine, glide)}><span {...stylex.props(styles.markText)}>{mark.label}</span></div>
+              return share < 0 || share > 1 ? null : <div key={mark.at} aria-hidden {...stylex.props(styles.mark(at(share), size), styles.markLine, glide)}>{share < 0.95 && <span {...stylex.props(styles.markText)}>{mark.label}</span>}</div>
             })}
             {shown.map((lane, i) => {
               const first = lane.bars[0]
@@ -194,12 +194,16 @@ export function BranchPicture({ lanes, scale, now, marks = [], names, label, isL
               const start = first === undefined ? x(lane.forkAt ?? scale.from) : x(first.start)
               const end = last === undefined ? x(lane.parentId === undefined ? scale.to : lane.forkAt ?? now) : x(last.end ?? now)
               const forkAt = lane.forkAt === undefined ? 0 : Math.min(lane.forkAt, first?.start ?? lane.forkAt)
+              // At work between two steps: what it does now is not known yet, only that it goes on.
+              const isBetween = lane.status === 'working' && last?.end !== undefined
+              const lineFrom = lane.parentId === undefined ? start : end
+              const lineTo = isBetween ? Math.max(end, x(now)) : end
               const parent = lane.parentId === undefined ? undefined : laneIndex.get(lane.parentId)
               const nudge = (i % 4) * 3
               const live = isLive && styles.drawn
               return (
                 <div key={lane.id} data-lane={lane.id} data-status={lane.status}>
-                  {lane.parentId === undefined && lane.bars.length !== 1 && <div aria-hidden {...stylex.props(styles.box(at(start), wide(end - start), middle(i), 0), styles.line, toneOf(i), styles.trunk, glide)} />}
+                  {lineTo > lineFrom && <div aria-hidden {...stylex.props(styles.box(at(lineFrom), wide(lineTo - lineFrom), middle(i), 0), styles.line, toneOf(i), styles.trunk, glide, isBetween && !view && styles.grow)} />}
                   {parent !== undefined && lane.forkAt !== undefined && (
                     <div aria-hidden {...stylex.props(styles.box(`calc(${at(x(forkAt))} - ${8 - nudge}px)`, wide(start - x(forkAt), 9 - nudge), middle(parent), middle(i) - middle(parent)), styles.line, toneOf(i), styles.fork, styles.none, glide, live)} />
                   )}

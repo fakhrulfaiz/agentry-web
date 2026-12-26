@@ -14,6 +14,8 @@ export interface LaneStep {
   /** Absent while it runs. */
   end?: number
   failed?: boolean
+  /** The agent waited before it, so it is a bar of its own: a bar never covers waiting. */
+  afterPause?: boolean
 }
 
 export interface LaneBar {
@@ -45,7 +47,7 @@ export function joinSteps(steps: readonly LaneStep[]): LaneBar[] {
   for (const step of [...steps].sort((a, b) => a.start - b.start)) {
     const last = out.at(-1)
     const failed = step.failed === true
-    if (last && last.kind === step.kind && !failed && !last.failed) {
+    if (last && last.kind === step.kind && step.afterPause !== true && !failed && !last.failed) {
       last.ids.push(step.id)
       last.label = last.labelOf(last.ids.length)
       if (step.end === undefined || last.end === undefined) delete last.end
