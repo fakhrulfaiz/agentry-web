@@ -204,7 +204,7 @@ describe('New chat environment menu', () => {
     expect(await screen.findByText('New sandbox for this chat')).toBeInTheDocument()
   })
 
-  it('in a browser does not offer the machine it runs on, and an agent that Claude Code runs still gets its folder', async () => {
+  it('in a browser does not offer the machine it runs on, and an agent that Claude Code runs still gets a folder of its own', async () => {
     const user = userEvent.setup()
     nav.query = 'agent=agent_c'
     apiMock.listAgents.mockResolvedValue(page([{ id: 'agent_c', object: 'agent', created_at: 1, updated_at: 1, name: 'Coder', instructions: null, model: 'm1', metadata: {}, tools: [], brain: { tool: 'claude-code' } }]))
@@ -217,7 +217,7 @@ describe('New chat environment menu', () => {
     await user.keyboard('{Escape}')
     await user.click(input())
     await user.keyboard('hello{Enter}')
-    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({ environmentId: 'env_this_computer' }), expect.anything()))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({ environmentId: 'env_this_computer', directory: expect.stringMatching(/^chats\/\w+-\w+$/) }), expect.anything()))
   })
 
   it('offers no fresh sandbox while the isolated sandbox is down', async () => {

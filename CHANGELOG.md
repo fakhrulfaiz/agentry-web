@@ -4,7 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
-- 2026-12-26: **Agentry no longer says which machine it runs on.** A chat names its Project, or the sandbox you picked; otherwise it names nothing ("This server", "Server" and, in a browser, "This computer" are gone). In a browser new sandboxes go to a sandbox service, the Sandboxes page lists sandboxes only, and its Runs on tab is Services. Choosing a folder stays in the desktop app. An agent that Claude Code or Codex runs still gets a folder to work in when no sandbox is picked.
+- 2026-12-26: **Agentry no longer says which machine it runs on.** A chat names its Project, or the sandbox you picked; otherwise it names nothing ("This server", "Server" and, in a browser, "This computer" are gone). In a browser new sandboxes go to a sandbox service, the Sandboxes page lists sandboxes only, and its Runs on tab is Services. Choosing a folder stays in the desktop app. An agent that Claude Code or Codex runs still gets a folder to work in when no sandbox is picked, one for each chat.
 - 2026-12-26: You stay signed in for a year on a device instead of two weeks. A key that is taken back still stops working at once.
 - 2026-12-26: **A calmer phone view** (below 768px; the computer view stays). One top row: the menu, the chat's title and ⋯, which has Trajectory, files, the canvas and where the chat runs. The menu comes from the left, its pages have names (the rest under More), only the chats scroll, and your profile and Settings stay at the bottom. The message box is one line until you tap it; then it opens with one button for the model, effort and approvals. Stop always shows while the agent works, also in bot chats. A chat uses the whole width.
 

@@ -155,6 +155,8 @@ function NewChatInner() {
   }
   // An agent that Claude Code or Codex runs needs files to work in; without a sandbox that is the default folder.
   const place = environmentId || (outside === null && following && !isOutside(following) ? ownFolder : '')
+  /** Where a new chat works: the choice (in its Project's folder), else a folder of its own, so chats never share files by accident. */
+  const worksIn = (id: string) => (id === '' ? {} : { environmentId: id, ...(environmentId === '' ? { directory: `chats/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` } : directory ? { directory } : {}) })
   /** Who answers the new chat. A followed choice is left to the API, so the chat gets what is saved now. */
   const answering = (sent: EffortChoice = effort) => outside !== null
     ? pickedOutside === undefined ? {} : { runsOn: outside.runs_on, model: outside.model ?? null }
@@ -302,7 +304,7 @@ function NewChatInner() {
     creating.current = control
     setPending({ text, ...(files?.length ? { files } : {}) })
     try {
-      const session = await api.createSession({ text, files, ...answering(sent), ...(agentId ? { agentId } : {}), ...(place ? { environmentId: place } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }, control.signal)
+      const session = await api.createSession({ text, files, ...answering(sent), ...(agentId ? { agentId } : {}), ...worksIn(place), ...(projectId ? { projectId } : {}) }, control.signal)
       setPendingFirst(session.id, {
         text,
         ...(files?.length ? { files } : {}),
@@ -344,7 +346,7 @@ function NewChatInner() {
     if (message !== undefined) setDraftSending(true)
     try {
       const content = current ?? readDraft.current?.() ?? ''
-      const sessionOptions = { ...answering(), ...(agentId ? { agentId } : {}), ...(place ? { environmentId: place } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }
+      const sessionOptions = { ...answering(), ...(agentId ? { agentId } : {}), ...worksIn(place), ...(projectId ? { projectId } : {}) }
       if (draftFile.current !== null) return await promoteFile(draftFile.current, sessionOptions, message, files)
       const result = await promoter.current.promote({ kind: draftKind, content, ...(message === undefined ? {} : { message }), sessionOptions })
       if (result === null) return false
@@ -401,7 +403,7 @@ function NewChatInner() {
   const codingPlace = environmentId || ownFolder
   const codingMentions = useCodingMentions({ sandbox: codingPlace !== '', environmentId: codingPlace, runs: [] })
   async function startCoding(toolId: string, task: string, newSession: boolean) {
-    const session = await api.createSession({ text: '', title: task, ...answering(), ...(agentId ? { agentId } : {}), ...(codingPlace ? { environmentId: codingPlace } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
+    const session = await api.createSession({ text: '', title: task, ...answering(), ...(agentId ? { agentId } : {}), ...worksIn(codingPlace), ...(projectId ? { projectId } : {}) })
     try {
       await codingTools.run(session.id, { to: toolId, task, newSession })
     } catch (error) {

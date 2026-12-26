@@ -185,6 +185,7 @@ Built and tested, but not yet tried for real.
 - [ ] The picture of subagents inside a bot's chat and in the Ask Agentry button; a bot's Tasks tab has it. S.
 - [ ] Kanban cards and published sites on the bots Board. A card belongs to a saved agent, so first decide which bot it counts for. M.
 - [ ] How full each agent's memory is, as a bar: the model's limit is not known for every model. S once it is.
+- [ ] **Folders of deleted chats** (2026-12-26): a chat that Claude Code or Codex runs without a sandbox works in `this-computer/chats/<id>` of its owner. Deleting the chat leaves that folder; Storage's clean-up should take it like other chats' folders.
 
 ## 4. Big or later
 
