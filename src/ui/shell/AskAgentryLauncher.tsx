@@ -36,6 +36,7 @@ const styles = stylex.create({
   // Chat pages have their composer at the bottom: below this width the button
   // would cover its send button, so it hides there (the sidebar ✨ and the
   // shortcut still open the drawer).
+  gone: { display: 'none' },
   floaterOnChat: {
     display: { default: null, '@media (max-width: 1100px)': 'none' },
   },
@@ -115,6 +116,8 @@ export function AskAgentryLauncher({ Chat }: { Chat?: ComponentType<HelperChatPr
   const dialogHost = useDialogHost()
   const pathname = usePathname()
   const onChat = pathname === '/' || pathname.startsWith('/c/')
+  // Over the live window of a computer it would cover a part of that window.
+  const onWindow = pathname.startsWith('/sandboxes/own/')
   // Bots has its own maker flow: neither the floating launcher nor the shortcut belongs there.
   const isBots = (pathname ?? '').startsWith('/bots')
   // The Drawer keeps its children mounted even while closed. Mount the chat only
@@ -150,7 +153,7 @@ export function AskAgentryLauncher({ Chat }: { Chat?: ComponentType<HelperChatPr
       onClick={askAgentryStore.open}
     />
   ) : (
-    <div {...stylex.props(styles.floater, onChat && styles.floaterOnChat)} data-ask-floater="">
+    <div {...stylex.props(styles.floater, onChat && styles.floaterOnChat, onWindow && styles.gone)} data-ask-floater="">
       <IconButton
         label="Ask Agentry"
         tooltip={SHORTCUT}

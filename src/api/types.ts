@@ -1488,9 +1488,21 @@ export interface OwnComputer {
   id: string
   name: string
   connected: boolean
-  windows: { id: string; title: string; app: string; minimized: boolean }[]
+  windows: SharedWindow[]
+  /** May be controlled by hand now (its switch in Agentry Link). Absent: Agentry Link there is too old, or runs on Linux. */
+  control?: boolean
   created_at: number
   service_id: string
+}
+
+/** A window shared from one of the person's own computers. */
+export interface SharedWindow {
+  id: string
+  title: string
+  app: string
+  minimized: boolean
+  /** It is a dialog of that window. */
+  parent?: string
 }
 
 export interface OwnComputerList {

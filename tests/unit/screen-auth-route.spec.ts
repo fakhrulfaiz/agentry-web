@@ -27,4 +27,10 @@ describe('internal screen-auth route', () => {
     expect(body.url).toBe('http://api.test/v1/agents/screen-socket?environment_id=env_1')
     expect(body.headers.authorization).toBe('Bearer k')
   })
+  it('gives the address of a shared window, live or for control, and of nothing else', async () => {
+    credential.mockResolvedValue({ session: {}, authorization: 'Bearer k' })
+    const url = async (query: string) => ((await (await call(query, 's3cret')).json()) as { url?: string }).url
+    expect(await url('computer=cmp_a1&window=win_b2&kind=control')).toBe('http://api.test/v1/agents/computers/view-socket?computer_id=cmp_a1&window=win_b2&kind=control')
+    for (const bad of ['computer=cmp_a1&window=win_b2', 'computer=cmp_a1&window=../x&kind=live', 'computer=x&window=win_b2&kind=live']) expect((await call(bad, 's3cret')).status).toBe(400)
+  })
 })

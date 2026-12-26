@@ -19,6 +19,7 @@ import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid, EntityCard } from '@/ui/cards/EntityCard'
 import { useCachedState } from '@/ui/page-cache'
 import { IconTile } from '@/ui/shared/IconTile'
+import { useSectionHref } from '@/ui/shell/section-href'
 import { ConnectComputerDialog } from './ConnectComputerDialog'
 
 const POLL_MS = 10_000
@@ -37,6 +38,7 @@ export function ComputersSection({ services, here }: {
   here?: ReactNode[]
 }) {
   const [list, setList] = useCachedState<OwnComputerList>('sandboxes.computers')
+  const href = useSectionHref()
   const [isConnecting, setConnecting] = useState(false)
   const [removing, setRemoving] = useState<OwnComputer | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -85,6 +87,7 @@ export function ComputersSection({ services, here }: {
             <EntityCard
               key={computer.id}
               title={computer.name}
+              {...(computer.connected && computer.windows.length > 0 ? { href: href(`/sandboxes/own/${encodeURIComponent(computer.id)}`) } : {})}
               leading={<IconTile icon={ComputerDesktopIcon} hue={computer.connected ? 'blue' : 'slate'} />}
               dimmed={busy === computer.id}
               trailing={

@@ -33,6 +33,7 @@ describe('your computers', () => {
     apiMock.listOwnComputers.mockResolvedValue(list([laptop]))
     render(<ComputersSection services={services('server')} />)
     expect(await screen.findByText('Budget.xlsx')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Work laptop' })).toHaveAttribute('href', '/sandboxes/own/cmp_a1')
     expect(screen.queryByText('This computer')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'More options for Work laptop' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Stop sharing' }))

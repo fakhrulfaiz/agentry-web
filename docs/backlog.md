@@ -19,6 +19,7 @@ Built and tested, but not yet tried for real.
 - [ ] Esc twice on a real keyboard while an agent works in a shared window (Windows). S.
 - [ ] Ctrl+Super+Esc, and bots' own display, on the user's own Fedora with a real monitor. S.
 - [ ] A real laptop with Agentry Link, through Agentry, with a real model. S.
+- [ ] A shared window in Agentry on a real iPhone: the video, a tap, scrolling, the keyboard, zooming with two fingers. S.
 - [ ] Shared windows on a second monitor, also with another scale. S.
 - [ ] Agentry and a bot in Telegram with a real account. S.
 - [ ] The Windows installers themselves (only the unpacked apps were run): SmartScreen, update over an old version, uninstall, a user name with spaces or other letters, the keychain, Start at login. S.
@@ -61,7 +62,8 @@ Built and tested, but not yet tried for real.
 ## 3. Next, by area
 
 **Your computers and Agentry Link** (designs: `2026-12-25-your-computers-design.md`; in agentry-sandbox `2026-12-24-agentry-link-design.md`, `2026-12-24-agentry-link-control-design.md`, `2026-12-25-agentry-link-linux-design.md`)
-- [ ] **Watch a shared window live in Agentry, then take control of it there** (the sandbox service's own page has both). M each.
+- [ ] Live video and control by hand of a shared window of a Linux computer. M.
+- [ ] A chat shows the shared window its agent works in, live beside it. S.
 - [ ] Codex and the other agents as brain get the computer tools; today Agentry's own loop, and Claude Code on This computer. M.
 - [ ] A computer connected while a chat is open: its tools come only when the chat is loaded again. S.
 - [ ] Share this computer with a server that is not home, and from the browser. M.
