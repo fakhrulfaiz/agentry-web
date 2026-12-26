@@ -1,6 +1,7 @@
 /** A helper that the chat's brain starts itself is a card with its steps inside, live and from the saved items. */
 import { describe, expect, it } from 'vitest'
 import type { StoredSessionItem } from '@/api/types'
+import { buildTrajectory } from '@/ui/trajectory/build-trajectory'
 import { applyItems, applyTurns, initialState } from '@/chat/reducer'
 
 const item = (value: object) => ({ turn_id: 'turn_1', status: 'completed', ...value }) as unknown as StoredSessionItem
@@ -24,5 +25,13 @@ describe("the brain's own helper", () => {
     const running = applyItems(initialState('s1'), [CALL, STEP])
     expect(running.items[0]).toMatchObject({ status: 'in_progress' })
     expect(applyTurns(running, [{ id: 'turn_1', status: 'cancelled', completed_at: 5 } as never]).items[0]).toMatchObject({ status: 'cancelled', endedAt: 5 })
+  })
+
+  it('has its steps under it in the Trajectory', () => {
+    const [turn] = buildTrajectory([{ id: 'turn_1', status: 'completed', created_at: 1 } as never], [CALL, STEP, STEP_OUT, REPORT, ANSWER]).turns
+    const helper = turn!.records.find((r) => r.name === 'Agent')!
+    expect(helper).toMatchObject({ title: 'Count files', subagentId: 'fn_1' })
+    expect(helper.subcalls!.map((r) => r.name)).toEqual(['Bash'])
+    expect(turn!.records.some((r) => r.name === 'Bash')).toBe(false)
   })
 })

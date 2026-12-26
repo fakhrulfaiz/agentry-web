@@ -315,9 +315,10 @@ const argsOf = (record: TrajectoryRecord): Record<string, unknown> => (record.in
 
 /** The records of an agent's run, each helper it started itself under the call that started it. */
 function runRecords(items: StoredSessionItem[], scope: Scope): TrajectoryRecord[] {
-  const ids = new Set(items.map((item) => item.id))
+  // A run names the call by its item, a chat's own brain by its call id.
+  const ids = new Map(items.flatMap((item): [string, string][] => (item.type === 'function_call' ? [[item.call_id, item.id], [item.id, item.id]] : [[item.id, item.id]])))
   // The items kept of a run are limited, so a call can be missing: then its steps stay with the agent.
-  const parentOf = (item: StoredSessionItem) => (item.parent_call_id !== undefined && ids.has(item.parent_call_id) ? item.parent_call_id : undefined)
+  const parentOf = (item: StoredSessionItem) => (item.parent_call_id === undefined ? undefined : ids.get(item.parent_call_id))
   const records = recordsOf(items.filter((item) => parentOf(item) === undefined), scope)
   const nest = (list: TrajectoryRecord[]) => {
     for (const record of list) {
@@ -354,7 +355,7 @@ function runStatus(run: SubagentRun): RecordStatus {
 export function buildTrajectory(turns: OAITurn[], items: StoredSessionItem[], subagents: SubagentRun[] = [], options: { model?: string } = {}): Trajectory {
   const top = turns.filter((t) => !t.subagent_id)
   const statusOf = new Map(top.map((t) => [t.id, t.status]))
-  const records = recordsOf(
+  const records = runRecords(
     items.filter((i) => !i.subagent_id),
     { prefix: '', turnStatus: (id) => statusOf.get(id), ...(options.model ? { model: options.model } : {}) },
   )

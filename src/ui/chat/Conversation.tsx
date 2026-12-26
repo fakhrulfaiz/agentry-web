@@ -67,6 +67,7 @@ import type { UserFile } from '@/chat/attachments'
 import { brainLabel, brainName, brainOf, isOutside } from '@/coding/brain'
 import { useHarnesses } from '@/coding/use-harnesses'
 import { useChatBrain, useDefaultToolBrain } from './use-chat-brain'
+import { codingToolName } from '@/chat/delegation'
 import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
 import { Composer } from './Composer'
@@ -496,7 +497,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const waitingHelpers = useMemo(() => new Set(split.bySubagent.keys()), [split.bySubagent])
   // Also the calls: a helper that an agent such as Claude Code started itself is known by its call only.
   const waitingWork = useMemo(() => new Set([...waitingHelpers, ...split.items.flatMap((v) => (v.kind === 'action' && v.action.type === 'approval' && v.action.call_id !== undefined ? [v.action.call_id] : []))]), [waitingHelpers, split.items])
-  const agentName = session?.agent.name ?? 'Agent'
+  const agentName = session?.agent.name ?? (answersInChat ? codingToolName(session.agent.brain!.tool) : 'Agent')
 
   const running =
     state.status === 'in_progress' || (state.status === 'requires_action' && !waitingOnSubagentsOnly(state))
