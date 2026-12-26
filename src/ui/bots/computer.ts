@@ -1,6 +1,6 @@
 /** Plain words and small helpers for a bot's computer (Part B of the machines design). */
 import type { Bot, BotComputer, BotComputerKind, BotComputerSetting, BotComputerState, SandboxEnvironment } from '@/api/types'
-import { HERE, locationOf, serviceLocations, type Location } from '@/sandboxes/services'
+import { HERE, NO_SANDBOX, locationOf, serviceLocations, type Location } from '@/sandboxes/services'
 
 /** Said when Shared is chosen: bots on one computer see the same files. */
 export const SHARED_WARNING = 'Bots on it can read each other’s files.'
@@ -16,7 +16,7 @@ const ON_SERVICE: ComputerChoice[] = [
 
 /** What a bot can have at a location. One entry means there is nothing to choose. */
 export function computerChoices(location: Pick<Location, 'provider'> | undefined): ComputerChoice[] {
-  if (location?.provider === 'local') return [{ kind: 'server', title: 'A folder', blurb: 'On the Agentry server, without a sandbox.' }]
+  if (location?.provider === 'local') return [{ kind: 'server', title: 'No sandbox', blurb: 'It works in a folder of its own.' }]
   if (location?.provider === 'host') {
     return [
       { kind: 'server', title: 'Its own folder', blurb: 'With a terminal and the app’s browser.' },
@@ -43,14 +43,14 @@ export function computerLocation(computer: Pick<BotComputerSetting, 'kind' | 'en
 
 /** The computer in a few words: "This computer", "Shared computer", with the service's name once there are several. */
 export function computerTitle(computer: Pick<BotComputerSetting, 'kind' | 'environment_id' | 'service_id'>, locations: readonly Location[]): string {
-  if (computer.kind === 'server') return locations.find((l) => l.id === HERE)?.name ?? 'This server'
+  if (computer.kind === 'server') return locations.find((l) => l.id === HERE)?.name ?? NO_SANDBOX
   if (computer.kind === 'sandbox') return locations.some((l) => l.provider === 'host') ? 'A sandbox or folder you choose' : 'A sandbox you choose'
   const title = ON_SERVICE.find((choice) => choice.kind === computer.kind)?.title ?? 'Computer'
   const at = serviceLocations(locations).length > 1 ? computerLocation(computer, locations, null) : undefined
   return at === undefined ? title : `${title} on ${at.name}`
 }
 
-/** The bot's computer, read from older APIs too (a sandbox id means a sandbox, none means this server). */
+/** The bot's computer, read from older APIs too (a sandbox id means a sandbox, none means no sandbox). */
 export function computerOf(bot: Pick<Bot, 'computer' | 'environment_id'>): BotComputerSetting {
   if (bot.computer !== undefined) return bot.computer
   return bot.environment_id ? { kind: 'sandbox', environment_id: bot.environment_id } : { kind: 'server', environment_id: null }
@@ -63,7 +63,7 @@ export function computerStateText(kind: BotComputerKind, state: BotComputerState
     case 'asleep': return 'Asleep, wakes on the next message'
     case 'starting': return 'Starting'
     case 'unreachable': return 'Can’t reach its machine'
-    default: return kind === 'server' ? 'Runs on this server' : 'Not created yet'
+    default: return kind === 'server' ? 'Ready' : 'Not created yet'
   }
 }
 

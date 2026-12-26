@@ -59,7 +59,7 @@ import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
 import { Composer, ContextMenus, type ComposerSettings, type EffortChoice } from './Composer'
 import { useToast } from '@astryxdesign/core/Toast'
-import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, inDesktopApp } from '@/ui/shared/choose-folder'
+import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, DEFAULT_FOLDER, inDesktopApp, pickable } from '@/ui/shared/choose-folder'
 import { serviceNameOf } from '@/sandboxes/services'
 import { canChatIn, environmentMenuLabel, NEW_SANDBOX, templateSummary } from '@/ui/sandboxes/format'
 import { brainLabel, brainName, brainOf, isOutside, type OutsideBrain } from '@/coding/brain'
@@ -142,6 +142,9 @@ function NewChatInner() {
   const needsAgentry = draftKind !== null || createKind !== null
   const following = agentId === '' ? defaultBrain : savedBrain
   const outside = needsAgentry ? null : pickedOutside !== undefined ? pickedOutside : isOutside(following) ? following : null
+  const [environmentId, setEnvironmentId] = useState('')
+  // The folder the API can work in by itself; `''` when it has none.
+  const [ownFolder, setOwnFolder] = useState('')
   const chooseAgent = (id: string) => { setAgentId(id); setPickedOutside(undefined) }
   const chooseModel = (next: string) => { setModel(next); setPickedOutside(null) }
   const chooseOutside = (brain: OutsideBrain | null) => {
@@ -150,6 +153,8 @@ function NewChatInner() {
     // A saved agent's instructions and tools do not reach it, unless it is where that agent runs.
     if (!isOutside(savedBrain) || savedBrain.runs_on !== brain.runs_on) setAgentId('')
   }
+  // An agent that Claude Code or Codex runs needs files to work in; without a sandbox that is the default folder.
+  const place = environmentId || (outside === null && following && !isOutside(following) ? ownFolder : '')
   /** Who answers the new chat. A followed choice is left to the API, so the chat gets what is saved now. */
   const answering = (sent: EffortChoice = effort) => outside !== null
     ? pickedOutside === undefined ? {} : { runsOn: outside.runs_on, model: outside.model ?? null }
@@ -167,7 +172,6 @@ function NewChatInner() {
     [usableEnvironments, freshEnvironments, folderOffered, services],
   )
   // '' is the default workspace.
-  const [environmentId, setEnvironmentId] = useState('')
   // A Project preset stays with this chat even when its agent/environment are overridden before the first send.
   const [projectId, setProjectId] = useState('')
   // `undefined` while the optional Project request is in flight; `null` when there is none to apply.
@@ -221,7 +225,10 @@ function NewChatInner() {
       .catch(() => null)
       .then((list) => {
         // Running and stopped sandboxes (a stopped one starts on send) and ready local environments.
-        if (list) setUsableEnvironments(remember('newchat.environments', list.data.filter(canChatIn)))
+        if (list) {
+          setUsableEnvironments(remember('newchat.environments', pickable(list.data).filter(canChatIn)))
+          setOwnFolder(list.data.some((e) => e.id === DEFAULT_FOLDER && canChatIn(e)) ? DEFAULT_FOLDER : '')
+        }
         setEnvironmentsLoaded(true)
       })
   }, [])
@@ -254,13 +261,13 @@ function NewChatInner() {
     // A missing, foreign or archived Project is ignored.
     api.getProject(wantedProject).catch(() => null).then((body) => setProject(body?.status === 'active' ? body : null))
   }, [wantedProject])
-  // In the desktop app a new chat starts on "This computer": a chat with no environment cannot run a coding agent
-  // (a brain) or the browser. A preset (an environment link, a Project) still wins, and the person can pick the default folder.
+  // In the desktop app a new chat starts in the default folder: a chat with no environment cannot run a coding agent
+  // (a brain) or the browser. A preset (an environment link, a Project) still wins.
   const startedOnComputer = useRef(false)
   useEffect(() => {
     if (startedOnComputer.current || !environmentsLoaded || project === undefined) return
     startedOnComputer.current = true
-    const computer = usableEnvironments.find((e) => e.id === 'env_this_computer') ?? usableEnvironments.find((e) => e.provider === 'host')
+    const computer = usableEnvironments.find((e) => e.id === DEFAULT_FOLDER) ?? usableEnvironments.find((e) => e.provider === 'host')
     if (computer !== undefined && inDesktopApp() && wantedEnvironment === null && wantedProject === null) setEnvironmentId((current) => (current === '' ? computer.id : current))
   }, [environmentsLoaded, project, usableEnvironments, wantedEnvironment, wantedProject])
   useEffect(() => {
@@ -295,7 +302,7 @@ function NewChatInner() {
     creating.current = control
     setPending({ text, ...(files?.length ? { files } : {}) })
     try {
-      const session = await api.createSession({ text, files, ...answering(sent), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }, control.signal)
+      const session = await api.createSession({ text, files, ...answering(sent), ...(agentId ? { agentId } : {}), ...(place ? { environmentId: place } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }, control.signal)
       setPendingFirst(session.id, {
         text,
         ...(files?.length ? { files } : {}),
@@ -337,7 +344,7 @@ function NewChatInner() {
     if (message !== undefined) setDraftSending(true)
     try {
       const content = current ?? readDraft.current?.() ?? ''
-      const sessionOptions = { ...answering(), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }
+      const sessionOptions = { ...answering(), ...(agentId ? { agentId } : {}), ...(place ? { environmentId: place } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }
       if (draftFile.current !== null) return await promoteFile(draftFile.current, sessionOptions, message, files)
       const result = await promoter.current.promote({ kind: draftKind, content, ...(message === undefined ? {} : { message }), sessionOptions })
       if (result === null) return false
@@ -391,9 +398,10 @@ function NewChatInner() {
   }
 
   // Coding tools need a sandbox: the chat is made first, empty (no model turn), then the run starts in it.
-  const codingMentions = useCodingMentions({ sandbox: environmentId !== '', environmentId, runs: [] })
+  const codingPlace = environmentId || ownFolder
+  const codingMentions = useCodingMentions({ sandbox: codingPlace !== '', environmentId: codingPlace, runs: [] })
   async function startCoding(toolId: string, task: string, newSession: boolean) {
-    const session = await api.createSession({ text: '', title: task, ...answering(), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
+    const session = await api.createSession({ text: '', title: task, ...answering(), ...(agentId ? { agentId } : {}), ...(codingPlace ? { environmentId: codingPlace } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
     try {
       await codingTools.run(session.id, { to: toolId, task, newSession })
     } catch (error) {
@@ -427,6 +435,10 @@ function NewChatInner() {
   )
   const noModels = outside === null && models !== null && availableIds(models).length === 0 && !failure
   const selection = useCanvasSelection()
+  // What the chat works in when nothing is picked. In a browser only a Project has a name for that.
+  const projectPlace = project?.environment?.environment_id
+  const home = projectId !== '' && project ? { id: typeof projectPlace === 'string' && usableEnvironments.some((e) => e.id === projectPlace) ? projectPlace : '', name: project.name }
+    : usableEnvironments.some((e) => e.id === DEFAULT_FOLDER) ? { id: DEFAULT_FOLDER, name: 'Default folder' } : undefined
   /** A menu choice; "Choose a folder…" opens the system dialog and works in the folder it returns. */
   const pickEnvironment = (id: string) => {
     if (id !== CHOOSE_FOLDER) {
@@ -442,7 +454,7 @@ function NewChatInner() {
       }
     })
   }
-  const settings: ComposerSettings = { models, model, onModelChange: chooseModel, ...(needsAgentry ? {} : { outside: { value: outside, harnesses: harnessList, onChange: chooseOutside } }), effort, onEffortChange: setEffort, agents: agents.map((a) => ({ id: a.id, name: a.name ?? '', ...(a.built_in ? { builtIn: true, description: descriptionOf(a) } : {}) })), agentId, onAgentChange: chooseAgent, environments, environmentId, onEnvironmentChange: pickEnvironment, environmentLoading: !environmentsLoaded || freshLoading }
+  const settings: ComposerSettings = { models, model, onModelChange: chooseModel, ...(needsAgentry ? {} : { outside: { value: outside, harnesses: harnessList, onChange: chooseOutside } }), effort, onEffortChange: setEffort, agents: agents.map((a) => ({ id: a.id, name: a.name ?? '', ...(a.built_in ? { builtIn: true, description: descriptionOf(a) } : {}) })), agentId, onAgentChange: chooseAgent, environments, environmentId, ...(home === undefined ? {} : { home }), onEnvironmentChange: pickEnvironment, environmentLoading: !environmentsLoaded || freshLoading }
   const composerFor = (floating: boolean) => {
     const filled = floating ? askRestore : restore
     return (
@@ -475,7 +487,6 @@ function NewChatInner() {
       />
       {/* Who runs the chat and where: under the input, so a long sandbox name does not crowd it. */}
       {!pending && (!floating || canvasLayout === 'full') && <ContextMenus settings={settings} />}
-      {!pending && directory && <Text type="supporting">in /workspace/{directory}</Text>}
     </VStack>
     )
   }

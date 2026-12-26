@@ -101,6 +101,8 @@ describe('the two pickers', () => {
 
 describe('what a bot remembers', () => {
   it('shows what the bot is made of, and Edit goes to the section and back', async () => {
+    // Its own folder or one you choose: only the desktop app has that choice.
+    vi.stubGlobal('agentryHost', { chooseFolder: vi.fn(), call: vi.fn().mockResolvedValue(undefined) })
     apiMock.listSessions.mockResolvedValue({ object: 'list', data: [{ id: 's1' }] })
     apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [{ id: 'r1', session_id: 's1', title: 'Morning mail', status: 'active', next_run_at: null }] })
     open('codex')
@@ -115,6 +117,7 @@ describe('what a bot remembers', () => {
     expect(screen.getByRole('radiogroup', { name: 'Computer' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Back' }))
     expect(await screen.findByRole('button', { name: /^Codex, Brain/ })).toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 
   it('saves the New skills choice and offers no learning switches', async () => {

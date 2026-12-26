@@ -23,7 +23,7 @@ const providers = [{ object: 'sandbox.provider', name: 'host', default: true, ca
 
 const onServices = vi.fn()
 function show(services: SandboxServiceList, environments: SandboxEnvironment[] = []) {
-  render(<RunsOnTab locations={locationsOf(providers, services)} services={services} environments={environments} places={[]} me={null} onServices={onServices} onChanged={() => {}} />)
+  render(<RunsOnTab locations={locationsOf(providers, services, true)} services={services} environments={environments} places={[]} me={null} onServices={onServices} onChanged={() => {}} />)
 }
 beforeEach(() => { for (const fn of [...Object.values(apiMock), onServices]) fn.mockReset() })
 afterEach(() => { cleanup(); delete (window as unknown as { agentryHost?: unknown }).agentryHost })
@@ -32,7 +32,7 @@ describe('sandbox services', () => {
   it('connects one only after it answered: a refused key is shown at its step and nothing is saved', async () => {
     const user = userEvent.setup()
     show(list([]))
-    expect(within(screen.getByRole('group', { name: 'Runs on' })).getByText('This computer')).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Sandbox services' })).getByText('This computer')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Connect a sandbox service' }))
     await user.type(await screen.findByLabelText(/^Name/), 'Home Docker')
     await user.type(screen.getByLabelText(/^Address/), 'http://127.0.0.1:3090')

@@ -42,7 +42,7 @@ import { EFFORTS } from '@/agents/efforts'
 import { describeAgent, type MapSettings } from '@/agents/map'
 import { useMapKnown } from '@/agents/use-map-known'
 import { AgentMapView } from '@/ui/agents/AgentMapView'
-import { useInDesktopApp } from '@/ui/shared/choose-folder'
+import { pickable, useInDesktopApp } from '@/ui/shared/choose-folder'
 import { botParts } from '@/ui/bots/bot-map'
 import { BrowserSetting, ScreenSetting, YourComputersSetting } from '@/ui/agents/BrowserSetting'
 import { ConnectAgent } from '@/ui/agents/ConnectAgent'
@@ -249,12 +249,12 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     return () => { alive = false }
   }, [bot.id])
   useEffect(() => {
-    // A failed list leaves "This server" and the saved choice; the other fields still save.
+    // A failed list leaves no sandbox and the saved choice; the other fields still save.
     Promise.resolve()
       .then(() => api.listSandboxEnvironments())
       .then((list) => {
         setEnvironments(list.data)
-        setSandboxes(list.data.filter((env) => (env.provider === 'sandbox' || env.provider === 'host') && canChatIn(env)))
+        setSandboxes(pickable(list.data).filter((env) => env.provider !== 'local' && canChatIn(env)))
       }, () => setSandboxes(null))
   }, [])
   const [error, setError] = useState<string | null>(null)

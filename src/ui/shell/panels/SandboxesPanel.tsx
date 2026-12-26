@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { SandboxEnvironment } from '@/api/types'
+import { pickable } from '@/ui/shared/choose-folder'
 import { environmentLook } from '@/ui/sandboxes/format'
 import { useInBotMode, useSectionHref } from '../section-href'
 import type { ShellIdentity } from '../UserMenu'
@@ -19,7 +20,7 @@ export function SandboxesPanel({ identity }: { identity: ShellIdentity }) {
   const [environments, setEnvironments] = useState<SandboxEnvironment[] | null>(null)
   useEffect(() => {
     let alive = true
-    void api.listSandboxEnvironments().then((page) => { if (alive) setEnvironments(page.data) }, () => { if (alive) setEnvironments([]) })
+    void api.listSandboxEnvironments().then((page) => { if (alive) setEnvironments(pickable(page.data)) }, () => { if (alive) setEnvironments([]) })
     return () => { alive = false }
   }, [])
   return (

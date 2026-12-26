@@ -31,7 +31,8 @@ import { goToLogin } from '@/chat/use-conversation'
 import { CardGrid, EntityCard, Fact } from '@/ui/cards/EntityCard'
 import { IconTile } from '@/ui/shared/IconTile'
 import { environmentName, fieldWords, providerBlurb, providerTitle, templateSummary, placesToRun, initialPlace, placeKindTitle, gpuLabel } from './format'
-import { locationOf, locationsOf, markUnreachable, namePlaces, placeOf, startLocation, type Location } from '@/sandboxes/services'
+import { HERE, locationOf, locationsOf, markUnreachable, namePlaces, newSandboxLocations, placeOf, startLocation, type Location } from '@/sandboxes/services'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { WhereField } from './WhereField'
 import { TemplateDetailsDialog } from './TemplateDetails'
 import { TemplateEditorDialog } from './TemplateEditorDialog'
@@ -116,7 +117,7 @@ function NewEnvironmentDialog({
         content={
           <LayoutContent>
             <VStack gap={4}>
-              {locations.length > 0 && <WhereField locations={locations} value={where || undefined} onChange={pick} />}
+              {locations.length > 1 && <WhereField locations={locations} value={where || undefined} onChange={pick} />}
               {machines.length > 1 && (
                 <Selector
                   label="Machine"
@@ -214,9 +215,9 @@ export function SandboxesPage() {
   const environments = useMemo(() => (loadedEnvironments === null ? null : markUnreachable(loadedEnvironments, services)), [loadedEnvironments, services])
   const [templates, setTemplates] = useCachedState<SandboxTemplate[]>('sandboxes.templates')
   const [providers, setProviders] = useCachedState<SandboxProvider[]>('sandboxes.providers')
-  // The desktop app: its server is this computer, so "This server" would be a second name for it.
-  const hasHost = (providers ?? []).some((p) => p.name === 'host')
-  const serverTitle = hasHost ? "Agentry's folder" : 'This server'
+  const inApp = useInDesktopApp()
+  const hasHost = inApp && (providers ?? []).some((p) => p.name === 'host')
+  const serverTitle = hasHost ? "Agentry's folder" : 'Without isolation'
   const [runtimes, setRuntimes] = useCachedState<SandboxRuntimes>('sandboxes.runtimes')
   const [me, setMe] = useCachedState<Me>('sandboxes.me')
   const [cachedSnapshots, setSnapshots] = useCachedState<EnvironmentSnapshot[]>('sandboxes.snapshots')
@@ -312,21 +313,26 @@ export function SandboxesPage() {
   }, [anySettling])
 
   const places = useMemo(() => namePlaces((providers ?? []).flatMap((p) => p.places ?? []), services), [providers, services])
-  const locations = useMemo(() => locationsOf(providers ?? [], services), [providers, services])
+  const locations = useMemo(() => locationsOf(providers ?? [], services, inApp), [providers, services, inApp])
+  // Outside the desktop app a template is for a sandbox; one made for a plain folder keeps that.
+  const templateProviders = (own?: string) => {
+    const all = providers ?? []
+    return inApp || !all.some((p) => p.name === 'sandbox') ? all : all.filter((p) => p.name === 'sandbox' || p.name === own)
+  }
   const [query, setQuery] = useState('')
   const [listFilter, setListFilter] = useState<ListFilter>('all')
   const [placeFilter, setPlaceFilter] = useState('')
   const [locationFilter, setLocationFilter] = useState('')
   // This computer is not a sandbox: it has its place under Your computers.
   const isHere = (env: SandboxEnvironment) => env.provider === 'host' && scope?.featuredEnvironmentIds.has(env.id) !== true
-  const here = (environments ?? []).filter(isHere)
-  const sandboxes = (environments ?? []).filter((env) => !isHere(env))
+  const here = inApp ? (environments ?? []).filter(isHere) : []
+  const sandboxes = (environments ?? []).filter((env) => !isHere(env) && (inApp || env.provider !== 'host'))
   const shown = filterEnvironments(sandboxes, { query, filter: listFilter, place: placeFilter, location: locationFilter, locations }, places, templates ?? [])
   // In Bot mode the bots' computers come first, in a section of their own.
   const featured = scope === null ? [] : shown.filter((e) => scope.featuredEnvironmentIds.has(e.id))
   const groups = groupEnvironments(scope === null ? shown : shown.filter((e) => !scope.featuredEnvironmentIds.has(e.id)), places)
   // The location is a filter once there are several; a machine only where one service has several.
-  const usedLocations = locations.filter((l) => (environments ?? []).some((e) => locationOf(e, locations)?.id === l.id))
+  const usedLocations = locations.filter((l) => (inApp || l.id !== HERE) && (environments ?? []).some((e) => locationOf(e, locations)?.id === l.id))
   const usedPlaces = usedLocations.length > 1 ? [] : places.filter((p) => (environments ?? []).some((e) => placeOf(e, places) === p))
   const filtering = query.trim() !== '' || listFilter !== 'all' || placeFilter !== '' || locationFilter !== ''
   const clearFilters = () => { setQuery(''); setListFilter('all'); setPlaceFilter(''); setLocationFilter('') }
@@ -379,6 +385,7 @@ export function SandboxesPage() {
       env={env}
       template={templates?.find((t) => t.id === env.template_id)}
       places={places}
+      hasWhere={usedLocations.length > 1 || usedPlaces.length > 1}
       chats={chatsByEnv ? (chatsByEnv.get(env.id)?.length ?? 0) : null}
       busy={acting === env.id}
       {...(isBots && scope?.environmentUsers?.get(env.id) ? { users: scope.environmentUsers.get(env.id)! } : {})}
@@ -400,7 +407,7 @@ export function SandboxesPage() {
             <HStack gap={1} vAlign="center" role="group" aria-label="Sandboxes view">
               <ToggleButton label="Sandboxes" size="sm" isPressed={view === 'environments'} onPressedChange={() => setView('environments')} />
               <ToggleButton label="Templates" size="sm" isPressed={view === 'templates'} onPressedChange={() => setView('templates')} />
-              <ToggleButton label="Runs on" size="sm" isPressed={view === 'runs-on'} onPressedChange={() => setView('runs-on')} />
+              <ToggleButton label={inApp ? 'Runs on' : 'Services'} size="sm" isPressed={view === 'runs-on'} onPressedChange={() => setView('runs-on')} />
             </HStack>
           </StackItem>
           {view === 'environments' && <Button label="New sandbox" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" onClick={() => setDialog('environment')} />}
@@ -426,7 +433,7 @@ export function SandboxesPage() {
                     <TextInput label="Search sandboxes" isLabelHidden type="search" size="sm" placeholder="Search sandboxes" startIcon={MagnifyingGlassIcon} value={query} onChange={setQuery} hasClear />
                   </VStack>
                   <HStack gap={1} vAlign="center" role="group" aria-label="Filter sandboxes">
-                    {([['all', 'All'], ['running', 'Running'], ['stopped', 'Stopped'], ['server', serverTitle], ['unavailable', 'Unavailable']] as const).filter(([value]) => value !== 'server' || groups.server.length > 0 || listFilter === 'server' || !hasHost).map(([value, label]) => (
+                    {([['all', 'All'], ['running', 'Running'], ['stopped', 'Stopped'], ['server', serverTitle], ['unavailable', 'Unavailable']] as const).filter(([value]) => value !== 'server' || groups.server.length > 0 || listFilter === 'server').map(([value, label]) => (
                       <ToggleButton key={value} label={label} size="sm" isPressed={listFilter === value} onPressedChange={() => setListFilter(value)} />
                     ))}
                   </HStack>
@@ -503,14 +510,14 @@ export function SandboxesPage() {
               </CardGrid>
             )
           ) : (
-            <RunsOnTab locations={locations} services={services} environments={environments} places={places} me={me} onServices={setServices} onChanged={() => void load()}>
+            <RunsOnTab locations={inApp ? locations : locations.filter((l) => l.id !== HERE)} services={services} environments={environments} places={places} me={me} onServices={setServices} onChanged={() => void load()}>
               {providers.length === 0 ? (
                 <EmptyState icon={<Icon icon={CommandLineIcon} size="lg" color="secondary" />} title="No providers registered." description="The server has no sandbox provider configured." />
               ) : (
                 <VStack gap={2}>
                   <Heading level={2}>What each kind gives you</Heading>
                   <CardGrid label="Providers">
-                    {placesToRun(providers).map((p) => <ProviderCard key={p.name} provider={p} runtimes={runtimes} />)}
+                    {placesToRun(templateProviders()).map((p) => <ProviderCard key={p.name} provider={p} runtimes={runtimes} />)}
                   </CardGrid>
                 </VStack>
               )}
@@ -520,7 +527,7 @@ export function SandboxesPage() {
         {view === 'environments' && !loading && scope === null && <ElsewhereSection services={services} environments={environments} onUsed={(made) => setEnvironments((cur) => [made, ...(cur ?? [])])} />}
       </VStack>
 
-      <NewEnvironmentDialog isOpen={dialog === 'environment'} onClose={() => setDialog(null)} templates={templates ?? []} locations={locations} places={places} snapshots={snapshots.filter((x) => x.state === 'ready')} environments={environments ?? []} onCreate={startCreate} />
+      <NewEnvironmentDialog isOpen={dialog === 'environment'} onClose={() => setDialog(null)} templates={templates ?? []} locations={newSandboxLocations(locations, inApp)} places={places} snapshots={snapshots.filter((x) => x.state === 'ready')} environments={environments ?? []} onCreate={startCreate} />
       <NewFromDialog snapshot={snapNewFrom} onClose={() => setSnapNewFrom(null)} onCreated={() => void load()} />
       <AlertDialog
         isOpen={snapDeleting !== null}
@@ -540,8 +547,8 @@ export function SandboxesPage() {
         onConfirm={(deleteSnapshots) => void removeEnvironment(deleteSnapshots)}
       />
       <TemplateDetailsDialog template={viewing} onClose={() => setViewing(null)} />
-      <TemplateEditorDialog isOpen={dialog === 'template'} onClose={() => setDialog(null)} providers={providers ?? []} onSaved={() => void load()} />
-      <TemplateEditorDialog isOpen={editing !== null} onClose={() => setEditing(null)} providers={providers ?? []} mode={editing?.mode} template={editing?.template} onSaved={() => void load()} />
+      <TemplateEditorDialog isOpen={dialog === 'template'} onClose={() => setDialog(null)} providers={templateProviders()} onSaved={() => void load()} />
+      <TemplateEditorDialog isOpen={editing !== null} onClose={() => setEditing(null)} providers={templateProviders(editing?.template.provider)} mode={editing?.mode} template={editing?.template} onSaved={() => void load()} />
       <AlertDialog
         isOpen={removing !== null}
         onOpenChange={(open: boolean) => !open && setRemoving(null)}

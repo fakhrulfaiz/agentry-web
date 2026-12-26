@@ -50,7 +50,8 @@ export function RunsOnTab({ locations, services, environments, places, me, onSer
   const shown = listed.find((s) => s.id === picked) ?? (listed.length === 1 ? listed[0] : undefined)
 
   // The app can run a service in this computer's Docker; not while its window shows another Agentry.
-  const canSetUp = useInDesktopApp() && services?.here === 'computer'
+  const inApp = useInDesktopApp()
+  const canSetUp = inApp && services?.here === 'computer'
   const [own, setOwn] = useState<string | undefined>(undefined)
   const readOwn = useCallback(() => { void askSetup<SetupState>('state').then((state) => setOwn(state?.address), () => undefined) }, [])
   useEffect(() => { if (canSetUp) readOwn() }, [canSetUp, readOwn])
@@ -118,11 +119,11 @@ export function RunsOnTab({ locations, services, environments, places, me, onSer
     <VStack gap={5}>
       <VStack gap={3}>
         <HStack gap={3} vAlign="center" wrap="wrap">
-          <StackItem size="fill"><Heading level={2}>Runs on</Heading></StackItem>
+          <StackItem size="fill"><Heading level={2}>{inApp ? 'Runs on' : 'Sandbox services'}</Heading></StackItem>
           {canManage && <Button label="Connect a sandbox service" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setDialog(canSetUp ? 'set-up' : 'new')} />}
         </HStack>
         {error !== null && <Banner status="error" title={error} />}
-        <SettingList label="Runs on">{locations.map(row)}</SettingList>
+        {locations.length > 0 && <SettingList label={inApp ? 'Runs on' : 'Sandbox services'}>{locations.map(row)}</SettingList>}
       </VStack>
       {(services === null || shown !== undefined) && (
         <MachinesTab

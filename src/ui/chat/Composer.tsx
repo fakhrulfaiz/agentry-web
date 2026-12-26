@@ -51,7 +51,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { LightBulbIcon, PaperClipIcon, PlusIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { CubeTransparentIcon, FolderIcon, LightBulbIcon, PaperClipIcon, PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { AgentCommand, ReasoningEffort } from '@/api/types'
 import { APP_COMMANDS, AppCommandError, parseSlashLine, type AppCommandHandlers } from '@/commands/app-commands'
@@ -63,7 +63,7 @@ import { directRunProblem } from '@/coding/tools'
 import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
 import { codingTrigger, leadingCodingMention, leadingTool, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
-import { useInDesktopApp } from '@/ui/shared/choose-folder'
+import { DEFAULT_FOLDER } from '@/ui/shared/choose-folder'
 import { brainName, isOutside, type OutsideBrain } from '@/coding/brain'
 import type { Harness } from '@/coding/tools'
 import { BrainPickers } from '@/ui/agents/BrainPickers'
@@ -109,10 +109,12 @@ export interface ComposerSettings {
   /** The chosen saved agent's id; `''` is the default agent. */
   agentId?: string
   onAgentChange?(id: string): void
-  /** Environment choices for the environment menu (new chats only); the menu shows "Default workspace" until they load. */
+  /** Environment choices for the environment menu (new chats only); without a choice it names none. */
   environments?: { id: string; name: string; group?: 'new' | 'folder'; description?: string }[]
-  /** The chosen environment's id; `''` is this server. */
+  /** The chosen environment's id; `''` is no sandbox. */
   environmentId?: string
+  /** Where the chat works when nothing is picked: its Project, by name, or in the desktop app the default folder. */
+  home?: { id: string; name: string }
   onEnvironmentChange?(id: string): void
   /** The environment choices are still loading (the trigger shows a spinner, but stays usable). */
   environmentLoading?: boolean
@@ -125,10 +127,9 @@ export interface ComposerSettings {
  * change handler; the environment menu stays available while its list loads.
  */
 export function ContextMenus({ settings }: { settings: ComposerSettings }) {
-  const inApp = useInDesktopApp()
-  const { agents, agentId = '', onAgentChange, environments, environmentId = '', onEnvironmentChange, environmentLoading } = settings
+  const { agents, agentId = '', onAgentChange, environments, environmentId = '', home, onEnvironmentChange, environmentLoading } = settings
   const hasAgents = agents && agents.length > 0 && onAgentChange
-  // The baseline "Default workspace" is always selectable, even before the lists arrive.
+  // "No sandbox" is always selectable, even before the lists arrive.
   const hasEnvironments = environments && onEnvironmentChange
   if (!hasAgents && !hasEnvironments) return null
   return (
@@ -156,9 +157,11 @@ export function ContextMenus({ settings }: { settings: ComposerSettings }) {
           isLabelHidden
           size="sm"
           variant="ghost"
-          startIcon={ServerStackIcon}
+          startIcon={home !== undefined && environmentId === home.id ? FolderIcon : CubeTransparentIcon}
           containerXstyle={contextStyles.menu}
-          options={environmentOptions(environments, inApp)}
+          options={environmentOptions(environments, home)}
+          // Nothing picked is not a place to name: the button then only says what it is for.
+          renderValue={(option) => (option.value === '' && home?.id !== '' ? 'Sandbox' : option.label)}
           value={environmentId}
           onChange={onEnvironmentChange}
           isLoading={environmentLoading}
@@ -173,18 +176,19 @@ const contextStyles = stylex.create({
   menu: { maxWidth: 280, minWidth: 0 },
 })
 
-/** The environment menu: this server, existing environments, then fresh sandboxes for this chat. */
-function environmentOptions(environments: NonNullable<ComposerSettings['environments']>, inApp: boolean) {
+/** The environment menu: where the chat works by itself, existing sandboxes, fresh ones for this chat, then (desktop app) folders. */
+function environmentOptions(environments: NonNullable<ComposerSettings['environments']>, home: ComposerSettings['home']) {
   const option = (e: (typeof environments)[number]) => ({ value: e.id, label: e.name, ...(e.description ? { description: e.description } : {}) })
-  const existing = environments.filter((e) => e.group === undefined)
-  const fresh = environments.filter((e) => e.group === 'new')
-  const folder = environments.filter((e) => e.group === 'folder')
+  const others = environments.filter((e) => e.id !== home?.id)
+  const existing = others.filter((e) => e.group === undefined)
+  const fresh = others.filter((e) => e.group === 'new')
+  const folder = others.filter((e) => e.group === 'folder')
   return [
-    // In the desktop app the server is this computer: the default is the app's own folder, the others are folders you chose.
-    { value: '', label: inApp ? 'Default folder' : 'This server' },
+    ...(home === undefined ? [] : [{ value: home.id, label: home.name }]),
+    ...(home === undefined || (home.id !== '' && home.id !== DEFAULT_FOLDER) ? [{ value: '', label: 'No sandbox' }] : []),
     ...(existing.length > 0 ? [{ type: 'section' as const, title: 'Your sandboxes', options: existing.map(option) }] : []),
     ...(fresh.length > 0 ? [{ type: 'section' as const, title: 'New sandbox for this chat', options: fresh.map(option) }] : []),
-    ...(folder.length > 0 ? [{ type: 'section' as const, title: inApp ? 'Your folders' : 'This computer', options: folder.map(option) }] : []),
+    ...(folder.length > 0 ? [{ type: 'section' as const, title: 'Your folders', options: folder.map(option) }] : []),
   ]
 }
 

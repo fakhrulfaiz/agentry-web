@@ -31,7 +31,7 @@ import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, ListBulletIcon, RectangleGroupIcon, ServerStackIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ChevronDownIcon, CubeTransparentIcon, FolderIcon, ListBulletIcon, RectangleGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
@@ -47,7 +47,7 @@ import { useSkillCommands, useSkillsLoader } from '@/skills/skills-store'
 import { goToLogin, useConversation, type ActionAnswer, type ClosedReason } from '@/chat/use-conversation'
 import { ErrorBanner, isUnavailable } from '@/ui/errors/ErrorBanner'
 import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
-import { ChatEnvironmentChip, useEnvironmentChip } from './ChatEnvironmentChip'
+import { ChatEnvironmentChip, useChatPlace } from './ChatEnvironmentChip'
 import { SignInHandoffContext } from './sign-in-handoff'
 import { ChatTitleMenu } from '@/ui/shell/ChatTitleMenu'
 import { RenameDialog, SESSIONS_CHANGED, type SessionRef } from '@/ui/shell/session-actions'
@@ -165,7 +165,7 @@ function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }
   connection: ReactNode
 }) {
   const { actions } = usePreviewPanel()
-  const chip = useEnvironmentChip(session?.environment)
+  const place = useChatPlace(session?.environment, session?.project_id)
   if (session === null || isBlank) return <TopBar status={connection} />
   return (
     <TopBar
@@ -173,7 +173,7 @@ function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }
       end={
         <>
           {onOpenCanvas && <Button label="Open in canvas" size="sm" variant="secondary" onClick={onOpenCanvas} />}
-          <ChatEnvironmentChip environment={session.environment} />
+          <ChatEnvironmentChip environment={session.environment} projectId={session.project_id} />
           <PreviewControls />
         </>
       }
@@ -181,8 +181,10 @@ function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }
         ...VIEWS.filter((other) => other.value !== view).map((other) => ({ label: other.label, icon: <Icon icon={other.value === 'chat' ? ChatBubbleLeftIcon : ListBulletIcon} />, onClick: () => onView(other.value) })),
         { label: 'Files and terminal', icon: <Icon icon={PanelRightIcon} />, onClick: actions.toggle },
         ...(onOpenCanvas ? [{ label: 'Open in canvas', icon: <Icon icon={RectangleGroupIcon} />, onClick: onOpenCanvas }] : []),
-        { type: 'divider' as const },
-        { label: `Runs on: ${chip.label}`, description: chip.description, icon: <Icon icon={ServerStackIcon} />, isDisabled: true },
+        ...(place === null ? [] : [
+          { type: 'divider' as const },
+          { label: place.label, icon: <Icon icon={place.kind === 'project' ? FolderIcon : CubeTransparentIcon} />, isDisabled: true },
+        ]),
       ]}
       status={connection}
     />

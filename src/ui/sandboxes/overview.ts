@@ -21,9 +21,8 @@ export function ago(seconds: number, now = Date.now()): string {
   return s < 60 ? 'just now' : `${span(s)} ago`
 }
 
-/** The machine's name on a card: unnamed local ones are the server's own workspace. */
-export const cardName = (env: Pick<SandboxEnvironment, 'name' | 'provider'>): string =>
-  env.name || (env.provider === 'local' ? 'Server workspace' : 'Untitled sandbox')
+/** The sandbox's name on a card. */
+export const cardName = (env: Pick<SandboxEnvironment, 'name'>): string => env.name || 'Untitled sandbox'
 
 export const isLocal = (env: SandboxEnvironment): boolean => env.provider === 'local'
 
@@ -59,22 +58,20 @@ export function groupEnvironments(envs: SandboxEnvironment[], places: SandboxPla
   return out
 }
 
-/** "3 running, 1 stopped, 1 on this server"; only the non-zero parts. */
+/** "3 running, 1 stopped, 1 without isolation"; only the non-zero parts. */
 export function summarize(envs: SandboxEnvironment[], places: SandboxPlace[] = []): string {
   const g = groupEnvironments(envs, places)
   return [
     g.running.length > 0 ? `${g.running.length} running` : '',
     g.unavailable.length > 0 ? `${g.unavailable.length} on an unavailable place` : '',
     g.stopped.length > 0 ? `${g.stopped.length} stopped` : '',
-    g.server.length > 0 ? `${g.server.length} on this server` : '',
+    g.server.length > 0 ? `${g.server.length} without isolation` : '',
   ].filter(Boolean).join(', ')
 }
 
-/** Where an environment runs, in words: the place's name, else the provider. */
+/** Where a sandbox runs, by the place's name; null when nobody would know it. */
 export function whereText(env: SandboxEnvironment, places: SandboxPlace[]): string | null {
-  if (isLocal(env)) return 'this server'
-  const place = placeOf(env, places)
-  return place?.name ?? env.sandbox?.place ?? null
+  return isLocal(env) ? null : placeOf(env, places)?.name ?? null
 }
 
 /** The status line: "Running for 2 h, on Docker", "Stopped, last used 3 h ago", "Failed: reason". */
@@ -82,7 +79,7 @@ export function statusLine(env: SandboxEnvironment, places: SandboxPlace[], now 
   const look = environmentLook(env)
   const sb = env.sandbox
   const state = sb?.state
-  const at = withWhere && !isLocal(env) ? whereText(env, places) : null
+  const at = withWhere ? whereText(env, places) : null
   const where = at ? `, on ${at}` : ''
   const down = unavailableText(env, places)
   if (down) return { variant: 'error', text: down, busy: false }

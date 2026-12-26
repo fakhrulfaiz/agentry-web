@@ -90,7 +90,7 @@ export function VaultPage() {
         {enabled && <Button label="Add" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" onClick={() => setEditing('new')} />}
       </HStack>
       {failed && <Banner status="error" title="Could not load the Vault" description="Reload to try again." />}
-      {!enabled && <Text type="supporting">This server can&apos;t store secrets yet. Ask the administrator to set AGENTRY_SECRETS_KEY.</Text>}
+      {!enabled && <Text type="supporting">Agentry can&apos;t store secrets yet. Ask the administrator to set AGENTRY_SECRETS_KEY.</Text>}
       {enabled && secrets !== null && secrets.length === 0 && (
         <Text type="supporting">No secrets yet.</Text>
       )}
