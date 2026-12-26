@@ -35,7 +35,7 @@ export function HelpersButton() {
       tooltip="Helpers"
       variant="ghost"
       size="sm"
-      icon={<Icon icon={WorkflowIcon} size="sm" />}
+      icon={isPhone ? undefined : <Icon icon={WorkflowIcon} size="sm" />}
       endContent={
         <span data-testid="helpers-dot" data-state={needs > 0 ? 'needs' : 'running'}>
           <StatusDot variant={needs > 0 ? 'warning' : 'success'} label={needs > 0 ? 'Needs you' : 'Running'} isPulsing={needs === 0} />

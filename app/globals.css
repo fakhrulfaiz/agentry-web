@@ -167,6 +167,16 @@ body:has([data-testid='ask-dock'], [data-testid='canvas-split']) [data-ask-float
   display: none;
 }
 
+/* A phone: every control beside the others, the microphone and Stop too. */
+@media (max-width: 640px) {
+  .astryx-chat-composer .astryx-selector {
+    padding-inline: var(--spacing-2);
+  }
+  .astryx-chat-composer :is([data-composer-lead], [data-composer-tail]) .astryx-selector-indicator-icon {
+    display: none;
+  }
+}
+
 /* A composer floating over a canvas: the dock is its box. */
 [data-tucked] .astryx-chat-composer,
 [data-tucked] .astryx-chat-composer > div {

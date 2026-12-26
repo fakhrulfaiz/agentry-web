@@ -187,7 +187,7 @@ function environmentOptions(environments: NonNullable<ComposerSettings['environm
 /** Right of the footer, beside the send button: the model and its reasoning effort. */
 const menuStyles = stylex.create({
   plain: { minInlineSize: 0, marginInlineStart: 'auto' },
-  // On phones the light bulb stands for the effort, so the model's name has room beside the brain.
+  // On phones the light bulb stands for the effort, so the model's name and the microphone have room.
   effort: { display: { default: 'inline', '@media (max-width: 640px)': 'none' } },
 })
 
@@ -221,7 +221,7 @@ function ModelMenus({ settings, isPlain = false, hasShortNames = isPlain }: { se
         options={efforts ? EFFORTS.filter((e) => efforts.includes(e.value)) : EFFORTS}
         value={effort}
         onChange={(value) => onEffortChange?.(value as EffortChoice)}
-        {...(isPlain || outside === undefined ? {} : { renderValue: (option: { label?: string }) => <span {...stylex.props(menuStyles.effort)}>{option.label}</span> })}
+        {...(isPlain ? {} : { renderValue: (option: { label?: string }) => <span {...stylex.props(menuStyles.effort)}>{option.label}</span> })}
         isDisabled={!onEffortChange || answering !== null}
         disabledMessage={onEffortChange && answering === null ? undefined : effortHint}
       />
