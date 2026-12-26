@@ -2,7 +2,7 @@
 
 All notable changes to Agentry Web are recorded here.
 
-## Unreleased
+## 0.11.0
 
 - 2026-12-26: **See who did what, and when.** A chat where two or more subagents work shows them as lines that split and come together, live, and folds to one row when the answer is there. Trajectory shows the same picture for the whole chat, and a new **Story** view tells what happened in plain sentences (Details is the list as before). The Tasks tab's Flow view and the runs of a workflow use the picture too. Each line says what that agent does now, or what came out, and who needs you. It shows only times that were recorded.
 - 2026-12-26: **Trajectory works when Claude Code or another agent is the brain.** It was empty for these chats. Claude Code's own helpers have a line of their own; their times need the API of this date.
