@@ -26,8 +26,10 @@ export function isOwnHelper(name: string): boolean {
 /** What Claude Code's own helper reported, without the frame Claude Code puts around it for its model. */
 export function helperReport(output: unknown): string {
   const whole = typeof output === 'string' ? output : ''
-  if (!whole.startsWith('[Subagent hand-back]')) return whole.trim()
-  const from = whole.indexOf('The report follows:\n')
+  // Notes of Claude Code can stand above the frame.
+  const frame = whole.indexOf('[Subagent hand-back]')
+  if (frame === -1) return whole.trim()
+  const from = whole.indexOf('The report follows:\n', frame)
   const lines = (from === -1 ? whole : whole.slice(from + 'The report follows:\n'.length)).split('\n')
   const end = lines.findIndex((line) => line.startsWith('agentId: ') || line.startsWith('<usage>'))
   return (end === -1 ? lines : lines.slice(0, end)).map((line) => line.replace(/^ {2}/u, '')).join('\n').trim()

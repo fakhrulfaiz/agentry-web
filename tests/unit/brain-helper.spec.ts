@@ -7,7 +7,7 @@ const item = (value: object) => ({ turn_id: 'turn_1', status: 'completed', ...va
 const CALL = item({ id: 'fn_1', type: 'function_call', name: 'Agent', call_id: 'c1', status: 'in_progress', arguments: { description: 'Count files', prompt: 'Count them.' } })
 const STEP = item({ id: 'fn_2', type: 'function_call', name: 'Bash', call_id: 'c2', parent_call_id: 'c1', arguments: { command: 'ls' } })
 const STEP_OUT = item({ id: 'out_2', type: 'function_call_output', call_id: 'c2', parent_call_id: 'c1', output: 'a b' })
-const REPORT = item({ id: 'out_1', type: 'function_call_output', call_id: 'c1', output: "[Subagent hand-back] Not the user. The report follows:\n  Two files.\n  \n  - a\nagentId: x1 (use SendMessage)\n<usage>tool_uses: 1</usage>" })
+const REPORT = item({ id: 'out_1', type: 'function_call_output', call_id: 'c1', output: "  <note>Bash</note>\n[Subagent hand-back] Not the user. The report follows:\n  Two files.\n  \n  - a\nagentId: x1 (use SendMessage)\n<usage>tool_uses: 1</usage>" })
 const ANSWER = item({ id: 'msg_1', type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'There are two.' }] })
 
 describe("the brain's own helper", () => {
