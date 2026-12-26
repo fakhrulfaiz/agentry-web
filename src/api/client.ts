@@ -570,6 +570,10 @@ export const api = {
   setSessionProject(id: string, projectId: string | null): Promise<OAIAgentSession> {
     return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}`, { project_id: projectId })
   },
+  /** Another brain for a chat, from its next message; refused (`model_switch_unsupported`) where that agent cannot answer in the chat itself. */
+  setChatBrain(id: string, brain: ToolBrain | null): Promise<OAIAgentSession> {
+    return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}`, { agent: { brain } })
+  },
 
   /**
    * Every saved item, oldest first (follows `has_more`). With `after` (an item

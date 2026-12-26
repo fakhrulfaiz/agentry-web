@@ -200,7 +200,8 @@ export interface OAIAgent {
   /** Coding goes to a signed-in coding tool; this agent's own file-writing and command tools are removed. */
   hand_over_coding?: boolean
   /** The agent that is this agent's or bot's brain: every plain message goes to it. Null: Agentry's own loop on purpose; absent: follows the owner's default brain. */
-  brain?: { tool: string; model?: string | null } | null
+  /** `in_chat` (a chat's own agent): it answers in the chat itself, so messages go the normal way. */
+  brain?: { tool: string; model?: string | null; in_chat?: boolean } | null
   /** The agent outside Agentry that answers (an id from `/agents/harnesses`), never beside `brain`. Null: Agentry's own loop on purpose; absent: not chosen. */
   runs_on?: string | null
 }

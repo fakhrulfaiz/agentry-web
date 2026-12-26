@@ -23,6 +23,16 @@ export function isOwnHelper(name: string): boolean {
   return OWN_HELPERS.has(name)
 }
 
+/** What Claude Code's own helper reported, without the frame Claude Code puts around it for its model. */
+export function helperReport(output: unknown): string {
+  const whole = typeof output === 'string' ? output : ''
+  if (!whole.startsWith('[Subagent hand-back]')) return whole.trim()
+  const from = whole.indexOf('The report follows:\n')
+  const lines = (from === -1 ? whole : whole.slice(from + 'The report follows:\n'.length)).split('\n')
+  const end = lines.findIndex((line) => line.startsWith('agentId: ') || line.startsWith('<usage>'))
+  return (end === -1 ? lines : lines.slice(0, end)).map((line) => line.replace(/^ {2}/u, '')).join('\n').trim()
+}
+
 /** The coding tools Agentry knows, by id, as shown to people. */
 const CODING_NAMES: Readonly<Record<string, string>> = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI', hermes: 'Hermes', pi: 'Pi' }
 

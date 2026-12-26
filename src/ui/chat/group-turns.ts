@@ -31,14 +31,14 @@ function isProcess(v: MessageView, waiting?: ReadonlySet<string>, hidden?: Reado
 }
 
 const COMMANDS = new Set(['command', 'bash', 'shell', 'sandbox_exec', 'run_code'])
-const EDITS = new Set(['write', 'edit', 'multi_edit', 'apply_patch', 'sandbox_push'])
-const toolsOf = (views: MessageView[], names: Set<string>) => views.filter((v) => v.kind === 'tool' && names.has(v.name)).length
+const EDITS = new Set(['write', 'edit', 'multi_edit', 'multiedit', 'apply_patch', 'sandbox_push'])
+const toolsOf = (views: MessageView[], names: Set<string>) => views.filter((v) => v.kind === 'tool' && names.has(v.name.toLowerCase())).length
 
 function isRunning(v: MessageView): boolean {
   return (
     ((v.kind === 'assistant' || v.kind === 'reasoning') && v.streaming) ||
     (v.kind === 'tool' && v.status === 'running') ||
-    (v.kind === 'subagent' && (v.status === 'running' || v.status === 'in_progress' || v.endedAt === undefined))
+    (v.kind === 'subagent' && (v.status === 'running' || v.status === 'in_progress' || (v.steps === undefined && v.endedAt === undefined)))
   )
 }
 

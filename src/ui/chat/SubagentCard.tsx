@@ -148,7 +148,8 @@ function Header({ view }: { view: SubagentView }) {
 
 /** The child's views, from the conversation's reads or one read of its own; `error` when that failed. */
 function useChildViews(view: SubagentView, enabled = true): { views: MessageView[] | null; error: string | null } {
-  const provided = useContext(SubagentItems).get(view.subagentId)
+  const read = useContext(SubagentItems).get(view.subagentId)
+  const provided = view.steps ?? read
   const [fetched, setFetched] = useState<StoredSessionItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 

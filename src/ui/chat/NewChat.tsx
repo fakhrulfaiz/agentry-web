@@ -413,7 +413,10 @@ function NewChatInner() {
   async function startCoding(toolId: string, task: string, newSession: boolean, asBrain: boolean) {
     const session = await api.createSession({ text: '', title: task, ...answering(), ...(agentId ? { agentId } : {}), ...worksIn(codingMentions.find((tool) => tool.id === toolId)?.needsSandbox ? NEW_SANDBOX : codingPlace), ...(projectId ? { projectId } : {}) })
     try {
-      await codingTools.run(session.id, { to: toolId, task, newSession, brain: asBrain })
+      if (asBrain && session.agent.brain?.in_chat === true) {
+        await api.sendMessage(session.id, task, {})
+        setPendingFirst(session.id, { text: task, startLabel: 'Starting the chat…' })
+      } else await codingTools.run(session.id, { to: toolId, task, newSession, brain: asBrain })
     } catch (error) {
       // Nothing started: the empty chat goes away and the text stays in the composer.
       await api.deleteSession(session.id).catch(() => undefined)

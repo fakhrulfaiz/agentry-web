@@ -88,7 +88,7 @@ export interface SlashCommand {
 }
 
 /** The agent that Agentry runs as the chat's brain (null: Agentry's own loop). `model` null is its default. */
-export interface ToolChoice { tool: string | null; model?: string | null; onChange(tool: string | null, model?: string | null): void }
+export interface ToolChoice { tool: string | null; model?: string | null; /** It answers in the chat itself: a message for it is sent like any other. */ inChat?: boolean; onChange(tool: string | null, model?: string | null): void }
 
 export interface ComposerSettings {
   /** Offered models; `null` while loading. */
@@ -478,7 +478,7 @@ export function Composer({
   async function deliver(text: string): Promise<void> {
     const files = attachments.files()
     // The list of agents can still be loading; the brain that is set gets the message all the same, never another model.
-    const brainTool = coding?.brain?.tool == null ? undefined : (coding.tools.find((candidate) => candidate.id === coding.brain!.tool) ?? { id: coding.brain.tool, name: coding.brain.tool, hasSession: false, model: null })
+    const brainTool = coding?.brain?.tool == null || coding.brain.inChat === true ? undefined : (coding.tools.find((candidate) => candidate.id === coding.brain!.tool) ?? { id: coding.brain.tool, name: coding.brain.tool, hasSession: false, model: null })
     const named = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles)
     const direct = coding?.run === undefined ? undefined : named ?? (brainTool === undefined || text.trimStart().startsWith('/') ? undefined : { tool: brainTool, task: text.trim() })
     if (direct !== undefined && coding?.run !== undefined) {

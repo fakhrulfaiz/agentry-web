@@ -71,7 +71,7 @@
  */
 import type { AutoAllowed, ConnectRequest, OAIOutputImagePart } from '@/api/types'
 import type { UserFile } from './attachments'
-import { delegationAsk } from './delegation'
+import { delegationAsk, helperReport, isOwnHelper } from './delegation'
 import type {
   OAIRequiredAction,
   OAISessionEvent,
@@ -126,6 +126,8 @@ export type MessageView =
     direct?: boolean
     /** The agent is the chat's brain: the run is the chat's own reply, not work handed over. */
     brain?: boolean
+    /** A helper that the chat's brain started itself (Claude Code's `Agent`): its steps and report. It is no session of its own, so nothing is read for it. */
+    steps?: StoredSessionItem[]
   }
   | { kind: 'action'; id: string; action: OAIRequiredAction }
   | { kind: 'command'; id: string; name: string; args?: string; ok: boolean; text?: string }
@@ -232,6 +234,10 @@ function upsertTurn(s: ConversationState, turn: OAITurn): ConversationState {
   const ended = endedToolStatus(turn.status)
   let changed = false
   const items = next.items.map((v) => {
+    if (v.kind === 'subagent' && v.steps !== undefined && v.status === 'in_progress' && next.turnOf.get(v.id) === turn.id) {
+      changed = true
+      return { ...v, status: 'cancelled', endedAt: turn.completed_at ?? undefined }
+    }
     if (v.kind !== 'tool' || v.status !== 'running' || v.output !== undefined || next.turnOf.get(v.id) !== turn.id) return v
     changed = true
     return { ...v, status: ended }
@@ -693,8 +699,39 @@ function placeSubagentView(
   return { ...s, items: [...s.items.slice(0, at), view, ...s.items.slice(at)], turnOf }
 }
 
+/** Puts the brain's own helper on a card, and its steps and report in that card; null for any other item. */
+function placeHelperStep(s: ConversationState, item: StoredSessionItem, turn: string | undefined): ConversationState | null {
+  const card = (callId: string | undefined) => (callId === undefined ? undefined : s.items.find((v): v is SubagentView => v.kind === 'subagent' && v.steps !== undefined && v.subagentId === callId))
+  const add = (steps: StoredSessionItem[], step: StoredSessionItem) => (steps.some((other) => other.id === step.id) ? steps.map((other) => (other.id === step.id ? step : other)) : [...steps, step])
+  const parent = card(item.parent_call_id)
+  if (parent !== undefined) {
+    const { parent_call_id: _parent, ...step } = item
+    return place(s, { ...parent, steps: add(parent.steps!, step as StoredSessionItem) }, turn)
+  }
+  const seconds = (ms: number | null | undefined) => (typeof ms === 'number' ? ms / 1000 : undefined)
+  if (item.type === 'function_call' && isOwnHelper(item.name)) {
+    const ask = delegationAsk(parseArgs(item.arguments))
+    if (ask.task === undefined) return null
+    const current = card(item.call_id)
+    const ended = TERMINAL_TURN.has(s.turns.find((t) => t.id === turn)?.status ?? 'in_progress')
+    return place({ ...s, liveCalls: s.liveCalls.filter((c) => c.callId !== item.call_id) }, current ?? {
+      kind: 'subagent', id: item.id, sessionId: s.sessionId, subagentId: item.call_id, name: ask.name ?? SUBAGENT_NAME, prompt: ask.task,
+      ...(ask.model === undefined ? {} : { model: ask.model }),
+      status: ended ? 'cancelled' : 'in_progress', startedAt: seconds(item.timing?.started_at_ms), steps: [],
+    }, turn)
+  }
+  const own = item.type === 'function_call_output' ? card(item.call_id) : undefined
+  if (own === undefined || item.type !== 'function_call_output') return null
+  const text = helperReport(item.output)
+  const report = { id: `${own.id}:report`, type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text }] } as unknown as StoredSessionItem
+  const failed = item.status === 'failed' || item.status === 'incomplete' || Boolean(item.error)
+  return place(s, { ...own, status: failed ? 'failed' : 'completed', endedAt: seconds(item.timing?.completed_at_ms), steps: text === '' ? own.steps! : add(own.steps!, report) }, turn)
+}
+
 function applyItem(s: ConversationState, item: OAISessionItem, done: boolean, eventTurn?: string): ConversationState {
   const turn = item.turn_id || eventTurn
+  const nested = placeHelperStep(s, item, turn)
+  if (nested !== null) return nested
   switch (item.type) {
     case 'message': {
       const text = item.content.map((part) => ('text' in part ? part.text : '')).join('')

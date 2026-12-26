@@ -385,7 +385,23 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   // The chat's own brain (its saved agent's) comes before the owner's default.
   const defaultTool = useDefaultToolBrain()
   const ownTool = chatBrain != null && !isOutside(chatBrain) ? chatBrain : null
-  const [brain, setBrain] = useChatBrain(sessionId, (chatBrain === undefined ? defaultTool : ownTool)?.tool ?? null)
+  const [pickedBrain, pickBrain] = useChatBrain(sessionId, (chatBrain === undefined ? defaultTool : ownTool)?.tool ?? null)
+  const answersInChat = session?.agent.brain?.in_chat === true
+  const brain = answersInChat ? session.agent.brain!.tool : pickedBrain
+  const inSandbox = sandboxEnvironmentProp(session?.environment).environmentId !== undefined
+  // A chat with brain runs beside it goes on that way: its own history lacks what was said in them.
+  const hasBrainRuns = state.subagents.some((r) => r.subagent.brain === true)
+  const setBrain = useCallback((tool: string | null) => {
+    if (!answersInChat && (tool === null || hasBrainRuns || !inSandbox)) return pickBrain(tool)
+    const next = tool === null ? null : { tool, model: defaultTool?.tool === tool ? defaultTool.model ?? null : null }
+    void api.setChatBrain(sessionId, next).then((updated) => {
+      setSession((current) => (current ? { ...current, agent: { ...current.agent, brain: updated.agent.brain ?? null } } : current))
+      pickBrain(tool)
+    }, (error: unknown) => {
+      if (error instanceof ApiError && error.code === 'model_switch_unsupported' && !answersInChat) pickBrain(tool)
+      else if (!isSignedOut(error)) setFailure({ message: messageOf(error), retry: () => setBrain(tool), unavailable: isUnavailable(error), limit: false })
+    })
+  }, [answersInChat, hasBrainRuns, inSandbox, pickBrain, defaultTool, sessionId])
   const brainModel = [ownTool, defaultTool].find((candidate) => candidate?.tool === brain)?.model ?? null
   const runCoding = useCallback((toolId: string, task: string, newSession: boolean, asBrain: boolean) => codingTools.run(sessionId, { to: toolId, task, newSession, brain: asBrain }).then(() => undefined), [sessionId])
   const modelOptions = useMemo(() => {
@@ -565,7 +581,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
         }
           onSend={onSend}
           canAttach={outside === null}
-          coding={outside === null ? { tools: codingMentions, run: runCoding, brain: { tool: brain, model: brainModel, onChange: setBrain } } : undefined}
+          coding={outside === null ? { tools: codingMentions, run: runCoding, brain: { tool: brain, model: brainModel, inChat: answersInChat, onChange: setBrain } } : undefined}
           onStop={onStop}
           onCancelSend={cancelSend}
           isRunning={running}
