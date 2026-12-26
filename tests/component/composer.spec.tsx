@@ -376,4 +376,18 @@ describe('Composer on a phone', () => {
     expect(box(container)).toBe('closed')
     expect(screen.getByRole('button', { name: /stop/i })).toBeInTheDocument()
   })
+
+  it('opens on a tap also when the cursor is in it already', async () => {
+    window.matchMedia = ((query: string) => ({ matches: query.includes('768'), media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+    const user = userEvent.setup()
+    const { container } = render(<Composer onSend={async () => {}} settings={settings} />)
+    const input = screen.getByRole('textbox', { name: 'Message input' })
+    await user.click(input)
+    // A tap on plain text closes the box, but does not always take the cursor out.
+    act(() => { document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })); document.body.click() })
+    expect(box(container)).toBe('closed')
+    expect(input).toHaveFocus()
+    await user.click(input)
+    expect(box(container)).toBe('open')
+  })
 })
