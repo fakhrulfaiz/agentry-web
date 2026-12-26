@@ -155,7 +155,7 @@ Generic, reused pieces. New generic UI goes in `src/ui/shared/` with a one-line 
 
 ## Priorities and backlog
 
-In `docs/backlog.md` (moved there 2026-12-05). Read it before choosing work; mark items DONE with the date there.
+In `docs/backlog.md` (moved there 2026-12-05). Read it before choosing work; delete an item when it is finished, and add what you leave out for now in the same change.
 
 ## Astryx conventions (installed by `pnpm exec astryx init`)
 
