@@ -65,6 +65,7 @@ services:
         condition: service_healthy
     environment:
       AGENTRY_DEV_KEY: ${AGENTRY_DEV_KEY:-}
+      AGENTRY_ADMIN_OWNERS: ${AGENTRY_ADMIN_OWNERS:-}
       # The bundled Postgres: the API's entrypoint builds the connection from these parts.
       POSTGRES_HOST: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}

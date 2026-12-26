@@ -2,6 +2,10 @@
 
 All notable changes to Agentry Web are recorded here.
 
+## Unreleased
+
+- 2026-12-26: Docker setup: `AGENTRY_ADMIN_OWNERS` in `deploy/agentry.env.example` says who the admins are. With the API of this date only an admin can start an MCP server that is a command outside a sandbox.
+
 ## 0.10.1
 
 - 2026-12-26: **Desktop app on Linux: Ctrl+Super+Esc stops agents that use this computer**, bots on its screen and agents of your home server in shared windows. Add it once: "Shortcut to stop bots" under "This computer's screen", or the button in Shared windows. It is an ordinary GNOME shortcut, so you can change it in GNOME's settings. The stop key Ctrl+Alt+S never worked on Wayland.

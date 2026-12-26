@@ -45,7 +45,7 @@ Built and tested, but not yet tried for real.
 - [ ] Publish the images of Tracepage (`0.2.0`) and Agent dock (`0.1.0`): Install in the desktop app works only then. S.
 - [ ] **Switch off the stored Claude sign-in** where anyone but the owner uses a deployment: Anthropic does not allow developers to store or pass on other people's Claude credentials. Each person signs in in their own sandbox's Terminal, or uses an API key. S.
 - [ ] **A separate user for coding agents in a sandbox**, so that they can work beside Vault secrets without reading them (today they do not start there, unless Run beside Vault secrets is on). M.
-- [ ] **An MCP server given as a command runs on the API's own machine**, also for a chat in a sandbox (`src/mount-mcp-tools.ts`; read in the code 2026-12-26, no check for who may add one was found). On a shared server anyone who signs in could run programs there. Run it in the sandbox, as the browser's is, or let only admins add one. M.
+- [ ] **Test an MCP server that is a command inside a sandbox** from Plugins. Since 2026-12-26 such a server runs in the chat's sandbox, and on the API's machine only for an admin; so for others Test is refused and its tools are not listed on the page. S.
 - [ ] **Agent dock has no owners**: everyone with its token sees all agents and chats. M.
 - [ ] **Admin** (`2026-11-26-agentry-admin-design.md`, 18 tasks, 8 open questions). XL.
 - [ ] Named roles for keys of the sandbox service instead of one admin key. Only sandboxes and computers have an owner; people see their own. M.
