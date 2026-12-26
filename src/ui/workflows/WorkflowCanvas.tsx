@@ -8,12 +8,13 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { ArrowsPointingInIcon, MinusIcon, PlusIcon } from '@heroicons/react/24/outline'
-import { useEffect, useMemo } from 'react'
-import type { OAIAgent, WorkflowGraph, WorkflowStepStatus } from '@/api/types'
-import { Background, Panel, ReactFlow, useEdgesState, useNodesState, useReactFlow, type Edge } from '@/ui/workflows/canvas/react'
+import { useEffect, useMemo, useRef } from 'react'
+import type { OAIAgent, WorkflowGraph, WorkflowRun, WorkflowStep } from '@/api/types'
+import { Background, Panel, ReactFlow, useEdgesState, useNodesState, useReactFlow, type Edge, type ReactFlowInstance } from '@/ui/workflows/canvas/react'
 import { canConnect, connect, duplicate, remove, wayTitle, type Branch } from '@/workflows/graph'
+import { canvasRun } from '@/workflows/canvas-run'
 import { summary } from '@/ui/workflows/node-look'
-import { CardActions, WorkflowNodeCard, type StepNode } from '@/ui/workflows/WorkflowNodeCard'
+import { CardActions, NODE_WIDTH, WorkflowNodeCard, type StepNode } from '@/ui/workflows/WorkflowNodeCard'
 import '@/ui/workflows/canvas/canvas.css'
 
 const nodeTypes = { step: WorkflowNodeCard }
@@ -33,11 +34,25 @@ function ZoomButtons() {
 
 const CLICK_SLACK = 5
 
-export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, onSelect, onOpen, isLocked }: {
+const fade = { transition: 'stroke 200ms, opacity 200ms' }
+/** A line by what the run did with it. */
+const EDGE_LOOK = {
+  plain: fade,
+  passing: { ...fade, stroke: 'var(--color-accent)', strokeWidth: 2 },
+  passed: { ...fade, stroke: 'var(--color-accent)', strokeWidth: 2 },
+  unused: { ...fade, opacity: 0.35 },
+} as const
+
+export function WorkflowCanvas({ graph, agents, steps, run, focus, clearKey, onChange, onSelect, onOpen, onDecide, isLocked }: {
   graph: WorkflowGraph
   agents: readonly OAIAgent[]
-  /** The state of each step in the run being looked at, by node id. */
-  statuses: ReadonlyMap<string, WorkflowStepStatus>
+  /** Each step of the newest run, by node id. */
+  steps: ReadonlyMap<string, WorkflowStep>
+  /** That run while it is being looked at: the canvas then shows what it did. */
+  run: WorkflowRun | null
+  /** The view moves to this step; a new object moves it again. */
+  focus: { nodeId: string } | null
+  onDecide(step: WorkflowStep, approved: boolean): void
   /** Changing it clears the selection. */
   clearKey: number
   onChange(graph: WorkflowGraph): void
@@ -47,11 +62,12 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
   /** A step was clicked. */
   onOpen(nodeId: string): void
 }) {
+  const shown = useMemo(() => (run === null ? null : canvasRun(graph, run, steps)), [graph, run, steps])
   const place = (node: WorkflowGraph['nodes'][number]): StepNode => ({
     id: node.id,
     type: 'step',
     position: node.at,
-    data: { node, line: summary(node, agents), status: statuses.get(node.id) },
+    data: { node, line: summary(node, agents), step: steps.get(node.id), isWatched: shown !== null, isUnused: shown?.unused.has(node.id) === true },
   })
   // The steps are there from the first render, so the view can fit them all.
   const [nodes, setNodes, onNodesChange] = useNodesState<StepNode>(graph.nodes.map(place))
@@ -69,10 +85,20 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
       sourceHandle: edge.branch ?? null,
       type: 'smoothstep',
       label: edge.branch === 'yes' ? 'Yes' : edge.branch === 'no' ? 'No' : edge.branch === 'error' ? 'On failure' : edge.branch === undefined ? undefined : wayTitle(byId.get(edge.from)!, edge.branch),
-      animated: statuses.get(edge.to) === 'running',
+      animated: shown?.edges.get(edge.id) === 'passing',
+      style: EDGE_LOOK[shown?.edges.get(edge.id) ?? 'plain'],
     })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [graph, agents, statuses, setNodes, setEdges])
+  }, [graph, agents, steps, shown, setNodes, setEdges])
+
+  const flow = useRef<ReactFlowInstance<StepNode, Edge> | null>(null)
+  useEffect(() => {
+    const node = focus === null ? undefined : flow.current?.getNode(focus.nodeId)
+    if (!node || !flow.current) return
+    setNodes((before) => before.map((one) => (one.selected === (one.id === node.id) ? one : { ...one, selected: one.id === node.id })))
+    const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    void flow.current.setCenter(node.position.x + NODE_WIDTH / 2, node.position.y + (node.measured?.height ?? 60) / 2, { zoom: Math.max(flow.current.getZoom(), 0.75), duration: isStill ? 0 : 350 })
+  }, [focus, setNodes])
 
   useEffect(() => {
     setNodes((before) => before.map((node) => node.selected ? { ...node, selected: false } : node))
@@ -83,11 +109,13 @@ export function WorkflowCanvas({ graph, agents, statuses, clearKey, onChange, on
   const actions = useMemo(() => ({
     duplicate: (id: string) => onChange(duplicate(graph, id).graph),
     remove: (id: string) => onChange(remove(graph, [id], [])),
-  }), [graph, onChange])
+    decide: onDecide,
+  }), [graph, onChange, onDecide])
 
   return (
     <CardActions.Provider value={actions}>
       <ReactFlow
+      onInit={(instance) => { flow.current = instance }}
       nodes={nodes}
       edges={edges}
       nodeTypes={nodeTypes}

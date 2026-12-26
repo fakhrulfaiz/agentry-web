@@ -18,9 +18,9 @@ import { ArrowLeftIcon, ArrowUturnLeftIcon, ArrowUturnRightIcon, ClockIcon, Play
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { api } from '@/api/client'
-import type { Addon, AddonNode, OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStep, WorkflowStepStatus, WorkflowVersion } from '@/api/types'
+import type { Addon, AddonNode, OAIAgent, WorkflowNode, WorkflowNodeKind, WorkflowStep, WorkflowVersion } from '@/api/types'
 import { addonFields, COLUMN, connect, duplicate, edit, newNode, NODE_LABEL, remove, ROW, stepName, tidy, triggerSample, ways } from '@/workflows/graph'
 import { PUBLISH_WORDS, publishState } from '@/workflows/publish'
 import { testMessage } from '@/workflows/graph'
@@ -46,6 +46,8 @@ const styles = stylex.create({
     flexShrink: 0,
     overflowY: 'auto',
     padding: 16,
+    // Room for the Ask Agentry button under the last row.
+    paddingBlockEnd: 72,
     borderInlineStartWidth: { default: 1, [NARROW]: 0 },
     borderBlockStartWidth: { default: 0, [NARROW]: 1 },
     borderStyle: 'solid',
@@ -80,10 +82,17 @@ export function WorkflowEditor({ id }: { id: string }) {
   useEffect(() => { api.listAddons().then((page) => setAddons(page.data)).catch(() => {}) }, [])
 
   // A step run on its own has no run to poll, so it is read until it ends.
-  const statuses = useMemo(
-    () => new Map<string, WorkflowStepStatus>((runs.detail?.steps ?? []).map((step) => [step.node_id, step.status])),
+  const ranSteps = useMemo(
+    () => new Map<string, WorkflowStep>((runs.detail?.steps ?? []).map((step) => [step.node_id, step])),
     [runs.detail],
   )
+  /** The step picked in the run's picture. */
+  const [focus, setFocus] = useState<{ nodeId: string } | null>(null)
+  const { act } = runs
+  const decide = useCallback((step: WorkflowStep, approved: boolean) => {
+    if (step.run_id === null) return
+    void act(() => api.decideWorkflowStep(id, step.run_id!, step.id, approved), approved ? 'Could not approve.' : 'Could not decline.')
+  }, [act, id])
 
   const fail = (fallback: string) => (e: unknown) => setError(explain(e, fallback))
 
@@ -239,11 +248,11 @@ export function WorkflowEditor({ id }: { id: string }) {
       </VStack>
       <div {...stylex.props(styles.body)}>
         <div {...stylex.props(styles.canvas)}>
-          <WorkflowCanvas graph={graph} agents={agents} statuses={statuses} clearKey={clearKey} onChange={(next) => change({ graph: next })} onSelect={setSelected} onOpen={setOpen} isLocked={opened !== null} />
+          <WorkflowCanvas graph={graph} agents={agents} steps={ranSteps} run={showRuns || runs.active ? runs.detail?.run ?? null : null} focus={focus} onDecide={decide} clearKey={clearKey} onChange={(next) => change({ graph: next })} onSelect={setSelected} onOpen={setOpen} isLocked={opened !== null} />
         </div>
         {showRuns && (
           <div {...stylex.props(styles.side)}>
-            <WorkflowRuns workflowId={id} graph={graph} state={runs} />
+            <WorkflowRuns workflowId={id} graph={graph} state={runs} onDecide={decide} onFocus={(nodeId) => { setFocus({ nodeId }) }} />
           </div>
         )}
       </div>

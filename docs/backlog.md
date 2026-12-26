@@ -106,6 +106,7 @@ Built and tested, but not yet tried for real.
 - [ ] Your own pictures as icons for bots and agents, with size limits, no outside addresses. M.
 
 **Add-ons and workflows** (`2026-12-24-add-ons-design.md`; API `docs/add-ons.md`)
+- [ ] Workflow look: a small coloured tile per type of step (AI, app, logic, trigger) on the canvas, and on a phone the steps as a list from top to bottom (`2026-12-26-workflow-live-design.md`). M.
 - [ ] Steps: Split a file, Classify a document, Wait for a review in Tracepage, Write to a sheet or a database. M.
 - [ ] agentry-sandbox as steps: run a command, take a screenshot. M.
 - [ ] Files a step makes go on to the next step; files in the Model and Code steps; files from Telegram and e-mail. M.
