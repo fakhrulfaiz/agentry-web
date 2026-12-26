@@ -31,6 +31,12 @@ export function desktopAction(name: DesktopAction): void { void bridge()?.action
 /** Asks the desktop app for something that answers with data (the sharing switch); `undefined` outside the app. */
 export async function desktopCall<T>(name: string, arg?: unknown): Promise<T | undefined> { return (await bridge()?.call?.(name, arg)) as T | undefined }
 
+/** The folder chats use by themselves where the API can work in folders. */
+export const DEFAULT_FOLDER = 'env_this_computer'
+
+/** Folders are the desktop app's: a browser does not say which machine it reaches, so there they are left out. */
+export const pickable = <T extends Pick<SandboxEnvironment, 'provider'>>(environments: readonly T[]): T[] => environments.filter((environment) => environment.provider !== 'host' || inDesktopApp())
+
 /** Whether "Choose a folder" is offered: the shell has the dialog and the API lists "This computer" (its `host` provider). */
 export function chooseFolderOffered(environments: readonly Pick<SandboxEnvironment, 'provider'>[] | null | undefined): boolean {
   return bridge() !== undefined && (environments ?? []).some((environment) => environment.provider === 'host')

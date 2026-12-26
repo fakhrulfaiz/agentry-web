@@ -21,11 +21,15 @@ export interface Location {
 
 const down = (provider: SandboxProvider) => (provider.available === false ? { isDown: true, reason: provider.reason ?? 'Not available right now.' } : { isDown: false })
 
-export function locationsOf(providers: readonly SandboxProvider[], services: SandboxServiceList | null): Location[] {
+/** What working without a sandbox is called. A browser does not name the machine; only the desktop app does. */
+export const NO_SANDBOX = 'No sandbox'
+
+/** @param inApp - the desktop app, where Agentry's machine is the person's own computer and has folders to choose. */
+export function locationsOf(providers: readonly SandboxProvider[], services: SandboxServiceList | null, inApp: boolean): Location[] {
   const out: Location[] = []
   // On the person's own computer the server is that computer, so it is not listed twice.
   const here = providers.find((p) => p.name === 'host') ?? providers.find((p) => p.name === 'local')
-  if (here !== undefined) out.push({ id: HERE, name: here.name === 'host' ? 'This computer' : 'This server', provider: here.name, isDefault: services === null ? here.default : services.default_id === null, ...down(here) })
+  if (here !== undefined) out.push({ id: HERE, name: inApp && here.name === 'host' ? 'This computer' : NO_SANDBOX, provider: inApp ? here.name : 'local', isDefault: services === null ? here.default : services.default_id === null, ...down(here) })
   if (services !== null) {
     for (const service of services.data) {
       out.push({
@@ -44,6 +48,12 @@ export function locationsOf(providers: readonly SandboxProvider[], services: San
 
 /** Where a form starts: the default, unless it is down. */
 export const startLocation = (locations: readonly Location[]): Location | undefined => locations.find((l) => l.isDefault && !l.isDown) ?? locations.find((l) => !l.isDown) ?? locations[0]
+
+/** Where a new sandbox can go: a browser offers the sandbox services, when there are any. */
+export function newSandboxLocations(locations: readonly Location[], inApp: boolean): Location[] {
+  const real = locations.filter((l) => l.id !== HERE)
+  return inApp || real.length === 0 ? [...locations] : real
+}
 
 export const serviceLocations = (locations: readonly Location[]): Location[] => locations.filter((l) => l.provider === 'sandbox')
 
@@ -76,7 +86,7 @@ export function namePlaces(places: readonly SandboxPlace[], services: SandboxSer
 /** The sandboxes, each on a service that is down or gone saying so. */
 export function markUnreachable(environments: readonly SandboxEnvironment[], services: SandboxServiceList | null): SandboxEnvironment[] {
   if (services === null) return [...environments]
-  const locations = locationsOf([], services)
+  const locations = locationsOf([], services, false)
   return environments.map((env) => {
     if (env.provider !== 'sandbox') return env
     const at = locationOf(env, locations)

@@ -48,6 +48,7 @@ import { NetworkPanel } from './NetworkPanel'
 import { SandboxSkills } from './SandboxSkills'
 import { SnapshotsPanel } from './SnapshotsPanel'
 import { markUnreachable, namePlaces, placeOf } from '@/sandboxes/services'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { ago, cardName, statusLine, templateFacts, unavailablePlace } from './overview'
 import { useEnvironmentChats } from './use-environment-chats'
 import { cached, remember } from '@/ui/page-cache'
@@ -117,6 +118,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const [keepWorkspace, setKeepWorkspace] = useState(true)
   const [places, setPlaces] = useState<SandboxPlace[]>([])
   /** The desktop app: the server is this computer. */
+  const inApp = useInDesktopApp()
   const [hasHost, setHasHost] = useState(false)
   const [acting, setActing] = useState<'start' | 'stop' | 'reset' | null>(null)
   const [renaming, setRenaming] = useState(false)
@@ -199,7 +201,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   }, [])
   const place = env ? placeOf(env, places) : undefined
   const placeDown = env?.unreachable !== undefined ? { name: '', reason: env.unreachable } : env ? unavailablePlace(env, places) : undefined
-  const placeName = place?.name ?? env?.sandbox?.place ?? ''
+  const placeName = place?.name ?? ''
   const gpuText = gpuLabel(typeof env?.sandbox?.gpus === 'number' ? env.sandbox.gpus : undefined) ?? (env?.sandbox?.gpus === 'all' ? 'All GPUs' : null)
   const canReset = place?.capabilities.reset !== false
   // A place that cannot keep files across a reset (E2B) deletes them: no keep-files choice, and the request says so.
@@ -336,7 +338,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
     <section aria-label="About" {...stylex.props(layout.aboutBox)}>
       <VStack gap={3}>
         <Heading level={2}>About</Heading>
-        <DefinitionRow label="Runs on">{env.provider === 'local' ? (hasHost ? "Agentry's folder" : 'This server') : placeName || providerTitle(env.provider)}</DefinitionRow>
+        {env.provider === 'sandbox' ? placeName && <DefinitionRow label="Runs on">{placeName}</DefinitionRow> : inApp && <DefinitionRow label="Runs on">{env.provider === 'local' && hasHost ? "Agentry's folder" : providerTitle(env.provider)}</DefinitionRow>}
         {env.template_id && <DefinitionRow label="Template">{template?.name || 'Deleted template'}</DefinitionRow>}
         {isDesktop && (
           <DefinitionRow label="Browser">

@@ -63,7 +63,7 @@ export interface EnvironmentGroup {
   sessions: OAIAgentSession[]
 }
 
-/** The environment a chat runs in: a sandbox environment id, or `local` for chats on the server. */
+/** The sandbox a chat runs in, by id, or `local` for chats without one. */
 export function environmentKey(session: OAIAgentSession): string {
   const env = session.environment as { type?: string; environment_id?: unknown } | null | undefined
   return env?.type === 'sandbox' && typeof env.environment_id === 'string' ? env.environment_id : 'local'
@@ -71,15 +71,16 @@ export function environmentKey(session: OAIAgentSession): string {
 
 /**
  * Chats grouped by the environment they run in. Groups follow the chosen order: the one with the
- * newest chat first, or by name. Unknown (deleted) sandboxes are titled "Removed sandbox".
+ * newest chat first, or by name. One whose name is `''` is no sandbox. Unknown (deleted) sandboxes are titled "Removed sandbox".
  */
 export function groupByEnvironment(list: OAIAgentSession[], names: Record<string, string>, order: OrderBy): EnvironmentGroup[] {
   const groups = new Map<string, OAIAgentSession[]>()
   for (const session of orderSessions(list, order)) {
-    const key = environmentKey(session)
+    const id = environmentKey(session)
+    const key = names[id] === '' ? 'local' : id
     groups.set(key, [...(groups.get(key) ?? []), session])
   }
-  const title = (key: string) => (key === 'local' ? 'Server' : names[key] || 'Removed sandbox')
+  const title = (key: string) => (key === 'local' ? 'No sandbox' : names[key] || 'Removed sandbox')
   const result = [...groups].map(([key, sessions]) => ({ key, title: title(key), sessions }))
   return order === 'name' ? result.sort((a, b) => byName(a.title, b.title)) : result
 }

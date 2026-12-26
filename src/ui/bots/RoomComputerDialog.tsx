@@ -1,7 +1,7 @@
 'use client'
 
-/** "Computer for this chat": use the bot's, a sandbox you choose, or this server, for this one chat. */
-import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered } from '@/ui/shared/choose-folder'
+/** "Computer for this chat": use the bot's, a sandbox you choose, or none, for this one chat. */
+import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, pickable } from '@/ui/shared/choose-folder'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Selector } from '@astryxdesign/core/Selector'
 import { useEffect, useState } from 'react'
@@ -35,7 +35,7 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
   const [environmentId, setEnvironmentId] = useState(current?.environment_id ?? '')
   const [sandboxes, setSandboxes] = useState<SandboxEnvironment[] | null>(null)
   const [saving, setSaving] = useState(false)
-  const { locations, isComputer } = useLocations()
+  const { locations, hasFolders } = useLocations()
   const services = serviceLocations(locations)
   const here = locations.find((l) => l.id === HERE)
   // The shared computers on offer; one saved before services had ids is on the default one.
@@ -49,7 +49,7 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
     let alive = true
     Promise.resolve()
       .then(() => api.listSandboxEnvironments())
-      .then((list) => { if (alive) setSandboxes(list.data.filter((env) => (env.provider === 'sandbox' || env.provider === 'host') && canChatIn(env))) }, () => { if (alive) setSandboxes(null) })
+      .then((list) => { if (alive) setSandboxes(pickable(list.data).filter((env) => env.provider !== 'local' && canChatIn(env))) }, () => { if (alive) setSandboxes(null) })
     return () => { alive = false }
     // Re-read only when the dialog opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -87,7 +87,7 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
         options={[
           { value: 'bot', label: 'Use the bot’s computer' },
           ...services.map((l) => ({ value: l.serviceId === undefined ? 'shared' : `shared:${l.serviceId}`, label: services.length > 1 ? `Shared computer on ${l.name}` : 'Shared computer', ...(l.isDown ? { disabled: true, description: l.reason ?? 'Not reachable' } : {}) })),
-          ...(services.length > 0 || isComputer ? [{ value: 'sandbox', label: services.length === 0 ? 'A folder you choose' : isComputer ? 'A sandbox or folder you choose' : 'A sandbox you choose' }] : []),
+          ...(services.length > 0 || hasFolders ? [{ value: 'sandbox', label: services.length === 0 ? 'A folder you choose' : hasFolders ? 'A sandbox or folder you choose' : 'A sandbox you choose' }] : []),
           ...(here === undefined ? [] : [{ value: 'server', label: here.name }]),
         ]}
       />

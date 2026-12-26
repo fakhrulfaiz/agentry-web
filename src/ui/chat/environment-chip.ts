@@ -1,5 +1,6 @@
 import type { ApiError } from '@/api/client'
 import type { OAIEnvironmentConfig, SandboxEnvironment } from '@/api/types'
+import { DEFAULT_FOLDER, pickable } from '@/ui/shared/choose-folder'
 import { environmentLook, environmentName, providerTitle, shortId } from '@/ui/sandboxes/format'
 
 /** The label, dot variant and accessible detail shown by the chat header's environment chip. */
@@ -16,14 +17,14 @@ export function sandboxEnvironmentId(environment: OAIEnvironmentConfig | undefin
   return typeof id === 'string' && id.length > 0 ? id : undefined
 }
 
-/** Turns the session config and its (possibly missing) environment resource into chip text. */
+/** Turns the session config and its (possibly missing) environment resource into chip text; null without a sandbox to name. */
 export function environmentChip(
   environment: OAIEnvironmentConfig | undefined,
   env: SandboxEnvironment | null | undefined,
   error?: ApiError | null,
-): EnvironmentChip {
+): EnvironmentChip | null {
   const id = sandboxEnvironmentId(environment)
-  if (!id) return { label: 'Server', variant: 'neutral', description: 'Runs on this server, not in a sandbox' }
+  if (!id || id === DEFAULT_FOLDER || (env && pickable([env]).length === 0)) return null
 
   if (!env) {
     if (error?.status === 404) {

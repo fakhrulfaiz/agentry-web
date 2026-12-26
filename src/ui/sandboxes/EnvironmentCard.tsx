@@ -26,6 +26,8 @@ export interface EnvironmentCardProps {
   env: SandboxEnvironment
   template?: SandboxTemplate
   places: SandboxPlace[]
+  /** Say where it runs: only worth it when sandboxes run in several places. */
+  hasWhere?: boolean
   chats: number | null
   /** The bots working on this computer (Bot mode's list). */
   users?: readonly string[]
@@ -35,12 +37,12 @@ export interface EnvironmentCardProps {
   onLifecycle(action: 'start' | 'stop'): void
 }
 
-export function EnvironmentCard({ env, template, places, chats, users, busy, onRename, onDelete, onLifecycle }: EnvironmentCardProps) {
+export function EnvironmentCard({ env, template, places, hasWhere = false, chats, users, busy, onRename, onDelete, onLifecycle }: EnvironmentCardProps) {
   const router = useRouter()
   const href = useSectionHref()
   const inBots = useInBotMode()
   const name = cardName(env)
-  const line = statusLine(env, places)
+  const line = statusLine(env, places, Date.now(), hasWhere)
   const state = env.sandbox?.state
   const down = unavailableText(env, places) !== null
   const live = state === 'running' && !down

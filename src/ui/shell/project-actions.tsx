@@ -23,7 +23,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import type { OAIAgent, OAIEnvironmentConfig, OAIProject, SandboxEnvironment } from '@/api/types'
-import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered } from '@/ui/shared/choose-folder'
+import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, DEFAULT_FOLDER, pickable } from '@/ui/shared/choose-folder'
 import { FolderPicker } from '@/ui/shared/FolderPicker'
 import { normalizeWorkspaceFolder } from '@/ui/sandboxes/workspace-folder'
 import { announceProjects } from './project-events'
@@ -91,7 +91,7 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
       .then((list) => setAgents(list.data), () => undefined)
     Promise.resolve()
       .then(() => api.listSandboxEnvironments())
-      .then((list) => setEnvironments(list.data), () => undefined)
+      .then((list) => setEnvironments(pickable(list.data)), () => undefined)
   }, [isOpen])
 
   async function save(event: FormEvent) {
@@ -152,7 +152,7 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
         ]}
       />
       <Selector
-        label="Runs in"
+        label={inApp ? 'Works in' : 'Sandbox'}
         value={environmentId}
         onChange={(value) => {
           if (value === CHOOSE_FOLDER) {
@@ -172,8 +172,8 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
           setEnvironmentId(value ?? '')
         }}
         options={[
-          { value: '', label: inApp ? 'Default folder' : 'This server' },
-          ...environments.map((environment) => ({ value: environment.id, label: environment.name || 'Untitled sandbox' })),
+          { value: '', label: inApp ? 'Default folder' : 'None' },
+          ...environments.filter((environment) => environment.id !== DEFAULT_FOLDER || environmentId === DEFAULT_FOLDER).map((environment) => ({ value: environment.id, label: environment.name || 'Untitled sandbox' })),
           ...(chooseFolderOffered(environments) ? [{ value: CHOOSE_FOLDER, label: chooseFolderEntry.name }] : []),
         ]}
       />

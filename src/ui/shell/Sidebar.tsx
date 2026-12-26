@@ -29,6 +29,7 @@ import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
 import { Fragment, useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react'
+import { pickable } from '@/ui/shared/choose-folder'
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
 import type { OAIAgentSession, OAIProject } from '@/api/types'
 import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
@@ -211,7 +212,7 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
     api
       .listSandboxEnvironments()
       .then((page) => {
-        if (alive) setEnvironmentNames(Object.fromEntries(page.data.map((e) => [e.id, e.name || 'Untitled sandbox'])))
+        if (alive) setEnvironmentNames(Object.fromEntries(page.data.map((e) => [e.id, pickable([e]).length === 0 ? '' : e.name || 'Untitled sandbox'])))
       })
       .catch(() => undefined)
     return () => {

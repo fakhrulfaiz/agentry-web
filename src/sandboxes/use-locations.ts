@@ -3,18 +3,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '@/api/client'
 import type { SandboxProvider, SandboxServiceList } from '@/api/types'
-import { HERE, locationsOf, type Location } from './services'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
+import { HERE, locationsOf, NO_SANDBOX, type Location } from './services'
 
 /** Until the lists are in: a server with sandboxes. */
 const UNKNOWN: Location[] = [
-  { id: HERE, name: 'This server', provider: 'local', isDefault: false, isDown: false },
+  { id: HERE, name: NO_SANDBOX, provider: 'local', isDefault: false, isDown: false },
   { id: 'sandbox', name: 'Isolated sandbox', provider: 'sandbox', isDefault: true, isDown: false },
 ]
 
 export interface Locations {
   locations: Location[]
-  /** This machine is the person's own computer (the desktop app). */
+  /** The API works on the person's own computer, with the programs it has. */
   isComputer: boolean
+  /** A folder can be chosen: that computer, in the desktop app. */
+  hasFolders: boolean
   /** `null` while loading, and with an older API. */
   services: SandboxServiceList | null
   reload(): void
@@ -22,6 +25,7 @@ export interface Locations {
 
 /** Where sandboxes and bots can run in this install. */
 export function useLocations(): Locations {
+  const inApp = useInDesktopApp()
   const [providers, setProviders] = useState<SandboxProvider[] | null>(null)
   const [services, setServices] = useState<SandboxServiceList | null>(null)
   const [round, setRound] = useState(0)
@@ -37,7 +41,8 @@ export function useLocations(): Locations {
     })
     return () => { alive = false }
   }, [round])
-  const locations = useMemo(() => (providers === null ? UNKNOWN : locationsOf(providers, services)), [providers, services])
+  const locations = useMemo(() => (providers === null ? UNKNOWN : locationsOf(providers, services, inApp)), [providers, services, inApp])
   const reload = useCallback(() => setRound((n) => n + 1), [])
-  return { locations, isComputer: locations.some((l) => l.provider === 'host'), services, reload }
+  const isComputer = providers?.some((p) => p.name === 'host') ?? false
+  return { locations, isComputer, hasFolders: isComputer && inApp, services, reload }
 }

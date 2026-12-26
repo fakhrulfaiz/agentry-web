@@ -5,10 +5,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SandboxEnvironment } from '@/api/types'
 
-const apiMock = vi.hoisted(() => ({ getSandboxEnvironment: vi.fn() }))
+const apiMock = vi.hoisted(() => ({ getSandboxEnvironment: vi.fn(), getProject: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
-  return { ...original, api: { ...original.api, getSandboxEnvironment: apiMock.getSandboxEnvironment } }
+  return { ...original, api: { ...original.api, ...apiMock } }
 })
 
 const { ApiError } = await import('@/api/client')
@@ -47,9 +47,19 @@ afterEach(() => {
 })
 
 describe('ChatEnvironmentChip', () => {
-  it('names the server workspace and makes no request for a local chat', () => {
-    render(<ChatEnvironmentChip environment={{ type: 'local' }} />)
-    expect(screen.getByText('Server')).toBeInTheDocument()
+  it('names the Project while the chat works where its Project does, and the sandbox once another was picked', async () => {
+    apiMock.getProject.mockResolvedValue({ id: 'p1', name: 'Website', environment: { type: 'sandbox', environment_id: 'env_1' } })
+    apiMock.getSandboxEnvironment.mockImplementation(async (id: string) => env({ id, name: id === 'env_1' ? 'Data box' : 'Lab', sandbox: { state: 'running' } }))
+    const { rerender } = render(<ChatEnvironmentChip environment={sandbox()} projectId="p1" />)
+    expect(await screen.findByText('Website')).toBeInTheDocument()
+    rerender(<ChatEnvironmentChip environment={sandbox('env_2')} projectId="p1" />)
+    expect(await screen.findByText('Lab · Running')).toBeInTheDocument()
+    expect(screen.queryByText('Website')).toBeNull()
+  })
+
+  it('shows nothing and makes no request for a chat without a sandbox', () => {
+    const { container } = render(<ChatEnvironmentChip environment={{ type: 'local' }} />)
+    expect(container).toBeEmptyDOMElement()
     expect(apiMock.getSandboxEnvironment).not.toHaveBeenCalled()
   })
 

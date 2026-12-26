@@ -212,9 +212,9 @@ export function codingProblem(error: unknown, fallback = 'Could not do that. Try
 export function directRunProblem(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === 'sandbox_busy') return 'A coding run is still going in this sandbox.'
-    if (error.code === 'needs_sandbox') return error.message || 'Agents need a sandbox or a folder on This computer. Start a chat in one.'
+    if (error.code === 'needs_sandbox') return error.message || 'Agents need a sandbox. Start a chat in one.'
     if (error.code === 'not_signed_in') return 'Sign in to that tool first.'
-    if (error.code === 'not_installed') return 'That tool is not installed on this computer.'
+    if (error.code === 'not_installed') return 'That tool is not installed.'
     if (error.code === 'folder_busy') return 'A coding run is still going in this folder.'
     if (error.code === 'run_not_found') return 'That run can no longer be continued.'
     return error.message
