@@ -200,9 +200,12 @@ body:has([data-testid='ask-dock'], [data-testid='canvas-split']) [data-ask-float
 
 /* A phone reads a chat edge to edge: one margin at the side, not the list's and the bubble's on top of the page's. */
 @media (width < 768px) {
-  .astryx-chat-message-list > div,
-  .astryx-chat-message-bubble:not([data-sender='user']) {
+  .astryx-chat-message-list > div {
     padding-inline: 0;
+  }
+  /* The touch area of a tool row reaches this far past its text. */
+  .astryx-chat-message-bubble:not([data-sender='user']) {
+    padding-inline: var(--spacing-1);
   }
 }
 

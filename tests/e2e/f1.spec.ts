@@ -253,8 +253,11 @@ test('the Trajectory view shows the turn, its tool rows and an inspector, and re
   await expect(composer(page)).toHaveCount(1)
   await expect(page.locator('[data-item-id]').filter({ has: page.getByRole('button', { name: /web_fetch/ }) })).toBeInViewport()
 
-  // The chosen view is remembered for this chat.
-  await views.getByRole('button', { name: 'Trajectory' }).click()
+  // The chosen view is remembered for this chat. On a phone it is behind ⋯, and the pill is only the way back.
+  await expect(views).toHaveCount(0)
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Trajectory' }).click()
+  await expect(views).toBeVisible()
   await page.reload()
   await expect(page.getByRole('region', { name: 'Turn 1' })).toBeVisible()
 })
