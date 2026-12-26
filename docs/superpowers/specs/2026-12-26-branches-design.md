@@ -71,6 +71,14 @@ Asked by the user while this was built. Such an agent answers without a turn of 
 - **API:** the items of a run carry `timing`, from times that were stored already, and `parent_call_id`: the call that started the helper a step belongs to. Claude Code sends that mark; the API dropped it, so a helper's steps looked like Claude Code's own.
 - Codex, Gemini CLI, OpenCode, Hermes and Pi: steps and times, without helpers of their own (their output does not name them).
 
+## The look (changed after the user saw the first version)
+
+The first bars were outlined boxes, many of them empty: "the look is still off". Now:
+
+- Thinking is a thin line. An action is a solid block with an icon, and words where they fit.
+- A line under everything shows how long an agent was there, also while it waits. Waiting is never drawn as work.
+- Beside each name: a mark (works, done, failed, needs you), what it does now or the first line of its result, and its time.
+
 ## Motion
 
 Lessons from transitions.dev (Jakub Antalik), with the times and curves of our own theme:

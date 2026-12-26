@@ -253,7 +253,8 @@ export function BranchPicture({ lanes, scale, now, marks = [], names, label, isL
                   )}
                   {lifeTo > start && (
                     <div aria-hidden {...stylex.props(styles.box(at(start), wide(lifeTo - start), middle(i) - 1, 2), styles.life, glide, lane.status === 'working' && !view && styles.grow)}>
-                      {isBetween && isLive && <span {...stylex.props(styles.head, styles.pulse)} />}
+                      {/* Not in the second after a bar arrived: the line still moves there. */}
+                      {isBetween && isLive && now - (last?.end ?? began) >= 1 && <span {...stylex.props(styles.head, styles.pulse)} />}
                     </div>
                   )}
                   {above && <div {...stylex.props(styles.row, styles.rowAbove(barTop(i) - 21), isLive && styles.arrive)}><LaneState lane={lane} index={i} /><LaneRow lane={lane} now={now} side={false} /></div>}

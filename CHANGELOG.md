@@ -4,8 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
-- 2026-12-26: **See who did what, and when.** A chat where two or more subagents work shows them as lines that split and come together, live, and folds to one row when the answer is there. Trajectory shows the same picture for the whole chat, and a new **Story** view tells what happened in plain sentences (Details is the list as before). The Tasks tab's Flow view and the runs of a workflow use the picture too. It shows only times that were recorded.
+- 2026-12-26: **See who did what, and when.** A chat where two or more subagents work shows them as lines that split and come together, live, and folds to one row when the answer is there. Trajectory shows the same picture for the whole chat, and a new **Story** view tells what happened in plain sentences (Details is the list as before). The Tasks tab's Flow view and the runs of a workflow use the picture too. Each line says what that agent does now, or what came out, and who needs you. It shows only times that were recorded.
 - 2026-12-26: **Trajectory works when Claude Code or another agent is the brain.** It was empty for these chats. Claude Code's own helpers have a line of their own; their times need the API of this date.
+- 2026-12-26: Fix: a message to a chat whose brain is Claude Code went to Agentry's own model while the list of agents was still loading.
 - 2026-12-26: **The bots Overview can show as a board**: bots, what they worked on today, and the files that came out, joined by lines.
 - 2026-12-26: Docker setup: `AGENTRY_ADMIN_OWNERS` in `deploy/agentry.env.example` says who the admins are. With the API of this date only an admin can start an MCP server that is a command outside a sandbox.
 

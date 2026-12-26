@@ -18,6 +18,7 @@ import { NODE_LABEL } from '@/workflows/graph'
 import { STATUS, tookWords } from '@/ui/workflows/node-look'
 import type { useWorkflowRuns } from '@/ui/workflows/use-workflow'
 import { useNow } from '@/ui/chat/use-now'
+import { Card } from '@astryxdesign/core/Card'
 import { BranchPicture } from '@/ui/shared/BranchPicture'
 import { useLanesAxis } from '@/ui/trajectory/use-lanes-axis'
 import { runLanes } from '@/workflows/run-lanes'
@@ -31,16 +32,18 @@ function RunPicture({ run, graph, steps, nameOf }: { run: WorkflowRun; graph: Wo
   const axis = useLanesAxis(lanes, spans, now)
   if (axis === null || steps.length < 2) return null
   return (
-    <BranchPicture
-      lanes={lanes}
-      scale={axis.scale}
-      marks={axis.marks}
-      now={now}
-      names="above"
-      label="Steps of this run, over time"
-      isLive={isLive}
-      onSelect={(bar) => { document.getElementById(rowId(bar.id))?.scrollIntoView({ block: 'center' }) }}
-    />
+    <Card padding={2}>
+      <BranchPicture
+        lanes={lanes}
+        scale={axis.scale}
+        marks={axis.marks}
+        now={now}
+        names="above"
+        label="Steps of this run, over time"
+        isLive={isLive}
+        onSelect={(bar) => { document.getElementById(rowId(bar.id))?.scrollIntoView({ block: 'center' }) }}
+      />
+    </Card>
   )
 }
 
