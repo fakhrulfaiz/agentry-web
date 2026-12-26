@@ -1,6 +1,7 @@
 # Brains as a plugin
 
-Status: waiting for approval. Repos: `dsh-agents-api` (most of it), `agentry-web`.
+Status: approved 2026-12-26, with the plugin in a repo of its own. Repos: `agentry-brains` (the plugin), `dsh-agents-api`,
+`agentry-web`.
 
 ## Why
 
@@ -53,9 +54,10 @@ If a person has to know which plugin answers, this has failed.
 
 ### The plugin
 
-`src/brain/` in the API: a DSH plugin that registers one provider, `brain`, with one model per agent
-(`brain/claude-code`, `brain/claude-code@<model>`). It imports nothing from the gateway, bots or routes (a test checks it), so
-it can become a package of its own later. What it needs is handed in: where to run, sign-in, approvals, the chat's tools.
+`~/code/agentry-brains` (`@agentry/brains`): a DSH plugin that registers one provider, `brain`, with one model per agent
+(`brain/claude-code`, `brain/claude-code@<model>`). It knows no agent: others register one on `ctx.brains` with one function,
+`answer`. The API registers Claude Code, Codex and the rest, because it knows sandboxes, sign-ins, approvals and the chat's
+tools. Any other DSH plugin can register an agent too.
 
 `brain: { tool, model }` stays the public setting of agents, bots and chats. Only its inside changes.
 
@@ -97,8 +99,8 @@ The options of Codex and the ACP agents are not checked yet; an agent that canno
 ### What is saved in the session
 
 - The answer: DSH's own `assistant/message`.
-- `agentry/brain-step`, ignorable: one finished or started step (name, input, bounded output, status, times, its helper).
-- `agentry/brain-session`, ignorable: the agent, its private session id, and the last message it has seen.
+- `plugin:brains/step`, a DSH plugin record (always ignorable): one finished or started step (name, input, bounded output, status, times, its helper).
+- `plugin:brains/session`, the same: the agent, its private session id, and the last message it has seen.
 
 The API turns a step into the same items as DSH's tool calls (`function_call`, `function_call_output`), marked with the brain.
 Cards, Trajectory and export then need no second path.
@@ -139,9 +141,9 @@ session id of the last run, so the agent still knows the chat.
 
 ## Order of work
 
-1. **Claude Code in a sandbox:** answers in the real session, Stop, approvals. Starts with a small throwaway trial of the three
-   things nobody has tried: saving a step while an answer streams, an answer that takes over 30 minutes, and Stop. If DSH
-   blocks one, stop and come back with approach 3.
+1. **Claude Code in a sandbox:** answers in the real session, Stop, approvals. Starts with the three things nobody has tried:
+   saving a step while it answers and Stop (both work on DSH's real loop, 2026-12-26), and an answer that takes over 30
+   minutes. If DSH blocks one, stop and come back with approach 3.
 2. **Steps:** live and saved, Trajectory, clean start of Claude Code.
 3. **Changing brain midway,** and this computer in the desktop app.
 4. **Codex, ACP and custom agents, then bots.** Remove the special code (`BrainReply`, `isBrainRun`, bots' direct path).
@@ -157,7 +159,7 @@ Each step works by itself, sits behind the same `brain` setting, and is shown in
 
 ## My calls, to check while reading
 
-- The plugin lives in the API repo first, not in a new repo.
+- The plugin has a repo of its own (the user's decision), without a page on GitHub until they say so.
 - Clean by default on this computer too.
 - No automatic fallback to another brain.
 - Project instructions and files come after step 2; they reach every brain as text and files.
