@@ -163,16 +163,18 @@ body:has([data-testid='ask-dock'], [data-testid='canvas-split']) [data-ask-float
 [data-testid='canvas-chat'] .astryx-chat-composer .astryx-selector {
   padding-inline: var(--spacing-2);
 }
-[data-testid='canvas-chat'] [data-composer-tail] .astryx-selector > svg:first-child {
-  display: none;
-}
 
-/* A phone: every control beside the others, the microphone and Stop too. */
-@media (max-width: 640px) {
+/* A narrow message box (a phone, a chat beside a panel): shorter controls, so the microphone and Stop have their place. */
+.astryx-chat-composer div:has(> * > [data-composer-lead]) {
+  container: composer-row / inline-size;
+}
+@container composer-row (max-width: 460px) {
   .astryx-chat-composer .astryx-selector {
     padding-inline: var(--spacing-2);
   }
-  .astryx-chat-composer :is([data-composer-lead], [data-composer-tail]) .astryx-selector-indicator-icon {
+  .astryx-chat-composer :is([data-composer-lead], [data-composer-tail]) .astryx-selector-indicator-icon,
+  [data-composer-word],
+  .astryx-chat-composer span:has(> [data-composer-icon]) {
     display: none;
   }
 }
