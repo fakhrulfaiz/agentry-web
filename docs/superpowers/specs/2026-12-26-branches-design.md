@@ -1,6 +1,6 @@
 # Branches and Story: see who did what, and when (design)
 
-Status: draft for the user's approval, 2026-12-26. Not built.
+Status: approved by the user 2026-12-26, with the Agent Board added as step 5. Built the same day.
 
 ## Why
 
@@ -57,9 +57,29 @@ DSH has `packages/client/ui-trajectory` (`dsh-v0.3.0-rc.4`): a list by turn and 
 | `src/ui/trajectory/lanes.ts` (new, pure) | `Trajectory` to lanes: one turn for the chat, the whole chat for Trajectory |
 | `src/ui/shared/BranchPicture.tsx` (new) | Draws lanes: `size` small or large, `onSelect`, selected bar. No chat or bot imports |
 | `src/ui/trajectory/story.ts` (new, pure) | A record to a sentence; uses the words tools already have (`browserToolTitle`, `familyToolTitle` and the others) |
-| `Story.tsx`, `TrajectoryView.tsx`, `TurnGroup.tsx`, `PanelTabs.tsx` | Show them |
+| `src/chat/tool-words.ts` (new, pure) | A tool call in words, for a bar and for a sentence |
+| `LanesOverview.tsx`, `Story.tsx`, `TrajectoryView.tsx`, `TeamPicture.tsx`, `PanelTabs.tsx` | Show them |
+| `src/workflows/run-lanes.ts` (new, pure) | A workflow run as lanes |
+| `src/ui/shared/LinkedColumns.tsx`, `src/ui/bots/overview/bot-board.ts`, `BotBoard.tsx` (new) | The Agent Board |
 
-No change in the API: subagents, their steps and times are already there (`buildTrajectory`).
+## An agent such as Claude Code as brain
+
+Asked by the user while this was built. Such an agent answers without a turn of the chat's own loop, so Trajectory showed nothing for these chats. Now:
+
+- Each of its runs is a turn in Trajectory, with its steps as the chat's own (`buildTrajectory`).
+- Its own helpers (Claude Code's `Agent` tool) and Agentry's subagents it started both get a line.
+- **API:** the items of a run carry `timing`, from times that were stored already, and `parent_call_id`: the call that started the helper a step belongs to. Claude Code sends that mark; the API dropped it, so a helper's steps looked like Claude Code's own.
+- Codex, Gemini CLI, OpenCode, Hermes and Pi: steps and times, without helpers of their own (their output does not name them).
+
+## Motion
+
+Lessons from transitions.dev (Jakub Antalik), with the times and curves of our own theme:
+
+- New things come in slower (225 ms) than they leave; only named properties move, never `all`.
+- A running bar grows for the whole second until the next tick; the time axis keeps room ahead and moves only now and then.
+- A new sentence opens its own room and fades in; a new line draws itself from its start.
+- State is never shown by movement alone: there is a word or a mark too.
+- Reduced motion: everything changes at once.
 Works the same in the web app and the desktop app.
 `FlowGraph.tsx` is removed when nothing uses it.
 
@@ -69,6 +89,7 @@ Works the same in the web app and the desktop app.
 2. Story.
 3. The small picture in chats, and the Tasks tab.
 4. **Workflow runs:** the same picture over the steps of a run (`WorkflowStep` has start and end), above today's list.
+5. **Agent Board:** the bots Overview can show as a board: bots, their chats of today, and the files those chats made, joined by lines. Colour says needs you, working or failed. Only real data; bots without work today are last.
 
 ## Tests
 
@@ -79,6 +100,6 @@ Works the same in the web app and the desktop app.
 
 ## Not now (goes to the backlog when built)
 
-- **Board** (agents, projects and results on one page, for the bots Overview). Large.
+- Kanban cards and published sites on the Board: a card belongs to a saved agent, not to a bot.
 - **Checkpoints** (go back to a point and try again): the API has no such call yet.
 - How full each agent's memory is, as a bar: tokens are known, the model's limit is not known for every model. The number is in details.

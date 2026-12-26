@@ -179,11 +179,17 @@ Built and tested, but not yet tried for real.
 **Phone**
 - [ ] Install the web app on the phone, and notifications there for "needs you" and finished runs. M.
 
+**Who did what** (design: `2026-12-26-branches-design.md`)
+- [ ] The picture of subagents inside a bot's chat and in the Ask Agentry button; a bot's Tasks tab has it. S.
+- [ ] Kanban cards and published sites on the bots Board. A card belongs to a saved agent, so first decide which bot it counts for. M.
+- [ ] How full each agent's memory is, as a bar: the model's limit is not known for every model. S once it is.
+
 ## 4. Big or later
 
 - [ ] Several people edit one sheet at the same time. XL.
 - [ ] Add-ons made by others: a review, permissions, a catalog, Install with one click from any address. L.
 - [ ] Trace inspector (`2026-11-26-f4-trace-inspector.md`, 5 open questions); check first what Trajectory and Tracing already give. L.
+- [ ] Checkpoints of a chat: go back to a point and try again. The API has no such call yet. L.
 - [ ] Checkpoints of a sandbox that survive a restart (CRIU). L. Firecracker or Modal as places. L each.
 - [ ] Ideas for the sandbox service, each needs a design: images built from a Dockerfile with versions and logs, events of setup and failures, big files that go on after a break, limits for disk space, several copies of the service, signed images with a list of their parts.
 - [ ] Built-in agents for a kind of work: Research, Personal tasks (morning summary, inbox, meetings) and Data first; then Writing, Browser, Planning.
