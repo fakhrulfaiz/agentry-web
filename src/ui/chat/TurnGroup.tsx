@@ -78,7 +78,7 @@ export function TurnGroup({ group, open, onOpenChange, children }: { group: Grou
             </Text>
           </HStack>
         ) : (
-          <Text type="supporting" weight="medium" textWrap="nowrap">
+          <Text type="supporting" weight="medium">
             {groupLabel(group)}
           </Text>
         )

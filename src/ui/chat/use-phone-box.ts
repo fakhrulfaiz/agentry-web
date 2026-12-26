@@ -19,12 +19,24 @@ export function usePhoneBox(box: RefObject<HTMLElement | null>, isOn: boolean, h
     if (!isOn || node === null) return
     // Judged when the finger comes down: opening moves things, so the click that follows can land beside the box.
     let wasOurs = false
+    let wasText = false
     let lastTapAt = 0
     let timer: ReturnType<typeof setTimeout> | undefined
     const isOurs = (target: Node | null) => target !== null && (node.contains(target) || (target instanceof Element && target.closest(LAYER) !== null))
-    const onDown = (event: Event) => { wasOurs = isOurs(event.target as Node); lastTapAt = performance.now() }
+    // The page can come with the cursor in the box (it was a computer's page for a moment): take it out, so the keyboard waits for a tap.
+    if (node.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
+    const onDown = (event: Event) => {
+      const target = event.target as Element
+      wasOurs = isOurs(target)
+      wasText = node.contains(target) && target.closest('button') === null
+      lastTapAt = performance.now()
+    }
     // A click, not a touch: scrolling the conversation while writing keeps the box open.
-    const onClick = (event: Event) => { const byFinger = performance.now() - lastTapAt < 1000; if (!(byFinger ? wasOurs : isOurs(event.target as Node))) setUsed(false) }
+    const onClick = (event: Event) => {
+      const byFinger = performance.now() - lastTapAt < 1000
+      if (byFinger && wasText) setUsed(true)
+      else if (!(byFinger ? wasOurs : isOurs(event.target as Node))) setUsed(false)
+    }
     const onFocusIn = (event: FocusEvent) => { if ((event.target as Element).matches('[contenteditable="true"], textarea')) setUsed(true) }
     const onFocusOut = () => {
       clearTimeout(timer)
