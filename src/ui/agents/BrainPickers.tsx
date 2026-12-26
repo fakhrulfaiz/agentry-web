@@ -45,7 +45,7 @@ export interface BrainPickersProps {
   /** `field`: labelled, in a form. `setting`: on a settings row. `composer`: bare, beside Send. */
   look?: 'field' | 'setting' | 'composer'
   /** Offer only Agentry and the external agents (a new chat). */
-  only?: 'external'
+  only?: 'external' | undefined
   isLoading?: boolean
   isDisabled?: boolean
   disabledMessage?: string | undefined

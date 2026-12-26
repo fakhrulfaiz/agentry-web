@@ -8,9 +8,9 @@ export const SHARED_WARNING = 'Bots on it can read each other’s files.'
 export interface ComputerChoice { kind: BotComputerKind; title: string; blurb: string }
 
 const ON_SERVICE: ComputerChoice[] = [
-  { kind: 'shared', title: 'Shared computer', blurb: 'One sandbox for the bots on it, kept between chats.' },
-  { kind: 'own', title: 'Its own computer', blurb: 'Its own sandbox, kept between chats.' },
-  { kind: 'desktop', title: 'A desktop it can use', blurb: 'A screen and browser you can watch.' },
+  { kind: 'shared', title: 'Shared sandbox', blurb: 'One for all bots on it. No screen.' },
+  { kind: 'own', title: 'Own sandbox', blurb: 'Only for this bot. No screen.' },
+  { kind: 'desktop', title: 'Own desktop', blurb: 'A sandbox with a screen you can watch.' },
   { kind: 'sandbox', title: 'A sandbox you choose', blurb: 'Shared with others who use it.' },
 ]
 
@@ -41,7 +41,7 @@ export function computerLocation(computer: Pick<BotComputerSetting, 'kind' | 'en
   return services.find((l) => l.serviceId === undefined || l.serviceId === computer.service_id)
 }
 
-/** The computer in a few words: "This computer", "Shared computer", with the service's name once there are several. */
+/** The computer in a few words: "This computer", "Shared sandbox", with the service's name once there are several. */
 export function computerTitle(computer: Pick<BotComputerSetting, 'kind' | 'environment_id' | 'service_id'>, locations: readonly Location[]): string {
   if (computer.kind === 'server') return locations.find((l) => l.id === HERE)?.name ?? NO_SANDBOX
   if (computer.kind === 'sandbox') return locations.some((l) => l.provider === 'host') ? 'A sandbox or folder you choose' : 'A sandbox you choose'

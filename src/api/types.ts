@@ -1096,6 +1096,9 @@ export interface RoomPage {
   title?: string
 }
 
+/** The screen chosen for the bot to work on: its own desktop, or a window shared from the person's own computer. */
+export type RoomScreen = { kind: 'desktop' } | { kind: 'window'; window: string; title?: string; computer?: string }
+
 export interface RoomMessage {
   id: string
   object: 'room.message'

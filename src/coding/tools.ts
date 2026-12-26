@@ -95,8 +95,8 @@ export const codingTools = {
   cancelSignIn: (tool: string, flowId: string) => request<unknown>('DELETE', `${BASE}/${enc(tool)}/sign-in/${enc(flowId)}`),
   signOut: (tool: string) => request<CodingTool>('DELETE', `${BASE}/${enc(tool)}`),
   /** Starts a run in the chat's sandbox without a model turn. Refusals: 409 `sandbox_busy`, `folder_busy`, `needs_sandbox`, `not_installed`, `not_signed_in`, 404 `run_not_found` (the run to continue is gone). */
-  run: (sessionId: string, input: { to: string; task: string; newSession?: boolean; continueRun?: string }) =>
-    request<OAISubagent>('POST', `${SESSIONS}/${enc(sessionId)}/delegations`, { to: input.to, task: input.task, ...(input.newSession ? { new_session: true } : {}), ...(input.continueRun !== undefined ? { continue: input.continueRun } : {}) }),
+  run: (sessionId: string, input: { to: string; task: string; newSession?: boolean; continueRun?: string; /** The tool is the chat's brain: the run is the chat's own reply. */ brain?: boolean }) =>
+    request<OAISubagent>('POST', `${SESSIONS}/${enc(sessionId)}/delegations`, { to: input.to, task: input.task, ...(input.newSession ? { new_session: true } : {}), ...(input.brain ? { brain: true } : {}), ...(input.continueRun !== undefined ? { continue: input.continueRun } : {}) }),
   stop: (sessionId: string, subagentId: string) => request<OAISubagent>('POST', `${SESSIONS}/${enc(sessionId)}/subagents/${enc(subagentId)}/stop`),
 }
 

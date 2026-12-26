@@ -2,6 +2,13 @@
 
 All notable changes to Agentry Web are recorded here.
 
+## Unreleased
+
+- 2026-12-26: **The screen icon of a bot's chat opens its screen at once, and you change screens there.** The list at the top has the bot's desktop (or browser) and every window your computers share; what you pick is where the bot works from your next message, without looking for it first. Ask for another screen in the chat ("use my laptop") and the panel follows once you allowed it. A bot that may not use your computers yet gets it with one press. Needs the API of the same day.
+- 2026-12-26: **Claude Code and Codex are in the Brain menu of a new chat**, with their models; before, they were only there once a chat was open. One that is not ready is greyed with the reason. With one as your default brain, it now answers the first message too, not Agentry. It gets a sandbox of its own when it needs one. A chat's brain answers as the chat itself, with the chat's tools; only `@Claude Code` and work handed over show as a card.
+- 2026-12-26: A chat without an agent of its own can use your computers too. It asks before the first use in each chat.
+- 2026-12-26: Where a bot works has clearer names: Shared sandbox, Own sandbox, Own desktop, A sandbox you choose. "Your computers" lists your real ones, by name. "Computer for this chat" is now "Sandbox for this chat".
+
 ## 0.11.1
 
 - 2026-12-26: **Watch a window of your own computer live, and control it with your own mouse and keyboard.** Under Sandboxes, a connected computer opens to the windows it shares. Take control needs "May be controlled from the page" in Agentry Link; the first time, that computer asks if it may and both show the same number. On a phone a tap clicks, a drag scrolls, a long press is the right button and two fingers zoom. What you type is sealed between your browser and that computer. Needs the API and the sandbox service from today or newer.

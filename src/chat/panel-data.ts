@@ -8,6 +8,7 @@ import type { CanvasGroup } from './canvas'
 import type { TaskRow } from './tasks'
 import type { SubagentView } from './tasks'
 import type { Todo } from './todos'
+import type { UsedScreen } from './used-screen'
 import type { SubagentActivity } from './reducer'
 import type { ActionAnswer } from './use-conversation'
 
@@ -25,6 +26,8 @@ export interface PanelConversation {
   todos: Todo[]
   /** The web browser's page, screenshot and history (Browser tab). */
   browser: BrowserState
+  /** The desktop or own window the agent worked on last. */
+  usedScreen?: { key: string; screen: UsedScreen } | null
   items: ReadonlyMap<string, StoredSessionItem[]>
   actions: ReadonlyMap<string, OAIApprovalAction[]>
   answer(actionId: string, a: ActionAnswer): Promise<void>

@@ -217,7 +217,7 @@ describe('New chat environment menu', () => {
     await user.keyboard('{Escape}')
     await user.click(input())
     await user.keyboard('hello{Enter}')
-    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({ environmentId: 'env_this_computer', directory: expect.stringMatching(/^chats\/\w+-\w+$/) }), expect.anything()))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({ environmentId: 'env_this_computer', directory: expect.stringMatching(/^chats\/\w+-\w+$/) })))
   })
 
   it('offers no fresh sandbox while the isolated sandbox is down', async () => {

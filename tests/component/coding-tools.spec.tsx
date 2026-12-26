@@ -131,7 +131,7 @@ describe('a leading @tool in the composer', () => {
     await user.click(input())
     await user.paste('@codex fix the login test')
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix the login test', false))
+    await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix the login test', false, false))
     expect(onSend).not.toHaveBeenCalled()
     await waitFor(() => expect(input()).toHaveTextContent(''))
   })

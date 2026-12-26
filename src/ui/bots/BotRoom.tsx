@@ -21,7 +21,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
 import { ReplyActions } from '@/ui/shared/ReplyActions'
 import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
-import type { Bot, BotReplay, OAIAgentSession, OAIApprovalAction, OAISubagent, RoomPage } from '@/api/types'
+import type { Bot, BotReplay, OAIAgentSession, OAIApprovalAction, OAISubagent, RoomPage, RoomScreen } from '@/api/types'
 import type { UserFile } from '@/chat/attachments'
 import { brainOf, isOutside, type Brain } from '@/coding/brain'
 import { Button } from '@astryxdesign/core/Button'
@@ -437,6 +437,9 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
   // A line typed while the bot waits on its own question answers it, as a tap would (a line naming
   // someone with @ is a new request, never an answer).
   const openQuestion = useRef<OpenQuestion | null>(null)
+  /** The screen picked beside the chat; it goes with the next message. */
+  const screenNow = useRef<RoomScreen | undefined>(undefined)
+  const onScreen = useCallback((next: RoomScreen | undefined) => { screenNow.current = next }, [])
   const onQuestion = useCallback((question: OpenQuestion | null) => { openQuestion.current = question }, [])
 
   const send = async (text: string, files?: UserFile[]) => {
@@ -455,7 +458,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
       return
     }
     try {
-      const result = await api.sendRoomMessage(roomId, text, { files, page: page?.() })
+      const result = await api.sendRoomMessage(roomId, text, { files, page: page?.(), screen: screenNow.current })
       announceBotRosterChanged()
       dispatch({ type: 'message', message: result.message, queued: result.queued })
       if (result.ambiguous) {
@@ -688,6 +691,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
 
   const header = (
     <RoomHeader
+      onScreen={onScreen}
       room={state.room}
       bots={state.bots}
       status={status}
@@ -708,7 +712,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
     <PanelConversationContext.Provider value={sessionId === null ? EMPTY_PANEL : panel}>
     <SessionFilesContext.Provider value={sessionId}>
     {sessionId !== null && <BrowserAutoOpen key={sessionId} loaded={panelOf === sessionId} run={runs.find((run) => run.run_status === 'running' && run.used_browser === true)?.id} />}
-    <BotDock bot={dmBot} bots={state.bots} model={model} chatBrain={chatBrain} onSaved={(next) => {
+    <BotDock bot={dmBot} room={state.room} sessionId={sessionId} bots={state.bots} model={model} chatBrain={chatBrain} onSaved={(next) => {
       announceBotRosterChanged()
       if (next === null && state.room?.member_bot_ids.length === 1) {
         router.push('/bots')

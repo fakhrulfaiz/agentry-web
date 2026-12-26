@@ -6,6 +6,7 @@ import type { PanelConversation } from './panel-data'
 import { splitSubagentActions } from './subagent-actions'
 import { deriveTasks } from './tasks'
 import { deriveTodos } from './todos'
+import { usedScreen } from './used-screen'
 import type { useConversation } from './use-conversation'
 
 type Conversation = ReturnType<typeof useConversation>
@@ -36,6 +37,7 @@ export function usePanelData(agentName: string | undefined, state: Conversation[
       subagentViews: state.items.flatMap((v) => (v.kind === 'subagent' ? [v] : [])),
       todos: deriveTodos(state.items),
       browser: browserState(state.items),
+      usedScreen: usedScreen(state.items),
       items: subagentItems,
       actions: split.bySubagent,
       answer: onAnswer,

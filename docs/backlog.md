@@ -63,7 +63,13 @@ Built and tested, but not yet tried for real.
 
 **Your computers and Agentry Link** (designs: `2026-12-25-your-computers-design.md`; in agentry-sandbox `2026-12-24-agentry-link-design.md`, `2026-12-24-agentry-link-control-design.md`, `2026-12-25-agentry-link-linux-design.md`)
 - [ ] Live video and control by hand of a shared window of a Linux computer. M.
-- [ ] A chat shows the shared window its agent works in, live beside it. S.
+- [ ] The screen icon and its list (a bot's chat has them) in the other chats too: the shared window an agent works in, live beside the chat. S.
+- [ ] **A real brain plugin.** Claude Code and Codex as a brain still run through DSH's subagent plugin: the reply is a run beside the chat, and the chat's own items stay empty. Give them a provider whose model is the whole agent, as agent dock's agents have (`runs_on`), so that the messages and steps are the chat's own (search, export, memory, changing the brain midway). `@Claude Code` and `delegate` stay subagents. L.
+- [ ] A chat made for Claude Code or Codex (in a sandbox of its own) has no Vault secrets, also when the person changes it back to Agentry later. Give them back then. S.
+- [ ] New chats with Claude Code count towards the limit of sandboxes (5 by default): one shared sandbox for them with a folder each, or a higher limit for sandboxes that sleep. S.
+- [ ] The API still names a bot's sandbox "Wren's computer"; it should say desktop or sandbox. S.
+- [ ] Setting up a sandbox downloads packages without a time limit; on a slow network it hangs. S.
+- [ ] Pick a screen for a chat that Claude Code or Codex runs: they get the note, but only Claude Code on This computer has the tools for your computers. S.
 - [ ] Codex and the other agents as brain get the computer tools; today Agentry's own loop, and Claude Code on This computer. M.
 - [ ] A computer connected while a chat is open: its tools come only when the chat is loaded again. S.
 - [ ] Share this computer with a server that is not home, and from the browser. M.

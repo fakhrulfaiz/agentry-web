@@ -1,0 +1,71 @@
+'use client'
+
+/**
+ * Which screen shows beside a bot's chat: its own desktop or browser, or a window of the person's own computer. The newest
+ * choice counts, the person's (remembered in this browser) or the bot's, which is the screen it worked on last.
+ */
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import type { Bot, OwnComputer, Room, RoomScreen, SharedWindow } from '@/api/types'
+import { usePanelConversation } from '@/chat/panel-data'
+import { useOwnComputers } from '@/computers/use-own-computers'
+import { computerOf } from './computer'
+
+export const DESKTOP = 'desktop'
+export const BROWSER = 'browser'
+
+/** `after`: the bot's newest call when the person chose; a newer one counts more. */
+interface Choice { id: string; after: string | null }
+
+export interface BotScreenOption { id: string; computer?: OwnComputer; window?: SharedWindow }
+
+const KEY = 'agentry_bot_screens'
+const NOTHING: Record<string, Choice> = {}
+let choices: Record<string, Choice> | null = null
+const listeners = new Set<() => void>()
+
+function read(): Record<string, Choice> {
+  if (choices === null) {
+    try { choices = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') as Record<string, Choice> } catch { choices = {} }
+  }
+  return choices
+}
+function choose(botId: string, choice: Choice): void {
+  choices = { ...read(), [botId]: choice }
+  try { window.localStorage.setItem(KEY, JSON.stringify(choices)) } catch { /* only for this tab then */ }
+  for (const listener of listeners) listener()
+}
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
+
+/** For tests. */
+export function forgetBotScreens(): void { choices = null }
+
+/** What to show, and whether somebody chose it. */
+export function pickScreen(options: readonly BotScreenOption[], choice: Choice | undefined, used: { key: string; id: string } | null): { current: BotScreenOption | undefined; byPerson: boolean } {
+  const chosen = choice !== undefined && (used === null || choice.after === used.key) ? options.find((one) => one.id === choice.id) : undefined
+  if (chosen !== undefined) return { current: chosen, byPerson: true }
+  return { current: options.find((one) => one.id === used?.id) ?? options.find((one) => one.window?.minimized !== true) ?? options[0], byPerson: false }
+}
+
+export function useBotScreen(bot: Bot | undefined, room: Pick<Room, 'computer'> | null, hasSession: boolean, everyMs: number) {
+  const { list } = useOwnComputers(everyMs)
+  const { usedScreen: last = null } = usePanelConversation()
+  const choice = useSyncExternalStore(subscribe, read, () => NOTHING)[bot?.id ?? '']
+  // A chat that picked its own sandbox is not on the bot's desktop.
+  const hasDesktop = bot !== undefined && computerOf(bot).kind === 'desktop' && (room?.computer ?? null) === null
+  const options = useMemo<BotScreenOption[]>(() => [
+    ...(hasDesktop ? [{ id: DESKTOP }] : hasSession ? [{ id: BROWSER }] : []),
+    ...(list?.data ?? []).filter((computer) => computer.connected).flatMap((computer) => computer.windows.map((window) => ({ id: window.id, computer, window }))),
+  ], [hasDesktop, hasSession, list])
+  const used = last === null ? null : { key: last.key, id: last.screen.kind === 'desktop' ? DESKTOP : last.screen.window }
+  const { current, byPerson } = pickScreen(options, choice, used)
+  const after = used?.key ?? null
+  const botId = bot?.id
+  const pick = useCallback((id: string) => { if (botId !== undefined) choose(botId, { id, after }) }, [botId, after])
+  /** What a message tells the bot; nothing when nobody chose, or for its browser. */
+  const forMessage: RoomScreen | undefined = !byPerson || current === undefined || current.id === BROWSER ? undefined
+    : current.window === undefined ? { kind: 'desktop' }
+      : { kind: 'window', window: current.window.id, title: current.window.title, computer: current.computer!.name }
+  /** Computers with nothing to choose now: they are named all the same, with the reason. */
+  const without = (list?.data ?? []).filter((computer) => !computer.connected || computer.windows.length === 0)
+  return { options, without, current, pick, hasDesktop, hasComputers: (list?.data ?? []).length > 0, forMessage }
+}

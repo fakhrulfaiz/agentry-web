@@ -62,7 +62,7 @@ import { useToast } from '@astryxdesign/core/Toast'
 import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, DEFAULT_FOLDER, inDesktopApp, pickable } from '@/ui/shared/choose-folder'
 import { serviceNameOf } from '@/sandboxes/services'
 import { canChatIn, environmentMenuLabel, NEW_SANDBOX, templateSummary } from '@/ui/sandboxes/format'
-import { brainLabel, brainName, brainOf, isOutside, type OutsideBrain } from '@/coding/brain'
+import { brainLabel, brainName, brainOf, isOutside, type OutsideBrain, type ToolBrain } from '@/coding/brain'
 import { useHarnesses } from '@/coding/use-harnesses'
 import { cached, remember } from '@/ui/page-cache'
 import { pickModel, readModelCookie } from './model-cookie'
@@ -88,6 +88,7 @@ const DRAFT_PROMPTS = {
 }
 
 const NO_COMMANDS: never[] = []
+const NO_RUNS: never[] = []
 
 type Failure = { message: string; unavailable: boolean; limit?: boolean; retry: () => void }
 
@@ -131,6 +132,8 @@ function NewChatInner() {
   // External agents: the one picked here (null: Agentry's own loop), or undefined to follow the saved
   // agent or the default. What a tile or a link asks for needs Agentry's tools, so those start on Agentry.
   const [pickedOutside, setPickedOutside] = useState<OutsideBrain | null | undefined>(() => (wantedOutside ? { runs_on: wantedOutside } : seed !== null || schedule !== null || prompt !== null ? null : undefined))
+  // An agent that Agentry runs (Claude Code), in the same way: null is Agentry's own loop, undefined follows.
+  const [pickedTool, setPickedTool] = useState<ToolBrain | null | undefined>(() => (wantedOutside || seed !== null || schedule !== null || prompt !== null ? null : undefined))
   const harnessList = useHarnesses()
   const defaultBrain = useDefaultBrain()
   // Saved agents for the agent menu; '' is the default agent. A failed load just hides the menu.
@@ -142,25 +145,28 @@ function NewChatInner() {
   const needsAgentry = draftKind !== null || createKind !== null
   const following = agentId === '' ? defaultBrain : savedBrain
   const outside = needsAgentry ? null : pickedOutside !== undefined ? pickedOutside : isOutside(following) ? following : null
+  const toolBrain = needsAgentry || outside !== null ? null : pickedTool !== undefined ? pickedTool : following != null && !isOutside(following) ? following : null
   const [environmentId, setEnvironmentId] = useState('')
   // The folder the API can work in by itself; `''` when it has none.
   const [ownFolder, setOwnFolder] = useState('')
-  const chooseAgent = (id: string) => { setAgentId(id); setPickedOutside(undefined) }
-  const chooseModel = (next: string) => { setModel(next); setPickedOutside(null) }
+  const chooseAgent = (id: string) => { setAgentId(id); setPickedOutside(undefined); setPickedTool(undefined) }
+  const chooseModel = (next: string) => { setModel(next); setPickedOutside(null); setPickedTool(null) }
   const chooseOutside = (brain: OutsideBrain | null) => {
     setPickedOutside(brain)
+    setPickedTool(null)
     if (brain === null) return
     // A saved agent's instructions and tools do not reach it, unless it is where that agent runs.
     if (!isOutside(savedBrain) || savedBrain.runs_on !== brain.runs_on) setAgentId('')
   }
+  const chooseTool = (tool: string | null, own?: string | null) => { setPickedOutside(null); setPickedTool(tool === null ? null : { tool, model: own ?? null }) }
   // An agent that Claude Code or Codex runs needs files to work in; without a sandbox that is the default folder.
-  const place = environmentId || (outside === null && following && !isOutside(following) ? ownFolder : '')
+  const place = environmentId || (toolBrain !== null ? ownFolder : '')
   /** Where a new chat works: the choice (in its Project's folder), else a folder of its own, so chats never share files by accident. */
-  const worksIn = (id: string) => (id === '' ? {} : { environmentId: id, ...(environmentId === '' ? { directory: `chats/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` } : directory ? { directory } : {}) })
+  const worksIn = (id: string) => (id === '' ? {} : { environmentId: id, ...(environmentId === '' && id !== NEW_SANDBOX ? { directory: `chats/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` } : directory ? { directory } : {}) })
   /** Who answers the new chat. A followed choice is left to the API, so the chat gets what is saved now. */
   const answering = (sent: EffortChoice = effort) => outside !== null
     ? pickedOutside === undefined ? {} : { runsOn: outside.runs_on, model: outside.model ?? null }
-    : { model, ...(isOutside(savedBrain) ? { runsOn: null } : {}), ...(sent === 'auto' ? {} : { effort: sent }) }
+    : { model, ...(isOutside(savedBrain) ? { runsOn: null } : {}), ...(toolBrain !== null ? { brain: toolBrain } : pickedTool === null && following != null ? { brain: null } : {}), ...(sent === 'auto' ? {} : { effort: sent }) }
   // Each menu loads on its own, so a slow sandbox provider cannot delay the environment chooser.
   const [agentsLoaded, setAgentsLoaded] = useState(false)
   const [environmentsLoaded, setEnvironmentsLoaded] = useState(false)
@@ -168,6 +174,10 @@ function NewChatInner() {
   const [usableEnvironments, setUsableEnvironments] = useState<SandboxEnvironment[]>(() => cached<SandboxEnvironment[]>('newchat.environments') ?? [])
   const [freshEnvironments, setFreshEnvironments] = useState<{ id: string; name: string; group: 'new'; description?: string }[]>([])
   const [services, setServices] = useState<SandboxServiceList | null>(null)
+  const codingPlace = environmentId || ownFolder
+  const codingMentions = useCodingMentions({ sandbox: codingPlace !== '', environmentId: codingPlace, runs: NO_RUNS, canHaveSandbox: environmentId === '' && freshEnvironments.length > 0 })
+  /** Where the chat runs, as the page shows it: the choice, or the sandbox that its agent needs. */
+  const shownPlace = environmentId || (toolBrain !== null && codingMentions.find((tool) => tool.id === toolBrain.tool)?.needsSandbox ? NEW_SANDBOX : '')
   const folderOffered = chooseFolderOffered(usableEnvironments)
   const environments = useMemo(
     () => [...usableEnvironments.map((e) => ({ id: e.id, name: environmentMenuLabel(e, serviceNameOf(e, services)) })), ...freshEnvironments, ...(folderOffered ? [{ ...chooseFolderEntry, group: 'folder' as const }] : [])],
@@ -400,12 +410,10 @@ function NewChatInner() {
   }
 
   // Coding tools need a sandbox: the chat is made first, empty (no model turn), then the run starts in it.
-  const codingPlace = environmentId || ownFolder
-  const codingMentions = useCodingMentions({ sandbox: codingPlace !== '', environmentId: codingPlace, runs: [] })
-  async function startCoding(toolId: string, task: string, newSession: boolean) {
-    const session = await api.createSession({ text: '', title: task, ...answering(), ...(agentId ? { agentId } : {}), ...worksIn(codingPlace), ...(projectId ? { projectId } : {}) })
+  async function startCoding(toolId: string, task: string, newSession: boolean, asBrain: boolean) {
+    const session = await api.createSession({ text: '', title: task, ...answering(), ...(agentId ? { agentId } : {}), ...worksIn(codingMentions.find((tool) => tool.id === toolId)?.needsSandbox ? NEW_SANDBOX : codingPlace), ...(projectId ? { projectId } : {}) })
     try {
-      await codingTools.run(session.id, { to: toolId, task, newSession })
+      await codingTools.run(session.id, { to: toolId, task, newSession, brain: asBrain })
     } catch (error) {
       // Nothing started: the empty chat goes away and the text stays in the composer.
       await api.deleteSession(session.id).catch(() => undefined)
@@ -456,7 +464,7 @@ function NewChatInner() {
       }
     })
   }
-  const settings: ComposerSettings = { models, model, onModelChange: chooseModel, ...(needsAgentry ? {} : { outside: { value: outside, harnesses: harnessList, onChange: chooseOutside } }), effort, onEffortChange: setEffort, agents: agents.map((a) => ({ id: a.id, name: a.name ?? '', ...(a.built_in ? { builtIn: true, description: descriptionOf(a) } : {}) })), agentId, onAgentChange: chooseAgent, environments, environmentId, ...(home === undefined ? {} : { home }), onEnvironmentChange: pickEnvironment, environmentLoading: !environmentsLoaded || freshLoading }
+  const settings: ComposerSettings = { models, model, onModelChange: chooseModel, ...(needsAgentry ? {} : { outside: { value: outside, harnesses: harnessList, onChange: chooseOutside } }), effort, onEffortChange: setEffort, agents: agents.map((a) => ({ id: a.id, name: a.name ?? '', ...(a.built_in ? { builtIn: true, description: descriptionOf(a) } : {}) })), agentId, onAgentChange: chooseAgent, environments, environmentId: shownPlace, ...(home === undefined ? {} : { home }), onEnvironmentChange: pickEnvironment, environmentLoading: !environmentsLoaded || freshLoading }
   const composerFor = (floating: boolean) => {
     const filled = floating ? askRestore : restore
     return (
@@ -467,7 +475,7 @@ function NewChatInner() {
       onCancelSend={() => creating.current?.abort()}
       // An external agent takes words only: no files, no skills, no work handed over.
       canAttach={outside === null}
-      coding={outside === null ? { tools: codingMentions, run: startCoding } : undefined}
+      coding={outside === null ? { tools: codingMentions, run: startCoding, ...(needsAgentry ? {} : { brain: { tool: toolBrain?.tool ?? null, model: toolBrain?.model ?? null, onChange: chooseTool } }) } : undefined}
       // A draft opens on its blank content, which keeps the focus.
       autoFocus={draftKind === null}
       tucked={floating}
@@ -477,7 +485,7 @@ function NewChatInner() {
       appHandlers={appHandlers}
       key={filled?.n ?? 0}
       initialValue={filled?.text ?? initialValue}
-      placeholder={outside !== null ? `Message ${brainName(outside, harnessList)}…` : draftKind === null ? 'How can Agentry help today?' : draftKind === 'doc' ? 'Ask Agentry to write it' : draftKind === 'deck' ? 'Ask Agentry to make the slides' : 'Ask Agentry to fill it in'}
+      placeholder={outside !== null || toolBrain !== null ? `Message ${brainName(outside ?? toolBrain!, harnessList)}…` : draftKind === null ? 'How can Agentry help today?' : draftKind === 'doc' ? 'Ask Agentry to write it' : draftKind === 'deck' ? 'Ask Agentry to make the slides' : 'Ask Agentry to fill it in'}
       status={
         failure && !failure.unavailable && !failure.limit
           ? { type: 'error', message: failure.message }

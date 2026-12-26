@@ -4,6 +4,7 @@
  * browser. Each request carries the session's CSRF token, read from
  * `<meta name="agentry-csrf">`, in `x-agentry-csrf`.
  */
+import type { ToolBrain } from '@/coding/brain'
 import { ALL_FEATURES_ON, parseFeatures, type Features } from '@/features/parse'
 import { sessionEnvironment } from '@/ui/sandboxes/format'
 import type { LibraryItem } from '@/agents/library/library'
@@ -153,7 +154,7 @@ import type {
   RoomList,
   RoomMessageList,
   RoomMessageResult,
-  RoomPage,
+  RoomPage, RoomScreen,
   RoomStopResult,
   CreateRoomParams,
   BotDepartment,
@@ -397,11 +398,13 @@ export const api = {
   },
 
   /** Starts a session with the first message (and `agent.reasoning.effort` when given); the title (session metadata) comes from that message. */
-  createSession(input: { text: string; /** Names the chat when there is no text (a direct coding run starts without a model turn). */ title?: string; /** Absent with `runsOn` absent: where the saved agent runs, else the owner's default. */ model?: string | null; /** The agent outside Agentry that answers; null is Agentry's own loop, for a saved agent that runs outside. */ runsOn?: string | null; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }, signal?: AbortSignal): Promise<OAIAgentSession> {
+  createSession(input: { text: string; /** Names the chat when there is no text (a direct coding run starts without a model turn). */ title?: string; /** Absent with `runsOn` absent: where the saved agent runs, else the owner's default. */ model?: string | null; /** The agent outside Agentry that answers; null is Agentry's own loop, for a saved agent that runs outside. */ runsOn?: string | null; /** An agent that Agentry runs (Claude Code) answers this chat, or null for Agentry's own loop; absent follows the default. */ brain?: ToolBrain | null; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }, signal?: AbortSignal): Promise<OAIAgentSession> {
     const body: CreateSessionParams = {
       ...(input.projectId ? { project_id: input.projectId } : {}),
       ...(input.agentId ? { agent_id: input.agentId } : {}),
-      agent: { ...(input.model === undefined ? {} : { model: input.model }), ...(input.runsOn === undefined ? {} : { runs_on: input.runsOn }), ...(input.effort ? { reasoning: { effort: input.effort } } : {}) },
+      agent: { ...(input.model === undefined ? {} : { model: input.model }), ...(input.runsOn === undefined ? {} : { runs_on: input.runsOn }), ...(input.brain === undefined ? {} : { brain: input.brain }), ...(input.effort ? { reasoning: { effort: input.effort } } : {}),
+        // A chat without an agent of its own may use the person's computers; Agentry asks before the first use in each chat.
+        ...(input.agentId || input.runsOn ? {} : { computers: 'use' as const }) },
       // An environment id, or `new:` / `new:<template id>` for a fresh sandbox that belongs to this chat.
       // `directory` is a starting folder inside an existing environment's workspace (from a Project).
       ...(sessionEnvironment(input.environmentId ?? '') ? { environment: { ...sessionEnvironment(input.environmentId ?? ''), ...(input.directory ? { directory: input.directory } : {}) } } : {}),
@@ -1767,9 +1770,9 @@ export const api = {
   },
 
   /** Posts one line; the answer says who will respond and whether the line was queued. */
-  sendRoomMessage(id: string, text: string, extra: { files?: UserFile[] | undefined; page?: RoomPage | undefined } = {}): Promise<RoomMessageResult> {
+  sendRoomMessage(id: string, text: string, extra: { files?: UserFile[] | undefined; page?: RoomPage | undefined; screen?: RoomScreen | undefined } = {}): Promise<RoomMessageResult> {
     const files = (extra.files ?? []).flatMap((file) => file.id ?? [])
-    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text, ...(files.length === 0 ? {} : { files }), ...(extra.page === undefined ? {} : { page: extra.page }) })
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text, ...(files.length === 0 ? {} : { files }), ...(extra.page === undefined ? {} : { page: extra.page }), ...(extra.screen === undefined ? {} : { screen: extra.screen }) })
   },
 
   /** Gives a queued line to the running turn; `sent: false` means it waits as before. */

@@ -8,6 +8,9 @@ import type { ChatComposerTrigger } from '@astryxdesign/core/Chat'
 import type { SearchableItem } from '@astryxdesign/core/Typeahead'
 import type { ToolNotice } from '@/ui/shared/ToolStatusBanner'
 
+/** Why an ACP agent cannot be used in a sandbox or a browser. */
+export const ONLY_THIS_COMPUTER = 'This computer only'
+
 /** One coding tool as the menu needs it. */
 export interface CodingMentionTool {
   id: string
@@ -16,6 +19,8 @@ export interface CodingMentionTool {
   reason?: string
   /** Why the tool is not ready, for the banner above the composer (not installed; needs a sign-in). */
   notice?: ToolNotice
+  /** Ready, but only in a sandbox made for the chat. */
+  needsSandbox?: boolean
   /** The chat already has a run of this tool, so "Continue last session" is offered. */
   hasSession: boolean
   /** The tool's default model, shown in the composer while the tool leads the message; null is the tool's own. */

@@ -61,10 +61,10 @@ import { focusEditor } from './focus'
 import { VoiceInput } from './VoiceInput'
 import { directRunProblem } from '@/coding/tools'
 import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
-import { codingTrigger, leadingCodingMention, leadingTool, type CodingMentionTool } from './coding-mention'
+import { codingTrigger, leadingCodingMention, leadingTool, ONLY_THIS_COMPUTER, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
 import { DEFAULT_FOLDER } from '@/ui/shared/choose-folder'
-import { brainName, isOutside, type OutsideBrain } from '@/coding/brain'
+import { brainName, isOutside, type Brain, type OutsideBrain } from '@/coding/brain'
 import type { Harness } from '@/coding/tools'
 import { BrainPickers } from '@/ui/agents/BrainPickers'
 import { brainIcon } from '@/ui/agents/brain-options'
@@ -86,6 +86,9 @@ export interface SlashCommand {
   /** For skills: which `/` group it shows in (Built-in, Library, This agent). */
   kind?: 'builtin' | 'library' | 'private' | 'bundled'
 }
+
+/** The agent that Agentry runs as the chat's brain (null: Agentry's own loop). `model` null is its default. */
+export interface ToolChoice { tool: string | null; model?: string | null; onChange(tool: string | null, model?: string | null): void }
 
 export interface ComposerSettings {
   /** Offered models; `null` while loading. */
@@ -198,23 +201,24 @@ const menuStyles = stylex.create({
   phone: { flexShrink: 1, minInlineSize: 0, borderRadius: radiusVars['--radius-full'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'] },
 })
 
-function ModelMenus({ settings, isPlain = false, isSheet = false, hasShortNames = isPlain }: { settings: ComposerSettings; isPlain?: boolean; /** As labelled fields, one under the other (a phone's sheet). */ isSheet?: boolean; /** Leave out the provider's prefix (the new-chat page has room for it). */ hasShortNames?: boolean }) {
+function ModelMenus({ settings, isPlain = false, isSheet = false, hasShortNames = isPlain, tool }: { settings: ComposerSettings; isPlain?: boolean; /** As labelled fields, one under the other (a phone's sheet). */ isSheet?: boolean; /** Leave out the provider's prefix (the new-chat page has room for it). */ hasShortNames?: boolean; /** The agents Agentry runs (Claude Code), in the same Brain menu; `harnesses` is then everybody it lists. */ tool?: (ToolChoice & { harnesses: readonly Harness[] }) | undefined }) {
   const { models, model, onModelChange, effort, onEffortChange, efforts, hint, outside } = settings
   // A disabled menu still names its current value.
   const ownOptions = modelSelectorOptions(models ?? [], model, (id) => (hasShortNames ? id.slice(id.lastIndexOf('/') + 1) : id))
-  const answering = outside?.value ?? null
-  const effortHint = answering === null ? hint : `Not with ${brainName(answering, outside?.harnesses ?? [])}`
+  const answering: Brain | null = tool?.tool != null ? { tool: tool.tool, model: tool.model ?? null } : outside?.value ?? null
+  const effortHint = answering === null ? hint : `Not with ${brainName(answering, tool?.harnesses ?? outside?.harnesses ?? [])}`
   return (
     <>
       <BrainPickers
         look={isSheet ? 'field' : 'composer'}
-        only="external"
+        only={tool === undefined ? 'external' : undefined}
         value={answering}
-        harnesses={outside?.harnesses ?? []}
+        harnesses={tool?.harnesses ?? outside?.harnesses ?? []}
         own={{ model, options: ownOptions, isLoading: models === null && onModelChange !== undefined }}
         onChange={onModelChange === undefined ? undefined : (brain, ownModel) => {
           if (ownModel !== undefined) onModelChange(ownModel)
           else if (brain === null || isOutside(brain)) outside?.onChange?.(brain)
+          else if (brain !== 'default') tool?.onChange(brain.tool, brain.model ?? null)
         }}
         disabledMessage={hint}
         isRoomy={isPlain}
@@ -332,9 +336,10 @@ export function Composer({
     botHandles?: string[]
     /** The bot picker to merge into the same `@` menu, bots first. */
     lead?: ChatComposerTrigger | null
-    run?(toolId: string, task: string, newSession: boolean): Promise<void>
+    /** `asBrain`: the message named no tool and went to the chat's brain, so the run is the chat's own reply. */
+    run?(toolId: string, task: string, newSession: boolean, asBrain: boolean): Promise<void>
     /** The chat's brain: with a tool chosen, a message that names no tool goes to it (a `/` command stays a command). `model` is the one chosen with that brain. */
-    brain?: { tool: string | null; model?: string | null; onChange(tool: string | null): void }
+    brain?: ToolChoice
   }
 }) {
   const toast = useToast()
@@ -474,13 +479,14 @@ export function Composer({
     const files = attachments.files()
     // The list of agents can still be loading; the brain that is set gets the message all the same, never another model.
     const brainTool = coding?.brain?.tool == null ? undefined : (coding.tools.find((candidate) => candidate.id === coding.brain!.tool) ?? { id: coding.brain.tool, name: coding.brain.tool, hasSession: false, model: null })
-    const direct = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles) ?? (brainTool === undefined || text.trimStart().startsWith('/') ? undefined : { tool: brainTool, task: text.trim() })
+    const named = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles)
+    const direct = coding?.run === undefined ? undefined : named ?? (brainTool === undefined || text.trimStart().startsWith('/') ? undefined : { tool: brainTool, task: text.trim() })
     if (direct !== undefined && coding?.run !== undefined) {
       if (direct.tool.reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${direct.tool.reason}`)
       if (files.length > 0) throw new AppCommandError('Attachments cannot go to a connected agent. Remove them to send.')
       const choice = picked.current
       try {
-        await coding.run(direct.tool.id, direct.task, choice?.tool === direct.tool.id && choice.newSession)
+        await coding.run(direct.tool.id, direct.task, choice?.tool === direct.tool.id && choice.newSession, named === undefined)
       } catch (error) {
         throw error instanceof AppCommandError ? error : new AppCommandError(directRunProblem(error))
       }
@@ -501,7 +507,9 @@ export function Composer({
   // A brain that is not ready still names its own model, never one of Agentry's.
   const shownTool = leading ?? coding?.tools.find((candidate) => candidate.id === coding.brain?.tool)
   const shownModel = (shownTool?.id === coding?.brain?.tool ? coding?.brain?.model : undefined) ?? shownTool?.model ?? `${shownTool?.name} default`
-  const toolSettings: ComposerSettings | undefined = settings && shownTool !== undefined
+  // A new chat has one Brain menu for everybody who can answer; a chat that runs only changes between Agentry and the agents it runs.
+  const oneMenu = settings?.outside?.onChange !== undefined && coding?.brain !== undefined ? coding.brain : undefined
+  const toolSettings: ComposerSettings | undefined = settings && shownTool !== undefined && (oneMenu === undefined || shownTool.id !== oneMenu.tool)
     ? { ...fixedSettings, models: [{ id: shownModel, available: true }], model: shownModel, hint: 'Set under Plugins, Connect agents' }
     : undefined
   const toolNotice = leading?.notice
@@ -524,10 +532,18 @@ export function Composer({
   const attach = canAttach && <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim || isPhone ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
   // The chosen one stays, so the chat can always go back to Agentry.
   const brainChoices = coding?.run === undefined || coding.brain === undefined ? [] : coding.tools.filter((tool) => tool.reason === undefined || tool.id === coding.brain!.tool)
-  const brainMenu = coding?.brain !== undefined && brainChoices.length > 0
+  // One that works only on the person's own computer is no choice here; one that is not ready says why.
+  const offered = oneMenu === undefined ? undefined : (settings!.outside!.harnesses).flatMap((entry) => {
+    if (entry.kind !== 'coding') return [entry]
+    const here = coding!.tools.find((candidate) => entry.id === `coding:${candidate.id}`)
+    if (here === undefined || (here.reason === ONLY_THIS_COMPUTER && here.id !== oneMenu.tool)) return []
+    return [here.reason === undefined ? entry : { ...entry, available: false, reason: here.reason }]
+  })
+  const brainMenu = oneMenu === undefined && coding?.brain !== undefined && brainChoices.length > 0
     ? <Selector label="Brain" isLabelHidden size="sm" variant="ghost" value={coding.brain.tool !== null && brainChoices.some((tool) => tool.id === coding.brain!.tool) ? coding.brain.tool : ''} onChange={(next) => coding.brain!.onChange(next === null || next === '' ? null : next)} options={[{ value: '', label: 'Agentry', icon: brainIcon(null) }, ...brainChoices.map((tool) => ({ value: tool.id, label: tool.name, icon: brainIcon({ tool: tool.id }, tool.name) }))]} />
     : null
-  const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} hasShortNames={density !== 'spacious'} /> : null
+  const menuTool = toolSettings === undefined && oneMenu !== undefined ? { ...oneMenu, harnesses: offered ?? [] } : undefined
+  const menus = settings ? <ModelMenus settings={toolSettings ?? settings} tool={menuTool} isPlain={slim} hasShortNames={density !== 'spacious'} /> : null
 
   // What the phone's one button says: who answers, or the model and how hard it thinks.
   const answering = settings?.outside?.value ?? null
@@ -536,7 +552,7 @@ export function Composer({
   const phoneSettings = isPhone && (settings || brainMenu) ? (
     <PhoneSettings label={phoneLabel} icon={shownTool !== undefined ? brainIcon({ tool: shownTool.id }, shownTool.name) : answering !== null ? brainIcon(answering, phoneLabel) : undefined} isOpen={sheetOpen} onOpenChange={setSheetOpen}>
       {brainMenu && <SheetRow label="Who answers">{brainMenu}</SheetRow>}
-      {settings && <ModelMenus settings={toolSettings ?? settings} isSheet hasShortNames />}
+      {settings && <ModelMenus settings={toolSettings ?? settings} tool={menuTool} isSheet hasShortNames />}
       {modeControl && <SheetRow label="Asks before it acts">{modeControl}</SheetRow>}
     </PhoneSettings>
   ) : null

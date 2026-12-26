@@ -57,7 +57,7 @@ export function botParts({ bot, bots, locations, computer: row, sandboxes, routi
   const isGone = kind === 'sandbox' && saved.environment_id !== null && sandboxes !== null && sandbox === undefined
   const state = row === undefined || row.kind !== saved.kind || (kind === 'server' && locations.some((l) => l.id === HERE && l.provider === 'host')) ? undefined : computerStateText(row.kind, row.state)
   parts.push({
-    id: 'computer', icon: 'computer', title: 'Computer', note: isGone ? 'Removed sandbox' : isServiceGone ? 'Its sandbox service is not connected' : title, place: 'beside', edit: 'where',
+    id: 'computer', icon: 'computer', title: 'Where it works', note: isGone ? 'Removed sandbox' : isServiceGone ? 'Its sandbox service is not connected' : title, place: 'beside', edit: 'where',
     ...(isGone || isServiceGone || row?.state === 'unreachable' ? { isProblem: true } : {}),
     facts: [
       { label: 'Works on', value: isGone ? 'Removed sandbox' : title },

@@ -1,6 +1,6 @@
 'use client'
 
-/** "Computer for this chat": use the bot's, a sandbox you choose, or none, for this one chat. */
+/** "Sandbox for this chat": use the bot's, a sandbox you choose, or none, for this one chat. */
 import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, pickable } from '@/ui/shared/choose-folder'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -65,7 +65,7 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
       onClose()
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
-      onError(err instanceof ApiError ? err.message : 'Could not change this chat’s computer.')
+      onError(err instanceof ApiError ? err.message : 'Could not change this chat’s sandbox.')
     } finally {
       setSaving(false)
     }
@@ -75,18 +75,18 @@ export function RoomComputerDialog({ room, isOpen, onClose, onSaved, onError }: 
     <FormDialog
       isOpen={isOpen}
       onClose={onClose}
-      title="Computer for this chat"
+      title="Sandbox for this chat"
       isBusy={saving}
       action={{ label: 'Save', isLoading: saving, onClick: () => void save() }}
       onSubmit={(event) => { event.preventDefault(); void save() }}
     >
       <Selector
-        label="Computer for this chat"
+        label="Sandbox for this chat"
         value={shown}
         onChange={(value) => setChoice((value ?? 'bot') as Choice)}
         options={[
-          { value: 'bot', label: 'Use the bot’s computer' },
-          ...services.map((l) => ({ value: l.serviceId === undefined ? 'shared' : `shared:${l.serviceId}`, label: services.length > 1 ? `Shared computer on ${l.name}` : 'Shared computer', ...(l.isDown ? { disabled: true, description: l.reason ?? 'Not reachable' } : {}) })),
+          { value: 'bot', label: 'Same as the bot' },
+          ...services.map((l) => ({ value: l.serviceId === undefined ? 'shared' : `shared:${l.serviceId}`, label: services.length > 1 ? `Shared sandbox on ${l.name}` : 'Shared sandbox', ...(l.isDown ? { disabled: true, description: l.reason ?? 'Not reachable' } : {}) })),
           ...(services.length > 0 || hasFolders ? [{ value: 'sandbox', label: services.length === 0 ? 'A folder you choose' : hasFolders ? 'A sandbox or folder you choose' : 'A sandbox you choose' }] : []),
           ...(here === undefined ? [] : [{ value: 'server', label: here.name }]),
         ]}

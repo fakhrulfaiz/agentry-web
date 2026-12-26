@@ -52,7 +52,7 @@ describe('what a bot can work on', () => {
     const locations = locationsOf([provider('host')], list('computer', ['sbs_a', 'Home Docker'], ['sbs_b', 'Office']), true)
     expect(computerLocation({ kind: 'own', environment_id: null, service_id: 'sbs_b' }, locations, null)?.name).toBe('Office')
     expect(computerLocation({ kind: 'own', environment_id: null, service_id: 'sbs_gone' }, locations, null)).toBeUndefined()
-    expect(computerTitle({ kind: 'shared', environment_id: null, service_id: 'sbs_a' }, locations)).toBe('Shared computer on Home Docker')
+    expect(computerTitle({ kind: 'shared', environment_id: null, service_id: 'sbs_a' }, locations)).toBe('Shared sandbox on Home Docker')
     expect(computerTitle({ kind: 'server', environment_id: null }, locations)).toBe('This computer')
   })
 })

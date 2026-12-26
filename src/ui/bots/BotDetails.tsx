@@ -104,7 +104,7 @@ const BRIDGED: ReadonlySet<Section> = new Set<Section>(['tools', 'apps'])
 /** The section that changes a part of the picture; the brain is on the first page (`null`). */
 const EDIT_AT: Record<string, Section | null> = { basics: null, tools: 'tools', browser: 'tools', apps: 'apps', skills: 'skills', learning: 'memory', screen: 'where', computers: 'where', where: 'where', approvals: 'approvals', subagents: 'subagents', behaviour: 'behaviour', routines: 'routines' }
 
-const TITLES: Record<Section, string> = { overview: 'Overview', chats: 'Chats', profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', subagents: 'Subagents', approvals: 'Approvals', replays: 'Replays' }
+const TITLES: Record<Section, string> = { overview: 'Overview', chats: 'Chats', profile: 'Profile', behaviour: 'Behaviour', where: 'Where it works', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', subagents: 'Subagents', approvals: 'Approvals', replays: 'Replays' }
 
 export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
   bot: Bot
@@ -318,7 +318,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
       return
     }
     if (section === 'where' && computerKind === 'sandbox' && environmentId === '') {
-      setError('Pick a sandbox, or choose another kind of computer.')
+      setError('Pick a sandbox, or choose another place.')
       return
     }
     setSaving(true)

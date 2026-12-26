@@ -11,11 +11,12 @@ const apiMock = vi.hoisted(() => ({ models: vi.fn(), createSession: vi.fn(), lis
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/client')>()), api: apiMock }))
 vi.mock('@/chat/use-conversation', () => ({ goToLogin: vi.fn() }))
 vi.mock('@/ui/shell/TopBar', () => ({ TopBar: () => null }))
-const standard = vi.hoisted(() => ({ brain: null as Brain | null }))
+const standard = vi.hoisted(() => ({ brain: null as Brain | null, run: vi.fn(), here: {} as { signed_in_here?: boolean } }))
 vi.mock('@/coding/tools', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/coding/tools')>()),
-  harnesses: { list: async () => ({ data: [{ id: 'dock/echo', kind: 'agent', name: 'Echo', available: true, models: [{ id: 'fast', label: 'fast' }] }] }) },
-  codingTools: { list: async () => ({ data: [], default_brain: standard.brain }) },
+  harnesses: { list: async () => ({ data: [{ id: 'dock/echo', kind: 'agent', name: 'Echo', available: true, models: [{ id: 'fast', label: 'fast' }] },
+    { id: 'coding:claude-code', kind: 'coding', name: 'Claude Code', available: true, models: [{ id: 'opus', label: 'Opus' }] }, { id: 'coding:codex', kind: 'coding', name: 'Codex', available: true }] }) },
+  codingTools: { run: standard.run, list: async () => ({ data: [{ id: 'claude-code', name: 'Claude Code', signed_in: true, ...standard.here, model: null }, { id: 'codex', name: 'Codex', signed_in: false, model: null }], default_brain: standard.brain }) },
 }))
 
 const { NewChat } = await import('@/ui/chat/NewChat')
@@ -55,5 +56,51 @@ describe('a new chat with an agent outside Agentry', () => {
     await waitFor(() => expect(apiMock.createSession).toHaveBeenCalled())
     expect(apiMock.createSession.mock.calls[0]![0]).toMatchObject({ model: 'm1' })
     expect(apiMock.createSession.mock.calls[0]![0].runsOn ?? null).toBeNull()
+  })
+
+  it('has Claude Code in the same menu, with its models; the chat is made for it and the message goes to it', async () => {
+    standard.brain = null
+    standard.run.mockReset().mockResolvedValue({})
+    apiMock.listSandboxEnvironments.mockResolvedValue({ object: 'list', data: [{ id: 'env_this_computer', object: 'agent.environment', type: 'self_hosted', status: 'connected', provider: 'host', name: 'x', created_at: 1 }], has_more: false })
+    render(<NewChat />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('combobox', { name: /^Brain/ }))
+    expect(await screen.findByText('Sign in first')).toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: 'Claude Code' }))
+    await user.click(screen.getByRole('combobox', { name: /^Model/ }))
+    await user.click(await screen.findByRole('option', { name: 'Opus' }))
+    await user.type(input(), 'hello{Enter}')
+    await waitFor(() => expect(standard.run).toHaveBeenCalledWith('s1', { to: 'claude-code', task: 'hello', newSession: false, brain: true }))
+    expect(apiMock.createSession.mock.calls[0]![0]).toMatchObject({ text: '', brain: { tool: 'claude-code', model: 'opus' } })
+  })
+
+  it('the default brain gets the first message too', async () => {
+    standard.brain = { tool: 'claude-code', model: null }
+    standard.run.mockReset().mockResolvedValue({})
+    apiMock.listSandboxEnvironments.mockResolvedValue({ object: 'list', data: [{ id: 'env_this_computer', object: 'agent.environment', type: 'self_hosted', status: 'connected', provider: 'host', name: 'x', created_at: 1 }], has_more: false })
+    render(<NewChat />)
+    await waitFor(() => expect(brain()).toHaveTextContent('Claude Code'))
+    await userEvent.setup().type(input(), 'hello{Enter}')
+    await waitFor(() => expect(standard.run).toHaveBeenCalled())
+    expect(apiMock.createSession.mock.calls[0]![0]).toMatchObject({ brain: { tool: 'claude-code' } })
+    standard.brain = null
+  })
+
+  it('one that is signed in for sandboxes only gets a sandbox for the chat, and the page says so', async () => {
+    standard.here = { signed_in_here: false }
+    standard.run.mockReset().mockResolvedValue({})
+    apiMock.listSandboxEnvironments.mockResolvedValue({ object: 'list', data: [{ id: 'env_this_computer', object: 'agent.environment', type: 'self_hosted', status: 'connected', provider: 'host', name: 'x', created_at: 1 }], has_more: false })
+    apiMock.listSandboxProviders.mockResolvedValue({ object: 'list', data: [{ object: 'sandbox.provider', name: 'sandbox', default: false, available: true, capabilities: { templateFields: [], files: true, exec: true } }], has_more: false })
+    render(<NewChat />)
+    const user = userEvent.setup()
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Runs in' })).toHaveTextContent('Sandbox'))
+    await user.click(await screen.findByRole('combobox', { name: /^Brain/ }))
+    await user.click(await screen.findByRole('option', { name: 'Claude Code' }))
+    expect(screen.getByRole('combobox', { name: 'Runs in' })).toHaveTextContent('Empty sandbox')
+    await user.type(input(), 'hello{Enter}')
+    await waitFor(() => expect(standard.run).toHaveBeenCalled())
+    expect(apiMock.createSession.mock.calls[0]![0]).toMatchObject({ environmentId: 'new:' })
+    expect(apiMock.createSession.mock.calls[0]![0]).not.toHaveProperty('directory')
+    standard.here = {}
   })
 })

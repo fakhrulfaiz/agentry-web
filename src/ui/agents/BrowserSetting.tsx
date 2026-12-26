@@ -3,7 +3,9 @@
 /** Whether an agent or bot has a web browser. */
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Switch } from '@astryxdesign/core/Switch'
+import { Text } from '@astryxdesign/core/Text'
 import type { AgentForm } from '@/agents/form'
+import { useOwnComputers } from '@/computers/use-own-computers'
 import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { VStack } from '@astryxdesign/core/VStack'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
@@ -11,6 +13,8 @@ import { ScreenHelper } from '@/ui/agents/ScreenHelper'
 import { StopKeySetting } from '@/ui/agents/StopKeySetting'
 import { OwnDisplaySetting } from '@/ui/agents/OwnDisplaySetting'
 import { ScreenApps } from './ScreenApps'
+
+const COMPUTERS_MS = 15_000
 
 export function BrowserSetting({ value, onChange }: { value: AgentForm['browser']; onChange(next: AgentForm['browser']): void }) {
   return (
@@ -46,6 +50,7 @@ export function ScreenSetting({ value, onChange }: { value: boolean; onChange(ne
 
 /** What an agent or bot may do in the windows the person shares from their own computers (each chat still asks first). */
 export function YourComputersSetting({ value, onChange }: { value: AgentForm['computers']; onChange(next: AgentForm['computers']): void }) {
+  const { list } = useOwnComputers(COMPUTERS_MS)
   return (
     <SettingList>
       <SettingRow title="Your computers">
@@ -55,6 +60,9 @@ export function YourComputersSetting({ value, onChange }: { value: AgentForm['co
           <SegmentedControlItem value="use" label="Use" />
         </SegmentedControl>
       </SettingRow>
+      {(list?.data ?? []).map((one) => (
+        <SettingRow key={one.id} title={one.name} control={<Text type="supporting" color="secondary">{one.connected ? 'Connected' : 'Not connected'}</Text>} />
+      ))}
     </SettingList>
   )
 }

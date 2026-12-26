@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '@/api/client'
 import { codingTools, isAcp, type CodingTool } from '@/coding/tools'
 import type { ToolNotice } from '@/ui/shared/ToolStatusBanner'
-import type { CodingMentionTool } from './coding-mention'
+import { ONLY_THIS_COMPUTER, type CodingMentionTool } from './coding-mention'
 
 /** The banner a tool needs, if any: an ACP tool that is missing, or one whose last run in this chat ended asking for a sign-in. */
 function noticeOf(tool: CodingTool, lastFailure: string | undefined, onHost: boolean | undefined): ToolNotice | undefined {
@@ -30,6 +30,8 @@ export function useCodingMentions(input: {
   environmentId?: string
   /** The provider ids of this chat's coding runs (oldest first), whether one is running now, and why it failed. */
   runs: readonly { provider: string; running: boolean; failure?: string | null }[]
+  /** The chat is not made yet and can get a sandbox of its own, for a tool that is not ready where it would work otherwise. */
+  canHaveSandbox?: boolean
   /** Turn the menu off (a chat without a session to start in). */
   enabled?: boolean
 }): CodingMentionTool[] {
@@ -57,7 +59,7 @@ export function useCodingMentions(input: {
     )
     return () => { live = false }
   }, [wantsEnvironment])
-  const { sandbox, runs, environmentId } = input
+  const { sandbox, runs, environmentId, canHaveSandbox = false } = input
   return useMemo(() => {
     const busy = runs.some((r) => r.running)
     // Known only once the environments are read; until then an ACP tool is not blocked.
@@ -67,9 +69,10 @@ export function useCodingMentions(input: {
       const notice = noticeOf(tool, last?.failure ?? undefined, onHost)
       const reason = isAcp(tool) && tool.installed !== true ? 'Not installed'
         : !(onHost === true && tool.signed_in_here !== undefined ? tool.signed_in_here : tool.signed_in) ? 'Sign in first'
-          : isAcp(tool) && (!sandbox || onHost === false) ? 'This computer only'
+          : isAcp(tool) && (!sandbox || onHost === false) ? ONLY_THIS_COMPUTER
             : !sandbox ? 'Needs a sandbox' : busy ? 'Busy' : undefined
+      if (reason !== undefined && canHaveSandbox && !isAcp(tool) && tool.signed_in) return { id: tool.id, name: tool.name, hasSession: false, model: tool.model, needsSandbox: true }
       return { id: tool.id, name: tool.name, hasSession: last !== undefined, model: tool.model, ...(reason === undefined ? {} : { reason }), ...(notice === undefined ? {} : { notice }) }
     })
-  }, [tools, sandbox, runs, environmentId, hostIds])
+  }, [tools, sandbox, runs, environmentId, hostIds, canHaveSandbox])
 }

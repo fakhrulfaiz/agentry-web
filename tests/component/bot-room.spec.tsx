@@ -376,7 +376,7 @@ describe('BotRoom in the desktop app', () => {
     apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [] })
     apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
     render(<BotRoom roomId="room_dm_ada" />)
-    const button = await screen.findByRole('button', { name: 'Its computer' })
+    const button = await screen.findByRole('button', { name: 'Screen' })
     await waitFor(() => expect(button).toBeEnabled())
     await userEvent.click(button)
     expect(await screen.findByTestId('screen-view')).toBeInTheDocument()

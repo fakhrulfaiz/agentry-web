@@ -303,7 +303,7 @@ describe('Composer @ coding tools', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalled())
     await user.keyboard('@codex fix it{Enter}')
     await waitFor(() => expect(run).toHaveBeenCalled())
-    expect(run).toHaveBeenCalledWith('codex', 'fix it', false)
+    expect(run).toHaveBeenCalledWith('codex', 'fix it', false, false)
   })
 
   it('"New session" picked from the menu is sent with the message that follows it', async () => {
@@ -314,7 +314,7 @@ describe('Composer @ coding tools', () => {
     await user.keyboard('@')
     await user.click(await screen.findByText(/Codex · New session/))
     await user.keyboard('fix it{Enter}')
-    await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix it', true))
+    await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix it', true, false))
   })
 })
 
@@ -327,7 +327,7 @@ describe('Composer brain', () => {
     render(<Composer onSend={onSend} coding={{ tools, run, brain: { tool: 'codex', onChange: vi.fn() } }} />)
     await user.click(screen.getByRole('combobox', { name: 'Message input' }))
     await user.keyboard('fix it{Enter}')
-    await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix it', false))
+    await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix it', false, true))
     expect(onSend).not.toHaveBeenCalled()
   })
 })

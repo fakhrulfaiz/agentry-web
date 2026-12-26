@@ -387,7 +387,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const ownTool = chatBrain != null && !isOutside(chatBrain) ? chatBrain : null
   const [brain, setBrain] = useChatBrain(sessionId, (chatBrain === undefined ? defaultTool : ownTool)?.tool ?? null)
   const brainModel = [ownTool, defaultTool].find((candidate) => candidate?.tool === brain)?.model ?? null
-  const runCoding = useCallback((toolId: string, task: string, newSession: boolean) => codingTools.run(sessionId, { to: toolId, task, newSession }).then(() => undefined), [sessionId])
+  const runCoding = useCallback((toolId: string, task: string, newSession: boolean, asBrain: boolean) => codingTools.run(sessionId, { to: toolId, task, newSession, brain: asBrain }).then(() => undefined), [sessionId])
   const modelOptions = useMemo(() => {
     if (models === null) return null
     return withStored(models, session?.agent.model ?? undefined)

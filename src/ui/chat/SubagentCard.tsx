@@ -272,7 +272,7 @@ function RunState({ view, answer }: { view: SubagentView; answer: boolean }) {
     setProblem(null)
     setLost(false)
     try {
-      await codingTools.run(view.sessionId, { to, task, newSession, continueRun })
+      await codingTools.run(view.sessionId, { to, task, newSession, continueRun, brain: view.brain })
     } catch (error) {
       setProblem(directRunProblem(error))
       setLost(error instanceof ApiError && error.code === 'run_not_found')

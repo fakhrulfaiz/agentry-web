@@ -16,7 +16,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { ComputerDesktopIcon, InboxIcon, StopIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
-import type { Bot, Room } from '@/api/types'
+import type { Bot, Room, RoomScreen } from '@/api/types'
 import { BotAvatar, botMascotOf } from './BotAvatar'
 import { brainOf, isOutside, type Brain } from '@/coding/brain'
 import { BrainButton } from './BrainMark'
@@ -28,6 +28,7 @@ import { useLocations } from '@/sandboxes/use-locations'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { useIsPhone } from '@/ui/shell/use-is-phone'
 import { ChatSwitcher } from './ChatSwitcher'
+import { useBotScreen } from './bot-screen'
 import { computerOf } from './computer'
 import { RoomComputerDialog } from './RoomComputerDialog'
 import { botPanel, useBotPanelView } from './panel-store'
@@ -36,7 +37,10 @@ import type { RoomStatus } from './room-status'
 // The name's heading is in line with the row, not on its own text line.
 const styles = stylex.create({ name: { display: 'flex' }, chat: { flexShrink: 1, minInlineSize: 0, overflow: 'hidden' } })
 
-export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSession, onStop, isEmpty, onError, onChanged, showSteps, onShowSteps }: {
+/** How often the list of shared windows is read while the screen is closed. */
+const WINDOWS_MS = 15_000
+
+export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSession, onStop, isEmpty, onError, onChanged, showSteps, onShowSteps, onScreen }: {
   room: Room | null
   bots: Bot[]
   status: RoomStatus
@@ -53,6 +57,8 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
   /** Whether the bot's tool steps show between what it says. */
   showSteps?: boolean
   onShowSteps?(next: boolean): void
+  /** The screen chosen for the bot to work on, for the next message. */
+  onScreen?(screen: RoomScreen | undefined): void
 }) {
   const [computerOpen, setComputerOpen] = useState(false)
   const isPhone = useIsPhone()
@@ -72,32 +78,35 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
 
   const items: DropdownMenuOption[] = [
     ...(bot !== undefined ? [{ label: 'Bot settings', onClick: () => botPanel.open('details') }] : []),
-    ...(room !== null && bot !== undefined ? [{ label: 'Computer for this chat', onClick: () => setComputerOpen(true) }] : []),
+    ...(room !== null && bot !== undefined ? [{ label: 'Sandbox for this chat', onClick: () => setComputerOpen(true) }] : []),
     ...(onShowSteps !== undefined ? [{ label: showSteps === true ? 'Hide steps' : 'Show steps', onClick: () => onShowSteps(showSteps !== true) }] : []),
     { label: 'All bots', href: '/bots' },
   ]
   // Its computer, always in the same place: a desktop's screen, else the browser it works in, beside the chat.
   // A chat that picked its own computer is not on the bot's desktop.
-  const desktop = bot !== undefined && computerOf(bot).kind === 'desktop' && (room?.computer ?? null) === null
+  const { hasDesktop: desktop, hasComputers, forMessage } = useBotScreen(bot, room, hasSession, WINDOWS_MS)
+  useEffect(() => { onScreen?.(forMessage) })
 
   // On This computer in the desktop app its computer is your own screen; elsewhere, without a Desktop, its browser.
   const inApp = useInDesktopApp()
   const { isComputer } = useLocations()
   const ownScreen = !desktop && bot !== undefined && inApp && isComputer && computerOf(bot).kind === 'server'
   const view = ownScreen ? { key: SCREEN_VIEW, title: SCREEN_TITLE } : { key: BROWSER_VIEW, title: BROWSER_TITLE }
-  const onComputer = desktop ? panelView === 'watch' : preview.state.open && preview.state.active === `view:${view.key}`
+  // With computers of your own to choose from, the panel has them all.
+  const inPanel = desktop || (hasComputers && !ownScreen)
+  const onComputer = inPanel ? panelView === 'watch' : preview.state.open && preview.state.active === `view:${view.key}`
 
   const toggleComputer = () => {
-    if (desktop) return botPanel.toggle('watch')
+    if (inPanel) return botPanel.toggle('watch')
     botPanel.close()
     if (onComputer) preview.actions.close()
     else preview.actions.openView(view.key, view.title)
   }
-  const canWatch = desktop || ownScreen || hasSession
+  const canWatch = inPanel || ownScreen || hasSession
   const toggleFiles = () => { botPanel.close(); preview.actions.toggle() }
   // A phone's row has the bot and its chats; the rest is behind ⋯ by name.
   const phoneItems: DropdownMenuOption[] = [
-    ...(bot !== undefined ? [{ label: desktop || ownScreen ? 'Its screen' : 'Its browser', icon: <Icon icon={ComputerDesktopIcon} />, isDisabled: !canWatch, onClick: toggleComputer }] : []),
+    ...(bot !== undefined ? [{ label: inPanel || ownScreen ? 'Screen' : 'Its browser', icon: <Icon icon={ComputerDesktopIcon} />, isDisabled: !canWatch, onClick: toggleComputer }] : []),
     { label: 'Files', icon: <Icon icon={PanelRightIcon} />, isDisabled: !hasSession, onClick: toggleFiles },
     { label: 'Inbox', icon: <Icon icon={InboxIcon} />, onClick: () => botPanel.toggle('inbox') },
     { type: 'divider' },
@@ -135,8 +144,8 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
       />
       {bot !== undefined && (
         <IconButton
-          label={onComputer ? 'Close its computer' : 'Its computer'}
-          tooltip={desktop || ownScreen ? 'Its screen' : hasSession ? 'Its browser' : 'Send a message first'}
+          label={onComputer ? 'Close the screen' : 'Screen'}
+          tooltip={inPanel || ownScreen ? 'Screen' : hasSession ? 'Its browser' : 'Send a message first'}
           size="sm"
           variant="ghost"
           aria-pressed={onComputer}

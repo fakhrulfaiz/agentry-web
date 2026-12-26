@@ -76,7 +76,7 @@ export function BotComputerSection({ bot, bots, locations: everywhere, kind, env
       {locations.length > 1 && <WhereField locations={locations} value={at?.id} onChange={move} />}
       {isGone && <Banner status="error" title="Its sandbox service is not connected." />}
       {before !== undefined && at !== undefined && before.id !== at.id && saved.environment_id !== null && saved.kind !== 'sandbox' && <Banner status="warning" title={`Its files on ${before.name} stay there.`} />}
-      {choices.length > 1 && <VStack gap={2} role="radiogroup" aria-label="Computer">
+      {choices.length > 1 && <VStack gap={2} role="radiogroup" aria-label="Where it works">
         {choices.map((choice) => (
           <SelectableCard
             key={choice.kind}
