@@ -75,7 +75,7 @@ Built and tested, but not yet tried for real.
 - [ ] Share this computer with a server that is not home, and from the browser. M.
 - [ ] Control from far away: always allow a browser, but with a passkey each time; keep the laptop awake. M.
 - [ ] Copy and paste between computers by a button, 30 pictures a second, phone, WebRTC if needed. M.
-- [ ] Choose a whole screen, for the person only, with a warning, off after each start. M. For agents only a display of their own, never a real screen. M.
+- [ ] Agentry Link, whole screen and apps (agreed with the user 2026-12-27; write the design after Claude Code works as a brain). The person: each display has its own tick, watch and control from the browser; off after each start of Link, a border while somebody watches, a new browser is allowed on the computer first, ends when the computer locks or after an hour without a viewer. Bots: never the whole screen, but apps they ask for ("May I use GridCraft on LAPTOP?": this chat or always), which Link opens; all windows of an allowed app. One switch on the computer first, off by default; never terminals; browsers and mail are asked in each chat. L.
 - [ ] A display for agents on Windows: needs a display driver installed once by an administrator, such as Virtual Display Driver (MIT, signed). Offered, never installed silently, tried only with the user's yes. L.
 - [ ] Their own display on Linux: live beside the chat, typing in the background into the text editor, the same in Link. M.
 - [ ] GNOME 50 and newer: no pictures, keys or mouse, because the CUA driver's extension ends whole sessions there (trycua/cua 3985). Wait for them, or take the picture through GNOME's own question (portal ScreenCast). M.
