@@ -2,7 +2,7 @@
 
 All notable changes to Agentry Web are recorded here.
 
-## Unreleased
+## 0.11.1
 
 - 2026-12-26: **Watch a window of your own computer live, and control it with your own mouse and keyboard.** Under Sandboxes, a connected computer opens to the windows it shares. Take control needs "May be controlled from the page" in Agentry Link; the first time, that computer asks if it may and both show the same number. On a phone a tap clicks, a drag scrolls, a long press is the right button and two fingers zoom. What you type is sealed between your browser and that computer. Needs the API and the sandbox service from today or newer.
 - 2026-12-26: **Agentry no longer says which machine it runs on.** A chat names its Project, or the sandbox you picked; otherwise it names nothing ("This server", "Server" and, in a browser, "This computer" are gone). In a browser new sandboxes go to a sandbox service, the Sandboxes page lists sandboxes only, and its Runs on tab is Services. Choosing a folder stays in the desktop app. An agent that Claude Code or Codex runs still gets a folder to work in when no sandbox is picked, one for each chat.
