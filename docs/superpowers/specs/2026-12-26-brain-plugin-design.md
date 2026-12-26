@@ -143,7 +143,7 @@ session id of the last run, so the agent still knows the chat.
 
 1. **Claude Code in a sandbox:** answers in the real session, Stop, approvals. Starts with the three things nobody has tried:
    saving a step while it answers and Stop (both work on DSH's real loop, 2026-12-26), and an answer that takes over 30
-   minutes. If DSH blocks one, stop and come back with approach 3.
+   minutes (31 minutes, asked once, all saved, 2026-12-27). If DSH blocks one, stop and come back with approach 3.
 2. **Steps:** live and saved, Trajectory, clean start of Claude Code.
 3. **Changing brain midway,** and this computer in the desktop app.
 4. **Codex, ACP and custom agents, then bots.** Remove the special code (`BrainReply`, `isBrainRun`, bots' direct path).
