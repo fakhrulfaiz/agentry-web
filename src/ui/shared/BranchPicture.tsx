@@ -127,7 +127,9 @@ function LaneRow({ lane, now, side }: { lane: Lane; now: number; side: boolean }
   const word = WORDS[lane.status]
   const first = lane.bars[0]
   const last = lane.bars.at(-1)
-  const took = first === undefined || last === undefined || lane.parentId === undefined ? undefined : (last.end === undefined || lane.status === 'working' ? now : last.end) - first.start
+  const from = lane.startedAt ?? first?.start
+  const to = lane.status === 'working' || lane.status === 'needs' ? now : (lane.endedAt ?? last?.end)
+  const took = lane.parentId === undefined || from === undefined || to === undefined ? undefined : to - from
   return (
     <>
       <span {...stylex.props(styles.words, side ? styles.wordsSide : styles.halo)}>
@@ -230,11 +232,13 @@ export function BranchPicture({ lanes, scale, now, marks = [], names, label, isL
               const first = lane.bars[0]
               const last = lane.bars.at(-1)
               // One that did nothing itself yet (it only gave work away) still has its name and line.
-              const start = first === undefined ? x(lane.forkAt ?? scale.from) : x(first.start)
-              const end = last === undefined ? x(lane.parentId === undefined ? scale.to : lane.forkAt ?? now) : x(last.end ?? now)
-              const forkAt = lane.forkAt === undefined ? 0 : Math.min(lane.forkAt, first?.start ?? lane.forkAt)
+              const began = Math.min(lane.startedAt ?? Infinity, first?.start ?? lane.startedAt ?? lane.forkAt ?? scale.from)
+              const isOver = lane.status !== 'working' && lane.status !== 'needs'
+              const start = x(began)
+              const end = x(isOver ? Math.max(lane.endedAt ?? -Infinity, last?.end ?? lane.endedAt ?? (lane.parentId === undefined ? scale.to : began)) : (last?.end ?? now))
+              const forkAt = lane.forkAt === undefined ? 0 : Math.min(lane.forkAt, began)
               // At work between two steps: what it does now is not known yet, only that it goes on.
-              const isBetween = lane.status === 'working' && last?.end !== undefined
+              const isBetween = lane.status === 'working' && (last === undefined || last.end !== undefined)
               const lifeTo = isBetween ? Math.max(end, x(now)) : end
               const parent = lane.parentId === undefined ? undefined : laneIndex.get(lane.parentId)
               const nudge = (i % 4) * 3

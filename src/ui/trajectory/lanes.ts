@@ -78,11 +78,14 @@ export function turnLanes(turns: readonly TrajectoryTurn[], options: { leadName:
       id: call.subagentId!,
       name: helperName(call),
       status,
+      startedAt: call.startedAt!,
+      ...(call.endedAt === undefined ? {} : { endedAt: call.endedAt }),
       ...(note === undefined ? {} : { note }),
       // Work the person sent to it did not come from the chat's agent.
       ...(call.isDirect === true ? {} : { parentId, forkAt: call.startedAt!, ...(joinAt === undefined ? {} : { joinAt }) }),
       // Chats from before steps had times: the whole run is known, so that is the bar.
-      bars: steps.length > 0 ? joinSteps(steps) : [{ id: call.id, ids: [call.id], label: 'Work', kind: 'work', start: call.startedAt!, ...(call.endedAt === undefined ? {} : { end: call.endedAt }), failed: call.status === 'failed' }],
+      // One that only gave work away and waits has none.
+      bars: steps.length > 0 || helpersOf(call.subcalls ?? [], call.subagentId!, steps).length > 0 ? joinSteps(steps) : [{ id: call.id, ids: [call.id], label: 'Work', kind: 'work', start: call.startedAt!, ...(call.endedAt === undefined ? {} : { end: call.endedAt }), failed: call.status === 'failed' }],
     })
   }
   // The chat has the agent's answer itself, so its line only says what it does now.

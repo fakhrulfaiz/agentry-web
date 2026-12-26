@@ -35,6 +35,9 @@ export interface Lane {
   id: string
   name: string
   status: LaneStatus
+  /** When it began and ended, when that is known apart from its bars (it can wait at both ends). */
+  startedAt?: number
+  endedAt?: number
   /** Beside the name: what it does now, or what came out. */
   note?: string
   /** The lane it came from; absent for the main one. */
