@@ -520,12 +520,13 @@ describe('useConversation', () => {
       const { result, unmount } = renderHook(() => useConversation(SID))
       await flush()
       expect(itemsCalls()).toHaveLength(1)
-      expect(subagentReads()).toHaveLength(1)
+      // Once at the start, once when the stream is open: what happened in between is in no event.
+      expect(subagentReads()).toHaveLength(2)
       await advance(1_000)
       expect(streamCalls()).toHaveLength(2)
       expect(lastEventIds()).toEqual(['0', TWO.frames.at(-1)?.id])
       // Subagent events are never replayed, so a reconnect reads the subagents again; the items it does not.
-      expect(subagentReads()).toHaveLength(2)
+      expect(subagentReads()).toHaveLength(3)
       await advance(5_000)
       expect(itemsCalls()).toHaveLength(1)
       expect(result.current.state.items.filter((v) => v.kind === 'assistant')).toHaveLength(2)

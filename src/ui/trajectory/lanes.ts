@@ -34,6 +34,15 @@ function stepsOf(records: readonly TrajectoryRecord[]): LaneStep[] {
   })
 }
 
+/** A longer command says nothing at a glance; the step itself has all of it. */
+const SHORT_CHIP = 36
+
+/** What a waiting step is about, when that is short. */
+function shortChip(record: TrajectoryRecord): string | undefined {
+  const { chip } = toolWords(record.name ?? 'tool', record.input)
+  return chip !== undefined && chip.length <= SHORT_CHIP ? chip : undefined
+}
+
 /** What an agent does now, or the first line of what it said at the end. */
 function noteOf(records: readonly TrajectoryRecord[], isWorking: boolean, waitsFor = 0): string | undefined {
   const last = records.at(-1)
@@ -43,7 +52,8 @@ function noteOf(records: readonly TrajectoryRecord[], isWorking: boolean, waitsF
   const name = last.name ?? 'tool'
   if (isWaiting(name) || startsHelper(name)) return waitsFor === 0 ? 'is waiting' : `is waiting for ${waitsFor} ${waitsFor === 1 ? 'subagent' : 'subagents'}`
   const words = toolWords(name, last.input)
-  return words.chip === undefined ? words.doing : `${words.doing} ${words.chip}`
+  if (words.chip === undefined) return words.doing
+  return words.chip.length > SHORT_CHIP ? `${words.doing} ${words.kind === 'command' ? 'a command' : `${words.chip.slice(0, SHORT_CHIP).trimEnd()}…`}` : `${words.doing} ${words.chip}`
 }
 
 interface Helper { call: TrajectoryRecord; parentId: string; parent: LaneStep[] }
@@ -73,7 +83,7 @@ export function turnLanes(turns: readonly TrajectoryTurn[], options: { leadName:
     const asks = call.subcalls?.find((record) => record.status === 'pending' && record.callId !== undefined && options.waiting?.has(record.callId) === true)
     const status = asks !== undefined || options.waiting?.has(call.subagentId!) === true ? 'needs' : LANE_STATUS[call.status]
     const joinAt = joinTime(parent, call.endedAt)
-    const note = asks === undefined ? noteOf(call.subcalls ?? [], status === 'working') : toolWords(asks.name ?? 'tool', asks.input).chip
+    const note = asks === undefined ? noteOf(call.subcalls ?? [], status === 'working') : shortChip(asks)
     lanes.push({
       id: call.subagentId!,
       name: helperName(call),

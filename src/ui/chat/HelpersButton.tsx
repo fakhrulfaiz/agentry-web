@@ -5,6 +5,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Button } from '@astryxdesign/core/Button'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { usePanelConversation } from '@/chat/panel-data'
 import { setTasksView } from '@/chat/tasks-view'
 import { usePreviewPanel } from '@/preview/store'
@@ -13,6 +14,8 @@ import { WorkflowIcon } from '@/ui/icons/WorkflowIcon'
 export function HelpersButton() {
   const { tasks } = usePanelConversation()
   const { actions } = usePreviewPanel()
+  // A phone's composer has room for the number only; the dot's colour says which.
+  const isPhone = useMediaQuery('(max-width: 640px)')
   if (tasks.length === 0) return null
   const running = tasks.filter((t) => t.status === 'running').length
   const needs = tasks.filter((t) => t.waiting > 0).length
@@ -27,7 +30,7 @@ export function HelpersButton() {
   }
   return (
     <Button
-      label={needs > 0 ? `${needs} need${needs === 1 ? 's' : ''} you` : `${running} running`}
+      label={isPhone ? String(needs > 0 ? needs : running) : needs > 0 ? `${needs} need${needs === 1 ? 's' : ''} you` : `${running} running`}
       aria-label={label}
       tooltip="Helpers"
       variant="ghost"

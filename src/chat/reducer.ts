@@ -243,6 +243,31 @@ function endedToolStatus(status: OAITurn['status']): ToolView['status'] {
   return status === 'failed' ? 'failed' : 'done'
 }
 
+const isOver = (status: string | undefined) => status !== undefined && status !== 'in_progress' && status !== 'queued'
+
+/** Two lists of the same things: the read's order, then what only the live events had; of two versions the finished one. */
+function mergeById<T extends { id?: string; status?: string }>(read: readonly T[], live: readonly T[]): T[] {
+  const known = new Map(live.map((one) => [one.id, one]))
+  const ids = new Set(read.map((one) => one.id))
+  return [...read.map((one) => { const other = known.get(one.id); return other !== undefined && isOver(other.status) && !isOver(one.status) ? other : one }), ...live.filter((one) => !ids.has(one.id))]
+}
+
+/**
+ * Subagents as read from the API, put together with what live events said meanwhile: a read takes a moment, so a subagent
+ * or a step that is newer than it stays.
+ */
+export function mergeSubagents(s: ConversationState, read: SubagentActivity[]): ConversationState {
+  const live = new Map(s.subagents.map((run) => [run.subagent.id, run]))
+  const ids = new Set(read.map((run) => run.subagent.id))
+  const merged = read.map((run): SubagentActivity => {
+    const other = live.get(run.subagent.id)
+    if (other === undefined) return run
+    const items = run.items === undefined || other.items === undefined ? (run.items ?? other.items) : mergeById(run.items, other.items)
+    return { subagent: other.subagent.status === 'closed' ? other.subagent : run.subagent, turns: mergeById(run.turns, other.turns), ...(items === undefined ? {} : { items }) }
+  })
+  return applySubagents(s, [...merged, ...s.subagents.filter((run) => !ids.has(run.subagent.id))])
+}
+
 /** Upserts one card per subagent with its live status and timing. */
 export function applySubagents(s: ConversationState, children: SubagentActivity[]): ConversationState {
   let next: ConversationState = { ...s, subagents: children }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { OAISubagent, OAITurn, StoredSessionItem } from '@/api/types'
 import { isDelegation, relayedBot } from '@/chat/delegation'
-import { applyItems, applySubagents, applyTurns, initialState, type MessageView } from '@/chat/reducer'
+import { applyItems, applySubagents, mergeSubagents, applyTurns, initialState, type MessageView } from '@/chat/reducer'
 import { deriveTasks } from '@/chat/tasks'
 import { initialRoomState, roomReducer, selectLines } from '@/ui/bots/room-reducer'
 
@@ -17,6 +17,20 @@ function call(id: string, name: string, args: unknown, output: string, turn = 't
 const child = (id: string, over: Partial<OAISubagent> = {}): OAISubagent => ({ id, object: 'agent.session.subagent', session_id: id, parent_session_id: 's1', status: 'closed', created_at: 100, closed_at: 120, model: null, ...over })
 const turn = (id: string, created_at: number): OAITurn => ({ id, object: 'agent.session.turn', session_id: 's1', agent_id: 'a', status: 'completed', created_at, started_at: created_at, completed_at: created_at + 1, error: null, usage: null }) as OAITurn
 const message = (id: string, role: 'user' | 'assistant', text: string, turn_id: string) => ({ id, type: 'message', role, content: [{ type: role === 'user' ? 'input_text' : 'output_text', text }], status: 'completed', turn_id }) as unknown as StoredSessionItem
+
+describe('a read of the subagents that comes back late', () => {
+  it('keeps a subagent and a step that began while it was on its way', () => {
+    const step = (id: string, status: string) => ({ id, type: 'function_call', name: 'read', arguments: '{}', status, call_id: id }) as unknown as StoredSessionItem
+    const live = applySubagents(initialState('s1'), [
+      { subagent: child('k1'), turns: [turn('t1', 100)], items: [step('a', 'completed'), step('b', 'in_progress')] },
+      { subagent: child('k2', { status: 'active' }), turns: [], items: [step('c', 'in_progress')] },
+    ])
+    const after = mergeSubagents(live, [{ subagent: child('k1', { status: 'active' }), turns: [], items: [step('a', 'in_progress')] }])
+    expect(after.subagents.map((run) => [run.subagent.id, run.subagent.status, run.turns.length, run.items?.map((item) => `${item.id} ${(item as { status?: string }).status}`)])).toEqual([
+      ['k1', 'closed', 1, ['a completed', 'b in_progress']], ['k2', 'active', 0, ['c in_progress']],
+    ])
+  })
+})
 
 describe('delegate cards', () => {
   it('names the card from delegate arguments', () => {

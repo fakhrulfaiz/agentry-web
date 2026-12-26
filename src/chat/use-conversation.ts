@@ -48,7 +48,7 @@ import {
   applyEvent,
   applyItems,
   applyJobs,
-  applySubagents,
+  mergeSubagents,
   applyTurns,
   initialState,
   LOCAL_PREFIX,
@@ -116,7 +116,7 @@ function reducer(s: ConversationState, a: Action): ConversationState {
     case 'turns':
       return applyTurns(s, a.turns)
     case 'subagents':
-      return applySubagents(s, a.children)
+      return mergeSubagents(s, a.children)
     case 'jobs':
       return applyJobs(s, a.jobs)
     case 'local-user':
@@ -384,8 +384,7 @@ export function useConversation(
       let reconnect = false
       while (!signal.aborted) {
         if (reconnect) {
-          // Subagent events are never replayed: catch up on what happened while disconnected.
-          void loadSubagents()
+          // Catch up on what happened while disconnected (subagents: once the stream is open).
           void loadJobs()
           void loadRecentTurns()
         }
@@ -413,6 +412,8 @@ export function useConversation(
           if (res.ok && res.body) {
             setConnection('live')
             openedAt = Date.now()
+            // Subagent events are never replayed: this read has what happened before the stream was open, the events what comes after.
+            void loadSubagents()
             for await (const message of readSse(res.body)) {
               let event: OAISessionEvent
               try {

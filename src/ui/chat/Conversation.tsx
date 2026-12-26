@@ -116,7 +116,7 @@ const styles = stylex.create({
   page: { blockSize: '100%', minBlockSize: 0 },
   column: { flexGrow: 1, minInlineSize: 0 },
   // Room for the view chips above the trajectory's own toolbar.
-  belowChips: { paddingBlockStart: 36 },
+  belowChips: { paddingBlockStart: 44 },
   chat: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
   views: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%', position: 'relative' },
   // Both views stay mounted; the inactive one keeps its box (and its scroll position) but is not shown.
@@ -577,7 +577,8 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
             scrollButton={<StreamScrollButton />}
             composer={
               <VStack gap={2}>
-              {state.status === 'in_progress' && <CanvasProgressCard label="Working…" live onStop={onStop} />}
+              {/* Only beside a canvas: elsewhere the chat and the Stop button say it. */}
+              {focused && state.status === 'in_progress' && <CanvasProgressCard label="Working…" live onStop={onStop} />}
               {composer}
               </VStack>
             }
@@ -713,7 +714,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
       {failure?.limit && <UsageLimitBanner message={failure.message} />}
       {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={() => failure.retry?.()} />}
       <VStack xstyle={styles.views}>
-        {!blank && <ViewTabs views={VIEWS} value={view} onChange={setView} />}
+        {!blank && <ViewTabs views={VIEWS} value={view} onChange={setView} hasFade={shown === 'chat'} />}
         <VStack xstyle={[styles.chat, shown !== 'chat' && styles.inactive]} inert={shown !== 'chat'} data-testid="chat-pane">
           {chatLayout}
         </VStack>
