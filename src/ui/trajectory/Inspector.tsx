@@ -5,6 +5,7 @@
  * Duration, Input, Output, Thinking and Timing. What Agentry did not record
  * says so ("Not recorded", "Not available"); nothing is estimated.
  */
+import { useModelName } from '@/coding/use-harnesses'
 import { isDelegation } from '@/chat/delegation'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -66,6 +67,7 @@ function Usage({ usage }: { usage?: OAITokenUsage }) {
 }
 
 export function Inspector({ record, onShowInChat }: { record: TrajectoryRecord; onShowInChat(record: TrajectoryRecord): void }) {
+  const nameOf = useModelName(record.model?.includes('/') === true)
   const status = STATUS[record.status]
   const duration = record.startedAt !== undefined && record.endedAt !== undefined ? formatSeconds(record.endedAt - record.startedAt) : null
   const kind = record.subKind ?? record.kind
@@ -91,7 +93,7 @@ export function Inspector({ record, onShowInChat }: { record: TrajectoryRecord; 
       {record.name !== undefined && isDelegation(record.name) && (record.model !== undefined || record.prompt !== undefined) && (
         <Section title="Subagent">
           <VStack gap={2} data-testid="inspector-subagent">
-            <Row label="Model" value={record.model ?? NOT_RECORDED} />
+            <Row label="Model" value={record.model === undefined ? NOT_RECORDED : nameOf(record.model)} />
             {record.prompt !== undefined && <Text size="sm">{record.prompt}</Text>}
           </VStack>
         </Section>

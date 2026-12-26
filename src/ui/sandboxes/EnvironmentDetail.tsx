@@ -27,12 +27,12 @@ import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { ArrowDownTrayIcon, ArrowUpTrayIcon, ChatBubbleLeftEllipsisIcon, EyeIcon, EyeSlashIcon, PencilIcon, PlayIcon, StopIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useChatHref } from '@/ui/shared/page-scope'
 import { useSectionHref } from '@/ui/shell/section-href'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import type { EnvironmentFile, SandboxEnvironment, SandboxPlace, SandboxTemplate } from '@/api/types'
+import type { EnvironmentFile, SandboxEnvironment, SandboxPlace, SandboxServiceList, SandboxTemplate } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { Terminal } from '@/ui/terminal/Terminal'
 import { sessionTitle } from '@/ui/shell/group'
@@ -47,8 +47,11 @@ import { RenameEnvironmentDialog } from './RenameEnvironmentDialog'
 import { NetworkPanel } from './NetworkPanel'
 import { SandboxSkills } from './SandboxSkills'
 import { SnapshotsPanel } from './SnapshotsPanel'
+import { markUnreachable, namePlaces, placeOf } from '@/sandboxes/services'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { ago, cardName, statusLine, templateFacts, unavailablePlace } from './overview'
 import { useEnvironmentChats } from './use-environment-chats'
+import { cached, remember } from '@/ui/page-cache'
 import { canChatIn, formatBytes, gpuLabel, providerTitle, setupProgressText, shortDate, shortId, templateNetworkMode, toBase64 } from './format'
 import { Entrance } from '@/ui/shared/Entrance'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
@@ -89,11 +92,19 @@ const SETTLING_POLL_MS = 3000
 /** A sandbox the server is still creating: nothing can start, stop or list files yet. */
 const isSettingUp = (env: SandboxEnvironment): boolean => env.status === 'pending' || env.sandbox?.state === 'provisioning'
 
+/** The list shows what it last had before it loads again, so a deleted sandbox must leave that too. */
+function forgetEnvironment(id: string) {
+  const list = cached<SandboxEnvironment[]>('sandboxes.environments')
+  if (list) remember('sandboxes.environments', list.filter((e) => e.id !== id))
+}
+
 export function EnvironmentDetail({ environmentId }: { environmentId: string }) {
   const router = useRouter()
   const href = useSectionHref()
   const chatHref = useChatHref()
-  const [env, setEnv] = useState<SandboxEnvironment | null>(null)
+  const [loadedEnv, setEnv] = useState<SandboxEnvironment | null>(null)
+  const [services, setServices] = useState<SandboxServiceList | null>(null)
+  const env = useMemo(() => (loadedEnv === null ? null : markUnreachable([loadedEnv], services)[0] ?? null), [loadedEnv, services])
   const [files, setFiles] = useState<EnvironmentFile[] | null>(null)
   const [next, setNext] = useState<string | undefined>()
   const [missing, setMissing] = useState(false)
@@ -106,6 +117,9 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const [confirmReset, setConfirmReset] = useState(false)
   const [keepWorkspace, setKeepWorkspace] = useState(true)
   const [places, setPlaces] = useState<SandboxPlace[]>([])
+  /** The desktop app: the server is this computer. */
+  const inApp = useInDesktopApp()
+  const [hasHost, setHasHost] = useState(false)
   const [acting, setActing] = useState<'start' | 'stop' | 'reset' | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [choosingBrowser, setChoosingBrowser] = useState(false)
@@ -166,8 +180,11 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   useEffect(() => {
     void (async () => {
       try {
-        const page = await api.listSandboxProviders()
-        setPlaces(page.data.flatMap((p) => p.places ?? []))
+        const [page, list] = await Promise.all([api.listSandboxProviders(), Promise.resolve().then(() => api.listSandboxServices()).catch(() => null)])
+        const known = list?.data === undefined ? null : list
+        setServices(known)
+        setPlaces(namePlaces(page.data.flatMap((p) => p.places ?? []), known))
+        setHasHost(page.data.some((p) => p.name === 'host'))
       } catch {
         setPlaces([])
       }
@@ -182,9 +199,9 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
       }
     })()
   }, [])
-  const place = places.find((pl) => pl.id === env?.sandbox?.place)
-  const placeDown = env ? unavailablePlace(env, places) : undefined
-  const placeName = place?.name ?? env?.sandbox?.place ?? ''
+  const place = env ? placeOf(env, places) : undefined
+  const placeDown = env?.unreachable !== undefined ? { name: '', reason: env.unreachable } : env ? unavailablePlace(env, places) : undefined
+  const placeName = place?.name ?? ''
   const gpuText = gpuLabel(typeof env?.sandbox?.gpus === 'number' ? env.sandbox.gpus : undefined) ?? (env?.sandbox?.gpus === 'all' ? 'All GPUs' : null)
   const canReset = place?.capabilities.reset !== false
   // A place that cannot keep files across a reset (E2B) deletes them: no keep-files choice, and the request says so.
@@ -249,13 +266,21 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   async function remove(deleteSnapshots: boolean) {
     try {
       await api.deleteSandboxEnvironment(environmentId, { deleteSnapshots })
-      router.push(href('/sandboxes'))
+      forgetEnvironment(environmentId)
+      // Back must not lead to the page of a deleted sandbox.
+      router.replace(href('/sandboxes'))
     } catch (err) {
       setConfirmDelete(false)
       setError(err instanceof ApiError ? err.message : 'Could not delete the sandbox.')
     }
   }
 
+  // Opened from a sign-in card (?screen=control): take control once the screen shows.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('screen') === 'control') screenControlRequest.ask()
+  }, [])
+
+  // No hook below this line: a deleted sandbox ends here.
   if (missing) {
     return (
       <div style={{ width: '100%', maxWidth: COLUMN_WIDTH, margin: '0 auto', padding: PAGE_PADDING }}>
@@ -293,10 +318,6 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
       controllingText="You are in control. An agent using this desktop waits until you stop."
     />
   )
-  // Opened from a sign-in card (?screen=control): take control once the screen shows.
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('screen') === 'control') screenControlRequest.ask()
-  }, [])
   const blockedCount = networkSummary?.blocked ?? 0
   const tabs = [
     ...(isDesktop ? [{ value: 'screen', label: 'Screen' }] : []),
@@ -317,7 +338,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
     <section aria-label="About" {...stylex.props(layout.aboutBox)}>
       <VStack gap={3}>
         <Heading level={2}>About</Heading>
-        <DefinitionRow label="Runs on">{env.provider === 'local' ? 'This server' : placeName || providerTitle(env.provider)}</DefinitionRow>
+        {env.provider === 'sandbox' ? placeName && <DefinitionRow label="Runs on">{placeName}</DefinitionRow> : inApp && <DefinitionRow label="Runs on">{env.provider === 'local' && hasHost ? "Agentry's folder" : providerTitle(env.provider)}</DefinitionRow>}
         {env.template_id && <DefinitionRow label="Template">{template?.name || 'Deleted template'}</DefinitionRow>}
         {isDesktop && (
           <DefinitionRow label="Browser">
@@ -434,6 +455,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
   const snapshotsPanel = (
     <SnapshotsPanel
       environmentId={environmentId}
+      {...(env?.provider_metadata?.service_id ? { serviceId: env.provider_metadata.service_id } : {})}
       levels={snapshotLevels}
       canSave={state === 'running' || state === 'stopped'}
       onCount={setSnapshotCount}
@@ -491,7 +513,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
         </HStack>
         {env?.error && state !== 'failed' && <Banner status="error" title={env.error} />}
         {state === 'unknown' && <Banner status="warning" title="Agentry Sandbox is not answering, so this sandbox's state is unknown." />}
-        {placeDown && <Banner status="warning" title={`${placeDown.name} is unavailable`} description={`${placeDown.reason ? `${placeDown.reason}. ` : ''}Its stored state may be out of date, so Start, Stop and Reset are hidden until it answers again.`} />}
+        {placeDown && <Banner status="warning" title={placeDown.name === '' ? placeDown.reason ?? '' : `${placeDown.name} is unavailable`} description={`${placeDown.name !== '' && placeDown.reason ? `${placeDown.reason}. ` : ''}Its stored state may be out of date, so Start, Stop and Reset are hidden until it answers again.`} />}
         {error !== null && <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />}
 
         <div {...stylex.props(layout.columns)}>
@@ -548,6 +570,7 @@ export function EnvironmentDetail({ environmentId }: { environmentId: string }) 
       <DeleteEnvironmentDialog
         environmentId={environmentId}
         name={env ? cardName(env) : 'this sandbox'}
+        isElsewhere={env?.provider_metadata?.['made_elsewhere'] === '1'}
         isOpen={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         onConfirm={(deleteSnapshots) => void remove(deleteSnapshots)}

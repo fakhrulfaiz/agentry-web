@@ -12,7 +12,7 @@ import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 /** The words under the switch when it cannot be turned on, or `null`. */
 export function handOverBlock(delegationOn: boolean, signedIn: boolean | null): string | null {
   if (!delegationOn) return 'Turn on delegation first'
-  if (signedIn === false) return 'Sign in to a coding tool first'
+  if (signedIn === false) return 'Sign in to a connected agent first'
   return null
 }
 

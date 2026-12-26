@@ -12,30 +12,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Text } from '@astryxdesign/core/Text'
 import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
-import {
-  ArrowDownTrayIcon,
-  CheckIcon,
-  ClipboardDocumentIcon,
-  CodeBracketIcon,
-  DocumentIcon,
-  DocumentTextIcon,
-  FolderIcon,
-  GlobeAltIcon,
-  ListBulletIcon,
-  UserGroupIcon,
-  WindowIcon,
-  PhotoIcon,
-  PlusIcon,
-  CommandLineIcon,
-  TableCellsIcon,
-  XMarkIcon,
-  HomeIcon,
-  PencilSquareIcon,
-  DocumentMagnifyingGlassIcon,
-  ChevronRightIcon,
-  FilmIcon,
-  ComputerDesktopIcon,
-} from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, ArrowTopRightOnSquareIcon, CheckIcon, ChevronRightIcon, ClipboardDocumentIcon, CodeBracketIcon, CommandLineIcon, ComputerDesktopIcon, DocumentIcon, DocumentMagnifyingGlassIcon, DocumentTextIcon, FilmIcon, FolderIcon, GlobeAltIcon, HomeIcon, ListBulletIcon, PencilSquareIcon, PhotoIcon, PlayCircleIcon, PlusIcon, TableCellsIcon, UserGroupIcon, WindowIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent, type SVGProps } from 'react'
@@ -50,6 +27,8 @@ import { usePanelConversation } from '@/chat/panel-data'
 import { todoCount } from '@/chat/todos'
 import { PlanTab, SubagentTab, TasksTab } from './PanelTabs'
 import { BROWSER_TITLE, BROWSER_VIEW, BrowserTab } from './BrowserView'
+import { SCREEN_TITLE, SCREEN_VIEW, ScreenView } from './ScreenView'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { JobTab } from './JobView'
 import { PortPreview, PREVIEW_TITLE, PREVIEW_VIEW } from './PortPreview'
 import { isLiveJob, parseJobViewKey } from '@/chat/jobs'
@@ -61,7 +40,6 @@ import { RendererBody } from './renderers'
 import { useOpenFile } from '@/chat/open-file'
 import { isSheetFile } from '@/chat/sheet-file'
 import { FileCanvas, opensInCanvas } from './FileCanvas'
-import { Button } from '@astryxdesign/core/Button'
 
 const SLIDE_MS = '220ms'
 
@@ -80,21 +58,32 @@ const styles = stylex.create({
     flexShrink: 0,
     display: 'flex',
     minHeight: 0,
-    padding: { default: '8px 8px 8px 0', '@media (max-width: 767px)': 0 },
     boxSizing: 'border-box',
     backgroundColor: { default: 'transparent', '@media (max-width: 767px)': colorVars['--color-background-body'] },
   }),
-  grip: { width: 8, flexShrink: 0, cursor: 'col-resize', display: { default: 'block', '@media (max-width: 767px)': 'none' } },
+  // The pane sits flush against the chat; the grip is a thin strip over its divider that lights up when it can be dragged.
+  grip: {
+    position: 'absolute',
+    insetBlock: 0,
+    insetInlineStart: -2,
+    width: 5,
+    zIndex: 1,
+    cursor: 'col-resize',
+    display: { default: 'block', '@media (max-width: 767px)': 'none' },
+    backgroundColor: { default: 'transparent', ':hover': colorVars['--color-accent'], ':focus-visible': colorVars['--color-accent'] },
+    outlineStyle: 'none',
+    transitionProperty: 'background-color',
+    transitionDuration: { default: '120ms', '@media (prefers-reduced-motion: reduce)': '0s' },
+  },
   card: {
     flex: 1,
     minWidth: 0,
     display: 'flex',
     flexDirection: 'column',
     overflow: 'hidden',
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: colorVars['--color-border'],
-    borderRadius: radiusVars['--radius-container'],
+    borderInlineStartWidth: { default: 1, '@media (max-width: 767px)': 0 },
+    borderInlineStartStyle: 'solid',
+    borderInlineStartColor: colorVars['--color-border'],
     backgroundColor: colorVars['--color-background-card'],
   },
   header: { display: 'flex', alignItems: 'center', gap: 12, padding: '12px 12px 12px 16px', flexShrink: 0 },
@@ -273,7 +262,7 @@ function FileView({
               <ToggleButton value="code" label={codeId === 'docx' ? 'Text' : 'Code'} />
             </ToggleButtonGroup>
           )}
-          {onOpenCanvas && opensInCanvas(path) && <Button label="Open in canvas" size="sm" variant="secondary" onClick={() => onOpenCanvas(path)} />}
+          {onOpenCanvas && opensInCanvas(path) && <IconButton label="Open in canvas" tooltip="Open in canvas" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" variant="ghost" onClick={() => onOpenCanvas(path)} />}
           <IconButton label={copied ? 'Copied' : 'Copy'} tooltip={copied ? 'Copied' : 'Copy'} variant="ghost" size="sm" icon={<Icon icon={copied ? CheckIcon : ClipboardDocumentIcon} size="sm" />} onClick={() => void copy()} />
           <IconButton label="Download" tooltip="Download" variant="ghost" size="sm" href={fileUrl(sessionId, path, true)} icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} />
           <IconButton label="Files" tooltip="Files" variant="ghost" size="sm" icon={<Icon icon={FolderIcon} size="sm" />} onClick={actions.toggleTree} />
@@ -327,6 +316,8 @@ const hostOf = (url: string) => {
 
 /** The panel's home: what this chat's workspace holds, each row with its live status. */
 function StartPage({ canTerminal, fileCount }: { canTerminal: boolean; fileCount: number }) {
+  // This computer's screen is only shown in the desktop app.
+  const inApp = useInDesktopApp()
   const { state, actions } = usePreviewPanel()
   const { tasks, todos, browser, jobs } = usePanelConversation()
   const running = tasks.filter((t) => t.status === 'running').length + jobs.filter(isLiveJob).length
@@ -348,7 +339,7 @@ function StartPage({ canTerminal, fileCount }: { canTerminal: boolean; fileCount
           disabled={!canTerminal}
         />
         <StartRow
-          icon={ComputerDesktopIcon}
+          icon={PlayCircleIcon}
           title="Preview"
           description={canTerminal ? undefined : 'Needs a sandbox chat'}
           onOpen={() => actions.openView(PREVIEW_VIEW, PREVIEW_TITLE)}
@@ -360,6 +351,7 @@ function StartPage({ canTerminal, fileCount }: { canTerminal: boolean; fileCount
           status={browser.running ? 'Browsing…' : browser.current ? hostOf(browser.current.url) : undefined}
           onOpen={() => actions.openView(BROWSER_VIEW, BROWSER_TITLE)}
         />
+        {inApp && <StartRow icon={ComputerDesktopIcon} title={SCREEN_TITLE} onOpen={() => actions.openView(SCREEN_VIEW, SCREEN_TITLE)} />}
       </div>
       <div {...stylex.props(styles.startSection)}>
         <span {...stylex.props(styles.startHeading)}><Text type="supporting" weight="medium" color="secondary">This chat</Text></span>
@@ -380,7 +372,8 @@ function viewIcon(key: string): IconType {
   if (isCanvasViewKey(key)) return WindowIcon
   if (key.startsWith('diff:')) return DocumentMagnifyingGlassIcon
   if (key === BROWSER_VIEW) return GlobeAltIcon
-  if (key === PREVIEW_VIEW) return ComputerDesktopIcon
+  if (key === SCREEN_VIEW) return ComputerDesktopIcon
+  if (key === PREVIEW_VIEW) return PlayCircleIcon
   return DocumentIcon
 }
 
@@ -398,11 +391,13 @@ function Tab({
   )
 }
 
-export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: { sessionId: string; idle: boolean; environmentId?: string; onOpenCanvas?: (path: string) => void }) {
+/** `sessionId` is null for a chat with no message yet: only this computer's screen can be shown then. */
+export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: { sessionId: string | null; idle: boolean; environmentId?: string; onOpenCanvas?: (path: string) => void }) {
   const { state, actions } = usePreviewPanel()
   const [entries, setEntries] = useState<{ path: string; size?: number }[]>([])
   const [reloadKey, setReloadKey] = useState(0)
   const load = useCallback(() => {
+    if (sessionId === null) return
     api.listSessionArtifacts(sessionId).then((l) => setEntries(l.data), () => setEntries([]))
   }, [sessionId])
   const wasIdle = useRef(idle)
@@ -418,7 +413,7 @@ export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: {
   activeRef.current = state.active
   const watchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => { clearTimeout(watchTimer.current) }, [])
-  useFileWatch(sessionId, state.open, (paths) => {
+  useFileWatch(sessionId ?? '', state.open && sessionId !== null, (paths) => {
     clearTimeout(watchTimer.current)
     watchTimer.current = setTimeout(() => {
       load()
@@ -485,7 +480,7 @@ export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: {
       <div {...stylex.props(styles.card)}>
         <div {...stylex.props(styles.strip)}>
           <div role="tablist" aria-label="Open tabs" {...stylex.props(styles.tabs)}>
-            <Tab icon={HomeIcon} label="Start" home active={state.active === 'start'} onSelect={actions.showStart} />
+            {sessionId !== null && <Tab icon={HomeIcon} label="Start" home active={state.active === 'start'} onSelect={actions.showStart} />}
             {state.filesOpen && <Tab icon={FolderIcon} label="Files" active={showingFiles} onSelect={actions.showFiles} onClose={actions.closeFiles} />}
             {state.tabs.map((t) => (
               <Tab key={t.path} icon={kindOf(t.path, renderersFor(basename(t.path)).default).icon} label={basename(t.path)} active={state.active === t.path} onSelect={() => actions.openFile(t.path)} onDoubleClick={() => actions.pinTab(t.path)} onClose={() => actions.closeTab(t.path)} />
@@ -494,7 +489,7 @@ export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: {
               <Tab key={t.key} icon={CommandLineIcon} label={t.title} active={state.active === `term:${t.key}`} onSelect={() => actions.selectTerminal(t.key)} onClose={() => actions.closeTerminal(t.key)} />
             ))}
             {state.views.map((v) => (
-              <Tab key={v.key} icon={viewIcon(v.key)} label={v.title} active={state.active === `view:${v.key}`} onSelect={() => actions.openView(v.key, v.title)} onClose={() => actions.closeView(v.key)} />
+              <Tab key={v.key} icon={viewIcon(v.key)} label={v.title} active={state.active === `view:${v.key}`} onSelect={() => actions.openView(v.key, v.title)} onClose={() => { actions.closeView(v.key); if (sessionId === null) actions.close() }} />
             ))}
           </div>
           <div {...stylex.props(styles.stripEnd)}>
@@ -502,11 +497,13 @@ export function PreviewPanel({ sessionId, idle, environmentId, onOpenCanvas }: {
             <IconButton label="Close panel" tooltip="Close panel" variant="ghost" size="sm" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={actions.close} />
           </div>
         </div>
-        {state.active === 'start' ? (
+        {sessionId === null ? (
+          activeView?.key === SCREEN_VIEW && <div {...stylex.props(styles.filesPage, styles.fillPage)}><ScreenView /></div>
+        ) : state.active === 'start' ? (
           <StartPage canTerminal={environmentId !== undefined} fileCount={entries.length} />
         ) : activeView ? (
-          <div {...stylex.props(styles.filesPage, (activeView.key === BROWSER_VIEW || activeView.key === PREVIEW_VIEW || isCanvasViewKey(activeView.key)) && styles.fillPage)}>
-            {isCanvasViewKey(activeView.key) ? <CanvasView key={activeView.key} viewKey={activeView.key} /> : activeView.key === 'changes' ? <ChangesTab sessionId={sessionId} /> : parseDiffKey(activeView.key) ? <DiffView sessionId={sessionId} {...parseDiffKey(activeView.key)!} /> : activeView.key === 'tasks' ? <TasksTab /> : activeView.key === 'plan' ? <PlanTab /> : activeView.key === BROWSER_VIEW ? <BrowserTab sessionId={sessionId} /> : activeView.key === PREVIEW_VIEW && environmentId !== undefined ? <PortPreview environmentId={environmentId} /> : parseJobViewKey(activeView.key) !== null ? <JobTab key={activeView.key} sessionId={sessionId} jobId={parseJobViewKey(activeView.key)!} /> : <SubagentTab subagentId={activeView.key.slice(4)} />}
+          <div {...stylex.props(styles.filesPage, (activeView.key === BROWSER_VIEW || activeView.key === SCREEN_VIEW || activeView.key === PREVIEW_VIEW || isCanvasViewKey(activeView.key)) && styles.fillPage)}>
+            {isCanvasViewKey(activeView.key) ? <CanvasView key={activeView.key} viewKey={activeView.key} /> : activeView.key === 'changes' ? <ChangesTab sessionId={sessionId} /> : parseDiffKey(activeView.key) ? <DiffView sessionId={sessionId} {...parseDiffKey(activeView.key)!} /> : activeView.key === 'tasks' ? <TasksTab /> : activeView.key === 'plan' ? <PlanTab /> : activeView.key === BROWSER_VIEW ? <BrowserTab sessionId={sessionId} /> : activeView.key === SCREEN_VIEW ? <ScreenView /> : activeView.key === PREVIEW_VIEW && environmentId !== undefined ? <PortPreview environmentId={environmentId} /> : parseJobViewKey(activeView.key) !== null ? <JobTab key={activeView.key} sessionId={sessionId} jobId={parseJobViewKey(activeView.key)!} /> : <SubagentTab subagentId={activeView.key.slice(4)} />}
           </div>
         ) : onTerminal ? null : showingFiles ? (
           <div {...stylex.props(styles.filesPage)}>

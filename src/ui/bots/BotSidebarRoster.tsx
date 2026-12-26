@@ -11,8 +11,10 @@ import { StackItem } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { SideNavItem } from '@astryxdesign/core/SideNav'
-import { Spinner } from '@astryxdesign/core/Spinner'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
+import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useProblems } from '@/problems/use-problems'
@@ -22,7 +24,11 @@ import type { StyleXStyles } from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { BotAvatar, botMascotOf } from './BotAvatar'
-import { WithStatusMark } from './BotStatusMark'
+import { brainOf } from '@/coding/brain'
+import { WithBrainMark } from './BrainMark'
+import { WithStatusMark, statusVariant, statusWords } from './BotStatusMark'
+import type { RoomStatus } from './room-status'
+import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { liveThumbs } from './live-thumbs'
 import { LiveScreenThumb } from '@/ui/shared/LiveScreenThumb'
 import { IconTile } from '@/ui/shared/IconTile'
@@ -66,10 +72,19 @@ function RosterSection({ section, renderRow, rowFor, onRename, onDelete }: {
   onDelete(): void
 }) {
   const [folded, setFolded] = useFolded(section.id)
+  const statuses = section.bots.map((bot) => rowFor(bot)?.status)
+  const attention: RoomStatus | undefined = statuses.find((v) => v === 'needs you') ?? statuses.find((v) => v === 'working' || v === 'queued')
+  const variant = attention === undefined ? null : statusVariant(attention)
+  const folding = folded ? (
+    <HStack gap={1} vAlign="center">
+      <Text type="supporting" color="secondary">{section.bots.length}</Text>
+      {attention !== undefined && variant !== null && <StatusDot variant={variant} isPulsing label={statusWords(attention)} tooltip={statusWords(attention)} />}
+    </HStack>
+  ) : undefined
   return (
     <VStack gap={0}>
       <HStack gap={1} vAlign="center">
-        <StackItem size="fill"><SectionHeader label={section.label} isOpen={!folded} onToggle={() => setFolded(!folded)} /></StackItem>
+        <StackItem size="fill"><SectionHeader label={section.label} isOpen={!folded} onToggle={() => setFolded(!folded)} trailing={folding} /></StackItem>
         {section.department !== null && (
           <MoreMenu label={`Actions for ${section.label}`} size="sm" alignment="end" items={[
             { label: 'Rename', onClick: onRename },
@@ -95,6 +110,8 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
   const [renaming, setRenaming] = useState<BotDepartment | null | undefined>(undefined)
   const [deleting, setDeleting] = useState<BotDepartment | null>(null)
   const [menuError, setMenuError] = useState<string | null>(null)
+  const [density, setDensity] = useStoredChoice<'comfortable' | 'compact'>('bot-roster-density', 'comfortable', ['comfortable', 'compact'])
+  const isCompact = density === 'compact'
 
   useEffect(() => {
     const reload = () => { void refresh() }
@@ -112,6 +129,19 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
     const time = timeText(row.lastAt)
     const href = chatHref(row.bot.id)
     const thumb = thumbs.get(row.bot.id)
+    if (isCompact) {
+      return (
+        <Tooltip key={row.bot.id} placement="end" content={[row.subtitle, time].filter((part) => part !== undefined && part !== '').join(' · ')}>
+          <ListItem
+            label={<HStack gap={1} vAlign="center"><Text weight="semibold">{row.bot.name}</Text>{row.bot.crowned === true && <Text aria-label="Crowned">👑</Text>}</HStack>}
+            startContent={<WithBrainMark brain={brainOf(row.bot)}><WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} isSelected={pathname === href} /></WithStatusMark></WithBrainMark>}
+            href={href}
+            isSelected={pathname === href}
+            onClickCapture={(e) => { e.preventDefault(); router.push(href) }}
+          />
+        </Tooltip>
+      )
+    }
     return (
       <ListItem
         key={row.bot.id}
@@ -127,7 +157,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
             />
           </VStack>
         )}
-        startContent={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="md" label={row.bot.name} /></WithStatusMark>}
+        startContent={<WithBrainMark brain={brainOf(row.bot)}><WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="md" label={row.bot.name} isSelected={pathname === href} /></WithStatusMark></WithBrainMark>}
         endContent={
           <HStack gap={1} vAlign="center">
             {time !== undefined && <Text type="supporting" color="secondary">{time}</Text>}
@@ -159,7 +189,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
               label={row.bot.name}
               size="sm"
               href={href}
-              icon={<WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} /></WithStatusMark>}
+              icon={<WithBrainMark brain={brainOf(row.bot)}><WithStatusMark status={row.status}><BotAvatar {...botMascotOf(row.bot)} size="sm" label={row.bot.name} isSelected={selected} /></WithStatusMark></WithBrainMark>}
               isSelected={selected}
               onClick={(e) => { e.preventDefault(); router.push(href) }}
             />
@@ -184,6 +214,11 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
           onChange={setQuery}
         />
         <MoreMenu
+          label="Roster view"
+          size="sm"
+          items={[{ label: isCompact ? 'Comfortable rows' : 'Compact rows', onClick: () => setDensity(isCompact ? 'comfortable' : 'compact') }]}
+        />
+        <MoreMenu
           label="New"
           size="sm"
           icon={<PlusIcon />}
@@ -196,7 +231,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
         />
       </HStack>
       {(addError ?? menuError ?? error) !== null && <Banner status="error" title={addError ?? menuError ?? error ?? ''} />}
-      {!loaded && <Spinner size="sm" label="Loading your bots…" />}
+      {!loaded && <RosterSkeleton />}
       <SideNavItem
         label="Inbox"
         size="sm"
@@ -221,6 +256,20 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
       ))}
       <DepartmentNameDialog isOpen={renaming !== undefined} department={renaming ?? null} onClose={() => setRenaming(undefined)} onDone={() => void refresh()} />
       <DeleteDepartmentDialog department={deleting} botCount={deleting === null ? 0 : bots.filter((bot) => bot.department_id === deleting.id).length} onClose={() => setDeleting(null)} onDone={() => void refresh()} />
+    </VStack>
+  )
+}
+
+/** Rows in the shape of the roster (avatar, a name) while it loads; the lines are staggered so they shimmer in turn. */
+export function RosterSkeleton() {
+  return (
+    <VStack gap={2} role="status" aria-label="Loading your bots">
+      {[0, 1, 2, 3].map((index) => (
+        <HStack key={index} gap={2} vAlign="center">
+          <Skeleton width={28} height={28} radius="rounded" index={index} />
+          <Skeleton width={`${String(64 - index * 9)}%`} height={14} index={index} />
+        </HStack>
+      ))}
     </VStack>
   )
 }

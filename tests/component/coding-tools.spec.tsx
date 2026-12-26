@@ -19,6 +19,33 @@ afterEach(() => {
 const tool = (over: Record<string, unknown> = {}) => ({ id: 'codex', name: 'Codex', signed_in: false, sign_in: 'device', updated_at: null, model: null, plan: [], plan_seen_at: null, ...over })
 const list = (data: unknown[]) => ({ object: 'list', data, preferred: null, secrets_enabled: true })
 
+describe('an agent that takes a key', () => {
+  it('asks whose key, the key and the model, and shows the key as saved', async () => {
+    const user = userEvent.setup()
+    const opencode = (over: Record<string, unknown> = {}) => tool({ id: 'opencode', name: 'OpenCode', sign_in: 'key', needs_model: true, keys: [{ env: 'OPENROUTER_API_KEY', label: 'OpenRouter' }, { env: 'OPENAI_API_KEY', label: 'OpenAI' }], ...over })
+    let sent: unknown
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url, 'http://x').pathname.replace('/api/agentry/agents/coding-tools', '')
+      if (path === '' && (init?.method ?? 'GET') === 'GET') return Response.json(list([sent === undefined ? opencode() : opencode({ signed_in: true, updated_at: 1_795_000_000, model: 'a/b' })]))
+      if (path === '/opencode/key') {
+        sent = JSON.parse(String(init?.body))
+        return Response.json(opencode({ signed_in: true, updated_at: 1_795_000_000, model: 'a/b' }))
+      }
+      return Response.json({ error: { code: 'nope', message: 'nope' } }, { status: 404 })
+    }))
+    render(<CodingTools />)
+    await user.click(await screen.findByRole('button', { name: 'Add a key for OpenCode' }))
+    await user.type(screen.getByLabelText('API key'), 'sk-1234567890')
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
+    await user.type(screen.getByLabelText('Model'), 'a/b')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/^Key saved/)).toBeInTheDocument()
+    expect(sent).toEqual({ name: 'OPENROUTER_API_KEY', key: 'sk-1234567890', model: 'a/b' })
+    expect(isAllowed('POST', '/agents/coding-tools/opencode/key')).toBe(true)
+    expect(screen.queryByDisplayValue('sk-1234567890')).toBeNull()
+  })
+})
+
 describe('Codex sign-in', () => {
   it('shows the code to type and finishes by itself', async () => {
     const user = userEvent.setup()
@@ -59,7 +86,7 @@ describe('Codex sign-in', () => {
     render(<CodingTools />)
     await user.click(await screen.findByRole('button', { name: 'Sign in to Codex' }))
     expect(await screen.findByRole('button', { name: 'Get a new code' }, { timeout: 6000 })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('not open any more')
+    expect(screen.getByText(/not open any more/)).toHaveAttribute('role', 'alert')
   }, 12000)
 })
 
@@ -180,5 +207,126 @@ describe('Git name and email', () => {
     render(<CodingTools />)
     await screen.findByText('Codex')
     expect(screen.getByRole('button', { name: 'Set' })).toBeInTheDocument()
+  })
+})
+
+describe('ACP tools', () => {
+  it('the models route is allowed for a coding tool, POST only', () => {
+    expect(isAllowed('POST', '/agents/coding-tools/opencode/models')).toBe(true)
+    expect(isAllowed('GET', '/agents/coding-tools/opencode/models')).toBe(false)
+  })
+
+  const gemini = (over: Record<string, unknown> = {}) => tool({ id: 'gemini', name: 'Gemini CLI', sign_in: 'terminal', protocol: 'acp', installed: true, signed_in: true, ...over })
+
+  it('Connect agents shows Installed or Not installed, with no Connect button, and the install command when given', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(list([gemini(), gemini({ id: 'opencode', name: 'OpenCode', installed: false, signed_in: false, install_command: 'npm i -g opencode-ai' })]))))
+    render(<CodingTools />)
+    expect(await screen.findByText('Installed')).toBeInTheDocument()
+    expect(screen.getByText('Not installed')).toBeInTheDocument()
+    expect(screen.getByText('npm i -g opencode-ai')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull()
+    // Only the installed tool has a model control, and it is not offered for the missing one.
+    expect(screen.queryByLabelText('OpenCode default model')).toBeNull()
+  })
+
+  it('an installed tool offers its found models and saves the choice; a failed look falls back to a text field', async () => {
+    const user = userEvent.setup()
+    const saved: unknown[] = []
+    let models: unknown = { ok: true, models_state: 'confirmed', models: [{ id: 'opencode/deepseek-v4.1-flash-free', label: 'DeepSeek Flash (free)' }] }
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url, 'http://x').pathname.replace('/api/agentry/agents/coding-tools', '')
+      if (path === '/opencode/models') return Response.json(models)
+      if (path === '/opencode') { saved.push(JSON.parse(String(init?.body))); return Response.json(gemini({ id: 'opencode', name: 'OpenCode', model: 'opencode/deepseek-v4.1-flash-free' })) }
+      return Response.json(list([gemini({ id: 'opencode', name: 'OpenCode' })]))
+    }))
+    const first = render(<CodingTools />)
+    await user.click(await screen.findByRole('combobox', { name: 'OpenCode default model' }))
+    await user.click(await screen.findByRole('option', { name: 'DeepSeek Flash (free)' }))
+    await waitFor(() => expect(saved).toEqual([{ model: 'opencode/deepseek-v4.1-flash-free' }]))
+    first.unmount()
+    models = { ok: false, models: [], models_state: 'failed', error: 'x' }
+    render(<CodingTools />)
+    expect(await screen.findByRole('textbox', { name: 'OpenCode default model' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Refresh OpenCode models' })).toBeInTheDocument()
+  })
+
+  it('Kanban never offers a missing ACP tool', async () => {
+    const { isMissingAcp } = await import('@/coding/tools')
+    const { assigneeOptions } = await import('@/kanban/coding')
+    expect(isMissingAcp(gemini() as never)).toBe(false)
+    expect(isMissingAcp(gemini({ installed: false }) as never)).toBe(true)
+    expect(isMissingAcp(tool() as never)).toBe(false)
+    const options = assigneeOptions([], [tool({ signed_in: true }), gemini()] as never, '')
+    expect(JSON.stringify(options)).toContain('Codex')
+    expect(JSON.stringify(options)).not.toContain('Gemini')
+  })
+  it('the @ menu lists an ACP tool with why it cannot run: missing, or not on This computer', async () => {
+    const { renderHook, waitFor: wait } = await import('@testing-library/react')
+    const { useCodingMentions } = await import('@/ui/chat/use-coding-mentions')
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('/environments')
+      ? Response.json({ object: 'list', data: [{ id: 'env_host', provider: 'host' }, { id: 'env_sbx', provider: 'sandbox' }] })
+      : Response.json(list([gemini(), gemini({ id: 'opencode', name: 'OpenCode', installed: false, install_command: 'npm i -g opencode-ai' })])))))
+    const inSandbox = renderHook(() => useCodingMentions({ sandbox: true, environmentId: 'env_sbx', runs: [] }))
+    await wait(() => expect(inSandbox.result.current.find((t) => t.id === 'gemini')?.reason).toBe('This computer only'))
+    expect(inSandbox.result.current.find((t) => t.id === 'opencode')).toMatchObject({ reason: 'Not installed', notice: { state: 'not_installed', install: 'npm i -g opencode-ai' } })
+    const onHost = renderHook(() => useCodingMentions({ sandbox: true, environmentId: 'env_host', runs: [{ provider: 'gemini', running: false, failure: 'signed_out' }] }))
+    await wait(() => expect(onHost.result.current.find((t) => t.id === 'gemini')?.notice).toEqual({ state: 'sign_in', command: 'gemini' }))
+    expect(onHost.result.current.find((t) => t.id === 'gemini')?.reason).toBeUndefined()
+  })
+
+  it('your own agent is in the @ menu by a name without spaces, and Connect agents lists it only once', async () => {
+    const { renderHook, waitFor: wait } = await import('@testing-library/react')
+    const { useCodingMentions } = await import('@/ui/chat/use-coding-mentions')
+    const { codingItems, mentionHandle } = await import('@/ui/chat/coding-mention')
+    const mine = gemini({ id: 'custom:ab12cd34', name: 'My Agent', source: 'custom', command: 'my-agent' })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('/coding-agents')
+      ? Response.json({ object: 'list', data: [{ id: 'ab12cd34', name: 'My Agent', command: 'my-agent', args: [], env_names: [], created_at: 1, updated_at: 1, check: null }], secrets_enabled: true })
+      : String(url).includes('/environments') ? Response.json({ object: 'list', data: [] }) : Response.json(list([mine])))))
+    const menu = renderHook(() => useCodingMentions({ sandbox: true, environmentId: undefined as never, runs: [] }))
+    await wait(() => expect(menu.result.current.find((t) => t.id === 'custom:ab12cd34')).toMatchObject({ name: 'My Agent' }))
+    const found = menu.result.current.find((t) => t.id === 'custom:ab12cd34')!
+    expect(mentionHandle(found)).toBe('MyAgent')
+    expect(leadingCodingMention('@MyAgent fix it', [found])?.tool.id).toBe('custom:ab12cd34')
+    expect(codingItems([found])[0]!.label).toBe('MyAgent')
+    render(<CodingTools />)
+    expect(await screen.findAllByText('My Agent')).toHaveLength(1)
+  })
+
+  it('the status banner shows the install command and stays dismissed for that state', async () => {
+    const user = userEvent.setup()
+    const { ToolStatusBanner } = await import('@/ui/shared/ToolStatusBanner')
+    const { rerender } = render(<ToolStatusBanner name="Gemini CLI" notice={{ state: 'not_installed', install: 'npm i -g x' }} />)
+    expect(screen.getByText('Gemini CLI is not installed')).toBeInTheDocument()
+    expect(screen.getByText('npm i -g x')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /dismiss/i }))
+    expect(screen.queryByText('Gemini CLI is not installed')).toBeNull()
+    rerender(<ToolStatusBanner name="Gemini CLI" notice={{ state: 'sign_in', command: 'gemini' }} />)
+    expect(screen.getByText('Gemini CLI needs you to sign in: run gemini in a terminal')).toBeInTheDocument()
+  })
+})
+
+describe('agents in the desktop app', () => {
+  const open = (providers: string[]) => {
+    vi.stubGlobal('agentryHost', { chooseFolder: async () => ({}), call: async (name: string, input: { action?: string }) => (name === 'agent' && input.action === 'state' ? { codex: { installed: false, signIn: 'here' } } : undefined) })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const path = new URL(url, 'http://x').pathname
+      if (path.endsWith('/agents/coding-tools')) return Response.json(list([tool({ installed: false, signed_in_here: false })]))
+      if (path.endsWith('/agents/harnesses')) return Response.json({ object: 'list', data: [{ id: 'coding:codex', name: 'Codex', kind: 'coding', available: false, reason: 'Codex is not installed on this computer', where: ['desktop'] }] })
+      if (path.endsWith('/environments/providers')) return Response.json({ object: 'list', data: providers.map((name) => ({ name, capabilities: {} })) })
+      return Response.json({ object: 'list', data: [] })
+    }))
+    render(<CodingTools />)
+  }
+  it('lists an agent once, with Install, while there is no sandbox service', async () => {
+    open(['local', 'host'])
+    expect(await screen.findByRole('button', { name: 'Install Codex' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign in to Codex' })).toBeNull()
+    expect(screen.queryByText('In sandboxes')).toBeNull()
+  })
+  it('tells this computer from sandboxes once a service is connected', async () => {
+    open(['local', 'host', 'sandbox'])
+    expect(await screen.findByRole('button', { name: 'Sign in to Codex' })).toBeInTheDocument()
+    expect(await screen.findByText('On this computer')).toBeInTheDocument()
+    expect(screen.getByText('In sandboxes')).toBeInTheDocument()
   })
 })

@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src file:">
+<title>Agentry</title>
+<style>
+  :root { color-scheme: light dark; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --page: light-dark(#f3f5fb, #050505); --card: light-dark(#ffffff, #0f0f0f); --text: light-dark(#010101, #fafafa); --quiet: light-dark(#454545, #a1a1a1);
+    --line: light-dark(#e3e3e3, #282828); --accent: light-dark(#19398d, #6a8dd8); --on-accent: light-dark(#f3f5f9, #0a0a0a); --bad: light-dark(#9b0033, #e08a96);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1); }
+  * { box-sizing: border-box; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mark { color: var(--accent); width: 32px; height: 32px; display: block; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; background: var(--page); color: var(--text); font-size: 14px; }
+  main { width: min(460px, 100%); display: grid; gap: 28px; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; }
+  .brand .mark { width: 24px; height: 24px; }
+  .dots { display: flex; gap: 6px; }
+  .dots span { width: 8px; height: 8px; border-radius: 99px; background: var(--line); transition: width 320ms var(--ease), background-color 200ms ease; }
+  .dots span.done { background: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .dots span.on { width: 24px; background: var(--accent); }
+  form { display: grid; gap: 12px; animation: step 240ms var(--ease) backwards; }
+  ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  h1 { text-wrap: balance; font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 4px; font-weight: 600; }
+  label:not(.card):not(.force) { font-weight: 500; margin-bottom: -6px; }
+  input[type=password], input#modelId, input#homeUrl, select, .path { width: 100%; min-height: 42px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; transition: border-color 140ms ease; }
+  select { appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 5px 5px; background-position: right 19px center, right 14px center; background-repeat: no-repeat; }
+  option { background: var(--card); color: var(--text); }
+  input[type=password]:hover, input#modelId:hover, input#homeUrl:hover, select:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  input[type=password]:focus, input#modelId:focus, input#homeUrl:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+  input[type=radio], input[type=checkbox] { accent-color: var(--accent); margin: 0; width: 16px; height: 16px; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 4px; }
+  .row .start { margin-right: auto; }
+  .row .start.quiet { margin-left: -16px; } /* its words line up with the cards above */
+  button { min-height: 38px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; font-weight: 500; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, transform 140ms var(--ease); }
+  button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  button:active:not(:disabled) { transform: scale(0.98); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+  button.quiet { border-color: transparent; background: transparent; color: var(--quiet); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .error { color: var(--bad); font-size: 13px; }
+  .error:empty { display: none; }
+  .force { display: none; font-size: 13px; gap: 8px; align-items: center; }
+  .force.show { display: flex; }
+  #homeServer { display: grid; gap: 12px; }
+  [hidden] { display: none !important; }
+  .cards { display: grid; grid-auto-rows: max-content; gap: 8px; max-height: min(46vh, 380px); overflow-y: auto; margin: -3px; padding: 3px; }
+  .card { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; }
+  .card:hover:not(.off) { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+  .card.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--card)); }
+  .card.off { color: var(--quiet); cursor: default; }
+  .card .name { font-weight: 500; }
+  .card .why { grid-column: 2; font-size: 12px; color: var(--quiet); overflow-wrap: anywhere; }
+  .card.logo { grid-template-columns: auto auto 1fr auto; min-height: 54px; }
+  .card.logo .why, .card.logo .more { grid-column: 3 / -1; }
+  .card .act { grid-column: 4; grid-row: 1; min-height: 32px; padding: 5px 12px; font-size: 13px; }
+  .card .now { grid-column: 4; grid-row: 1; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--quiet); }
+  .card .now i { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 0.8s linear infinite; }
+  .card .more { display: grid; gap: 6px; margin-top: 6px; }
+  .card .more div { display: flex; gap: 8px; }
+  .card .more input { flex: 1; min-width: 0; min-height: 34px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--page); color: inherit; font: inherit; font-size: 13px; }
+  .card .more button { flex: none; min-height: 34px; padding: 5px 12px; font-size: 13px; }
+  .card .more button.quiet { padding-inline: 0; margin-right: 12px; min-height: 28px; background: none; }
+  .card .more button.quiet:hover:not(:disabled) { color: var(--accent); background: none; }
+  .card .bad { grid-column: 3 / -1; font-size: 12px; color: var(--bad); }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  /* Logos are drawn for light pages, so they sit on a white tile in both themes. */
+  .tile { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; background: #fff; border: 1px solid var(--line); color: #19398d; font-size: 13px; font-weight: 600; }
+  .tile img, .tile .mark { width: 18px; height: 18px; color: inherit; }
+  .card.off .tile { opacity: 0.55; }
+  .ghost { height: 54px; border-radius: 10px; background: var(--line); animation: breathe 1.2s ease-in-out infinite alternate; }
+  .path { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; display: grid; align-items: center; }
+  @keyframes step { from { opacity: 0; transform: translateX(12px); } }
+  @keyframes breathe { from { opacity: 0.35; } to { opacity: 0.8; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><svg class="mark" viewBox="64 64 384 384" aria-hidden="true"><rect x="64" y="176" width="112" height="272" rx="32" fill="currentColor"/><rect x="200" y="64" width="112" height="384" rx="32" fill="currentColor"/><rect x="336" y="256" width="112" height="192" rx="32" fill="currentColor"/><rect x="336" y="96" width="112" height="112" rx="32" fill="#f2b54b"/></svg>Agentry</div>
+  <div class="dots" id="dots" aria-hidden="true"></div>
+</header>
+<form id="homeForm" hidden>
+  <h1>Where is your Agentry?</h1>
+  <div class="cards" id="homeCards" role="radiogroup" aria-label="Where is your Agentry?"></div>
+  <div id="homeServer" hidden>
+    <label for="homeUrl">Address</label>
+    <input id="homeUrl" type="text" autocomplete="off" spellcheck="false" placeholder="https://">
+    <label for="homeKey">Key or code</label>
+    <input id="homeKey" type="password" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="error" id="homeError" role="alert"></div>
+  <div class="row">
+    <button type="submit" class="primary" id="homeContinue">Continue</button>
+  </div>
+</form>
+<form id="form">
+  <h1>Connect a model</h1>
+  <label for="provider">Model provider</label>
+  <select id="provider"><option value="">DeepSeek</option></select>
+  <label for="key">Model key</label>
+  <input id="key" type="password" autocomplete="off" autofocus spellcheck="false">
+  <div class="cards" id="modelCards" hidden></div>
+  <label for="modelId" id="modelIdLabel" hidden>Model id</label>
+  <input id="modelId" type="text" autocomplete="off" spellcheck="false" hidden>
+  <label class="force" id="force"><input type="checkbox" id="forceBox"> Store without keychain protection</label>
+  <div class="error" id="error" role="alert"></div>
+  <div class="row">
+    <button type="button" class="quiet" id="later">Set up later</button>
+    <button type="button" id="find" hidden>Find models</button>
+    <button type="submit" class="primary" id="save">Save</button>
+  </div>
+</form>
+<form id="uiForm" hidden>
+  <h1>What to show</h1>
+  <div class="cards" id="uiCards" role="radiogroup" aria-label="Show"></div>
+  <div class="error" id="uiError" role="alert"></div>
+  <div class="row">
+    <button type="submit" class="primary" id="uiContinue">Continue</button>
+  </div>
+</form>
+<form id="brainForm" hidden>
+  <h1>Brain</h1>
+  <div class="cards" id="brainCards" role="radiogroup" aria-label="Brain"></div>
+  <div class="error" id="brainError" role="alert"></div>
+  <div class="row">
+    <button type="button" class="quiet start" id="brainRecheck">Check again</button>
+    <button type="button" class="quiet" id="brainSkip">Skip</button>
+    <button type="submit" class="primary" id="brainContinue">Continue</button>
+  </div>
+</form>
+<form id="folderForm" hidden>
+  <h1>Workspace folder</h1>
+  <div class="path" id="folderPath"></div>
+  <div class="error" id="folderError" role="alert"></div>
+  <div class="row">
+    <button type="button" class="start" id="choose">Choose folder</button>
+    <button type="button" class="quiet" id="skip">Skip</button>
+    <button type="submit" class="primary" id="continue">Continue</button>
+  </div>
+</form>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id)
+  // Where setup is: one dot per step it will show (none when only one step shows).
+  const only = new URLSearchParams(location.search).get('only')
+  const askHome = new URLSearchParams(location.search).get('home') === 'ask'
+  const steps = only === 'key' ? [] : only === 'new' ? ['uiForm', 'brainForm'] : [...(askHome ? ['homeForm'] : []), 'form', 'uiForm', 'brainForm', 'folderForm']
+  function at(id) { $('dots').replaceChildren(...(steps.length > 1 ? steps : []).map((step, i) => { const dot = document.createElement('span'); dot.className = step === id ? 'on' : i < steps.indexOf(id) ? 'done' : ''; return dot })) }
+  at('form')
+  // First: where the work is done. A server needs nothing else here; this computer goes on with its own setup.
+  let where = 'server'
+  if (askHome) {
+    $('form').hidden = true; $('homeForm').hidden = false; at('homeForm')
+    const rows = [['server', 'My server', 'An Agentry that already runs somewhere'], ['local', 'This computer', 'Everything runs here']]
+    const pick = (value) => { where = value; $('homeServer').hidden = value !== 'server'; $('homeError').textContent = '' }
+    $('homeCards').replaceChildren(...rows.map(([value, name, why]) => {
+      const el = document.createElement('label'); el.className = 'card' + (value === where ? ' on' : '')
+      const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'home'; radio.checked = value === where
+      radio.addEventListener('change', () => { pick(value); for (const c of $('homeCards').children) c.classList.toggle('on', c === el) })
+      const title = document.createElement('span'); title.className = 'name'; title.textContent = name
+      const line = document.createElement('span'); line.className = 'why'; line.textContent = why
+      el.append(radio, title, line); return el
+    }))
+    where = 'local'; $('homeCards').lastElementChild.querySelector('input').click()
+  }
+  $('homeForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    $('homeError').textContent = ''; $('homeContinue').disabled = true; $('homeContinue').textContent = where === 'server' ? 'Connecting' : 'Continue'
+    const result = await window.agentryDesktop.chooseHome(where === 'server' ? { url: $('homeUrl').value, secret: $('homeKey').value } : null).catch(() => ({ error: 'failed' }))
+    $('homeContinue').disabled = false; $('homeContinue').textContent = 'Continue'
+    if (result && result.error) { $('homeError').textContent = result.message || 'Could not connect. Try again.'; return }
+    if (where === 'local') { $('homeForm').hidden = true; $('form').hidden = false; at('form'); $('key').focus() }
+  })
+  const messages = { empty: 'Enter a key', weak: 'No system keychain was found', failed: 'Could not save the key', forbidden: 'Could not save the key' }
+  // Any provider the API can talk to; DeepSeek (the first, empty value) keeps the one-key path.
+  const other = () => $('provider').value !== ''
+  const chosenModels = new Set()
+  window.agentryDesktop.providers().then((r) => {
+    for (const p of (r && r.providers) || []) {
+      if (p.id === 'deepseek') continue
+      const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; $('provider').append(o)
+    }
+  }).catch(() => {})
+  $('provider').addEventListener('change', () => {
+    chosenModels.clear(); $('modelCards').replaceChildren(); $('modelCards').hidden = true; $('error').textContent = ''
+    $('find').hidden = !other(); $('save').hidden = false; $('save').disabled = false
+    $('modelId').value = ''; $('modelId').hidden = $('modelIdLabel').hidden = true
+  })
+  $('find').addEventListener('click', async () => {
+    $('error').textContent = ''; $('find').disabled = true
+    const r = await window.agentryDesktop.discover($('provider').value, $('key').value)
+    $('find').disabled = false
+    // When the provider lists nothing (or cannot be reached), a typed model id is the way in.
+    const typeOne = () => { $('modelId').hidden = $('modelIdLabel').hidden = false }
+    if (r.error) { $('error').textContent = r.error === 'empty' ? 'Enter a key' : `${r.error} Type a model id, then Save.`; if (r.error !== 'empty') typeOne(); return }
+    chosenModels.clear()
+    const cards = r.models.map((m, i) => {
+      const el = document.createElement('label'); el.className = 'card'
+      const box = document.createElement('input'); box.type = 'checkbox'
+      box.addEventListener('change', () => { if (box.checked) chosenModels.add(m); else chosenModels.delete(m); el.classList.toggle('on', box.checked) })
+      const name = document.createElement('span'); name.className = 'name'; name.textContent = m
+      el.append(box, name); return el
+    })
+    $('modelCards').replaceChildren(...cards); $('modelCards').hidden = false
+    if (!cards.length) { $('error').textContent = 'No models found for this key. Type a model id, then Save.'; typeOne() }
+  })
+  $('form').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    $('save').disabled = true
+    $('error').textContent = ''
+    if (other()) {
+      const typed = $('modelId').hidden ? '' : $('modelId').value.trim()
+      const models = [...new Set([...chosenModels, ...(typed ? [typed] : [])])]
+      if (!models.length) { $('error').textContent = $('modelId').hidden ? 'Find models, then tick the ones to use' : 'Tick a model or type its id'; $('save').disabled = false; return }
+      const r = await window.agentryDesktop.saveProvider($('provider').value, $('key').value, models)
+      if (r.error) { $('error').textContent = r.error === 'failed' ? messages.failed : r.error === 'empty' ? 'Enter a key' : r.error; $('save').disabled = false } else next()
+      return
+    }
+    const result = await window.agentryDesktop.saveKey($('key').value, $('forceBox').checked)
+    if (result.error) {
+      $('error').textContent = messages[result.error] ?? messages.failed
+      if (result.error === 'weak') $('force').classList.add('show')
+      $('save').disabled = false
+    } else next()
+  })
+  $('later').addEventListener('click', async () => { await window.agentryDesktop.later(); next() })
+
+  // Step 2: the workspace folder. Chosen with the system's folder dialog (run by the app, not this page).
+  const params = new URLSearchParams(location.search)
+  let folder = params.get('folder') || ''
+  const show = () => { $('folderPath').textContent = folder }
+  function next() {
+    if (params.get('only') === 'key') { window.agentryDesktop.finish(null); return }
+    $('form').hidden = true
+    showUi()
+  }
+
+  // Setup was done before these steps existed: start at them.
+  if (params.get('only') === 'new') queueMicrotask(() => { $('form').hidden = true; showUi() })
+
+  // Step 2: what the window shows. The API keeps everything either way; this only picks the pages and lists.
+  let scope = 'both'
+  function showUi() {
+    $('uiForm').hidden = false; at('uiForm')
+    const rows = [['both', 'Chats, agents and bots', ''], ['chat', 'Chats and agents', 'No bots in the sidebar'], ['bots', 'Bots', 'Opens on the bots']]
+    $('uiCards').replaceChildren(...rows.map(([value, name, why]) => {
+      const el = document.createElement('label')
+      el.className = 'card' + (value === scope ? ' on' : '')
+      const radio = document.createElement('input')
+      radio.type = 'radio'; radio.name = 'ui'; radio.checked = value === scope
+      radio.addEventListener('change', () => { scope = value; for (const c of $('uiCards').children) c.classList.toggle('on', c === el) })
+      const title = document.createElement('span'); title.className = 'name'; title.textContent = name
+      el.append(radio, title)
+      if (why) { const line = document.createElement('span'); line.className = 'why'; line.textContent = why; el.append(line) }
+      return el
+    }))
+  }
+  $('uiForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    $('uiError').textContent = ''
+    $('uiContinue').disabled = true
+    const result = await window.agentryDesktop.saveUi(scope)
+    if (result && result.error) { $('uiError').textContent = 'Could not save'; $('uiContinue').disabled = false; return }
+    $('uiForm').hidden = true
+    showBrains()
+  })
+  function toFolder() {
+    if (params.get('only') === 'new') { window.agentryDesktop.finish(null); return }
+    $('brainForm').hidden = true
+    $('folderForm').hidden = false; at('folderForm')
+    show()
+  }
+
+  // Step 3: the brain new chats and bots start with: Agentry's own loop, or an agent found on this computer.
+  let choice = null
+  // Each brain's own logo: Agentry's mark for its own loop, the agent's where there is one, else its first letter.
+  const LOGOS = { 'claude-code': 'claude', codex: 'codex', gemini: 'gemini', opencode: 'opencode' }
+  function logoOf(id, name) {
+    const tile = document.createElement('span'); tile.className = 'tile'; tile.setAttribute('aria-hidden', 'true')
+    if (id === null) { tile.append(document.querySelector('.brand .mark').cloneNode(true)); return tile }
+    const letter = () => { tile.textContent = name.slice(0, 1) }
+    if (!Object.hasOwn(LOGOS, id)) { letter(); return tile }
+    const img = document.createElement('img'); img.alt = ''; img.onerror = letter; img.src = `../assets/logos/${LOGOS[id]}.svg`
+    tile.append(img); return tile
+  }
+  // What the app can do for each agent here (install it, sign it in), and what it is doing now.
+  const setup = (action, id, value) => window.agentryDesktop.agent(action, id, value)
+  let agents = []   // from the API: id, name, available, reason
+  let doing = {}    // from the app: installed, signIn, doing, link, wantsCode, problem
+  let typing = {}   // a code being typed survives the redraws
+  const make = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text) el.textContent = text; return el }
+  function card(value, name, now, available) {
+    const el = make('label', 'card logo' + (available ? '' : ' off') + (choice === value ? ' on' : ''))
+    const radio = make('input'); radio.type = 'radio'; radio.name = 'brain'; radio.disabled = !available; radio.checked = choice === value
+    radio.addEventListener('change', () => { choice = value; draw() })
+    el.append(radio, logoOf(value, name), make('span', 'name', name))
+    if (!now) return el
+    const button = (label, run, className = 'act') => { const b = make('button', className, label); b.type = 'button'; b.addEventListener('click', async (event) => { event.preventDefault(); b.disabled = true; const r = await run(); if (r && r.message) doing[value].problem = r.message; await follow() }); return b }
+    if (now.doing) {
+      const busy = make('span', 'now'); busy.setAttribute('role', 'status'); busy.append(make('i'), document.createTextNode(now.doing === 'installing' ? 'Installing' : 'Waiting for you to sign in')); el.append(busy)
+      if (now.doing === 'signing-in') {
+        const more = make('div', 'more')
+        if (now.wantsCode) {
+          const line = make('div'); const code = make('input'); code.placeholder = 'Code, if the page shows one'; code.setAttribute('aria-label', 'Code from the sign-in page'); code.value = typing[value] || ''; code.dataset.code = value
+          code.addEventListener('input', () => { typing[value] = code.value }); code.addEventListener('click', (event) => event.preventDefault())
+          line.append(code, button('Use code', async () => { const r = await setup('code', value, code.value); if (r && r.ok) delete typing[value]; else doing[value].problem = 'That does not look like the code.'; return r }, '')); more.append(line)
+        }
+        const line = make('div'); if (now.link) line.append(button('Open the page again', () => setup('open-link', value), 'quiet'))
+        line.append(button('Cancel', () => setup('cancel', value), 'quiet')); more.append(line); el.append(more)
+      }
+    } else if (!now.installed) el.append(button('Install', () => setup('install', value)))
+    else if (!available) el.append(button('Sign in', () => setup('sign-in', value)))
+    if (now.problem) el.append(make('span', 'bad', now.problem))
+    return el
+  }
+  function draw() {
+    const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.code : undefined
+    $('brainCards').replaceChildren(card(null, 'Agentry', null, true), ...agents.map((a) => card(a.id, a.name, doing[a.id], a.available)))
+    if (at) { const field = document.querySelector(`[data-code="${at}"]`); if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length) } }
+  }
+  /** Reads what the app is doing until it is done, then looks for the agents again. */
+  let following = false
+  let wake = () => {}
+  async function follow() {
+    // Already watching: look now instead of at the next turn (only the watcher may see that something finished).
+    if (following) { draw(); wake(); return }
+    following = true
+    let was = ''
+    for (;;) {
+      const next = await setup('state').catch(() => ({}))
+      const said = JSON.stringify(next)
+      const finished = Object.keys(next).some((id) => doing[id] && doing[id].doing && !next[id].doing)
+      for (const id of Object.keys(next)) if (!next[id].doing && !next[id].problem && doing[id] && doing[id].problem && !finished) next[id].problem = doing[id].problem
+      doing = next
+      if (finished) {
+        const before = new Set(agents.filter((a) => a.available).map((a) => a.id))
+        await look()
+        // The one just made ready is what the person wants.
+        const ready = agents.find((a) => a.available && !before.has(a.id)); if (ready) choice = ready.id
+      }
+      if (said !== was || finished) draw()
+      was = said
+      if (!Object.values(doing).some((d) => d.doing)) break
+      await new Promise((done) => { wake = done; setTimeout(done, 700) })
+    }
+    following = false
+  }
+  async function look() { const r = await window.agentryDesktop.brains().catch(() => ({})); agents = (r && r.agents) || [] }
+  async function showBrains() {
+    $('brainForm').hidden = false; at('brainForm')
+    // Looking for the agents takes a moment: their places show first, and nothing can be saved yet.
+    $('brainContinue').disabled = true
+    if (!$('brainCards').children.length) $('brainCards').replaceChildren(...[0, 1, 2, 3, 4].map(() => make('div', 'ghost')))
+    await look()
+    if (choice !== null && !agents.some((a) => a.id === choice && a.available)) choice = null
+    $('brainContinue').disabled = false
+    await follow(); draw()
+  }
+  async function saveAndGo(value) {
+    $('brainError').textContent = ''
+    $('brainContinue').disabled = $('brainSkip').disabled = true
+    const result = await window.agentryDesktop.saveBrain(value === null ? null : { tool: value })
+    if (result && result.error) { $('brainError').textContent = 'Could not save the brain'; $('brainContinue').disabled = $('brainSkip').disabled = false; return }
+    toFolder()
+  }
+  $('brainRecheck').addEventListener('click', () => { $('brainRecheck').disabled = true; void showBrains().finally(() => { $('brainRecheck').disabled = false }) })
+  $('brainForm').addEventListener('submit', (event) => { event.preventDefault(); void saveAndGo(choice) })
+  $('brainSkip').addEventListener('click', () => toFolder())
+  const fail = (text) => { $('folderError').textContent = text || '' }
+  $('choose').addEventListener('click', async () => {
+    fail('')
+    const result = await window.agentryDesktop.pickFolder()
+    if (result.error) fail(result.message || 'Could not use that folder')
+    else if (result.path) { folder = result.path; show() }
+  })
+  const done = async (value) => {
+    fail('')
+    $('continue').disabled = $('skip').disabled = true
+    const result = await window.agentryDesktop.finish(value)
+    if (result && result.error) { fail(result.message || 'Could not use that folder'); $('continue').disabled = $('skip').disabled = false }
+  }
+  $('folderForm').addEventListener('submit', (event) => { event.preventDefault(); done(folder || null) })
+  $('skip').addEventListener('click', () => done(null))
+</script>
+</body>
+</html>

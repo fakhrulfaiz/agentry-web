@@ -65,7 +65,7 @@ beforeEach(() => {
   conversation.state = initialState('sess_1')
   conversation.closedReason = null
   conversation.loaded = true
-  apiMock.models.mockResolvedValue(['m1'])
+  apiMock.models.mockResolvedValue([{ id: 'm1', available: true }])
   apiMock.createSession.mockResolvedValue({ id: 'sess_1' })
   apiMock.getSession.mockResolvedValue({ id: 'sess_1', object: 'agent.session', status: 'idle', agent: { model: 'm1', reasoning: { effort: null } } })
   apiMock.listSkills.mockResolvedValue({ object: 'list', data: [] })
@@ -76,14 +76,14 @@ afterEach(() => cleanup())
 
 describe('Ask Agentry panel', () => {
   it('creates a helper session on the first send without navigating', async () => {
-    let releaseModels!: (value: string[]) => void
+    let releaseModels!: (value: { id: string; available: boolean }[]) => void
     apiMock.models.mockReturnValue(new Promise((resolve) => { releaseModels = resolve }))
     const onSessionCreated = vi.fn()
     render(<AskAgentryPanel sessionId={null} onSessionCreated={onSessionCreated} />)
     // No model list yet: the composer waits instead of sending with an empty model.
     expect(screen.getByRole('combobox', { name: 'Model' })).toBeInTheDocument()
     expect(screen.queryByText('m1')).not.toBeInTheDocument()
-    await act(async () => { releaseModels(['m1']) })
+    await act(async () => { releaseModels([{ id: 'm1', available: true }]) })
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent('m1'))
 
     await userEvent.type(screen.getByRole('combobox', { name: 'Message input' }), 'Help me plan{Enter}')

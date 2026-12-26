@@ -1,14 +1,15 @@
 'use client'
 
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
-import { Spinner } from '@astryxdesign/core/Spinner'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { Squares2X2Icon } from '@heroicons/react/24/outline'
+import { PlusIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { VStack } from '@astryxdesign/core/VStack'
+import { OfficeLoading } from './office/OfficeLoading'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -37,6 +38,7 @@ import { OfficeMap } from './office/OfficeMap'
 import { EMPTY_MAP, type MapSnapshot } from './office/office-map'
 import { OfficeShortcuts } from './office/OfficeShortcuts'
 import { OfficeToolbar } from './office/OfficeToolbar'
+import { useCanDraw3d } from './office/use-can-draw-3d'
 import { useNewBot } from './use-new-bot'
 import { currentSeason } from './office/Seasonal'
 import { useOfficeSound } from './office/use-office-sound'
@@ -54,14 +56,13 @@ import type { OfficeBot } from './office/BotAvatar'
 const styles = stylex.create({
   // The scene fills the whole slot; the controls float over it.
   stage: { position: 'relative', flexGrow: 1, minBlockSize: 0, inlineSize: '100%', overflow: 'hidden', backgroundColor: colorVars['--color-background-body'] },
-  loading: { position: 'absolute', insetBlockStart: spacingVars['--spacing-6'], insetInlineStart: spacingVars['--spacing-4'] },
   // Under the bar, above the 3D name tags.
   alerts: { position: 'absolute', insetBlockStart: 64, insetInlineStart: spacingVars['--spacing-3'], maxInlineSize: 'min(480px, calc(100% - 24px))', zIndex: 100000000 },
   empty: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   emptyCard: { pointerEvents: 'auto', backgroundColor: colorVars['--color-background-surface'], padding: spacingVars['--spacing-6'], borderRadius: 16 },
 })
 
-const BotsOfficeScene = dynamic(() => import('./office/BotsOfficeScene'), { ssr: false })
+const BotsOfficeScene = dynamic(() => import('./office/BotsOfficeScene'), { ssr: false, loading: () => <OfficeLoading label="Setting up the office" /> })
 
 /** How often the office rereads what the bots are doing, while the tab is visible. */
 const REFRESH_MS = 10_000
@@ -88,6 +89,7 @@ const RACK_LIGHT = {
 } as const
 
 export function BotsOfficePage() {
+  const canDraw = useCanDraw3d()
   const router = useRouter()
   const roster = useBotRoster()
   const [walkMode, setWalkMode] = useState(false)
@@ -261,10 +263,12 @@ export function BotsOfficePage() {
     <BotDock>
       <div {...stylex.props(styles.stage)}>
         {!roster.loaded ? (
-          <div {...stylex.props(styles.loading)}><Spinner size="sm" label="Loading your bots…" /></div>
+          <OfficeLoading label="Loading your bots" />
         ) : (
           <>
-            <BotsOfficeScene depth={depth} cards={cards} onCardStop={onCardStop} wall={wall} reviewCount={reviewCount} onOpenCard={cardLayer.open} onOpenKanban={() => setPanel({ kind: 'kanban' })} onOpenReview={() => setPanel({ kind: 'kanban', focus: 'review' })} bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />
+            {!canDraw ? (
+              <div {...stylex.props(styles.empty)}><EmptyState title="The Office needs 3D graphics" description="This computer's graphics driver does not offer WebGL." /></div>
+            ) : <BotsOfficeScene depth={depth} cards={cards} onCardStop={onCardStop} wall={wall} reviewCount={reviewCount} onOpenCard={cardLayer.open} onOpenKanban={() => setPanel({ kind: 'kanban' })} onOpenReview={() => setPanel({ kind: 'kanban', focus: 'review' })} bots={bots} departments={roster.departments} walkMode={walkMode} racks={racks} visit={visit} sites={stands} errand={sites.fresh} stations={stations} mapRef={mapRef} spot={spot} season={season} />}
             {walkMode && <OfficeMap depth={depth} racks={racks.length} snapshotRef={mapRef} onPick={(x, y) => setSpot((last) => ({ x: Math.min(CANVAS_W - 40, Math.max(40, x)), y: Math.min(depth - 60, Math.max(60, y)), seq: (last?.seq ?? 0) + 1 }))} />}
             <OfficeToolbar
               isWalking={walkMode}
@@ -282,17 +286,17 @@ export function BotsOfficePage() {
               <div {...stylex.props(styles.alerts)}>
                 <VStack gap={2}>
                   {roster.error && <Banner status="error" title={roster.error} />}
-                  {board.actionError !== null && <Banner status="error" title={board.actionError} endContent={<Button label="Dismiss" size="sm" onClick={board.clearActionError} />} />}
+                  {board.actionError !== null && <Banner status="error" title={board.actionError} endContent={<IconButton variant="ghost" label="Dismiss" tooltip="Dismiss" icon={<Icon icon={XMarkIcon} size="sm" />} size="sm" onClick={board.clearActionError} />} />}
                 </VStack>
               </div>
             )}
-            {bots.length === 0 && !roster.error && (
+            {canDraw && bots.length === 0 && !roster.error && (
               <div {...stylex.props(styles.empty)}>
                 <div {...stylex.props(styles.emptyCard)}>
                   <EmptyState
                     icon={<Icon icon={Squares2X2Icon} size="lg" color="secondary" />}
                     title="No bots yet."
-                    actions={<Button label="New bot" variant="primary" isLoading={isAddingBot} onClick={() => void addBot()} />}
+                    actions={<Button label="New bot" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" isLoading={isAddingBot} onClick={() => void addBot()} />}
                   />
                 </div>
               </div>

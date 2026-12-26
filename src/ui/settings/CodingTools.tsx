@@ -14,22 +14,29 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Icon } from '@astryxdesign/core/Icon'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
+import { Switch } from '@astryxdesign/core/Switch'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
-import { EllipsisHorizontalIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, EllipsisHorizontalIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ApiError, isSignedOut } from '@/api/client'
+import { api, ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import { codingLogo, codingProblem, codingTools, planLine, type CodingTool, type CodingToolList, type GitIdentity, type SignInStart } from '@/coding/tools'
+import type { Brain } from '@/coding/brain'
+import { useHarnesses } from '@/coding/use-harnesses'
+import { BrainPickers } from '@/ui/agents/BrainPickers'
+import { checkLine, codingLogo, codingProblem, codingTools, customAgents, isAcp, planLine, type CodingTool, type CodingToolList, type CustomAgent, type HarnessModel, type Harness, harnesses as harnessApi, type GitIdentity, type SignInStart } from '@/coding/tools'
 import { goToLogin } from '@/chat/use-conversation'
 import { AppLogo } from '@/ui/shared/AppLogo'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
+import { HOST_AGENTS_CHANGED, HostAgentSetup } from '@/ui/shared/HostAgentSetup'
 import { CopyButton } from '@/ui/shared/CopyButton'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { SECRETS_DISABLED_MESSAGE } from './ConnectorsForm'
+import { CustomAgentDialog } from './CustomAgentDialog'
 
 /** How often a device sign-in asks whether the person has finished, and how long its code is worth waiting for. */
 export const DEVICE_POLL_MS = 2_000
@@ -42,8 +49,8 @@ const styles = stylex.create({
   step: { minInlineSize: 0 },
 })
 
-function signedInOn(seconds: number | null): string {
-  return seconds === null ? 'Signed in' : `Signed in · ${new Date(seconds * 1000).toLocaleDateString()}`
+function signedInOn(seconds: number | null, words = 'Signed in'): string {
+  return seconds === null ? words : `${words} · ${new Date(seconds * 1000).toLocaleDateString()}`
 }
 
 /** True while the page is shown; sign-in polling waits when it is not. */
@@ -175,10 +182,91 @@ function ModelField({ tool, onSaved, onError }: { tool: CodingTool; onSaved(next
   )
 }
 
+/**
+ * An agent's default model: a selector over the models it offers (found when the row shows), its own default first.
+ * When they cannot be found the free-text field takes over so an id can still be typed.
+ */
+function ListedModelField({ tool, onSaved, onError }: { tool: CodingTool; onSaved(next: CodingTool): void; onError(message: string | null): void }) {
+  const [models, setModels] = useState<HarnessModel[] | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const look = useCallback(async (refresh: boolean) => {
+    setLoading(true)
+    try {
+      const found = await codingTools.models(tool.id, refresh)
+      setModels(found.ok && Array.isArray(found.models) && found.models.length > 0 ? found.models : null)
+    } catch (error) {
+      if (isSignedOut(error)) return goToLogin()
+      setModels(null)
+    } finally {
+      setLoading(false)
+    }
+  }, [tool.id])
+  useEffect(() => { void look(false) }, [look])
+  const save = async (value: string | null) => {
+    setSaving(true)
+    onError(null)
+    try {
+      onSaved(await codingTools.setModel(tool.id, value === null || value === '' ? null : value))
+    } catch (error) {
+      if (isSignedOut(error)) return goToLogin()
+      onError(codingProblem(error, 'Could not save the model.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+  const refresh = <IconButton label={`Refresh ${tool.name} models`} icon={<Icon icon={ArrowPathIcon} size="sm" />} size="sm" variant="ghost" onClick={() => void look(true)} isDisabled={loading} />
+  if (models === null && !loading) return <HStack gap={1} vAlign="center"><ModelField tool={tool} onSaved={onSaved} onError={onError} />{refresh}</HStack>
+  const options = [{ value: '', label: 'Default' }, ...(tool.model !== null && !(models ?? []).some((entry) => entry.id === tool.model) ? [{ value: tool.model, label: tool.model }] : []), ...(models ?? []).map((entry) => ({ value: entry.id, label: entry.label }))]
+  return (
+    <HStack gap={1} vAlign="center">
+      <Selector label={`${tool.name} default model`} isLabelHidden size="sm" variant="secondary" width={220} hasSearch={options.length > 8} isLoading={loading || saving} isDisabled={loading || saving} value={tool.model ?? ''} onChange={(value) => { if (value !== null && value !== (tool.model ?? '')) void save(value) }} options={options} />
+      {refresh}
+    </HStack>
+  )
+}
+
+/** An agent that takes an API key instead of a sign-in: whose key, the key, and the model it runs. */
+function KeyDialog({ tool, onSaved, onClose }: { tool: CodingTool; onSaved(next: CodingTool): void; onClose(): void }) {
+  const keys = tool.keys ?? []
+  const [name, setName] = useState(keys[0]?.env ?? '')
+  const [key, setKey] = useState('')
+  const [model, setModel] = useState(tool.model ?? '')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const wrongModel = model.trim() !== '' && !MODEL_NAME.test(model.trim())
+  const ready = name !== '' && key.trim() !== '' && !wrongModel && (tool.needs_model !== true || model.trim() !== '')
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!ready || saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      onSaved(await codingTools.setKey(tool.id, { name, key: key.trim(), ...(model.trim() === '' ? {} : { model: model.trim() }) }))
+      onClose()
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setError(codingProblem(e, 'Could not save the key.'))
+      setSaving(false)
+    }
+  }
+  return (
+    <FormDialog isOpen onClose={onClose} title={`${tool.name} key`} note="Billed by use, by the key’s maker." isBusy={saving} onSubmit={(event) => void save(event)} action={{ label: 'Save', isLoading: saving, isDisabled: !ready }}>
+      <VStack gap={4}>
+        {keys.length > 1 && <Selector label="Key from" value={name} onChange={(value) => { if (value !== null) setName(value) }} options={keys.map((one) => ({ value: one.env, label: one.label }))} />}
+        <TextInput label={keys.length === 1 ? `${keys[0]?.label ?? ''} API key` : 'API key'} type="password" autoComplete="off" value={key} onChange={setKey} />
+        <TextInput label={tool.needs_model === true ? 'Model' : 'Model (optional)'} value={model} onChange={setModel} placeholder={name === 'OPENROUTER_API_KEY' ? 'maker/model' : undefined} status={wrongModel ? { type: 'error', message: 'No spaces, and no leading dash.' } : undefined} />
+        {error !== null && <Text type="supporting" role="alert">{error}</Text>}
+      </VStack>
+    </FormDialog>
+  )
+}
+
 function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secretsEnabled: boolean; onChange(next: CodingTool): void }) {
   const [flow, setFlow] = useState<Flow | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [keyOpen, setKeyOpen] = useState(false)
   const visible = usePageVisible()
   const flowId = flow?.start.id
   const polling = flow !== null && flow.device && !flow.expired
@@ -273,19 +361,65 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
     }
   }
 
+  const acp = isAcp(tool)
   const terminal = tool.sign_in === 'terminal'
-  const state = tool.signed_in ? signedInOn(tool.updated_at) : terminal ? 'Sign in from a sandbox’s Terminal' : 'Not signed in'
+  const keyed = tool.sign_in === 'key'
+  const state = acp ? (tool.installed === true ? 'Installed' : 'Not installed') : tool.signed_in ? signedInOn(tool.updated_at, keyed ? 'Key saved' : undefined) : keyed ? 'No key' : terminal ? 'Sign in from a sandbox’s Terminal' : 'Not signed in'
   const plan = tool.signed_in ? planLine(tool.plan, tool.plan_seen_at) : null
-  const control = tool.signed_in
-    ? <DropdownMenu hasChevron={false} renderTrigger={(props) => <IconButton {...props} label={`More for ${tool.name}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />} items={[{ label: 'Sign out', onClick: () => void signOut() }]} alignment="end" />
+  const control = tool.signed_in && !acp
+    ? <DropdownMenu hasChevron={false} renderTrigger={(props) => <IconButton {...props} label={`More for ${tool.name}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />} items={keyed ? [{ label: 'Change key', onClick: () => setKeyOpen(true) }, { label: 'Remove key', onClick: () => void signOut() }] : [{ label: 'Sign out', onClick: () => void signOut() }]} alignment="end" />
+    : keyed
+      ? <Button variant="primary" size="sm" label="Add key" aria-label={`Add a key for ${tool.name}`} onClick={() => setKeyOpen(true)} isDisabled={!secretsEnabled} />
     : flow === null && !terminal
       ? <Button variant="primary" size="sm" label="Sign in" aria-label={`Sign in to ${tool.name}`} onClick={() => void begin()} isLoading={pending} isDisabled={!secretsEnabled} />
       : undefined
 
   return (
-    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in ? <HStack gap={2} vAlign="center"><ModelField tool={tool} onSaved={onChange} onError={setError} />{control}</HStack> : control}>
+    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in && !acp ? <HStack gap={2} vAlign="center">{keyed ? <ModelField tool={tool} onSaved={onChange} onError={setError} /> : <ListedModelField tool={tool} onSaved={onChange} onError={setError} />}{control}</HStack> : acp && tool.installed === true ? <ListedModelField tool={tool} onSaved={onChange} onError={setError} /> : control}>
+      {acp && tool.installed !== true && tool.install_command !== undefined && <HStack gap={2} vAlign="center"><Text type="supporting" xstyle={styles.code}>{tool.install_command}</Text><CopyButton text={tool.install_command} label="Copy install command" /></HStack>}
       {!tool.signed_in && !secretsEnabled && !terminal && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
+      {keyOpen && <KeyDialog tool={tool} onSaved={onChange} onClose={() => setKeyOpen(false)} />}
       {flow !== null && <SignInSteps tool={tool} flow={flow} pending={pending} onFinish={(code) => void finish(code)} onCancel={cancel} onRestart={restart} />}
+      {error !== null && <Text type="supporting" role="alert">{error}</Text>}
+    </SettingRow>
+  )
+}
+
+/** A custom ACP agent: its program and last check, with Edit, Check and Remove. */
+function CustomAgentRow({ agent, onEdit, onChange, onRemoved }: { agent: CustomAgent; onEdit(): void; onChange(next: CustomAgent): void; onRemoved(id: string): void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const check = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await customAgents.check(agent.id)
+      onChange({ ...agent, check: { ...result, at: Math.floor(Date.now() / 1000) } })
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setError(codingProblem(e, `Could not check ${agent.name}.`))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const remove = async () => {
+    setError(null)
+    try {
+      await customAgents.remove(agent.id)
+      onRemoved(agent.id)
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setError(codingProblem(e, `Could not remove ${agent.name}.`))
+    }
+  }
+  const state = agent.check === null ? agent.command : `${agent.command} · ${checkLine(agent.check)}`
+  return (
+    <SettingRow
+      media={<AppLogo slug={agent.id} name={agent.name} size={32} />}
+      title={agent.name}
+      description={busy ? `${agent.command} · Checking` : state}
+      control={<DropdownMenu hasChevron={false} renderTrigger={(props) => <IconButton {...props} label={`More for ${agent.name}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />} items={[{ label: 'Edit', onClick: onEdit }, { label: 'Check', onClick: () => void check() }, { label: 'Remove', onClick: () => void remove() }]} alignment="end" />}
+    >
       {error !== null && <Text type="supporting" role="alert">{error}</Text>}
     </SettingRow>
   )
@@ -339,10 +473,91 @@ function GitIdentityRow({ git, onSaved }: { git: GitIdentity | null; onSaved(lis
   )
 }
 
+/** Where a new chat or a bot with no brain of its own thinks: Agentry's own loop or one of the agents, with a model. */
+function DefaultBrainRow({ list, onSaved }: { list: CodingToolList; onSaved(next: CodingToolList): void }) {
+  const [harnessList, setHarnessList] = useState<Harness[]>([])
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    void harnessApi.list().then((answer) => { if (alive) setHarnessList(answer.data) }, () => undefined)
+    return () => { alive = false }
+  }, [list.data.length])
+  const current = list.default_brain ?? null
+  const choose = async (next: Brain | null) => {
+    setSaving(true)
+    setError(null)
+    try {
+      onSaved(await codingTools.setDefaultBrain(next))
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setError(codingProblem(e, 'Could not change the default brain.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <>
+      <SettingRow
+        title="Default brain"
+        control={<BrainPickers look="setting" value={current} harnesses={harnessList} onChange={(next) => void choose(next === 'default' ? null : next)} isLoading={saving} isDisabled={saving || !list.secrets_enabled} />}
+      />
+      {error !== null && <Text type="supporting" role="alert">{error}</Text>}
+    </>
+  )
+}
+
+/** Whether bots here can also work in sandboxes (then an agent needs a sign-in for those too). */
+function useHasSandboxes(inApp: boolean): boolean {
+  const [has, setHas] = useState(false)
+  useEffect(() => {
+    if (!inApp) return
+    let alive = true
+    Promise.resolve().then(() => api.listSandboxProviders()).then(({ data }) => { if (alive) setHas(data.some((p) => p.name === 'sandbox' || p.name === 'e2b')) }, () => undefined)
+    return () => { alive = false }
+  }, [inApp])
+  return has
+}
+
+/** The desktop app's own list: each agent on this computer, with Install or Sign in until it can be used. */
+function HostAgents({ inApp }: { inApp: boolean }) {
+  const [found, setFound] = useState<Harness[]>([])
+  useEffect(() => {
+    if (!inApp) return
+    let alive = true
+    const read = () => void harnessApi.list().then((answer) => { if (alive) setFound(answer.data.filter((h) => h.kind === 'coding' && !h.id.includes('custom:'))) }, () => undefined)
+    read()
+    window.addEventListener(HOST_AGENTS_CHANGED, read)
+    return () => { alive = false; window.removeEventListener(HOST_AGENTS_CHANGED, read) }
+  }, [inApp])
+  if (!inApp || found.length === 0) return null
+  return (
+    <SettingList label="On this computer">
+      {found.map((harness) => {
+        const id = harness.id.replace(/^coding:/u, '')
+        return <SettingRow key={id} media={<AppLogo slug={codingLogo(id)} name={harness.name} size={32} />} title={harness.name} description={harness.available ? 'Ready' : harness.reason ?? 'Not available'} control={<HostAgentSetup id={id} name={harness.name} isReady={harness.available} />} />
+      })}
+    </SettingList>
+  )
+}
+
 export function CodingTools() {
+  const inApp = useInDesktopApp()
+  const hasSandboxes = useHasSandboxes(inApp)
+  const hasOutside = useHarnesses().some((entry) => entry.kind === 'agent')
   const [list, setList] = useState<CodingToolList | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [preferredError, setPreferredError] = useState<string | null>(null)
+  const [agents, setAgents] = useState<CustomAgent[]>([])
+  const [dialog, setDialog] = useState<{ agent?: CustomAgent } | null>(null)
+
+  // The owner's own agents; an older API without them leaves the list empty.
+  useEffect(() => {
+    void customAgents.list().then((answer) => setAgents(answer.data.filter((a) => Array.isArray(a.env_names)))).catch(() => undefined)
+  }, [])
+  const savedAgent = useCallback((next: CustomAgent) => {
+    setAgents((current) => (current.some((a) => a.id === next.id) ? current.map((a) => (a.id === next.id ? next : a)) : [...current, next]))
+  }, [])
 
   const load = useCallback(async () => {
     try {
@@ -350,7 +565,7 @@ export function CodingTools() {
       setFailed(null)
     } catch (e) {
       if (isSignedOut(e)) return goToLogin()
-      setFailed(e instanceof ApiError ? e.message : 'Could not load the coding tools.')
+      setFailed(e instanceof ApiError ? e.message : 'Could not load the connected agents.')
     }
   }, [])
   useEffect(() => {
@@ -365,24 +580,29 @@ export function CodingTools() {
 
   if (failed !== null) return <Text type="supporting" role="alert">{failed}</Text>
   if (list === null) return <Skeleton height={120} />
-  if (list.data.length === 0) return null
+  // Without any of these agents the default still matters with external agents.
+  if (list.data.length === 0) return hasOutside || list.default_brain != null ? <SettingList><DefaultBrainRow list={list} onSaved={setList} /></SettingList> : null
 
-  const signedIn = list.data.filter((t) => t.signed_in)
-  const setPreferred = async (id: string | null) => {
+  const signedIn = list.data.filter((t) => t.signed_in && !isAcp(t))
+  // In the desktop app the agents on this computer have their own list; what is left is the sign-in sandboxes use.
+  const shownTools = list.data.filter((tool) => tool.source !== 'custom' && (!inApp || (hasSandboxes && !isAcp(tool))))
+  const save = async (change: () => Promise<CodingToolList>, problem: string) => {
     setPreferredError(null)
     try {
-      setList(await codingTools.setPreferred(id))
+      setList(await change())
     } catch (e) {
       if (isSignedOut(e)) return goToLogin()
-      setPreferredError(codingProblem(e, 'Could not change the tool.'))
+      setPreferredError(codingProblem(e, problem))
     }
   }
+  const setPreferred = (id: string | null) => save(() => codingTools.setPreferred(id), 'Could not change the tool.')
 
   return (
     <VStack gap={3}>
       {list.data.length > 0 && (
         <VStack gap={2}>
           <SettingList>
+            <DefaultBrainRow list={list} onSaved={setList} />
             {signedIn.length >= 2 && (
               <SettingRow
                 title="Use for coding"
@@ -400,13 +620,26 @@ export function CodingTools() {
               />
             )}
             <GitIdentityRow git={list.git ?? null} onSaved={setList} />
+            {list.with_secrets !== undefined && signedIn.length > 0 && (
+              <SettingRow
+                title="Run beside Vault secrets"
+                description="Agents in a sandbox can then read them"
+                control={<Switch label="Run beside Vault secrets" isLabelHidden value={list.with_secrets} onChange={(allowed) => void save(() => codingTools.setWithSecrets(allowed), 'Could not change the setting.')} />}
+              />
+            )}
           </SettingList>
           {preferredError !== null && <Text type="supporting" role="alert">{preferredError}</Text>}
         </VStack>
       )}
-      <SettingList label="Coding tools">
-        {list.data.map((tool) => <ToolRow key={tool.id} tool={tool} secretsEnabled={list.secrets_enabled} onChange={changed} />)}
-      </SettingList>
+      {inApp && hasSandboxes && <Text weight="medium">On this computer</Text>}
+      <HostAgents inApp={inApp} />
+      {inApp && hasSandboxes && <Text weight="medium">In sandboxes</Text>}
+      {(shownTools.length > 0 || agents.length > 0) && <SettingList label={inApp ? 'In sandboxes' : 'Connected agents'}>
+        {shownTools.map((tool) => <ToolRow key={tool.id} tool={tool} secretsEnabled={list.secrets_enabled} onChange={changed} />)}
+        {agents.map((agent) => <CustomAgentRow key={agent.id} agent={agent} onEdit={() => setDialog({ agent })} onChange={savedAgent} onRemoved={(id) => setAgents((current) => current.filter((a) => a.id !== id))} />)}
+      </SettingList>}
+      <HStack><Button variant="secondary" size="sm" label="Add agent" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setDialog({})} isDisabled={!list.secrets_enabled} /></HStack>
+      <CustomAgentDialog isOpen={dialog !== null} agent={dialog?.agent} onClose={() => setDialog(null)} onSaved={savedAgent} />
     </VStack>
   )
 }

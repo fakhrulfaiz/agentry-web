@@ -46,3 +46,9 @@ next-env.d.ts
 # launcher tools (gum)
 /.tools/
 /dist/
+desktop/node_modules
+desktop/resources
+desktop/dist
+
+# Research reports stay local (user rule): never commit
+/docs/research/

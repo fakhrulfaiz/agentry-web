@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Agentry crew mark">
+  <g stroke="#19398d" stroke-width="30" stroke-linecap="round" fill="none">
+    <path d="M256 178 L132 352 M256 178 V376 M256 178 L380 352"/>
+  </g>
+  <circle cx="256" cy="160" r="70" fill="#f2b54b"/>
+  <circle cx="126" cy="362" r="48" fill="#19398d"/>
+  <circle cx="256" cy="388" r="48" fill="#19398d"/>
+  <circle cx="386" cy="362" r="48" fill="#19398d"/>
+</svg>

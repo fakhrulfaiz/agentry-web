@@ -13,7 +13,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { TrashIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { lazy, Suspense } from 'react'
 import { chartData, type ComputedValues, type Workbook } from '@/chat/sheet'
@@ -39,7 +39,7 @@ export function SheetCharts({ workbook, values, onRemove, onAdd, canEdit }: {
   return (
     <div {...stylex.props(styles.scroll)} data-testid="sheet-charts">
       {items.length === 0 ? (
-        <EmptyState title="No charts" headingLevel={2} actions={canEdit ? <Button label="Add chart" size="sm" onClick={onAdd} /> : undefined} />
+        <EmptyState title="No charts" headingLevel={2} actions={canEdit ? <Button label="Add chart" icon={<Icon icon={PlusIcon} size="sm" />} size="sm" onClick={onAdd} /> : undefined} />
       ) : (
         <VStack gap={3} xstyle={styles.column}>
           {items.map(({ sheet, chart, index }) => {

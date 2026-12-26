@@ -2,6 +2,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OAIAgentSession, OAIRequiredAction, OAISessionEvent, OAISubagent, OAITurn } from '@/api/types'
+import { SEND_LIMIT_MS } from '@/api/client'
 import { useConversation } from '@/chat/use-conversation'
 import approvalTurn from '../fixtures/approval-turn.json'
 import delegation from '../fixtures/live/subagent.json'
@@ -254,6 +255,41 @@ describe('useConversation', () => {
     unmount()
   })
 
+  it('cancelSend ends a send with no answer, takes the message back and tells the API', async () => {
+    streams.push(() => streamResponse('', true))
+    const { result, unmount } = renderHook(() => useConversation(SID))
+    await flush()
+    fetchMock.mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+    }))
+    let outcome: Promise<unknown>
+    act(() => { outcome = result.current.send('hello?').catch((error: unknown) => error) })
+    expect(result.current.state.items).toHaveLength(1)
+    await act(async () => {
+      result.current.cancelSend()
+      expect(await outcome).toMatchObject({ code: 'aborted' })
+    })
+    expect(result.current.state.items).toEqual([])
+    const last = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/events')).at(-1)!
+    expect(JSON.parse(String(last[1]?.body))).toEqual({ events: [{ type: 'agent.session.input.cancel' }] })
+    unmount()
+  })
+
+  it('a send the API never answers ends by itself with an error', async () => {
+    streams.push(() => streamResponse('', true))
+    const { result, unmount } = renderHook(() => useConversation(SID))
+    await flush()
+    fetchMock.mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+    }))
+    let outcome: Promise<unknown>
+    act(() => { outcome = result.current.send('hello?').catch((error: unknown) => error) })
+    await advance(SEND_LIMIT_MS)
+    expect(await outcome!).toMatchObject({ code: 'timeout' })
+    expect(result.current.state.items).toEqual([])
+    unmount()
+  })
+
   it('send carries a model / effort change on the message event', async () => {
     streams.push(() => streamResponse('', true))
     const { result, unmount } = renderHook(() => useConversation(SID))
@@ -484,12 +520,13 @@ describe('useConversation', () => {
       const { result, unmount } = renderHook(() => useConversation(SID))
       await flush()
       expect(itemsCalls()).toHaveLength(1)
-      expect(subagentReads()).toHaveLength(1)
+      // Once at the start, once when the stream is open: what happened in between is in no event.
+      expect(subagentReads()).toHaveLength(2)
       await advance(1_000)
       expect(streamCalls()).toHaveLength(2)
       expect(lastEventIds()).toEqual(['0', TWO.frames.at(-1)?.id])
       // Subagent events are never replayed, so a reconnect reads the subagents again; the items it does not.
-      expect(subagentReads()).toHaveLength(2)
+      expect(subagentReads()).toHaveLength(3)
       await advance(5_000)
       expect(itemsCalls()).toHaveLength(1)
       expect(result.current.state.items.filter((v) => v.kind === 'assistant')).toHaveLength(2)

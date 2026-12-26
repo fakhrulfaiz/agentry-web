@@ -13,7 +13,7 @@ vi.mock('@/chat/use-conversation', () => ({ goToLogin: vi.fn() }))
 const { NotificationsPage } = await import('@/ui/settings/NotificationsPage')
 
 const base: NotificationSettings = {
-  kinds: { needs_you: true, problems: true, schedule_done: false, usage: true },
+  kinds: { needs_you: true, problems: true, schedule_done: false, usage: true, workflow: true },
   quiet_hours: null,
   destinations: [{ binding_id: 'chb_1', provider: 'telegram', label: 'Telegram · @me', enabled: true }],
 }

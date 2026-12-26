@@ -6,8 +6,7 @@
  * chats as one Recents list; or chats grouped by environment, or one list), star/rename/
  * delete/move and Project actions, then the user menu. Project session pages load only for expanded sections; the
  * global paged list stays the source for Recent/Unfiled and search. Collapsing
- * is remembered in `localStorage`; below 768px AppShell moves the whole sidebar
- * into a drawer.
+ * is remembered in `localStorage`; on a phone (`isPhone`) the same lists are the menu (`PhoneMenu`).
  */
 import { Button } from '@astryxdesign/core/Button'
 import { WorkflowIcon } from '@/ui/icons/WorkflowIcon'
@@ -30,11 +29,14 @@ import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
 import { Fragment, useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react'
+import { pickable } from '@/ui/shared/choose-folder'
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
 import type { OAIAgentSession, OAIProject } from '@/api/types'
 import { AgentryMark, SidebarLeftIcon } from '@/ui/brand/Wordmark'
 import { BotIcon } from '@/ui/icons/BotIcon'
+import { useFeature } from './features'
 import { BotSidebarRoster } from '@/ui/bots/BotSidebarRoster'
+import { preloadOfficeWhenIdle } from '@/ui/bots/office-preload'
 import { sessionTitle } from './group'
 import { askAgentryStore } from './ask-agentry-store'
 import { ProjectSkillsDialog } from '@/ui/projects/ProjectSkills'
@@ -42,9 +44,12 @@ import { ArchivedProjectsDialog, DeleteProjectDialog, MoveProjectDialog, Project
 import { announceProjects, useProjectChanges } from './project-events'
 import { groupSessionsForSidebar, type SidebarSection } from './project-groups'
 import { DeleteDialog, isStarred, RenameDialog, SESSIONS_CHANGED, useSessionChanges, useStarToggle } from './session-actions'
+import { PlaceSwitcher } from './PlaceSwitcher'
+import { usePanelWidth } from './panels/panel-width'
 import { UserMenu, type ShellIdentity } from './UserMenu'
 import { SectionHeader } from './SectionHeader'
-import { SidebarDock, type DockItem } from './SidebarDock'
+import { isPageOpen, MorePages, type MenuPage } from './MorePages'
+import { MenuSettings, PhoneMenu } from './PhoneMenu'
 import { DEFAULT_VIEW, groupByEnvironment, orderProjects, orderSessions, readView, writeView, type GroupBy, type OrderBy, type ShowChats, type SidebarView } from './sidebar-view'
 
 const styles = stylex.create({
@@ -144,12 +149,16 @@ function sessionIdFrom(pathname: string | null): string | null {
   return match ? decodeURIComponent(match[1]) : null
 }
 
-export function Sidebar({ identity }: { identity: ShellIdentity }) {
+export function Sidebar({ identity, isChats = false, isPhone = false }: { identity: ShellIdentity; /** As the phone's menu: every page by name, and only the list scrolls. */ isPhone?: boolean; /** The chat list whatever the page: on wide screens Bot mode has a panel of its own. */ isChats?: boolean }) {
   const pathname = usePathname()
   const router = useRouter()
   const currentId = sessionIdFrom(pathname)
   // Bots is a mode of the same shell, carried entirely by the URL prefix.
-  const isBots = (pathname ?? '').startsWith('/bots')
+  const botsOn = useFeature('bots')
+  const chatOn = useFeature('chat')
+  const isBots = !isChats && botsOn && ((pathname ?? '').startsWith('/bots') || !chatOn)
+  // The Office's 3D scene loads in the background once the browser is idle, so its first visit is quick.
+  useEffect(() => (botsOn ? preloadOfficeWhenIdle() : undefined), [botsOn])
   // The switch moves on the click; the address only changes once the other mode's page has loaded.
   const [, startModeSwitch] = useTransition()
   const [shownMode, setShownMode] = useOptimistic(isBots ? 'bot' : 'chat')
@@ -169,7 +178,10 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
-  const [collapsed, setCollapsed] = useState(false)
+  const [foldedHere, setCollapsed] = useState(false)
+  // A menu is open or shut; folding to icons is for the panel of a wide screen.
+  const collapsed = foldedHere && !isPhone
+  const panelWidth = usePanelWidth(collapsed)
   const [renaming, setRenaming] = useState<Session | null>(null)
   const [deleting, setDeleting] = useState<Session | null>(null)
   const [projectDialog, setProjectDialog] = useState<{ isOpen: boolean; project: OAIProject | null }>({ isOpen: false, project: null })
@@ -200,7 +212,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     api
       .listSandboxEnvironments()
       .then((page) => {
-        if (alive) setEnvironmentNames(Object.fromEntries(page.data.map((e) => [e.id, e.name || 'Untitled sandbox'])))
+        if (alive) setEnvironmentNames(Object.fromEntries(page.data.map((e) => [e.id, pickable([e]).length === 0 ? '' : e.name || 'Untitled sandbox'])))
       })
       .catch(() => undefined)
     return () => {
@@ -573,102 +585,40 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
     </VStack>
   )
 
-  // Pages you open now and then, as icons above the profile; the pages you work in stay as named rows at the top.
-  // Chat and Bot mode differ in the first: Bot mode keeps Kanban as a row and Files here, Chat mode the other way round.
-  const dockItems: DockItem[] = [
-    isBots ? { label: 'Files', href: '/bots/files', icon: RectangleStackIcon } : { label: 'Kanban', href: '/kanban', icon: ViewColumnsIcon },
-    { label: isBots ? 'Apps' : 'Plugins', href: isBots ? '/bots/apps' : '/plugins', icon: PuzzlePieceIcon },
-    { label: isBots ? 'Computers' : 'Sandboxes', href: isBots ? '/bots/computers' : '/sandboxes', icon: ServerStackIcon },
-    { label: 'Published', href: isBots ? '/bots/published' : '/published', icon: GlobeAltIcon },
-    { label: 'Memory', href: isBots ? '/bots/memory' : '/memory', icon: BookOpenIcon },
-  ]
+  // The phone has no rail: the pages you work in are rows of its menu, the others are behind More, all with their names.
+  const pages: MenuPage[] = isBots
+    ? [
+        { label: 'Overview', href: '/bots', icon: Squares2X2Icon, isExact: true },
+        { label: 'Office', href: '/bots/office', icon: BuildingOffice2Icon },
+        { label: 'Kanban', href: '/bots/kanban', icon: ViewColumnsIcon },
+        { label: 'Routines', href: '/bots/scheduled', icon: ClockIcon },
+      ]
+    : [
+        { label: 'Agents', href: '/agents', icon: UserGroupIcon },
+        { label: 'Workflows', href: '/workflows', icon: WorkflowIcon },
+        { label: 'Artifacts', href: '/artifacts', icon: RectangleStackIcon },
+      ]
+  const morePages: MenuPage[] = isBots
+    ? [
+        { label: 'Files', href: '/bots/files', icon: RectangleStackIcon },
+        { label: 'Published', href: '/bots/published', icon: GlobeAltIcon },
+        { label: 'Apps', href: '/bots/apps', icon: PuzzlePieceIcon },
+        { label: 'Sandboxes & computers', href: '/bots/computers', icon: ServerStackIcon },
+        { label: 'Memory', href: '/bots/memory', icon: BookOpenIcon },
+      ]
+    : [
+        { label: 'Scheduled', href: '/scheduled', icon: ClockIcon },
+        { label: 'Kanban', href: '/kanban', icon: ViewColumnsIcon },
+        { label: 'Published', href: '/published', icon: GlobeAltIcon },
+        { label: 'Plugins', href: '/plugins', icon: PuzzlePieceIcon },
+        { label: 'Sandboxes', href: '/sandboxes', icon: ServerStackIcon },
+        { label: 'Memory', href: '/memory', icon: BookOpenIcon },
+      ]
 
-  const botTools = (
-    <VStack gap={0.5}>
-      <SideNavItem label="Overview" size="sm" icon={Squares2X2Icon} href="/bots" isSelected={pathname === '/bots'} />
-      <SideNavItem label="Office" size="sm" icon={BuildingOffice2Icon} href="/bots/office" isSelected={pathname.startsWith('/bots/office')} />
-      <SideNavItem label="Routines" size="sm" icon={ClockIcon} href="/bots/scheduled" isSelected={pathname.startsWith('/bots/scheduled')} />
-      <SideNavItem label="Kanban" size="sm" icon={ViewColumnsIcon} href="/bots/kanban" isSelected={pathname.startsWith('/bots/kanban')} />
-    </VStack>
-  )
+  const newChat = <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
 
-  return (
+  const list = (
     <>
-      <SideNav
-        // The collapse/expand control is always the first header control; the Chat/Bot
-        // switch sits at the far right of the open header and is hidden when collapsed.
-        collapsible={{ isCollapsed: collapsed, onCollapsedChange, hasButton: false }}
-        header={
-          collapsed ? (
-            <HStack gap={1}>
-              <IconButton label="Expand sidebar" tooltip="Expand sidebar" icon={<Icon icon={SidebarLeftIcon} />} variant="ghost" onClick={() => onCollapsedChange(false)} />
-            </HStack>
-          ) : (
-            <HStack gap={1} width="100%" vAlign="center">
-              <IconButton label="Collapse sidebar" tooltip="Collapse sidebar" icon={<Icon icon={SidebarLeftIcon} size="sm" />} variant="ghost" size="sm" onClick={() => onCollapsedChange(true)} />
-              <SideNavHeading
-                heading="Agentry"
-                headingHref="/"
-                icon={<Icon icon={AgentryMark} color="accent" />}
-              />
-              <StackItem size="fill" />
-              <SegmentedControl
-                value={shownMode}
-                onChange={(value) => startModeSwitch(() => {
-                  setShownMode(value === 'bot' ? 'bot' : 'chat')
-                  router.push(value === 'bot' ? '/bots' : '/')
-                })}
-                label="Chat or Bot mode"
-                size="sm"
-              >
-                <SegmentedControlItem value="chat" label="Chat" isLabelHidden icon={<Icon icon={ChatBubbleLeftIcon} size="sm" />} />
-                <SegmentedControlItem value="bot" label="Bot" isLabelHidden icon={<Icon icon={BotIcon} size="sm" />} />
-              </SegmentedControl>
-            </HStack>
-          )
-        }
-        topContent={
-          isBots ? botTools : (
-            <VStack gap={2}>
-              <SideNavItem label="New chat" icon={PencilSquareIcon} href="/" isSelected={pathname === '/'} size="sm" onClick={(e) => { e.preventDefault(); router.push('/?fresh=1') }} />
-              <SideNavItem
-                label="Scheduled"
-                size="sm"
-                icon={ClockIcon}
-                href="/scheduled"
-                isSelected={pathname.startsWith('/scheduled')}
-              />
-              <SideNavItem
-                label="Workflows"
-                size="sm"
-                icon={WorkflowIcon}
-                href="/workflows"
-                isSelected={pathname.startsWith('/workflows')}
-              />
-              <SideNavItem
-                label="Artifacts"
-                size="sm"
-                icon={RectangleStackIcon}
-                href="/artifacts"
-                isSelected={pathname.startsWith('/artifacts')}
-              />
-              <SideNavItem
-                label="Agents"
-                size="sm"
-                icon={UserGroupIcon}
-                href="/agents"
-                isSelected={pathname.startsWith('/agents')}
-              />
-            </VStack>
-          )
-        }
-        footer={
-          <VStack gap={2}>
-            <SidebarDock items={dockItems} pathname={pathname} isCollapsed={collapsed} />
-            <UserMenu identity={identity} />
-          </VStack>
-        }
-      >
         {isBots ? (
           // Bot mode has no chat workspace: the messenger roster is the whole body.
           <BotSidebarRoster pathname={pathname} isCollapsed={collapsed} />
@@ -681,7 +631,7 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           </VStack>
         ) : (
           <>
-          {workspaceHeader}
+          {!isPhone && workspaceHeader}
           {query.trim() ? (
             <SideNavSection title="Search results">{rows(orderSessions(searchRows, view.order))}</SideNavSection>
           ) : view.show === 'starred' ? (
@@ -725,7 +675,10 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
           </VStack>
           </>
         )}
-      </SideNav>
+    </>
+  )
+  const dialogs = (
+    <>
       <RenameDialog session={renaming} onClose={() => setRenaming(null)} />
       <DeleteDialog session={deleting} onClose={() => setDeleting(null)} onDeleted={removed} />
       <ProjectDialog project={projectDialog.project} isOpen={projectDialog.isOpen} onClose={() => setProjectDialog({ isOpen: false, project: null })} />
@@ -733,6 +686,88 @@ export function Sidebar({ identity }: { identity: ShellIdentity }) {
       <DeleteProjectDialog project={deletingProject} onClose={() => setDeletingProject(null)} />
       <MoveProjectDialog session={moving} projects={projects} onClose={() => setMoving(null)} />
       <ArchivedProjectsDialog isOpen={archivedOpen} onClose={() => setArchivedOpen(false)} />
+    </>
+  )
+
+  if (isPhone) {
+    return (
+      <>
+        <PhoneMenu
+          mode={isBots ? 'bots' : 'chats'}
+          header={
+            botsOn && chatOn ? (
+              <SegmentedControl
+                value={shownMode}
+                onChange={(value) => startModeSwitch(() => {
+                  setShownMode(value === 'bot' ? 'bot' : 'chat')
+                  router.push(value === 'bot' ? '/bots' : '/')
+                })}
+                label="Chat or Bot mode"
+                size="sm"
+              >
+                <SegmentedControlItem value="chat" label="Chats" icon={<Icon icon={ChatBubbleLeftIcon} size="sm" />} />
+                <SegmentedControlItem value="bot" label="Bots" icon={<Icon icon={BotIcon} size="sm" />} />
+              </SegmentedControl>
+            ) : <SideNavHeading heading="Agentry" headingHref="/" icon={<Icon icon={AgentryMark} color="accent" />} />
+          }
+          pages={
+            <>
+              {!isBots && newChat}
+              {pages.map((page) => <SideNavItem key={page.href} label={page.label} size="sm" icon={page.icon} href={page.href} isSelected={isPageOpen(page, pathname)} />)}
+              <MorePages pages={morePages} pathname={pathname} />
+            </>
+          }
+          listHeader={isBots ? undefined : workspaceHeader}
+          foot={
+            <>
+              <PlaceSwitcher />
+              <HStack gap={1} vAlign="center">
+                <StackItem size="fill"><UserMenu identity={identity} /></StackItem>
+                <MenuSettings />
+              </HStack>
+            </>
+          }
+        >
+          {list}
+        </PhoneMenu>
+        {dialogs}
+      </>
+    )
+  }
+
+  return (
+    <>
+      <SideNav
+        {...panelWidth}
+        // The collapse/expand control is always the first header control; the rail has the Chat and Bot switch.
+        collapsible={{ isCollapsed: collapsed, onCollapsedChange, hasButton: false }}
+        header={
+          collapsed ? (
+            <HStack gap={1}>
+              <IconButton label="Expand sidebar" tooltip="Expand sidebar" icon={<Icon icon={SidebarLeftIcon} />} variant="ghost" onClick={() => onCollapsedChange(false)} />
+            </HStack>
+          ) : (
+            <HStack gap={1} width="100%" vAlign="center">
+              <IconButton label="Collapse sidebar" tooltip="Collapse sidebar" icon={<Icon icon={SidebarLeftIcon} size="sm" />} variant="ghost" size="sm" onClick={() => onCollapsedChange(true)} />
+              <SideNavHeading
+                heading="Agentry"
+                headingHref="/"
+                icon={<Icon icon={AgentryMark} color="accent" />}
+              />
+            </HStack>
+          )
+        }
+        topContent={isBots ? undefined : newChat}
+        footer={
+          <VStack gap={2}>
+            <PlaceSwitcher />
+            <UserMenu identity={identity} />
+          </VStack>
+        }
+      >
+        {list}
+      </SideNav>
+      {dialogs}
     </>
   )
 }

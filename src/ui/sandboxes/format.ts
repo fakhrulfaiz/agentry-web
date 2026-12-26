@@ -45,19 +45,22 @@ export function canChatIn(env: SandboxEnvironment): boolean {
   return env.status === 'connected'
 }
 
-/** The composer's environment menu entry: name, provider and state, e.g. "Data box · sandbox · Stopped". */
-export function environmentMenuLabel(env: SandboxEnvironment): string {
-  return `${environmentName(env)} (${providerTitle(env.provider)}, ${environmentLook(env).text.toLowerCase()})`
+/** The composer's environment menu entry: name and state, with its service when there are several, e.g. "Data box (stopped)". */
+export function environmentMenuLabel(env: SandboxEnvironment, service?: string): string {
+  // A folder is always ready; its name says enough.
+  if (env.provider === 'host') return environmentName(env)
+  const state = environmentLook(env).text.toLowerCase()
+  return `${environmentName(env)} (${service === undefined ? state : `${service}, ${state}`})`
 }
 
 /** A provider in the words people use. */
 export function providerTitle(name: string): string {
-  return name === 'local' ? 'This server' : name === 'sandbox' ? 'Isolated sandbox' : name
+  return name === 'local' ? 'Plain folder' : name === 'host' ? 'This computer' : name === 'sandbox' ? 'Isolated sandbox' : name
 }
 
 /** A place's kind in plain words. */
 export function placeKindTitle(kind: string): string {
-  if (kind === 'docker') return 'Docker on this server'
+  if (kind === 'docker') return 'Docker'
   if (kind === 'docker-ssh') return 'Docker over SSH'
   if (kind === 'e2b') return 'E2B (hosted)'
   return kind === 'ssh-machine' ? 'Machine over SSH (no isolation)' : kind
@@ -65,7 +68,7 @@ export function placeKindTitle(kind: string): string {
 
 /** A machine's kind in the words the Machines tab uses. */
 export function machineKindTitle(kind: string): string {
-  if (kind === 'docker') return 'This server, in Docker'
+  if (kind === 'docker') return 'The sandbox service, in Docker'
   if (kind === 'docker-ssh') return 'Your server, in Docker over SSH'
   if (kind === 'ssh-machine') return 'Your machine over SSH, no containers'
   return kind === 'e2b' ? 'E2B, hosted' : kind
@@ -99,10 +102,14 @@ export function initialPlace(places: SandboxPlace[] | undefined): string {
   return (usable.find((p) => p.default) ?? usable[0])?.id ?? ''
 }
 
+/** Where a new sandbox can run. With "This computer" offered the server is this computer, so it is not listed twice. */
+export const placesToRun = <T extends { name: string }>(providers: readonly T[]): T[] => (providers.some((p) => p.name === 'host') ? providers.filter((p) => p.name !== 'local') : [...providers])
+
 /** One line on what running there means. */
 export function providerBlurb(name: string): string {
-  if (name === 'local') return 'A folder on the Agentry server. Fast to start, uses the software the server already has.'
+  if (name === 'local') return 'A plain folder. Fast to start, with the software that is already there.'
   if (name === 'sandbox') return 'Its own Linux container with the software you choose. Reaches the internet, never your network.'
+  if (name === 'host') return 'A folder on this computer, with the software it already has.'
   return 'A registered sandbox provider.'
 }
 

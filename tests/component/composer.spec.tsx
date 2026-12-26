@@ -84,6 +84,20 @@ describe('Composer', () => {
     expect(onStop).toHaveBeenCalledOnce()
   })
 
+  it('a send that gets no answer can be stopped: the text comes back and typing works again', async () => {
+    const user = userEvent.setup()
+    const onCancelSend = vi.fn()
+    render(<Composer onSend={() => new Promise<void>(() => {})} onStop={vi.fn()} onCancelSend={onCancelSend} />)
+    await user.click(input())
+    await user.keyboard('are you there{Enter}')
+    // Not at once: a double click on Send would take the message back.
+    expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Stop' }, { timeout: 3000 }))
+    expect(onCancelSend).toHaveBeenCalledOnce()
+    await waitFor(() => expect(input()).toHaveAttribute('contenteditable', 'true'))
+    expect(input()).toHaveTextContent('are you there')
+  })
+
   it('shows an inline error status', () => {
     render(<Composer onSend={vi.fn(async () => {})} status={{ type: 'error', message: 'Model not found' }} />)
     expect(screen.getByText('Model not found')).toBeInTheDocument()
@@ -101,7 +115,7 @@ describe('Composer focus', () => {
 
 describe('Composer footer and header', () => {
   const live = (over: Partial<ComposerSettings> = {}): ComposerSettings => ({
-    models: ['mock-model', 'mock-large'],
+    models: [{ id: 'mock-model', available: true }, { id: 'mock-large', available: true }],
     model: 'mock-model',
     onModelChange: vi.fn(),
     effort: 'auto',
@@ -205,7 +219,7 @@ describe('Composer footer and header', () => {
   })
 
   it('the attach button sits in the footer row, after the input and before the model menu', () => {
-    const settings: ComposerSettings = { models: ['m1'], model: 'm1', onModelChange: vi.fn(), effort: 'auto', onEffortChange: vi.fn() }
+    const settings: ComposerSettings = { models: [{ id: 'm1', available: true }], model: 'm1', onModelChange: vi.fn(), effort: 'auto', onEffortChange: vi.fn() }
     render(<Composer onSend={vi.fn(async () => {})} settings={settings} />)
     const attach = screen.getByRole('button', { name: 'Attach files' })
     const input = screen.getByRole('textbox', { name: 'Message input' })
@@ -301,5 +315,79 @@ describe('Composer @ coding tools', () => {
     await user.click(await screen.findByText(/Codex · New session/))
     await user.keyboard('fix it{Enter}')
     await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix it', true))
+  })
+})
+
+describe('Composer brain', () => {
+  const tools = [{ id: 'codex', name: 'Codex', hasSession: true, model: null }]
+  it('with a coding tool as the brain a plain message goes to it; a slash command stays a command', async () => {
+    const user = userEvent.setup()
+    const run = vi.fn(async () => {})
+    const onSend = vi.fn(async () => {})
+    render(<Composer onSend={onSend} coding={{ tools, run, brain: { tool: 'codex', onChange: vi.fn() } }} />)
+    await user.click(screen.getByRole('combobox', { name: 'Message input' }))
+    await user.keyboard('fix it{Enter}')
+    await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix it', false))
+    expect(onSend).not.toHaveBeenCalled()
+  })
+})
+
+describe('Composer model menu with an unavailable model', () => {
+  it('shows it disabled with the reason', async () => {
+    const settings: ComposerSettings = { models: [{ id: 'm1', available: true }, { id: 'm2', available: false, reason: 'No API key for DeepSeek' }], model: 'm1', onModelChange: vi.fn(), effort: 'auto', onEffortChange: vi.fn() }
+    render(<Composer onSend={vi.fn(async () => {})} settings={settings} />)
+    await userEvent.click(screen.getByRole('combobox', { name: 'Model' }))
+    expect(screen.getByText('No API key for DeepSeek')).toBeTruthy()
+    expect(screen.getByRole('option', { name: /m2/ }).getAttribute('aria-disabled')).toBe('true')
+  })
+})
+
+describe('Composer on a phone', () => {
+  const box = (container: HTMLElement) => container.querySelector('[data-phone-box]')?.getAttribute('data-phone-box')
+  const settings: ComposerSettings = { model: 'deepseek/deepseek-v4', models: [{ id: 'deepseek/deepseek-v4', available: true }], onModelChange: () => {}, effort: 'high', onEffortChange: () => {} } as ComposerSettings
+
+  afterEach(() => {
+    // @ts-expect-error jsdom has none of its own; without it the page is a computer's.
+    delete window.matchMedia
+  })
+
+  it('is one line until it is used, stays open with text in it, and keeps Stop in reach', async () => {
+    window.matchMedia = ((query: string) => ({ matches: query.includes('768'), media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+    const user = userEvent.setup()
+    const page = (onStop?: () => void) => <><button>Elsewhere</button><Composer onSend={async () => {}} settings={settings} {...(onStop ? { isRunning: true, onStop } : {})} /></>
+    const { container, rerender } = render(page())
+    expect(box(container)).toBe('closed')
+    expect(screen.queryByRole('button', { name: /^Model and settings/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('textbox', { name: 'Message input' }))
+    expect(box(container)).toBe('open')
+    expect(screen.getByRole('button', { name: 'Model and settings: deepseek-v4 · High' })).toBeInTheDocument()
+
+    await user.keyboard('hello')
+    await user.click(screen.getByRole('button', { name: 'Elsewhere' }))
+    expect(box(container)).toBe('open')
+
+    // Sent: the box is empty again and gives the screen back to the conversation.
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(box(container)).toBe('closed'))
+    expect(screen.queryByRole('button', { name: /send/i })).not.toBeInTheDocument()
+
+    rerender(page(() => {}))
+    expect(box(container)).toBe('closed')
+    expect(screen.getByRole('button', { name: /stop/i })).toBeInTheDocument()
+  })
+
+  it('opens on a tap also when the cursor is in it already', async () => {
+    window.matchMedia = ((query: string) => ({ matches: query.includes('768'), media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+    const user = userEvent.setup()
+    const { container } = render(<Composer onSend={async () => {}} settings={settings} />)
+    const input = screen.getByRole('textbox', { name: 'Message input' })
+    await user.click(input)
+    // A tap on plain text closes the box, but does not always take the cursor out.
+    act(() => { document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })); document.body.click() })
+    expect(box(container)).toBe('closed')
+    expect(input).toHaveFocus()
+    await user.click(input)
+    expect(box(container)).toBe('open')
   })
 })

@@ -85,20 +85,20 @@ describe('SandboxesPage', () => {
   it('lists environments with status, provider and template, then switches to templates and providers', async () => {
     const user = userEvent.setup()
     render(<SandboxesPage />)
-    expect(await screen.findByText('Server workspace')).toBeInTheDocument()
+    expect(await screen.findByText('Untitled sandbox')).toBeInTheDocument()
     expect(screen.getByText('Ready')).toBeInTheDocument()
-    expect(screen.getAllByText('This server').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Without isolation').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Python data').length).toBeGreaterThan(0)
-    expect(screen.getByRole('link', { name: 'Server workspace' })).toHaveAttribute('href', '/sandboxes/env_abc')
+    expect(screen.getByRole('link', { name: 'Untitled sandbox' })).toHaveAttribute('href', '/sandboxes/env_abc')
 
     await user.click(screen.getByRole('button', { name: 'Templates' }))
-    expect(screen.getByText('This server cannot apply internet access and packages')).toBeInTheDocument()
+    expect(screen.getByText('Plain folder cannot apply internet access and packages')).toBeInTheDocument()
     expect(screen.getByText('pandas; network disabled')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Machines' }))
+    await user.click(screen.getByRole('button', { name: 'Services' }))
     expect(await screen.findByText('Node 24.21.0')).toBeInTheDocument()
     expect(screen.getByText('Python 3.12.14')).toBeInTheDocument()
-    expect(screen.getByText('Default')).toBeInTheDocument()
+    expect(screen.getAllByText('Default').length).toBeGreaterThan(0)
     expect(screen.getByText('Templates can set starter files.')).toBeInTheDocument()
   })
 
@@ -106,15 +106,15 @@ describe('SandboxesPage', () => {
     const user = userEvent.setup()
     apiMock.listSandboxEnvironments.mockResolvedValue(page([env, { ...env, id: 'env_two', name: 'Notebook' }]))
     render(<SandboxesPage />)
-    expect(await screen.findByText('Server workspace')).toBeInTheDocument()
+    expect(await screen.findByText('Untitled sandbox')).toBeInTheDocument()
     await user.type(screen.getByRole('searchbox', { name: 'Search sandboxes' }), 'note')
-    expect(screen.queryByText('Server workspace')).not.toBeInTheDocument()
+    expect(screen.queryByText('Untitled sandbox')).not.toBeInTheDocument()
     expect(screen.getByText('Notebook')).toBeInTheDocument()
     await user.clear(screen.getByRole('searchbox', { name: 'Search sandboxes' }))
     await user.type(screen.getByRole('searchbox', { name: 'Search sandboxes' }), 'zzz')
     expect(screen.getByText('No sandboxes match.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Clear' }))
-    expect(screen.getByText('Server workspace')).toBeInTheDocument()
+    expect(screen.getByText('Untitled sandbox')).toBeInTheDocument()
   })
 
   it('shows the empty state and creates an environment', async () => {
@@ -124,7 +124,6 @@ describe('SandboxesPage', () => {
     render(<SandboxesPage />)
     expect(await screen.findByText('No sandboxes yet.')).toBeInTheDocument()
     await user.click(screen.getAllByRole('button', { name: 'New sandbox' })[0]!)
-    expect(await screen.findByRole('radiogroup', { name: 'Runs on' })).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Create sandbox' }))
     await waitFor(() => expect(apiMock.createSandboxEnvironment).toHaveBeenCalledWith({ provider: 'local' }))
   })
@@ -137,7 +136,8 @@ describe('SandboxesPage', () => {
     const content = dialog.querySelector('.astryx-layout-content') as HTMLElement | null
     expect(content).not.toBeNull()
     expect(within(content!).getByRole('textbox', { name: /Name/ })).toBeInTheDocument()
-    expect(within(content!).getByRole('radiogroup', { name: 'Runs on' })).toBeInTheDocument()
+    // One place to run is not a question.
+    expect(within(content!).queryByRole('combobox', { name: 'Where' })).toBeNull()
     expect(within(dialog).getByRole('button', { name: 'Create sandbox' }).closest('.astryx-layout-footer')).not.toBeNull()
   })
 
@@ -150,9 +150,9 @@ describe('SandboxesPage', () => {
     expect(await screen.findByText('Data box')).toBeInTheDocument()
     expect(screen.getByText('Stopped, last used 2 min ago')).toBeInTheDocument()
     expect(screen.getAllByText('python:3.13').length).toBeGreaterThan(0)
-    await user.click(screen.getByRole('button', { name: 'Machines' }))
+    await user.click(screen.getByRole('button', { name: 'Services' }))
     expect(screen.getAllByText('Agentry Sandbox is not reachable').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Not reachable').length).toBeGreaterThan(0)
   })
 
   it('a running sandbox on an unavailable place says why and offers no lifecycle actions', async () => {
@@ -165,7 +165,7 @@ describe('SandboxesPage', () => {
     }]))
     render(<SandboxesPage />)
     expect(await screen.findByText('Place unavailable: GPU box (no answer within 5000 ms)')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Place unavailable' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Not reachable' })).toBeInTheDocument()
     for (const name of ['Stop', 'Start', 'New chat here']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Running' })).not.toBeInTheDocument()
   })
@@ -380,14 +380,14 @@ describe('SandboxesPage', () => {
     })
   })
 
-  it('on this server the template editor offers only starter files', async () => {
+  it('without a sandbox service the template editor offers only starter files', async () => {
     const user = userEvent.setup()
     render(<SandboxesPage />)
     await user.click(await screen.findByRole('button', { name: 'Templates' }))
     await user.click(screen.getByRole('button', { name: 'New template' }))
     expect(await screen.findByRole('tab', { name: /Startup/ })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Software/ })).not.toBeInTheDocument()
-    expect(screen.getByText(/This server does not apply image, packages/)).toBeInTheDocument()
+    expect(screen.getByText(/Plain folder does not apply image, packages/)).toBeInTheDocument()
   })
 
   describe('the rack', () => {
@@ -395,7 +395,7 @@ describe('SandboxesPage', () => {
     const sbx = (id: string, name: string, sandbox: object, extra: object = {}) => ({ ...env, id, name, provider: 'sandbox', type: 'openai_hosted', template_id: undefined, sandbox, ...extra })
     const sbxTemplate = { ...template, id: 'tpl_s', name: 'Data science', provider: 'sandbox', unsupported_fields: [], network: { access: 'enabled', allowed_domains: [] }, resources: { cpus: 2, memory_mb: 4096 } }
 
-    it('groups machines into Running, Stopped and This server, with a summary', async () => {
+    it('groups machines into Running, Stopped and Without isolation, with a summary', async () => {
       apiMock.listSandboxEnvironments.mockResolvedValue(page([
         sbx('env_a', 'Alpha', { state: 'running', started_at: now - 7300 }),
         sbx('env_b', 'Beta', { state: 'stopped' }),
@@ -403,15 +403,15 @@ describe('SandboxesPage', () => {
         env,
       ]))
       render(<SandboxesPage />)
-      expect(await screen.findByText('1 running, 2 stopped, 1 on this server')).toBeInTheDocument()
+      expect(await screen.findByText('1 running, 2 stopped, 1 without isolation')).toBeInTheDocument()
       const running = screen.getByRole('group', { name: 'Running' })
       const stopped = screen.getByRole('group', { name: 'Stopped' })
-      const server = screen.getByRole('group', { name: 'This server' })
+      const server = screen.getByRole('group', { name: 'Without isolation' })
       expect(within(running).getByText('Alpha')).toBeInTheDocument()
       expect(within(running).getByText('Running for 2 h')).toBeInTheDocument()
       expect(within(stopped).getByText('Beta')).toBeInTheDocument()
       expect(within(stopped).getByText('Failed: no room')).toBeInTheDocument()
-      expect(within(server).getByText('Server workspace')).toBeInTheDocument()
+      expect(within(server).getByText('Untitled sandbox')).toBeInTheDocument()
     })
 
     it('hides sections that are empty', async () => {
@@ -419,7 +419,7 @@ describe('SandboxesPage', () => {
       render(<SandboxesPage />)
       await screen.findByText('Alpha')
       expect(screen.queryByRole('group', { name: 'Stopped' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('group', { name: 'This server' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: 'Without isolation' })).not.toBeInTheDocument()
     })
 
     it('shows template, facts and the number of chats, and Stop and Start work from the card', async () => {
@@ -469,7 +469,7 @@ describe('SandboxesPage', () => {
       apiMock.listSandboxProviders.mockResolvedValue(page([provider, sandboxProvider]))
       const user = userEvent.setup()
       render(<SandboxesPage />)
-      await user.click(await screen.findByRole('button', { name: 'Machines' }))
+      await user.click(await screen.findByRole('button', { name: 'Services' }))
       expect(await screen.findByText('Studio mini')).toBeInTheDocument()
       expect(screen.getByText('Your server, in Docker over SSH')).toBeInTheDocument()
       for (const name of ['Add a machine', 'Save limits', 'More options for Studio mini']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
@@ -480,7 +480,7 @@ describe('SandboxesPage', () => {
       apiMock.getMe.mockResolvedValue({ object: 'owner', id: 'o1', is_admin: true, can_manage_machines: false })
       const user = userEvent.setup()
       render(<SandboxesPage />)
-      await user.click(await screen.findByRole('button', { name: 'Machines' }))
+      await user.click(await screen.findByRole('button', { name: 'Services' }))
       expect(await screen.findByText(/AGENTRY_SANDBOX_ADMIN_KEY/)).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Add a machine' })).not.toBeInTheDocument()
     })
@@ -493,7 +493,7 @@ describe('SandboxesPage', () => {
       apiMock.createMachine.mockResolvedValue({ id: 'place_new', name: 'studio-mini' })
       const user = userEvent.setup()
       render(<SandboxesPage />)
-      await user.click(await screen.findByRole('button', { name: 'Machines' }))
+      await user.click(await screen.findByRole('button', { name: 'Services' }))
       await user.click(await screen.findByRole('button', { name: 'Add a machine' }))
       await user.click(await screen.findByRole('button', { name: 'Continue' }))
       await user.type(await screen.findByRole('textbox', { name: /Address/ }), 'deploy@studio-mini')
@@ -518,7 +518,7 @@ describe('SandboxesPage', () => {
       apiMock.saveDesktopSettings.mockResolvedValue({ allowed_browsers: ['chrome', 'firefox'] })
       const user = userEvent.setup()
       render(<SandboxesPage />)
-      await user.click(await screen.findByRole('button', { name: 'Machines' }))
+      await user.click(await screen.findByRole('button', { name: 'Services' }))
       await user.click(await screen.findByRole('checkbox', { name: 'Google Chrome' }))
       await user.click(screen.getByRole('checkbox', { name: 'Firefox (extra app)' }))
       await user.click(screen.getByRole('button', { name: 'Save browsers' }))
@@ -532,7 +532,7 @@ describe('SandboxesPage', () => {
       apiMock.testMachine.mockResolvedValue({ ok: false, reason: 'Connection refused' })
       const user = userEvent.setup()
       render(<SandboxesPage />)
-      await user.click(await screen.findByRole('button', { name: 'Machines' }))
+      await user.click(await screen.findByRole('button', { name: 'Services' }))
       await user.click(await screen.findByRole('button', { name: 'Add a machine' }))
       await user.click(await screen.findByRole('button', { name: 'Continue' }))
       await user.type(await screen.findByRole('textbox', { name: /Address/ }), 'deploy@studio-mini')

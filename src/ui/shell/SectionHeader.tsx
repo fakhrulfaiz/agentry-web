@@ -6,6 +6,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { ChevronDownIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
+import type { ReactNode } from 'react'
 
 const styles = stylex.create({
   row: {
@@ -28,11 +29,13 @@ const styles = stylex.create({
   },
 })
 
-export function SectionHeader({ label, isOpen, onToggle }: { label: string; isOpen: boolean; onToggle(): void }) {
+/** `trailing` sits after the chevron (a folded section's count and mark). */
+export function SectionHeader({ label, isOpen, onToggle, trailing }: { label: string; isOpen: boolean; onToggle(): void; trailing?: ReactNode }) {
   return (
     <button type="button" aria-expanded={isOpen} onClick={onToggle} {...stylex.props(styles.row)}>
       <Text type="supporting" color="secondary" weight="medium">{label}</Text>
       <Icon icon={isOpen ? ChevronDownIcon : ChevronRightIcon} size="xsm" color="secondary" />
+      {trailing}
     </button>
   )
 }

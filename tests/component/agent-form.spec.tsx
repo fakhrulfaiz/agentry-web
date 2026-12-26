@@ -10,7 +10,7 @@ import type { LibraryCandidate, LibrarySource } from '@/api/types'
 
 const { apiMock, nav } = vi.hoisted(() => ({
   apiMock: {
-    models: vi.fn(async () => ['m1', 'm2']),
+    models: vi.fn(async () => [{ id: 'm1', available: true }, { id: 'm2', available: true }]),
     listHostTools: vi.fn(async () => [{ name: 'read_file' }, { name: 'grep' }, { name: 'shell' }]),
     createAgent: vi.fn(async () => ({ id: 'agent_9' })),
     updateAgent: vi.fn(),
@@ -113,7 +113,7 @@ describe('AgentForm', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /Description/ }), 'Researches topics')
     await userEvent.click(screen.getByRole('tab', { name: /^Tools/ }))
     expect(await screen.findByRole('radio', { name: /^Auto/ })).toBeChecked()
-    await userEvent.click(screen.getByRole('radio', { name: label }))
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Web browser' })).getByRole('radio', { name: label }))
     await userEvent.click(screen.getByRole('button', { name: 'Create agent' }))
     await waitFor(() => expect(apiMock.createAgent).toHaveBeenCalled())
     expect((apiMock.createAgent.mock.calls[0] as unknown[])[0]).toMatchObject({ browser: expected })
@@ -129,7 +129,7 @@ describe('AgentForm', () => {
     await waitFor(() => expect(apiMock.createAgent).toHaveBeenCalled())
     expect(apiMock.createAgent).toHaveBeenCalledWith({
       model: 'm1', name: 'Reviewer', description: 'Reviews pull requests', delegation: { mode: 'any', agent_ids: [] },
-      instructions: '', metadata: { icon: expect.any(String), color: expect.any(String) }, host_tools: null, multi_agent: { enabled: true, max_concurrent_subagents: 3 }, hand_over_coding: false, reasoning: null, apps: null, skills: null, send_policy: 'ask', browser: null, approval_mode: 'ask', always_allow: [], preset: null, tool_groups: {},
+      instructions: '', metadata: { icon: expect.any(String), color: expect.any(String) }, host_tools: null, multi_agent: { enabled: true, max_concurrent_subagents: 3 }, hand_over_coding: false, reasoning: null, apps: null, skills: null, send_policy: 'ask', browser: null, screen: false, computers: 'off', approval_mode: 'ask', always_allow: [], preset: null, tool_groups: {},
     })
     expect(nav.push).toHaveBeenCalledWith('/agents')
   })
@@ -202,6 +202,7 @@ describe('AgentForm description and delegation', () => {
   it('lists saved agents with provenance and built-in Agentry, and saves chosen ids', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: [] })))
     render(<AgentForm agentId="agent_1" />)
+    await userEvent.click(await screen.findByRole('tab', { name: 'Settings' }))
     await userEvent.click(await screen.findByRole('tab', { name: /^Subagents/ }))
     // New agents start with subagents on, so the delegation controls are already there.
     expect(await screen.findByRole('switch', { name: /Let this agent delegate to subagents/ })).toBeChecked()
@@ -228,6 +229,7 @@ describe('AgentForm description and delegation', () => {
     ] })
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: [] })))
     render(<AgentForm agentId="agent_1" />)
+    await userEvent.click(await screen.findByRole('tab', { name: 'Settings' }))
     await userEvent.click(await screen.findByRole('tab', { name: /^Subagents/ }))
     // New agents start with subagents on, so the delegation controls are already there.
     expect(await screen.findByRole('switch', { name: /Let this agent delegate to subagents/ })).toBeChecked()
@@ -242,6 +244,7 @@ describe('AgentForm description and delegation', () => {
   it('hides the picker and clears ids when the mode is Off', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: [] })))
     render(<AgentForm agentId="agent_1" />)
+    await userEvent.click(await screen.findByRole('tab', { name: 'Settings' }))
     await userEvent.click(await screen.findByRole('tab', { name: /^Subagents/ }))
     // New agents start with subagents on, so the delegation controls are already there.
     expect(await screen.findByRole('switch', { name: /Let this agent delegate to subagents/ })).toBeChecked()
@@ -270,5 +273,43 @@ describe('AgentForm on wide screens', () => {
     expect(await screen.findByRole('textbox', { name: /Name/ })).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Give the agent a name.')
     expect(apiMock.createAgent).not.toHaveBeenCalled()
+  })
+})
+
+describe('AgentForm overview', () => {
+  const wide = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 900px)', media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }))
+
+  it('is where a saved agent opens; Edit goes to the section, and what is not saved yet shows in the picture', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: ['gmail'] })))
+    wide()
+    render(<AgentForm agentId="agent_1" />)
+    await userEvent.click(await screen.findByRole('button', { name: /^Subagents, Up to 3 at once/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    await userEvent.click(screen.getByRole('switch', { name: /delegate to subagents/ }))
+    const menu = within(screen.getByRole('navigation', { name: 'Agent sections' }))
+    await userEvent.click(menu.getByRole('button', { name: /^Basics/ }))
+    await userEvent.type(screen.getByRole('textbox', { name: /Description/ }), ' daily')
+    await userEvent.click(menu.getByRole('button', { name: /^Overview/ }))
+    expect(await screen.findByRole('button', { name: /^Agentry, Brain/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Subagents, Up to/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Reviewer/ })).toBeNull()
+    expect(screen.getByText('Coordinates work daily')).toBeInTheDocument()
+    expect(apiMock.updateAgent).not.toHaveBeenCalled()
+  })
+
+  it('opens an agent it hands work to over the editor, which keeps its changes', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: [] })))
+    wide()
+    render(<AgentForm agentId="agent_1" />)
+    const menu = within(await screen.findByRole('navigation', { name: 'Agent sections' }))
+    await userEvent.click(menu.getByRole('button', { name: /^Basics/ }))
+    await userEvent.type(screen.getByRole('textbox', { name: /Description/ }), ' daily')
+    await userEvent.click(menu.getByRole('button', { name: /^Overview/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Reviewer/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }))
+    const over = await screen.findByRole('dialog', { name: 'Agent editor' })
+    await userEvent.click(within(over).getAllByRole('button', { name: 'Close' })[0]!)
+    await userEvent.click(menu.getByRole('button', { name: /^Basics/ }))
+    expect(screen.getByRole('textbox', { name: /Description/ })).toHaveValue('Coordinates work daily')
   })
 })

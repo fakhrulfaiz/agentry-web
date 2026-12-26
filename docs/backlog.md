@@ -1,150 +1,221 @@
-# Agentry priorities and backlog
+# Agentry backlog
 
-Moved out of `AGENTS.md` on 2026-12-05 (user's decision) so the agent guide stays short. Keep this file current: delete an item once it is finished (CHANGELOG.md and git history keep the history, so no DONE entries); keep only what is still open, with a one-line note for a decision to skip something. Add new items in priority order. Covers all three repos (web, `~/code/dsh-agents-api`, `~/code/agentry-sandbox`).
+What is still open in the web app, the desktop app, the API (`~/code/dsh-agents-api`) and the sandbox service with Agentry Link (`~/code/agentry-sandbox`). Agent dock and Tracepage have their own lists (`docs/backlog.md` in each); only what ties them to Agentry is here.
 
-## Priorities (review 2026-11-28; keep this list current)
+Rules:
+- Delete an item when it is finished; `CHANGELOG.md` and git keep the history, so there are no DONE entries. Cut an item down when a part is finished.
+- What is built first is only the start: whatever is left out "for now" goes in this list in the same change (user, 2026-12-24).
+- Judge what is built from the code and the changelog, not from the checkboxes in `docs/superpowers/plans/`.
+- Size: S under half a day, M about a day, L several days, XL a week or more.
 
-All three repos. Size: S under half a day, M about a day, L several days, XL a week or more. Delete an item when it is finished, or cut it down to the parts still open. Plan checkboxes in `docs/superpowers/plans/` are not kept up to date: judge status from merged code and CHANGELOG.
+Checked line by line against the code on 2026-12-26. The older, longer text of an item is in git before that date.
 
-**P0 (risk or debt)**
-- SKIPPED 2026-11-28 (user's decision): live check of schedule tools with two owners (needs `apiKeys` mode with a second key; unit tests cover the owner filter).
+## 1. To try
 
-- [ ] **Coding tools can read a chat's Vault secrets** (found 2026-12-13): they run as the same sandbox user. Proposed: refuse coding runs in chats with granted secrets now, a separate user for coding runs later. Waiting for the user's decision. S, then M.
-- [ ] **Before anyone but the owner uses a deployment:** switch off the stored Claude sign-in (Anthropic does not allow developers to store or pass on other people's Claude credentials); each person signs in to Claude Code in their own sandbox's Terminal, or an API key is used. S.
+Built and tested, but not yet tried for real.
 
-**P1 (largest user-facing wins)**
-- [ ] **Canvas rules per kind, added by the API** (agreed 2026-12-16): the per-turn canvas note adds a few rules for the kinds in the chat (sheet: read structure only, formulas over columns, summary beside the data, charts are in the Charts view; doc: write straight with `show_app`, no drafting in files); slides and website after a run of each in the full-page view. Longer recipes as skills loaded only when needed. S.
-- [ ] **Object storage, what is left** (handed-over files are copied to a folder or S3 since 2026-12-12; API `docs/artifact-storage.md`): a live check with a real model and a sandbox that is then deleted; uploads and published sites still on local disk; files made but never handed over are not copied; the Docker image lacks `@aws-sdk/client-s3`. M.
-- [ ] **Sandbox ops visibility A2 + Docker sbx provider B (A2 done; B foundation, network policy, and sbx CLI corrected, 2026-12-08).** Spec: `docs/superpowers/specs/2026-12-06-sandbox-ops-and-docker-sbx-design.md`, plans: `docs/superpowers/plans/2026-12-06-sandbox-ops-a2-plan.md`, `docs/superpowers/plans/2026-12-06-sandbox-docker-sbx-plan.md`. A2 landed (web + admin network-log). The network policy is now changeable at runtime: web Network tab mode selector and per-sandbox allowed-site editor; API `PUT /agents/environments/{id}/network`; sandbox service `PUT /v1/sandboxes/{id}/network` re-applies through the driver; environment reads report the sandbox's own `network` / `allowed_sites`. Web also fixed bot-mode page scrolling and the view-only VNC cursor. B foundation landed in `~/code/agentry-sandbox`: `docker-sbx` place kind registered (local), probe/login (PAT `--password-stdin`), lifecycle command mapping, admin/API config. **Still open for B:** install/start envd inside the sbx microVM and wire `envdEndpoint` (local tunnel over `sbx exec`), confirm mountless create flags/name stability, `sites` network-mode parity (or keep open/off only), cloud mode, CPU/mem stats. M/L. Latest local commits (not pushed): web `29666e3`, sandbox `f0dca0c`, API `761d457`.
-- [ ] API live checks: agent management tools (a real model creating an agent, two skill providers coexisting); scheduled tasks (restart delivery, second owner). S.
-- [ ] Live check of F1 against a real Agentry (steps in `docs/live-check.md`; no result recorded). S.
-- [ ] Delete `src/server/connectors-store.ts` once no file entries are left (it only migrates old Composio keys now). S.
-- [ ] **Opening a chat is slow (API)**: about 0.1 s per log read since 2026-12-12 (the API searches the session folders side by side, `src/history/session-lookup.ts`; no history cache, by decision). Open: upstream DSH `corpus.load` still lists every session header to find one (`packages/session-query/session-query/src/corpus.ts`), and `findLog` could be fixed there; recheck our override at each DSH pin bump. S.
-- [ ] Compact live steps while a turn runs (default; "Always show steps" keeps full detail): not yet looked at in a live chat.
-- SKIPPED FOR NOW 2026-11-28 (user's decision): vision model route (spec `docs/superpowers/specs/2026-11-26-vision-model-route-design.md`; proposed: unknown modality = cannot see, vision-helper subagent as a spike, `deepseek-flash` as the vision model). M.
-- [ ] Snapshots: copy a disk snapshot to another location. M.
-- [ ] Agent Library: a chat run with each built-in agent (plan `docs/superpowers/plans/2026-11-28-agent-library.md`).
+**Needs the user**
+- [ ] The microphone in the Windows app, and ten sentences with names and numbers. S.
+- [ ] Esc twice on a real keyboard while an agent works in a shared window (Windows). S.
+- [ ] Ctrl+Super+Esc, and bots' own display, on the user's own Fedora with a real monitor. S.
+- [ ] A real laptop with Agentry Link, through Agentry, with a real model. S.
+- [ ] Shared windows on a second monitor, also with another scale. S.
+- [ ] Agentry and a bot in Telegram with a real account. S.
+- [ ] The Windows installers themselves (only the unpacked apps were run): SmartScreen, update over an old version, uninstall, a user name with spaces or other letters, the keychain, Start at login. S.
+- [ ] E2B, Daytona and Docker Sandboxes with a real key (so far stand-ins). S each.
+- [ ] Vault: Bitwarden with a real account; a command in a sandbox chat that uses a secret (card and Trajectory must show `[secret NAME]`). S.
+- [ ] Gemini CLI, OpenCode, Hermes and Pi with a real key, with their questions for permission. S.
 
+**An agent can do it**
+- [ ] The desktop score once more, after the tool texts changed on 2026-12-26. S.
+- [ ] A real model: creates an agent with its tools, uses two sources of skills, and picks tools from a big MCP server. S.
+- [ ] A chat with each agent of the Library. S.
+- [ ] Learning: a correction changes a skill, recall in a later chat, `/learn`. S.
+- [ ] Going on by itself after a real Connect of an app; Gmail and Calendar write tools (`GMAIL_REPLY_TO_THREAD`, `GOOGLECALENDAR_UPDATE_EVENT` and their argument names were never checked against the live service). S.
+- [ ] Files kept in S3 after their sandbox is deleted. S.
+- [ ] Browser recording and background jobs in a live chat, on this computer and in a sandbox. S.
+- [ ] Whether Auto effort (`reasoning.effort: null`) really falls back to the agent's default. S.
+- [ ] Word, PowerPoint and Outlook in a shared window; menus that open as windows of their own; a covered Chrome window keeps moving. S.
+- [ ] Control of a window by hand on a real Windows desktop: pictures a second with the screen on, time from click to picture (at most 150 ms on the same network, 250 ms over Tailscale). S.
+- [ ] Windows: the check for an unavailable fence always says that it is available; OpenCode and Gemini may not reach their own state folders inside the fence. Linux: a chat folder under `/tmp` loses what is written. S.
 
+## 2. Before other people use it
 
-- [ ] **Coding work, next release** (agreed 2026-12-13): a branch and a copy of the repo per card, so several runs go on at once; a bot plans the board (cards created after the owner approves); another tool reviews the result before the owner does. L.
-- [ ] After a plain helper reports, the parent sometimes adds an empty extra message ("nothing further is needed"): DSH wakes it twice. S.
+- [ ] **Release.** The last releases are web 0.7.0, API 0.8.0 and sandbox 0.6.0; everything since is only on `develop`. Order: sandbox, API, web. S.
+- [ ] Publish the images of Tracepage (`0.2.0`) and Agent dock (`0.1.0`): Install in the desktop app works only then. S.
+- [ ] **Switch off the stored Claude sign-in** where anyone but the owner uses a deployment: Anthropic does not allow developers to store or pass on other people's Claude credentials. Each person signs in in their own sandbox's Terminal, or uses an API key. S.
+- [ ] **A separate user for coding agents in a sandbox**, so that they can work beside Vault secrets without reading them (today they do not start there, unless Run beside Vault secrets is on). M.
+- [ ] **Test an MCP server that is a command inside a sandbox** from Plugins. Since 2026-12-26 such a server runs in the chat's sandbox, and on the API's machine only for an admin; so for others Test is refused and its tools are not listed on the page. S.
+- [ ] **Agent dock has no owners**: everyone with its token sees all agents and chats. M.
+- [ ] **Admin** (`2026-11-26-agentry-admin-design.md`, 18 tasks, 8 open questions). XL.
+- [ ] Named roles for keys of the sandbox service instead of one admin key. Only sandboxes and computers have an owner; people see their own. M.
+- [ ] An API key that reaches one agent or bot only. S to M.
+- [ ] A signing certificate in the owner's name (Azure's is not for Malaysia), then updates that install themselves, for the desktop app and Agentry Link. M.
+- [ ] Company sign-in (Keycloak) in the desktop app. M.
+- [ ] Finish `.github/workflows/desktop.yml`: it cannot check out the API, the sandbox service and DSH yet. S.
+- [ ] The API's own tests do not run in its CI, neither `pnpm test` nor `pnpm test:no-bots`: they need a DSH checkout and the sandbox repo. S.
+- [ ] A fence for **Claude Code and Codex on This computer**: Gemini CLI, OpenCode and the others can write only inside the chat's folder, these two follow only their own rules. Then: folders nobody may read (`~/.ssh`, `~/.aws`, browser profiles, Agentry's data), a question for a write outside the folder instead of a silent refusal, `HostComputerProvider.confinement()` from the real probe, an allow-list for the network, and work that is not trusted in a container with a copy of the folder. M to L.
+- [ ] A bot's shell must not reach the local API as its owner. S.
+- [ ] Reading and drafting only, for mail and calendar work that runs without a person. M.
 
-**P2 (valuable, bigger)**
-- [ ] Agentry and connected apps (plan `docs/superpowers/plans/2026-11-29-agentry-apps.md`): not yet live: the auto-continue after a real Connect.
-- [ ] Delegate to saved agents (design `docs/superpowers/specs/2026-11-28-delegate-to-saved-agents-design.md`): configurable chains and live approval behaviour still open. Shares the mechanism with P3 external agents. L.
-- [ ] **Workflows (OpenBot port, designed 2026-12-14):** API first — persisted workflow definitions/runs/steps + runner in `dsh-agents-api` (spec `dsh-agents-api/docs/superpowers/specs/2026-12-14-workflows-design.md`, plan `.../plans/2026-12-14-workflows.md`), then the astryx canvas in web (spec `docs/superpowers/specs/2026-12-14-workflows-ui-design.md`). Handoff: `docs/workflows-handoff.md`. Clean-room reimplementation only (OpenBot is PolyForm Noncommercial, not permissive). Phase 1: manual/schedule triggers, agent/llm/condition/approval/prompt/notify nodes, durable run history. XL.
+## 3. Next, by area
 
-- [ ] **Sheet collab / OT sync (Google Sheets-style)** (idea 2026-12-17): real-time multi-user editing with operations transformed on the server (OT/CRDT), canonical server model, live sync channel, presence/conflict resolution. Larger than patch saves; needs API/backend work too (Univer OSS has collab/command pieces but wiring is substantial). XL.
-- [ ] Big MCP servers (agreed 2026-11-29): every tool of every MCP server is loaded into the prompt today, and `allowed_tools` only blocks calls (the rest still cost tokens). (1) Register only allowed tools; Agentry fills `allowed_tools` when it creates an agent. (2) Above ~30 tools on one server, mount `<server>_search(query)` + `<server>_call(name, arguments)` instead (keyword search over names and descriptions; grants and approvals apply). (3) Agent Tools tab shows "GitHub: 6 of 94 tools" / "searchable". API + small web part. M–L.
-- [ ] Prompt size per session (measured 2026-12-02, first-turn input tokens from existing sessions): Maker ~4.1k (one tool), Agentry assistant ~13.8k (fixed allow-list), Coder ~14.3k, typical saved agents ~23–26.5k, agent with browser ~31k; bots not sampled (no bot chat existed yet). Our management families (`agent_*`, `project_*`, `library_*`, `bot_*`) do not look like the main cost, because saved agents carry ~10k more than the assistant. Next: log the exact tools array and per-tool schema size for one saved agent (one real model call) and compare with a stripped-down agent; only then decide on (a) opt-in management tools for plain agents, (b) search-and-call for big families, (c) shorter descriptions, (d) stable tool order for the prompt cache. `/v1/agents/tools` lists DSH's tools only, so it cannot price ours. S.
-- [ ] Library and import: more conversions (idea 2026-11-28): turn tools on instead of dropping them (`mcp__playwright__browser_*` → Web browser switch on), CrewAI `agents.yaml` (role/goal/backstory → instructions), other agent file formats, any https host later with private-address blocking. M.
-- [ ] Session start speed and prompt cache: live numbers of the parallel MCP mount were not recorded (recipe in API `docs/changes/2026-11-28-session-start-speed.md`); generic MCP tool-list caching (only Composio is cached today) and prompt-prefix stability (DSH-owned sections) remain. S–M.
-- SKIPPED FOR NOW 2026-11-28 (user's decision): Publish a sandbox app (share publicly); Preview covers temporary hosting. Design note: API owns publish records, limits, keep-awake and a public `*.apps.<domain>` listener; the sandbox service stays internal; web has only a Publish switch and list. See also OpenMausBot item 12. M–L.
-- [ ] Sandbox port preview follow-ups: per-port subdomain origin, WebSocket/HMR, E2B per-port hosts, auto-open when the agent mentions localhost.
-- [ ] F3 workspace panel remainder: changes kept across an API restart (plan `2026-11-26-f3-workspace-panel.md`; see backlog 5). M.
-- [ ] Composio, dynamic instead of more hand-made tools (idea 2026-11-28): (1) learned shortcuts — after a successful Composio action, remember its slug and working argument shape per owner and list the top ~10 as one-liners in the prompt ("Known tools: GMAIL_FETCH_EMAILS(query, max_results) …") so the agent calls `COMPOSIO_MULTI_EXECUTE_TOOL` without `COMPOSIO_SEARCH_TOOLS`; unused ones age out; a few hundred tokens. (2) later, only if needed: auto-generate named tools for the owner's top 5–8 actions from Composio's schema with light defaults. Keep Gmail/Calendar named tools; stop adding apps by hand. Start with a read-only usage scan of chat history (slugs per app, frequency) and the connected-apps list. Context note: always-loaded cost today is only the meta tools; per-task cost is search results and action results (already trimmed: grants filter, small reads, workbench for big results). M.
-- [ ] **Self-learning (Hermes-style).** The DSH plugin `@agentry/api/self-learning` is the engine; it runs standalone in plain DSH (Hermes mode) and inside Agentry through the adapter (Postgres per owner + agent, review before use unless the agent has `auto_approve`). Decisions: the API is the product and the web is one client; learning is opt-in per agent; scope owner + agent; no end-user id; an agent's Instructions are its SOUL. Phases 1-3b and the web screens are built. Change doc and limits: `~/code/dsh-agents-api/docs/changes/2026-11-29-self-learning.md`; evidence: `docs/changes/self-learning-evidence/` there; plans `docs/superpowers/plans/2026-11-29-self-learning-*.md`.
-  - [ ] Phase 3 live check: restart the dev API (applies migrations 0012–0014), then check correction → patch, recall, `/learn` and usage live; push API `develop` if still ahead of `origin/develop`. Branch `feat/self-learning-phase3` and worktree `~/code/wt/dsh-agents-api-phase3` remain.
-  - [ ] Phase 3 open items: skills referenced by a schedule are not protected from archiving (`protectedNames` unused); `/learn` and curator model calls are not counted against the limits; the curator merge call and the `/learn` chat wording are untested against a live model; standalone review fork has no `session_search`; chats before Phase 3 are not indexed for recall; a patch cannot change support files and there are no routes to list them; standalone usage has no route; the model still tries to patch locked skills (refused by the tool). No full API test run yet (CI on push).
-  - [ ] **Ask Agentry and the agent tools don't know about learning yet** (found 2026-11-29). `skills/create-agent/SKILL.md`, the `agent_*` tools (`src/mount-agent-tools.ts`) and the Agentry assistant's tools (`src/mount-agentry-tools.ts`) in `~/code/dsh-agents-api` have no `learning` field, so "make me an agent that learns from our chats" cannot turn it on, and the assistant cannot list, approve, reject or forget an agent's learned notes and skills, start `/learn`, or explain usage. Add: `learning` (`enabled`, `memory`, `auto_approve`) to agent create/update in the tools and the create-agent skill; read and review tools over the `/agents/{id}/learning` routes (approvals still go through the approval card); a line in the Agentry assistant's guidance on when to suggest learning. Also make the other new features known to it where useful (`session_search`, `remember`, the Learning section in the agent editor). S–M.
-  - [ ] **Ask Agentry itself should learn** (user, 2026-11-29). The built-in `agentry` agent is read-only and not a saved agent, so today it can never have `learning` on. Give each owner learning settings for the built-in assistant (stored per owner, since the built-in agent is shared; e.g. a per-owner row keyed by the built-in id), on by default with review before use, so it remembers the user (how they name projects, which sandboxes and apps they use, their preferences) and learns their setup routines as skills. Same engine, limits and review as saved agents; its notes and skills appear in a Learning view reachable from the Ask Agentry drawer (and the Learning routes accept the built-in id for that owner). Do with the item above. M.
-  - [ ] **DEFERRED / OPTIONAL (user decision 2026-11-30): Memory as Hermes-style text.** Hermes keeps `USER.md` / `MEMORY.md` as plain text with entries separated by a `§` line, edited in any text editor, through the `memory` tool, or with `/memory pending|approve|reject` when `write_approval` is on; its dashboard only shows sizes and Reset. Upstream DSH archived its own Hermes-memory/plugins experiment (DSH keeps state in the session log and treats skills as user-authored, vetted inputs), but Agentry's reviewed per-owner notes, frozen session-start block and skill curator already cover the important semantics; bulk file compatibility is a user-control/interop nicety, not a correctness gap. If taken up later: (1) in the Learning section, "About you" and "About your work" as two lists with a usage meter ("1,310 / 1,375"), compact one-line rows; (2) **Edit as text** per list (one textarea in Hermes format, saved as a whole with the same limits and scan); (3) **Export** as `USER.md` / `MEMORY.md` and **Import** from them (API routes too, e.g. `GET/PUT /agents/{id}/learning/memory/{user|work}` as text); (4) plain-DSH files use Hermes' `§` separator so Hermes files work both ways. S–M.
-  - [ ] **In-chat skills of a learning agent go to its learned skills** (UAT 2026-11-30, user chose "best of both"). Since `e3f0db7` the `remember` tool says routines are skills, so in a chat the agent now calls the old `skill_create` tool itself (approval card), which saves a library "Made in chat" skill instead of that agent's learned skill. Change: in chats of a saved agent with `learning.enabled`, `skill_create` (and any in-chat skill save) stages into that agent's learned skills (`scope: agent`, pending unless `auto_approve`, history/lock/curator apply) and shows in the Learning section; agents without learning keep the library behaviour. Also: the live-check script (`learn-live.mjs` in the session scratchpad) must answer approval cards. S.
-  - [ ] Later: a cheap model as a gate ("worth reviewing?") and a second opinion before auto-approve; sandbox-tested skills (try a new skill on the task it came from before trusting it); score skills by outcomes (approvals, scheduled-run results, corrections); propose good skills to a team library (F2); learn from scheduled runs (held for review); vector search for recall only if keyword recall misses too much; train a decision model only after months of Approve/Reject data.
-- [ ] Self-learning web pages (agreed 2026-11-29, ideas from Hermes' dashboard `~/code/hermes-agent/web`). Open: (2) a Memory page with bulk text edit/import/export (deferred with "Memory as Hermes-style text" above), (4) last-used / times-used display (API field exists, not rendered), (5) a Usage page with tokens per day and per model including reviewer cost, (6) search inside chat messages across chats (API `session_search` has no web client). Later and unrelated to learning: webhooks that start an agent, Telegram/Slack channels, a logs/health page for admins (F2). M each, L together.
-- [ ] **Bots in Agentry** (approved 2026-11-30): hosted contact/room layer on top of current Agentry — bots evolved from saved agents with their own contact card, prompt and memory; 1:1 and group rooms with mentions, follow-up queue and full handoff; maker agent with optional evolution steps. Spec `docs/superpowers/specs/2026-11-30-bots-in-agentry-design.md`; OpenMausBot idea report `docs/research/2026-11-30-openmausbot-ideas.md` (ideas only, no copied code); plan `docs/superpowers/plans/2026-11-30-bots-in-agentry.md`. L–XL across web + API; personal v1 only, no Telegram/Electron.
-- [ ] Bots live check and gaps (group chat retired 2026-11-30, many chats per bot and departments/crowned Agentry/`@` relay/Telegram `/bots` built; none live-checked): the API still has the room routes (a bot chat is stored as a `dm` room) and its maker tools can still create group rooms; only the 200 newest chats per owner are listed (`ROOM_LIMIT`); the web has no "Delete" in the bot row menu and no searchable multi-select for "Only some bots".
-- [ ] Bot to bot delegation (user, 2026-11-30: collaboration continues through handoff/delegation without group chat): bots are not delegate targets today (`delegate-catalog.ts` lists saved agents only). When the caller is a bot, offer the owner's other bots within `contact_scope`; show the work in the existing subagent card. M.
+**Your computers and Agentry Link** (designs: `2026-12-25-your-computers-design.md`; in agentry-sandbox `2026-12-24-agentry-link-design.md`, `2026-12-24-agentry-link-control-design.md`, `2026-12-25-agentry-link-linux-design.md`)
+- [ ] **Watch a shared window live in Agentry, then take control of it there** (the sandbox service's own page has both). M each.
+- [ ] Codex and the other agents as brain get the computer tools; today Agentry's own loop, and Claude Code on This computer. M.
+- [ ] A computer connected while a chat is open: its tools come only when the chat is loaded again. S.
+- [ ] Share this computer with a server that is not home, and from the browser. M.
+- [ ] Control from far away: always allow a browser, but with a passkey each time; keep the laptop awake. M.
+- [ ] Copy and paste between computers by a button, 30 pictures a second, phone, WebRTC if needed. M.
+- [ ] Choose a whole screen, for the person only, with a warning, off after each start. M. For agents only a display of their own, never a real screen. M.
+- [ ] A display for agents on Windows: needs a display driver installed once by an administrator, such as Virtual Display Driver (MIT, signed). Offered, never installed silently, tried only with the user's yes. L.
+- [ ] Their own display on Linux: live beside the chat, typing in the background into the text editor, the same in Link. M.
+- [ ] GNOME 50 and newer: no pictures, keys or mouse, because the CUA driver's extension ends whole sessions there (trycua/cua 3985). Wait for them, or take the picture through GNOME's own question (portal ScreenCast). M.
+- [ ] Link for Linux: live video M, dialogs that come with their window S, LibreOffice by cell names M, control by hand L, KDE M, and text typed in front can land in the window the person clicks (2 of 8 tries before Link waited for the person; measure again) S.
+- [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the screen stays on while somebody watches S; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
 
-**P3 (later, or waiting on the user's answers)**
-- [ ] F2 Admin (`2026-11-26-agentry-admin-design.md`, 18 tasks, 8 open questions). XL.
-- [ ] F4 Trace inspector (`2026-11-26-f4-trace-inspector.md`, 5 open questions). L.
-- [ ] Sandbox next (`agentry-sandbox` spec `2026-11-26-sandbox-next-design.md`, 9 open questions): Daytona/Modal places L, metrics and audit log M, MCP-made sandboxes in the web app M.
-- [ ] Browser (P3 leftovers): copying out of the page, a per-chat browser switch in the composer, and the providers response saying whether the image has the browser. S–M.
+**Agents and brains** (`docs/brain.md`)
+- [ ] The brain of a chat is remembered in this browser only; keep it on the server. M.
+- [ ] Change the brain in the middle of a chat, with what was said so far. L.
+- [ ] A backup model or brain when the main one is down, and a line that says who answered. S to M.
+- [ ] Cheaper models for side jobs: titles, summaries, finding tools, learning. S to M.
+- [ ] **Coding work:** a branch and a copy of the repo per card, so that several runs go on at once; a bot plans the board, the owner approves; another agent reviews first; one bot runs several agents in different repos. L.
+- [ ] Gemini CLI, OpenCode, Hermes and Pi on a server: their list of models, a desktop's screen (they cannot hide typed secrets), and subscriptions if a maker allows it. M. Pi on This computer does not get Agentry's tools. S.
+- [ ] Plan usage for more agents than Claude Code and Codex; install agents from the ACP registry; a brain for each routine. M.
+- [ ] Learned notes for the brain of a plain chat (only bots hand theirs over); an Add agent card in the desktop setup. S.
+- [ ] A small tool set for local models: tools and rules alone take about 21,000 tokens. M.
+- [ ] Prompt size: log the real tools of one saved agent and what each costs, before deciding what to cut. S.
+- [ ] Big MCP servers: load on demand also for servers a chat brings itself and for Composio; the Tools tab says "6 of 94 tools". M.
+- [ ] Longer chains of agents that hand work on, and one way of working for every hand-over (delegation, room queue, schedules). L.
+- [ ] After a helper reports, the chat sometimes adds an empty message; the cause is in DSH (two wake-ups). Needs a fix there. S.
+- [ ] A helper cannot ask the person a question (DSH refuses it); its live steps are not replayed. M.
 
-## Backlog (agreed 2026-11-09; each needs its own spec)
+**Agentry and bots**
+- [ ] Agentry in new chats and workflow steps has no memory: let it read the bot's notes. S to M.
+- [ ] Telegram and other channels: files and pictures both ways, the answer as it is written, and the later result of work handed to a helper. M.
+- [ ] In Bot mode and Telegram, Agentry points to the button for setup work: let it hand that work over. Decide whether it may run workflows and cards there. M.
+- [ ] One tool per family for the big groups that still load in full: Manage Agentry (about 3,700 tokens), sandboxes, routines, apps. M.
+- [ ] Agentry and the `agent_*` tools know nothing about learning: turn it on for an agent; list, approve and forget its notes and skills. M.
+- [ ] Goals and long work with many helpers (DSH's goals and `workflow` tool). M.
+- [ ] Choose which tools Agentry has in each place. M.
+- [ ] The page a message comes from: also with bots off, and with the open dialog or drawer. S.
+- [ ] Its Tools page adds the tokens of both places, and its Overview misses the add-ons it has by default. S.
+- [ ] Only the 200 newest bot chats of a person are listed; "Only some bots" has no search. S.
+- [ ] Move bots: Kanban cards, workflows, tool presets and add-ons stay behind; moving again after Undo makes a second copy. M.
+- [ ] Pause for agents (bots have it); Retry in bot chats and with attachments; the raw error behind Details on a problem. S to M.
+- [ ] Your own pictures as icons for bots and agents, with size limits, no outside addresses. M.
 
-Cowork capabilities beyond F1. Backend pieces live in `~/code/dsh-agents-api`.
+**Add-ons and workflows** (`2026-12-24-add-ons-design.md`; API `docs/add-ons.md`)
+- [ ] Steps: Split a file, Classify a document, Wait for a review in Tracepage, Write to a sheet or a database. M.
+- [ ] agentry-sandbox as steps: run a command, take a screenshot. M.
+- [ ] Files a step makes go on to the next step; files in the Model and Code steps; files from Telegram and e-mail. M.
+- [ ] An add-on brings skills too; a card or a routine runs an add-on's step directly. M.
+- [ ] Add-ons an admin shares with everyone on the server. M.
+- [ ] Auto-delete removes old finished runs; check that their files go too, and add a limit by size. S.
+- [ ] Code steps on WASM, without a sandbox or Docker, and the same for small calculations in chats. M.
+- [ ] Triggers from connected apps, by asking them now and then instead of a public address. M to L.
+- [ ] **Tracepage:** choose the vector database (built in, then Qdrant and pgvector) with a checked move between them; readers, sources and rerankers the same way. XL. Others (Milvus, Weaviate, Chroma, LanceDB, OpenSearch) S to M each after that. Ideas from Dify, ideas only because of its licence: question-and-answer chunks, a search setting per knowledge base.
+- [ ] Emptying Agent dock's trash from its page (now only `DOCK_TRASH_DAYS`). S.
 
-2. **Screenshots in tool cards.** Open: shell/`command_execution` results carry no images (`OAICommandExecutionItem` has no `images` field; needs an API/DSH contract change; API `docs/changes/2026-11-26-tool-images.md`).
-3. **Browser automation** (spec `docs/superpowers/specs/2026-11-26-browser-automation-design.md`, plan `2026-11-26-browser-automation.md`; recording spec `2026-11-27-browser-recording-design.md`). Open: a composer switch for one chat; the providers response saying whether the image has the browser; copying out of the page; file uploads and dialogs during take-over; a live check after `pnpm build` and of recording in a live chat; routing other inline stdio MCP tools of sandbox chats through the envd bridge (they still run on the host; API `docs/changes/2026-11-26-browser.md`).
-4. **Vision-capable model route.** DSH sends screenshots to the model only on an image-capable route; non-vision routes get a diagnostic. Needed for "review the screenshot" workflows.
-5. **Artifacts panel (F3).** Open: persisting changes across an API restart (memory only), shell-made changes in local chats outside a git repository (DSH lists file-tool edits only there; the sandbox recorder could serve local chats), and fonts in the Docker image (Office conversions report missing fonts such as Arial). "Open links in the side panel" was decided off by default.
-6. **Backend gaps the web app works around (F1.1).** Open:
-   - Not yet checked against a live backend: the full item-log stream (`~/code/dsh-agents-api/docs/changes/2026-11-26-stream-items.md`); whether choosing Auto effort (`reasoning.effort: null`) truly falls back to the agent's default.
-   - Subagent `ask_user_question` (DSH refuses non-root askers) and replay of `subagent.*` events (live-only; the hook re-reads `/subagents`).
-8. **More coding tools and own agents** (Claude Code and Codex shipped in 0.6.0; Agentry API `docs/changes/2026-12-12-unified-delegation.md`):
-   - [ ] **OpenCode as a coding tool** (moved out of the unified-delegation release, user's decision 2026-12-13): one adapter over `opencode run --format json --session <id> --auto` (not ACP). Check first: task not in argv, which npm package carries v2, and whether `opencode auth export` works for a sealed sign-in. S.
-   - [ ] **Gemini CLI** and **your own LangGraph / CrewAI agents** over ACP, after OpenCode. M.
-9. **Fewer Composio search steps.** Gmail and Calendar read and write tools exist (`dsh-agents-api/src/mount-composio-app-tools.ts`). Open: tools for other apps; the slugs `GMAIL_REPLY_TO_THREAD`, `GOOGLECALENDAR_UPDATE_EVENT` and those tools' argument names are unverified against a live schema; the write tools and the guidance wording (search once per task, small reads) are not checked in a live chat; check whether the Composio session config can limit the search to the granted apps. Related ideas: learned shortcuts and per-owner remembered tool shapes (P2 Composio item), saving finished runs as repeatable workflows (OpenMausBot `shared/skill-burger/draft.ts`).
-11. **Background jobs in the Tasks tab.** Open: jobs after an API restart (memory only; rebuild finished ones from the `job/registered`/`job/settled` log records), subagents' jobs, and a recorded live check in both a local and a sandbox chat (API `docs/changes/2026-11-27-session-jobs.md`).
-13. **Sandbox capability improvements (not new place drivers).** Added 2026-11-28, idea backlog; each needs its own spec. Candidates grounded in `agentry-sandbox` current state (`docs/overview.md`, `src/places/driver.ts`, sandbox-next spec already covers snapshots/audit/metrics/MCP adoption/SSH runbook):
-    - **Warm pool / prebooted sandboxes:** keep ready sandboxes per template+place to cut create/start latency; tradeoff is idle resource use and pool invalidation.
-    - **Template/image build pipeline:** first-class Dockerfile/build spec, versioned artifacts, build logs, cache visibility; more reproducible than base image + packages/setup commands.
-    - **Egress policy controls:** per-template outbound allowlist/domains and deny-by-default profiles; current guard only blocks private ranges/host/LAN/metadata.
-    - **Managed secrets:** encrypted secret injection scoped to owner/template/sandbox, masked in logs/audit, rotation/revocation; safer than plain template env.
-    - **Structured sandbox events/logs:** provision/setup/exec failure events and log stream for debugging; complements planned audit/metrics.
-    - **Workspace/filesystem improvements:** resumable transfer, large-file handling, workspace quotas, git-aware helpers, better export/import.
-    - **Reliability/operations:** reconciliation hardening, orphan cleanup, idempotent create/reset, clearer failed-state recovery, multi-replica service story.
-    - **Security hardening:** signed/verified envd + DSH runtime manifests, image provenance/SBOM, tighter command-audit defaults.
-    - **Capability/health API:** stable schema for what a sandbox/place can do (runtimes, GPU, network, ports, services, health checks) so agents and UI can adapt instead of guessing.
-14. **Assistant capabilities beyond coding (ideas 2026-11-29, after self-learning).** DSH is built for coding agents; these make Agentry an everyday assistant. Many come from Hermes' feature docs (`~/code/hermes-agent/website/docs/user-guide/features/`). Each needs its own spec.
-    - **Capabilities, suggested order:** (1) memory and a user profile you can see and edit (self-learning phase 2); (2) reaching you: browser push, email or Telegram when a scheduled run finishes or needs approval; (3) goals ("keep going until done" across turns) and check-ins inside a chat ("check the deploy every 10 min"); (4) vision (see P1 vision model route); (5) voice in the composer (speech in, read aloud). Check what DSH already offers for web search before building it.
-    - **Nice to have:** `@` references for files, folders, URLs and git diffs (extend the composer's `@` menu); one personal "how to talk to me" setting applied to every agent (Hermes' SOUL.md); image generation; a backup model when the main one is down; files sent back as attachments to email/Telegram.
-    - **Later, harder:** credential vault (sign in or fill forms without the agent seeing passwords; heavy security work), full computer use, mixture of agents, Kanban (see P3).
-    - **Modes** (built-in agents with their own instructions, tools and defaults, picked from the composer's Agent menu like Ask Agentry): Research (multi-source report with citations, subagents per question), Personal ops (morning briefing, inbox triage, drafting replies, booking meetings; gains most from memory), Data analysis (CSV/Excel in the sandbox, charts, explanations), Writing/documents (Office skills, reviewable changes), Browser operator (do a task on a website, with Take control), Planning (questions, then steps and tracking). Lower: tutor, team helpdesk. Start with Research, Personal ops and Data analysis.
-15. **Expand icons beyond the current curated set** (idea 2026-11-30): richer bot icons (uploaded or generated images with crop, zoom and focus, or a wider Agentry-branded library) and the same choice for agents, environments, skills and other cards. Keep images on app-owned URLs with MIME and size limits; no external image URLs or SVG. Each needs its own spec.
+**Chats, documents and files**
+- [ ] Rules for each kind of canvas, sent by the API (sheet: formulas over columns, summary beside the data; document: write straight, no drafts in files). S.
+- [ ] Mini apps: a switch between versions on the card, and pointing at a part to change it. S to M.
+- [ ] Word files open in the document editor and save back (loses some layout) M; PowerPoint files in the slide editor, not researched L.
+- [ ] Office previews in the desktop app: LibreOffice as a download at first use (190 to 250 MB); fonts such as Arial in the Docker image. M.
+- [ ] Changed files and background jobs are forgotten when the API restarts. M.
+- [ ] Pictures in the result of a shell command (needs a change in the API's contract and DSH). M.
+- [ ] Search in the messages of all chats (the API has `session_search`, the web has no page for it). M.
+- [ ] `@` for files, folders, addresses and changes; Copy link on a chat's row. S to M.
+- [ ] Preview of a sandbox's port: an address of its own, live reload, E2B, opening by itself. M.
+- [ ] Browser of an agent: copying out of the page, file uploads and dialogs during Take control, a switch for one chat, `file:` pages, and staying signed in between chats. M.
+- [ ] Opening a chat still reads every session header in DSH; check our override with each new DSH version, or fix it there. S.
+- [ ] Speed of starting a chat was never measured after MCP servers started side by side; keep the tool lists of all MCP servers, not only Composio's. S to M.
+- [ ] Fewer Composio searches: remember the actions that worked, per person, and name the ten most used in the prompt. M.
 
+**Sandboxes** (`2026-11-26-sandbox-next-design.md` in agentry-sandbox)
+- [ ] **Catch up in Agentry with the service:** full virtual machines, Keep running, "not reachable", and adding Kubernetes, Podman, Proxmox, Daytona and Docker Sandboxes places (Add a machine knows Docker, SSH and E2B). M to L.
+- [ ] Cards of work name the sandbox, as those of a computer name the computer. S.
+- [ ] The place picker says that agents on This computer can read other files and use the network. S.
+- [ ] CPU and memory over time. M. Activity says which chat of Agentry did something (all use one key) S; an access key for some sandboxes only M.
+- [ ] Desktop over MCP: parts of a page that come from another site M; a link only for watching S; a Claude Code plugin S.
+- [ ] Copy a disk snapshot to another place. M. Shared templates. S.
+- [ ] Set up on this computer: show the size of the download, delete its Docker data, Update in the menu. S.
+- [ ] Use E2B or Daytona in the app: choose the template, region, image and time until they pause. S.
+- [ ] A command line tool, and SDKs for Python and TypeScript, maybe an API like E2B's. M each.
+- [ ] A warm pool for bots' desktops, only if their start is still slow (about 11 s, 2 s when kept). M.
 
-## Next ideas (2026-12-05)
+**Learning**
+- [ ] In a chat of an agent that learns, `skill_create` still saves to the library; it should become one of that agent's learned skills. S.
+- [ ] Skills that a schedule uses can be archived (`protectedNames` is never filled); model calls for learning and helpers are missing in Usage and in the limits; chats from before 29 November are not searched; a correction cannot change a skill's extra files. M.
+- [ ] Later: a cheap model asks first whether a review is worth it; a new skill is tried in a sandbox before it is trusted; skills are scored by their results; good ones are proposed to the team.
 
-Kept in their own doc: `docs/research/2026-12-05-next-ideas.md`. Visible features (replay what the bot did, usage page
-with charts, talk to your bot); usage/limits/backup model built into the API, no LiteLLM (decided); standalone services
-(MCP hub, hosting, browser profiles, evals, laptop connector) with use-or-build calls; agentry-sandbox upgrades (faster
-desktops, saved browser profile per bot, desktop recordings, gVisor, network control, metrics, SDKs/CLI). Building now
-(plan `docs/superpowers/plans/2026-12-05-mini-apps-overview-presence.md`): mini apps in chat, Overview page, bot presence.
+**Vault and settings**
+- [ ] Secrets in chats that run on the server, not only in sandboxes. S to M.
+- [ ] A key pasted into a chat is masked, also for the model, with Save to Vault. S to M.
+- [ ] Infisical and Bitwarden Secrets Manager as sources. M each.
+- [ ] Uploads and published sites can be kept in S3 too, and the Docker image gets the S3 client. M.
+- [ ] Publish to Cloudflare Pages M, and full apps through Coolify L.
+- [ ] Delete `src/server/connectors-store.ts` once no old Composio keys are left in files. S.
+- [ ] Backup and restore from Settings, with schedules paused after a restore. M.
+- [ ] Export and import several agents or bots at once, with skills and schedules, never chats or secrets. M. More formats on import (CrewAI `agents.yaml`, browser tools of Claude Code). M.
+- [ ] Monitoring: a warning in the Inbox when the disk is nearly full, alerts by rule, an activity list, traces that go on into the sandbox service and add-ons, a limit for how long a server keeps chats, attachments of deleted chats and old bot messages. M.
 
-- [ ] **Mini apps, second step**: version switcher (v1, v2, v3) on the card, "Save to Artifacts", point at a part to change it. S–M.
+**Desktop app**
+- [ ] macOS: sharing windows and folders, the build, signing. Configured only, never built. L.
+- [ ] The computer stays awake while bots work, with a rule for the battery. S. Schedules missed during sleep run once afterwards (check DSH first). S to M.
+- [ ] A copy of a connected folder that works while the PC sleeps. L.
+- [ ] Undo for bots that change real folders, through a hidden git copy. M to L.
+- [ ] A fence that also stops reading and the network on Windows, with Microsoft MXC (recent Windows 11 only, sends telemetry). Try it first. M.
+- [ ] Bot rooms and replays are not in the shared tests for SQLite; Settings still offers channels that cannot work there. S.
+- [ ] `agentry://` links to chats, a check of itself, and a word when an agent goes silent or repeats the same call. M.
+- [ ] When the DSH version changes: check the list of parts the build leaves out (`scripts/desktop-assemble.sh`). S.
+- [ ] Code and comments still say "coding tool" for an agent; rename them. S.
 
-## agentry-sandbox upgrades (2026-12-05)
+**Voice** (`2026-12-25-voice-design.md`)
+- [ ] A list of the person's own words, applied after the model: single digits and names come out wrong. S.
+- [ ] A pause to think becomes a full stop. S.
+- [ ] Reading aloud in the Linux desktop app (`enable-speech-dispatcher`). S.
 
-Everything planned for the sandbox service itself, in one place (details in `docs/research/2026-12-05-next-ideas.md`; network control + gVisor design: `docs/superpowers/specs/2026-12-05-network-control-and-gvisor-design.md`
-and the "Sandbox next" spec `2026-11-26-sandbox-next-design.md`).
+**Phone**
+- [ ] Install the web app on the phone, and notifications there for "needs you" and finished runs. M.
 
-2. [ ] **Real checkpoints (CRIU)**: freeze-when-idle (`docker pause`) is built (2026-12-05); a checkpoint that survives a stop or host restart needs a CRIU-enabled Docker. L.
-4. [x] DONE 2026-12-05 (Replay: recording + steps, player in the bot room). **Desktop recordings**: MP4 of the bot's screen, played back like browser recordings; feeds "Replay what the bot did". M.
-6. [ ] **More places**: Firecracker, Daytona (AGPL: run as a place, never embed) or Modal. L each.
-8. [ ] **Metrics and audit log**: CPU/memory over time, who did what. M.
-9. [ ] **MCP-made sandboxes in the web app** (from "Sandbox next"). M.
-10. [ ] **Use outside Agentry**: CLI, Python and TypeScript SDKs, a screen ticket for standalone noVNC, maybe an E2B-compatible API. M each.
-12. [ ] **Warm pool for bots**: bot desktops pass a `profile_key`, so they never claim a pool entry (a volume cannot be attached to an existing container). Option: one profile volume per pool slot, renamed on claim. Only worth it if bot starts are still slow now that Chrome is in the image (cold create ~11 s, cached ~2 s). M.
+- [ ] A message sent in the first moment after opening a chat, before the chat is loaded, goes to Agentry's own model even when Claude Code is its brain, and shows above older messages until a reload. Hold it until the chat is loaded. S.
 
-## From the OpenMausBot comparison (agreed 2026-12-05)
+**Who did what** (design: `2026-12-26-branches-design.md`)
+- [ ] The picture of subagents inside a bot's chat and in the Ask Agentry button; a bot's Tasks tab has it. S.
+- [ ] Kanban cards and published sites on the bots Board. A card belongs to a saved agent, so first decide which bot it counts for. M.
+- [ ] How full each agent's memory is, as a bar: the model's limit is not known for every model. S once it is.
+- [ ] **Folders of deleted chats** (2026-12-26): a chat that Claude Code or Codex runs without a sandbox works in `this-computer/chats/<id>` of its owner. Deleting the chat leaves that folder; Storage's clean-up should take it like other chats' folders.
 
-Done 2026-12-05: usage page, spending limits, Problems in the Inbox and Inbox filters (spec `docs/superpowers/specs/2026-12-05-usage-limits-and-problems-design.md`). Still open from them: **Pause** for agents; usage of helper agents and self-learning (not in the ledger yet; if the Usage page and the provider's own bill differ, add a model gateway); a "Details" disclosure with the raw error on a problem; Retry for bot chats and with attachments.
+## 4. Big or later
 
-Research: `docs/research/2026-12-05-openmausbot-compare.md`. Items apply to agents and bots alike. Settings layout and Vault v1 are built (plan `docs/superpowers/plans/2026-12-05-settings-and-vault.md`); still owed: a live sandbox chat check (agent runs a command with a secret; tool card and Trajectory show `[secret NAME]`). In order:
+- [ ] Several people edit one sheet at the same time. XL.
+- [ ] Add-ons made by others: a review, permissions, a catalog, Install with one click from any address. L.
+- [ ] Trace inspector (`2026-11-26-f4-trace-inspector.md`, 5 open questions); check first what Trajectory and Tracing already give. L.
+- [ ] Checkpoints of a chat: go back to a point and try again. The API has no such call yet. L.
+- [ ] Checkpoints of a sandbox that survive a restart (CRIU). L. Firecracker or Modal as places. L each.
+- [ ] Ideas for the sandbox service, each needs a design: images built from a Dockerfile with versions and logs, events of setup and failures, big files that go on after a break, limits for disk space, several copies of the service, signed images with a list of their parts.
+- [ ] Built-in agents for a kind of work: Research, Personal tasks (morning summary, inbox, meetings) and Data first; then Writing, Browser, Planning.
+- [ ] Making pictures; one "how to talk to me" for all agents; an MCP server through which other programs drive all of Agentry (today only workflows); a check every few minutes inside a chat. M each.
+- [ ] More parts that can be switched off like bots (Kanban, workflows, connectors, publishing), only where they separate cleanly; measure each first. Loading and unloading one while the API runs. Features fall back to all on when the page's token has expired. M.
+- [ ] An `agentry` command: start, stop, update, health. M.
+- [ ] Talk mode, then a realtime model. L. Malay, a wake word, a voice for each bot, a mark on the screen where the agent will click.
 
-3. [x] DONE (user tested it live, confirmed 2026-12-06). **Vault: website logins** filled into the agent's browser (Playwright), with one-time codes. M.
-4. [x] DONE 2026-12-06, Bitwarden/Vaultwarden (live check by the user pending; Infisical and Secrets Manager still open): **Vault: open-source managers as optional sources**: Vaultwarden/Bitwarden first, then Infisical; values read only when used. M each.
-5. [ ] **Vault: secrets in chats that run on the server** (not only sandboxes). S–M.
-6. [x] DONE 2026-12-06 (live check by the user pending): **Approval levels** per agent and per chat (Ask / Full access), inherited by helpers and schedules, never higher than the chat; "Always allow" on the approval card. M.
-7. [ ] **Backup model** when the main one fails before any output, with a line in chat naming the model that answered. S–M.
-8. [ ] **Model picker** keeps unavailable models visible with the reason. S.
-9. [x] DONE 2026-12-06 (live check by the user pending): **Add an MCP server by pasting** a URL, `claude mcp add` line, `npx`/`uvx`/`docker run` line or `mcpServers` JSON; never save `$VAR`/placeholders as values (ask, store in Vault); connection test ("Connected: 12 tools"), names the header to fix on 401. S–M.
-10. [ ] **Tool selection** per agent (allow / exclude by tool name). Measure prompt size first (P2 "Prompt size per session"); OpenMausBot measured that hiding tools behind search saved no money once the prompt cache is warm. S.
-12. [x] DONE 2026-12-05 (Netlify + Agentry links, approval first, Published page in both modes; Vercel added 2026-12-12; Cloudflare/Coolify still later). **Publish what a bot or agent built** (one `publish_site` tool, several destinations; revisit before building; notes 2026-12-05, compared with `~/code/OpenMausBot`). Today's Preview is only a temporary, signed-in view of a running sandbox port.
-    - **OpenMausBot does it three ways, all static:** `publish_page` (its own server hosts a folder with `index.html`, ≤5 MB, same link on republish, optional live republish; works self-hosted), a Netlify skill (deploys to the person's own Netlify with their token, `*.netlify.app`), and `publish_app` (included hosting through their Cloud's relay, paid plan only, bot never sees the token). Plus a Published apps page (list, Delete, manage link), a site card in chat, and a filter that keeps `.env`, keys and `node_modules` out of uploads.
-    - **Ours, in order:** (1) Netlify / Cloudflare Pages / Vercel with the user's token from the Vault, used by the API, never shown to the bot (like `type_secret`). M. (2) Our own static links: the API hosts the folder at `/p/<id>` or `<name>.apps.<domain>` (needs a public API address; good for self-hosting). M. (3) Coolify for full apps (servers, databases): bot pushes to a GitHub repo via the GitHub connector, then Coolify's API creates or redeploys the app; Coolify URL + token in the Vault. L.
-    - **Shared by all:** an approval card before anything goes public, a "Published" list with Delete, the secret-file filter. Recommended start: (1) + the shared parts, then Coolify. Full public hosting of sandbox apps (P2) stays skipped until then.
-13. [ ] **Browser stays signed in per agent** (persistent browser profile between chats). M.
-14. [ ] (Notifier to Telegram and other paired channels DONE 2026-12-05; web push still open.) **Installable web app** (manifest, icons, standalone layout) and **phone notifications** (web push) for "needs you" and finished scheduled runs. M.
-15. [ ] **Your own computers, steps 1–2**: users see the places their agents can run on (online, sandboxes running); add your own SSH machine or Docker host as a private, owner-scoped place. Document running Agentry on a Tailscale network. L.
-16. [ ] **Use my own Chrome and screen**: reaching another computer already works (Tailscale + Add a machine over SSH, like the GPU box). What's left is a small program on a laptop that connects out to the API and lends its own Chrome (with your sign-ins), screen and chosen folders, with a "being used" indicator (OpenMausBot's lending: `electron/device-link-protocol.mjs`, one WebSocket carrying many streams). Only once Agentry runs on a server. Own spec. L.
-17. [ ] **Export and install several agents/bots** with skills and schedules (paused, never chats, memory or secrets), with a review list; becomes the Import & export settings page. M.
-18. [ ] **Narrow keys and webhooks**: an API key that reaches one agent or bot (shown once, stored hashed), and inbound webhooks that start an agent. S–M.
-18b. [ ] **Model roles** (user, 2026-12-06): cheaper models for side jobs (tool finding, titles, summaries, learning review, helpers), set per server, agent and chat; see `docs/superpowers/specs/2026-12-06-smaller-prompts-design.md` (Later). S–M.
-19. [ ] **Advanced mode** in settings, once there are enough technical pages to hide. S.
-20. [ ] Smaller: mask keys pasted into chat and offer "Save to Vault" (DSH web has display-only masking in `client/ui-secret-mask`; ours must also keep it from the model) (S–M); Copy link on chat rows (S); voice — dictation and read-aloud (M, see backlog 14); image generation tool and generated avatars (M); "Keep an eye on my day" ready-made routine over mail and calendar (S–M); an MCP server exposing Agentry so other tools can drive it (M); health scan for admins (F2, M); one lifecycle for every hand-off (delegation, room queue, schedules, relay) before bot-to-bot delegation (design note).
-22. [ ] **Run Agentry as a service: launcher, then maybe an installer** (user question 2026-12-15, my recommendation). A thin `agentry` command (start, stop, update, health, sign-in address) and a Docker Compose file for web, API, Postgres and sandbox with restart on crash cover a home PC and a server and keep bots running. An exe/desktop installer is a big job (the API and its Postgres cannot be left out, sandboxes need Docker): only if people who will not use a terminal need it, then as a thin shell over the same server. Decide who it is for first (a team on a server, or people installing on their own computers). M–L.
+## 5. Needs a decision
+
+- [ ] Should the Ask box of a page (canvas, document) be Agentry instead of that chat's agent? S.
+- [ ] Desktop setup: is the model key skipped when an agent is chosen first? S.
+- [ ] Advanced mode in Settings, once there are enough technical pages to hide. S.
+
+## 6. Decided: not now
+
+- A spoken message that gets a spoken answer by itself (2026-12-25). Reading aloud stays a tap. Ask again before Talk mode.
+- A model route for pictures, for models that cannot see (2026-11-28; `2026-11-26-vision-model-route-design.md`).
+- Publishing a running sandbox app to everyone (2026-11-28). Preview and Published cover it for now.
+- A live check of schedule tools with two owners (2026-11-28).
+- Learned memory as one text file in Hermes' format, with export and import (2026-11-30, optional).
+- Group chat with several bots (2026-11-30).
+- Remote control: sound, files, administrator programs, signing in to Windows after a restart. RustDesk and AnyDesk do that.
+- `desktop_*` (a sandbox) and `computer_*` (a real computer) stay separate tools (2026-12-25).
+- Bots are always part of the desktop app; switching them off is for servers (2026-12-19).
+- No rewrite of the sandbox service in Go: passing on a picture takes 0.8 ms (2026-12-24).

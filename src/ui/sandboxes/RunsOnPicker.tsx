@@ -2,7 +2,7 @@
 
 /**
  * "Runs on": where an environment or template runs, as plain-language choices
- * (This server, Isolated sandbox). A provider that is down is disabled and
+ * (Plain folder, Isolated sandbox). A provider that is down is disabled and
  * says why. Used by the New environment and New template dialogs.
  */
 import { HStack } from '@astryxdesign/core/HStack'
@@ -38,13 +38,13 @@ export function RunsOnPicker({ providers, value, onChange, place = '', onPlaceCh
   place?: string
   onPlaceChange?(provider: string, place: string): void
 }) {
-  // The kinds (This server, Isolated sandbox) are the choice; a sandbox's places are a detail of it, so they sit in a dropdown under the chosen card.
+  // The kinds (Plain folder, Isolated sandbox) are the choice, shown when there are several; a sandbox's places are a detail of it, so they sit in a dropdown under the chosen card.
   const chosen = providers.find((p) => p.name === value)
-  const places = chosen && chosen.available !== false && onPlaceChange ? (chosen.places ?? []) : []
+  const places = chosen && chosen.available !== false && onPlaceChange ? (chosen.places ?? []).filter((one, i, all) => all.findIndex((other) => other.id === one.id) === i) : []
   return (
     <VStack gap={2} role="radiogroup" aria-label="Runs on">
-      <Text weight="medium">Runs on</Text>
-      {providers.map((p) => {
+      {providers.length > 1 && <Text weight="medium">Runs on</Text>}
+      {providers.length > 1 && providers.map((p) => {
         const down = p.available === false
         return (
           <SelectableCard

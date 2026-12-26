@@ -6,6 +6,8 @@
  * works are editable; bot capabilities and learning are managed here instead
  * of sending bot owners into the saved-agent editor.
  */
+import { modelSelectorOptions } from '@/api/model-options'
+import type { ModelOption } from '@/api/types'
 import { Banner } from '@astryxdesign/core/Banner'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
@@ -25,29 +27,45 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { NARROW_QUERY } from '@/ui/shell/SidePanel'
-import { ChatBubbleLeftEllipsisIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, FilmIcon, IdentificationIcon, LightBulbIcon, ServerStackIcon, ShieldCheckIcon, SparklesIcon, TrashIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftEllipsisIcon, ChatBubbleLeftRightIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, FilmIcon, IdentificationIcon, RectangleGroupIcon, LightBulbIcon, ServerStackIcon, ShieldCheckIcon, SparklesIcon, TrashIcon, UserGroupIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { FormEvent } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
+import { brainFields, brainName, brainOf, isOutside, type Brain, type BrainRecord } from '@/coding/brain'
+import { BrainPickers } from '@/ui/agents/BrainPickers'
+import { HANDED_OVER_TOOLS, codingTools, harnesses as harnessApi, type Harness } from '@/coding/tools'
 import { onModelsChanged } from '@/api/models-changed'
-import type { ApprovalMode, BotComputer, BotComputerKind, AgentAppGrants, AgentLearning, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, SandboxEnvironment, UpdateBotParams } from '@/api/types'
+import type { AgentSchedule, ApprovalMode, BotComputer, ChannelBinding, BotComputerKind, AgentAppGrants, AgentLearning, AgentLearningSettings, AgentSkillSelection, Bot, BotDepartment, BotPresence, HostToolInfo, OAIAgent, SandboxEnvironment, UpdateBotParams } from '@/api/types'
 import { connectedAppsMemo, hostToolsMemo } from '@/agents/form-data'
-import { descriptionError, grantsOf } from '@/agents/form'
+import { agentToForm, delegationError, descriptionError, grantsOf, type AgentForm, type EffortChoice } from '@/agents/form'
+import { EFFORTS } from '@/agents/efforts'
+import { describeAgent, type MapSettings } from '@/agents/map'
+import { useMapKnown } from '@/agents/use-map-known'
+import { AgentMapView } from '@/ui/agents/AgentMapView'
+import { pickable, useInDesktopApp } from '@/ui/shared/choose-folder'
+import { botParts } from '@/ui/bots/bot-map'
+import { BrowserSetting, ScreenSetting, YourComputersSetting } from '@/ui/agents/BrowserSetting'
+import { ConnectAgent } from '@/ui/agents/ConnectAgent'
+import { SubagentsSection, type SubagentSettings } from '@/ui/agents/SubagentsSection'
 import { goToLogin } from '@/chat/use-conversation'
 import { LearningSection, pendingCount } from '@/ui/agents/LearningSection'
 import { AppsSection } from '@/ui/agents/AppsSection'
+import { ServersSection } from '@/ui/agents/ServersSection'
 import { SkillsSection } from '@/ui/agents/SkillsSection'
 import { CapabilitiesPanel } from '@/ui/agents/CapabilitiesPanel'
 import { useCapabilityData } from '@/agents/use-capability-data'
 import type { ToolGroupModes } from '@/api/types'
+import { mcpRows, transportWhere } from '@/ui/agents/McpServersSection'
 import { ToolsPicker } from '@/ui/agents/ToolsPicker'
+import { BotChats } from '@/ui/bots/BotChats'
 import { BotRoutines } from '@/ui/bots/BotRoutines'
 import { BotReplays } from '@/ui/bots/BotReplays'
 import { BotAvatar, botMascotOf } from '@/ui/bots/BotAvatar'
 import { BotMascotPicker } from '@/ui/bots/BotMascotPicker'
 import { canChatIn } from '@/ui/sandboxes/format'
 import { BotComputerSection } from '@/ui/bots/BotComputerSection'
-import { botComputerRow, COMPUTER_CHOICES, computerOf } from '@/ui/bots/computer'
+import { botComputerRow, computerLocation, computerOf, computerTitle } from '@/ui/bots/computer'
+import { useLocations } from '@/sandboxes/use-locations'
 import { ApprovalsSetting } from '@/ui/shared/ApprovalsSetting'
 import { APPROVAL_LEVELS, approvalModeOf } from '@/approvals/levels'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
@@ -55,27 +73,45 @@ import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 const handleKey = (value: string) => value.trim().replace(/^@/, '').toLowerCase()
 
 /** The handles the bot may address, or null for the owner-wide roster. */
-type Section = 'profile' | 'behaviour' | 'where' | 'routines' | 'memory' | 'tools' | 'apps' | 'skills' | 'approvals' | 'replays'
+type Section = 'overview' | 'chats' | 'subagents' | 'profile' | 'behaviour' | 'where' | 'routines' | 'memory' | 'tools' | 'apps' | 'skills' | 'approvals' | 'replays'
 type BotAgentSettings = {
   allTools: boolean
   tools: string[]
   deniedTools: string[]
   apps: AgentAppGrants | null
   sendPolicy: 'ask' | 'auto'
+  servers: string[] | null
   skills: AgentSkillSelection | null
   preset: string | null
   toolGroups: ToolGroupModes
-}
+  browser: AgentForm['browser']
+  screen: boolean
+  computers: AgentForm['computers']
+} & SubagentSettings
 
-/** What every bot does, whatever is stored: learn, remember, and ask before using it. */
+/** What every bot does, whatever is stored: learn and remember. Whether new skills need approval is its own choice. */
 const BOT_LEARNING = { enabled: true, memory: true, auto_approve: false }
 
-const TITLES: Record<Section, string> = { profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', approvals: 'Approvals', replays: 'Replays' }
+/** The sections that belong to Agentry's own loop (tools, apps, skills, subagents): off with an agent as the brain, except what it is given (`docs/brain.md`). Its notes always apply. */
+const AGENTRY_ONLY: ReadonlySet<Section> = new Set<Section>(['tools', 'apps', 'skills', 'subagents'])
 
-export function BotDetails({ bot, bots, model, onClose, onSaved }: {
+/** What does not reach an external agent: it takes the messages and nothing else. */
+const OUTSIDE_OFF: ReadonlySet<Section> = new Set<Section>([...AGENTRY_ONLY, 'memory', 'approvals'])
+
+/** What Claude Code is given over the API's bridge. */
+const BRIDGED: ReadonlySet<Section> = new Set<Section>(['tools', 'apps'])
+
+/** The section that changes a part of the picture; the brain is on the first page (`null`). */
+const EDIT_AT: Record<string, Section | null> = { basics: null, tools: 'tools', browser: 'tools', apps: 'apps', skills: 'skills', learning: 'memory', screen: 'where', computers: 'where', where: 'where', approvals: 'approvals', subagents: 'subagents', behaviour: 'behaviour', routines: 'routines' }
+
+const TITLES: Record<Section, string> = { overview: 'Overview', chats: 'Chats', profile: 'Profile', behaviour: 'Behaviour', where: 'Computer', routines: 'Routines', memory: 'What it remembers', tools: 'Tools', apps: 'Apps', skills: 'Skills', subagents: 'Subagents', approvals: 'Approvals', replays: 'Replays' }
+
+export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
   bot: Bot
   bots: Bot[]
   model?: string | undefined
+  /** Which external agent the open chat runs on (null: none); a chat keeps it when the bot moves. Absent without a chat. */
+  chatBrain?: Brain | null | undefined
   onClose(): void
   onSaved(next: Bot | null): void
 }) {
@@ -104,6 +140,8 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
   const [computerKind, setComputerKind] = useState<BotComputerKind>(() => computerOf(bot).kind)
   const [environmentId, setEnvironmentId] = useState(computerOf(bot).environment_id ?? '')
   const [computerRow, setComputerRow] = useState<BotComputer | undefined>(undefined)
+  const [computerService, setComputerService] = useState<string | undefined>(computerOf(bot).service_id)
+  const { locations, isComputer } = useLocations()
   useEffect(() => {
     // One list call; an older API without it just leaves the state line out.
     let alive = true
@@ -111,15 +149,33 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     return () => { alive = false }
   }, [bot.id, bot.updated_at])
   const [sandboxes, setSandboxes] = useState<SandboxEnvironment[] | null>(null)
+  const [environments, setEnvironments] = useState<SandboxEnvironment[] | null>(null)
   const [section, setSection] = useState<Section | null>(null)
+  // A section opened by Edit in the picture goes back to the picture.
+  const [isFromOverview, setIsFromOverview] = useState(false)
   const narrow = useMediaQuery(NARROW_QUERY)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [agentSettings, setAgentSettings] = useState<BotAgentSettings | null>(null)
   const capData = useCapabilityData()
   // The bot's saved model; `model` (the open chat's) only stands in until it loads.
   const [savedModel, setSavedModel] = useState<string | null>(null)
-  const [models, setModels] = useState<string[]>([])
+  const [models, setModels] = useState<ModelOption[]>([])
   const [savingModel, setSavingModel] = useState(false)
+  // What the bot stores about its brain, as last read or saved.
+  const [stored, setStored] = useState<BrainRecord>({})
+  // The bot's own brain (undefined: none chosen, it follows the owner's default; null: Agentry's own loop on purpose).
+  const ownBrain = brainOf(stored)
+  const [defaultBrain, setDefaultBrain] = useState<Brain | null>(null)
+  const brain = ownBrain === undefined ? defaultBrain : ownBrain
+  const [harnessList, setHarnessList] = useState<Harness[]>([])
+  const readBrains = () => void harnessApi.list().then((list) => setHarnessList(list.data), () => {})
+  const [effort, setEffort] = useState<EffortChoice>('auto')
+  useEffect(() => {
+    let alive = true
+    void harnessApi.list().then((list) => { if (alive) setHarnessList(list.data) }, () => {})
+    void codingTools.list().then((list) => { if (alive) setDefaultBrain(list.default_brain ?? null) }, () => {})
+    return () => { alive = false }
+  }, [])
   useEffect(() => {
     let alive = true
     const load = () => Promise.resolve().then(() => api.models()).then((list) => { if (alive) setModels(list) }, () => {})
@@ -127,10 +183,12 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     const unsubscribe = onModelsChanged(() => void load())
     return () => { alive = false; unsubscribe() }
   }, [])
+  const [agentTools, setAgentTools] = useState<OAIAgent['tools']>([])
   const [hostTools, setHostTools] = useState<HostToolInfo[]>([])
   const [connectedApps, setConnectedApps] = useState<string[] | null>(null)
   const [learning, setLearning] = useState<AgentLearning | null>(null)
-  const [routines, setRoutines] = useState<number | null>(null)
+  const [routines, setRoutines] = useState<AgentSchedule[] | null>(null)
+  const [channels, setChannels] = useState<ChannelBinding[] | null>(null)
   const [configLoading, setConfigLoading] = useState(true)
   useEffect(() => {
     let alive = true
@@ -141,17 +199,28 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     ]).then(([agent, tools, apps]) => {
       if (!alive) return
       const allow = agent.host_tools?.allow
+      const form = agentToForm(agent)
+      setEffort(form.effort)
       setAgentSettings({
         allTools: !allow || allow.length === 0,
         tools: allow ?? [],
         deniedTools: agent.host_tools?.deny ?? [],
         apps: grantsOf(agent),
         sendPolicy: agent.send_policy === 'auto' ? 'auto' : 'ask',
+        servers: agent.mcp_servers ?? null,
         skills: agent.skills ?? null,
         preset: agent.preset ?? null,
         toolGroups: agent.tool_groups ?? {},
+        browser: form.browser,
+        screen: form.screen,
+        computers: form.computers,
+        subagents: form.subagents,
+        maxSubagents: form.maxSubagents,
+        delegation: form.delegation,
+        handOverCoding: form.handOverCoding,
       })
-      setSavedModel(agent.model)
+      takeBrain(agent)
+      setAgentTools(agent.tools ?? [])
       setDescription(agent.description ?? agent.metadata?.description ?? bot.description ?? '')
       setInstructions(agent.instructions ?? '')
       setHostTools(tools)
@@ -175,22 +244,25 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     ]).then(([sessions, schedules]) => {
       if (!alive) return
       const sessionIds = new Set(sessions.data.map((session) => session.id))
-      setRoutines(schedules.data.filter((schedule) => sessionIds.has(schedule.session_id)).length)
+      setRoutines(schedules.data.filter((schedule) => sessionIds.has(schedule.session_id)))
     }, () => {})
     return () => { alive = false }
   }, [bot.id])
   useEffect(() => {
-    // A failed list leaves "This server" and the saved choice; the other fields still save.
+    // A failed list leaves no sandbox and the saved choice; the other fields still save.
     Promise.resolve()
       .then(() => api.listSandboxEnvironments())
-      .then((list) => setSandboxes(list.data.filter((env) => env.provider === 'sandbox' && canChatIn(env))), () => setSandboxes(null))
+      .then((list) => {
+        setEnvironments(list.data)
+        setSandboxes(pickable(list.data).filter((env) => env.provider !== 'local' && canChatIn(env)))
+      }, () => setSandboxes(null))
   }, [])
   const [error, setError] = useState<string | null>(null)
 
   const openSection = (next: Section) => {
     setName(bot.name)
     setDescription(bot.description ?? '')
-    if (next === 'profile') void api.getAgent(bot.id).then((agent) => setInstructions(agent.instructions ?? ''), () => {})
+    if (next === 'profile' || next === 'overview') void api.getAgent(bot.id).then((agent) => setInstructions(agent.instructions ?? ''), () => {})
     setHandle(bot.handle)
     setGreeting(bot.greeting ?? '')
     setPicked(bot.contact_scope ?? [])
@@ -204,17 +276,27 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     setApprovalMode(approvalModeOf(bot.approval_mode))
     setAlwaysAllow(bot.always_allow ?? [])
     setEnvironmentId(computerOf(bot).environment_id ?? '')
+    setComputerService(computerOf(bot).service_id)
     setError(null)
     setSection(next)
+  }
+
+  /** Leaves a section: to the picture when Edit there opened it, else to the list. */
+  const leave = () => {
+    if (isFromOverview && section !== 'overview') openSection('overview')
+    else setSection(null)
+    setIsFromOverview(false)
   }
 
   /** The computer, only when it changed. An API without computers gets the old sandbox id instead. */
   const computerPatch = (): UpdateBotParams => {
     const before = computerOf(bot)
     const chosenId = computerKind === 'sandbox' ? environmentId : ''
-    if (computerKind === before.kind && chosenId === (computerKind === 'sandbox' ? before.environment_id ?? '' : '')) return {}
+    const isOnService = computerKind === 'shared' || computerKind === 'own' || computerKind === 'desktop'
+    const isMoved = isOnService && computerService !== undefined && computerService !== before.service_id
+    if (!isMoved && computerKind === before.kind && chosenId === (computerKind === 'sandbox' ? before.environment_id ?? '' : '')) return {}
     if (bot.computer === undefined) return { environment_id: chosenId === '' ? null : chosenId }
-    return { computer: computerKind === 'sandbox' ? { kind: computerKind, environment_id: environmentId } : { kind: computerKind } }
+    return { computer: computerKind === 'sandbox' ? { kind: computerKind, environment_id: environmentId } : { kind: computerKind, ...(isOnService && computerService !== undefined ? { service_id: computerService } : {}) } }
   }
   const key = handleKey(handle)
   const handleError = !key ? 'A handle is required.' : bots.some((other) => other.id !== bot.id && handleKey(other.handle) === key) ? 'This handle is already used.' : null
@@ -243,12 +325,19 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     setError(null)
     void (async () => {
       if (crowned) {
-        const saved = await api.updateBot(bot.id, presenceTouched ? { presence } : {})
+        // Its name, look and brief are Agentry's own; what it works on and how much it may do are the owner's.
+        if (section === 'where' && agentSettings !== null) await api.updateAgent(bot.id, { screen: agentSettings.screen, computers: agentSettings.computers })
+        const saved = await api.updateBot(bot.id, {
+          ...(presenceTouched ? { presence } : {}),
+          ...computerPatch(),
+          ...(recordScreen !== (bot.record_screen !== false) ? { record_screen: recordScreen } : {}),
+          ...(section === 'approvals' ? { approval_mode: approvalMode, always_allow: alwaysAllow } : {}),
+        })
         onSaved(saved)
-        setSection(null)
+        leave()
         return
       }
-      await api.updateAgent(bot.id, { name: name.trim(), description: description.trim(), instructions })
+      await api.updateAgent(bot.id, { name: name.trim(), description: description.trim(), instructions, ...(section === 'where' && agentSettings !== null ? { screen: agentSettings.screen, computers: agentSettings.computers } : {}) })
       const saved = await api.updateBot(bot.id, {
         handle: key,
         greeting: greeting.trim() === '' ? null : greeting,
@@ -265,11 +354,32 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         mascot_face: avatar.face,
       })
       onSaved(saved)
-      setSection(null)
+      leave()
     })().catch((err: unknown) => {
       if (isSignedOut(err)) return goToLogin()
       setError(err instanceof ApiError ? err.message : 'Could not save the bot settings.')
     }).finally(() => setSaving(false))
+  }
+
+  /** Reads the brain and the model of Agentry's own loop from the bot's record (beside an external agent `model` is that agent's own). */
+  function takeBrain(agent: BrainRecord) {
+    setStored({ brain: agent.brain, runs_on: agent.runs_on, model: agent.model })
+    setSavedModel(typeof agent.runs_on === 'string' ? null : agent.model ?? null)
+  }
+
+  function changeBrain(next: Brain | null | 'default') {
+    const before = { stored, savedModel }
+    const fields = brainFields(next, stored, defaultBrain)
+    setStored(isOutside(next) ? { runs_on: next.runs_on, model: next.model ?? null } : next === 'default' ? {} : { brain: next })
+    setSavingModel(true)
+    setError(null)
+    // The list and the chat's header show the brain: have them read the bot again.
+    api.updateAgent(bot.id, fields).then((agent) => { if (agent?.id === bot.id) takeBrain(agent); onSaved(bot) }, (err: unknown) => {
+      if (isSignedOut(err)) return goToLogin()
+      setStored(before.stored)
+      setSavedModel(before.savedModel)
+      setError(err instanceof ApiError ? err.message : 'Could not change the brain.')
+    }).finally(() => setSavingModel(false))
   }
 
   function changeModel(next: string) {
@@ -285,6 +395,29 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     }).finally(() => setSavingModel(false))
   }
 
+  function changeLearning(next: AgentLearningSettings) {
+    const apply = (settings: AgentLearningSettings) => setLearning((cur) => cur && { ...cur, settings })
+    const before = learning?.settings ?? BOT_LEARNING
+    apply(next)
+    setError(null)
+    api.updateAgent(bot.id, { learning: next }).catch((err: unknown) => {
+      if (isSignedOut(err)) return goToLogin()
+      apply(before)
+      setError(err instanceof ApiError ? err.message : 'Could not save learning settings.')
+    })
+  }
+
+  function changeEffort(next: EffortChoice) {
+    const before = effort
+    setEffort(next)
+    setError(null)
+    api.updateAgent(bot.id, { reasoning: next === 'auto' ? null : { effort: next } }).catch((err: unknown) => {
+      if (isSignedOut(err)) return goToLogin()
+      setEffort(before)
+      setError(err instanceof ApiError ? err.message : 'Could not change the reasoning effort.')
+    })
+  }
+
   async function saveAgentSettings() {
     if (agentSettings === null) return
     setSaving(true)
@@ -292,17 +425,28 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
     try {
       if (section === 'tools') {
         await api.updateAgent(bot.id, {
-          host_tools: { allow: agentSettings.allTools ? null : agentSettings.tools, deny: agentSettings.deniedTools },
-          preset: agentSettings.preset,
+          // Agentry's own tool list changes with the place it is in; its groups are the owner's switches.
+          ...(crowned ? {} : { host_tools: { allow: agentSettings.allTools ? null : agentSettings.tools, deny: agentSettings.deniedTools }, preset: agentSettings.preset }),
           tool_groups: agentSettings.toolGroups,
+          browser: agentSettings.browser === 'on' ? true : agentSettings.browser === 'off' ? false : null,
+          screen: agentSettings.screen,
+          computers: agentSettings.computers,
+        })
+      } else if (section === 'subagents') {
+        const problem = delegationError(agentSettings.delegation)
+        if (problem !== null) { setError(problem); return }
+        await api.updateAgent(bot.id, {
+          multi_agent: { enabled: agentSettings.subagents, ...(agentSettings.subagents ? { max_concurrent_subagents: agentSettings.maxSubagents } : {}) },
+          delegation: agentSettings.delegation,
+          hand_over_coding: agentSettings.handOverCoding,
         })
       } else if (section === 'apps') {
-        await api.updateAgent(bot.id, { apps: agentSettings.apps, send_policy: agentSettings.sendPolicy })
+        await api.updateAgent(bot.id, { apps: agentSettings.apps, send_policy: agentSettings.sendPolicy, ...(agentSettings.servers === null ? {} : { mcp_servers: agentSettings.servers }) })
       } else if (section === 'skills') {
         await api.updateAgent(bot.id, { skills: agentSettings.skills })
       }
       onSaved(bot)
-      setSection(null)
+      leave()
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
       setError(err instanceof ApiError ? err.message : 'Could not save bot settings.')
@@ -332,40 +476,86 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
       : learning.notes.length === 0 ? 'Nothing yet' : `${learning.notes.length} notes`
   type Row = { section: Section; icon: typeof ClockIcon; value?: string | undefined }
   const allRows: Row[] = [
+    { section: 'overview', icon: RectangleGroupIcon },
+    { section: 'chats', icon: ChatBubbleLeftRightIcon },
     { section: 'profile', icon: IdentificationIcon },
     { section: 'memory', icon: LightBulbIcon, value: memory },
-    { section: 'routines', icon: ClockIcon, value: routines === null ? undefined : routines === 0 ? 'None' : String(routines) },
+    { section: 'routines', icon: ClockIcon, value: routines === null ? undefined : routines.length === 0 ? 'None' : String(routines.length) },
     { section: 'tools', icon: WrenchScrewdriverIcon },
     { section: 'apps', icon: SparklesIcon },
     { section: 'skills', icon: LightBulbIcon },
+    { section: 'subagents', icon: UserGroupIcon, value: agentSettings === null ? undefined : agentSettings.subagents ? `Up to ${String(agentSettings.maxSubagents)}` : 'Off' },
     { section: 'approvals', icon: ShieldCheckIcon, value: APPROVAL_LEVELS.find((l) => l.value === approvalModeOf(bot.approval_mode))?.short },
     { section: 'replays', icon: FilmIcon },
-    { section: 'where', icon: ServerStackIcon, value: COMPUTER_CHOICES.find((choice) => choice.kind === computerOf(bot).kind)?.title },
+    { section: 'where', icon: ServerStackIcon, value: computerTitle(computerOf(bot), locations) },
     { section: 'behaviour', icon: ChatBubbleLeftEllipsisIcon, value: bot.presence === 'paused' ? 'Paused' : undefined },
   ]
-  // Agentry is managed by Agentry: only its behaviour (pause) and what it remembers are open.
-  const rows = crowned ? allRows.filter((row) => row.section === 'behaviour') : allRows
-  const rowItem = (row: Row) => (
+  const agentName = brain === null ? '' : brainName(brain, harnessList)
+  // An external agent answers: nothing of Agentry's reaches it.
+  const outside = isOutside(brain)
+  // The open chat stays where it started when the bot moves to or from an external agent.
+  const movedFrom = chatBrain === undefined || configLoading ? undefined : (isOutside(chatBrain) ? chatBrain.runs_on : null) === (isOutside(brain) ? brain.runs_on : null) ? undefined : chatBrain
+  // Claude Code on This computer gets the bot's own tools and apps from the API.
+  const bridged = brain !== null && !isOutside(brain) && brain.tool === 'claude-code' && isComputer && computerOf(bot).kind === 'server'
+  const inApp = useInDesktopApp()
+  const serverIds = useMemo(() => agentSettings?.servers ?? [], [agentSettings?.servers])
+  const { names, hasFailed, reload } = useMapKnown(section === 'overview', bot.id, serverIds.length > 0)
+  useEffect(() => {
+    if (section !== 'overview') return
+    let alive = true
+    // Only the picture shows them; a failed read leaves them out.
+    Promise.resolve().then(() => api.listChannels()).then((list) => { if (alive) setChannels(list.data) }, () => {})
+    return () => { alive = false }
+  }, [section])
+  const map = useMemo(() => {
+    if (section !== 'overview' || agentSettings === null || names === null || !capData.loaded) return null
+    const settings: MapSettings = {
+      ...agentSettings, brain, isDefaultBrain: ownBrain === undefined, model: savedModel ?? model ?? '', effort, instructions,
+      learning: { ...BOT_LEARNING, auto_approve: learning?.settings?.auto_approve === true }, approvalMode: approvalModeOf(bot.approval_mode), alwaysAllow: bot.always_allow ?? [],
+    }
+    const known = {
+      ...names, groups: capData.groups, presets: capData.presets, tools: hostTools, apps: connectedApps, harnesses: harnessList,
+      servers: [...mcpRows(agentTools), ...serverIds.map((id) => {
+        const server = names.registry?.find((one) => one.id === id)
+        return { label: server?.server_label ?? id, where: server === undefined ? '' : transportWhere(server.transport) }
+      })],
+    }
+    const isHere = computerLocation(computerOf(bot), locations, environments)?.provider === 'host'
+    return describeAgent(settings, known, {
+      kind: 'bot', selfId: bot.id, hasLearning: true, hasScreen: inApp && isHere,
+      given: { learning: true, tools: bridged, apps: bridged },
+      notes: learning?.notes.filter((note) => note.status === 'active').length,
+      extra: botParts({ bot, bots, locations, computer: computerRow, sandboxes: environments, routines, channels }, settings, known),
+    })
+  }, [section, agentSettings, names, capData.loaded, capData.groups, capData.presets, brain, ownBrain, savedModel, model, effort, instructions, learning, hostTools, connectedApps, harnessList, agentTools, serverIds, bot, bots, locations, inApp, bridged, computerRow, environments, routines, channels])
+  const rows = crowned ? allRows.filter((row) => row.section !== 'profile') : allRows
+  const rowItem = (row: Row) => {
+    // With an agent as the brain, what it cannot take from Agentry stays listed but off, and says whose it is.
+    const off = (outside ? OUTSIDE_OFF : AGENTRY_ONLY).has(row.section) && brain !== null && !(bridged && BRIDGED.has(row.section))
+    const offWords = brain === null ? '' : row.section === 'subagents' && !outside ? `${agentName}’s own` : `Not with ${agentName}`
+    return (
     <ListItem
       key={row.section}
       label={TITLES[row.section]}
+      isDisabled={off}
       startContent={<Icon icon={row.icon} />}
       endContent={
         <HStack gap={1} vAlign="center">
-          {row.value !== undefined && <Text color="secondary">{row.value}</Text>}
+          {(off || row.value !== undefined) && <Text color="secondary">{off ? offWords : row.value}</Text>}
           <Icon icon={ChevronRightIcon} size="sm" color="secondary" />
         </HStack>
       }
       onClick={() => openSection(row.section)}
     />
-  )
+    )
+  }
   const editable = section === 'profile' || section === 'behaviour' || section === 'where' || section === 'approvals'
 
   return (
     <VStack gap={4}>
       <HStack gap={2} vAlign="center">
         {section !== null && (
-          <IconButton label="Back" size="sm" variant="ghost" icon={<Icon icon={ChevronLeftIcon} />} onClick={() => { setSection(null); setError(null) }} />
+          <IconButton label="Back" size="sm" variant="ghost" icon={<Icon icon={ChevronLeftIcon} />} onClick={() => { setError(null); leave() }} />
         )}
         <StackItem size="fill">{section !== null && <Heading level={2}>{TITLES[section]}</Heading>}</StackItem>
         {/* In the drawer (narrow) its header already has the close button. */}
@@ -381,19 +571,20 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           <List density="balanced">
             {rows.map(rowItem)}
           </List>
-          <Selector
-            label="Model"
-            startIcon={SparklesIcon}
-            options={[...new Set([...(savedModel ?? model ? [(savedModel ?? model) as string] : []), ...models])]}
-            value={savedModel ?? model}
-            placeholder="Default"
-            onChange={(value) => { if (value) changeModel(value) }}
-            isDisabled={savedModel === null || savingModel}
+          <BrainPickers
+            value={ownBrain === undefined ? 'default' : ownBrain}
+            standard={defaultBrain}
+            harnesses={harnessList}
+            own={{ model: savedModel ?? model ?? '', options: modelSelectorOptions(models, savedModel ?? model) }}
+            onChange={(next, ownModel) => { if (ownModel === undefined) changeBrain(next); else changeModel(ownModel) }}
+            isLoading={configLoading}
+            isDisabled={configLoading || agentSettings === null || savingModel}
           />
+          {movedFrom !== undefined && <Text type="supporting">{`This chat stays with ${movedFrom === null ? 'Agentry' : brainName(movedFrom, harnessList)}. Start a new chat for the change.`}</Text>}
+          <Selector label="Reasoning effort" options={EFFORTS} value={effort} onChange={(value) => changeEffort(value as EffortChoice)} isLoading={configLoading} isDisabled={configLoading || agentSettings === null || outside} description={outside ? `Not with ${agentName}` : undefined} />
+          <HStack><ConnectAgent onChanged={readBrains} /></HStack>
           {error !== null && <Banner status="error" title={error} />}
-          {crowned
-            ? <Text type="supporting" color="secondary">Agentry is your main bot and is managed by Agentry. You can chat with it and pause it.</Text>
-            : <Button label="Delete bot" variant="ghost" icon={<TrashIcon />} onClick={() => setConfirmDelete(true)} />}
+          {!crowned && <Button label="Delete bot" variant="ghost" icon={<TrashIcon />} onClick={() => setConfirmDelete(true)} />}
         </>
       )}
       <AlertDialog
@@ -405,9 +596,35 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
         onAction={() => void removeBot()}
         cancelLabel="Cancel"
       />
+      {section === 'overview' && (
+        <VStack gap={3}>
+          {error !== null && <Banner status="error" title={error} />}
+          {(error === null || map !== null) && (
+            <AgentMapView
+              map={map}
+              label={`What ${bot.name} is made of`}
+              isStacked
+              hasFailed={hasFailed}
+              onRetry={reload}
+              canEdit={(where) => EDIT_AT[where] !== undefined}
+              onEdit={(where) => {
+                const next = EDIT_AT[where] ?? null
+                if (next === null) return setSection(null)
+                openSection(next)
+                setIsFromOverview(true)
+              }}
+              harnesses={harnessList}
+              onChanged={reload}
+            />
+          )}
+        </VStack>
+      )}
       {section === 'memory' && (
-        // A bot always learns, so there are no switches: only what waits for review and what it keeps.
-        <LearningSection agentId={bot.id} value={BOT_LEARNING} onChange={() => {}} isSettingsHidden />
+        // A bot always learns, so there are no switches: only the New skills choice, what waits for review and what it keeps.
+        <VStack gap={3}>
+          {error !== null && <Banner status="error" title={error} />}
+          <LearningSection agentId={bot.id} value={{ ...BOT_LEARNING, auto_approve: learning?.settings?.auto_approve === true }} onChange={changeLearning} hasForcedLearning />
+        </VStack>
       )}
       {editable && (
         <form onSubmit={save}>
@@ -421,24 +638,17 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
                   <SettingRow title="Description">
                     <TextInput label="Description" isLabelHidden value={description} onChange={setDescription} isRequired />
                   </SettingRow>
-                  <SettingRow title="Instructions">
-                    <TextArea label="Instructions" isLabelHidden rows={10} value={instructions} onChange={setInstructions} />
+                  <SettingRow title="Instructions" description={outside ? `Not with ${agentName}` : undefined}>
+                    <TextArea label="Instructions" isLabelHidden rows={10} value={instructions} onChange={setInstructions} isDisabled={outside} />
                   </SettingRow>
                   <SettingRow title="Mascot">
                     <Popover
                       isOpen={avatarOpen}
                       onOpenChange={setAvatarOpen}
                         label="Bot mascot"
-                      width={340}
+                      width={360}
                       content={
                         <VStack gap={3}>
-                          <HStack gap={2} vAlign="center">
-                            <BotAvatar {...avatar} size="lg" />
-                            <VStack gap={0}>
-                              <Text weight="semibold">{bot.name}</Text>
-                              <Text type="supporting" color="secondary">Your bot’s look</Text>
-                            </VStack>
-                          </HStack>
                           <BotMascotPicker
                             body={avatar.body}
                             face={avatar.face}
@@ -529,12 +739,24 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
               <BotComputerSection
                 bot={bot}
                 bots={bots}
+                locations={locations}
                 kind={computerKind}
                 environmentId={environmentId}
-                onChange={(next) => { setComputerKind(next.kind); setEnvironmentId(next.environmentId) }}
+                serviceId={computerService}
+                onChange={(next) => { setComputerKind(next.kind); setEnvironmentId(next.environmentId); setComputerService(next.serviceId) }}
                 sandboxes={sandboxes}
                 row={computerRow}
+                onFolderMade={(made) => setSandboxes((list) => [...(list ?? []).filter((env) => env.id !== made.id), made])}
+                onFolderError={setError}
               />
+            )}
+            {/* This computer's screen works for any brain (an agent too), so it lives with the computer, not under Tools. */}
+            {section === 'where' && isComputer && (computerKind === 'server' || (computerKind === 'sandbox' && sandboxes?.find((env) => env.id === environmentId)?.provider === 'host')) && agentSettings !== null && (
+              <ScreenSetting value={agentSettings.screen} onChange={(screen) => setAgentSettings((current) => current ? { ...current, screen } : current)} />
+            )}
+            {/* Only a brain that gets Agentry's tools can use them. */}
+            {section === 'where' && agentSettings !== null && (brain === null || bridged) && (
+              <YourComputersSetting value={agentSettings.computers} onChange={(computers) => setAgentSettings((current) => current ? { ...current, computers } : current)} />
             )}
             {section === 'where' && computerKind !== 'server' && (
               <SettingList label="Screen recording">
@@ -548,22 +770,27 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
           </VStack>
         </form>
       )}
+      {section === 'chats' && <BotChats botId={bot.id} />}
       {section === 'routines' && <BotRoutines botId={bot.id} />}
       {section === 'replays' && <BotReplays bot={bot} />}
-      {(section === 'tools' || section === 'apps' || section === 'skills') && (
+      {(section === 'tools' || section === 'apps' || section === 'skills' || section === 'subagents') && (
         <VStack gap={3}>
           {error !== null && <Banner status="error" title={error} />}
           {configLoading || agentSettings === null ? <Text type="supporting" color="secondary">Loading settings…</Text> : <>
+            {section === 'tools' && bridged && <Banner status="warning" title={`${agentName}’s own terminal, files and web stay on`} />}
             {section === 'tools' && <CapabilitiesPanel
               groups={capData.groups}
-              presets={capData.presets}
-              kind="bot"
+              presets={crowned ? [] : capData.presets}
+              kind={crowned ? 'builtin' : 'bot'}
               preset={agentSettings.preset}
               toolGroups={agentSettings.toolGroups}
               onChange={(next) => setAgentSettings((current) => current ? { ...current, ...next } : current)}
               onPresetSaved={capData.reloadPresets}
             />}
-            {section === 'tools' && <ToolsPicker
+            {section === 'tools' && <BrowserSetting value={agentSettings.browser} onChange={(browser) => setAgentSettings((current) => current ? { ...current, browser } : current)} />}
+            {section === 'subagents' && <SubagentsSection kind="bot" selfId={bot.id} value={agentSettings} onChange={(patch) => setAgentSettings((current) => current ? { ...current, ...patch } : current)} />}
+            {section === 'tools' && !crowned && <ToolsPicker
+              handedOver={agentSettings.handOverCoding ? HANDED_OVER_TOOLS : undefined}
               tools={hostTools}
               allTools={agentSettings.allTools}
               value={agentSettings.tools}
@@ -576,6 +803,7 @@ export function BotDetails({ bot, bots, model, onClose, onSaved }: {
               sendPolicy={agentSettings.sendPolicy}
               onSendPolicy={(sendPolicy) => setAgentSettings((current) => current ? { ...current, sendPolicy } : current)}
             />}
+            {section === 'apps' && <ServersSection value={agentSettings.servers} hasAddonsByDefault={crowned} onChange={(servers) => setAgentSettings((current) => current ? { ...current, servers } : current)} />}
             {section === 'skills' && <SkillsSection
               agentId={bot.id}
               value={agentSettings.skills}

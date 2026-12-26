@@ -1,6 +1,9 @@
 'use client'
 
 /** The accounts paired on one platform, and pairing another: pick an agent, get a code, send it to the bot. */
+import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -79,7 +82,7 @@ export function ChannelAccounts({ adapter, bindings, agents, onChanged }: {
             description={`Talks to ${agentName(binding.agent_id)}`}
             control={(
               <HStack gap={2}>
-                {binding.session_id && <Button label="Open chat" size="sm" variant="ghost" href={`/chat/${binding.session_id}`} />}
+                {binding.session_id && <IconButton label="Open chat" tooltip="Open chat" icon={<Icon icon={ChatBubbleLeftRightIcon} size="sm" />} size="sm" variant="ghost" href={`/chat/${binding.session_id}`} />}
                 <Button label="Unlink" size="sm" variant="secondary" isDisabled={busy} onClick={() => setUnlinking(binding)} />
               </HStack>
             )}

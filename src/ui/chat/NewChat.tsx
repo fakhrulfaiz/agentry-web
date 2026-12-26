@@ -4,6 +4,8 @@
  * The empty state at `/`: a large composer with the model picker. The first
  * send creates the session (its title comes from the message) and opens it.
  */
+import { availableIds, withStored } from '@/api/model-options'
+import type { ModelOption } from '@/api/types'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Center } from '@astryxdesign/core/Center'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -13,16 +15,17 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { Text } from '@astryxdesign/core/Text'
 import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import * as stylex from '@stylexjs/stylex'
+import { useIsPhone } from '@/ui/shell/use-is-phone'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
+import { api, ApiError, isCancelledSend, isSignedOut, isUsageLimit } from '@/api/client'
 import { onModelsChanged } from '@/api/models-changed'
-import type { OAIAgent, OAIProject, SandboxEnvironment, SandboxProvider, SandboxTemplate } from '@/api/types'
+import type { OAIAgent, OAIProject, SandboxEnvironment, SandboxProvider, SandboxServiceList, SandboxTemplate } from '@/api/types'
 import { seedText } from '@/artifacts/seed'
 import { isCreateKind, isDraftKind } from '@/artifacts/create'
 import { FALLBACK_TITLE, contentTitle, createDraftPromoter } from '@/artifacts/draft'
 import { descriptionOf } from '@/agents/form'
-import { chooseEffort, chooseModel, type AppCommandHandlers } from '@/commands/app-commands'
+import { chooseEffort, chooseModel as checkModel, type AppCommandHandlers } from '@/commands/app-commands'
 import { promptText } from '@/connectors/catalog'
 import { scheduleSeedText } from '@/schedule/seed'
 import { useSkillCommands } from '@/skills/skills-store'
@@ -55,12 +58,21 @@ import { Thinking } from './Thinking'
 import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
 import { Composer, ContextMenus, type ComposerSettings, type EffortChoice } from './Composer'
+import { useToast } from '@astryxdesign/core/Toast'
+import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, DEFAULT_FOLDER, inDesktopApp, pickable } from '@/ui/shared/choose-folder'
+import { serviceNameOf } from '@/sandboxes/services'
 import { canChatIn, environmentMenuLabel, NEW_SANDBOX, templateSummary } from '@/ui/sandboxes/format'
+import { brainLabel, brainName, brainOf, isOutside, type OutsideBrain } from '@/coding/brain'
+import { useHarnesses } from '@/coding/use-harnesses'
+import { cached, remember } from '@/ui/page-cache'
 import { pickModel, readModelCookie } from './model-cookie'
+import { useDefaultBrain } from './use-chat-brain'
 
 const styles = stylex.create({
   page: { blockSize: '100%', minBlockSize: 0 },
   chat: { flexGrow: 1, minBlockSize: 0 },
+  phoneStart: { flexGrow: 1, flexBasis: 0, minBlockSize: 0, overflowY: 'auto', paddingInline: 16, paddingBlock: 24, justifyContent: 'safe center' },
+  phoneBox: { flexShrink: 0, paddingInline: 12, paddingBlockEnd: 'max(12px, env(safe-area-inset-bottom))' },
   draftStage: { flexGrow: 1, minBlockSize: 0, display: 'flex', flexDirection: 'column' },
   draftChat: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 0, padding: 12, gap: 12 },
   draftIntro: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'safe center', gap: 12, flexGrow: 1, minBlockSize: 0, overflowY: 'auto', textAlign: 'center' },
@@ -75,10 +87,14 @@ const DRAFT_PROMPTS = {
   deck: ['Make 5 slides about ', 'Turn my notes into slides: ', 'Make a project update deck'],
 }
 
+const NO_COMMANDS: never[] = []
+
 type Failure = { message: string; unavailable: boolean; limit?: boolean; retry: () => void }
 
 
 function NewChatInner() {
+  const isPhone = useIsPhone()
+  const toast = useToast()
   const router = useRouter()
   const params = useSearchParams()
   // `?seed=docs|slides|data` (Artifacts tiles) and `?schedule=1` (Scheduled page) prefill the composer once.
@@ -98,33 +114,66 @@ function NewChatInner() {
   const [wantedProject] = useState(() => params.get('project'))
   // `?agent=` (the sidebar's Ask Agentry) preselects that agent in the agent menu.
   const [wantedAgent] = useState(() => params.get('agent'))
+  // `?runs_on=` (an external agent's New chat) starts with that agent as the Brain.
+  const [wantedOutside] = useState(() => params.get('runs_on'))
   const [initialValue] = useState(() => seedText(seed) ?? (schedule === '1' ? scheduleSeedText() : peekDraft() ?? promptText(prompt)))
   useEffect(clearDraft, [])
   useEffect(() => {
     // Clean the URL so presets don't linger; the outer wrapper ignores this cleanup navigation.
-    if (seed !== null || (createParam !== null && draftKind === null) || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null) {
+    if (seed !== null || (createParam !== null && draftKind === null) || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null || wantedOutside !== null) {
       router.replace('/', { scroll: false })
     }
-  }, [seed, createParam, draftKind, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, router])
+  }, [seed, createParam, draftKind, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, wantedOutside, router])
   const commands = useSkillCommands()
-  const [models, setModels] = useState<string[] | null>(null)
-  const [model, setModel] = useState('')
+  const [models, setModels] = useState<ModelOption[] | null>(() => cached<ModelOption[]>('newchat.models') ?? null)
+  const [model, setModel] = useState(() => (models === null ? '' : pickModel(availableIds(models), readModelCookie())))
   const [effort, setEffort] = useState<EffortChoice>('auto')
+  // External agents: the one picked here (null: Agentry's own loop), or undefined to follow the saved
+  // agent or the default. What a tile or a link asks for needs Agentry's tools, so those start on Agentry.
+  const [pickedOutside, setPickedOutside] = useState<OutsideBrain | null | undefined>(() => (wantedOutside ? { runs_on: wantedOutside } : seed !== null || schedule !== null || prompt !== null ? null : undefined))
+  const harnessList = useHarnesses()
+  const defaultBrain = useDefaultBrain()
   // Saved agents for the agent menu; '' is the default agent. A failed load just hides the menu.
-  const [agents, setAgents] = useState<OAIAgent[]>([])
+  const [agents, setAgents] = useState<OAIAgent[]>(() => cached<OAIAgent[]>('newchat.agents') ?? [])
   const [agentId, setAgentId] = useState('')
+  const savedAgent = agents.find((a) => a.id === agentId)
+  const savedBrain = savedAgent === undefined ? undefined : brainOf(savedAgent)
+  // Documents, slides and sites are made with Agentry's tools, which these agents do not get.
+  const needsAgentry = draftKind !== null || createKind !== null
+  const following = agentId === '' ? defaultBrain : savedBrain
+  const outside = needsAgentry ? null : pickedOutside !== undefined ? pickedOutside : isOutside(following) ? following : null
+  const [environmentId, setEnvironmentId] = useState('')
+  // The folder the API can work in by itself; `''` when it has none.
+  const [ownFolder, setOwnFolder] = useState('')
+  const chooseAgent = (id: string) => { setAgentId(id); setPickedOutside(undefined) }
+  const chooseModel = (next: string) => { setModel(next); setPickedOutside(null) }
+  const chooseOutside = (brain: OutsideBrain | null) => {
+    setPickedOutside(brain)
+    if (brain === null) return
+    // A saved agent's instructions and tools do not reach it, unless it is where that agent runs.
+    if (!isOutside(savedBrain) || savedBrain.runs_on !== brain.runs_on) setAgentId('')
+  }
+  // An agent that Claude Code or Codex runs needs files to work in; without a sandbox that is the default folder.
+  const place = environmentId || (outside === null && following && !isOutside(following) ? ownFolder : '')
+  /** Where a new chat works: the choice (in its Project's folder), else a folder of its own, so chats never share files by accident. */
+  const worksIn = (id: string) => (id === '' ? {} : { environmentId: id, ...(environmentId === '' ? { directory: `chats/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` } : directory ? { directory } : {}) })
+  /** Who answers the new chat. A followed choice is left to the API, so the chat gets what is saved now. */
+  const answering = (sent: EffortChoice = effort) => outside !== null
+    ? pickedOutside === undefined ? {} : { runsOn: outside.runs_on, model: outside.model ?? null }
+    : { model, ...(isOutside(savedBrain) ? { runsOn: null } : {}), ...(sent === 'auto' ? {} : { effort: sent }) }
   // Each menu loads on its own, so a slow sandbox provider cannot delay the environment chooser.
   const [agentsLoaded, setAgentsLoaded] = useState(false)
   const [environmentsLoaded, setEnvironmentsLoaded] = useState(false)
   const [freshLoading, setFreshLoading] = useState(true)
-  const [usableEnvironments, setUsableEnvironments] = useState<SandboxEnvironment[]>([])
+  const [usableEnvironments, setUsableEnvironments] = useState<SandboxEnvironment[]>(() => cached<SandboxEnvironment[]>('newchat.environments') ?? [])
   const [freshEnvironments, setFreshEnvironments] = useState<{ id: string; name: string; group: 'new'; description?: string }[]>([])
+  const [services, setServices] = useState<SandboxServiceList | null>(null)
+  const folderOffered = chooseFolderOffered(usableEnvironments)
   const environments = useMemo(
-    () => [...usableEnvironments.map((e) => ({ id: e.id, name: environmentMenuLabel(e) })), ...freshEnvironments],
-    [usableEnvironments, freshEnvironments],
+    () => [...usableEnvironments.map((e) => ({ id: e.id, name: environmentMenuLabel(e, serviceNameOf(e, services)) })), ...freshEnvironments, ...(folderOffered ? [{ ...chooseFolderEntry, group: 'folder' as const }] : [])],
+    [usableEnvironments, freshEnvironments, folderOffered, services],
   )
   // '' is the default workspace.
-  const [environmentId, setEnvironmentId] = useState('')
   // A Project preset stays with this chat even when its agent/environment are overridden before the first send.
   const [projectId, setProjectId] = useState('')
   // `undefined` while the optional Project request is in flight; `null` when there is none to apply.
@@ -143,9 +192,10 @@ function NewChatInner() {
 
   const loadModels = useCallback(async () => {
     try {
-      const list = await api.models()
+      const list = remember('newchat.models', await api.models())
       setModels(list)
-      setModel((current) => (current && list.includes(current) ? current : pickModel(list, readModelCookie())))
+      const ids = availableIds(list)
+      setModel((current) => (current && ids.includes(current) ? current : pickModel(ids, readModelCookie())))
       setFailure(null)
     } catch (error) {
       if (isSignedOut(error)) return goToLogin()
@@ -159,7 +209,7 @@ function NewChatInner() {
   }, [loadModels])
   useEffect(() => {
     // The saved agent's model wins over the cookie default, but only when the model list offers it.
-    if (presetModel && models?.includes(presetModel)) setModel(presetModel)
+    if (presetModel && models && availableIds(models).includes(presetModel)) setModel(presetModel)
   }, [models, presetModel])
   useEffect(() => {
     // A failed list just hides its menu.
@@ -167,7 +217,7 @@ function NewChatInner() {
       .then(() => api.listAgents())
       .catch(() => null)
       .then((list) => {
-        if (list) setAgents(list.data)
+        if (list) setAgents(remember('newchat.agents', list.data))
         setAgentsLoaded(true)
       })
   }, [])
@@ -177,7 +227,10 @@ function NewChatInner() {
       .catch(() => null)
       .then((list) => {
         // Running and stopped sandboxes (a stopped one starts on send) and ready local environments.
-        if (list) setUsableEnvironments(list.data.filter(canChatIn))
+        if (list) {
+          setUsableEnvironments(remember('newchat.environments', pickable(list.data).filter(canChatIn)))
+          setOwnFolder(list.data.some((e) => e.id === DEFAULT_FOLDER && canChatIn(e)) ? DEFAULT_FOLDER : '')
+        }
         setEnvironmentsLoaded(true)
       })
   }, [])
@@ -186,8 +239,10 @@ function NewChatInner() {
     Promise.all([
       Promise.resolve().then(() => api.listSandboxProviders()).catch(() => ({ data: [] as SandboxProvider[] })),
       Promise.resolve().then(() => api.listSandboxTemplates()).catch(() => ({ data: [] as SandboxTemplate[] })),
+      Promise.resolve().then(() => api.listSandboxServices()).catch(() => null),
     ])
-      .then(([providers, templates]) => {
+      .then(([providers, templates, services]) => {
+        setServices(services?.data === undefined ? null : services)
         const sandboxUp = providers.data.some((p) => p.name === 'sandbox' && p.available !== false && p.capabilities.exec)
         if (!sandboxUp) return
         setFreshEnvironments([
@@ -208,6 +263,15 @@ function NewChatInner() {
     // A missing, foreign or archived Project is ignored.
     api.getProject(wantedProject).catch(() => null).then((body) => setProject(body?.status === 'active' ? body : null))
   }, [wantedProject])
+  // In the desktop app a new chat starts in the default folder: a chat with no environment cannot run a coding agent
+  // (a brain) or the browser. A preset (an environment link, a Project) still wins.
+  const startedOnComputer = useRef(false)
+  useEffect(() => {
+    if (startedOnComputer.current || !environmentsLoaded || project === undefined) return
+    startedOnComputer.current = true
+    const computer = usableEnvironments.find((e) => e.id === DEFAULT_FOLDER) ?? usableEnvironments.find((e) => e.provider === 'host')
+    if (computer !== undefined && inDesktopApp() && wantedEnvironment === null && wantedProject === null) setEnvironmentId((current) => (current === '' ? computer.id : current))
+  }, [environmentsLoaded, project, usableEnvironments, wantedEnvironment, wantedProject])
   useEffect(() => {
     // Apply presets once every source they read has settled: URL choices first, then the Project's saved choices.
     if (presetsApplied.current || !agentsLoaded || !environmentsLoaded || project === undefined) return
@@ -219,7 +283,7 @@ function NewChatInner() {
       if (project.agent_id) setAgentId(project.agent_id)
       const saved = agents.find((a) => a.id === project.agent_id)
       if (saved) {
-        setPresetModel(saved.model)
+        if (saved.runs_on == null) setPresetModel(saved.model)
         const effort = saved.reasoning?.effort
         if (effort === 'low' || effort === 'medium' || effort === 'high') setEffort(effort)
       }
@@ -232,12 +296,15 @@ function NewChatInner() {
     }
   }, [agents, agentsLoaded, environmentsLoaded, project, usableEnvironments, wantedAgent, wantedEnvironment])
 
+  const creating = useRef<AbortController | null>(null)
   /** `firstEffort` sets this first message's reasoning effort without touching the composer's choice (the create form asks for a quick first result). */
   async function start(text: string, files?: UserFile[], firstEffort?: Exclude<EffortChoice, 'auto'>, fromCreate = false) {
     const sent = firstEffort ?? effort
+    const control = new AbortController()
+    creating.current = control
     setPending({ text, ...(files?.length ? { files } : {}) })
     try {
-      const session = await api.createSession({ text, model, files, ...(sent === 'auto' ? {} : { effort: sent }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
+      const session = await api.createSession({ text, files, ...answering(sent), ...(agentId ? { agentId } : {}), ...worksIn(place), ...(projectId ? { projectId } : {}) }, control.signal)
       setPendingFirst(session.id, {
         text,
         ...(files?.length ? { files } : {}),
@@ -251,7 +318,7 @@ function NewChatInner() {
       setCreateKind(null)
       setRestore((r) => ({ text, n: (r?.n ?? 0) + 1 }))
       if (isSignedOut(error)) goToLogin()
-      else setFailure({ message: error instanceof ApiError ? error.message : 'Could not start the chat.', unavailable: isUnavailable(error), limit: isUsageLimit(error), retry: () => setFailure(null) })
+      else if (!isCancelledSend(error)) setFailure({ message: error instanceof ApiError ? error.message : 'Could not start the chat.', unavailable: isUnavailable(error), limit: isUsageLimit(error), retry: () => setFailure(null) })
       throw error
     }
   }
@@ -279,7 +346,7 @@ function NewChatInner() {
     if (message !== undefined) setDraftSending(true)
     try {
       const content = current ?? readDraft.current?.() ?? ''
-      const sessionOptions = { model, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) }
+      const sessionOptions = { ...answering(), ...(agentId ? { agentId } : {}), ...worksIn(place), ...(projectId ? { projectId } : {}) }
       if (draftFile.current !== null) return await promoteFile(draftFile.current, sessionOptions, message, files)
       const result = await promoter.current.promote({ kind: draftKind, content, ...(message === undefined ? {} : { message }), sessionOptions })
       if (result === null) return false
@@ -333,9 +400,10 @@ function NewChatInner() {
   }
 
   // Coding tools need a sandbox: the chat is made first, empty (no model turn), then the run starts in it.
-  const codingMentions = useCodingMentions({ sandbox: environmentId !== '', runs: [] })
+  const codingPlace = environmentId || ownFolder
+  const codingMentions = useCodingMentions({ sandbox: codingPlace !== '', environmentId: codingPlace, runs: [] })
   async function startCoding(toolId: string, task: string, newSession: boolean) {
-    const session = await api.createSession({ text: '', title: task, model, ...(effort === 'auto' ? {} : { effort }), ...(agentId ? { agentId } : {}), ...(environmentId ? { environmentId } : {}), ...(directory ? { directory } : {}), ...(projectId ? { projectId } : {}) })
+    const session = await api.createSession({ text: '', title: task, ...answering(), ...(agentId ? { agentId } : {}), ...worksIn(codingPlace), ...(projectId ? { projectId } : {}) })
     try {
       await codingTools.run(session.id, { to: toolId, task, newSession })
     } catch (error) {
@@ -352,24 +420,43 @@ function NewChatInner() {
       new: (arg) => (arg ? start(arg) : undefined),
       clear: () => undefined,
       model: (arg, { openMenu }) => {
-        if (!arg) return openMenu('model') ? undefined : `Model: ${model}`
-        setModel(chooseModel(arg, models))
+        if (!arg) return openMenu('model') ? undefined : `Model: ${outside === null ? model : brainLabel(outside, harnessList)}`
+        chooseModel(checkModel(arg, models === null ? null : availableIds(models)))
         return `Model set to ${arg}.`
       },
-      effort: (arg, { openMenu }) => {
+      ...(outside !== null ? {} : { effort: (arg, { openMenu }) => {
         if (!arg) return openMenu('effort') ? undefined : `Reasoning effort: ${effort}`
         const chosen = chooseEffort(arg, undefined)
         setEffort(chosen)
         return `Reasoning effort set to ${chosen}.`
-      },
+      } }),
     }),
     // `start` reads the model and effort chosen at call time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [model, models, effort],
+    [model, models, effort, outside, harnessList],
   )
-  const noModels = models !== null && models.length === 0 && !failure
+  const noModels = outside === null && models !== null && availableIds(models).length === 0 && !failure
   const selection = useCanvasSelection()
-  const settings: ComposerSettings = { models, model, onModelChange: setModel, effort, onEffortChange: setEffort, agents: agents.map((a) => ({ id: a.id, name: a.name ?? '', ...(a.built_in ? { builtIn: true, description: descriptionOf(a) } : {}) })), agentId, onAgentChange: setAgentId, environments, environmentId, onEnvironmentChange: setEnvironmentId, environmentLoading: !environmentsLoaded || freshLoading }
+  // What the chat works in when nothing is picked. In a browser only a Project has a name for that.
+  const projectPlace = project?.environment?.environment_id
+  const home = projectId !== '' && project ? { id: typeof projectPlace === 'string' && usableEnvironments.some((e) => e.id === projectPlace) ? projectPlace : '', name: project.name }
+    : usableEnvironments.some((e) => e.id === DEFAULT_FOLDER) ? { id: DEFAULT_FOLDER, name: 'Default folder' } : undefined
+  /** A menu choice; "Choose a folder…" opens the system dialog and works in the folder it returns. */
+  const pickEnvironment = (id: string) => {
+    if (id !== CHOOSE_FOLDER) {
+      setEnvironmentId(id)
+      return
+    }
+    void chooseFolder().then((chosen) => {
+      if ('environment' in chosen) {
+        setUsableEnvironments((list) => [...list.filter((e) => e.id !== chosen.environment.id), chosen.environment])
+        setEnvironmentId(chosen.environment.id)
+      } else if ('error' in chosen) {
+        toast({ type: 'error', body: chosen.error, uniqueID: 'choose-folder' })
+      }
+    })
+  }
+  const settings: ComposerSettings = { models, model, onModelChange: chooseModel, ...(needsAgentry ? {} : { outside: { value: outside, harnesses: harnessList, onChange: chooseOutside } }), effort, onEffortChange: setEffort, agents: agents.map((a) => ({ id: a.id, name: a.name ?? '', ...(a.built_in ? { builtIn: true, description: descriptionOf(a) } : {}) })), agentId, onAgentChange: chooseAgent, environments, environmentId, ...(home === undefined ? {} : { home }), onEnvironmentChange: pickEnvironment, environmentLoading: !environmentsLoaded || freshLoading }
   const composerFor = (floating: boolean) => {
     const filled = floating ? askRestore : restore
     return (
@@ -377,33 +464,31 @@ function NewChatInner() {
       <Composer
       quote={draftKind === null || selection === null ? null : { label: selection.label, text: selection.quote, onRemove: clearCanvasSelection }}
       onSend={draftKind === null ? start : async (text, files) => { await promoteDraft(text, files) }}
-      coding={{ tools: codingMentions, run: startCoding }}
+      onCancelSend={() => creating.current?.abort()}
+      // An external agent takes words only: no files, no skills, no work handed over.
+      canAttach={outside === null}
+      coding={outside === null ? { tools: codingMentions, run: startCoding } : undefined}
       // A draft opens on its blank content, which keeps the focus.
       autoFocus={draftKind === null}
-      {...(draftKind === null ? { density: pending ? 'balanced' as const : 'spacious' as const } : {
-        slim: true,
-        tucked: floating,
-        // Who runs the chat and where is chosen before it exists, so it sits with Attach on the row under the input.
-        extraActions: <ContextMenus settings={settings} />,
-      })}
-      isDisabled={!model}
-      commands={commands}
+      tucked={floating}
+      density={draftKind === null && !pending ? 'spacious' : 'balanced'}
+      isDisabled={outside === null && (!model || (!needsAgentry && defaultBrain === undefined))}
+      commands={outside === null ? commands : NO_COMMANDS}
       appHandlers={appHandlers}
       key={filled?.n ?? 0}
       initialValue={filled?.text ?? initialValue}
-      placeholder={draftKind === null ? 'How can Agentry help today?' : draftKind === 'doc' ? 'Ask Agentry to write it' : draftKind === 'deck' ? 'Ask Agentry to make the slides' : 'Ask Agentry to fill it in'}
+      placeholder={outside !== null ? `Message ${brainName(outside, harnessList)}…` : draftKind === null ? 'How can Agentry help today?' : draftKind === 'doc' ? 'Ask Agentry to write it' : draftKind === 'deck' ? 'Ask Agentry to make the slides' : 'Ask Agentry to fill it in'}
       status={
         failure && !failure.unavailable && !failure.limit
           ? { type: 'error', message: failure.message }
           : noModels
-            ? { type: 'warning', message: 'No models are configured.' }
+            ? { type: 'warning', message: models?.find((m) => m.reason)?.reason ?? 'No models are configured.' }
             : undefined
       }
       settings={settings}
       />
       {/* Who runs the chat and where: under the input, so a long sandbox name does not crowd it. */}
-      {!pending && draftKind === null && <ContextMenus settings={settings} />}
-      {!pending && directory && <Text type="supporting">in /workspace/{directory}</Text>}
+      {!pending && (!floating || canvasLayout === 'full') && <ContextMenus settings={settings} />}
     </VStack>
     )
   }
@@ -424,9 +509,7 @@ function NewChatInner() {
               <div {...stylex.props(styles.draftChat)}>
                 <div {...stylex.props(styles.draftIntro)}>
                   <Heading level={2}>{DRAFT_HEADINGS[draftKind]}</Heading>
-                  {DRAFT_PROMPTS[draftKind].map((text) => (
-                    <Button key={text} label={text.trim()} size="sm" variant="secondary" onClick={() => setRestore((r) => ({ text, n: (r?.n ?? 0) + 1 }))} />
-                  ))}
+                  <PromptChips label="Starter prompts" hAlign="center" prompts={DRAFT_PROMPTS[draftKind]} onPick={(text) => setRestore((r) => ({ text, n: (r?.n ?? 0) + 1 }))} />
                   {draftKind === 'sheet' && <Button label="Import a spreadsheet" size="sm" variant="ghost" icon={<Icon icon={ArrowUpTrayIcon} size="sm" />} onClick={() => importDraft.current?.()} />}
                 </div>
                 {draftSending && <CanvasProgressCard label="Starting the chat…" live />}
@@ -451,6 +534,15 @@ function NewChatInner() {
               <Thinking label={environmentId?.startsWith(NEW_SANDBOX) ? 'Starting a sandbox…' : 'Starting the chat…'} />
             </ChatMessageList>
           </ChatLayout>
+        </VStack>
+      ) : isPhone && !createKind ? (
+        // On a phone the box is where the thumb is, as in an open chat.
+        <VStack xstyle={styles.chat} data-testid="new-chat-start">
+          <VStack gap={6} xstyle={styles.phoneStart}>
+            <Center><Wordmark size="lg" /></Center>
+            <RecentFiles />
+          </VStack>
+          <VStack xstyle={styles.phoneBox}>{composer}</VStack>
         </VStack>
       ) : (
         <Center axis="both" padding={6} paddingBlockStart={10} minHeight="85%" data-testid="new-chat-start">
@@ -484,8 +576,9 @@ function actionKeyFrom(params: { get(name: string): string | null }): string | n
   const fresh = params.get('fresh')
   const create = params.get('create')
   const agent = params.get('agent')
-  if (seed || create || schedule || prompt || environment || project || agent) {
-    return `preset:${seed ?? ''}|${create ?? ''}|${schedule ?? ''}|${prompt ?? ''}|${environment ?? ''}|${project ?? ''}|${agent ?? ''}`
+  const outside = params.get('runs_on')
+  if (seed || create || schedule || prompt || environment || project || agent || outside) {
+    return `preset:${seed ?? ''}|${create ?? ''}|${schedule ?? ''}|${prompt ?? ''}|${environment ?? ''}|${project ?? ''}|${agent ?? ''}|${outside ?? ''}`
   }
   if (fresh) return `fresh:${fresh}`
   return null

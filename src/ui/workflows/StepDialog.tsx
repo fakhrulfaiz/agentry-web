@@ -23,11 +23,12 @@ import * as stylex from '@stylexjs/stylex'
 import { useMemo, useRef, useState, type ComponentProps } from 'react'
 import type { WorkflowGraph, WorkflowNode, WorkflowStep } from '@/api/types'
 import { TemplateContext, type TemplateHandle } from '@/ui/shared/TemplateField'
-import { canFail, isAnnotation, NODE_LABEL } from '@/workflows/graph'
-import { fill, upstream } from '@/workflows/data'
+import { canFail, isAnnotation, NODE_LABEL, triggerSample } from '@/workflows/graph'
+import { fill, inWords, upstream } from '@/workflows/data'
 import { missingBefore } from '@/workflows/test-run'
 import { DataTree } from '@/ui/workflows/DataTree'
-import { NODE_ICON, STATUS, tookWords } from '@/ui/workflows/node-look'
+import { IconTile } from '@/ui/shared/IconTile'
+import { NODE_HUE, NODE_ICON, STATUS, tookWords } from '@/ui/workflows/node-look'
 import { StepSettings } from '@/ui/workflows/StepSettings'
 
 const NARROW = '@media (max-width: 900px)'
@@ -72,7 +73,7 @@ export function StepDialog({ graph, settings, steps, testing, onRun, onDuplicate
     const step = steps.get(item.id)
     // A failed step’s error is data only when the step is set to hand it on.
     const handsOn = item.fields.onError === 'continue' || item.fields.errorPath === true
-    const value = item.kind === 'prompt' ? String(item.fields.text ?? '') : step?.status === 'failed' && handsOn ? step.error : step?.status === 'done' ? step.output : null
+    const value = item.kind === 'prompt' ? String(item.fields.text ?? '') : item.kind === 'trigger' && triggerSample(item) !== '' ? triggerSample(item) : step?.status === 'failed' && handsOn ? step.error : step?.status === 'done' ? step.output : null
     if (value !== null && value !== undefined) have.set(item.id, value)
   }
   const byName = new Map(before.filter((item) => have.has(item.id)).map((item) => [nameOf(item), have.get(item.id)!]))
@@ -96,7 +97,7 @@ export function StepDialog({ graph, settings, steps, testing, onRun, onDuplicate
   const preview = (value: string) => {
     const filled = fill(value, { input, byName: known })
     // Nothing to show until there is data for it.
-    return filled === value || (input === '' && known.size === 0) ? null : filled
+    return filled === value || (input === '' && known.size === 0) ? null : inWords(filled)
   }
   const context = useMemo(
     () => ({ names: namesKey === '' ? [] : namesKey.split('\n'), preview, focused: (handle: TemplateHandle) => { field.current = handle; setWantsList(handle.wantsList) } }),
@@ -116,7 +117,7 @@ export function StepDialog({ graph, settings, steps, testing, onRun, onDuplicate
   ]
   const runnable = canFail(node.kind) || node.kind === 'condition' || node.kind === 'switch'
   const annotation = isAnnotation(node.kind)
-  const actsForReal = [...missing, node].some((n) => n.kind === 'app' || n.kind === 'output' || (n.kind === 'http' && n.fields.method !== 'GET'))
+  const actsForReal = [...missing, node].some((n) => n.kind === 'app' || n.kind === 'addon' || n.kind === 'tool' || n.kind === 'output' || (n.kind === 'http' && n.fields.method !== 'GET'))
   // What stopped a test before it reached this step.
   const broke = before.find((item) => steps.get(item.id)?.status === 'failed' && item.fields.onError !== 'continue' && item.fields.errorPath !== true)
   const output = own?.status === 'failed' ? null : own?.output ?? null
@@ -127,8 +128,8 @@ export function StepDialog({ graph, settings, steps, testing, onRun, onDuplicate
         header={
           <DialogHeader
             title={nameOf(node) === node.id ? NODE_LABEL[node.kind] : nameOf(node)}
-            subtitle={NODE_LABEL[node.kind]}
-            startContent={<Icon icon={NODE_ICON[node.kind]} size="md" color="accent" />}
+            subtitle={node.kind === 'addon' && node.fields.addonName ? String(node.fields.addonName) : NODE_LABEL[node.kind]}
+            startContent={<IconTile icon={NODE_ICON[node.kind]} hue={NODE_HUE[node.kind]} size="sm" />}
             onOpenChange={onClose}
             endContent={
               <HStack gap={2} vAlign="center">
@@ -184,7 +185,7 @@ export function StepDialog({ graph, settings, steps, testing, onRun, onDuplicate
                       <>
                         <HStack gap={2} vAlign="center">
                           <StatusDot variant={STATUS[own.status].variant} label={STATUS[own.status].words} />
-                          <Text weight="medium">{STATUS[own.status].words}{tookWords(own) ? `, took “${tookWords(own)}”` : ''}</Text>
+                          <Text weight="medium">{STATUS[own.status].words}{tookWords(own, node) ? `, took “${tookWords(own, node)}”` : ''}</Text>
                         </HStack>
                         {own.error !== null && <Banner status="error" title={own.error} />}
                         {output !== null && output !== '' && (isData(output) && !raw

@@ -4,6 +4,7 @@
  * Plugins > Tools: every tool Agentry knows about in one searchable list (built-in groups, saved app tools and the
  * tools of MCP servers), with the chosen tool's description, inputs and actions beside it. `?tool=<key>` opens one.
  */
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -26,6 +27,7 @@ import type { AppToolEntry, McpServer, ToolGroupInfo } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { fieldsOf, kindWords } from '@/plugins/tool-schema'
 import { FilterChips, type FilterChip } from '@/ui/shared/FilterChips'
+import { useCachedState } from '@/ui/page-cache'
 import { ToolTry, type ToolRun } from './ToolTry'
 
 const WIDE = '@media (min-width: 1024px)'
@@ -187,7 +189,7 @@ function Detail({ tool, onClose, onDelete }: { tool: ToolEntry; onClose(): void;
               {tool.run ? (
                 trying ? <Button label="Back to inputs" variant="ghost" size="sm" onClick={() => setTrying(false)} /> : <Button label="Try it" variant="secondary" size="sm" icon={<Icon icon={PlayIcon} size="sm" />} onClick={() => setTrying(true)} />
               ) : <span />}
-              {tool.appTool && <Button label="Delete" variant="ghost" size="sm" icon={<Icon icon={TrashIcon} size="sm" />} onClick={onDelete} />}
+              {tool.appTool && <IconButton label="Delete" tooltip="Delete" icon={<Icon icon={TrashIcon} size="sm" />} variant="ghost" size="sm" onClick={onDelete} />}
             </HStack>
           )}
         </VStack>
@@ -200,7 +202,7 @@ type Filter = 'all' | Source
 
 export function ToolsBrowser() {
   const asked = useSearchParams().get('tool')
-  const [data, setData] = useState<Loaded | null>(null)
+  const [data, setData] = useCachedState<Loaded>('plugins.tools')
   const [selected, setSelected] = useState<string | null>(asked)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -214,7 +216,7 @@ export function ToolsBrowser() {
     return () => {
       live = false
     }
-  }, [])
+  }, [setData])
 
   const entries = useMemo(() => (data === null ? [] : entriesOf(data)), [data])
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)

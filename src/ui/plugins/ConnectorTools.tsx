@@ -3,6 +3,9 @@
 /**
  * The tools one connector offers, in a dialog: search them and save one as an app tool.
  */
+import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -100,7 +103,7 @@ export function ConnectorTools({ app, name, onClose }: { app: string; name: stri
                 }
                 endContent={
                   saved.has(action.slug) ? (
-                    <Button label="Open" aria-label={`Open ${action.title}`} size="sm" variant="ghost" href={href(`/plugins?tab=tools&tool=${encodeURIComponent(`app:${action.slug}`)}`)} />
+                    <IconButton label={`Open ${action.title}`} tooltip="Open" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" variant="ghost" href={href(`/plugins?tab=tools&tool=${encodeURIComponent(`app:${action.slug}`)}`)} />
                   ) : (
                     <Button label="Make app tool" aria-label={`Make app tool: ${action.title}`} size="sm" variant="secondary" isLoading={busy === action.slug} isDisabled={busy !== null && busy !== action.slug} onClick={() => void make(action)} />
                   )

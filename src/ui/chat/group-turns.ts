@@ -106,3 +106,21 @@ export function formatDuration(seconds: number): string {
   const m = Math.floor(s / 60)
   return m === 0 ? `${s}s` : `${m}m${s % 60 ? ` ${s % 60}s` : ''}`
 }
+
+/** Where the picture of a turn's subagents goes: before the first thing the turn did. Turns by the index of that entry. */
+export function teamPlaces<T extends { id: string }>(entries: readonly ChatEntry[], turnOf: ReadonlyMap<string, string>, turns: readonly T[]): Map<number, T> {
+  const byId = new Map(turns.map((turn) => [turn.id, turn]))
+  const places = new Map<number, T>()
+  const placed = new Set<string>()
+  for (const [index, entry] of entries.entries()) {
+    if (entry.type === 'view' && entry.view.kind === 'user') continue
+    // A run without a turn of the chat's agent (its brain, `@Claude Code`) is a turn of its own there.
+    const own = entry.type === 'view' && entry.view.kind === 'subagent' ? `turn_${entry.view.subagentId}` : undefined
+    const id = own !== undefined && byId.has(own) ? own : entry.type === 'group' ? entry.turnId : turnOf.get(entry.view.id)
+    const turn = id === undefined ? undefined : byId.get(id)
+    if (turn === undefined || placed.has(turn.id)) continue
+    placed.add(turn.id)
+    places.set(index, turn)
+  }
+  return places
+}

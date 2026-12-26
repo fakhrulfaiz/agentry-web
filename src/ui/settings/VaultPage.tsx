@@ -13,10 +13,11 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useEffect, useState } from 'react'
 import { api, isSignedOut } from '@/api/client'
 import type { VaultSecret, VaultSource } from '@/api/types'
+import { useFeature } from '@/ui/shell/features'
 import { goToLogin } from '@/chat/use-conversation'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { VaultSources } from './VaultSources'
@@ -28,16 +29,17 @@ function whoMayUse(secret: VaultSecret, agents: readonly AgentChoice[]): string 
   return names.length === 0 ? 'No agents' : names.join(', ')
 }
 
-/** The owner's agents, bots and Ask Agentry, for "Who may use it". */
-async function loadChoices(): Promise<AgentChoice[]> {
-  const [agents, bots] = await Promise.all([api.listAgents().catch(() => ({ data: [] })), api.listBots().catch(() => ({ data: [] }))])
-  const out: AgentChoice[] = [{ id: 'agentry', name: 'Ask Agentry' }]
+/** The owner's agents, bots and the built-in Agentry agent, for "Who may use it". With bots on, Ask Agentry is the Agentry bot. */
+async function loadChoices(withBots: boolean): Promise<AgentChoice[]> {
+  const [agents, bots] = await Promise.all([api.listAgents().catch(() => ({ data: [] })), withBots ? api.listBots().catch(() => ({ data: [] })) : Promise.resolve({ data: [] })])
+  const out: AgentChoice[] = [{ id: 'agentry', name: withBots ? 'Agentry (agent)' : 'Ask Agentry' }]
   for (const agent of agents.data) if (!out.some(c => c.id === agent.id)) out.push({ id: agent.id, name: agent.name ?? agent.id })
   for (const bot of bots.data) if (!out.some(c => c.id === bot.id)) out.push({ id: bot.id, name: `${bot.name} (bot)` })
   return out
 }
 
 export function VaultPage() {
+  const botsOn = useFeature('bots')
   const [secrets, setSecrets] = useState<VaultSecret[] | null>(null)
   const [enabled, setEnabled] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -55,7 +57,7 @@ export function VaultPage() {
       e => { if (isSignedOut(e)) goToLogin(); else if (live) setFailed(true) },
     )
     api.listVaultSources().then(list => { if (live) setSource((list.data ?? []).find(row => row.kind === 'bitwarden') ?? null) }, () => undefined)
-    loadChoices().then(list => { if (live) setChoices(list) }, () => undefined)
+    loadChoices(botsOn).then(list => { if (live) setChoices(list) }, () => undefined)
     return () => { live = false }
   }, [])
 
@@ -85,10 +87,10 @@ export function VaultPage() {
         <VStack gap={1}>
           <Heading level={2}>Vault</Heading>
         </VStack>
-        {enabled && <Button label="Add" variant="primary" onClick={() => setEditing('new')} />}
+        {enabled && <Button label="Add" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" onClick={() => setEditing('new')} />}
       </HStack>
       {failed && <Banner status="error" title="Could not load the Vault" description="Reload to try again." />}
-      {!enabled && <Text type="supporting">This server can&apos;t store secrets yet. Ask the administrator to set AGENTRY_SECRETS_KEY.</Text>}
+      {!enabled && <Text type="supporting">Agentry can&apos;t store secrets yet. Ask the administrator to set AGENTRY_SECRETS_KEY.</Text>}
       {enabled && secrets !== null && secrets.length === 0 && (
         <Text type="supporting">No secrets yet.</Text>
       )}

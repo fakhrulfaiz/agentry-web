@@ -21,7 +21,7 @@ export interface BotActivity {
   computer: { title: string; detail: string; state: BotComputer['state']; environmentId: string | null } | null
 }
 
-const COMPUTER_TITLE = { shared: 'Shared computer', own: 'Own computer', desktop: 'Desktop', sandbox: 'Sandbox', server: 'This server' } as const
+const COMPUTER_TITLE = { shared: 'Shared computer', own: 'Own computer', desktop: 'Desktop', sandbox: 'Sandbox', server: 'No sandbox' } as const
 
 const BUBBLE_LENGTH = 60
 
@@ -66,8 +66,9 @@ export function officeActivity(input: {
           computerNote,
           computer: computer
             ? {
+                // The API's name for no sandbox is the machine's; people are not told which one that is.
                 title: COMPUTER_TITLE[computer.kind],
-                detail: computer.name ?? computerStateText(computer.kind, computer.state),
+                detail: computer.kind === 'server' ? computerStateText(computer.kind, computer.state) : computer.name ?? computerStateText(computer.kind, computer.state),
                 state: computer.state,
                 environmentId: computer.environment_id,
               }

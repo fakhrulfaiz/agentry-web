@@ -4,6 +4,7 @@
  * MCP server registry (owner-level): list, add (paste config), test, and add to an agent. Each tool opens in the Tools tab, where it can be tried.
  * Separate from Connectors (Composio apps). Registry servers can be attached to agents by id.
  */
+import { Icon } from '@astryxdesign/core/Icon'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
@@ -18,7 +19,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ArrowPathIcon, ChevronDownIcon, ChevronUpIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, ChevronDownIcon, ChevronUpIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useEffect, useMemo, useState } from 'react'
 import { api, isSignedOut } from '@/api/client'
 import type { OAIAgent, McpHttpTransport, McpServer, McpServerCreateInput, McpStdioTransport, McpTestResult, VaultSecret } from '@/api/types'
@@ -121,7 +122,7 @@ export function McpServersPanel() {
       <HStack gap={3} vAlign="center" wrap="wrap">
         <Text weight="medium">MCP servers</Text>
         <StackItem size="fill" />
-        <Button label="Add MCP server" onClick={() => setShowAdd(true)} />
+        <Button label="Add MCP server" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => setShowAdd(true)} />
       </HStack>
       {error && <Banner status="error" title={error} />}
       {servers === null && !error && <Text type="supporting" color="secondary">Loading MCP servers…</Text>}
@@ -194,6 +195,7 @@ function McpServerCard({ server, open, busy, agents, onAttach, onToggle, onRefre
             <HStack gap={2} vAlign="center">
               <Text weight="medium">{server.server_label}</Text>
               <Badge label={server.transport.type} variant="neutral" />
+              {server.addon_id !== undefined && <Badge label={server.off ? 'Add-on, off' : 'Add-on'} variant="neutral" />}
               {server.last_test ? <Badge label={server.last_test.ok ? `ok · ${server.last_test.tools_count} tools` : 'error'} variant={server.last_test.ok ? 'neutral' : 'neutral'} /> : <Badge label="not tested" variant="neutral" />}
             </HStack>
             <Text type="supporting" color="secondary" maxLines={1}>{transportSummary(server)}</Text>
@@ -202,7 +204,7 @@ function McpServerCard({ server, open, busy, agents, onAttach, onToggle, onRefre
           {agents.length > 0 && <DropdownMenu button={{ label: 'Add to agent', size: 'sm', variant: 'secondary' }} items={agents.map((a) => ({ label: a.name ?? a.id, onClick: () => onAttach(a.id) }))} />}
           <Button label={testing ? 'Testing…' : 'Test'} size="sm" variant="secondary" isLoading={testing} onClick={() => void test()} />
           <IconButton label={open ? 'Hide' : 'Show'} size="sm" variant="ghost" icon={open ? <ChevronUpIcon /> : <ChevronDownIcon />} onClick={onToggle} />
-          <IconButton label="Delete" size="sm" variant="ghost" icon={<TrashIcon />} isLoading={busy} onClick={onDelete} />
+          {server.addon_id === undefined && <IconButton label="Delete" size="sm" variant="ghost" icon={<TrashIcon />} isLoading={busy} onClick={onDelete} />}
         </HStack>
 
         {server.description && <Text type="supporting" color="secondary">{server.description}</Text>}

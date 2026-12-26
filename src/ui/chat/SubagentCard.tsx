@@ -13,6 +13,7 @@
  * expanded and again when its status changes. Cards nest up to
  * `MAX_SUBAGENT_DEPTH`; deeper ones do not expand.
  */
+import { useModelName } from '@/coding/use-harnesses'
 import { Card } from '@astryxdesign/core/Card'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -107,6 +108,7 @@ function Header({ view }: { view: SubagentView }) {
   const elapsed = useElapsed(view, running)
   const duration = elapsed === null ? null : formatDuration(elapsed)
   const coding = view.provider !== undefined
+  const nameOf = useModelName(view.model?.includes('/') === true)
   const title = view.titled === true ? taskTitle(view.prompt) : undefined
   return (
     <HStack gap={2} vAlign="center" xstyle={styles.header}>
@@ -122,7 +124,7 @@ function Header({ view }: { view: SubagentView }) {
       {view.model && (
         <StackItem xstyle={styles.model}>
           <Text type="supporting" maxLines={1} data-testid="subagent-model">
-            {view.model}
+            {nameOf(view.model)}
           </Text>
         </StackItem>
       )}
@@ -259,7 +261,7 @@ function RunState({ view, answer }: { view: SubagentView; answer: boolean }) {
     if (!limit) return
     let live = true
     codingTools.list().then(
-      (list) => { if (live) setOthers(list.data.filter((t) => t.signed_in && t.id !== provider).map((t) => ({ id: t.id, name: t.name }))) },
+      (list) => { if (live) setOthers(list.data.filter((t) => t.signed_in && t.protocol !== 'acp' && t.id !== provider).map((t) => ({ id: t.id, name: t.name }))) },
       () => undefined,
     )
     return () => { live = false }
@@ -367,7 +369,7 @@ export function SubagentCard({
           <StackItem xstyle={styles.fixed}>
             <HStack gap={0}>
               {running && view.titled === true && (
-                <Button variant="ghost" size="sm" label="Stop" icon={<Icon icon={StopIcon} size="sm" />} onClick={() => void stop()} isLoading={stopping} xstyle={styles.stop} />
+                <IconButton variant="ghost" size="sm" label="Stop" tooltip="Stop" icon={<Icon icon={StopIcon} size="sm" />} onClick={() => void stop()} isLoading={stopping} xstyle={styles.stop} />
               )}
               {resumeId !== undefined && (
                 <IconButton

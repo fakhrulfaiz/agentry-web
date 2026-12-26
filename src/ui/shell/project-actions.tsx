@@ -23,10 +23,12 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import type { OAIAgent, OAIEnvironmentConfig, OAIProject, SandboxEnvironment } from '@/api/types'
+import { CHOOSE_FOLDER, chooseFolder, chooseFolderEntry, chooseFolderOffered, DEFAULT_FOLDER, pickable } from '@/ui/shared/choose-folder'
 import { FolderPicker } from '@/ui/shared/FolderPicker'
 import { normalizeWorkspaceFolder } from '@/ui/sandboxes/workspace-folder'
 import { announceProjects } from './project-events'
 import { announceSessions, type SessionRef } from './session-actions'
+import { useInDesktopApp } from '@/ui/shared/choose-folder'
 
 type MoveSession = SessionRef & { project_id?: string | null }
 
@@ -58,6 +60,7 @@ export function useSessionMove(): (session: MoveSession, projectId: string | nul
 
 /** Create (`project` is null) or edit a Project's name, defaults and pinned flag. */
 export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProject | null; isOpen: boolean; onClose(): void }) {
+  const inApp = useInDesktopApp()
   const [name, setName] = useState('')
   const [agentId, setAgentId] = useState('')
   const [environmentId, setEnvironmentId] = useState('')
@@ -88,7 +91,7 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
       .then((list) => setAgents(list.data), () => undefined)
     Promise.resolve()
       .then(() => api.listSandboxEnvironments())
-      .then((list) => setEnvironments(list.data), () => undefined)
+      .then((list) => setEnvironments(pickable(list.data)), () => undefined)
   }, [isOpen])
 
   async function save(event: FormEvent) {
@@ -149,17 +152,29 @@ export function ProjectDialog({ project, isOpen, onClose }: { project: OAIProjec
         ]}
       />
       <Selector
-        label="Runs in"
+        label={inApp ? 'Works in' : 'Sandbox'}
         value={environmentId}
         onChange={(value) => {
+          if (value === CHOOSE_FOLDER) {
+            void chooseFolder().then((chosen) => {
+              if ('environment' in chosen) {
+                setEnvironments((list) => [...list.filter((e) => e.id !== chosen.environment.id), chosen.environment])
+                setFolder('')
+                setFolderError(null)
+                setEnvironmentId(chosen.environment.id)
+              } else if ('error' in chosen) setError(chosen.error)
+            })
+            return
+          }
           // A folder belongs to one environment's workspace.
           if ((value ?? '') !== environmentId) setFolder('')
           setFolderError(null)
           setEnvironmentId(value ?? '')
         }}
         options={[
-          { value: '', label: 'This server' },
-          ...environments.map((environment) => ({ value: environment.id, label: environment.name || 'Untitled sandbox' })),
+          { value: '', label: inApp ? 'Default folder' : 'None' },
+          ...environments.filter((environment) => environment.id !== DEFAULT_FOLDER || environmentId === DEFAULT_FOLDER).map((environment) => ({ value: environment.id, label: environment.name || 'Untitled sandbox' })),
+          ...(chooseFolderOffered(environments) ? [{ value: CHOOSE_FOLDER, label: chooseFolderEntry.name }] : []),
         ]}
       />
       {environmentId && (
@@ -251,7 +266,6 @@ export function MoveProjectDialog({
 
 /** Confirms an irreversible Project deletion, like the chat DeleteDialog. */
 export function DeleteProjectDialog({ project, onClose }: { project: OAIProject | null; onClose(): void }) {
-  const toast = useToast()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => setError(null), [project])
@@ -262,15 +276,15 @@ export function DeleteProjectDialog({ project, onClose }: { project: OAIProject 
     try {
       await api.deleteProject(project.id)
       announceProjects()
+      announceSessions()
       onClose()
     } catch (e) {
       if (isSignedOut(e)) {
         window.location.assign('/login')
         return
       }
-      const message = errorText(e)
-      setError(message)
-      toast({ type: 'error', body: message, uniqueID: `project-delete-${project.id}` })
+      // Only an API older than this app still refuses a project with chats.
+      setError(e instanceof ApiError && e.code === 'project_has_sessions' ? `“${project.name}” still has chats. Move its chats out first, or archive it.` : errorText(e))
     } finally {
       setBusy(false)
     }
@@ -281,7 +295,7 @@ export function DeleteProjectDialog({ project, onClose }: { project: OAIProject 
       isOpen={project !== null}
       onOpenChange={(open) => !open && onClose()}
       title="Delete project?"
-      description={error ?? `“${project?.name ?? ''}” will be permanently deleted.`}
+      description={error ?? `“${project?.name ?? ''}” will be permanently deleted. Its chats stay, outside any project.`}
       actionLabel="Delete"
       onAction={() => void remove()}
       isActionLoading={busy}

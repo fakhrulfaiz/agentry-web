@@ -39,14 +39,26 @@ export function VncScreen({ url, isViewOnly, onStatus, onActivity, label }: {
   useEffect(() => {
     let alive = true
     let client: import('@novnc/novnc').default | null = null
-    // Set once noVNC reports the end; disconnecting again then only logs "Tried changing state of a disconnected RFB object".
+    let socket: WebSocket | null = null
+    // Set once the screen ended; disconnecting again then only logs "Tried changing state of a disconnected RFB object".
     let ended = false
     status.current?.('connecting')
     void (async () => {
       try {
         const { default: RFB } = await import('@novnc/novnc')
         if (!alive || target.current === null) return
-        client = new RFB(target.current, url, { shared: true })
+        // A desktop that is off closes the socket without a word, and noVNC logs that as an error. The VNC server
+        // speaks first, so noVNC takes the socket over at its first message, which is then handed on.
+        const ws = new WebSocket(url)
+        ws.binaryType = 'arraybuffer'
+        socket = ws
+        const greeting = await new Promise<MessageEvent | null>((resolve) => {
+          ws.onmessage = resolve
+          ws.onclose = () => resolve(null)
+        })
+        if (!alive) return
+        if (greeting === null || target.current === null) { ended = true; status.current?.('failed'); return }
+        client = new RFB(target.current, ws, { shared: true })
         client.scaleViewport = true
         client.clipViewport = false
         client.viewOnly = viewOnly.current
@@ -62,6 +74,7 @@ export function VncScreen({ url, isViewOnly, onStatus, onActivity, label }: {
           const text = (e as CustomEvent<{ text: string }>).detail.text
           void navigator.clipboard?.writeText(text).catch(() => undefined)
         })
+        ws.onmessage?.(greeting)
       } catch {
         if (alive) status.current?.('failed')
       }
@@ -71,9 +84,10 @@ export function VncScreen({ url, isViewOnly, onStatus, onActivity, label }: {
       rfb.current = null
       // noVNC closes its socket without a code, and websockify then answers with 1005, a reserved code that must
       // never be sent ("broken close frame" in the console). Close it first with a normal 1000; noVNC then sees
-      // it closing and skips its own close. `_sock._websocket` is noVNC 1.7's own socket (private, so guarded).
-      if (client === null || ended) return
-      try { (client as unknown as { _sock?: { _websocket?: WebSocket } })._sock?._websocket?.close(1000) } catch { /* not open */ }
+      // it closing and skips its own close.
+      if (socket === null || ended) return
+      try { socket.close(1000) } catch { /* not open */ }
+      if (client === null) return
       try { client.disconnect() } catch { /* already closed */ }
     }
   }, [url])

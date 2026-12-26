@@ -1,0 +1,112 @@
+# Desktop app builds (Linux AppImage, Windows NSIS installer). INCOMPLETE: do not rely on it yet.
+#
+# Runs only by hand (workflow_dispatch) or for a tag `desktop-v*`; never on ordinary pushes. No signing, no publishing,
+# no secrets: it uploads the artifacts to the run and nothing else.
+#
+# What is missing before it can pass (scripts/desktop-assemble.sh needs these next to this repo):
+#   1. The Agentry API source, fakhrulfaiz/agentry-api at AGENTRY_API_REF (default feat/local-edition-stage1). The
+#      checkout below uses the default GITHUB_TOKEN, which cannot read another private repository: it needs a
+#      read-only deploy key or token stored as a secret. Not added here (no secrets).
+#   2. The API's link `@agentry/sandbox: link:../agentry-sandbox` (fakhrulfaiz/agentry-sandbox): the same access problem.
+#   3. A built DSH checkout (deepseek-ai/deepseek-harness at the pin) for the API build's types. The API's tsconfig files
+#      name `/home/mffaiz/code/dsh-pinned` as an absolute path (tsconfig.dsh*.json) and `pnpm build` runs
+#      `pnpm dsh:link`, so the runner needs the repo cloned and built at the pin, and those paths made relative or generated.
+#      A cleaner way out: have the API repo publish its packed tarball (`npm pack`) as a release asset and let this
+#      workflow download it instead of building from source (assemble would then take AGENTRY_API_TARBALL).
+# Until one of these is settled the "Assemble" step fails on a clean runner by design; the rest is ready.
+#
+# macOS is a stub (commented out below): no Mac was available to check the native packages or the dmg.
+name: Desktop (incomplete)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['desktop-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest, target: linux, builder: '--linux AppImage' }
+          - { name: Windows, os: windows-latest, target: win32, builder: '--win nsis' }
+          # - { name: macOS, os: macos-latest, target: darwin, builder: '--mac dmg' }  # stub: assemble has no darwin target yet
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out agentry-web
+        uses: actions/checkout@v4
+        with:
+          path: agentry-web
+
+      # INCOMPLETE: see the list at the top. These are the layouts the assemble script expects; private repositories
+      # need a credential that this workflow does not have.
+      - name: Check out the API (incomplete)
+        uses: actions/checkout@v4
+        with:
+          repository: fakhrulfaiz/agentry-api
+          ref: feat/local-edition-stage1
+          path: dsh-agents-api
+          fetch-depth: 0
+      - name: Check out the sandbox client (incomplete)
+        uses: actions/checkout@v4
+        with:
+          repository: fakhrulfaiz/agentry-sandbox
+          path: agentry-sandbox
+      - name: Check out DSH at the pin (incomplete)
+        uses: actions/checkout@v4
+        with:
+          repository: deepseek-ai/deepseek-harness
+          path: dsh-pinned
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: agentry-web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Versions
+        run: node -v && pnpm -v && npm -v
+
+      - name: Assemble the bundles
+        working-directory: agentry-web
+        env:
+          AGENTRY_WEB_REPO: ${{ github.workspace }}/agentry-web
+          AGENTRY_API_REPO: ${{ github.workspace }}/dsh-agents-api
+          DSH_ROOT: ${{ github.workspace }}/dsh-pinned
+          AGENTRY_WEB_REF: ${{ github.sha }}
+          AGENTRY_SANDBOX_REPO: ${{ github.workspace }}/agentry-sandbox
+        run: bash scripts/desktop-assemble.sh --target "${{ matrix.target }}"
+
+      - name: Install the desktop shell
+        working-directory: agentry-web/desktop
+        run: |
+          npm install --no-audit --no-fund
+          node node_modules/electron/install.js
+
+      - name: Test the shell
+        working-directory: agentry-web
+        run: node --test desktop/tests/*.node-test.mjs
+
+      - name: Package
+        working-directory: agentry-web/desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'   # no signing
+        run: npx electron-builder --config electron-builder.config.mjs ${{ matrix.builder }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentry-desktop-${{ matrix.target }}
+          path: |
+            agentry-web/desktop/dist/*.AppImage
+            agentry-web/desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 7

@@ -57,7 +57,7 @@ export function PublishHosts({ vault, hasAgentryLink, onChanged }: {
 
   return (
     <VStack gap={3}>
-      {!vault.enabled && <Banner status="warning" title="The Vault is off on this server, so tokens cannot be saved." />}
+      {!vault.enabled && <Banner status="warning" title="The Vault is off, so tokens cannot be saved." />}
       <SettingList label="Hosts">
         {PUBLISH_HOSTS.map((host) => {
           const secret = saved(host)

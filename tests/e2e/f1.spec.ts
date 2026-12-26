@@ -224,6 +224,9 @@ test('the Trajectory view shows the turn, its tool rows and an inspector, and re
   const views = page.getByRole('group', { name: 'Views' })
   await views.getByRole('button', { name: 'Trajectory' }).click()
   await expect(composer(page)).toHaveCount(0)
+  // It opens as a story; the times and rows are under Details.
+  await expect(page.getByTestId('story-line').first()).toContainText('You asked')
+  await page.getByRole('radio', { name: 'Details' }).click()
   const turn = page.getByRole('region', { name: 'Turn 1' })
   for (const label of ['Input', 'Output', 'Think', 'Time']) await expect(turn.getByText(label, { exact: true })).toBeVisible()
   const fetchRow = page.getByTestId('trajectory-row').filter({ hasText: 'web_fetch' })
@@ -250,8 +253,11 @@ test('the Trajectory view shows the turn, its tool rows and an inspector, and re
   await expect(composer(page)).toHaveCount(1)
   await expect(page.locator('[data-item-id]').filter({ has: page.getByRole('button', { name: /web_fetch/ }) })).toBeInViewport()
 
-  // The chosen view is remembered for this chat.
-  await views.getByRole('button', { name: 'Trajectory' }).click()
+  // The chosen view is remembered for this chat. On a phone it is behind ⋯, and the pill is only the way back.
+  await expect(views).toHaveCount(0)
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Trajectory' }).click()
+  await expect(views).toBeVisible()
   await page.reload()
   await expect(page.getByRole('region', { name: 'Turn 1' })).toBeVisible()
 })
@@ -334,7 +340,8 @@ test('Stop interrupts a slow turn mid-stream', async ({ page }) => {
   await signIn(page)
   await startChat(page, 'slow please')
   await expect(assistantMessages(page).last()).toContainText('word3')
-  await page.getByLabel('Stop').click()
+  // The progress line above the message box has a Stop of its own; this is the one in the box.
+  await page.getByRole('button', { name: 'Stop', exact: true }).last().click()
   await expect(page.getByText('Stopped')).toBeVisible()
   // The waiting row ends with the turn; the notice explains what happened.
   await expect(page.getByTestId('thinking')).toHaveCount(0)

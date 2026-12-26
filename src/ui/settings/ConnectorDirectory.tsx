@@ -6,6 +6,9 @@
  * while a query is typed the results are one list with a source tag on each. Without a Composio key the Composio
  * section asks for it and the other sections still work. `connected` slugs come from the Composio status.
  */
+import { ArrowPathIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -165,7 +168,7 @@ export function ConnectorDirectory({
             ? checkedLabel(status.checkedAt)
             : "Connection status unknown"}
       </Text>
-      <Button label="Refresh status" size="sm" variant="ghost" isLoading={checking} onClick={() => void refresh()} />
+      <IconButton label="Refresh status" tooltip="Refresh status" icon={<Icon icon={ArrowPathIcon} size="sm" />} size="sm" variant="ghost" isLoading={checking} onClick={() => void refresh()} />
     </HStack>
   );
 

@@ -4,6 +4,7 @@ import '../helpers/dom'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api } from '@/api/client'
 import type { Bot, Room, RoomMessage } from '@/api/types'
 
 const apiMock = vi.hoisted(() => ({
@@ -103,6 +104,18 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('BotRoom', () => {
+  it('shows the files of a line, also of one without words, and sends an attached file with the next', async () => {
+    const files = [{ id: 'file_1', name: 'invoice.pdf', media_type: 'application/pdf', bytes: 2048 }]
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [message('m1', { text: '', files })] })
+    const upload = vi.spyOn(api, 'uploadFile').mockResolvedValue({ id: 'file_2', filename: 'notes.txt', bytes: 2, media_type: 'text/plain' } as never)
+    const { container } = render(<BotRoom roomId="room_team" />)
+    expect(await screen.findByText('invoice.pdf')).toBeInTheDocument()
+    await userEvent.upload(container.querySelector<HTMLInputElement>('input[type=file]')!, new File(['hi'], 'notes.txt', { type: 'text/plain' }))
+    await waitFor(() => expect(upload).toHaveBeenCalled())
+    await screen.findByText('notes.txt')
+    await userEvent.type(screen.getByRole('combobox', { name: 'Message input' }), 'read it{Enter}')
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'read it', { files: [expect.objectContaining({ id: 'file_2' })], page: undefined }))
+  })
 
 
   it('shows the files and the site a bot delivered', async () => {
@@ -173,7 +186,7 @@ describe('BotRoom', () => {
     const log = await screen.findByRole('log')
     await user.click(screen.getByRole('combobox', { name: 'Message input' }))
     await user.keyboard('hello{Enter}')
-    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'hello'))
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'hello', expect.anything()))
     // The refresh has run and still found no reply: the wait must remain visible.
     await waitFor(() => expect(within(log).getByTestId('thinking')).toBeInTheDocument())
   })
@@ -212,7 +225,7 @@ describe('BotRoom', () => {
     await screen.findByText('I shipped the renderer.')
     await user.click(screen.getByRole('combobox', { name: 'Message input' }))
     await user.keyboard('ping{Enter}')
-    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping'))
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping', expect.anything()))
   })
 
   it('follows the room bot’s saved session so a live turn can stream', async () => {
@@ -220,6 +233,14 @@ describe('BotRoom', () => {
     await screen.findByText('I shipped the renderer.')
     await waitFor(() => expect(apiMock.listSessions).toHaveBeenCalledWith({ metadata: { room_id: 'room_team', bot_id: 'bot_ada' }, limit: 20 }))
     await waitFor(() => expect(live.sessions).toContain('sess_room_ada'))
+  })
+
+  it('follows a bot with no computer on record to where the server runs it (this computer), never a routine', async () => {
+    const on = (id: string, metadata: Record<string, string>) => ({ id, agent: { model: 'test-model' }, metadata })
+    apiMock.listSessions.mockResolvedValue({ object: 'list', data: [on('sess_routine', { schedule: 'true' }), on('sess_here', { bot_environment_id: 'env_this_computer' })] })
+    render(<BotRoom roomId="room_team" />)
+    await waitFor(() => expect(live.sessions).toContain('sess_here'))
+    expect(live.sessions).not.toContain('sess_routine')
   })
 
 
@@ -308,7 +329,7 @@ describe('BotRoom', () => {
     expect(roster.announce).not.toHaveBeenCalled()
     await user.click(screen.getByRole('combobox', { name: 'Message input' }))
     await user.keyboard('ping{Enter}')
-    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping'))
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'ping', expect.anything()))
     expect(roster.announce).toHaveBeenCalledTimes(1)
   })
 })
@@ -323,7 +344,7 @@ describe('BotRoom with a coding run going', () => {
     expect(earlier.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const input = screen.getByRole('combobox', { name: 'Message input' })
     await user.type(input, 'what is on my calendar?{Enter}')
-    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'what is on my calendar?'))
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith('room_team', 'what is on my calendar?', expect.anything()))
   })
 })
 
@@ -342,5 +363,23 @@ describe('BotRoom panels', () => {
     await screen.findByText('I shipped the renderer.')
     await user.click(screen.getByRole('button', { name: 'Open workspace panel' }))
     expect(screen.queryByTestId('preview-panel')).not.toBeInTheDocument()
+  })
+})
+
+describe('BotRoom in the desktop app', () => {
+  afterEach(() => { delete (window as unknown as { agentryHost?: unknown }).agentryHost })
+
+  it('opens your screen in a chat with no message yet', async () => {
+    ;(window as unknown as { agentryHost?: unknown }).agentryHost = { chooseFolder: vi.fn(), call: vi.fn(async () => undefined) }
+    const providers = vi.spyOn(api, 'listSandboxProviders').mockResolvedValue({ object: 'list', data: [{ name: 'host' }] } as never)
+    apiMock.getRoom.mockResolvedValue(dmRoom)
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [] })
+    apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
+    render(<BotRoom roomId="room_dm_ada" />)
+    const button = await screen.findByRole('button', { name: 'Its computer' })
+    await waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+    expect(await screen.findByTestId('screen-view')).toBeInTheDocument()
+    providers.mockRestore()
   })
 })

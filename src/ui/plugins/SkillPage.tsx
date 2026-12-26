@@ -4,8 +4,10 @@
  * A skill as its own page (`/plugins/skills/[name]`): header, then Overview and Files tabs. The tab is
  * `?tab=overview|files` and the open file `?file=path`, so a link can open either.
  */
+import { ArrowDownTrayIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
-import { Button } from '@astryxdesign/core/Button'
 import { Link } from '@astryxdesign/core/Link'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
@@ -104,7 +106,7 @@ export function SkillPage({ name, environmentId }: { name: string; environmentId
           <Text weight="medium" size="lg">/{name}</Text>
           {view && <Token label={kindLabel(view.kind, scopeName)} size="sm" />}
           <StackItem size="fill" />
-          {view && <Button label="Download" variant="secondary" isLoading={downloading} onClick={download} />}
+          {view && <IconButton label="Download" tooltip="Download" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} variant="secondary" isLoading={downloading} onClick={download} />}
         </HStack>
         {unavailable ? (
           <Banner status="warning" title={unavailable === 'sandbox' ? 'The sandbox could not be reached. Start it and try again.' : 'This skill could not be loaded.'} />

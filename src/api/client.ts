@@ -4,12 +4,16 @@
  * browser. Each request carries the session's CSRF token, read from
  * `<meta name="agentry-csrf">`, in `x-agentry-csrf`.
  */
+import { ALL_FEATURES_ON, parseFeatures, type Features } from '@/features/parse'
 import { sessionEnvironment } from '@/ui/sandboxes/format'
 import type { LibraryItem } from '@/agents/library/library'
 import { isImageType, type UserFile } from '@/chat/attachments'
 import type {
+  ScreenApps, ScreenState,
   ScreenControl,
   ScreenInput,
+  OwnDisplay,
+  ScreenSystemInput,
   VaultSecret,
   VaultSource,
   BitwardenConnectInput,
@@ -47,6 +51,11 @@ import type {
   WorkflowRun,
   WorkflowRunDetail,
   WorkflowAppAction,
+  WorkflowFile,
+  Addon,
+  SandboxServiceList, OwnComputerList,
+  VoiceState, ComputerCode, ElsewhereSandbox,
+  SandboxServiceTest,
   WorkflowStep,
   WorkflowVersion,
   MoveKanbanCardParams,
@@ -78,6 +87,18 @@ import type {
   SandboxPage,
   SandboxProvider,
   Me,
+  StorageReport,
+  StorageClearResult,
+  AutoDelete,
+  AutoDeleteDays,
+  HealthReport,
+  LogLevel,
+  LogPage,
+  LogSettings,
+  TracingSettings,
+  TracingInput,
+  TracingTest,
+  MetricsSettings,
   Machine,
   MachineInput,
   MachineTest,
@@ -132,6 +153,7 @@ import type {
   RoomList,
   RoomMessageList,
   RoomMessageResult,
+  RoomPage,
   RoomStopResult,
   CreateRoomParams,
   BotDepartment,
@@ -141,11 +163,16 @@ import type {
   ChannelBindingList,
   ChannelPairCode,
   ModelKind,
-  ModelProviderInput, ModelProviderList
+  ModelOption,
+  ModelCheck, ModelProviderInput, ModelProviderList
 } from './types'
 import type { BrowserControlGrant, BrowserInputEvent } from '@/chat/browser-input'
 
 export const CSRF_HEADER = 'x-agentry-csrf'
+/** How long a message may wait for an answer: over the API's own limit for starting a chat (200 s), so its reason is shown. */
+export const SEND_LIMIT_MS = 240_000
+/** How long Stop and a project's deletion may take before the person is told. */
+const ACTION_LIMIT_MS = 30_000
 const AGENTRY = '/api/agentry'
 const workflowPath = (id: string): string => `${AGENTRY}/agents/workflows/${encodeURIComponent(id)}`
 const TITLE_MAX = 80
@@ -162,6 +189,9 @@ export interface SettingsChange {
 export const SETTING_NOT_LIVE = 'session_setting_not_live'
 
 /** A non-2xx answer from the BFF or Agentry. `status === 401` means signed out: send the user to `/login`. */
+/** The last part of a folder path, for the environment's name (either separator). */
+const folderName = (path: string): string => path.replace(/[\\/]+$/u, '').split(/[\\/]/u).pop() ?? path
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -172,6 +202,11 @@ export class ApiError extends Error {
     this.status = status
     this.code = code
   }
+}
+
+/** The person took a message back before it was sent: nothing to report. */
+export function isCancelledSend(error: unknown): boolean {
+  return error instanceof ApiError && (error.code === 'aborted' || error.code === 'message_cancelled')
 }
 
 /** The API refused a turn because a spending limit is reached (429 `usage_limit_reached`). */
@@ -241,6 +276,31 @@ export async function request<T>(method: string, url: string, body?: unknown, si
   return (text ? JSON.parse(text) : undefined) as T
 }
 
+/**
+ * `call` with a time limit, for a request the page waits on: without one, a request that never gets a connection or an
+ * answer locks what waits for it. Ends as `timeout` after `ms`, or as `aborted` when `signal` cancels it.
+ */
+async function limited<T>(ms: number, call: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  const control = new AbortController()
+  const cancel = () => control.abort()
+  let late = false
+  const timer = setTimeout(() => {
+    late = true
+    control.abort()
+  }, ms)
+  if (signal?.aborted) cancel()
+  signal?.addEventListener('abort', cancel, { once: true })
+  try {
+    return await call(control.signal)
+  } catch (error) {
+    if (late) throw new ApiError(0, 'timeout', 'Agentry did not answer in time. Try again.')
+    throw error
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', cancel)
+  }
+}
+
 /** Message content: the text (when there is any), then one part per staged file. */
 function contentParts(text: string, files: UserFile[] = []): Array<{ type: string; text?: string; file_id?: string }> {
   return [
@@ -273,8 +333,8 @@ function uploadFile(file: File, onProgress: (fraction: number) => void, signal?:
   })
 }
 
-function postEvents(id: string, events: OAIInputEvent[]): Promise<void> {
-  return request<unknown>('POST', `${AGENTRY}/agents/sessions/${seg(id)}/events`, { events }).then(() => undefined)
+function postEvents(id: string, events: OAIInputEvent[], signal?: AbortSignal): Promise<void> {
+  return request<unknown>('POST', `${AGENTRY}/agents/sessions/${seg(id)}/events`, { events }, signal).then(() => undefined)
 }
 
 /** Session metadata key that marks a starred chat (value `"true"`). */
@@ -313,6 +373,15 @@ async function listAll<T extends { id: string }>(url: string, from?: string): Pr
 }
 
 export const api = {
+  /** Which optional parts the API has on; never throws, all on when it cannot say. */
+  async getFeatures(): Promise<Features> {
+    try {
+      return parseFeatures(await request('GET', `${AGENTRY}/agents/features`))
+    } catch {
+      return ALL_FEATURES_ON
+    }
+  },
+
   listSessions(q: { after?: string; limit?: number; metadata?: Record<string, string>; projectId?: string } = {}): Promise<OAIListResponse<OAIAgentSession>> {
     const params = new URLSearchParams()
     if (q.after) params.set('after', q.after)
@@ -328,11 +397,11 @@ export const api = {
   },
 
   /** Starts a session with the first message (and `agent.reasoning.effort` when given); the title (session metadata) comes from that message. */
-  createSession(input: { text: string; /** Names the chat when there is no text (a direct coding run starts without a model turn). */ title?: string; model: string; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }): Promise<OAIAgentSession> {
+  createSession(input: { text: string; /** Names the chat when there is no text (a direct coding run starts without a model turn). */ title?: string; /** Absent with `runsOn` absent: where the saved agent runs, else the owner's default. */ model?: string | null; /** The agent outside Agentry that answers; null is Agentry's own loop, for a saved agent that runs outside. */ runsOn?: string | null; effort?: ReasoningEffort; files?: UserFile[]; agentId?: string; environmentId?: string; directory?: string; projectId?: string }, signal?: AbortSignal): Promise<OAIAgentSession> {
     const body: CreateSessionParams = {
       ...(input.projectId ? { project_id: input.projectId } : {}),
       ...(input.agentId ? { agent_id: input.agentId } : {}),
-      agent: { model: input.model, ...(input.effort ? { reasoning: { effort: input.effort } } : {}) },
+      agent: { ...(input.model === undefined ? {} : { model: input.model }), ...(input.runsOn === undefined ? {} : { runs_on: input.runsOn }), ...(input.effort ? { reasoning: { effort: input.effort } } : {}) },
       // An environment id, or `new:` / `new:<template id>` for a fresh sandbox that belongs to this chat.
       // `directory` is a starting folder inside an existing environment's workspace (from a Project).
       ...(sessionEnvironment(input.environmentId ?? '') ? { environment: { ...sessionEnvironment(input.environmentId ?? ''), ...(input.directory ? { directory: input.directory } : {}) } } : {}),
@@ -340,7 +409,7 @@ export const api = {
       ...(input.text === '' && !input.files?.length ? {} : { input: input.files?.length ? [{ role: 'user', content: contentParts(input.text, input.files) }] : input.text }),
       metadata: { title: titleFrom(input.text || input.title || input.files?.[0]?.name || '') },
     }
-    return request('POST', `${AGENTRY}/agents/sessions`, body)
+    return limited(SEND_LIMIT_MS, (limit) => request('POST', `${AGENTRY}/agents/sessions`, body, limit), signal)
   },
 
   /**
@@ -348,15 +417,15 @@ export const api = {
    * changed; Agentry applies them before queueing the message, and answers 409
    * `session_setting_not_live` (queueing nothing) when it cannot.
    */
-  sendMessage(id: string, text: string, change: SettingsChange = {}, files?: UserFile[]): Promise<void> {
-    return postEvents(id, [
+  sendMessage(id: string, text: string, change: SettingsChange = {}, files?: UserFile[], signal?: AbortSignal): Promise<void> {
+    return limited(SEND_LIMIT_MS, (limit) => postEvents(id, [
       {
         type: 'agent.session.input.message',
         input: [{ role: 'user', content: contentParts(text, files) }],
         ...(change.model ? { model: change.model } : {}),
         ...(change.effort !== undefined ? { reasoning: { effort: change.effort } } : {}),
       },
-    ])
+    ], limit), signal)
   },
 
   uploadFile,
@@ -445,7 +514,7 @@ export const api = {
   },
 
   cancel(id: string): Promise<void> {
-    return postEvents(id, [{ type: 'agent.session.input.cancel' }])
+    return limited(ACTION_LIMIT_MS, (limit) => postEvents(id, [{ type: 'agent.session.input.cancel' }], limit))
   },
 
   answerAction(
@@ -490,7 +559,8 @@ export const api = {
   },
 
   async deleteSession(id: string): Promise<void> {
-    await request('DELETE', `${AGENTRY}/agents/sessions/${seg(id)}`)
+    // Its running work is stopped first, which can take a while.
+    await limited(2 * ACTION_LIMIT_MS, (limit) => request('DELETE', `${AGENTRY}/agents/sessions/${seg(id)}`, undefined, limit))
   },
 
   /** Moves a chat into a Project, or to Unfiled with `null`. */
@@ -551,17 +621,37 @@ export const api = {
     return listAll(`${AGENTRY}/agents/sessions/${seg(id)}/subagents/${seg(subagentId)}/items`)
   },
 
+  /** Computers paired with this one (the desktop app's "Let my other computers connect"). */
+  async listDevices(): Promise<Array<{ id: string; name: string; createdAt: string; lastSeenAt: string | null }>> {
+    return (await request<{ data: Array<{ id: string; name: string; createdAt: string; lastSeenAt: string | null }> }>('GET', `${AGENTRY}/agents/devices`)).data
+  },
+
+  /** A one-time code for another computer to pair with. */
+  createPairingCode(): Promise<{ code: string; expiresAt: string }> {
+    return request('POST', `${AGENTRY}/agents/devices/pairing`, {})
+  },
+
+  /** Signs a paired computer out. */
+  deleteDevice(id: string): Promise<void> {
+    return request('DELETE', `${AGENTRY}/agents/devices/${seg(id)}`)
+  },
+
   /** Model providers this server has, and the ones that can be added. */
   listModelProviders(): Promise<ModelProviderList> {
     return request('GET', `${AGENTRY}/agents/model-providers`)
   },
 
-  saveModelProvider(id: string, input: ModelProviderInput & { models: string[]; kinds?: Record<string, ModelKind> }): Promise<void> {
+  saveModelProvider(id: string, input: ModelProviderInput & { models: string[]; kinds?: Record<string, ModelKind>; images?: string[]; no_images?: string[] }): Promise<void> {
     return request('POST', `${AGENTRY}/agents/model-providers/${seg(id)}`, input)
   },
 
   deleteModelProvider(id: string): Promise<void> {
     return request('DELETE', `${AGENTRY}/agents/model-providers/${seg(id)}`)
+  },
+
+  /** Tries a saved model with text, an image and a tool call; one that sees images is saved as such. */
+  checkProviderModel(id: string, model: string): Promise<ModelCheck> {
+    return request('POST', `${AGENTRY}/agents/model-providers/${seg(id)}/check`, { model })
   },
 
   /** Model ids a provider offers. */
@@ -571,8 +661,8 @@ export const api = {
   },
 
   /** Offered models: the configured list, the providers' chosen models, then those of the user's saved agents. */
-  async models(kinds?: ModelKind[]): Promise<string[]> {
-    const body = await request<{ models: string[] }>('GET', kinds === undefined ? '/api/models' : `/api/models?kinds=${kinds.join(',')}`)
+  async models(kinds?: ModelKind[]): Promise<ModelOption[]> {
+    const body = await request<{ models: ModelOption[] }>('GET', kinds === undefined ? '/api/models' : `/api/models?kinds=${kinds.join(',')}`)
     return body.models
   },
 
@@ -668,6 +758,75 @@ export const api = {
   listSandboxProviders(): Promise<SandboxPage<SandboxProvider>> {
     return request('GET', `${AGENTRY}/agents/environments/providers`)
   },
+  voice(): Promise<VoiceState> {
+    return request('GET', `${AGENTRY}/agents/voice`)
+  },
+  chooseVoicePlace(place: VoiceState['place']): Promise<VoiceState> {
+    return request('POST', `${AGENTRY}/agents/voice`, { place })
+  },
+  /** Downloads the speech model; `voice()` says how far it is. */
+  setUpVoice(): Promise<VoiceState> {
+    return request('POST', `${AGENTRY}/agents/voice/setup`, {})
+  },
+  cancelVoiceSetup(): Promise<VoiceState> {
+    return request('DELETE', `${AGENTRY}/agents/voice/setup`)
+  },
+  /** The words of one WAV recording. */
+  async transcribe(recording: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<string> {
+    const form = new FormData()
+    form.append('language', 'en')
+    form.append('file', new Blob([recording], { type: 'audio/wav' }), 'voice.wav')
+    const res = await fetch(`${AGENTRY}/audio/transcriptions`, {
+      method: 'POST', body: form, credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json', [CSRF_HEADER]: csrfToken() }, ...(signal ? { signal } : {}),
+    })
+    if (!res.ok) throw await toError(res)
+    return ((await res.json()) as { text: string }).text
+  },
+
+  /** The person's own computers (Agentry Link). */
+  listOwnComputers(): Promise<OwnComputerList> {
+    return request('GET', `${AGENTRY}/agents/computers`)
+  },
+  createComputerCode(serviceId?: string): Promise<ComputerCode> {
+    return request('POST', `${AGENTRY}/agents/computers/codes`, serviceId === undefined ? {} : { service_id: serviceId })
+  },
+  /** Ends the sharing of all its windows. */
+  stopOwnComputer(id: string): Promise<unknown> {
+    return request('POST', `${AGENTRY}/agents/computers/${seg(id)}/stop`, {})
+  },
+  removeOwnComputer(id: string): Promise<unknown> {
+    return request('DELETE', `${AGENTRY}/agents/computers/${seg(id)}`)
+  },
+  /** Every change answers the list. */
+  listSandboxServices(): Promise<SandboxServiceList> {
+    return request('GET', `${AGENTRY}/agents/sandbox-services`)
+  },
+  addSandboxService(input: { name: string; address: string; key: string }): Promise<SandboxServiceList> {
+    return request('POST', `${AGENTRY}/agents/sandbox-services`, input)
+  },
+  testSandboxService(input: { address: string; key: string }): Promise<SandboxServiceTest> {
+    return request('POST', `${AGENTRY}/agents/sandbox-services/test`, input)
+  },
+  updateSandboxService(id: string, input: { name?: string; address?: string; key?: string }): Promise<SandboxServiceList> {
+    return request('POST', `${AGENTRY}/agents/sandbox-services/${seg(id)}`, input)
+  },
+  checkSandboxService(id: string): Promise<SandboxServiceList> {
+    return request('POST', `${AGENTRY}/agents/sandbox-services/${seg(id)}/check`, {})
+  },
+  removeSandboxService(id: string): Promise<SandboxServiceList> {
+    return request('DELETE', `${AGENTRY}/agents/sandbox-services/${seg(id)}`)
+  },
+  /** The person's sandboxes on the services that this Agentry did not make. */
+  listElsewhereSandboxes(): Promise<{ data: ElsewhereSandbox[] }> {
+    return request('GET', `${AGENTRY}/agents/environments/elsewhere`)
+  },
+  useElsewhereSandbox(id: string): Promise<SandboxEnvironment> {
+    return request('POST', `${AGENTRY}/agents/environments/elsewhere`, { sandbox_id: id })
+  },
+  /** Where new sandboxes go; null is this machine. */
+  setSandboxDefault(id: string | null): Promise<SandboxServiceList> {
+    return request('POST', `${AGENTRY}/agents/sandbox-default`, { service_id: id })
+  },
   listSandboxRuntimes(): Promise<SandboxRuntimes> {
     return request('GET', `${AGENTRY}/agents/environments/runtimes`)
   },
@@ -691,14 +850,19 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/environments/${seg(id)}`)
   },
   /** Provisions an environment; `templateId` and `provider` are optional (the default provider is used without them). */
-  createSandboxEnvironment(input: { templateId?: string; provider?: string; name?: string; place?: string; snapshotId?: string } = {}): Promise<SandboxEnvironment> {
+  createSandboxEnvironment(input: { templateId?: string; provider?: string; serviceId?: string; name?: string; place?: string; snapshotId?: string } = {}): Promise<SandboxEnvironment> {
     return request('POST', `${AGENTRY}/agents/environments`, {
       ...(input.templateId ? { template_id: input.templateId } : {}),
       ...(input.provider ? { provider: input.provider } : {}),
+      ...(input.serviceId ? { service_id: input.serviceId } : {}),
       ...(input.name ? { name: input.name } : {}),
       ...(input.place ? { place: input.place } : {}),
       ...(input.snapshotId ? { snapshot_id: input.snapshotId } : {}),
     })
+  },
+  /** "This computer" on a folder the person chose with the system dialog (the dialog is the approval). Refused folders answer 422 with a reason in the message. */
+  createHostEnvironment(path: string): Promise<SandboxEnvironment> {
+    return request('POST', `${AGENTRY}/agents/environments`, { provider: 'host', workspace_directory: path, approved: true, name: folderName(path) })
   },
   /** Renames an environment; an empty name clears it. Answers the environment. */
   renameSandboxEnvironment(id: string, name: string): Promise<SandboxEnvironment> {
@@ -747,10 +911,11 @@ export const api = {
     return `${AGENTRY}/agents/environments/snapshots/${seg(snapshotId)}/content`
   },
   /** Uploads a tar archive as a new files-only snapshot; reports progress in `0..1`; aborting `signal` cancels it. */
-  importEnvironmentSnapshot(file: File, opts: { name?: string; onProgress?: (fraction: number) => void; signal?: AbortSignal } = {}): Promise<EnvironmentSnapshot> {
+  importEnvironmentSnapshot(file: File, opts: { name?: string; serviceId?: string; onProgress?: (fraction: number) => void; signal?: AbortSignal } = {}): Promise<EnvironmentSnapshot> {
+    const query = [...(opts.name ? [`name=${encodeURIComponent(opts.name)}`] : []), ...(opts.serviceId ? [`service_id=${encodeURIComponent(opts.serviceId)}`] : [])].join('&')
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
-      xhr.open('POST', `${AGENTRY}/agents/environments/snapshots/import${opts.name ? `?name=${encodeURIComponent(opts.name)}` : ''}`)
+      xhr.open('POST', `${AGENTRY}/agents/environments/snapshots/import${query === '' ? '' : `?${query}`}`)
       xhr.setRequestHeader('accept', 'application/json')
       xhr.setRequestHeader('content-type', 'application/gzip')
       xhr.setRequestHeader(CSRF_HEADER, csrfToken())
@@ -800,6 +965,10 @@ export const api = {
       credentials: 'same-origin',
       keepalive: true,
     }).catch(() => undefined)
+  },
+  /** The person opens a page in the chat's browser themselves (This computer in the desktop app). */
+  async openBrowserPage(sessionId: string, url: string): Promise<void> {
+    await request('POST', `${AGENTRY}/agents/sessions/${seg(sessionId)}/browser/open`, { url })
   },
   /** The user's input to the browser while they have control (page CSS pixels, at most 50 events). */
   async browserInput(sessionId: string, controlId: string, events: BrowserInputEvent[]): Promise<void> {
@@ -1008,8 +1177,9 @@ export const api = {
     return request('DELETE', `${AGENTRY}/agents/app-tools/${seg(id)}`)
   },
 
-  deleteProject(id: string): Promise<{ id: string; object: 'project.deleted'; deleted: true }> {
-    return request('DELETE', `${AGENTRY}/agents/projects/${seg(id)}`)
+  /** Deletes a Project; its chats stay, in no Project. */
+  deleteProject(id: string): Promise<{ id: string; object: 'project.deleted'; deleted: true; unfiled?: number }> {
+    return limited(ACTION_LIMIT_MS, (limit) => request('DELETE', `${AGENTRY}/agents/projects/${seg(id)}?chats=unfile`, undefined, limit))
   },
 
   /** The Host's tool catalog, for an agent's allow list. Tolerates the common list shapes. */
@@ -1087,6 +1257,10 @@ export const api = {
   },
   searchWorkflowActions(app: string, query: string): Promise<OAIListResponse<WorkflowAppAction>> {
     return request('GET', `${AGENTRY}/agents/workflows/actions?app=${encodeURIComponent(app)}&q=${encodeURIComponent(query)}`)
+  },
+  /** Brings uploaded files into the workflow, for a run or a test. */
+  addWorkflowFiles(id: string, fileIds: string[]): Promise<OAIListResponse<WorkflowFile>> {
+    return request('POST', `${workflowPath(id)}/files`, { file_ids: fileIds })
   },
   getWorkflowStep(id: string, stepId: string): Promise<WorkflowStep> {
     return request('GET', `${workflowPath(id)}/steps/${encodeURIComponent(stepId)}`)
@@ -1185,6 +1359,66 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/me`)
   },
 
+  // Storage (each owner).
+  getStorage(fresh = false): Promise<StorageReport> {
+    return request('GET', `${AGENTRY}/agents/storage${fresh ? '?fresh=1' : ''}`)
+  },
+  clearLeftovers(): Promise<StorageClearResult> {
+    return request('POST', `${AGENTRY}/agents/storage/clear`, { what: 'leftovers' })
+  },
+  /** The saved days with their preview; with `days`, the preview for those instead (nothing is saved). */
+  getAutoDelete(days?: Partial<AutoDeleteDays>): Promise<AutoDelete> {
+    const params = new URLSearchParams()
+    if (days?.chat_days != null) params.set('chat_days', String(days.chat_days))
+    if (days?.run_days != null) params.set('run_days', String(days.run_days))
+    const query = params.size > 0 ? `?${params}` : ''
+    return request('GET', `${AGENTRY}/agents/storage/auto-delete${query}`)
+  },
+  /** A field left out stays as it is. */
+  saveAutoDelete(days: Partial<AutoDeleteDays>): Promise<AutoDelete> {
+    return request('PUT', `${AGENTRY}/agents/storage/auto-delete`, days)
+  },
+
+  // Monitoring (admins; others get 403).
+  getHealth(): Promise<HealthReport> {
+    return request('GET', `${AGENTRY}/agents/monitoring/health`)
+  },
+  listLogs(q: { level?: LogLevel; q?: string; before?: string; limit?: number } = {}): Promise<LogPage> {
+    const params = new URLSearchParams()
+    if (q.level) params.set('level', q.level)
+    if (q.q) params.set('q', q.q)
+    if (q.before) params.set('before', q.before)
+    if (q.limit !== undefined) params.set('limit', String(q.limit))
+    const query = params.size > 0 ? `?${params}` : ''
+    return request('GET', `${AGENTRY}/agents/monitoring/logs${query}`)
+  },
+  /** A same-origin link: the browser downloads the `.jsonl` through the BFF. */
+  logsDownloadUrl: `${AGENTRY}/agents/monitoring/logs/download`,
+  clearLogs(): Promise<{ freed_bytes: number }> {
+    return request('DELETE', `${AGENTRY}/agents/monitoring/logs`)
+  },
+  getLogSettings(): Promise<LogSettings> {
+    return request('GET', `${AGENTRY}/agents/monitoring/logs/settings`)
+  },
+  saveLogSettings(input: Omit<LogSettings, 'bytes'>): Promise<LogSettings> {
+    return request('PUT', `${AGENTRY}/agents/monitoring/logs/settings`, input)
+  },
+  getTracing(): Promise<TracingSettings> {
+    return request('GET', `${AGENTRY}/agents/monitoring/tracing`)
+  },
+  saveTracing(input: TracingInput): Promise<TracingSettings> {
+    return request('PUT', `${AGENTRY}/agents/monitoring/tracing`, input)
+  },
+  testTracing(input: TracingInput): Promise<TracingTest> {
+    return request('POST', `${AGENTRY}/agents/monitoring/tracing/test`, input)
+  },
+  getMetrics(): Promise<MetricsSettings> {
+    return request('GET', `${AGENTRY}/agents/monitoring/metrics`)
+  },
+  setMetrics(enabled: boolean): Promise<MetricsSettings> {
+    return request('POST', `${AGENTRY}/agents/monitoring/metrics`, { enabled })
+  },
+
   // Machines (admin). A private key or API key travels only in the body of a test or create.
   listMachines(): Promise<SandboxPage<Machine>> {
     return request('GET', `${AGENTRY}/agents/admin/machines`)
@@ -1229,12 +1463,12 @@ export const api = {
   },
 
   // Usage and spending limits.
-  getUsage(q: { from?: string; to?: string; group: UsageGroup }): Promise<UsageReport> {
+  getUsage(q: { from?: string; to?: string; group: UsageGroup; tz?: string }): Promise<UsageReport> {
     const query = new URLSearchParams({ group: q.group })
     if (q.from) query.set('from', q.from)
     if (q.to) query.set('to', q.to)
-    // Days are the browser's local days, so the API buckets in the same zone.
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    // Days are the browser's local days unless the caller asks for another zone (the limits use UTC).
+    const tz = q.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone
     if (tz) query.set('tz', tz)
     return request('GET', `${AGENTRY}/agents/usage?${query}`)
   },
@@ -1303,6 +1537,21 @@ export const api = {
     return request('POST', `${AGENTRY}/agents/mcp_servers/test`, { transport, ...(agentId ? { agent_id: agentId } : {}) })
   },
   // Registry MCP servers (owner-level). Add to an agent by id via agent.mcp_servers.
+  listAddons(): Promise<OAIListResponse<Addon>> {
+    return request('GET', `${AGENTRY}/agents/addons`)
+  },
+  addAddon(input: { address: string; key: string }): Promise<Addon> {
+    return request('POST', `${AGENTRY}/agents/addons`, input)
+  },
+  updateAddon(id: string, input: { enabled?: boolean; address?: string; key?: string }): Promise<Addon> {
+    return request('POST', `${AGENTRY}/agents/addons/${seg(id)}`, input)
+  },
+  checkAddon(id: string): Promise<Addon> {
+    return request('POST', `${AGENTRY}/agents/addons/${seg(id)}/check`, {})
+  },
+  removeAddon(id: string): Promise<unknown> {
+    return request('DELETE', `${AGENTRY}/agents/addons/${seg(id)}`)
+  },
   listMcpServers(): Promise<McpServerList> {
     return request('GET', `${AGENTRY}/agents/mcp_servers`)
   },
@@ -1452,6 +1701,36 @@ export const api = {
   },
 
   /** Gives one chat its own computer, or `null` to go back to the bot's. */
+  /** What this computer's screen is doing (the desktop app's API). */
+  getScreenState(): Promise<ScreenState> {
+    return request('GET', `${AGENTRY}/agents/screen`)
+  },
+
+  /** The apps this computer's screen was allowed or refused for. */
+  listScreenApps(): Promise<ScreenApps> {
+    return request('GET', `${AGENTRY}/agents/screen/apps`)
+  },
+
+  /** Forgets a decision about an app: it is asked about again. */
+  async revokeScreenApp(id: string): Promise<void> {
+    await request('DELETE', `${AGENTRY}/agents/screen/apps/${seg(id)}`)
+  },
+
+  getScreenSystemInput(): Promise<ScreenSystemInput> {
+    return request('GET', `${AGENTRY}/agents/screen/system-input`)
+  },
+
+  setScreenSystemInput(allowed: boolean): Promise<ScreenSystemInput> {
+    return request('POST', `${AGENTRY}/agents/screen/system-input`, { allowed })
+  },
+  /** Whether windows that bots open go to a display of their own (Linux with GNOME). */
+  getOwnDisplay(): Promise<OwnDisplay> {
+    return request('GET', `${AGENTRY}/agents/screen/own-display`)
+  },
+  setOwnDisplay(on: boolean): Promise<OwnDisplay> {
+    return request('POST', `${AGENTRY}/agents/screen/own-display`, { on })
+  },
+
   /** One input on a desktop sandbox's screen (a person taking control). */
   sendScreenInput(environmentId: string, input: ScreenInput): Promise<void> {
     return request('POST', `${AGENTRY}/agents/environments/${seg(environmentId)}/ports/6081/input`, input)
@@ -1467,7 +1746,7 @@ export const api = {
     return request('POST', `${AGENTRY}/agents/environments/${seg(environmentId)}/ports/6081/control`, { action })
   },
 
-  setRoomComputer(id: string, computer: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null } | null): Promise<Room> {
+  setRoomComputer(id: string, computer: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null; service_id?: string } | null): Promise<Room> {
     return request('POST', `${AGENTRY}/rooms/${seg(id)}`, { computer })
   },
 
@@ -1488,8 +1767,14 @@ export const api = {
   },
 
   /** Posts one line; the answer says who will respond and whether the line was queued. */
-  sendRoomMessage(id: string, text: string): Promise<RoomMessageResult> {
-    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text })
+  sendRoomMessage(id: string, text: string, extra: { files?: UserFile[] | undefined; page?: RoomPage | undefined } = {}): Promise<RoomMessageResult> {
+    const files = (extra.files ?? []).flatMap((file) => file.id ?? [])
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text, ...(files.length === 0 ? {} : { files }), ...(extra.page === undefined ? {} : { page: extra.page }) })
+  },
+
+  /** Gives a queued line to the running turn; `sent: false` means it waits as before. */
+  sendRoomMessageNow(id: string, messageId: string): Promise<{ id: string; object: 'room.message.sent'; sent: boolean }> {
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages/${seg(messageId)}/send_now`)
   },
 
   /** Cancels only the in-flight turn; queued lines are kept and replayed. */

@@ -1,6 +1,7 @@
 'use client'
 
 /** The preview panel's Tasks (subagents and background jobs), Plan and subagent tabs; they read the conversation through `PanelConversationContext`. */
+import { useModelName } from '@/coding/use-harnesses'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -12,16 +13,17 @@ import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CheckCircleIcon, ClockIcon, CommandLineIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { usePanelConversation } from '@/chat/panel-data'
 import type { TaskRow, TaskStatus } from '@/chat/tasks'
 import type { OAIJob } from '@/api/types'
 import { isLiveJob, jobElapsed, jobState, jobTitle, jobViewKey, visibleJobs } from '@/chat/jobs'
 import type { TodoStatus } from '@/chat/todos'
-import { WorkflowIcon } from '@/ui/icons/WorkflowIcon'
 import { usePreviewPanel } from '@/preview/store'
 import { setTasksView, useTasksView } from '@/chat/tasks-view'
-import { FlowGraph, type FlowNode } from '@/ui/shared/FlowGraph'
+import { LanesPicture } from '@/ui/chat/TeamPicture'
+import { buildTrajectory } from '@/ui/trajectory/build-trajectory'
+import { turnLanes } from '@/ui/trajectory/lanes'
 import { SubagentItems, SubagentActions, SubagentTranscript, Waiting, formatDuration } from '@/ui/chat/SubagentCard'
 
 const styles = stylex.create({
@@ -44,9 +46,10 @@ export function useNow(live: boolean): number {
 
 function Row({ task, now }: { task: TaskRow; now: number }) {
   const { actions } = usePreviewPanel()
+  const nameOf = useModelName(task.model?.includes('/') === true)
   const end = task.status === 'running' ? now : task.endedAt
   const elapsed = task.startedAt !== undefined && end !== undefined ? formatDuration(end - task.startedAt) : null
-  const meta = [task.model, elapsed, task.tokens !== undefined ? `${task.tokens.toLocaleString('en-US')} tokens` : null].filter(Boolean).join(' · ')
+  const meta = [task.model && nameOf(task.model), elapsed, task.tokens !== undefined ? `${task.tokens.toLocaleString('en-US')} tokens` : null].filter(Boolean).join(' · ')
   return (
     <button type="button" aria-label={`Open ${task.name}`} onClick={() => actions.openView(`sub:${task.id}`, task.name)} {...stylex.props(styles.row)}>
       <HStack gap={2} vAlign="center">
@@ -90,18 +93,6 @@ function JobRow({ job, now }: { job: OAIJob; now: number }) {
   )
 }
 
-function flowNode(task: TaskRow, now: number, open: () => void): FlowNode {
-  const end = task.status === 'running' ? now : task.endedAt
-  const elapsed = task.startedAt !== undefined && end !== undefined ? formatDuration(end - task.startedAt) : null
-  return {
-    id: task.id,
-    title: task.title === undefined ? task.name : `${task.name} · ${task.title}`,
-    status: task.waiting > 0 ? 'needs' : task.status,
-    meta: [task.model, elapsed, task.tokens !== undefined ? `${formatTokens(task.tokens)} tokens` : null].filter((x): x is string => Boolean(x)),
-    onSelect: open,
-  }
-}
-
 /** 3100 -> "3.1k", 18000 -> "18k". */
 export function formatTokens(n: number): string {
   if (n < 1000) return String(n)
@@ -109,15 +100,23 @@ export function formatTokens(n: number): string {
   return `${k >= 10 ? Math.round(k) : Math.round(k * 10) / 10}k`
 }
 
-/** The chat's helpers (subagents) as a flow graph or a list, plus background commands (list only). */
+/** The chat's helpers (subagents) as a picture or a list, plus background commands (list only). */
 export function TasksTab() {
-  const { tasks, jobs, agentName } = usePanelConversation()
-  const { actions, state } = usePreviewPanel()
+  const { tasks, jobs, agentName, history, actions: waiting } = usePanelConversation()
   const view = useTasksView()
-  const now = useNow(tasks.some((t) => t.status === 'running') || jobs.some(isLiveJob))
+  const isLive = tasks.some((t) => t.status === 'running')
+  const now = useNow(isLive || jobs.some(isLiveJob))
   const shown = visibleJobs(jobs, now)
+  const isFlow = view === 'flow' && tasks.length > 0
+  const turns = useMemo(() => {
+    if (!isFlow || history === undefined) return []
+    // Only the messages that gave work away: the rest is in Trajectory.
+    return buildTrajectory(history.turns, history.log, history.subagents).turns.filter((turn) => turn.records.some((r) => r.subagentId !== undefined))
+  }, [isFlow, history])
+  const lanes = useMemo(() => turnLanes(turns, { leadName: agentName ?? 'Agent', waiting: new Set(waiting.keys()) }), [turns, agentName, waiting])
   if (tasks.length === 0 && shown.length === 0) return <EmptyState title="No background tasks" headingLevel={2} />
-  const flow = view === 'flow' && tasks.length > 0
+  // A task that no message gave away has no place in the picture.
+  const drawn = new Set(lanes.length > 1 ? lanes.map((lane) => lane.id) : [])
   return (
     <VStack gap={3} data-testid="tasks-list">
       {tasks.length > 0 && (
@@ -126,15 +125,8 @@ export function TasksTab() {
           <SegmentedControlItem value="list" label="List" />
         </SegmentedControl>
       )}
-      {flow ? (
-        <FlowGraph
-          root={{ title: agentName ?? 'Agent', subtitle: 'this chat', icon: WorkflowIcon }}
-          nodes={tasks.map((t) => flowNode(t, now, () => actions.openView(`sub:${t.id}`, t.name)))}
-          selectedId={state.active.startsWith('view:sub:') ? state.active.slice(9) : undefined}
-        />
-      ) : (
-        tasks.map((t) => <Row key={t.id} task={t} now={now} />)
-      )}
+      {drawn.size > 0 && <LanesPicture lanes={lanes} turns={turns} now={now} isLive={isLive} />}
+      {tasks.filter((t) => !drawn.has(t.id)).map((t) => <Row key={t.id} task={t} now={now} />)}
       {shown.map((j) => <JobRow key={j.id} job={j} now={now} />)}
     </VStack>
   )

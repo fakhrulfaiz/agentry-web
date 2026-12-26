@@ -15,10 +15,12 @@ import { BookOpenIcon } from '@heroicons/react/24/outline'
 import { useEffect, useMemo, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { AgentLearningSettings, Bot, OAIAgent } from '@/api/types'
+import { useFeature } from '@/ui/shell/features'
 import { goToLogin } from '@/chat/use-conversation'
 import { LearningSection, NO_LEARNING } from '@/ui/agents/LearningSection'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 import { usePageScope } from '@/ui/shared/page-scope'
+import { useCachedState } from '@/ui/page-cache'
 
 type Choice = { id: string; kind: 'bot' | 'agent'; name: string; description: string | null; learning: AgentLearningSettings; isBot: boolean }
 
@@ -36,7 +38,8 @@ function toChoice(agent: OAIAgent | Bot, kind: 'bot' | 'agent'): Choice {
 }
 
 export function MemoryPage() {
-  const [choices, setChoices] = useState<Choice[] | null>(null)
+  const botsOn = useFeature('bots')
+  const [choices, setChoices] = useCachedState<Choice[]>('memory.choices')
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | undefined>(undefined)
   const [saving, setSaving] = useState(false)
@@ -44,7 +47,7 @@ export function MemoryPage() {
 
   useEffect(() => {
     let alive = true
-    Promise.all([api.listBots(), api.listAgents()])
+    Promise.all([botsOn ? api.listBots() : Promise.resolve({ data: [] as Bot[] }), api.listAgents()])
       .then(([bots, agents]) => {
         if (!alive) return
         const botIds = new Set(bots.data.map((b) => b.id))
@@ -60,14 +63,26 @@ export function MemoryPage() {
         if (alive) setError(err instanceof ApiError ? err.message : 'Could not load agents.')
       })
     return () => { alive = false }
-  }, [])
+  }, [botsOn])
 
   const inScope = useMemo(() => (scope === null ? null : new Set(scope.sources.map((s) => s.id))), [scope])
   const offered = useMemo(() => (choices === null || inScope === null ? choices : choices.filter((c) => inScope.has(c.id))), [choices, inScope])
   const current = useMemo(() => offered?.find((c) => c.id === selected) ?? offered?.[0] ?? null, [offered, selected])
 
+  // A bot's New skills choice is not in the bot list: read it from its learning settings.
+  const botId = current?.isBot ? current.id : null
+  useEffect(() => {
+    if (botId === null) return
+    let alive = true
+    Promise.resolve().then(() => api.getLearning(botId)).then((value) => {
+      const auto = value.settings?.auto_approve === true
+      if (alive) setChoices((prev) => prev?.map((c) => c.id === botId ? { ...c, learning: { ...BOT_LEARNING, auto_approve: auto } } : c) ?? prev)
+    }, () => {})
+    return () => { alive = false }
+  }, [botId])
+
   async function saveLearning(next: AgentLearningSettings) {
-    if (!current || current.isBot) return
+    if (!current) return
     setSaving(true)
     try {
       const updated = await api.updateAgent(current.id, { learning: next })
@@ -123,7 +138,7 @@ export function MemoryPage() {
               setChoices((prev) => prev?.map((c) => c.id === current.id ? { ...c, learning: next } : c) ?? prev)
               void saveLearning(next)
             }}
-            isSettingsHidden={current.isBot}
+            hasForcedLearning={current.isBot}
           />
         )}
       </VStack>

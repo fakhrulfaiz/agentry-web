@@ -36,27 +36,40 @@
  * command runs its handler, anything else (skills included) is a message.
  * A refused command (`AppCommandError`) is shown as a notice and the text stays.
  */
+import { modelSelectorOptions } from '@/api/model-options'
+import type { ModelOption } from '@/api/types'
 import { Button } from '@astryxdesign/core/Button'
-import { ChatComposer, ChatComposerDrawer, ChatComposerInput, ChatSendButton, type ChatComposerTrigger } from '@astryxdesign/core/Chat'
+import { ChatComposer, ChatComposerDrawer, ChatComposerInput, type ChatComposerInputHandle, ChatSendButton, type ChatComposerTrigger } from '@astryxdesign/core/Chat'
+import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
 import { StackItem } from '@astryxdesign/core/Layout'
+import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { AdjustmentsHorizontalIcon, LightBulbIcon, PaperClipIcon, PlusIcon, ServerStackIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { CubeTransparentIcon, FolderIcon, LightBulbIcon, PaperClipIcon, PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { AgentCommand, ReasoningEffort } from '@/api/types'
 import { APP_COMMANDS, AppCommandError, parseSlashLine, type AppCommandHandlers } from '@/commands/app-commands'
 import type { UserFile } from '@/chat/attachments'
 import { AttachmentCards, useAttachments } from './ComposerAttachments'
 import { focusEditor } from './focus'
+import { VoiceInput } from './VoiceInput'
 import { directRunProblem } from '@/coding/tools'
+import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
 import { codingTrigger, leadingCodingMention, leadingTool, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
+import { DEFAULT_FOLDER } from '@/ui/shared/choose-folder'
+import { brainName, isOutside, type OutsideBrain } from '@/coding/brain'
+import type { Harness } from '@/coding/tools'
+import { BrainPickers } from '@/ui/agents/BrainPickers'
+import { brainIcon } from '@/ui/agents/brain-options'
+import { useIsPhone } from '@/ui/shell/use-is-phone'
+import { usePhoneBox } from './use-phone-box'
 
 /** Efforts offered; `auto` sends none (the agent's default). */
 export type EffortChoice = 'auto' | Extract<ReasoningEffort, 'low' | 'medium' | 'high'>
@@ -76,10 +89,15 @@ export interface SlashCommand {
 
 export interface ComposerSettings {
   /** Offered models; `null` while loading. */
-  models: string[] | null
+  models: ModelOption[] | null
   model: string
   /** Absent: the menu is disabled with `hint`. */
   onModelChange?(model: string): void
+  /**
+   * The external agents in the Brain menu: the one that answers (`value`, null: Agentry's own loop) and the names to show.
+   * Without `onChange` they are not offered, only named. Its reasoning effort is its own.
+   */
+  outside?: { value: OutsideBrain | null; harnesses: readonly Harness[]; onChange?(brain: OutsideBrain | null): void }
   effort: EffortChoice
   onEffortChange?(effort: EffortChoice): void
   /** Efforts offered (default: all, Auto first). */
@@ -91,10 +109,12 @@ export interface ComposerSettings {
   /** The chosen saved agent's id; `''` is the default agent. */
   agentId?: string
   onAgentChange?(id: string): void
-  /** Environment choices for the environment menu (new chats only); the menu shows "Default workspace" until they load. */
-  environments?: { id: string; name: string; group?: 'new'; description?: string }[]
-  /** The chosen environment's id; `''` is this server. */
+  /** Environment choices for the environment menu (new chats only); without a choice it names none. */
+  environments?: { id: string; name: string; group?: 'new' | 'folder'; description?: string }[]
+  /** The chosen environment's id; `''` is no sandbox. */
   environmentId?: string
+  /** Where the chat works when nothing is picked: its Project, by name, or in the desktop app the default folder. */
+  home?: { id: string; name: string }
   onEnvironmentChange?(id: string): void
   /** The environment choices are still loading (the trigger shows a spinner, but stays usable). */
   environmentLoading?: boolean
@@ -107,9 +127,9 @@ export interface ComposerSettings {
  * change handler; the environment menu stays available while its list loads.
  */
 export function ContextMenus({ settings }: { settings: ComposerSettings }) {
-  const { agents, agentId = '', onAgentChange, environments, environmentId = '', onEnvironmentChange, environmentLoading } = settings
+  const { agents, agentId = '', onAgentChange, environments, environmentId = '', home, onEnvironmentChange, environmentLoading } = settings
   const hasAgents = agents && agents.length > 0 && onAgentChange
-  // The baseline "Default workspace" is always selectable, even before the lists arrive.
+  // "No sandbox" is always selectable, even before the lists arrive.
   const hasEnvironments = environments && onEnvironmentChange
   if (!hasAgents && !hasEnvironments) return null
   return (
@@ -137,9 +157,11 @@ export function ContextMenus({ settings }: { settings: ComposerSettings }) {
           isLabelHidden
           size="sm"
           variant="ghost"
-          startIcon={ServerStackIcon}
+          startIcon={home !== undefined && environmentId === home.id ? FolderIcon : CubeTransparentIcon}
           containerXstyle={contextStyles.menu}
-          options={environmentOptions(environments)}
+          options={environmentOptions(environments, home)}
+          // Nothing picked is not a place to name: the button then only says what it is for.
+          renderValue={(option) => (option.value === '' && home?.id !== '' ? 'Sandbox' : option.label)}
           value={environmentId}
           onChange={onEnvironmentChange}
           isLoading={environmentLoading}
@@ -154,68 +176,94 @@ const contextStyles = stylex.create({
   menu: { maxWidth: 280, minWidth: 0 },
 })
 
-/** The environment menu: this server, existing environments, then fresh sandboxes for this chat. */
-function environmentOptions(environments: NonNullable<ComposerSettings['environments']>) {
+/** The environment menu: where the chat works by itself, existing sandboxes, fresh ones for this chat, then (desktop app) folders. */
+function environmentOptions(environments: NonNullable<ComposerSettings['environments']>, home: ComposerSettings['home']) {
   const option = (e: (typeof environments)[number]) => ({ value: e.id, label: e.name, ...(e.description ? { description: e.description } : {}) })
-  const existing = environments.filter((e) => e.group !== 'new')
-  const fresh = environments.filter((e) => e.group === 'new')
+  const others = environments.filter((e) => e.id !== home?.id)
+  const existing = others.filter((e) => e.group === undefined)
+  const fresh = others.filter((e) => e.group === 'new')
+  const folder = others.filter((e) => e.group === 'folder')
   return [
-    { value: '', label: 'This server' },
+    ...(home === undefined ? [] : [{ value: home.id, label: home.name }]),
+    ...(home === undefined || (home.id !== '' && home.id !== DEFAULT_FOLDER) ? [{ value: '', label: 'No sandbox' }] : []),
     ...(existing.length > 0 ? [{ type: 'section' as const, title: 'Your sandboxes', options: existing.map(option) }] : []),
     ...(fresh.length > 0 ? [{ type: 'section' as const, title: 'New sandbox for this chat', options: fresh.map(option) }] : []),
+    ...(folder.length > 0 ? [{ type: 'section' as const, title: 'Your folders', options: folder.map(option) }] : []),
   ]
 }
 
 /** Right of the footer, beside the send button: the model and its reasoning effort. */
 const menuStyles = stylex.create({
   plain: { minInlineSize: 0, marginInlineStart: 'auto' },
-  // Without chips and icons the row has room for more of the name.
-  plainModel: { maxInlineSize: { default: null, '@media (max-width: 640px)': '46vw' } },
-  // A long model name is cut on phones, so Send stays on screen.
-  model: { flexShrink: 1, minInlineSize: 0, maxInlineSize: { default: null, '@media (max-width: 640px)': '28vw' }, overflow: 'hidden' },
+  phone: { flexShrink: 1, minInlineSize: 0, borderRadius: radiusVars['--radius-full'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'] },
 })
 
-function ModelMenus({ settings, isPlain = false }: { settings: ComposerSettings; isPlain?: boolean }) {
-  const { models, model, onModelChange, effort, onEffortChange, efforts, hint } = settings
+function ModelMenus({ settings, isPlain = false, isSheet = false, hasShortNames = isPlain }: { settings: ComposerSettings; isPlain?: boolean; /** As labelled fields, one under the other (a phone's sheet). */ isSheet?: boolean; /** Leave out the provider's prefix (the new-chat page has room for it). */ hasShortNames?: boolean }) {
+  const { models, model, onModelChange, effort, onEffortChange, efforts, hint, outside } = settings
   // A disabled menu still names its current value.
-  const modelOptions = models && models.length > 0 ? models : model ? [model] : []
+  const ownOptions = modelSelectorOptions(models ?? [], model, (id) => (hasShortNames ? id.slice(id.lastIndexOf('/') + 1) : id))
+  const answering = outside?.value ?? null
+  const effortHint = answering === null ? hint : `Not with ${brainName(answering, outside?.harnesses ?? [])}`
   return (
     <>
-      <StackItem xstyle={[menuStyles.model, isPlain && menuStyles.plainModel]}>
-      <Selector
-        label="Model"
-        isLabelHidden
-        size="sm"
-        variant="ghost"
-        // The provider prefix is noise on the plain row.
-        options={modelOptions.map((value) => ({ value, label: isPlain ? value.slice(value.lastIndexOf('/') + 1) : value }))}
-        value={model}
-        onChange={(value) => onModelChange?.(value)}
-        isLoading={models === null && onModelChange !== undefined}
-        isDisabled={!onModelChange}
-        disabledMessage={onModelChange ? undefined : hint}
-        placeholder="Model"
+      <BrainPickers
+        look={isSheet ? 'field' : 'composer'}
+        only="external"
+        value={answering}
+        harnesses={outside?.harnesses ?? []}
+        own={{ model, options: ownOptions, isLoading: models === null && onModelChange !== undefined }}
+        onChange={onModelChange === undefined ? undefined : (brain, ownModel) => {
+          if (ownModel !== undefined) onModelChange(ownModel)
+          else if (brain === null || isOutside(brain)) outside?.onChange?.(brain)
+        }}
+        disabledMessage={hint}
+        isRoomy={isPlain}
       />
-      </StackItem>
       <Selector
         label="Reasoning effort"
-        isLabelHidden
-        size="sm"
-        variant="ghost"
-        startIcon={isPlain ? undefined : LightBulbIcon}
+        {...(isSheet ? {} : { isLabelHidden: true, size: 'sm' as const, variant: 'ghost' as const })}
+        startIcon={isPlain || isSheet ? undefined : LightBulbIcon}
         options={efforts ? EFFORTS.filter((e) => efforts.includes(e.value)) : EFFORTS}
         value={effort}
         onChange={(value) => onEffortChange?.(value as EffortChoice)}
-        isDisabled={!onEffortChange}
-        disabledMessage={onEffortChange ? undefined : hint}
+        /* In a narrow message box the light bulb stands for the effort (`globals.css`). */
+        {...(isPlain || isSheet ? {} : { renderValue: (option: { label?: string }) => <span data-composer-word="">{option.label}</span> })}
+        isDisabled={!onEffortChange || answering !== null}
+        disabledMessage={onEffortChange && answering === null ? undefined : effortHint}
       />
     </>
   )
 }
 
+/** A row of the sheet: what it is, then the control. */
+function SheetRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <HStack gap={3} vAlign="center" hAlign="between">
+      <Text weight="medium">{label}</Text>
+      {children}
+    </HStack>
+  )
+}
+
+/** A phone's one button for the model, and the sheet it opens with every choice of this chat, named. */
+function PhoneSettings({ label, icon, isOpen, onOpenChange, children }: { label: string; icon?: ReactNode; isOpen: boolean; onOpenChange(isOpen: boolean): void; children: ReactNode }) {
+  return (
+    <>
+      <Button label={`Model and settings: ${label}`} variant="ghost" size="sm" icon={icon} onClick={() => onOpenChange(true)} aria-haspopup="dialog" xstyle={menuStyles.phone}>{label}</Button>
+      <BottomSheet isOpen={isOpen} onOpenChange={onOpenChange} label="Model and settings" height="hug" padding={4}>
+        <VStack gap={4} data-composer-sheet="">{children}</VStack>
+      </BottomSheet>
+    </>
+  )
+}
+
+/** How long a send runs before Stop is offered. */
+const SLOW_SEND_MS = 1_500
+
 export function Composer({
   onSend,
   onStop,
+  onCancelSend,
   isRunning = false,
   extraTriggers,
   isDisabled = false,
@@ -231,14 +279,17 @@ export function Composer({
   density = 'balanced',
   extraActions,
   modeControl,
-  slim = false,
+  slim: slimProp = false,
   tucked = false,
+  canAttach = true,
   coding,
   quote,
 }: {
   /** Resolves when the message was accepted; a rejection keeps the text in the composer. */
   onSend(text: string, files?: UserFile[]): Promise<void>
   onStop?(): void
+  /** Stop was pressed while a message was still being sent: cancel the request (the text comes back by itself). */
+  onCancelSend?(): void
   isRunning?: boolean
   /** Extra `@`-style triggers, for example the bot picker in a bot chat. */
   extraTriggers?: ChatComposerTrigger[]
@@ -265,8 +316,10 @@ export function Composer({
   modeControl?: ReactNode
   /** The layout of a chat under way: input and send in one line, plain controls below. */
   slim?: boolean
-  /** With `slim`, for a composer floating over content: no box of its own, and the controls wait behind an Options button. */
+  /** For a composer floating over content: no box of its own (what holds it is the box). */
   tucked?: boolean
+  /** Off where what it sends to takes words only (a bot): no Attach, and dropped or pasted files are left alone. */
+  canAttach?: boolean
   /** Something picked elsewhere on the page: a removable chip, added under the next message as `text`. */
   quote?: { label: string; text: string; onRemove(): void } | null
   /**
@@ -280,18 +333,33 @@ export function Composer({
     /** The bot picker to merge into the same `@` menu, bots first. */
     lead?: ChatComposerTrigger | null
     run?(toolId: string, task: string, newSession: boolean): Promise<void>
+    /** The chat's brain: with a tool chosen, a message that names no tool goes to it (a `/` command stays a command). `model` is the one chosen with that brain. */
+    brain?: { tool: string | null; model?: string | null; onChange(tool: string | null): void }
   }
 }) {
   const toast = useToast()
-  const placeholder = placeholderProp ?? (slim ? 'Reply…' : 'Message Agentry…')
+  // On a phone every chat has the same box: one line until it is used. Over a canvas it is opened on purpose, so it is open.
+  const isPhone = useIsPhone() && !tucked
+  const slim = slimProp && !isPhone
+  const placeholder = placeholderProp ?? (slimProp ? 'Reply…' : 'Message Agentry…')
   const [value, setValue] = useState(initialValue)
   const [sending, setSending] = useState(false)
+  // Stop is offered once a send is slow (not at once: a double click on Send would take the message back).
+  const [slowSend, setSlowSend] = useState(false)
+  useEffect(() => {
+    if (!sending) return setSlowSend(false)
+    const timer = setTimeout(() => setSlowSend(true), SLOW_SEND_MS)
+    return () => clearTimeout(timer)
+  }, [sending])
+  const takeBack = useRef<(() => void) | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
-  const refocus = useRef(autoFocus)
+  const editor = useRef<ChatComposerInputHandle | null>(null)
+  // A phone's keyboard comes up when the person asks for it, not with the page or after each message.
+  const refocus = useRef(autoFocus && !isPhone)
   const attachments = useAttachments()
   const picker = useRef<HTMLInputElement | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [optionsOpen, setOptionsOpen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
   // The tool and whether "New session" was picked from the `@` menu, until the message is sent.
   const picked = useRef<{ tool: string; newSession: boolean } | null>(null)
 
@@ -299,6 +367,10 @@ export function Composer({
   useEffect(() => {
     if (!sending && !isDisabled && refocus.current && focusEditor(root.current)) refocus.current = false
   }, [sending, isDisabled])
+
+  // The recording's controls take the menus' place: a phone has no room for both.
+  const [recording, setRecording] = useState(false)
+  const box = usePhoneBox(root, isPhone, value.trim() !== '' || attachments.items.length > 0 || quote != null || recording || sending)
 
   const submitRef = useRef<(text: string) => Promise<void>>(async () => {})
   const app = useMemo(() => APP_COMMANDS.filter((c) => appHandlers?.[c.name]), [appHandlers])
@@ -345,6 +417,7 @@ export function Composer({
 
   /** Opens the model or effort menu by clicking its trigger. */
   const openMenu = (menu: 'model' | 'effort'): boolean => {
+    if (isPhone) { setSheetOpen(true); return true }
     const trigger = root.current?.querySelector<HTMLElement>(`[aria-label="${menu === 'model' ? 'Model' : 'Reasoning effort'}"]:not([disabled])`)
     trigger?.click()
     return trigger != null
@@ -375,64 +448,110 @@ export function Composer({
       return
     }
     setSending(true)
+    // The composer never waits on a send it cannot end: Stop gives the text back whatever the request does.
+    const takenBack = new Promise<never>((_resolve, reject) => {
+      takeBack.current = () => reject(new Error('taken back'))
+    })
     try {
-      const files = attachments.files()
-      const direct = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles)
-      if (direct !== undefined && coding?.run !== undefined) {
-        if (direct.tool.reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${direct.tool.reason}`)
-        if (files.length > 0) throw new AppCommandError('Attachments cannot go to a coding tool. Remove them to send.')
-        const choice = picked.current
-        try {
-          await coding.run(direct.tool.id, direct.task, choice?.tool === direct.tool.id && choice.newSession)
-        } catch (error) {
-          throw error instanceof AppCommandError ? error : new AppCommandError(directRunProblem(error))
-        }
-        picked.current = null
-        setValue('')
-        return
-      }
-      if (!(await runSlash(text))) {
-        const message = quote ? `${text}\n\n${quote.text}` : text
-        await (files.length > 0 ? onSend(message, files) : onSend(message))
-        quote?.onRemove()
-      }
+      await Promise.race([deliver(text), takenBack])
       attachments.clear()
       picked.current = null
       setValue('')
+      if (isPhone) { (document.activeElement as HTMLElement | null)?.blur(); box.close() }
     } catch (error) {
       if (error instanceof AppCommandError) toast({ type: 'error', body: error.message })
       // Otherwise the caller shows the error; either way the text comes back so it can be sent again.
       setValue(text)
     } finally {
-      refocus.current = true
+      takeBack.current = null
+      refocus.current = !isPhone
       setSending(false)
+    }
+  }
+
+  /** Sends `text` where it belongs: a coding tool, a slash command, or the chat. */
+  async function deliver(text: string): Promise<void> {
+    const files = attachments.files()
+    // The list of agents can still be loading; the brain that is set gets the message all the same, never another model.
+    const brainTool = coding?.brain?.tool == null ? undefined : (coding.tools.find((candidate) => candidate.id === coding.brain!.tool) ?? { id: coding.brain.tool, name: coding.brain.tool, hasSession: false, model: null })
+    const direct = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles) ?? (brainTool === undefined || text.trimStart().startsWith('/') ? undefined : { tool: brainTool, task: text.trim() })
+    if (direct !== undefined && coding?.run !== undefined) {
+      if (direct.tool.reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${direct.tool.reason}`)
+      if (files.length > 0) throw new AppCommandError('Attachments cannot go to a connected agent. Remove them to send.')
+      const choice = picked.current
+      try {
+        await coding.run(direct.tool.id, direct.task, choice?.tool === direct.tool.id && choice.newSession)
+      } catch (error) {
+        throw error instanceof AppCommandError ? error : new AppCommandError(directRunProblem(error))
+      }
+      return
+    }
+    if (!(await runSlash(text))) {
+      const message = quote ? `${text}\n\n${quote.text}` : text
+      await (files.length > 0 ? onSend(message, files) : onSend(message))
+      quote?.onRemove()
     }
   }
   submitRef.current = submit
 
-  const leading = coding?.run === undefined ? undefined : leadingTool(value, coding.tools, coding.botHandles)
+  const brainActive = coding?.run === undefined || coding.brain?.tool == null ? undefined : coding.tools.find((candidate) => candidate.id === coding.brain!.tool && candidate.reason === undefined)
+  const leading = coding?.run === undefined ? undefined : leadingTool(value, coding.tools, coding.botHandles) ?? brainActive
   // While a coding tool leads the message, the model button shows that tool's model.
   const { onModelChange: _model, onEffortChange: _effort, ...fixedSettings } = settings ?? ({} as ComposerSettings)
-  const toolSettings: ComposerSettings | undefined = settings && leading !== undefined
-    ? { ...fixedSettings, models: [leading.model ?? `${leading.name} default`], model: leading.model ?? `${leading.name} default`, hint: 'Set under Plugins, Connect agents' }
+  // A brain that is not ready still names its own model, never one of Agentry's.
+  const shownTool = leading ?? coding?.tools.find((candidate) => candidate.id === coding.brain?.tool)
+  const shownModel = (shownTool?.id === coding?.brain?.tool ? coding?.brain?.model : undefined) ?? shownTool?.model ?? `${shownTool?.name} default`
+  const toolSettings: ComposerSettings | undefined = settings && shownTool !== undefined
+    ? { ...fixedSettings, models: [{ id: shownModel, available: true }], model: shownModel, hint: 'Set under Plugins, Connect agents' }
     : undefined
-  const stopShown = isRunning && !sending && !value.trim() && onStop !== undefined
+  const toolNotice = leading?.notice
+  const stopShown = sending ? slowSend : isRunning && !value.trim() && onStop !== undefined
+  const cancelSending = () => {
+    onCancelSend?.()
+    takeBack.current?.()
+  }
   const hasFiles = (event: DragEvent<HTMLElement>) => Array.from(event.dataTransfer.types).includes('Files')
 
-  const attach = <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
-  const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} /> : null
+  /** Spoken words go in at the caret, a space away from the word before it. */
+  const addWords = (words: string) => {
+    const caret = window.getSelection()
+    const inEditor = caret?.anchorNode?.nodeType === Node.TEXT_NODE && (caret.anchorNode.parentElement?.closest('[contenteditable="true"]') ?? null) !== null && root.current?.contains(caret.anchorNode) === true
+    const before = inEditor ? caret.anchorNode!.textContent!.slice(0, caret.anchorOffset) : value
+    editor.current?.insertText(before === '' || /\s$/.test(before) ? words : ` ${words}`)
+  }
+  const speak = <VoiceInput onWords={addWords} onRecording={setRecording} isDisabled={isDisabled || sending} />
 
-  const controls = (
+  const attach = canAttach && <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim || isPhone ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
+  // The chosen one stays, so the chat can always go back to Agentry.
+  const brainChoices = coding?.run === undefined || coding.brain === undefined ? [] : coding.tools.filter((tool) => tool.reason === undefined || tool.id === coding.brain!.tool)
+  const brainMenu = coding?.brain !== undefined && brainChoices.length > 0
+    ? <Selector label="Brain" isLabelHidden size="sm" variant="ghost" value={coding.brain.tool !== null && brainChoices.some((tool) => tool.id === coding.brain!.tool) ? coding.brain.tool : ''} onChange={(next) => coding.brain!.onChange(next === null || next === '' ? null : next)} options={[{ value: '', label: 'Agentry', icon: brainIcon(null) }, ...brainChoices.map((tool) => ({ value: tool.id, label: tool.name, icon: brainIcon({ tool: tool.id }, tool.name) }))]} />
+    : null
+  const menus = settings ? <ModelMenus settings={toolSettings ?? settings} isPlain={slim} hasShortNames={density !== 'spacious'} /> : null
+
+  // What the phone's one button says: who answers, or the model and how hard it thinks.
+  const answering = settings?.outside?.value ?? null
+  const shownEffort = settings?.onEffortChange !== undefined && toolSettings === undefined && settings.effort !== 'auto' ? EFFORTS.find((effort) => effort.value === settings.effort)?.label : undefined
+  const phoneLabel = shownTool !== undefined ? shownTool.name : answering !== null ? brainName(answering, settings?.outside?.harnesses ?? []) : [settings?.model.slice(settings.model.lastIndexOf('/') + 1) || 'Model', shownEffort].filter(Boolean).join(' · ')
+  const phoneSettings = isPhone && (settings || brainMenu) ? (
+    <PhoneSettings label={phoneLabel} icon={shownTool !== undefined ? brainIcon({ tool: shownTool.id }, shownTool.name) : answering !== null ? brainIcon(answering, phoneLabel) : undefined} isOpen={sheetOpen} onOpenChange={setSheetOpen}>
+      {brainMenu && <SheetRow label="Who answers">{brainMenu}</SheetRow>}
+      {settings && <ModelMenus settings={toolSettings ?? settings} isSheet hasShortNames />}
+      {modeControl && <SheetRow label="Asks before it acts">{modeControl}</SheetRow>}
+    </PhoneSettings>
+  ) : null
+
+  const controls = (attach || extraActions || brainMenu || menus || modeControl) && (
       <HStack gap={2} hAlign="between" vAlign="center" data-composer-controls="">
         <HStack gap={1} vAlign="center">{attach}{extraActions}</HStack>
-        <HStack gap={1} vAlign="center" xstyle={menuStyles.plain}>{menus}{modeControl}</HStack>
+        <HStack gap={1} vAlign="center" xstyle={menuStyles.plain}>{brainMenu}{menus}{modeControl}</HStack>
       </HStack>
   )
 
   return (
     <div
       onDragOver={(event) => {
-        if (!hasFiles(event)) return
+        if (!canAttach || !hasFiles(event)) return
         event.preventDefault()
         setDragging(true)
       }}
@@ -440,21 +559,22 @@ export function Composer({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
       }}
       onDrop={(event) => {
-        if (!hasFiles(event)) return
+        if (!canAttach || !hasFiles(event)) return
         event.preventDefault()
         setDragging(false)
         attachments.add(Array.from(event.dataTransfer.files))
       }}
       onPaste={(event) => {
         const files = Array.from(event.clipboardData.files)
-        if (files.length === 0) return
+        if (!canAttach || files.length === 0) return
         event.preventDefault()
         attachments.add(files)
       }}
       data-dragging={dragging || undefined}
-      data-tall={density === 'spacious' || undefined}
+      data-tall={(density === 'spacious' && !isPhone) || undefined}
       data-slim={slim || undefined}
-      data-tucked={(slim && tucked) || undefined}
+      data-phone-box={isPhone ? (box.isOpen ? 'open' : 'closed') : undefined}
+      data-tucked={tucked || undefined}
       style={dragging ? { outline: '2px dashed var(--color-accent)', outlineOffset: 2, borderRadius: 16 } : undefined}
     >
     <input
@@ -468,12 +588,7 @@ export function Composer({
         event.target.value = ''
       }}
     />
-    {/* Above the input, so opening them does not move it. */}
-    {slim && tucked && (
-      <div data-composer-options="" data-open={optionsOpen || undefined}>
-        <div>{controls}</div>
-      </div>
-    )}
+    {leading !== undefined && toolNotice !== undefined && <ToolStatusBanner id={leading.id} name={leading.name} notice={toolNotice} />}
     <ChatComposer
       ref={root}
       value={value}
@@ -483,12 +598,12 @@ export function Composer({
         setValue(next)
       }}
       onSubmit={(text) => void submit(text)}
-      onStop={onStop}
+      onStop={sending ? cancelSending : onStop}
       isStopShown={stopShown}
       isDisabled={isDisabled || sending}
       placeholder={placeholder}
-      density={density}
-      input={<ChatComposerInput triggers={triggers} maxRows={density === 'spacious' ? 14 : undefined} />}
+      density={isPhone ? 'compact' : density}
+      input={<ChatComposerInput handleRef={editor} triggers={triggers} maxRows={density === 'spacious' && !isPhone ? 14 : undefined} />}
       drawer={
         attachments.items.length > 0 || quote ? (
           <ChatComposerDrawer>
@@ -497,12 +612,12 @@ export function Composer({
           </ChatComposerDrawer>
         ) : undefined
       }
-      sendButton={<ChatSendButton isDisabled={attachments.uploading && !stopShown ? true : undefined} />}
-      footerActions={slim ? undefined : <>{attach}{extraActions}{modeControl}</>}
-      sendActions={!slim ? menus ?? undefined : tucked ? <Button label="Options" tooltip="Attach, model and permissions" variant="ghost" size="sm" isIconOnly icon={<Icon icon={AdjustmentsHorizontalIcon} />} aria-expanded={optionsOpen} onClick={() => setOptionsOpen(!optionsOpen)} /> : undefined}
+      sendButton={!box.isOpen && !stopShown ? <></> : <ChatSendButton isDisabled={attachments.uploading && !stopShown ? true : undefined} />}
+      footerActions={slim ? undefined : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-lead="">{attach}{box.isOpen && extraActions}{isPhone ? box.isOpen && phoneSettings : modeControl}</HStack>}
+      sendActions={slim ? speak : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-tail="">{recording || isPhone ? null : <>{brainMenu}{menus}</>}{speak}</HStack>}
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />
-    {slim && !tucked && controls}
+    {slim && controls}
     </div>
   )
 }

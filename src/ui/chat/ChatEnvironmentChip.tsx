@@ -1,14 +1,17 @@
 'use client'
 
-/** Small, non-interactive chat header chip that names the chat's environment and its live state. */
+/** Small, non-interactive chat header chip: the chat's Project, or the sandbox someone picked with its live state. A chat with neither has none. */
+import { Icon } from '@astryxdesign/core/Icon'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Token } from '@astryxdesign/core/Token'
+import { FolderIcon } from '@heroicons/react/24/outline'
 import { useEffect, useRef, useState } from 'react'
 import { api, type ApiError } from '@/api/client'
-import type { OAIEnvironmentConfig, SandboxEnvironment } from '@/api/types'
-import { environmentChip, sandboxEnvironmentId } from '@/ui/chat/environment-chip'
+import type { OAIEnvironmentConfig, OAIProject, SandboxEnvironment } from '@/api/types'
+import { environmentChip, sandboxEnvironmentId, type EnvironmentChip } from '@/ui/chat/environment-chip'
 
-export function ChatEnvironmentChip({ environment }: { environment: OAIEnvironmentConfig | undefined }): React.JSX.Element {
+/** The chat's environment in words, with its live state. */
+export function useEnvironmentChip(environment: OAIEnvironmentConfig | undefined): EnvironmentChip | null {
   const id = sandboxEnvironmentId(environment)
   const [env, setEnv] = useState<SandboxEnvironment | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
@@ -56,13 +59,36 @@ export function ChatEnvironmentChip({ environment }: { environment: OAIEnvironme
     }
   }, [id])
 
-  const chip = environmentChip(environment, env, error)
+  return environmentChip(environment, env, error)
+}
+
+/** What the header names: the Project while the chat works where its Project does, else the sandbox. */
+export type ChatPlace = { kind: 'project'; label: string } | ({ kind: 'sandbox' } & EnvironmentChip)
+
+export function useChatPlace(environment: OAIEnvironmentConfig | undefined, projectId?: string | null): ChatPlace | null {
+  const chip = useEnvironmentChip(environment)
+  const [project, setProject] = useState<OAIProject | null>(null)
+  useEffect(() => {
+    if (!projectId) { setProject(null); return }
+    let live = true
+    void Promise.resolve().then(() => api.getProject(projectId)).then((found) => { if (live) setProject(found) }, () => { if (live) setProject(null) })
+    return () => { live = false }
+  }, [projectId])
+  const own = sandboxEnvironmentId(environment)
+  if (project !== null && project.id === projectId && (chip === null || own === project.environment?.environment_id)) return { kind: 'project', label: project.name }
+  return chip === null ? null : { kind: 'sandbox', ...chip }
+}
+
+export function ChatEnvironmentChip({ environment, projectId }: { environment: OAIEnvironmentConfig | undefined; projectId?: string | null }): React.JSX.Element | null {
+  const place = useChatPlace(environment, projectId)
+  if (place === null) return null
+  if (place.kind === 'project') return <Token label={place.label} size="sm" icon={<Icon icon={FolderIcon} size="sm" />} description="Project" />
   return (
     <Token
-      label={chip.label}
+      label={place.label}
       size="sm"
-      icon={<StatusDot variant={chip.variant} label={chip.label} tooltip={chip.description} />}
-      description={chip.description}
+      icon={<StatusDot variant={place.variant} label={place.label} tooltip={place.description} />}
+      description={place.description}
     />
   )
 }

@@ -31,7 +31,7 @@ export function CapabilitiesBlock({ groups, base, overrides, baseName, kind = 'a
   /** The preset's name; absent when the agent follows no preset (rows then carry no marks). */
   baseName?: string | null
   /** Whose server defaults decide which groups are tucked under "More tools". */
-  kind?: 'agent' | 'bot'
+  kind?: 'agent' | 'bot' | 'builtin'
   onChange(next: ToolGroupModes): void
 }) {
   const [more, setMore] = useState(false)

@@ -113,6 +113,15 @@ Every chat's agent has sandbox tools (when the sandbox service is configured), s
 
 The approval appears as a card in the chat; deny it and nothing is created or deleted. The tools only see your sandboxes, never stop or delete the one the chat itself runs in, and stay within your limits: going over one comes back to the agent as an error it reports to you. Sandboxes the agent creates also appear on the Sandboxes page, and stay until you or the agent delete them.
 
+## Several sandbox services
+
+**Sandboxes → Runs on** lists where agents can work: the built-in place (**This computer** in the desktop app, **This server** on the web) and every sandbox service, with its state.
+
+- **Connect a sandbox service** takes a name, an address and a key, and tries them first. On a server only an admin can do it. The service from `AGENTRY_SANDBOX_URL` is listed too and is changed in the server's settings.
+- **Make default** is where new chats and new bots work. In the desktop app that is This computer until you choose; on a server with `AGENTRY_SANDBOX_URL` it is that service.
+- A sandbox stays on the service it was made on. While that service is off or removed, its chats and bots say so. They never move to another place by themselves.
+- A bot has two settings: **Computer** (shared, its own, a desktop) and **Where**. Moving it makes a new computer there; the files on the old one stay.
+
 ## Managing environments
 
 The environment page (**Sandboxes → click a card**) shows its state, image, last use and files, plus these actions:

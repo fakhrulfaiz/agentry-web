@@ -4,6 +4,8 @@
  * Settings → Models: the providers this server can call (OpenRouter, Anthropic, a custom endpoint, …) and which of
  * their models the picker offers. Keys go up when saved and are never read back.
  */
+import { availableIds, modelSelectorOptions } from '@/api/model-options'
+import type { ModelOption } from '@/api/types'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -15,7 +17,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useEffect, useState } from 'react'
 import { api, isSignedOut } from '@/api/client'
 import { announceModelsChanged } from '@/api/models-changed'
@@ -23,6 +25,7 @@ import type { ModelProvider, ModelProviderList } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { pickModel, readModelCookie, writeModelCookie } from '@/ui/chat/model-cookie'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
+import { DesktopRows } from './DesktopRows'
 import { ModelProviderDialog } from './ModelProviderDialog'
 
 function summary(provider: ModelProvider): string {
@@ -38,7 +41,7 @@ export function ModelsPage() {
   const [busy, setBusy] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
-  const [models, setModels] = useState<string[] | null>(null)
+  const [models, setModels] = useState<ModelOption[] | null>(null)
   const [defaultModel, setDefaultModel] = useState('')
   const [modelError, setModelError] = useState<string | null>(null)
 
@@ -57,7 +60,7 @@ export function ModelsPage() {
       next => {
         if (!live) return
         setModels(next)
-        setDefaultModel(pickModel(next, readModelCookie()))
+        setDefaultModel(pickModel(availableIds(next), readModelCookie()))
         setModelError(null)
       },
       e => {
@@ -93,15 +96,16 @@ export function ModelsPage() {
     <VStack gap={4} padding={4} width="100%" maxWidth={720}>
       <HStack hAlign="between" vAlign="center" gap={2}>
         <Heading level={2}>Models</Heading>
-        {list?.can_configure === true && <Button label="Add provider" variant="primary" onClick={() => setEditing('new')} />}
+        {list?.can_configure === true && <Button label="Add provider" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" onClick={() => setEditing('new')} />}
       </HStack>
+      <DesktopRows label="This computer" rows={[{ action: 'model-key', title: 'Model key', button: 'Open' }]} />
       {error !== null && <Banner status="error" title="Could not load model providers" description={error} />}
       <Card padding={4}>
         <VStack gap={3}>
           <Heading level={3}>Default model</Heading>
           <Selector
             label="Default model"
-            options={models ?? []}
+            options={modelSelectorOptions(models ?? [], defaultModel || null)}
             value={defaultModel}
             onChange={changeDefault}
             isLoading={models === null}
@@ -120,7 +124,7 @@ export function ModelsPage() {
               key={provider.id}
               title={provider.name}
               description={summary(provider)}
-              control={list.can_configure && (
+              control={list.can_configure && provider.managed !== true && (
                 <HStack gap={1}>
                   <IconButton label={`Edit ${provider.name}`} tooltip="Edit" variant="ghost" size="sm" icon={<Icon icon={PencilSquareIcon} size="sm" />} onClick={() => setEditing(provider)} />
                   <IconButton label={`Remove ${provider.name}`} tooltip="Remove" variant="ghost" size="sm" icon={<Icon icon={TrashIcon} size="sm" />} onClick={() => { setRemoveError(null); setRemoving(provider) }} />

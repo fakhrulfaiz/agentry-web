@@ -3,7 +3,7 @@ import type { WorkflowGraph, WorkflowNode, WorkflowStep } from '@/api/types'
 import { upstream } from '@/workflows/data'
 
 /** Kinds that do something when run alone; the others have their data already or only pass it on. */
-const RUNS: WorkflowNode['kind'][] = ['agent', 'llm', 'code', 'http', 'app', 'set', 'output', 'condition', 'switch']
+const RUNS: WorkflowNode['kind'][] = ['agent', 'llm', 'code', 'http', 'app', 'addon', 'tool', 'set', 'output', 'condition', 'switch']
 const PASSES: WorkflowNode['kind'][] = ['wait', 'approval']
 
 export const missingBefore = (graph: WorkflowGraph, nodeId: string, have: ReadonlyMap<string, string>): WorkflowNode[] =>

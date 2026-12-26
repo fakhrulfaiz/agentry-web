@@ -19,9 +19,16 @@ import { SettingsDialog } from '@/ui/settings/SettingsDialog'
 
 const props = { identity: { owner: 'o', roles: [], displayName: 'O' }, theme: 'system' as const, canConfigureChannels: false }
 
+// Settings moves with the native history API (no server round trip): the page's own address is what it reads.
+const at = (search: string) => {
+  nav.search = search
+  window.history.replaceState(null, '', `/chat/s1${search === '' ? '' : `?${search}`}`)
+  return vi.spyOn(window.history, 'replaceState')
+}
+
 afterEach(() => {
   cleanup()
-  nav.replace.mockReset()
+  vi.restoreAllMocks()
 })
 
 describe('Settings dialog', () => {
@@ -33,23 +40,24 @@ describe('Settings dialog', () => {
 
   it('shows the page from the address, switches pages and closes', async () => {
     const user = userEvent.setup()
-    nav.search = 'x=1&settings=vault'
+    const moved = at('x=1&settings=vault')
     render(<SettingsDialog {...props} />)
     const dialog = screen.getByRole('dialog', { name: 'Settings' })
     expect(within(dialog).getByText('vault page')).toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: 'Sandboxes' })).toHaveAttribute('href', '/sandboxes')
     await user.click(within(dialog).getByText('Channels'))
-    expect(nav.replace).toHaveBeenLastCalledWith('/chat/s1?x=1&settings=channels', { scroll: false })
+    expect(moved).toHaveBeenLastCalledWith(null, '', '/chat/s1?x=1&settings=channels')
+    expect(nav.replace).not.toHaveBeenCalled()
     await user.click(within(dialog).getByRole('button', { name: 'Close settings' }))
-    expect(nav.replace).toHaveBeenLastCalledWith('/chat/s1?x=1', { scroll: false })
+    expect(moved).toHaveBeenLastCalledWith(null, '', '/chat/s1?x=1')
   })
 
   it('search narrows the list and Enter opens the first match', async () => {
     const user = userEvent.setup()
-    nav.search = 'settings=general'
+    const moved = at('settings=general')
     render(<SettingsDialog {...props} />)
     await user.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'password{Enter}')
     expect(screen.queryByText('Channels')).toBeNull()
-    expect(nav.replace).toHaveBeenLastCalledWith('/chat/s1?settings=vault', { scroll: false })
+    expect(moved).toHaveBeenLastCalledWith(null, '', '/chat/s1?settings=vault')
   })
 })

@@ -4,6 +4,9 @@ const MOCK = `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 4019}`
 const KEY = 'agk_test'
 const AUTH = { headers: { Authorization: `Bearer ${KEY}` } }
 
+// With bots off (`MOCK_FEATURES_DISABLE=bots`) the bot pages answer 404, so the page tests do not apply.
+const BOTS_OFF = process.env.MOCK_FEATURES_DISABLE === 'bots'
+
 test.beforeEach(async ({ request }) => {
   await request.post(`${MOCK}/__mock/reset`)
 })
@@ -16,6 +19,7 @@ async function signIn(page: Page) {
 }
 
 test('bots flow: evolve an agent and chat with the new bot', async ({ page, request }) => {
+  test.skip(BOTS_OFF, 'bot pages are off')
   await signIn(page)
 
   await page.goto('/agents')
@@ -72,6 +76,7 @@ test('bots wire: a busy room queues a line without answering or handing off', as
 })
 
 test('bots layout: the composer docks at the bottom and the title stays compact', async ({ page }) => {
+  test.skip(BOTS_OFF, 'bot pages are off')
   await signIn(page)
   for (const size of [{ width: 1392, height: 800 }, { width: 390, height: 780 }]) {
     await page.setViewportSize(size)

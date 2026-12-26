@@ -11,8 +11,20 @@ export function isDelegation(name: string): boolean {
   return DELEGATION_TOOLS.has(name)
 }
 
+/** Claude Code's own tool that starts a helper, by its new and its old name. */
+const OWN_HELPERS: ReadonlySet<string> = new Set(['Agent', 'Task'])
+
+/** As `isDelegation`, inside a run of an agent too: Agentry's tool under its server's name, and the agent's own helpers. */
+export function startsHelper(name: string): boolean {
+  return isDelegation(name.replace(/^mcp__agentry__/u, '')) || OWN_HELPERS.has(name)
+}
+
+export function isOwnHelper(name: string): boolean {
+  return OWN_HELPERS.has(name)
+}
+
 /** The coding tools Agentry knows, by id, as shown to people. */
-const CODING_NAMES: Readonly<Record<string, string>> = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI' }
+const CODING_NAMES: Readonly<Record<string, string>> = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI', hermes: 'Hermes', pi: 'Pi' }
 
 export function codingToolName(id: string): string {
   return CODING_NAMES[id] ?? id

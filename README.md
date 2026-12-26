@@ -25,6 +25,8 @@ Behind a reverse proxy, forward `X-Forwarded-Proto` and `X-Forwarded-Host` (the 
 
 In production the session cookie is `Secure` when the request came over HTTPS (the `X-Forwarded-Proto` a proxy sends, or the connection itself), so the app also works over plain `http://` on a LAN address or a container port (browsers drop `Secure` cookies on `http://` except for localhost). Behind a TLS proxy, forward `X-Forwarded-Proto: https`, or set `AGENTRY_WEB_COOKIE_SECURE=always` to make the cookie `Secure` on every request.
 
+The microphone needs an https address, because browsers give it to no other page (this computer's own address is fine). For a phone, `tailscale serve` gives your server one.
+
 ## Running it
 
 ```bash
@@ -33,6 +35,8 @@ scripts/dev.sh          # next dev with hot reload (while changing the code)
 scripts/dev.sh image    # build the Docker image, export it to dist/agentry-web-<tag>.tar
 scripts/start.sh        # deploy: load the newest dist/*.tar and run it as container agentry-web
 ```
+
+**Monitoring a server.** [docs/monitoring.md](docs/monitoring.md) explains health, logs, traces and metrics from zero, with a Grafana to try in `deploy/monitoring/`.
 
 **Running from the published images (no repository).** `deploy/compose.yaml` runs Agentry from GHCR; each Agentry Web release attaches it (web tag pinned) with `agentry.env.example`.
 

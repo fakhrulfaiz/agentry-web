@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
 import type { Bot, OAIAgentSession, OAIListResponse, OAIProject, Room } from '@/api/types'
 import { groupSessions } from '@/ui/shell/group'
+import { BOTS_OFF_RUN, withFeatures } from '../helpers/features'
 import { bridgeFetch, startMockApi, type MockApi } from '../helpers/mock-api-flow'
 
 const nav = vi.hoisted(() => ({ pathname: '/', push: vi.fn() }))
@@ -211,7 +212,7 @@ describe('Sidebar', () => {
     await user.click(screen.getByRole('button', { name: 'View options' }))
     await user.click(await screen.findByRole('menuitemradio', { name: 'Sandbox' }))
     expect(await within(await screen.findByRole('group', { name: 'GPU box' })).findByRole('link', { name: 'On the GPU' })).toBeInTheDocument()
-    expect(within(group('Server')).getByRole('link', { name: 'On the server' })).toBeInTheDocument()
+    expect(within(group('No sandbox')).getByRole('link', { name: 'On the server' })).toBeInTheDocument()
     unmount()
     render(<Sidebar identity={IDENTITY} />)
     expect(await screen.findByRole('group', { name: 'GPU box' })).toBeInTheDocument()
@@ -413,14 +414,12 @@ describe('Sidebar', () => {
     expect(await screen.findByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
   })
 
-  it('puts the collapse button before the Agentry wordmark and the mode switch after it', async () => {
+  it('puts the collapse button before the Agentry wordmark', async () => {
     apiMock.listSessions.mockResolvedValue(page([]))
     render(<Sidebar identity={IDENTITY} />)
     const collapse = await screen.findByRole('button', { name: 'Collapse sidebar' })
     const wordmark = screen.getByRole('link', { name: 'Agentry' })
-    const modeSwitch = screen.getByRole('radiogroup', { name: 'Chat or Bot mode' })
     before(collapse, wordmark)
-    before(wordmark, modeSwitch)
   })
 
   it.each([
@@ -571,7 +570,7 @@ describe('Sidebar', () => {
     }
 
     const confirm = await openDelete()
-    expect(within(confirm).getByText(/Website work/)).toBeInTheDocument()
+    expect(within(confirm).getByText(/Website work.*chats stay/)).toBeInTheDocument()
     expect(apiMock.deleteProject).not.toHaveBeenCalled()
     await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
@@ -581,7 +580,8 @@ describe('Sidebar', () => {
     apiMock.deleteProject.mockRejectedValueOnce(new ApiError(409, 'project_has_sessions', 'Project has sessions'))
     const refused = await openDelete()
     await user.click(within(refused).getByRole('button', { name: 'Delete' }))
-    expect(refused).toHaveTextContent('Project has sessions')
+    // An older API cannot keep the chats: say what to do, in words.
+    expect(refused).toHaveTextContent('Move its chats out first, or archive it.')
     expect(projectRow('Website work')).toBeInTheDocument()
     await user.click(within(refused).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
@@ -694,7 +694,7 @@ describe('Sidebar', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Launch project')
     await user.click(within(dialog).getByRole('combobox', { name: 'Default agent' }))
     await user.click(await screen.findByRole('option', { name: 'Research' }))
-    await user.click(within(dialog).getByRole('combobox', { name: 'Runs in' }))
+    await user.click(within(dialog).getByRole('combobox', { name: 'Sandbox' }))
     await user.click(await screen.findByRole('option', { name: 'Python data' }))
     await user.click(within(dialog).getByRole('switch', { name: 'Pinned' }))
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
@@ -794,9 +794,8 @@ describe('Sidebar with the mock API', () => {
     expect((await real.api!.listProjects({ status: 'active' })).data).toEqual([])
     expect((await real.api!.listProjects({ status: 'archived' })).data.map((p) => p.id)).toEqual([created.id])
     expect((await real.api!.unarchiveProject(created.id)).status).toBe('active')
-    await expect(real.api!.deleteProject(created.id)).rejects.toMatchObject({ status: 409, code: 'project_has_sessions' })
-    await real.api!.setSessionProject(filed.id, null)
-    expect(await real.api!.deleteProject(created.id)).toEqual({ id: created.id, object: 'project.deleted', deleted: true })
+    expect(await real.api!.deleteProject(created.id)).toEqual({ id: created.id, object: 'project.deleted', deleted: true, unfiled: 1 })
+    expect((await real.api!.getSession(filed.id)).project_id).toBeNull()
     await expect(real.api!.getProject(created.id)).rejects.toMatchObject({ status: 404 })
   }, 20_000)
 })
@@ -810,7 +809,7 @@ describe('Shell', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('renders the sidebar as a drawer below 768px', async () => {
+  it('has the sidebar as a menu below 768px, its profile outside the list that scrolls', async () => {
     setViewport(true)
     apiMock.listSessions.mockResolvedValue(page([session('s1', 'Plan the launch')]))
     const user = userEvent.setup()
@@ -818,15 +817,39 @@ describe('Shell', () => {
     await waitFor(() => expect(apiMock.listSessions).toHaveBeenCalled())
     expect(screen.queryByRole('link', { name: 'Plan the launch' })).not.toBeInTheDocument()
 
-    const toggle = screen.getAllByRole('button').find((b) => /navigation|menu/i.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))
-    expect(toggle).toBeDefined()
-    await user.click(toggle!)
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
     const drawer = await screen.findByRole('dialog')
-    expect(await within(drawer).findByRole('link', { name: 'Plan the launch' })).toBeInTheDocument()
+    const list = within(drawer).getByTestId('phone-menu-list')
+    expect(await within(list).findByRole('link', { name: 'Plan the launch' })).toBeInTheDocument()
+    expect(within(list).queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(within(drawer).getByRole('button', { name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('keeps the page mounted when the window crosses 768px', async () => {
+    let mobile = false
+    const listeners = new Set<() => void>()
+    window.matchMedia = ((query: string) => ({
+      get matches() { return mobile && query.includes('768') },
+      media: query,
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+      addListener: () => {},
+      removeListener: () => {},
+    })) as unknown as typeof window.matchMedia
+    render(<Shell identity={IDENTITY} settings={{ theme: 'system', canConfigureChannels: false }}><input aria-label="Page state" /></Shell>)
+    const field = screen.getByRole('textbox', { name: 'Page state' })
+    for (const next of [true, false]) {
+      act(() => {
+        mobile = next
+        for (const listener of [...listeners]) listener()
+      })
+      // The same element, so whatever the page holds is still there.
+      expect(screen.getByRole('textbox', { name: 'Page state' })).toBe(field)
+    }
   })
 })
 
-describe('Bots mode', () => {
+describe.skipIf(BOTS_OFF_RUN)('Bots mode', () => {
   const botContacts: Bot[] = [{
     id: 'bot_ada', bot_id: 'bot_ada', object: 'bot', source_agent_id: null,
     name: 'Ada', description: null, handle: 'ada', greeting: null, social_prompt: null,
@@ -848,12 +871,12 @@ describe('Bots mode', () => {
     apiMock.listRooms.mockResolvedValue({ object: 'list', data: rooms })
   }
 
-  it('offers a Chat/Bot switch in the sidebar and navigates when Bot is chosen', async () => {
+  it('offers a Chat/Bot switch in the phone menu and navigates when Bot is chosen', async () => {
     apiMock.listSessions.mockResolvedValue(page([session('s1', 'Plan the launch')]))
-    render(<Sidebar identity={IDENTITY} />)
+    render(<Sidebar identity={IDENTITY} isPhone />)
     const user = userEvent.setup()
-    const bot = await screen.findByRole('radio', { name: 'Bot' })
-    expect(screen.getByRole('radio', { name: 'Chat' })).toHaveAttribute('aria-checked', 'true')
+    const bot = await screen.findByRole('radio', { name: 'Bots', hidden: true })
+    expect(screen.getByRole('radio', { name: 'Chats', hidden: true })).toHaveAttribute('aria-checked', 'true')
     await user.click(bot)
     expect(nav.push).toHaveBeenCalledWith('/bots')
   })
@@ -868,20 +891,20 @@ describe('Bots mode', () => {
     expect(screen.queryByText('Workspace')).not.toBeInTheDocument()
   })
 
-  it('puts the five library pages in an icon row above the profile, the same order in both modes', async () => {
-    const dock = () => within(screen.getByRole('navigation', { name: 'Library' })).getAllByRole('link').map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])
+  it("puts the pages of each mode in the phone's menu by name, the rest behind More", async () => {
+    const links = () => screen.getAllByRole('link', { hidden: true }).map((a) => a.getAttribute('href'))
     nav.pathname = '/'
-    const chat = render(<Sidebar identity={IDENTITY} />)
-    expect(dock()).toEqual([['Kanban', '/kanban'], ['Plugins', '/plugins'], ['Sandboxes', '/sandboxes'], ['Published', '/published'], ['Memory', '/memory']])
-    expect(screen.queryByText('More')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Artifacts' })).toHaveAttribute('href', '/artifacts')
+    const chat = render(<Sidebar identity={IDENTITY} isPhone />)
+    expect(links()).toEqual(expect.arrayContaining(['/', '/agents', '/workflows', '/artifacts']))
+    await userEvent.setup().click(screen.getByText('More'))
+    expect(await screen.findByRole('button', { name: 'Kanban', hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Plugins', hidden: true })).toBeInTheDocument()
     chat.unmount()
     nav.pathname = '/bots/memory'
-    render(<Sidebar identity={IDENTITY} />)
-    expect(dock()).toEqual([['Files', '/bots/files'], ['Apps', '/bots/apps'], ['Computers', '/bots/computers'], ['Published', '/bots/published'], ['Memory', '/bots/memory']])
-    expect(screen.getByRole('link', { name: 'Memory' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Routines' })).toHaveAttribute('href', '/bots/scheduled')
-    expect(screen.getByRole('link', { name: 'Kanban' })).toHaveAttribute('href', '/bots/kanban')
+    render(<Sidebar identity={IDENTITY} isPhone />)
+    expect(links()).toEqual(expect.arrayContaining(['/bots/office', '/bots/kanban', '/bots/scheduled']))
+    // A page behind More is still named where you are.
+    expect(screen.getByText('More: Memory')).toBeInTheDocument()
   })
 
   it('lists two-line bot rows, each opening that bot’s chat, and no group rooms', async () => {
@@ -919,11 +942,27 @@ describe('Bots mode', () => {
     expect(apiMock.createRoom).not.toHaveBeenCalled()
   })
 
+  it('with bots off has no Bot mode switch, no roster and no /bots links', async () => {
+    nav.pathname = '/bots'
+    const { container } = render(withFeatures({ bots: false })(<Sidebar identity={IDENTITY} isPhone />))
+    expect(screen.queryByRole('radiogroup', { name: 'Chat or Bot mode', hidden: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Search bots', hidden: true })).not.toBeInTheDocument()
+    expect(container.querySelector('a[href^="/bots"]')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Agents', hidden: true })).toBeInTheDocument()
+    expect(apiMock.listBots).not.toHaveBeenCalled()
+  })
+
+  it('with bots on shows the Bot mode switch', async () => {
+    render(withFeatures({ bots: true })(<Sidebar identity={IDENTITY} isPhone />))
+    expect(await screen.findByRole('radiogroup', { name: 'Chat or Bot mode', hidden: true })).toBeInTheDocument()
+  })
+
   it('hides the floating Ask Agentry launcher and shortcut in the Bots area', () => {
     nav.pathname = '/bots'
     askAgentryStore.reset()
     render(<Shell identity={IDENTITY} settings={{ theme: 'system', canConfigureChannels: false }}>content</Shell>)
-    expect(screen.queryByRole('button', { name: 'Ask Agentry' })).not.toBeInTheDocument()
+    // The chat list stays loaded, hidden, behind the Bots panel; its own button is not the floating one.
+    expect(screen.queryAllByRole('button', { name: 'Ask Agentry' }).filter((button) => button.closest('[data-testid="panel-host"]') === null)).toEqual([])
     fireEvent.keyDown(window, { key: 'a', ctrlKey: true, shiftKey: true })
     expect(askAgentryStore.get().isOpen).toBe(false)
   })

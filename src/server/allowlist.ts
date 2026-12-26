@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'coding-agents', 'harnesses', 'external', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features', 'devices', 'screen', 'addons', 'sandbox-services', 'computers', 'sandbox-default', 'storage', 'monitoring'])
 
-type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'workflow' | 'workflow_part' }
+type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'device' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'coding_agent' | 'workflow' | 'workflow_part' | 'screen_app' | 'external_provider' | 'external_agent' | 'addon' | 'sandbox_service' | 'own_computer' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -24,11 +24,13 @@ const APP_TOOL = { id: 'app_tool' } as const
 const PROJECT = { id: 'project' } as const
 const SIGN_IN = { id: 'sign_in' } as const
 const CODING_TOOL = { id: 'coding_tool' } as const
+const CODING_AGENT = { id: 'coding_agent' } as const
 const NOTE = { id: 'note' } as const
 const SOURCE = { id: 'source' } as const
 const CHANNEL = { id: 'channel' } as const
 const DEPARTMENT = { id: 'department' } as const
 const CHANNEL_PROVIDER = { id: 'channel_provider' } as const
+const DEVICE = { id: 'device' } as const
 const TERMINAL = { id: 'terminal' } as const
 const VAULT_SECRET = { id: 'vault_secret' } as const
 const VAULT_REQUEST = { id: 'vault_request' } as const
@@ -36,6 +38,7 @@ const MACHINE = { id: 'machine' } as const
 const TURN = { id: 'turn' } as const
 const JOB = { id: 'job' } as const
 const BOT = { id: 'bot' } as const
+const SCREEN_APP = { id: 'screen_app' } as const
 const ROOM = { id: 'room' } as const
 const REPLAY = { id: 'replay' } as const
 const PRESET = { id: 'preset' } as const
@@ -53,6 +56,7 @@ const SOURCE_ID = /^lsrc_[a-f0-9]{32}$/
 const DEPARTMENT_ID = /^dept_[a-f0-9]{32}$/
 const CHANNEL_ID = /^chb_[a-f0-9]{32}$/
 const CHANNEL_PROVIDER_ID = /^[a-z][a-z0-9-]{0,39}$/
+const DEVICE_ID = /^[0-9a-f-]{36}$/
 /** Sandbox snapshot ids. */
 const SNAPSHOT_ID = /^snap_[a-f0-9]{32}$/
 /** Learned note ids. */
@@ -61,6 +65,11 @@ const NOTE_ID = /^note_[a-f0-9]{32}$/
 const WORKFLOW_ID = /^wf_[a-f0-9]{32}$/
 /** Registry MCP server ids. */
 const MCP_SERVER_ID = /^mcps_[a-f0-9]{32}$/
+/** Add-on ids. */
+const ADDON_ID = /^addon_[a-f0-9]{32}$/
+/** Sandbox service ids; `default` is the one set on the server. */
+const OWN_COMPUTER_ID = /^cmp_[a-f0-9]{1,64}$/
+const SANDBOX_SERVICE_ID = /^(?:default|sbs_[a-f0-9]{32})$/
 /** Kanban card ids. */
 const KANBAN_CARD_ID = /^kb_[a-f0-9]{32}$/
 
@@ -70,6 +79,14 @@ const KANBAN_CARD_ID = /^kb_[a-f0-9]{32}$/
  */
 const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'tools'] },
+  // Which optional parts of Agentry (bots) the API has on.
+  { methods: ['GET'], segments: ['agents', 'features'] },
+  // Computer use settings (desktop app): apps the person allowed or refused, and the real mouse and keyboard.
+  { methods: ['GET'], segments: ['agents', 'screen'] },
+  { methods: ['GET'], segments: ['agents', 'screen', 'apps'] },
+  { methods: ['DELETE'], segments: ['agents', 'screen', 'apps', SCREEN_APP] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'screen', 'system-input'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'screen', 'own-display'] },
   // Agent import: a draft from a GitHub/gist link or pasted text; nothing is saved.
   { methods: ['POST'], segments: ['agents', 'import'] },
   // Agent Library sources (label + GitHub folder or gist) and their agent files; adding one goes through import.
@@ -105,6 +122,7 @@ const RULES: readonly Rule[] = [
   { methods: ['DELETE'], segments: ['agents', 'files', FILE] },
   // Sandboxes: providers, templates, environments and their files. File bytes have their own route.
   { methods: ['GET'], segments: ['agents', 'environments', 'providers'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'environments', 'elsewhere'] },
   { methods: ['GET'], segments: ['agents', 'environments', 'runtimes'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'environments', 'templates'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'environments', 'templates', TEMPLATE] },
@@ -159,6 +177,24 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'mcp_servers', { id: 'mcp_server' }] },
   { methods: ['POST'], segments: ['agents', 'mcp_servers', { id: 'mcp_server' }, 'test'] },
   { methods: ['POST'], segments: ['agents', 'mcp_servers', { id: 'mcp_server' }, 'call'] },
+  // Add-ons: programs that bring chat tools and workflow steps (the POST carries their key to the API, which never gives it back).
+  { methods: ['GET', 'POST'], segments: ['agents', 'addons'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'sandbox-services'] },
+  { methods: ['POST'], segments: ['agents', 'sandbox-services', 'test'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'sandbox-services', { id: 'sandbox_service' }] },
+  { methods: ['POST'], segments: ['agents', 'sandbox-services', { id: 'sandbox_service' }, 'check'] },
+  { methods: ['POST'], segments: ['agents', 'sandbox-default'] },
+  // Voice: its state, where speech becomes text, the model's download, and one recording to text.
+  { methods: ['GET', 'POST'], segments: ['agents', 'voice'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'voice', 'setup'] },
+  { methods: ['POST'], segments: ['audio', 'transcriptions'] },
+  // The person's own computers: list, a code to connect one, stop sharing, remove.
+  { methods: ['GET'], segments: ['agents', 'computers'] },
+  { methods: ['POST'], segments: ['agents', 'computers', 'codes'] },
+  { methods: ['POST'], segments: ['agents', 'computers', { id: 'own_computer' }, 'stop'] },
+  { methods: ['DELETE'], segments: ['agents', 'computers', { id: 'own_computer' }] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'addons', { id: 'addon' }] },
+  { methods: ['POST'], segments: ['agents', 'addons', { id: 'addon' }, 'check'] },
   // Self-learning: availability, an agent's notes and learned skills (review, edit, forget).
   { methods: ['GET'], segments: ['agents', 'learning'] },
   { methods: ['GET'], segments: ['agents', 'learning', 'usage'] },
@@ -173,6 +209,18 @@ const RULES: readonly Rule[] = [
   { methods: ['PUT', 'DELETE'], segments: ['agents', 'vault', 'sources', 'bitwarden'] },
   { methods: ['POST'], segments: ['agents', 'vault', 'sources', 'bitwarden', 'refresh'] },
   { methods: ['GET'], segments: ['agents', 'vault', 'sources', 'bitwarden', 'items'] },
+  // Storage (each owner): used space, clearing leftovers of deleted chats, auto-delete.
+  { methods: ['GET'], segments: ['agents', 'storage'] },
+  { methods: ['POST'], segments: ['agents', 'storage', 'clear'] },
+  { methods: ['GET', 'PUT'], segments: ['agents', 'storage', 'auto-delete'] },
+  // Monitoring (admins; the API answers 403 to anyone else). `/metrics` itself is never proxied.
+  { methods: ['GET'], segments: ['agents', 'monitoring', 'health'] },
+  { methods: ['GET', 'DELETE'], segments: ['agents', 'monitoring', 'logs'] },
+  { methods: ['GET'], segments: ['agents', 'monitoring', 'logs', 'download'] },
+  { methods: ['GET', 'PUT'], segments: ['agents', 'monitoring', 'logs', 'settings'] },
+  { methods: ['GET', 'PUT'], segments: ['agents', 'monitoring', 'tracing'] },
+  { methods: ['POST'], segments: ['agents', 'monitoring', 'tracing', 'test'] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'monitoring', 'metrics'] },
   // Who is signed in, and the admin-only machine routes (the API answers 403 to anyone else).
   { methods: ['GET'], segments: ['agents', 'me'] },
   { methods: ['GET'], segments: ['agents', 'desktop-options'] },
@@ -224,12 +272,26 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'model-providers'] },
   { methods: ['POST', 'DELETE'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER] },
   { methods: ['POST'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER, 'discover'] },
+  { methods: ['POST'], segments: ['agents', 'model-providers', CHANNEL_PROVIDER, 'check'] },
   // Coding tools (Claude Code, Codex, ...): list, preferred tool, default model, sign-in (the token stays in the API), sign out.
   { methods: ['GET', 'POST'], segments: ['agents', 'coding-tools'] },
   { methods: ['POST', 'DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL] },
+  { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'models'] },
+  { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'key'] },
   { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in'] },
   { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in', 'complete'] },
   { methods: ['DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in', SIGN_IN] },
+  // What can drive a chat, and the owner's own ACP agents (add, change, remove, check). Environment values go up and are never returned.
+  { methods: ['GET'], segments: ['agents', 'harnesses'] },
+  // What an external agent is made of; its `runs_on` value is the two segments.
+  { methods: ['GET'], segments: ['agents', 'external', { id: 'external_provider' }, { id: 'external_agent' }, 'inside'] },
+  { methods: ['GET'], segments: ['agents', 'devices'] },
+  { methods: ['POST'], segments: ['agents', 'devices', 'pairing'] },
+  { methods: ['DELETE'], segments: ['agents', 'devices', DEVICE] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'coding-agents'] },
+  { methods: ['POST'], segments: ['agents', 'coding-agents', 'check'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'coding-agents', CODING_AGENT] },
+  { methods: ['POST'], segments: ['agents', 'coding-agents', CODING_AGENT, 'check'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'projects'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'projects', PROJECT] },
   { methods: ['POST'], segments: ['agents', 'projects', PROJECT, 'archive'] },
@@ -244,6 +306,7 @@ const RULES: readonly Rule[] = [
   // Browser take-over: take or hand back control, and the user's input while they have it.
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'browser', 'control'] },
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'browser', 'input'] },
+  { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'browser', 'open'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'turns'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'subagents'] },
   // Work sent straight to a coding tool (no model turn), and stopping a helper or coding run.
@@ -270,6 +333,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'PUT', 'DELETE'], segments: ['agents', 'workflows', WORKFLOW] },
   { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'pause'] },
   { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'triggers', PART, 'reset-hook'] },
+  { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'files'] },
   { methods: ['GET'], segments: ['agents', 'workflows', WORKFLOW, 'versions'] },
   { methods: ['POST'], segments: ['agents', 'workflows', WORKFLOW, 'versions', PART, 'restore'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'workflows', WORKFLOW, 'runs'] },
@@ -308,6 +372,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST'], segments: ['rooms'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['rooms', ROOM] },
   { methods: ['GET', 'POST'], segments: ['rooms', ROOM, 'messages'] },
+  { methods: ['POST'], segments: ['rooms', ROOM, 'messages', ROOM, 'send_now'] },
   { methods: ['POST'], segments: ['rooms', ROOM, 'stop'] },
 ]
 
@@ -318,12 +383,16 @@ function matches(rule: Segment, part: string): boolean {
   if (rule.id === 'note') return NOTE_ID.test(part)
   if (rule.id === 'mcp_server') return MCP_SERVER_ID.test(part)
   if (rule.id === 'kanban_card') return KANBAN_CARD_ID.test(part)
+  if (rule.id === 'addon') return ADDON_ID.test(part)
+  if (rule.id === 'own_computer') return OWN_COMPUTER_ID.test(part)
+  if (rule.id === 'sandbox_service') return SANDBOX_SERVICE_ID.test(part)
   if (rule.id === 'workflow') return WORKFLOW_ID.test(part)
   if (rule.id === 'snapshot') return SNAPSHOT_ID.test(part)
   if (rule.id === 'source') return SOURCE_ID.test(part)
   if (rule.id === 'department') return DEPARTMENT_ID.test(part)
   if (rule.id === 'channel') return CHANNEL_ID.test(part)
   if (rule.id === 'channel_provider') return CHANNEL_PROVIDER_ID.test(part)
+  if (rule.id === 'device') return DEVICE_ID.test(part)
   // `test` is a route, never a machine id.
   if (rule.id === 'machine') return part !== 'test'
   if (rule.id === 'index') return INDEX_SEGMENT.test(part)

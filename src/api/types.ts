@@ -164,7 +164,8 @@ export interface OAIAgent {
   instructions: string | null
   /** One-line summary for menus, cards and the delegation catalog; legacy records fall back to metadata/instructions. */
   description?: string
-  model: string
+  /** With `runs_on`, that agent's own model; null is its default. */
+  model: string | null
   metadata: Record<string, string>
   tools: OAIToolConfig[]
   /** Host tool mask: `allow` keeps only these names, `deny` hides these. */
@@ -177,6 +178,10 @@ export interface OAIAgent {
   send_policy?: 'ask' | 'auto' | null
   /** The web browser (sandbox chats only); `true` always, `false` never, absent or `null` auto (when the chat's sandbox has the browser). */
   browser?: boolean | null
+  /** This computer's screen (desktop app, chats on This computer): asked first in each chat. */
+  screen?: boolean | null
+  /** The person's own computers, by the windows they share in Agentry Link. */
+  computers?: 'off' | 'look' | 'use' | null
   /** Which saved agents this one may delegate to; absent means Any with no ids. */
   delegation?: AgentDelegation | null
   /** Per-agent learning (omitted means all off). */
@@ -187,13 +192,17 @@ export interface OAIAgent {
   preset?: string | null
   tool_groups?: ToolGroupModes | null
   /** Ids of the owner's registry MCP servers this agent uses. */
-  mcp_servers?: string[]
+  mcp_servers?: string[] | null
   /** When tools ask before running (default `ask`). */
   approval_mode?: ApprovalMode
   /** Keys remembered by Always allow (at most 50). */
   always_allow?: string[]
   /** Coding goes to a signed-in coding tool; this agent's own file-writing and command tools are removed. */
   hand_over_coding?: boolean
+  /** The agent that is this agent's or bot's brain: every plain message goes to it. Null: Agentry's own loop on purpose; absent: follows the owner's default brain. */
+  brain?: { tool: string; model?: string | null } | null
+  /** The agent outside Agentry that answers (an id from `/agents/harnesses`), never beside `brain`. Null: Agentry's own loop on purpose; absent: not chosen. */
+  runs_on?: string | null
 }
 
 /** How much a chat, agent or bot asks before acting: `ask`, auto-accept `edits`, or `full` access. */
@@ -293,8 +302,9 @@ export interface AgentLearning {
 
 /** Body for `POST /v1/agents` (and, with every field optional, `POST /v1/agents/{id}`). */
 export interface CreateAgentParams {
-  mcp_servers?: string[]
-  model: string
+  mcp_servers?: string[] | null
+  /** Null only beside `runs_on`: that agent's own default. */
+  model: string | null
   name?: string | null
   instructions?: string | null
   metadata?: Record<string, string> | null
@@ -305,6 +315,10 @@ export interface CreateAgentParams {
   apps?: AgentAppGrants | null
   send_policy?: 'ask' | 'auto' | null
   browser?: boolean | null
+  /** This computer's screen (desktop app, chats on This computer): asked first in each chat. */
+  screen?: boolean | null
+  /** The person's own computers, by the windows they share in Agentry Link. */
+  computers?: 'off' | 'look' | 'use' | null
   description?: string | null
   delegation?: AgentDelegation | null
   learning?: AgentLearningSettings | null
@@ -314,11 +328,16 @@ export interface CreateAgentParams {
   tool_groups?: ToolGroupModes | null
   /** Hand coding to a signed-in coding tool: this agent's own file-writing and command tools are removed. */
   hand_over_coding?: boolean
+  /** The agent that is this agent's or bot's brain: every plain message goes to it. Null: Agentry's own loop on purpose; absent: follows the owner's default brain. */
+  brain?: { tool: string; model?: string | null } | null
+  /** The agent outside Agentry that answers, never beside `brain`. */
+  runs_on?: string | null
 }
-export type UpdateAgentParams = Partial<CreateAgentParams>
+/** On update, `'default'` for `brain` or `runs_on` removes the agent's own choice, so it follows the owner's default brain again. */
+export type UpdateAgentParams = Omit<Partial<CreateAgentParams>, 'brain'> & { brain?: { tool: string; model?: string | null } | 'default' | null }
 
 /** A draft agent from `POST /v1/agents/import`: create params whose model may be missing. */
-export type AgentDraft = Omit<CreateAgentParams, 'model'> & { model?: string }
+export type AgentDraft = Omit<CreateAgentParams, 'model'> & { model?: string | null }
 
 /** `POST /v1/agents/import` answer: a draft, or a GitHub folder's agent files to pick from. */
 export type AgentImportResult =
@@ -529,6 +548,10 @@ export interface OAISubagent {
   transcript_id?: string
   /** Coding runs only: the user sent the task straight to the tool with `@` (no model call started it). */
   direct?: boolean
+  /** Coding runs only: the agent is the chat's brain, so the run is the reply itself and not work handed over. */
+  brain?: boolean
+  /** Coding runs only: it has used the chat's browser. */
+  used_browser?: boolean
   /** Coding runs only: the full task text. */
   task?: string
   /** Coding runs only: the run's own status word (`status` stays `active` or `closed`). */
@@ -768,7 +791,11 @@ export interface CommandRunResponse {
 }
 
 /** One saved item, with the child id when it belongs to a subagent (`GET .../items`). */
-export type StoredSessionItem = OAISessionItem & { subagent_id?: string }
+export type StoredSessionItem = OAISessionItem & {
+  subagent_id?: string
+  /** Runs of coding agents only: the call that started the agent's own helper this item belongs to. */
+  parent_call_id?: string
+}
 
 /** User, assistant, or system input message. */
 export interface OAIInputMessage {
@@ -800,7 +827,8 @@ export type OAIInputEvent =
 
 /** Body for `POST /v1/agents/sessions`. */
 export interface CreateSessionParams {
-  agent?: { model?: string; [key: string]: unknown }
+  /** `runs_on` with that agent's own `model` (null: its default); neither of them follows the owner's default. */
+  agent?: { model?: string | null; runs_on?: string | null; [key: string]: unknown }
   agent_id?: string
   metadata?: Record<string, string> | null
   input?: string | OAIInputMessage[]
@@ -867,7 +895,7 @@ export interface CreateScheduleParams {
   timing: ScheduleTiming
   session_id?: string
   agent_id?: string
-  agent?: { model?: string; reasoning?: { effort?: ReasoningEffort }; instructions?: string }
+  agent?: { model?: string | null; /** Null: Agentry's own loop, for a saved agent that runs outside. */ runs_on?: string | null; reasoning?: { effort?: ReasoningEffort }; instructions?: string }
   /** `EnvironmentConfig`; ignored by the server when `session_id` is set. No UI sets it. */
   environment?: OAIEnvironmentConfig
   notify_on_finish?: boolean
@@ -911,9 +939,11 @@ export interface BotProfile {
   mascot_face?: BotMascotFace
   /** Department folder; `null` or absent means the Bots section. */
   department_id?: string | null
-  /** The crowned Agentry bot; read-only. */
+  /** The crowned Agentry bot: its name, look and brief are fixed. */
   crowned?: boolean
   presence: BotPresence
+  /** The server this bot was moved to; it is paused here. */
+  moved_to?: string
   /** `null` means every bot of this owner; otherwise an explicit allow-list. */
   contact_scope: string[] | null
   /** Sandbox environment the bot works in; `null` runs on this server. */
@@ -928,6 +958,11 @@ export interface BotProfile {
   hand_over_coding?: boolean
   created_at: number
   updated_at: number
+  /** The agent that is this bot's brain, its own or the owner's default; null: Agentry's own loop. Absent from an older API. */
+  brain?: { tool: string; model?: string | null } | null
+  /** The agent outside Agentry that answers for this bot, its own or the owner's default, with `model` as that agent's model. */
+  runs_on?: string | null
+  model?: string | null
 }
 
 /** What kind of computer a bot works on. */
@@ -937,6 +972,8 @@ export type BotComputerKind = 'shared' | 'own' | 'desktop' | 'sandbox' | 'server
 export interface BotComputerSetting {
   kind: BotComputerKind
   environment_id: string | null
+  /** The sandbox service it is on. */
+  service_id?: string
 }
 
 /** How a bot's computer is right now. */
@@ -945,6 +982,7 @@ export type BotComputerState = 'ready' | 'asleep' | 'starting' | 'unreachable' |
 /** One row of `GET /v1/agents/bots/computers`: a bot's computer, or a chat whose override differs. */
 export interface BotComputer {
   bot_id: string
+  service_id?: string
   room_id?: string
   kind: BotComputerKind
   environment_id: string | null
@@ -987,7 +1025,7 @@ export interface UpdateBotParams {
   presence?: BotPresence
   contact_scope?: string[] | null
   environment_id?: string | null
-  computer?: { kind: BotComputerKind; environment_id?: string | null }
+  computer?: { kind: BotComputerKind; environment_id?: string | null; service_id?: string }
   record_screen?: boolean
   approval_mode?: ApprovalMode
   always_allow?: string[]
@@ -1025,7 +1063,9 @@ export interface Room {
   /** True while one turn owns the room; new lines queue instead of running in parallel. */
   busy: boolean
   /** This chat's own computer, or `null`/absent to use the bot's. */
-  computer?: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null } | null
+  computer?: { kind: 'shared' | 'sandbox' | 'server'; environment_id?: string | null; service_id?: string } | null
+  /** `app`: a chat of the Ask Agentry button, where Agentry has its setup tools. Absent: a chat in Bot mode or a channel. */
+  place?: 'app'
   created_at: string
   updated_at: string
 }
@@ -1042,6 +1082,20 @@ export interface ActionRecord {
   answer?: string
 }
 
+/** A file sent with a room line. */
+export interface RoomFile {
+  id: string
+  name: string
+  media_type: string
+  bytes: number
+}
+
+/** The page of the app a room line was sent from. */
+export interface RoomPage {
+  path: string
+  title?: string
+}
+
 export interface RoomMessage {
   id: string
   object: 'room.message'
@@ -1056,6 +1110,10 @@ export interface RoomMessage {
   reply_to?: string
   /** On an `approval` line: the action asked, and how it ended once it has. */
   action?: ActionRecord
+  /** On your line: the files sent with it (`text` may then be empty). */
+  files?: RoomFile[]
+  /** On your line: the page it was sent from. */
+  page?: RoomPage
   /** The API marks a line that is still waiting in the room queue. */
   queued?: boolean
   created_at: string
@@ -1075,6 +1133,7 @@ export interface RoomMessageList {
 export interface CreateRoomParams {
   name?: string | null
   member_bot_ids: string[]
+  place?: 'app' | undefined
 }
 
 /** Answer to a posted line: who will answer, or why the line was queued/refused. */
@@ -1359,6 +1418,7 @@ export type SnapshotLevel = 'workspace' | 'disk' | 'memory'
 /** A saved copy of a sandbox (`GET /agents/environments/{id}/snapshots`). It outlives its environment. */
 export interface EnvironmentSnapshot {
   id: string
+  service_id?: string
   object: 'snapshot'
   /** The environment it was taken from; null once that environment was deleted, and for an uploaded snapshot. */
   environment_id: string | null
@@ -1374,8 +1434,95 @@ export interface EnvironmentSnapshot {
 }
 
 /** One place an Agentry Sandbox can run (a Docker host). */
+/** An Agentry Sandbox service this Agentry uses. Its key never leaves the API. */
+export interface SandboxService {
+  id: string
+  object: 'agent.sandbox_service'
+  name: string
+  /** Set on the server (`AGENTRY_SANDBOX_URL`); it cannot be changed here. */
+  managed: boolean
+  is_default: boolean
+  /** `no_chat_helper`: sandboxes start, but Agentry chats cannot run in them. */
+  state: 'ready' | 'down' | 'no_chat_helper'
+  code?: string
+  message?: string
+  /** Admins only, like `sandboxes`. */
+  address?: string
+  sandboxes?: number
+  /** Connected with the person's own key where several people sign in. */
+  only_you?: boolean
+  /** Whose key Agentry was given; absent when the service is too old to say. */
+  key?: SandboxKeyKind
+}
+
+export type SandboxKeyKind = { kind: 'service' } | { kind: 'access'; owner: string }
+
+/** A sandbox of the person that this Agentry did not make. */
+export interface ElsewhereSandbox { id: string; name: string; state: string; place: string; created_at: number; service_id?: string }
+
+export interface SandboxServiceList {
+  object: 'list'
+  here: 'computer' | 'server'
+  /** Where new sandboxes go; null is this machine. */
+  default_id: string | null
+  can_manage: boolean
+  data: SandboxService[]
+}
+
+/** Whether speech can become text here, and where that happens. */
+export interface VoiceState {
+  object: 'agent.voice'
+  /** `setup`: the model is not downloaded; `sign_in`: the cloud has no DeepSeek key. */
+  status: 'ready' | 'setup' | 'preparing' | 'failed' | 'sign_in'
+  /** `here`: a model on Agentry's own machine; `deepseek`: a paid cloud that gets the recordings. */
+  place: 'here' | 'deepseek'
+  places: Array<'here' | 'deepseek'>
+  progress: { done: number; total: number | null } | null
+  problem: string | null
+  max_seconds: number
+  can_set_up: boolean
+}
+
+/** One of the person's own computers, connected with Agentry Link. */
+export interface OwnComputer {
+  id: string
+  name: string
+  connected: boolean
+  windows: { id: string; title: string; app: string; minimized: boolean }[]
+  created_at: number
+  service_id: string
+}
+
+export interface OwnComputerList {
+  object: 'list'
+  /** A sandbox service is there to connect one to. */
+  can_connect: boolean
+  /** Names of services that did not answer. */
+  away: string[]
+  data: OwnComputer[]
+}
+
+export interface ComputerCode {
+  code: string
+  /** Unix seconds. */
+  expires_at: number
+  service_id: string
+  address: string
+  /** False: the service is older, so agents get no tools for its computers. */
+  tools: boolean
+}
+
+export interface SandboxServiceTest {
+  ok: boolean
+  chat_helper?: 'ready' | 'missing' | 'unknown'
+  code?: 'invalid-url' | 'insecure' | 'key-empty' | 'refused' | 'timeout' | 'key-rejected' | 'not-sandbox' | 'server-error' | 'one-person'
+  message?: string
+  key?: SandboxKeyKind | null
+}
+
 export interface SandboxPlace {
   id: string
+  service_id?: string
   name: string
   kind: string
   default: boolean
@@ -1454,6 +1601,8 @@ export interface SandboxEnvironment {
   sandbox?: SandboxState
   /** Provider data; a desktop's choice shows as `desktop_browser` (chrome, edge or brave; absent is Chromium) and `desktop_firefox` (`1`). */
   provider_metadata?: Record<string, string>
+  /** Set in the browser: why its sandbox service cannot be asked now. */
+  unreachable?: string
 }
 
 /** Where a sandbox's setup is, while its state is `provisioning`. */
@@ -1683,9 +1832,52 @@ export interface McpServer {
   created_at: number
   updated_at: number
   used_by: McpServerUser[]
+  /** The add-on that brought it: its address and key are the add-on's. */
+  addon_id?: string
+  /** Its add-on is switched off, so no chat has it. */
+  off?: true
 }
 export interface McpServerList { object: 'list'; data: McpServer[] }
 export type McpServerCreateInput = McpServerInput & { description?: string }
+
+// ----- Add-ons (/v1/agents/addons) -----
+
+export interface AddonField {
+  name: string
+  label: string
+  type: 'text' | 'long_text' | 'number' | 'yes_no' | 'choice' | 'file'
+  required?: true
+  default?: string | number | boolean
+  choices?: Array<{ value: string; label: string }>
+  placeholder?: string
+  help?: string
+}
+
+/** A workflow step an add-on brings. */
+export interface AddonNode {
+  name: string
+  title: string
+  description: string
+  icon?: string
+  fields: AddonField[]
+  outputs: Array<{ name: string; type: string; description?: string }>
+  ways?: Array<{ name: string; title: string }>
+}
+
+/** A program that brings chat tools and workflow steps. Its key never leaves the API. */
+export interface Addon {
+  id: string
+  object: 'agent.addon'
+  address: string
+  enabled: boolean
+  manifest: { id: string; name: string; version: string; description: string; open: string | null; servers: Array<{ label: string; title: string; path: string }>; nodes: AddonNode[] }
+  /** Registry MCP server ids, by the label the add-on gives them. */
+  servers: Record<string, string>
+  last_check: { ok: boolean; error: string | null; at: number }
+  open_url: string | null
+  created_at: number
+  updated_at: number
+}
 
 export type McpTestErrorCode = 'unauthorized' | 'not_found' | 'unreachable' | 'timeout' | 'command_failed' | 'invalid'
 
@@ -1711,6 +1903,8 @@ export interface Me {
   is_admin: boolean
   /** The API can reach the sandbox service's admin routes (`AGENTRY_SANDBOX_ADMIN_KEY` is set). */
   can_manage_machines: boolean
+  /** May see logs, tracing, metrics and health; an older API leaves it out. */
+  can_monitor?: boolean
 }
 
 export type MachineKind = 'docker' | 'docker-ssh' | 'ssh-machine' | 'e2b'
@@ -1814,6 +2008,8 @@ export interface UsageRow {
   output_tokens: number
   cached_tokens: number
   turns: number
+  /** Turns that ran while their model had no price. */
+  unpriced_turns?: number
 }
 
 export interface UsageReport {
@@ -1865,7 +2061,7 @@ export interface Problem {
 
 // ---------- Notifications, Published sites, Replays ----------
 
-export type NotificationKind = 'needs_you' | 'problems' | 'schedule_done' | 'usage'
+export type NotificationKind = 'needs_you' | 'problems' | 'schedule_done' | 'usage' | 'workflow'
 
 export interface NotificationDestination {
   binding_id: string
@@ -1970,6 +2166,31 @@ export interface ReplayStepList {
   data: ReplayStep[]
 }
 
+/** One model the pickers list; an unavailable one stays visible, disabled, with the reason. */
+export interface ModelOption {
+  id: string
+  /** Its name when the id says little (a model on the person's own computer). */
+  name?: string
+  available: boolean
+  reason?: string
+  /** Saved as taking images (a provider's list says so for each model). */
+  images?: boolean
+}
+
+/** One capability found by a model check; `null`: could not be told. */
+export interface ModelCheckResult {
+  ok: boolean | null
+  reason?: string
+}
+
+/** What a model check found: text, images, tool calls. */
+export interface ModelCheck {
+  model: string
+  text: ModelCheckResult
+  images: ModelCheckResult
+  tools: ModelCheckResult
+}
+
 /** A model provider the server can call (Settings → Models). */
 export interface ModelProvider {
   id: string
@@ -1978,10 +2199,12 @@ export interface ModelProvider {
   has_key: boolean
   base_url: string | null
   api: string | null
-  models: string[]
+  models: ModelOption[]
   /** The models that are not chat models. */
   model_kinds?: Record<string, ModelKind>
   error: string | null
+  /** Not set here: the person's own computers share these. */
+  managed?: boolean
 }
 
 /** What a model is for: chat unless said otherwise; a decision model only answers a workflow's Decide step. */
@@ -2099,7 +2322,7 @@ export interface MoveKanbanCardParams {
 
 // ----- Workflows (/v1/agents/workflows) -----
 
-export type WorkflowNodeKind = 'trigger' | 'prompt' | 'agent' | 'llm' | 'code' | 'http' | 'set' | 'app' | 'condition' | 'switch' | 'wait' | 'approval' | 'output' | 'text' | 'note' | 'shape'
+export type WorkflowNodeKind = 'trigger' | 'prompt' | 'agent' | 'llm' | 'code' | 'http' | 'set' | 'app' | 'addon' | 'tool' | 'condition' | 'switch' | 'wait' | 'approval' | 'output' | 'text' | 'note' | 'shape'
 export type WorkflowSchedule =
   | { kind: 'every'; minutes: number }
   | { kind: 'at'; at: number }
@@ -2209,9 +2432,155 @@ export interface WorkflowRunDetail {
   steps: WorkflowStep[]
 }
 
+/** A file in a workflow's data. The bytes stay with the API. */
+export interface WorkflowFile {
+  file: string
+  name: string
+  media_type: string
+  bytes: number
+}
+
 export interface WorkflowVersion {
   id: string
   at: number
   kind: 'auto' | 'manual' | 'restore' | 'run'
   revision: number
+}
+export type { FeatureId, Features } from '@/features/parse'
+
+/** One app the person allowed or refused for this computer's screen (DSH's computer use). */
+export interface ScreenApp {
+  id: string
+  name: string
+  state: 'allowed' | 'refused'
+  /** PNG data URL, when the computer gave one. */
+  icon: string | null
+}
+
+/** `GET /agents/screen/apps`; `available` is false when this API has no computer use. */
+export interface ScreenApps {
+  available: boolean
+  persistent: boolean
+  data: ScreenApp[]
+}
+
+/** The display bots have of their own on this computer; `available` is false where it cannot be made. */
+export interface OwnDisplay { on: boolean; available: boolean }
+
+/** Whether requests may use the real mouse and keyboard (one setting for the whole computer). */
+export interface ScreenSystemInput {
+  allowed: boolean
+  writable: boolean
+}
+
+/** One step done on this computer's screen; `at` in milliseconds. */
+export interface ScreenStep { id: number; label: string; status: 'running' | 'done' | 'failed'; at: number }
+/** `GET /agents/screen`; an older API has no `activity`. */
+export interface ScreenState { activity?: ScreenStep[] }
+
+// ---- Storage (`/agents/storage`); times are unix seconds ----
+
+export type StoragePartId = 'folders' | 'history' | 'files'
+
+export interface StorageReport {
+  object: 'storage'
+  measured_at: number | null
+  /** Still being measured: these are the last (or empty) values; ask again shortly. */
+  measuring: boolean
+  parts: Array<{ id: StoragePartId; bytes: number; count: number }>
+  largest_chats: Array<{ session_id: string; title: string; bytes: number }>
+  leftovers: { bytes: number; count: number; newest_at: number | null }
+  /** `null` for a person who is not an admin. */
+  server: { disk_free_bytes: number; disk_total_bytes: number; database_bytes: number; log_bytes: number } | null
+}
+
+export interface StorageClearResult {
+  removed: number
+  freed_bytes: number
+  failed: number
+}
+
+/** Days after which an unused chat or a workflow run is deleted; `null` is never. */
+export interface AutoDeleteDays {
+  chat_days: number | null
+  run_days: number | null
+}
+
+export interface AutoDelete extends AutoDeleteDays {
+  /** What would go now, for the days asked about (or the saved ones). */
+  preview: { chats: number; runs: number }
+  last_run: { at: number; chats: number; runs: number } | null
+}
+
+// ---- Monitoring (`/agents/monitoring`, admins) ----
+
+export type HealthStatus = 'ok' | 'warning' | 'failed'
+
+export interface HealthReport {
+  object: 'health'
+  version: string
+  started_at: number
+  status: HealthStatus
+  checks: Array<{ id: string; status: HealthStatus; detail: string }>
+  turns: { hour: { total: number; failed: number }; day: { total: number; failed: number } }
+  turn_seconds: { p50: number | null; p95: number | null }
+  errors_day: number
+  running: number
+  waiting: number
+  memory_bytes: number
+}
+
+export type LogLevel = 'error' | 'warn' | 'info' | 'debug'
+
+export interface LogEntry {
+  id: string
+  at_ms: number
+  level: LogLevel
+  source: string
+  text: string
+}
+
+export interface LogPage {
+  data: LogEntry[]
+  /** Cursor for older lines, or `null`. */
+  next: string | null
+}
+
+export interface LogSettings {
+  level: LogLevel
+  keep_days: number
+  max_mb: number
+  /** Read only: what the kept logs take now. */
+  bytes: number
+}
+
+export interface TracingSettings {
+  enabled: boolean
+  url: string
+  /** Header values are sealed in the API and never come back. */
+  header_names: string[]
+  include_text: boolean
+  last_sent_at: number | null
+  last_error: string | null
+}
+
+/** A missing `headers` keeps the saved ones; `{}` removes them. */
+export interface TracingInput {
+  enabled: boolean
+  url: string
+  include_text: boolean
+  headers?: Record<string, string>
+}
+
+export interface TracingTest {
+  ok: boolean
+  status: number | null
+  error: string | null
+}
+
+export interface MetricsSettings {
+  enabled: boolean
+  path: string
+  /** Only in the answer that turns metrics on: shown once. */
+  token?: string
 }

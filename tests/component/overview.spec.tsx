@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot, Room } from '@/api/types'
 
@@ -19,7 +19,7 @@ vi.mock('@/api/client', async (importOriginal) => {
   return { ...original, api: { ...original.api, ...apiMock } }
 })
 
-const { OverviewPage } = await import('@/ui/overview/OverviewPage')
+const { OverviewPage } = await import('@/ui/bots/overview/OverviewPage')
 const { resetBotRosterCache } = await import('@/ui/bots/use-bot-roster')
 
 const ada: Bot = {
@@ -61,13 +61,14 @@ describe('Overview', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Needs you' })).toBeInTheDocument())
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     expect(headings).toEqual(['Needs you', 'Working now', 'Your bots'])
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 thing needs you.')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Overview')
+    expect(screen.getByText('1 thing needs you')).toBeInTheDocument()
   })
 
   it('is about bots: agent chats are not listed', async () => {
     setup({ needs: false, sessions: [session('s2', 'in_progress', 'Draft report'), session('s3', 'idle', 'Quarterly notes')] })
     render(<OverviewPage />)
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Nothing needs you.'))
+    await waitFor(() => expect(screen.getByText(/Nothing needs you/)).toBeInTheDocument())
     expect(screen.queryByText('Draft report')).toBeNull()
     expect(screen.queryByText('Quarterly notes')).toBeNull()
   })
@@ -79,7 +80,7 @@ describe('Overview', () => {
     expect(screen.getByRole('button', { name: 'New bot' })).toBeInTheDocument()
   })
 
-  it('lists bots by department with their menu, and can add a bot or a department', async () => {
+  it('lists bots by department with their menu, and can add a bot (departments are added from the bot panel)', async () => {
     setup({ needs: false, sessions: [], bots: [{ ...ada, id: 'bot_boss', name: 'Agentry', handle: 'agentry', crowned: true }, ada, { ...ada, id: 'bot_rex', name: 'Rex', handle: 'rex', department_id: 'dep_ops' }] })
     apiMock.listBotDepartments.mockResolvedValue({ object: 'list', data: [{ id: 'dep_ops', object: 'bot.department', name: 'Operations', position: 0 }] })
     render(<OverviewPage />)
@@ -87,16 +88,18 @@ describe('Overview', () => {
     expect(screen.getByRole('list', { name: 'Bots' })).toHaveTextContent('Ada')
     expect(screen.getByRole('list', { name: 'Agentry' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'New bot' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'New department' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New department' })).toBeNull()
     expect(screen.getAllByRole('button', { name: /Rex/ }).length).toBeGreaterThan(0)
   })
 
-  it('opens with a status sentence and keeps an idle bot as a quiet row with plain text', async () => {
+  it('with nothing working, shows the bots ready instead of an empty Working now', async () => {
     setup({ needs: false, sessions: [] })
     render(<OverviewPage />)
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Nothing needs you.'))
+    await waitFor(() => expect(screen.getByText(/Nothing needs you/)).toBeInTheDocument())
     expect(screen.queryByRole('list', { name: 'Active bots' })).toBeNull()
-    expect(screen.getByRole('link', { name: /Ada/ })).toHaveAttribute('href', expect.stringContaining('bot_ada'))
+    expect(screen.queryByRole('heading', { name: 'Working now' })).toBeNull()
+    const tiles = screen.getByRole('list', { name: 'Ready bots' })
+    expect(within(tiles).getByRole('link', { name: /Ada/ })).toHaveAttribute('href', expect.stringContaining('bot_ada'))
   })
 
   it('leads with a card for a working bot', async () => {

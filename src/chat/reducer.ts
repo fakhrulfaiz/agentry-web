@@ -124,6 +124,8 @@ export type MessageView =
     titled?: boolean
     /** The run was sent straight to the tool with `@`: no call of the model started it. */
     direct?: boolean
+    /** The agent is the chat's brain: the run is the chat's own reply, not work handed over. */
+    brain?: boolean
   }
   | { kind: 'action'; id: string; action: OAIRequiredAction }
   | { kind: 'command'; id: string; name: string; args?: string; ok: boolean; text?: string }
@@ -241,6 +243,31 @@ function endedToolStatus(status: OAITurn['status']): ToolView['status'] {
   return status === 'failed' ? 'failed' : 'done'
 }
 
+const isOver = (status: string | undefined) => status !== undefined && status !== 'in_progress' && status !== 'queued'
+
+/** Two lists of the same things: the read's order, then what only the live events had; of two versions the finished one. */
+function mergeById<T extends { id?: string; status?: string }>(read: readonly T[], live: readonly T[]): T[] {
+  const known = new Map(live.map((one) => [one.id, one]))
+  const ids = new Set(read.map((one) => one.id))
+  return [...read.map((one) => { const other = known.get(one.id); return other !== undefined && isOver(other.status) && !isOver(one.status) ? other : one }), ...live.filter((one) => !ids.has(one.id))]
+}
+
+/**
+ * Subagents as read from the API, put together with what live events said meanwhile: a read takes a moment, so a subagent
+ * or a step that is newer than it stays.
+ */
+export function mergeSubagents(s: ConversationState, read: SubagentActivity[]): ConversationState {
+  const live = new Map(s.subagents.map((run) => [run.subagent.id, run]))
+  const ids = new Set(read.map((run) => run.subagent.id))
+  const merged = read.map((run): SubagentActivity => {
+    const other = live.get(run.subagent.id)
+    if (other === undefined) return run
+    const items = run.items === undefined || other.items === undefined ? (run.items ?? other.items) : mergeById(run.items, other.items)
+    return { subagent: other.subagent.status === 'closed' ? other.subagent : run.subagent, turns: mergeById(run.turns, other.turns), ...(items === undefined ? {} : { items }) }
+  })
+  return applySubagents(s, [...merged, ...s.subagents.filter((run) => !ids.has(run.subagent.id))])
+}
+
 /** Upserts one card per subagent with its live status and timing. */
 export function applySubagents(s: ConversationState, children: SubagentActivity[]): ConversationState {
   let next: ConversationState = { ...s, subagents: children }
@@ -263,7 +290,8 @@ export function applySubagents(s: ConversationState, children: SubagentActivity[
     })
     // A run the user sent with `@` shows their message right before its card, once, whatever the order the reads came in.
     if (subagent.direct === true && subagent.task !== undefined) {
-      next = place(next, { kind: 'user', id: directUserId(subagent.id), text: `@${subagent.name ?? subagent.provider ?? 'tool'} ${subagent.task}` }, undefined)
+      // To the brain the person wrote a plain message, so it reads as one.
+      next = place(next, { kind: 'user', id: directUserId(subagent.id), text: subagent.brain === true ? subagent.task : `@${subagent.name ?? subagent.provider ?? 'tool'} ${subagent.task}` }, undefined)
     }
   }
   return actionsLast(inLogOrder(next, next.log))
@@ -398,7 +426,11 @@ export function isAtOrBefore(id: string, last: string | null): boolean {
 function upsertLog(s: ConversationState, item: StoredSessionItem): ConversationState {
   if (item.subagent_id) return s
   const index = s.log.findIndex((i) => i.id === item.id)
-  return { ...s, log: index === -1 ? [...s.log, item] : s.log.with(index, item) }
+  if (index === -1) return { ...s, log: [...s.log, item] }
+  // The event of a message had no times before the API of 2026-12-26; the ones read with the history stay.
+  const known = s.log[index]
+  const timing = 'timing' in known && !('timing' in item) ? { timing: known.timing } : {}
+  return { ...s, log: s.log.with(index, { ...item, ...timing } as StoredSessionItem) }
 }
 
 type SubagentEvent = Extract<OAISessionEvent, { type: `agent.session.subagent.${string}` }>
@@ -628,6 +660,7 @@ function placeSubagentView(
   // Cards of `delegate` and of coding runs show the task's first line; old helper cards stay as they were.
   const titled = previous?.titled === true || update.provider !== undefined || update.extra?.runStatus !== undefined || spawn?.name === 'delegate'
   const direct = update.task !== undefined ? s.subagents.find((r) => r.subagent.id === subagentId)?.subagent.direct === true : previous?.direct
+  const brain = update.task !== undefined ? s.subagents.find((r) => r.subagent.id === subagentId)?.subagent.brain === true : previous?.brain
   const model = update.model ?? previous?.model ?? text(args?.model)
   const provider = update.provider ?? previous?.provider ?? text(args?.provider)
   const transcriptId = update.transcriptId ?? previous?.transcriptId
@@ -651,6 +684,7 @@ function placeSubagentView(
     ...update.extra,
     ...(titled ? { titled } : {}),
     ...(direct ? { direct } : {}),
+    ...(brain ? { brain } : {}),
   }
   if (current || !spawn) return place(s, view, s.turnOf.get(id) ?? (spawn && s.turnOf.get(spawn.id)) ?? s.openTurn ?? undefined)
   const at = s.items.indexOf(spawn) + 1

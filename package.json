@@ -1,6 +1,6 @@
 {
   "name": "agentry-web",
-  "version": "0.7.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,8 +9,12 @@
     "start": "node server.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:no-bots": "MOCK_FEATURES_DISABLE=bots vitest run",
     "test:e2e": "playwright test",
-    "mock:api": "node mock/agentry-mock.ts"
+    "mock:api": "node mock/agentry-mock.ts",
+    "desktop:dev": "cd desktop && node_modules/.bin/electron . --dev",
+    "desktop:build": "bash scripts/desktop-assemble.sh && cd desktop && node_modules/.bin/electron-builder --config electron-builder.config.mjs --linux --dir",
+    "desktop:test": "node --test desktop/tests/*.node-test.mjs"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.17",

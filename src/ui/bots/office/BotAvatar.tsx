@@ -102,7 +102,7 @@ export function BotAvatar({
       }}
     >
       <group scale={MASCOT_SCALE}>
-        <MascotRig look={bot.look} animRef={animRef} isCalling={isCalling} />
+        <MascotRig look={bot.look} animRef={animRef} isCalling={isCalling} isActive={isHovered || isDeskHovered} />
       </group>
       {/* The Kanban card it carries, held in front of its body. */}
       <group ref={cardRef} visible={false} position={[0, 0.42, 0.5]} rotation={[-0.35, 0, 0]} scale={MASCOT_SCALE}>

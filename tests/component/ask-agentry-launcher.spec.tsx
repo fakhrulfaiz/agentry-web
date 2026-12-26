@@ -5,12 +5,17 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ALL_FEATURES_ON } from '@/features/parse'
+
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), pathname: '/' }))
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: nav.push, replace: nav.replace, refresh: vi.fn() }),
   usePathname: () => nav.pathname,
   useSearchParams: () => new URLSearchParams(),
+}))
+vi.mock('@/ui/bots/AgentryDrawerChat', () => ({
+  AgentryDrawerChat: () => <div>Agentry bot chat stub</div>,
 }))
 vi.mock('@/ui/chat/AskAgentryPanel', () => ({
   AskAgentryPanel: () => <div>AskAgentryPanel stub</div>,
@@ -103,13 +108,13 @@ describe('global Ask Agentry launcher', () => {
     expect(screen.getByText('AskAgentryPanel stub')).toBeInTheDocument()
   })
 
-  it('opens the sidebar entry without navigating away', async () => {
-    render(<Shell identity={{ owner: 'tester', roles: [], displayName: 'Tester' }} settings={{ theme: 'system', canConfigureChannels: false }}><div>Page content</div></Shell>)
+  it.each([[true, 'Agentry bot chat stub'], [false, 'AskAgentryPanel stub']])('opens the sidebar entry without navigating away (bots %s)', async (bots, chat) => {
+    render(<Shell features={{ ...ALL_FEATURES_ON, bots }} identity={{ owner: 'tester', roles: [], displayName: 'Tester' }} settings={{ theme: 'system', canConfigureChannels: false }}><div>Page content</div></Shell>)
     // The sidebar icon is the small one; the floating button is the other one.
     const sidebarButton = (await screen.findAllByRole('button', { name: 'Ask Agentry' })).find((button) => button.getAttribute('data-size') === 'sm')
     expect(sidebarButton).toBeDefined()
     await userEvent.click(sidebarButton!)
-    expect(screen.getByText('AskAgentryPanel stub')).toBeInTheDocument()
+    expect(await screen.findByText(chat)).toBeInTheDocument()
     expect(nav.push).not.toHaveBeenCalled()
   })
 })

@@ -36,7 +36,7 @@ beforeEach(() => {
   nav.replace.mockReset()
   pendingFirst.setPendingFirst.mockReset()
   apiMock.getProject.mockReset()
-  apiMock.models.mockResolvedValue(['m1'])
+  apiMock.models.mockResolvedValue([{ id: 'm1', available: true }])
   for (const list of [apiMock.listAgents, apiMock.listSandboxEnvironments, apiMock.listSandboxProviders, apiMock.listSandboxTemplates]) list.mockResolvedValue({ object: 'list', data: [], has_more: false })
 })
 afterEach(() => cleanup())
@@ -176,13 +176,13 @@ describe('New chat environment menu', () => {
     const user = userEvent.setup()
     render(<NewChat />)
     await user.click(await screen.findByRole('combobox', { name: 'Runs in' }))
-    expect(await screen.findByText('Data box (Isolated sandbox, stopped)')).toBeInTheDocument()
+    expect(await screen.findByText('Data box (stopped)')).toBeInTheDocument()
     expect(screen.getByText('New sandbox for this chat')).toBeInTheDocument()
     expect(screen.getByText('Empty sandbox')).toBeInTheDocument()
     await user.click(screen.getByRole('option', { name: /Python data/ }))
     await user.click(input())
     await user.keyboard('hello{Enter}')
-    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({ environmentId: 'new:tpl_1' })))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({ environmentId: 'new:tpl_1' }), expect.anything()))
   })
 
   it('shows the environment menu while provider and template lists are still loading', async () => {
@@ -196,7 +196,7 @@ describe('New chat environment menu', () => {
     // The menu is usable as soon as the environment list arrives, without waiting for the slow reads.
     const menu = await screen.findByRole('combobox', { name: 'Runs in' })
     await user.click(menu)
-    expect(await screen.findByText('Data box (Isolated sandbox, stopped)')).toBeInTheDocument()
+    expect(await screen.findByText('Data box (stopped)')).toBeInTheDocument()
     expect(screen.queryByText('New sandbox for this chat')).not.toBeInTheDocument()
 
     releaseProviders(page([{ object: 'sandbox.provider', name: 'sandbox', default: false, available: true, capabilities: { templateFields: ['image'], files: true, exec: true } }]))
@@ -204,12 +204,28 @@ describe('New chat environment menu', () => {
     expect(await screen.findByText('New sandbox for this chat')).toBeInTheDocument()
   })
 
+  it('in a browser does not offer the machine it runs on, and an agent that Claude Code runs still gets a folder of its own', async () => {
+    const user = userEvent.setup()
+    nav.query = 'agent=agent_c'
+    apiMock.listAgents.mockResolvedValue(page([{ id: 'agent_c', object: 'agent', created_at: 1, updated_at: 1, name: 'Coder', instructions: null, model: 'm1', metadata: {}, tools: [], brain: { tool: 'claude-code' } }]))
+    apiMock.listSandboxEnvironments.mockResolvedValue(page([{ id: 'env_this_computer', object: 'agent.environment', type: 'self_hosted', status: 'connected', provider: 'host', name: 'This computer', created_at: 1 }]))
+    render(<NewChat />)
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Agent' })).toHaveTextContent('Coder'))
+    await user.click(screen.getByRole('combobox', { name: 'Runs in' }))
+    expect(await screen.findByRole('option', { name: 'No sandbox' })).toBeInTheDocument()
+    expect(screen.queryByText(/This computer|This server/)).toBeNull()
+    await user.keyboard('{Escape}')
+    await user.click(input())
+    await user.keyboard('hello{Enter}')
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.objectContaining({ environmentId: 'env_this_computer', directory: expect.stringMatching(/^chats\/\w+-\w+$/) }), expect.anything()))
+  })
+
   it('offers no fresh sandbox while the isolated sandbox is down', async () => {
     apiMock.listSandboxProviders.mockResolvedValue(page([{ object: 'sandbox.provider', name: 'sandbox', default: false, available: false, reason: 'down', capabilities: { templateFields: [], files: true, exec: true } }]))
     const user = userEvent.setup()
     render(<NewChat />)
     await user.click(await screen.findByRole('combobox', { name: 'Runs in' }))
-    expect(await screen.findByText('Data box (Isolated sandbox, stopped)')).toBeInTheDocument()
+    expect(await screen.findByText('Data box (stopped)')).toBeInTheDocument()
     expect(screen.queryByText('New sandbox for this chat')).not.toBeInTheDocument()
   })
 
@@ -253,7 +269,7 @@ describe('New chat project preset', () => {
 
   beforeEach(() => {
     nav.query = 'project=proj_1'
-    apiMock.models.mockResolvedValue(['m-default', 'm-saved'])
+    apiMock.models.mockResolvedValue([{ id: 'm-default', available: true }, { id: 'm-saved', available: true }])
     apiMock.listAgents.mockResolvedValue(page([
       agent('agent_1', 'Research agent', 'm-saved', 'medium'),
       agent('agent_2', 'Override agent', 'm-default'),
@@ -268,57 +284,56 @@ describe('New chat project preset', () => {
   it('preselects agent environment model and effort from a project preset', async () => {
     render(<NewChat />)
     await waitFor(() => expect(selection().agent).toHaveTextContent('Research agent'))
-    expect(selection().environment).toHaveTextContent('Data box')
+    expect(selection().environment).toHaveTextContent('Research')
     await waitFor(() => expect(selection().model).toHaveTextContent('m-saved'))
     expect(selection().effort).toHaveTextContent('Medium')
     await send()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_1', environmentId: 'env_1', projectId: 'proj_1' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_1', environmentId: 'env_1', projectId: 'proj_1' }, expect.anything())
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
   })
 
-  it('keeps the project folder on its environment, shows it, and drops it for another environment', async () => {
+  it('keeps the project folder on its environment and drops it for another environment', async () => {
     const user = userEvent.setup()
     apiMock.getProject.mockResolvedValue(project({ environment: { type: 'sandbox', environment_id: 'env_1', directory: 'biology' } }))
     render(<NewChat />)
-    await waitFor(() => expect(selection().environment).toHaveTextContent('Data box'))
-    expect(await screen.findByText('in /workspace/biology')).toBeInTheDocument()
+    await waitFor(() => expect(selection().environment).toHaveTextContent('Research'))
     await send()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_1', environmentId: 'env_1', directory: 'biology', projectId: 'proj_1' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_1', environmentId: 'env_1', directory: 'biology', projectId: 'proj_1' }, expect.anything())
     cleanup()
     apiMock.createSession.mockClear()
     render(<NewChat />)
-    await waitFor(() => expect(selection().environment).toHaveTextContent('Data box'))
+    await waitFor(() => expect(selection().environment).toHaveTextContent('Research'))
     await user.click(selection().environment)
     await user.click(await screen.findByRole('option', { name: /Other box/ }))
-    expect(screen.queryByText('in /workspace/biology')).toBeNull()
+    expect(selection().environment).toHaveTextContent('Other box')
     await user.click(input())
     await user.keyboard('hello{Enter}')
-    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.not.objectContaining({ directory: expect.anything() })))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith(expect.not.objectContaining({ directory: expect.anything() }), expect.anything()))
   })
 
   it('keeps explicit agent and environment overrides while sending projectId', async () => {
     const user = userEvent.setup()
     render(<NewChat />)
     await waitFor(() => expect(selection().agent).toHaveTextContent('Research agent'))
-    expect(selection().environment).toHaveTextContent('Data box')
+    expect(selection().environment).toHaveTextContent('Research')
     await user.click(selection().agent)
     await user.click(await screen.findByRole('option', { name: 'Override agent' }))
     await user.click(selection().environment)
     await user.click(await screen.findByRole('option', { name: /Other box/ }))
     await user.click(input())
     await user.keyboard('hello{Enter}')
-    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_2', environmentId: 'env_2', projectId: 'proj_1' }))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-saved', effort: 'medium', agentId: 'agent_2', environmentId: 'env_2', projectId: 'proj_1' }, expect.anything()))
   })
 
   it('ignores an archived project preset', async () => {
     apiMock.getProject.mockResolvedValue(project({ status: 'archived' }))
     render(<NewChat />)
     await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
-    expect(selection().environment).toHaveTextContent('This server')
+    expect(selection().environment).toHaveTextContent('Sandbox')
     expect(selection().model).toHaveTextContent('m-default')
     expect(selection().effort).toHaveTextContent('Auto')
     await send()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' }, expect.anything())
   })
 
   it('ignores an unknown or foreign project preset', async () => {
@@ -327,36 +342,36 @@ describe('New chat project preset', () => {
     render(<NewChat />)
     await waitFor(() => expect(apiMock.getProject).toHaveBeenCalledWith('bad_id'))
     await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
-    expect(selection().environment).toHaveTextContent('This server')
+    expect(selection().environment).toHaveTextContent('Sandbox')
     expect(selection().model).toHaveTextContent('m-default')
     expect(selection().effort).toHaveTextContent('Auto')
     await send()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' }, expect.anything())
   })
 
   it('creates an unfiled chat when no project preset is present', async () => {
     nav.query = ''
-    apiMock.models.mockResolvedValue(['m-default'])
+    apiMock.models.mockResolvedValue([{ id: 'm-default', available: true }])
     render(<NewChat />)
     await waitFor(() => expect(input()).toBeInTheDocument())
     await send()
     expect(apiMock.getProject).not.toHaveBeenCalled()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' }, expect.anything())
     expect(nav.replace).not.toHaveBeenCalled()
   })
 
   it('applies a project preset on an already-mounted / page and clears it for a plain New chat', async () => {
     nav.query = ''
-    apiMock.models.mockResolvedValue(['m-default', 'm-saved'])
+    apiMock.models.mockResolvedValue([{ id: 'm-default', available: true }, { id: 'm-saved', available: true }])
     const view = render(<NewChat />)
     await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
-    expect(selection().environment).toHaveTextContent('This server')
+    expect(selection().environment).toHaveTextContent('Sandbox')
     expect(nav.replace).not.toHaveBeenCalled()
 
     nav.query = 'project=proj_1'
     view.rerender(<NewChat />)
     await waitFor(() => expect(selection().agent).toHaveTextContent('Research agent'))
-    expect(selection().environment).toHaveTextContent('Data box')
+    expect(selection().environment).toHaveTextContent('Research')
     await waitFor(() => expect(selection().model).toHaveTextContent('m-saved'))
     expect(selection().effort).toHaveTextContent('Medium')
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/', { scroll: false }))
@@ -367,21 +382,21 @@ describe('New chat project preset', () => {
     nav.query = 'fresh=1'
     view.rerender(<NewChat />)
     await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
-    expect(selection().environment).toHaveTextContent('This server')
+    expect(selection().environment).toHaveTextContent('Sandbox')
     await waitFor(() => expect(selection().model).toHaveTextContent('m-default'))
     expect(selection().effort).toHaveTextContent('Auto')
   })
 
   it('keeps a plain / page on defaults after reload-style mount', async () => {
     nav.query = ''
-    apiMock.models.mockResolvedValue(['m-default', 'm-saved'])
+    apiMock.models.mockResolvedValue([{ id: 'm-default', available: true }, { id: 'm-saved', available: true }])
     render(<NewChat />)
     await waitFor(() => expect(selection().agent).toHaveTextContent('Default agent'))
-    expect(selection().environment).toHaveTextContent('This server')
+    expect(selection().environment).toHaveTextContent('Sandbox')
     expect(selection().model).toHaveTextContent('m-default')
     expect(selection().effort).toHaveTextContent('Auto')
     await send()
-    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' })
+    expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'hello', model: 'm-default' }, expect.anything())
   })
 })
 
@@ -419,7 +434,7 @@ describe('New chat project flow against the mock API', () => {
     render(<NewChat />)
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Agent' })).toHaveTextContent('Writer'))
     await user.type(input(), 'Website chat{Enter}')
-    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'Website chat', model: 'm1', agentId: 'agent_writer', projectId: created.id }))
+    await waitFor(() => expect(apiMock.createSession).toHaveBeenCalledWith({ text: 'Website chat', model: 'm1', agentId: 'agent_writer', projectId: created.id }, expect.anything()))
     await waitFor(() => expect(createdSessionId).toBeTruthy())
 
     const filtered = await real.api!.listSessions({ projectId: created.id })

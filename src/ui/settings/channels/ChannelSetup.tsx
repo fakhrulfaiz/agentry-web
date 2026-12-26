@@ -1,6 +1,9 @@
 'use client'
 
 /** One platform's credentials, filled in on the page: what is saved, the fields, save and remove. */
+import { TrashIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -110,7 +113,7 @@ export function ChannelSetup({ adapter, saved, onChanged }: {
               {saved ? (saved.last4 ? `Saved, ending ${saved.last4}` : 'Saved') : 'Set in the API configuration'}
             </Text>
             {!isEditing && <Button label="Replace" size="sm" variant="secondary" onClick={() => setEditing(true)} />}
-            {saved && <Button label="Remove" size="sm" variant="ghost" onClick={() => setRemoving(true)} />}
+            {saved && <IconButton label="Remove" tooltip="Remove" icon={<Icon icon={TrashIcon} size="sm" />} size="sm" variant="ghost" onClick={() => setRemoving(true)} />}
           </HStack>
         )}
       </HStack>

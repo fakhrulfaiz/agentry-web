@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Agentry</title>
+<style>
+  :root { color-scheme: light dark; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --page: light-dark(#f3f5fb, #050505); --card: light-dark(#ffffff, #0f0f0f); --text: light-dark(#010101, #fafafa); --quiet: light-dark(#454545, #a1a1a1);
+    --line: light-dark(#e3e3e3, #282828); --accent: light-dark(#19398d, #6a8dd8); --on-accent: light-dark(#f3f5f9, #0a0a0a); --bad: light-dark(#9b0033, #e08a96);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1); }
+  * { box-sizing: border-box; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mark { color: var(--accent); width: 32px; height: 32px; display: block; }
+  body { margin: 0; padding: 32px; display: grid; justify-content: center; background: var(--page); color: var(--text); font-size: 14px; }
+  main { width: min(640px, 92vw); display: grid; gap: 16px; }
+  h1 { font-size: 1.5rem; margin: 0; font-weight: 600; }
+  h2 { font-size: 1rem; margin: 16px 0 0; font-weight: 600; }
+  .rows { display: grid; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+  .row { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row.active { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .grow { flex: 1; min-width: 0; }
+  .name { font-weight: 600; }
+  .sub { font-size: 12px; opacity: 0.65; overflow-wrap: anywhere; }
+  .bad { color: var(--bad); opacity: 1; }
+  input { padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; }
+  section { display: grid; gap: 16px; animation: show 200ms var(--ease); }
+  section[hidden] { display: none; }
+  @keyframes show { from { opacity: 0; transform: translateY(4px); } }
+  .lead { margin: -8px 0 0; color: var(--quiet); max-width: 60ch; }
+  .actions .start { margin-right: auto; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  form { display: grid; gap: 12px; }
+  label { display: grid; gap: 6px; font-weight: 500; }
+  /* A button at work keeps its width, says what it does and shows that it is moving. */
+  button.busy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; opacity: 1 !important; cursor: progress; }
+  button.busy::before { content: ''; width: 13px; height: 13px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: turn 0.8s linear infinite; }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  .done { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, #16a34a 45%, var(--line)); background: color-mix(in srgb, #16a34a 9%, var(--card)); font-weight: 500; animation: show 200ms var(--ease); }
+  .done button { margin-left: auto; }
+  .done[hidden] { display: none; }
+  .row.new { animation: fresh 2.4s ease-out; }
+  @keyframes fresh { from { background: color-mix(in srgb, #16a34a 22%, var(--card)); } }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pair input { width: 100%; min-width: 0; min-height: 40px; font-weight: 400; }
+  input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+  ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  button.danger { color: var(--bad); border-color: currentColor; }
+  .error:empty, .line:empty { display: none; }
+  @media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } button.busy::before { border-right-color: currentColor; opacity: 0.6; } }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; }
+  button { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button { font-weight: 500; transition: background-color 140ms ease; }
+  button:hover:not(:disabled):not(.primary) { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .error { color: var(--bad); font-size: 13px; min-height: 1.2em; }
+  .line { font-size: 12px; opacity: 0.7; }
+  .rekey { display: flex; gap: 8px; margin-top: 8px; }
+  .rekey input { flex: 1; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Servers</h1>
+    <button type="button" id="done">Done</button>
+  </header>
+  <section id="servers">
+  <p class="lead">Another Agentry, on a server or your other computer. Its chats and bots open in this window.</p>
+  <div class="line" id="bots"></div>
+  <div class="error" id="top" role="alert"></div>
+  <div class="rows" id="rows"></div>
+  <h2>Add a server</h2>
+  <form id="add">
+    <div class="pair">
+      <label>Name<input id="name" autocomplete="off" spellcheck="false"></label>
+      <label>Address<input id="url" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="pair">
+      <label>Key<input id="key" type="password" autocomplete="off" spellcheck="false"></label>
+      <label>Or the code it shows<input id="code" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="error" id="addError" role="alert"></div>
+    <div class="done" id="addDone" role="status" hidden><span id="addDoneText"></span><button type="button" id="addOpen">Open it</button></div>
+    <div class="actions"><button type="submit" class="primary" id="addBtn">Add</button></div>
+  </form>
+  <div class="line">Bots live on the computer or server where they were made. Do not give one Telegram bot token to two of them.</div>
+  </section>
+</main>
+<script>
+  const api = window.agentryConnections
+  const $ = (id) => document.getElementById(id)
+  const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); for (const k of kids) n.append(k); return n }
+  // Removing forgets the saved key: the first click asks, the second does it, leaving the button takes the question back.
+  function removeButton(c) {
+    const button = el('button', {}, 'Remove')
+    const calm = () => { button.textContent = 'Remove'; button.classList.remove('danger') }
+    button.onclick = async () => {
+      if (!button.classList.contains('danger')) { button.textContent = 'Forget it?'; button.classList.add('danger'); return }
+      await api.remove(c.id); load()
+    }
+    button.onblur = button.onmouseleave = calm
+    return button
+  }
+  /** Runs `work` while its button says so; nothing can go wrong in silence. @returns the answer, or `{ error, message }` */
+  async function during(button, words, work) {
+    if (button.classList.contains('busy')) return { error: 'busy' }
+    const was = button.textContent
+    button.style.minWidth = `${button.offsetWidth}px`; button.textContent = words; button.classList.add('busy'); button.disabled = true; button.setAttribute('aria-busy', 'true')
+    try { return (await work()) || {} } catch { return { error: 'failed' } } finally { button.textContent = was; button.classList.remove('busy'); button.disabled = false; button.removeAttribute('aria-busy') }
+  }
+  let added = null // the server just added, marked once in the list
+  async function load() {
+    const { connections, failed } = await api.state()
+    const rows = $('rows'); rows.replaceChildren()
+    for (const c of connections) {
+      const dot = el('span', { className: 'dot' }); dot.style.background = c.color
+      const status = c.switching ? 'Connecting'
+        : c.state === 'blocked' ? c.message
+        : c.state === 'transient' ? (c.cantReach ? "Can't reach" : 'Reconnecting')
+        : c.notice === 'needs-update' ? 'The server needs updating' : c.behind ? 'Older than this app' : c.active ? 'Active' : c.asleep ? 'Asleep' : ''
+      const sub = el('div', { className: `sub${c.state === 'blocked' || failed[c.id] ? ' bad' : ''}` }, [c.host, failed[c.id] || status].filter(Boolean).join(' · '))
+      const info = el('div', { className: 'grow' }, el('div', { className: 'name' }, c.name), sub)
+      const row = el('div', { className: `row${c.active ? ' active' : ''}` }, dot, info)
+      if (c.id === added) { row.classList.add('new'); added = null }
+      if (!c.active) row.append(el('button', { onclick: async (event) => { await during(event.currentTarget, 'Opening', () => api.select(c.id)); load() } }, c.id in failed ? 'Try again' : 'Switch'))
+      if (c.kind === 'server') row.append(removeButton(c))
+      if (c.state === 'blocked' && c.reason === 'key-rejected') {
+        const key = el('input', { type: 'password', placeholder: 'New key', autocomplete: 'off' })
+        const err = el('div', { className: 'error' })
+        const form = el('div', { className: 'rekey' }, key, el('button', { onclick: async () => { const r = await api.rekey(c.id, key.value); if (r.error) err.textContent = r.message || 'Could not use that key'; else load() } }, 'Save key'))
+        info.append(form, err)
+      }
+      rows.append(row)
+    }
+    const local = connections.find((c) => c.kind === 'local')
+    const parts = connections.filter((c) => c.bots !== null && c.bots !== undefined).map((c) => `${c.kind === 'local' ? 'This computer' : c.name} has ${c.bots} ${c.bots === 1 ? 'bot' : 'bots'}`)
+    $('bots').textContent = local && connections.length > 1 ? parts.join('; ') : ''
+  }
+  $('add').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    $('addError').textContent = ''; $('addDone').hidden = true
+    const given = { name: $('name').value.trim(), url: $('url').value.trim(), key: $('key').value.trim(), code: $('code').value.trim() }
+    if (!given.url) { $('addError').textContent = 'Enter the address'; $('url').focus(); return }
+    if (!given.key && !given.code) { $('addError').textContent = 'Enter a key, or the code the other computer shows'; $('key').focus(); return }
+    const r = await during($('addBtn'), 'Checking', () => api.add(given))
+    if (r.error) { if (r.error !== 'busy') $('addError').textContent = r.message || 'Could not add the server. Try again.'; return }
+    $('name').value = $('url').value = $('key').value = $('code').value = ''
+    added = r.id
+    await load()
+    $('addDoneText').textContent = `${given.name || 'The server'} was added`
+    $('addOpen').onclick = async () => { const opened = await during($('addOpen'), 'Opening', () => api.select(r.id)); if (opened.error) $('addError').textContent = opened.message || 'Could not open it. Try Switch in the list.'; load() }
+    $('addDone').hidden = false
+  })
+  $('add').addEventListener('input', () => { $('addDone').hidden = true; $('addError').textContent = '' })
+  $('done').addEventListener('click', () => api.close())
+  api.onChange(load)
+  load()
+</script>
+</body>
+</html>

@@ -1,13 +1,15 @@
 'use client'
 
 /** Settings → Vault → Sources: the Bitwarden connection (connect, refresh, disconnect). */
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ShieldCheckIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, ShieldCheckIcon } from '@heroicons/react/24/outline'
 import { useState } from 'react'
 import { api, isSignedOut } from '@/api/client'
 import type { VaultSource } from '@/api/types'
@@ -62,7 +64,7 @@ export function VaultSources({ source, onChange }: { source: VaultSource | null;
           control={
             !source.cli ? undefined : source.connected ? (
               <HStack gap={1}>
-                <Button label="Refresh" size="sm" variant="ghost" isLoading={busy} isDisabled={busy} onClick={() => void run(() => api.refreshBitwarden(), 'Could not refresh. Try again.')} />
+                <IconButton label="Refresh" tooltip="Refresh" icon={<Icon icon={ArrowPathIcon} size="sm" />} size="sm" variant="ghost" isLoading={busy} isDisabled={busy} onClick={() => void run(() => api.refreshBitwarden(), 'Could not refresh. Try again.')} />
                 <Button label="Disconnect" size="sm" variant="ghost" isDisabled={busy} onClick={() => setDisconnecting(true)} />
               </HStack>
             ) : (

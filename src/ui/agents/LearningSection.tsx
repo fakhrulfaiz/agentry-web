@@ -57,15 +57,15 @@ const messageOf = (err: unknown, fallback: string): string => (err instanceof Ap
 const when = (seconds: number): string => ago(seconds)
 const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`
 
-export function LearningSection({ agentId, value, onChange, onPending, isSettingsHidden = false, layout = 'stack' }: {
+export function LearningSection({ agentId, value, onChange, onPending, hasForcedLearning = false, layout = 'stack' }: {
   /** Absent for an agent that is not saved yet: only the switches show. */
   agentId?: string
   value: AgentLearningSettings
   onChange(next: AgentLearningSettings): void
   /** Called with the number of proposals waiting, whenever it is known or changes. */
   onPending?(count: number): void
-  /** For an agent whose learning is not a choice (a bot). */
-  isSettingsHidden?: boolean
+  /** For a bot: it always learns and uses it, so only the New skills choice shows. */
+  hasForcedLearning?: boolean
   /** `page`: the Memory page (two summary cards, then tabs, one card per item). `stack`: everything in one column. */
   layout?: 'stack' | 'page'
 }) {
@@ -145,9 +145,9 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
     </>
   )
   const settingsList = (
-    <>
-      {!isSettingsHidden && (
-        <SettingList>
+    <SettingList>
+      {!hasForcedLearning && (
+        <>
           <SettingRow>
             <Switch
               label="Learn from chats"
@@ -163,18 +163,18 @@ export function LearningSection({ agentId, value, onChange, onPending, isSetting
               onChange={(memory) => set({ memory })}
             />
           </SettingRow>
-          <SettingRow
-            title="New skills"
-            control={
-              <SegmentedControl label="New skills" size="sm" value={value.auto_approve ? 'auto' : 'ask'} onChange={(v) => set({ auto_approve: v === 'auto' })}>
-                <SegmentedControlItem value="ask" label="Ask me first" isDisabled={!value.enabled} />
-                <SegmentedControlItem value="auto" label="Approve automatically" isDisabled={!value.enabled} />
-              </SegmentedControl>
-            }
-          />
-        </SettingList>
+        </>
       )}
-    </>
+      <SettingRow
+        title="New skills"
+        control={
+          <SegmentedControl label="New skills" size="sm" value={value.auto_approve ? 'auto' : 'ask'} onChange={(v) => set({ auto_approve: v === 'auto' })}>
+            <SegmentedControlItem value="ask" label="Ask me first" isDisabled={!value.enabled} />
+            <SegmentedControlItem value="auto" label="Approve automatically" isDisabled={!value.enabled} />
+          </SegmentedControl>
+        }
+      />
+    </SettingList>
   )
   const reviewBlock = data && (
 <VStack gap={2}>
