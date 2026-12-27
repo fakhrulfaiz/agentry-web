@@ -14,7 +14,7 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 
 Agreed with the user 2026-12-27. Each one is described in its section below.
 
-1. Agentry Link: the whole screen on Fedora.
+1. Agentry Link: the whole screen on a real Fedora laptop (built 2026-12-27, tried only in a container).
 
 ## 1. To try
 
@@ -82,12 +82,12 @@ Built and tested, but not yet tried for real.
 - [ ] Share this computer with a server that is not home, and from the browser. M.
 - [ ] Control from far away: always allow a browser, but with a passkey each time; keep the laptop awake. M.
 - [ ] Copy and paste between computers by a button, 30 pictures a second, phone, WebRTC if needed. M.
-- [ ] Agentry Link, whole screen: on Fedora (GNOME), on the page of the sandbox service itself, and a name for each allowed browser with Remove. Windows is done (2026-12-27); try it on the real screen with two displays and a scale over 100%. M.
+- [ ] Agentry Link, whole screen: on the page of the sandbox service itself, and a name for each allowed browser with Remove. Windows and GNOME are done (2026-12-27); try both on a real screen, with two displays and a scale over 100%. M. On GNOME: letters that are not on that computer's keyboard are lost (é on a US one; GNOME's clipboard portal could paste them), and the desktop app on Linux has no whole screen yet, only Link in the terminal. M.
 - [ ] Agentry Link, programs on request: Calculator and other programs of its kind cannot be asked for, because their windows all belong to `ApplicationFrameHost`; the window inside (`Windows.UI.Core.CoreWindow`) names the real program. Needs a real desktop to try. Settings stays refused on purpose. S.
 - [ ] A display for agents on Windows: needs a display driver installed once by an administrator, such as Virtual Display Driver (MIT, signed). Offered, never installed silently, tried only with the user's yes. L.
 - [ ] Their own display on Linux: live beside the chat, typing in the background into the text editor, the same in Link. M.
 - [ ] GNOME 50 and newer: no pictures, keys or mouse, because the CUA driver's extension ends whole sessions there (trycua/cua 3985). Wait for them, or take the picture through GNOME's own question (portal ScreenCast). M.
-- [ ] Link for Linux: live video M, dialogs that come with their window S, LibreOffice by cell names M, control by hand L, KDE M, and text typed in front can land in the window the person clicks (2 of 8 tries before Link waited for the person; measure again) S.
+- [ ] Link for Linux: live video M, dialogs that come with their window S, LibreOffice by cell names M, control by hand of one window L (the whole screen has it), KDE M, and text typed in front can land in the window the person clicks (2 of 8 tries before Link waited for the person; measure again) S.
 - [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
 
 **Agents and brains** (`docs/brain.md`)
