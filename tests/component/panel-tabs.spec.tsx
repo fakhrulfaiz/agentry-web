@@ -14,7 +14,7 @@ import { Message } from '@/ui/chat/Message'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 import delegation from '../fixtures/live/subagent.json'
 
-vi.mock('@/api/client', () => ({ api: { listSessionArtifacts: vi.fn(async () => ({ object: 'list', data: [] })) } }))
+vi.mock('@/api/client', () => ({ isSignedOut: () => false, api: { listSessionArtifacts: vi.fn(async () => ({ object: 'list', data: [] })) } }))
 
 interface RecordedChild { subagent: OAISubagent; turns: OAITurn[]; items: StoredSessionItem[] }
 const FIXTURE = delegation as unknown as { session_id: string; items: StoredSessionItem[]; subagents: RecordedChild[] }

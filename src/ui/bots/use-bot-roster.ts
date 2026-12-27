@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, BotComputer, BotDepartment, Room } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
+import { onSnoozes } from '@/inbox/snoozes'
 import { announceBotRosterChanged, BOT_ROSTER_CHANGED } from './bot-roster-events'
 import { collectNeeds, type Need } from './NeedsYouPanel'
 import { loadRoutineLabels } from './routine-labels'
@@ -24,6 +25,8 @@ export interface BotRosterState {
   lastTextByRoomId: Record<string, string>
   routineByBotId: Record<string, string>
   needs: Need[]
+  /** What would need you, but sleeps until later. */
+  snoozed: Need[]
   /** Every bot's computer and its state, from one call; empty on an API without computers. */
   computers: BotComputer[]
   loaded: boolean
@@ -43,6 +46,7 @@ const EMPTY: RosterData = {
   lastTextByRoomId: {},
   routineByBotId: {},
   needs: [],
+  snoozed: [],
   computers: [],
   loaded: false,
   error: null,
@@ -96,7 +100,8 @@ async function readRoster(): Promise<RosterData> {
       const activeId = room.member_bot_ids[0]
       const active = snapshot.bots.find((bot) => bot.id === activeId)
       statusByRoomId[room.id] = roomStatus({
-        busy: room.busy,
+        // A bot that waits for an answer you put off is not working.
+        busy: room.busy && !snapshot.snoozed.some((need) => need.roomId === room.id),
         queued: snapshot.queued.get(room.id) ?? 0,
         needsYou: snapshot.needs.some((need) => need.roomId === room.id),
         activePresence: active?.presence ?? 'available',
@@ -112,6 +117,7 @@ async function readRoster(): Promise<RosterData> {
       lastTextByRoomId: Object.fromEntries(snapshot.lastText),
       routineByBotId,
       needs: snapshot.needs,
+      snoozed: snapshot.snoozed,
       computers,
       loaded: true,
       error: null,
@@ -156,7 +162,8 @@ export function useBotRoster(): BotRosterState {
     void load(false)
     const onChange = () => { void load(true) }
     window.addEventListener(BOT_ROSTER_CHANGED, onChange)
-    return () => window.removeEventListener(BOT_ROSTER_CHANGED, onChange)
+    const off = onSnoozes(onChange)
+    return () => { off(); window.removeEventListener(BOT_ROSTER_CHANGED, onChange) }
   }, [load])
 
   const refresh = useCallback(async () => {

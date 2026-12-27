@@ -55,7 +55,7 @@ import type {
   WorkflowFile,
   Addon,
   SandboxServiceList, OwnComputerList,
-  VoiceState, ComputerCode, ElsewhereSandbox,
+  VoiceState, VoiceWord, Snooze, ComputerCode, ElsewhereSandbox,
   SandboxServiceTest,
   WorkflowStep,
   WorkflowVersion,
@@ -784,6 +784,20 @@ export const api = {
   },
   cancelVoiceSetup(): Promise<VoiceState> {
     return request('DELETE', `${AGENTRY}/agents/voice/setup`)
+  },
+  async voiceWords(): Promise<VoiceWord[]> {
+    return (await request<{ data: VoiceWord[] }>('GET', `${AGENTRY}/agents/voice/words`)).data
+  },
+  /** Replaces the whole list. */
+  async setVoiceWords(words: readonly VoiceWord[]): Promise<VoiceWord[]> {
+    return (await request<{ data: VoiceWord[] }>('POST', `${AGENTRY}/agents/voice/words`, { words })).data
+  },
+  async snoozed(): Promise<Snooze[]> {
+    return (await request<{ data: Snooze[] }>('GET', `${AGENTRY}/agents/snoozed`)).data
+  },
+  /** `until: null` wakes it. */
+  async snooze(id: string, until: string | null, mark: string): Promise<Snooze[]> {
+    return (await request<{ data: Snooze[] }>('POST', `${AGENTRY}/agents/snoozed`, { id, until, mark })).data
   },
   /** The words of one WAV recording. */
   async transcribe(recording: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<string> {

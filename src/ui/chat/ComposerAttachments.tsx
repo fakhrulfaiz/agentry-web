@@ -8,10 +8,11 @@
  */
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Text } from '@astryxdesign/core/Text'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { DocumentIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { DocumentIcon, DocumentTextIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '@/api/client'
@@ -30,6 +31,8 @@ export interface Attachment {
   /** Staged file id once uploaded. */
   id?: string
   error?: string
+  /** The words of a long paste, which can go into the message after all. */
+  pasted?: string
   controller: AbortController
 }
 
@@ -42,6 +45,8 @@ export interface Attachments {
   /** True when an upload failed (it blocks sending until removed). */
   failed: boolean
   add(files: File[]): void
+  /** A long paste as a text file; false when no more files fit. */
+  addPasted(text: string): boolean
   remove(key: string): void
   /** The staged files, for sending. */
   files(): UserFile[]
@@ -93,6 +98,17 @@ export function useAttachments(): Attachments {
     [patch],
   )
 
+  const addPasted = useCallback((text: string) => {
+    const names = new Set(latest.current.map((item) => item.name))
+    let name = 'Pasted text.txt'
+    for (let n = 2; names.has(name); n += 1) name = `Pasted text ${String(n)}.txt`
+    const file = new File([text], name, { type: 'text/plain' })
+    if (limitError(latest.current.length, [file]) !== null) return false
+    add([file])
+    setItems((current) => current.map((item) => (item.name === name ? { ...item, pasted: text } : item)))
+    return true
+  }, [add])
+
   const remove = useCallback((key: string) => {
     const item = latest.current.find((candidate) => candidate.key === key)
     if (!item) return
@@ -126,6 +142,7 @@ export function useAttachments(): Attachments {
     uploading: items.some((item) => item.status === 'uploading'),
     failed: items.some((item) => item.status === 'error'),
     add,
+    addPasted,
     remove,
     files: () => items.flatMap((item) => (item.id ? [{ id: item.id, name: item.name, bytes: item.size, mediaType: item.mediaType }] : [])),
     clear,
@@ -161,9 +178,10 @@ const styles = stylex.create({
   thumb: { width: '100%', height: '100%', objectFit: 'cover' },
   text: { minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 },
   remove: { position: 'absolute', top: 2, insetInlineEnd: 2 },
+  unfold: { position: 'absolute', bottom: 2, insetInlineEnd: 2 },
 })
 
-function AttachmentCard({ item, onRemove }: { item: Attachment; onRemove(): void }) {
+function AttachmentCard({ item, onRemove, onText }: { item: Attachment; onRemove(): void; onText?: ((text: string) => void) | undefined }) {
   return (
     <li {...stylex.props(styles.card)} data-testid="attachment-card" data-status={item.status}>
       <span {...stylex.props(styles.tile)}>
@@ -189,17 +207,22 @@ function AttachmentCard({ item, onRemove }: { item: Attachment; onRemove(): void
       <span {...stylex.props(styles.remove)}>
         <Button label={`Remove ${item.name}`} variant="ghost" size="sm" isIconOnly icon={<Icon icon={XMarkIcon} size="sm" />} onClick={onRemove} />
       </span>
+      {item.pasted !== undefined && onText !== undefined && (
+        <span {...stylex.props(styles.unfold)}>
+          <IconButton label="Put it in the message" tooltip="Put it in the message" variant="ghost" size="sm" icon={<Icon icon={DocumentTextIcon} size="sm" />} onClick={() => { onRemove(); onText(item.pasted!) }} />
+        </span>
+      )}
     </li>
   )
 }
 
 /** The cards above the input; `null` without attachments. */
-export function AttachmentCards({ attachments }: { attachments: Attachments }) {
+export function AttachmentCards({ attachments, onText }: { attachments: Attachments; /** Takes the words of a long paste into the message. */ onText?: (text: string) => void }) {
   if (attachments.items.length === 0) return null
   return (
     <ul {...stylex.props(styles.list)} aria-label="Attachments">
       {attachments.items.map((item) => (
-        <AttachmentCard key={item.key} item={item} onRemove={() => attachments.remove(item.key)} />
+        <AttachmentCard key={item.key} item={item} onRemove={() => attachments.remove(item.key)} onText={onText} />
       ))}
     </ul>
   )

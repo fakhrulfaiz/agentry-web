@@ -1,7 +1,8 @@
 /** Groups the roster for the inbox: chats being worked on, then the latest activity; and the Inbox's filters. */
-import type { Bot, OAIAgentSession, AgentSchedule, Problem } from '@/api/types'
+import type { Bot, OAIAgentSession, AgentSchedule, Problem, Snooze } from '@/api/types'
 import { isBotSession } from '@/ui/bots/overview/overview-sections'
 import { sessionTitle } from '@/ui/shell/group'
+import { asleep } from '@/inbox/snoozes'
 import { botRows } from './bot-rows'
 import { chatHref } from './room-navigation'
 import type { BotRosterState } from './use-bot-roster'
@@ -25,9 +26,9 @@ export function inboxSections(roster: Pick<BotRosterState, 'bots' | 'rooms' | 's
   return { working, recent: recent.slice(0, RECENT_LIMIT) }
 }
 
-export type InboxFilter = 'all' | 'needs' | 'problems' | 'working' | 'finished' | 'scheduled'
-export const INBOX_FILTERS: readonly InboxFilter[] = ['all', 'needs', 'problems', 'working', 'finished', 'scheduled']
-export const INBOX_FILTER_LABELS: Record<InboxFilter, string> = { all: 'All', needs: 'Needs you', problems: 'Problems', working: 'Working', finished: 'Finished', scheduled: 'Scheduled' }
+export type InboxFilter = 'all' | 'needs' | 'problems' | 'working' | 'finished' | 'scheduled' | 'snoozed'
+export const INBOX_FILTERS: readonly InboxFilter[] = ['all', 'needs', 'problems', 'working', 'finished', 'scheduled', 'snoozed']
+export const INBOX_FILTER_LABELS: Record<InboxFilter, string> = { all: 'All', needs: 'Needs you', problems: 'Problems', working: 'Working', finished: 'Finished', scheduled: 'Scheduled', snoozed: 'Snoozed' }
 /** One line shown when a filter has nothing in it. */
 export const INBOX_EMPTY_TEXT: Record<InboxFilter, string> = {
   all: 'Nothing for you yet. When something needs your approval or finishes, it shows here.',
@@ -36,6 +37,7 @@ export const INBOX_EMPTY_TEXT: Record<InboxFilter, string> = {
   working: 'Nothing is working right now.',
   finished: 'Nothing finished in the last 7 days.',
   scheduled: 'No scheduled results yet.',
+  snoozed: 'Nothing is snoozed.',
 }
 
 /** The From picker's value for chats that are not a bot's. */
@@ -58,6 +60,8 @@ export interface InboxRow {
 
 export interface InboxData {
   rows: InboxRow[]
+  /** Rows that sleep; one with something new in it is back in `rows`. */
+  snoozed: InboxRow[]
   /** Open problems that are not scheduled-task failures (those sit under Scheduled). */
   problems: Problem[]
   scheduleProblems: Problem[]
@@ -68,6 +72,7 @@ export function buildInbox(input: {
   problems: readonly Problem[]
   sessions: readonly OAIAgentSession[]
   schedules: readonly AgentSchedule[]
+  snoozes?: readonly Snooze[]
   now: Date
 }): InboxData {
   const cutoff = input.now.getTime() - FINISHED_DAYS * 86_400_000
@@ -90,8 +95,10 @@ export function buildInbox(input: {
     rows.push({ id: `s:${schedule.id}`, filter: 'scheduled', from: FROM_AGENTS, label: schedule.title, description: 'Ran on schedule', href: `/c/${encodeURIComponent(run.session_id)}`, at: run.delivered_at })
   }
   rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  const sleeps = (row: InboxRow) => row.filter !== 'working' && asleep(input.snoozes ?? [], row.id, row.at, input.now.getTime()) !== undefined
   return {
-    rows,
+    rows: rows.filter((row) => !sleeps(row)),
+    snoozed: rows.filter(sleeps),
     problems: input.problems.filter((problem) => problem.kind !== 'schedule_failed'),
     scheduleProblems: input.problems.filter((problem) => problem.kind === 'schedule_failed'),
   }
@@ -100,10 +107,12 @@ export function buildInbox(input: {
 const problemFrom = (problem: Problem) => problem.bot_id ?? FROM_AGENTS
 
 /** Rows, problems and needs after the From picker. */
-export function applyFrom(data: InboxData, needs: BotRosterState['needs'], from: string) {
-  if (from === FROM_ANYONE) return { rows: data.rows, problems: data.problems, scheduleProblems: data.scheduleProblems, needs }
+export function applyFrom(data: InboxData, needs: BotRosterState['needs'], from: string, snoozedNeeds: BotRosterState['needs'] = []) {
+  if (from === FROM_ANYONE) return { rows: data.rows, snoozed: data.snoozed, snoozedNeeds, problems: data.problems, scheduleProblems: data.scheduleProblems, needs }
   return {
     rows: data.rows.filter((row) => row.from === from),
+    snoozed: data.snoozed.filter((row) => row.from === from),
+    snoozedNeeds: snoozedNeeds.filter((need) => (need.botId ?? '') === from),
     problems: data.problems.filter((problem) => problemFrom(problem) === from),
     scheduleProblems: data.scheduleProblems.filter((problem) => problemFrom(problem) === from),
     needs: needs.filter((need) => (need.botId ?? '') === from),
@@ -119,5 +128,5 @@ export function inboxCounts(view: ReturnType<typeof applyFrom>): Record<InboxFil
     finished: count('finished'),
     scheduled: count('scheduled') + view.scheduleProblems.length,
   }
-  return { all: counts.needs + counts.problems + counts.working + counts.finished + counts.scheduled, ...counts }
+  return { all: counts.needs + counts.problems + counts.working + counts.finished + counts.scheduled, ...counts, snoozed: view.snoozed.length + view.snoozedNeeds.length }
 }

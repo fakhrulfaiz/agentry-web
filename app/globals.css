@@ -168,6 +168,12 @@ body:has([data-testid='ask-dock'], [data-testid='canvas-split']) [data-ask-float
 .astryx-chat-composer div:has(> * > [data-composer-lead]) {
   container: composer-row / inline-size;
 }
+/* With less room the brain is its logo, so that the model keeps its name. */
+@container composer-row (max-width: 640px) {
+  [data-composer-tail] [data-composer-brain] {
+    display: none;
+  }
+}
 @container composer-row (max-width: 460px) {
   .astryx-chat-composer .astryx-selector {
     padding-inline: var(--spacing-2);

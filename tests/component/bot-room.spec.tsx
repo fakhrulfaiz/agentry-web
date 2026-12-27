@@ -17,7 +17,7 @@ const apiMock = vi.hoisted(() => ({
   stopRoom: vi.fn(),
   subagents: vi.fn(),
 }))
-const live = vi.hoisted(() => ({ sessions: [] as string[], items: [] as unknown[] }))
+const live = vi.hoisted(() => ({ more: {} as object, sessions: [] as string[], items: [] as unknown[] }))
 const nav = vi.hoisted(() => ({ query: '', push: vi.fn() }))
 const roster = vi.hoisted(() => ({ announce: vi.fn() }))
 vi.mock('@/ui/bots/bot-roster-events', () => ({
@@ -37,7 +37,7 @@ vi.mock('@/chat/use-conversation', () => ({
   useConversation: (sessionId: string) => {
     live.sessions.push(sessionId)
     return {
-    state: { sessionId, status: 'idle', items: live.items },
+    state: { sessionId, status: 'idle', items: live.items, ...live.more },
     loaded: true, ready: true, firstSend: null, connection: 'live', closedReason: null,
     send: vi.fn(async () => {}), stop: vi.fn(async () => {}), answer: vi.fn(async () => {}), runCommand: vi.fn(async () => {}),
     }
@@ -89,6 +89,7 @@ beforeEach(() => {
   for (const fn of Object.values(apiMock)) fn.mockReset()
   live.sessions.length = 0
   live.items.length = 0
+  live.more = {}
   nav.query = ''
   nav.push.mockReset()
   roster.announce.mockReset()
@@ -104,6 +105,22 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('BotRoom', () => {
+  it('shows the helpers of a turn above what the bot wrote in it', async () => {
+    const at = Date.parse('2026-11-30T10:00:00Z') / 1000
+    const helper = (n: number) => ({ turns: [], items: [], subagent: { id: `sub_${n}`, object: 'agent.session.subagent', session_id: 's', parent_session_id: 's', status: 'closed', created_at: at + 1, closed_at: at + 9, name: `Helper ${n}` } })
+    const calls = [1, 2].flatMap((n) => [
+      { id: `c${n}`, type: 'function_call', name: 'subagent', call_id: `c${n}`, arguments: { description: `Part ${n}` }, status: 'completed', turn_id: 't1', step: 1, timing: { started_at_ms: at * 1000 + 1000, completed_at_ms: at * 1000 + 1100 } },
+      { id: `o${n}`, type: 'function_call_output', call_id: `c${n}`, output: `started subagent sub_${n}`, status: 'completed', turn_id: 't1', timing: { completed_at_ms: at * 1000 + 1100 } },
+    ])
+    live.more = { turns: [{ id: 't1', object: 'agent.session.turn', session_id: 's', status: 'completed', created_at: at, started_at: at, completed_at: at + 10 }], log: calls, subagents: [helper(1), helper(2)] }
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [datedLine('old', 'Good morning', '2026-11-30T09:59:00Z'), datedLine('new', 'Both parts are done', '2026-11-30T10:00:10Z')] })
+    render(<BotRoom roomId={room.id} />)
+    const picture = await screen.findByTestId('team-picture')
+    expect(picture).toHaveTextContent('2 subagents')
+    expect(screen.getByText('Good morning').compareDocumentPosition(picture) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(picture.compareDocumentPosition(screen.getByText('Both parts are done')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('shows the files of a line, also of one without words, and sends an attached file with the next', async () => {
     const files = [{ id: 'file_1', name: 'invoice.pdf', media_type: 'application/pdf', bytes: 2048 }]
     apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [message('m1', { text: '', files })] })

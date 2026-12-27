@@ -55,7 +55,7 @@ import { CubeTransparentIcon, FolderIcon, LightBulbIcon, PaperClipIcon, PlusIcon
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { AgentCommand, ReasoningEffort } from '@/api/types'
 import { APP_COMMANDS, AppCommandError, parseSlashLine, type AppCommandHandlers } from '@/commands/app-commands'
-import type { UserFile } from '@/chat/attachments'
+import { isLongPaste, type UserFile } from '@/chat/attachments'
 import { useCaptured } from '@/ui/shell/capture'
 import { AttachmentCards, useAttachments } from './ComposerAttachments'
 import { focusEditor } from './focus'
@@ -545,6 +545,8 @@ export function Composer({
     const before = inEditor ? caret.anchorNode!.textContent!.slice(0, caret.anchorOffset) : value
     editor.current?.insertText(before === '' || /\s$/.test(before) ? words : ` ${words}`)
   }
+  // A connected agent that answers beside the chat takes words only.
+  const goesToAgent = coding?.run !== undefined && coding.brain?.tool != null && coding.brain.inChat !== true
   const speak = <VoiceInput onWords={addWords} onRecording={setRecording} level={loudness} isDisabled={isDisabled || sending} />
 
   const attach = canAttach && <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim || isPhone ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
@@ -558,7 +560,7 @@ export function Composer({
     return [brainReason(here) === undefined ? entry : { ...entry, available: false, reason: here.reason }]
   })
   const brainMenu = oneMenu === undefined && coding?.brain !== undefined && brainChoices.length > 0
-    ? <Selector label="Brain" isLabelHidden size="sm" variant="ghost" value={coding.brain.tool !== null && brainChoices.some((tool) => tool.id === coding.brain!.tool) ? coding.brain.tool : ''} onChange={(next) => coding.brain!.onChange(next === null || next === '' ? null : next)} options={[{ value: '', label: 'Agentry', icon: brainIcon(null) }, ...brainChoices.map((tool) => ({ value: tool.id, label: tool.name, icon: brainIcon({ tool: tool.id }, tool.name) }))]} />
+    ? <Selector label="Brain" isLabelHidden size="sm" variant="ghost" value={coding.brain.tool !== null && brainChoices.some((tool) => tool.id === coding.brain!.tool) ? coding.brain.tool : ''} onChange={(next) => coding.brain!.onChange(next === null || next === '' ? null : next)} options={[{ value: '', label: 'Agentry', icon: brainIcon(null) }, ...brainChoices.map((tool) => ({ value: tool.id, label: tool.name, icon: brainIcon({ tool: tool.id }, tool.name) }))]} renderValue={(option: { label?: string }) => <HStack gap={1.5} vAlign="center" as="span">{brainIcon(shownTool === undefined ? null : { tool: shownTool.id }, option.label)}<span data-composer-brain="">{option.label}</span></HStack>} />
     : null
   const menuTool = toolSettings === undefined && oneMenu !== undefined ? { ...oneMenu, harnesses: offered ?? [] } : undefined
   const menus = settings ? <ModelMenus settings={toolSettings ?? settings} tool={menuTool} isPlain={slim} hasShortNames={density !== 'spacious'} /> : null
@@ -637,12 +639,12 @@ export function Composer({
       isDisabled={isDisabled || sending}
       placeholder={placeholder}
       density={isPhone ? 'compact' : density}
-      input={<ChatComposerInput handleRef={editor} triggers={triggers} maxRows={density === 'spacious' && !isPhone ? 14 : undefined} />}
+      input={<ChatComposerInput handleRef={editor} triggers={triggers} onPaste={(_event, text) => canAttach && !goesToAgent && isLongPaste(text) && attachments.addPasted(text)} maxRows={density === 'spacious' && !isPhone ? 14 : undefined} />}
       drawer={
         attachments.items.length > 0 || quote ? (
           <ChatComposerDrawer>
             {quote && <HStack><Token size="sm" label={quote.label} onRemove={quote.onRemove} /></HStack>}
-            {attachments.items.length > 0 && <AttachmentCards attachments={attachments} />}
+            {attachments.items.length > 0 && <AttachmentCards attachments={attachments} onText={(text) => editor.current?.insertText(text)} />}
           </ChatComposerDrawer>
         ) : undefined
       }

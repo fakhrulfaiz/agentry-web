@@ -1520,6 +1520,12 @@ export interface VoiceState {
   can_set_up: boolean
 }
 
+/** A name or term of the person for voice, and what the speech model writes instead. */
+export interface VoiceWord { word: string; heard: string[] }
+
+/** Something out of sight in the Inbox until a time, or until it no longer looks like `mark`. */
+export interface Snooze { id: string; until: string; mark: string }
+
 /** One of the person's own computers, connected with Agentry Link. */
 export interface OwnComputer {
   id: string
