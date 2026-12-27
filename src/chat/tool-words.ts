@@ -69,7 +69,7 @@ export function toolWords(name: string, rawArgs: unknown): ToolWords {
   }
   const browser = browserToolTitle(name, rawArgs)
   if (browser !== null) return words('browser', () => 'Use the browser', 'used the browser:', 'is using the browser:', browser)
-  const screen = screenToolTitle(name, rawArgs) ?? computerToolTitle(name)
+  const screen = screenToolTitle(name, rawArgs) ?? computerToolTitle(name, undefined, rawArgs)
   if (screen !== null) return words('screen', () => 'Use a computer', 'used a computer:', 'is using a computer:', screen)
   const shown = familyToolTitle(name, rawArgs) ?? shownToolName(name)
   return words(`tool:${name}`, (n) => (n === 1 ? shown : `${shown} ×${n}`), 'used', 'is using', shown)

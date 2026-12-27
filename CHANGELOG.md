@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: Fix: a helper's report no longer leaves an empty message in the chat.
+- 2026-12-27: **Your whole screen in Agentry.** Tick a display in Agentry Link on your Windows computer, then open the computer under Sandboxes: watch it, take control. The first time you allow the browser on that computer. Only for you; agents never see it. Needs Agentry Link 0.3.0.
+- 2026-12-27: **An agent can ask for a program on your computer**, such as Excel: the question is in the chat, with Allow for this chat or Always allow. Turn it on in Agentry Link first.
 - 2026-12-27: **A project has a page, with instructions and files for all its chats.** Click a project in the sidebar: write a message to start a chat in it, see its chats, and give all of them the same instructions, files and skills. The arrow beside the name still shows the chats in the sidebar. On a phone the parts are tabs. Needs the API of this date.
 - 2026-12-27: **Add to project** on a file an agent made puts it in the project's files, so the next chat can use it. A name that is taken asks first.
 - 2026-12-27: Storage counts the files of projects; deleting a project says how many files go with it.

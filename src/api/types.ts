@@ -1515,6 +1515,8 @@ export interface OwnComputer {
   name: string
   connected: boolean
   windows: SharedWindow[]
+  /** Whole screens, for the person alone: no agent finds or reaches one. */
+  screens?: { id: string; title: string }[]
   /** May be controlled by hand now (its switch in Agentry Link). Absent: Agentry Link there is too old, or runs on Linux. */
   control?: boolean
   created_at: number
@@ -1529,6 +1531,10 @@ export interface SharedWindow {
   minimized: boolean
   /** It is a dialog of that window. */
   parent?: string
+  /** An agent asked for this program, and the person said yes. */
+  asked?: string
+  /** Not a window but a whole screen (`OwnComputer.screens`): its picture is sealed. */
+  isScreen?: boolean
 }
 
 export interface OwnComputerList {

@@ -6,7 +6,7 @@ import { makeKey, pageSide, type Channel } from './sealed'
 
 /** Why it ended or never began: Agentry Link's own words, `lost` for a broken connection, `unable` when it was refused on the way. */
 export type EndedWhy = 'off' | 'busy' | 'refused' | 'closed' | 'minimized' | 'idle' | 'locked' | 'stopped' | 'back' | 'lost' | 'unable'
-export type ControlState = { is: 'asking'; number?: string } | { is: 'on'; waiting?: boolean } | { is: 'over'; why: EndedWhy }
+export type ControlState = { is: 'asking'; number?: string } | { is: 'on'; waiting?: boolean } | { is: 'watching'; key: string; why?: EndedWhy } | { is: 'over'; why: EndedWhy }
 
 /** A place in the picture, from 0 to 1, and the size of the picture it was in. */
 export interface Place { x: number; y: number; w: number; h: number }
@@ -17,6 +17,7 @@ export type ControlEvent =
   | { k: 'text'; text: string }
   | { k: 'key'; key: string }
   | { k: 'back' }
+  | { k: 'take' }
 
 export interface WindowControl { send(event: ControlEvent): void; end(): void }
 
@@ -51,10 +52,16 @@ async function browserKey(): Promise<CryptoKeyPair> {
   }
 }
 
+/**
+ * Asks for control of a window. Of a whole screen it asks to see it: the state is then `watching`, with the key of its
+ * picture, and `take` asks for control. When that ends, watching goes on.
+ */
 export function takeControl(url: string, window: string, say: (state: ControlState) => void, keyOf: () => Promise<CryptoKeyPair> = browserKey): WindowControl {
   const socket = new WebSocket(url)
   let channel: Channel | undefined
   let opened = false
+  /** Set for a whole screen, once this browser may see it. */
+  let picture: string | undefined
   let over = false
   const end = (why: EndedWhy) => {
     if (over) return
@@ -83,12 +90,20 @@ export function takeControl(url: string, window: string, say: (state: ControlSta
       return sendRaw(made.me)
     }
     if (m.t === 'ask') return say({ is: 'asking', number: channel!.number })
-    const event = (await channel!.open(m)) as { k: string; why?: EndedWhy; ms?: number }
+    const event = (await channel!.open(m)) as { k: string; why?: EndedWhy; ms?: number; key?: string }
+    if (event.k === 'see' && event.key !== undefined) {
+      clearTimeout(late)
+      picture = event.key
+      return say({ is: 'watching', key: picture })
+    }
     if (event.k === 'on') {
       clearTimeout(late)
       say({ is: 'on' })
     }
-    if (event.k === 'off') end(event.why ?? 'lost')
+    if (event.k === 'off') {
+      if (picture === undefined) return end(event.why ?? 'lost')
+      say({ is: 'watching', key: picture, why: event.why ?? 'lost' })
+    }
     if (event.k === 'wait') {
       say({ is: 'on', waiting: true })
       setTimeout(() => { if (!over) say({ is: 'on' }) }, event.ms)

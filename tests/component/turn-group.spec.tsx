@@ -33,6 +33,10 @@ describe('groupTurns', () => {
     const out = groupTurns(views, of, [turn('completed')], { waitingSubagents: new Set(['sa1']) })
     expect(out.map((e) => (e.type === 'group' ? 'group' : e.view.id))).toEqual(['u', 'group', 's', 'a'])
   })
+  it('leaves out a finished reply without a word, as after a helper\'s report', () => {
+    const empty: MessageView[] = [...items, { kind: 'assistant', id: 'none', text: '', streaming: false }]
+    expect(groupTurns(empty, new Map([...turnOf, ['none', 't2']]), [turn('completed')]).some((e) => e.type === 'view' && e.view.id === 'none')).toBe(false)
+  })
   it('keeps a running turn expanded', () => {
     expect(groupTurns(items, turnOf, [turn('in_progress')]).every((e) => e.type === 'view')).toBe(true)
   })
