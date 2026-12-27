@@ -32,6 +32,8 @@ export function useCodingMentions(input: {
   runs: readonly { provider: string; running: boolean; failure?: string | null }[]
   /** The chat is not made yet and can get a sandbox of its own, for a tool that is not ready where it would work otherwise. */
   canHaveSandbox?: boolean
+  /** The person chose no place, though `sandbox` may name the folder that others would use then. */
+  noPlace?: boolean
   /** Turn the menu off (a chat without a session to start in). */
   enabled?: boolean
 }): CodingMentionTool[] {
@@ -59,7 +61,7 @@ export function useCodingMentions(input: {
     )
     return () => { live = false }
   }, [wantsEnvironment])
-  const { sandbox, runs, environmentId, canHaveSandbox = false } = input
+  const { sandbox, runs, environmentId, canHaveSandbox = false, noPlace = !sandbox } = input
   return useMemo(() => {
     const busy = runs.some((r) => r.running)
     // Known only once the environments are read; until then an ACP tool is not blocked.
@@ -71,8 +73,9 @@ export function useCodingMentions(input: {
         : !(onHost === true && tool.signed_in_here !== undefined ? tool.signed_in_here : tool.signed_in) ? 'Sign in first'
           : isAcp(tool) && (!sandbox || onHost === false) ? ONLY_THIS_COMPUTER
             : !sandbox ? 'Needs a sandbox' : busy ? 'Busy' : undefined
-      if (reason !== undefined && canHaveSandbox && !isAcp(tool) && tool.signed_in) return { id: tool.id, name: tool.name, hasSession: false, model: tool.model, needsSandbox: true }
-      return { id: tool.id, name: tool.name, hasSession: last !== undefined, model: tool.model, ...(reason === undefined ? {} : { reason }), ...(notice === undefined ? {} : { notice }) }
+      const alone = tool.without_sandbox === true && tool.signed_in && noPlace ? { withoutSandbox: true } : {}
+      if (reason !== undefined && canHaveSandbox && !isAcp(tool) && tool.signed_in) return { id: tool.id, name: tool.name, hasSession: false, model: tool.model, needsSandbox: true, ...alone }
+      return { id: tool.id, name: tool.name, hasSession: last !== undefined, model: tool.model, ...(reason === undefined ? {} : { reason }), ...alone, ...(notice === undefined ? {} : { notice }) }
     })
-  }, [tools, sandbox, runs, environmentId, hostIds, canHaveSandbox])
+  }, [tools, sandbox, runs, environmentId, hostIds, canHaveSandbox, noPlace])
 }

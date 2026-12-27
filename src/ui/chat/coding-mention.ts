@@ -21,11 +21,16 @@ export interface CodingMentionTool {
   notice?: ToolNotice
   /** Ready, but only in a sandbox made for the chat. */
   needsSandbox?: boolean
+  /** As the chat's brain it is ready without a sandbox; `reason` and `needsSandbox` then count only for `@`. */
+  withoutSandbox?: boolean
   /** The chat already has a run of this tool, so "Continue last session" is offered. */
   hasSession: boolean
   /** The tool's default model, shown in the composer while the tool leads the message; null is the tool's own. */
   model: string | null
 }
+
+/** Why the tool cannot be the chat's brain now; absent when it can. */
+export const brainReason = (tool: CodingMentionTool): string | undefined => (tool.withoutSandbox === true ? undefined : tool.reason)
 
 type Aux = { kind: 'bot' | 'coding'; text: string; tool?: CodingMentionTool; newSession?: boolean; plain: string }
 type Item = SearchableItem<Aux>

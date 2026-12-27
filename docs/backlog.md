@@ -83,6 +83,7 @@ Built and tested, but not yet tried for real.
 - [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the screen stays on while somebody watches S; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
 
 **Agents and brains** (`docs/brain.md`)
+- [ ] The locked room of a chat without a sandbox (API `src/coding/room.ts`): in Docker (its defaults do not allow bubblewrap; such a chat gets a sandbox today), Codex and the other agents in it, no way to services on the server itself, and a limit on memory. M.
 - [ ] The brain of a chat is remembered in this browser only; keep it on the server. M.
 - [ ] Change the brain in the middle of a chat, with what was said so far. L.
 - [ ] A backup model or brain when the main one is down, and a line that says who answered. S to M.

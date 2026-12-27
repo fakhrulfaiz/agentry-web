@@ -61,7 +61,7 @@ import { focusEditor } from './focus'
 import { VoiceInput } from './VoiceInput'
 import { directRunProblem } from '@/coding/tools'
 import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
-import { codingTrigger, leadingCodingMention, leadingTool, ONLY_THIS_COMPUTER, type CodingMentionTool } from './coding-mention'
+import { brainReason, codingTrigger, leadingCodingMention, leadingTool, ONLY_THIS_COMPUTER, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
 import { DEFAULT_FOLDER } from '@/ui/shared/choose-folder'
 import { brainName, isOutside, type Brain, type OutsideBrain } from '@/coding/brain'
@@ -482,7 +482,8 @@ export function Composer({
     const named = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles)
     const direct = coding?.run === undefined ? undefined : named ?? (brainTool === undefined || text.trimStart().startsWith('/') ? undefined : { tool: brainTool, task: text.trim() })
     if (direct !== undefined && coding?.run !== undefined) {
-      if (direct.tool.reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${direct.tool.reason}`)
+      const reason = named === undefined ? brainReason(direct.tool) : direct.tool.reason
+      if (reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${reason}`)
       if (files.length > 0) throw new AppCommandError('Attachments cannot go to a connected agent. Remove them to send.')
       const choice = picked.current
       try {
@@ -500,7 +501,7 @@ export function Composer({
   }
   submitRef.current = submit
 
-  const brainActive = coding?.run === undefined || coding.brain?.tool == null ? undefined : coding.tools.find((candidate) => candidate.id === coding.brain!.tool && candidate.reason === undefined)
+  const brainActive = coding?.run === undefined || coding.brain?.tool == null ? undefined : coding.tools.find((candidate) => candidate.id === coding.brain!.tool && brainReason(candidate) === undefined)
   const leading = coding?.run === undefined ? undefined : leadingTool(value, coding.tools, coding.botHandles) ?? brainActive
   // While a coding tool leads the message, the model button shows that tool's model.
   const { onModelChange: _model, onEffortChange: _effort, ...fixedSettings } = settings ?? ({} as ComposerSettings)
@@ -531,13 +532,13 @@ export function Composer({
 
   const attach = canAttach && <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim || isPhone ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
   // The chosen one stays, so the chat can always go back to Agentry.
-  const brainChoices = coding?.run === undefined || coding.brain === undefined ? [] : coding.tools.filter((tool) => tool.reason === undefined || tool.id === coding.brain!.tool)
+  const brainChoices = coding?.run === undefined || coding.brain === undefined ? [] : coding.tools.filter((tool) => brainReason(tool) === undefined || tool.id === coding.brain!.tool)
   // One that works only on the person's own computer is no choice here; one that is not ready says why.
   const offered = oneMenu === undefined ? undefined : (settings!.outside!.harnesses).flatMap((entry) => {
     if (entry.kind !== 'coding') return [entry]
     const here = coding!.tools.find((candidate) => entry.id === `coding:${candidate.id}`)
     if (here === undefined || (here.reason === ONLY_THIS_COMPUTER && here.id !== oneMenu.tool)) return []
-    return [here.reason === undefined ? entry : { ...entry, available: false, reason: here.reason }]
+    return [brainReason(here) === undefined ? entry : { ...entry, available: false, reason: here.reason }]
   })
   const brainMenu = oneMenu === undefined && coding?.brain !== undefined && brainChoices.length > 0
     ? <Selector label="Brain" isLabelHidden size="sm" variant="ghost" value={coding.brain.tool !== null && brainChoices.some((tool) => tool.id === coding.brain!.tool) ? coding.brain.tool : ''} onChange={(next) => coding.brain!.onChange(next === null || next === '' ? null : next)} options={[{ value: '', label: 'Agentry', icon: brainIcon(null) }, ...brainChoices.map((tool) => ({ value: tool.id, label: tool.name, icon: brainIcon({ tool: tool.id }, tool.name) }))]} />

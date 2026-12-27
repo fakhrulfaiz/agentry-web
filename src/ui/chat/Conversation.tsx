@@ -393,7 +393,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   // A chat with brain runs beside it goes on that way: its own history lacks what was said in them.
   const hasBrainRuns = state.subagents.some((r) => r.subagent.brain === true)
   const setBrain = useCallback((tool: string | null) => {
-    if (!answersInChat && (tool === null || hasBrainRuns || !inSandbox)) return pickBrain(tool)
+    if (!answersInChat && (tool === null || hasBrainRuns || !(inSandbox || codingMentions.some((candidate) => candidate.id === tool && candidate.withoutSandbox)))) return pickBrain(tool)
     const next = tool === null ? null : { tool, model: defaultTool?.tool === tool ? defaultTool.model ?? null : null }
     void api.setChatBrain(sessionId, next).then((updated) => {
       setSession((current) => (current ? { ...current, agent: { ...current.agent, brain: updated.agent.brain ?? null } } : current))
@@ -402,7 +402,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
       if (error instanceof ApiError && error.code === 'model_switch_unsupported' && !answersInChat) pickBrain(tool)
       else if (!isSignedOut(error)) setFailure({ message: messageOf(error), retry: () => setBrain(tool), unavailable: isUnavailable(error), limit: false })
     })
-  }, [answersInChat, hasBrainRuns, inSandbox, pickBrain, defaultTool, sessionId])
+  }, [answersInChat, hasBrainRuns, inSandbox, codingMentions, pickBrain, defaultTool, sessionId])
   const brainModel = [ownTool, defaultTool].find((candidate) => candidate?.tool === brain)?.model ?? null
   const runCoding = useCallback((toolId: string, task: string, newSession: boolean, asBrain: boolean) => codingTools.run(sessionId, { to: toolId, task, newSession, brain: asBrain }).then(() => undefined), [sessionId])
   const modelOptions = useMemo(() => {

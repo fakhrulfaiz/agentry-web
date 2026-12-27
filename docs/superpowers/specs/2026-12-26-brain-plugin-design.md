@@ -96,6 +96,27 @@ takes only an API key, not a subscription. Not `--safe-mode`: it turns MCP off, 
 
 The options of Codex and the ACP agents are not checked yet; an agent that cannot be cleaned runs as it is.
 
+### Where a brain works (decided 2026-12-27)
+
+Who thinks and where the work happens are two choices. A brain is on the level of Agentry's own loop, so it does not need a
+sandbox. The person picks "Claude Code" as they pick "Agentry"; Agentry decides where it runs:
+
+| Chat | Agentry's loop | Claude Code |
+|---|---|---|
+| No sandbox | on the server | on the server, in a locked room of the chat's own |
+| Sandbox | on the server, its hands in the sandbox | in the sandbox |
+| This computer (desktop app) | in the folder, asks | in the folder, asks |
+
+- **It keeps all its own tools everywhere** (the user's decision). The room makes that safe: bubblewrap shows system programs
+  (read-only), the chat's folder and the agent's own home; not the server's files, environment, processes or other chats.
+- The runner is the same in a room and in a sandbox (`src/coding/room.ts` in the API gives the room as a subprocess service).
+- Where the room cannot be made (no bubblewrap, Docker's defaults, not Linux) the chat gets a sandbox, as before.
+- The network is the server's own. Services on the server that ask for no password are in reach, as for a chat's shell today.
+
+**The brain runtime.** Claude Code is not ours to publish, so there is no image of ours: a server downloads it once at first
+use, and each Docker machine once for all its sandboxes, into a volume they see read-only. Not copied in like the DSH helper,
+because it is about 400 MB. Hosted places and full VMs still install it in the sandbox.
+
 ### What is saved in the session
 
 - The answer: DSH's own `assistant/message`.
@@ -127,7 +148,7 @@ Private sessions live in the sandbox or on the computer where the agent ran. A s
 
 ### When something goes wrong
 
-- Not signed in, not installed, no sandbox, plan limit reached: the turn fails with the reason and what to do, as a notice
+- Not signed in, not installed, no place to work, plan limit reached: the turn fails with the reason and what to do, as a notice
   in the chat. Nothing falls back to Agentry's own model by itself; that would spend another key.
 - The API restarts during a run: the turn is closed as interrupted, the steps so far stay, and the next message continues the
   private session.
@@ -178,4 +199,7 @@ Each step works by itself, sits behind the same `brain` setting, and is shown in
 
 ## Progress
 
-- 2026-12-27: Claude Code in a sandbox answers in the real session (new chats, web and API): steps, helpers on cards, Trajectory, Stop, and changing the brain midway were tried with the real Claude Code. Still to try live: an approval of an Agentry tool, and a restart of the API during an answer. Still to build: the clean start, the plugin in Docker and the desktop app, this computer, the other agents, bots.
+- 2026-12-27: Claude Code in a sandbox answers in the real session (new chats, web and API): steps, helpers on cards, Trajectory, Stop, and changing the brain midway were tried with the real Claude Code. 
+- 2026-12-27: chats without a sandbox (the locked room) and the shared copy for sandboxes are built.
+
+Still to try live: an approval of an Agentry tool, and a restart of the API during an answer. Still to build: the clean start, the plugin in Docker and the desktop app, this computer, the other agents, bots.

@@ -175,9 +175,10 @@ function NewChatInner() {
   const [freshEnvironments, setFreshEnvironments] = useState<{ id: string; name: string; group: 'new'; description?: string }[]>([])
   const [services, setServices] = useState<SandboxServiceList | null>(null)
   const codingPlace = environmentId || ownFolder
-  const codingMentions = useCodingMentions({ sandbox: codingPlace !== '', environmentId: codingPlace, runs: NO_RUNS, canHaveSandbox: environmentId === '' && freshEnvironments.length > 0 })
+  const codingMentions = useCodingMentions({ sandbox: codingPlace !== '', environmentId: codingPlace, runs: NO_RUNS, noPlace: environmentId === '', canHaveSandbox: environmentId === '' && freshEnvironments.length > 0 })
   /** Where the chat runs, as the page shows it: the choice, or the sandbox that its agent needs. */
-  const shownPlace = environmentId || (toolBrain !== null && codingMentions.find((tool) => tool.id === toolBrain.tool)?.needsSandbox ? NEW_SANDBOX : '')
+  const brainTool = toolBrain === null ? undefined : codingMentions.find((tool) => tool.id === toolBrain.tool)
+  const shownPlace = environmentId || (brainTool?.needsSandbox && !brainTool.withoutSandbox ? NEW_SANDBOX : '')
   const folderOffered = chooseFolderOffered(usableEnvironments)
   const environments = useMemo(
     () => [...usableEnvironments.map((e) => ({ id: e.id, name: environmentMenuLabel(e, serviceNameOf(e, services)) })), ...freshEnvironments, ...(folderOffered ? [{ ...chooseFolderEntry, group: 'folder' as const }] : [])],
@@ -409,9 +410,10 @@ function NewChatInner() {
     return true
   }
 
-  // Coding tools need a sandbox: the chat is made first, empty (no model turn), then the run starts in it.
+  // A coding tool works in a place of its own: the chat is made first, empty (no model turn), then the run starts in it.
   async function startCoding(toolId: string, task: string, newSession: boolean, asBrain: boolean) {
-    const session = await api.createSession({ text: '', title: task, ...answering(), ...(agentId ? { agentId } : {}), ...worksIn(codingMentions.find((tool) => tool.id === toolId)?.needsSandbox ? NEW_SANDBOX : codingPlace), ...(projectId ? { projectId } : {}) })
+    const tool = codingMentions.find((candidate) => candidate.id === toolId)
+    const session = await api.createSession({ text: '', title: task, ...answering(), ...(agentId ? { agentId } : {}), ...worksIn(asBrain && tool?.withoutSandbox ? '' : tool?.needsSandbox ? NEW_SANDBOX : codingPlace), ...(projectId ? { projectId } : {}) })
     try {
       if (asBrain && session.agent.brain?.in_chat === true) {
         await api.sendMessage(session.id, task, {})
