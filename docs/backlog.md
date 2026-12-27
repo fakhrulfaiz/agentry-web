@@ -89,7 +89,7 @@ Built and tested, but not yet tried for real.
 - [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
 
 **DeepSeek Harness 0.4**
-- [ ] Move from `0.3.0-rc.4` to 0.4 (0.4.0-rc.1 came 2026-12-26). It has no `workflow` tool any more: the rows `workflow-ptc` and `tool-workflow` in the API's `cordis.patch.yml` must go first, or no new chat starts (their discussion 16447). Agentry's Workflows page has its own engine. New there and worth using: chat search with an index, a model for side jobs, workspaces with several folders, finding keys in text. Read its upgrade guides, also for `dsh-brains`. L.
+- [ ] Move from `0.3.0-rc.4` to 0.4, tried in a copy: 5 things to change, no way back without a backup. Then chat search on its new index, finding keys in text, a model for side jobs. Plan: `docs/superpowers/specs/2026-12-28-dsh-0.4-design.md`. L.
 
 **Agents and brains** (`docs/brain.md`)
 - [ ] The locked room of a chat without a sandbox (API `src/coding/room.ts`): in Docker (its defaults do not allow bubblewrap; such a chat gets a sandbox today), Codex and the other agents in it, no way to services on the server itself, and a limit on memory. M.
