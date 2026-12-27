@@ -42,6 +42,7 @@ export function BotDock({ bot, bots = [], model, chatBrain, onSaved, room = null
       isTitleHidden={showing === 'details'}
       // The screen is 1280x800: a wider column keeps it readable (the drawer caps at the screen on a phone).
       width={showing === 'watch' ? 640 : showing === 'replay' ? 720 : undefined}
+      sizeId={showing === 'watch' || showing === 'replay' ? `bot-${showing}` : 'bot-panel'}
       isOpen={showing !== null}
       onOpenChange={(open) => { if (!open) botPanel.close() }}
       scrollContent={scrollContent}

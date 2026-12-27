@@ -5,7 +5,7 @@
 import { makeKey, pageSide, type Channel } from './sealed'
 
 /** Why it ended or never began: Agentry Link's own words, `lost` for a broken connection, `unable` when it was refused on the way. */
-export type EndedWhy = 'off' | 'busy' | 'refused' | 'closed' | 'minimized' | 'idle' | 'locked' | 'stopped' | 'back' | 'lost' | 'unable'
+export type EndedWhy = 'off' | 'screen' | 'busy' | 'refused' | 'closed' | 'minimized' | 'idle' | 'locked' | 'stopped' | 'back' | 'lost' | 'unable'
 export type ControlState = { is: 'asking'; number?: string } | { is: 'on'; waiting?: boolean } | { is: 'watching'; key: string; why?: EndedWhy } | { is: 'over'; why: EndedWhy }
 
 /** A place in the picture, from 0 to 1, and the size of the picture it was in. */
@@ -63,6 +63,8 @@ export function takeControl(url: string, window: string, say: (state: ControlSta
   /** Set for a whole screen, once this browser may see it. */
   let picture: string | undefined
   let over = false
+  /** Until the person at that computer is done. */
+  let waiting: ReturnType<typeof setTimeout> | undefined
   const end = (why: EndedWhy) => {
     if (over) return
     over = true
@@ -101,12 +103,14 @@ export function takeControl(url: string, window: string, say: (state: ControlSta
       say({ is: 'on' })
     }
     if (event.k === 'off') {
+      clearTimeout(waiting)
       if (picture === undefined) return end(event.why ?? 'lost')
       say({ is: 'watching', key: picture, why: event.why ?? 'lost' })
     }
     if (event.k === 'wait') {
       say({ is: 'on', waiting: true })
-      setTimeout(() => { if (!over) say({ is: 'on' }) }, event.ms)
+      clearTimeout(waiting)
+      waiting = setTimeout(() => { if (!over) say({ is: 'on' }) }, event.ms)
     }
   })
   socket.onclose = () => void last.catch(() => undefined).then(() => end(opened ? 'lost' : 'unable'))

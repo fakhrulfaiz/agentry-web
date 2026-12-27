@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: **The panel beside a bot's chat can be made wider or narrower**: drag its edge. Settings, the screen and a recording each remember their own width in this browser. The details beside a trajectory too.
+- 2026-12-27: **Your whole screen in Agentry, also from a Linux computer** (GNOME). Type `w` in Agentry Link 0.3.0 there.
+- 2026-12-27: Fix: while you control a computer and somebody uses it for longer than 2 seconds, the page keeps saying so.
 - 2026-12-27: Fix: the Tools page of an agent or bot no longer has switches for a sandbox's browser and desktop. Saving them, and Save as preset, was refused.
 - 2026-12-27: **Agentry's Tools page has a tab for each place**, Bot mode and Ask Agentry: only the tools it has there, the biggest first, their real size, and switches of their own. The size used to add up both places.
 - 2026-12-27: Documents and small apps can be turned off for an agent, a bot or Agentry; plain files stay.

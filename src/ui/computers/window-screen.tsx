@@ -15,11 +15,12 @@ import { canShowVideo, type VideoNow, watchWindow } from '@/computers/window-vid
 import { useIsPhone } from '@/ui/shell/use-is-phone'
 import { WindowHands } from './WindowHands'
 
-const TURN_ON = 'First turn on “May be controlled from the page” in Agentry Link on that computer.'
+const TURN_ON = 'First allow it on that computer: “May be controlled from the page” in Agentry Link, or on Linux “Allow Remote Interaction” when GNOME asks.'
 
 /** Why control ended, in words; empty when the person gave it back. */
 export const ENDED_WORDS: Record<EndedWhy, string> = {
   off: TURN_ON,
+  screen: 'On Linux only the whole screen can be controlled, not one window.',
   busy: 'Control is taken, or was refused a moment ago. Try again in a minute.',
   refused: 'Control was not allowed on that computer.',
   closed: 'Control ended: the window is not shared any more.',
@@ -130,7 +131,7 @@ export function useWindowScreen({ computer, shown, take, onOpen }: {
       setHands(null)
       return setState(null)
     }
-    if (computer.control === undefined) return setProblem('Agentry Link on that computer does not offer control. It needs the newest version, on Windows.')
+    if (computer.control === undefined) return setProblem('Agentry Link on that computer does not offer control. It needs the newest version, and on Linux your whole screen shared (type w there).')
     if (!computer.control) return setProblem(TURN_ON)
     if (isSeen) {
       setProblem('')
