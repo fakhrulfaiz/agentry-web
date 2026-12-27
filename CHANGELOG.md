@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: **Agents on this computer cannot read your keys** (desktop app; the API does it): SSH and cloud keys, browser profiles, sign-ins and Agentry's own data. Claude Code and Codex now work behind a fence there, and a command that wants out asks "Run a command outside the folder". Connect agents says when a Linux computer needs `bubblewrap` or `socat` for it; the rpm and deb recommend both.
+- 2026-12-27: The desktop app keeps its sign-in key in the system's keychain, no longer in a file.
 - 2026-12-27: **Snooze in the Inbox**: the clock on a request or a chat puts it away for an hour, until this evening, tomorrow or Monday. It comes back then, or sooner when something new happens in it. Snoozed shows what sleeps, with a button to wake it. Kept for all your devices.
 - 2026-12-27: **A very long paste becomes a text file** on the message; its second button puts the words in the message after all.
 - 2026-12-27: **Your computers beside any chat**: the screen icon at the top shows the window an agent works in, live, with Take control and the other shared windows. Before, only a bot's chat had it.

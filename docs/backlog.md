@@ -64,9 +64,7 @@ Built and tested, but not yet tried for real.
 - [ ] A signing certificate in the owner's name (Azure's is not for Malaysia), then updates that install themselves, for the desktop app and Agentry Link. M.
 - [ ] Company sign-in (Keycloak) in the desktop app. M.
 - [ ] Finish `.github/workflows/desktop.yml`: it cannot check out the API, the sandbox service and DSH yet. S.
-- [ ] The API's own tests do not run in its CI, neither `pnpm test` nor `pnpm test:no-bots`: they need a DSH checkout and the sandbox repo. S.
-- [ ] A fence for **Claude Code and Codex on This computer**: Gemini CLI, OpenCode and the others can write only inside the chat's folder, these two follow only their own rules. Then: folders nobody may read (`~/.ssh`, `~/.aws`, browser profiles, Agentry's data), a question for a write outside the folder instead of a silent refusal, `HostComputerProvider.confinement()` from the real probe, an allow-list for the network, and work that is not trusted in a container with a copy of the folder. M to L.
-- [ ] A bot's shell must not reach the local API as its owner. S.
+- [ ] The fence on This computer (built 2026-12-27), what is left: on **Windows** a command of a bot, Claude Code or Codex can still read keys and Agentry's data (DSH's Windows sandbox and Landlock limit writing only); a question instead of a refusal when a file tool wants a private file; `HostComputerProvider.confinement()` from the real probe; an allow-list for the network; work that is not trusted in a container with a copy of the folder. macOS is written and not tried. M to L.
 - [ ] Reading and drafting only, for mail and calendar work that runs without a person. M.
 
 ## 3. Next, by area

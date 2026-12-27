@@ -565,8 +565,15 @@ function useHasSandboxes(inApp: boolean): boolean {
   return has
 }
 
+/** What stops the commands of an agent on this computer from being fenced, where the person can change it. */
+function fenceGap(fence: CodingTool['fence']) {
+  if (fence === undefined || fence.on || (fence.needs === undefined && fence.blocked !== true)) return null
+  const names = fence.needs ?? []
+  return <Text type="supporting">{names.length > 0 ? `Its commands can read your keys. Install ${names.join(' and ')} to stop that.` : 'Its commands can read your keys: this system does not let bubblewrap start.'}</Text>
+}
+
 /** The desktop app's own list: each agent on this computer, with Install or Sign in until it can be used. */
-function HostAgents({ inApp }: { inApp: boolean }) {
+function HostAgents({ inApp, tools }: { inApp: boolean; tools: readonly CodingTool[] }) {
   const [found, setFound] = useState<Harness[]>([])
   useEffect(() => {
     if (!inApp) return
@@ -581,7 +588,9 @@ function HostAgents({ inApp }: { inApp: boolean }) {
     <SettingList label="On this computer">
       {found.map((harness) => {
         const id = harness.id.replace(/^coding:/u, '')
-        return <SettingRow key={id} media={<AppLogo slug={codingLogo(id)} name={harness.name} size={32} />} title={harness.name} description={harness.available ? 'Ready' : harness.reason ?? 'Not available'} control={<HostAgentSetup id={id} name={harness.name} isReady={harness.available} />} />
+        return <SettingRow key={id} media={<AppLogo slug={codingLogo(id)} name={harness.name} size={32} />} title={harness.name} description={harness.available ? 'Ready' : harness.reason ?? 'Not available'} control={<HostAgentSetup id={id} name={harness.name} isReady={harness.available} />}>
+          {harness.available && fenceGap(tools.find((tool) => tool.id === id)?.fence)}
+        </SettingRow>
       })}
     </SettingList>
   )
@@ -678,7 +687,7 @@ export function CodingTools() {
         </VStack>
       )}
       {inApp && hasSandboxes && <Text weight="medium">On this computer</Text>}
-      <HostAgents inApp={inApp} />
+      <HostAgents inApp={inApp} tools={list.data} />
       {inApp && hasSandboxes && <Text weight="medium">In sandboxes</Text>}
       {(shownTools.length > 0 || agents.length > 0) && <SettingList label={inApp ? 'In sandboxes' : 'Connected agents'}>
         {shownTools.map((tool) => <ToolRow key={tool.id} tool={tool} secretsEnabled={list.secrets_enabled} onChange={changed} />)}

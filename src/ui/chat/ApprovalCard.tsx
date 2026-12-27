@@ -39,7 +39,7 @@ export function friendlyToolTitle(toolName: string | undefined, prompt: string):
 
 /** What a question about a command or a file is called; the tool's own name says less. */
 const COMMON: Record<string, { title: string; kind: string }> = {
-  bash: { title: 'Run a command', kind: 'command' }, edit: { title: 'Change a file', kind: 'edit' }, file_outside_folder: { title: 'Change a file outside the folder', kind: 'edit' },
+  bash: { title: 'Run a command', kind: 'command' }, command_outside_folder: { title: 'Run a command outside the folder', kind: 'command' }, edit: { title: 'Change a file', kind: 'edit' }, file_outside_folder: { title: 'Change a file outside the folder', kind: 'edit' },
 }
 
 /** Longer than this, the card shows the first line and opens for the rest. */
@@ -79,7 +79,7 @@ function AllowDenyCard({
   const common = action.tool_name === undefined ? undefined : COMMON[action.tool_name]
   const title = common?.title ?? friendlyToolTitle(action.tool_name, action.prompt)
   const isCommand = common?.kind === 'command'
-  const text = isCommand ? action.prompt.replace(/^Run: /, '') : action.prompt
+  const text = isCommand ? action.prompt.replace(/^Run(?: outside the folder)?: /, '') : action.prompt
   const isLong = text.length > SHORT || text.includes('\n')
 
   async function decide(decision: 'approve' | 'deny', remember = false) {
