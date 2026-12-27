@@ -27,7 +27,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { plainText } from '@/chat/plain-text'
-import { BotAvatar, botMascotOf } from '@/ui/bots/BotAvatar'
+import { BotAvatar, BotMoodContext, botMascotOf, moodOf } from '@/ui/bots/BotAvatar'
 import type { RoomStatus } from '@/ui/bots/room-status'
 import { WithStatusMark } from '@/ui/bots/BotStatusMark'
 import { botRows, type BotRow } from '@/ui/bots/bot-rows'
@@ -185,8 +185,8 @@ export function OverviewPage() {
     const href = chatHref(row.bot.id)
     const mascot = botMascotOf(row.bot)
     return (
+      <BotMoodContext key={row.bot.id} value={moodOf(row.status)}>
       <ActiveBotCard
-        key={row.bot.id}
         href={href}
         name={row.bot.name}
         status={row.status}
@@ -204,6 +204,7 @@ export function OverviewPage() {
           />
         )}
       />
+      </BotMoodContext>
     )
   }
   const finishedInput = { rooms: roster.rooms, bots: roster.bots, statusByRoomId: roster.statusByRoomId, lastAtByRoomId: roster.lastAtByRoomId, now }

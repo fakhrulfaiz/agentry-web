@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * Pick a bot's Agentry mascot: a large live preview that hops each time something changes, then tiles for the body,
- * the face and the colour, each showing the real result. Shuffle tries a random combination.
+ * Pick a bot's Agentry mascot: a large live preview that hops each time something changes, then tiles for the shape,
+ * the texture, the face and the colour, each showing the real result. Shuffle tries a random combination.
  */
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -13,8 +13,8 @@ import * as stylex from '@stylexjs/stylex'
 import { useState, type ReactNode } from 'react'
 import { AGENT_COLORS } from '@/agents/avatar'
 import { HUES, type HueName } from '@/ui/brand/palette'
-import { BOT_MASCOT_BODIES, BOT_MASCOT_FACES, BotAvatar } from './BotAvatar'
-import type { BotMascotBody, BotMascotFace } from '@/api/types'
+import { BOT_MASCOT_BODIES, BOT_MASCOT_FACES, BOT_MASCOT_TEXTURES, BotAvatar } from './BotAvatar'
+import type { BotMascotBody, BotMascotFace, BotMascotTexture } from '@/api/types'
 
 const styles = stylex.create({
   stage: {
@@ -76,11 +76,12 @@ function Tile({ label, isOn, onPick, children }: { label: string; isOn: boolean;
 
 const pick = <T,>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)]!
 
-export function BotMascotPicker({ body, face, color, onChange }: {
+export function BotMascotPicker({ body, face, texture, color, onChange }: {
   body: BotMascotBody
   face: BotMascotFace
+  texture: BotMascotTexture
   color: HueName
-  onChange(next: { mascot_body?: BotMascotBody; mascot_face?: BotMascotFace; color?: HueName }): void
+  onChange(next: { mascot_body?: BotMascotBody; mascot_face?: BotMascotFace; mascot_texture?: BotMascotTexture; color?: HueName }): void
 }) {
   // A new key makes the preview perk up again, so every choice is answered.
   const [beat, setBeat] = useState(0)
@@ -88,21 +89,29 @@ export function BotMascotPicker({ body, face, color, onChange }: {
   return (
     <VStack gap={3}>
       <div {...stylex.props(styles.stage)}>
-        <BotAvatar key={beat} body={body} face={face} color={color} size="xl" label="Preview" isSelected />
+        <BotAvatar key={beat} body={body} face={face} texture={texture} color={color} size="xl" label="Preview" isSelected />
         <span {...stylex.props(styles.shuffle)}>
           <Button
             label="Shuffle"
             size="sm"
             variant="ghost"
-            onClick={() => change({ mascot_body: pick(BOT_MASCOT_BODIES).id, mascot_face: pick(BOT_MASCOT_FACES).id, color: pick(AGENT_COLORS) })}
+            onClick={() => change({ mascot_body: pick(BOT_MASCOT_BODIES).id, mascot_face: pick(BOT_MASCOT_FACES).id, mascot_texture: pick(BOT_MASCOT_TEXTURES).id, color: pick(AGENT_COLORS) })}
           />
         </span>
       </div>
-      <Text type="supporting" color="secondary">Body</Text>
-      <HStack gap={1} wrap="wrap" role="group" aria-label="Mascot body">
+      <Text type="supporting" color="secondary">Shape</Text>
+      <HStack gap={1} wrap="wrap" role="group" aria-label="Mascot shape">
         {BOT_MASCOT_BODIES.map((item) => (
           <Tile key={item.id} label={item.name} isOn={body === item.id} onPick={() => change({ mascot_body: item.id })}>
-            <BotAvatar body={item.id} face={face} color={color} size="sm" isStill />
+            <BotAvatar body={item.id} face={face} texture={texture} color={color} size="sm" isStill />
+          </Tile>
+        ))}
+      </HStack>
+      <Text type="supporting" color="secondary">Texture</Text>
+      <HStack gap={1} wrap="wrap" role="group" aria-label="Mascot texture">
+        {BOT_MASCOT_TEXTURES.map((item) => (
+          <Tile key={item.id} label={item.name} isOn={texture === item.id} onPick={() => change({ mascot_texture: item.id })}>
+            <BotAvatar body={body} face={face} texture={item.id} color={color} size="sm" isStill />
           </Tile>
         ))}
       </HStack>
@@ -110,7 +119,7 @@ export function BotMascotPicker({ body, face, color, onChange }: {
       <HStack gap={1} wrap="wrap" role="group" aria-label="Mascot face">
         {BOT_MASCOT_FACES.map((item) => (
           <Tile key={item.id} label={item.name} isOn={face === item.id} onPick={() => change({ mascot_face: item.id })}>
-            <BotAvatar body={body} face={item.id} color={color} size="sm" isStill />
+            <BotAvatar body={body} face={item.id} texture={texture} color={color} size="sm" isStill />
           </Tile>
         ))}
       </HStack>

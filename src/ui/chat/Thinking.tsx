@@ -7,8 +7,8 @@
  */
 import { ChatMessage, ChatMessageBubble } from '@astryxdesign/core/Chat'
 import { HStack } from '@astryxdesign/core/HStack'
-import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
+import { ThinkingOrb } from 'thinking-orbs'
 import './shimmer.css'
 
 export function Thinking({ label }: { label: string }) {
@@ -16,7 +16,7 @@ export function Thinking({ label }: { label: string }) {
     <ChatMessage sender="assistant" name="" data-testid="thinking">
       <ChatMessageBubble variant="ghost" width="100%">
         <HStack gap={2} vAlign="center">
-          <Spinner size="sm" shade="subtle" aria-hidden="true" />
+          <ThinkingOrb state={label.startsWith('Starting') ? 'connecting' : 'working'} size={20} aria-hidden="true" />
           <span data-shimmer="text">
             <Text type="supporting">{label}</Text>
           </span>

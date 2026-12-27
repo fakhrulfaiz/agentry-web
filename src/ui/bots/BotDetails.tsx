@@ -361,6 +361,8 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
         color: avatar.color,
         mascot_body: avatar.body,
         mascot_face: avatar.face,
+        // An older API does not know textures.
+        ...(avatar.texture !== (bot.mascot_texture ?? 'glossy') ? { mascot_texture: avatar.texture } : {}),
       })
       onSaved(saved)
       leave()
@@ -665,10 +667,12 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
                           <BotMascotPicker
                             body={avatar.body}
                             face={avatar.face}
+                            texture={avatar.texture}
                             color={avatar.color}
                             onChange={(patch) => setAvatar((current) => ({
                               body: patch.mascot_body ?? current.body,
                               face: patch.mascot_face ?? current.face,
+                              texture: patch.mascot_texture ?? current.texture,
                               color: patch.color ?? current.color,
                             }))}
                           />

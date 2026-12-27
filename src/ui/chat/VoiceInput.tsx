@@ -11,7 +11,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
 import { CheckIcon, MicrophoneIcon, XMarkIcon } from '@heroicons/react/24/outline'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { api } from '@/api/client'
 import type { VoiceState } from '@/api/types'
 import { FormDialog } from '@/ui/shared/FormDialog'
@@ -26,6 +26,8 @@ interface Props {
   onWords(text: string): void
   /** A recording began or ended. */
   onRecording?(on: boolean): void
+  /** Gets how loud the voice is now (0 to 1). */
+  level?: RefObject<number>
   isDisabled?: boolean
 }
 
@@ -34,7 +36,7 @@ export function VoiceInput(props: Props) {
   return voice === null ? null : <Microphone voice={voice} {...props} />
 }
 
-function Microphone({ voice, onWords, onRecording, isDisabled = false }: Props & { voice: VoiceState }) {
+function Microphone({ voice, onWords, onRecording, level, isDisabled = false }: Props & { voice: VoiceState }) {
   const toast = useToast()
   const [isSettingUp, setSettingUp] = useState(false)
   const [isWriting, setWriting] = useState(false)
@@ -65,7 +67,8 @@ function Microphone({ voice, onWords, onRecording, isDisabled = false }: Props &
     }
   }
   const recorder = useRecorder({ maxSeconds: voice.max_seconds, onFull: () => void done(), onProblem: problem })
-  const { phase } = recorder
+  const { phase, volume } = recorder
+  useEffect(() => { if (level) level.current = volume }, [level, volume])
   const tell = useRef(onRecording)
   tell.current = onRecording
   useEffect(() => {

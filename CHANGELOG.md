@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: **Many more looks for a bot**: 23 shapes (ghost, cat, bunny, droid, mushroom…) and 19 faces (laughing, cool, grumpy, starry eyes…), and a texture: glossy, plush, clay, metal, spots or stripes. Also in the 3D Office.
+- 2026-12-27: **A bot's face shows what it does**: small hops and busy eyes while it works, looking up and jumping when it needs you, asleep while paused. In the Office it reads its screen at the desk and sleeps on the beanbag.
+- 2026-12-27: A small orb of dots while a reply is being worked on, and light along the message box while you speak (new dependency: `thinking-orbs`, MIT).
 - 2026-12-27: **The panel beside a bot's chat can be made wider or narrower**: drag its edge. Settings, the screen and a recording each remember their own width in this browser. The details beside a trajectory too.
 - 2026-12-27: **Your whole screen in Agentry, also from a Linux computer** (GNOME). Type `w` in Agentry Link 0.3.0 there.
 - 2026-12-27: Fix: while you control a computer and somebody uses it for longer than 2 seconds, the page keeps saying so.

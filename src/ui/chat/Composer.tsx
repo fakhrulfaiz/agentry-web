@@ -59,6 +59,7 @@ import type { UserFile } from '@/chat/attachments'
 import { useCaptured } from '@/ui/shell/capture'
 import { AttachmentCards, useAttachments } from './ComposerAttachments'
 import { focusEditor } from './focus'
+import { VoiceGlow } from './VoiceGlow'
 import { VoiceInput } from './VoiceInput'
 import { directRunProblem } from '@/coding/tools'
 import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
@@ -383,6 +384,7 @@ export function Composer({
 
   // The recording's controls take the menus' place: a phone has no room for both.
   const [recording, setRecording] = useState(false)
+  const loudness = useRef(0)
   const box = usePhoneBox(root, isPhone, value.trim() !== '' || attachments.items.length > 0 || quote != null || recording || sending)
 
   const submitRef = useRef<(text: string) => Promise<void>>(async () => {})
@@ -543,7 +545,7 @@ export function Composer({
     const before = inEditor ? caret.anchorNode!.textContent!.slice(0, caret.anchorOffset) : value
     editor.current?.insertText(before === '' || /\s$/.test(before) ? words : ` ${words}`)
   }
-  const speak = <VoiceInput onWords={addWords} onRecording={setRecording} isDisabled={isDisabled || sending} />
+  const speak = <VoiceInput onWords={addWords} onRecording={setRecording} level={loudness} isDisabled={isDisabled || sending} />
 
   const attach = canAttach && <Button label="Attach files" variant="ghost" size="sm" icon={<Icon icon={slim || isPhone ? PlusIcon : PaperClipIcon} />} isIconOnly onClick={() => picker.current?.click()} />
   // The chosen one stays, so the chat can always go back to Agentry.
@@ -649,6 +651,7 @@ export function Composer({
       sendActions={slim ? speak : <HStack gap={1} vAlign="center" wrap="nowrap" data-composer-tail="">{recording || isPhone ? null : <>{brainMenu}{menus}</>}{speak}</HStack>}
       status={attachments.error ? { type: 'error', message: attachments.error } : attachments.failed ? { type: 'error', message: 'Remove the failed upload to send.' } : status}
     />
+    {recording && root.current && <VoiceGlow target={root.current} level={loudness} />}
     {slim && controls}
     </div>
   )
