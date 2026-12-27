@@ -89,7 +89,10 @@ Built and tested, but not yet tried for real.
 - [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
 
 **DeepSeek Harness 0.4**
-- [ ] Move from `0.3.0-rc.4` to 0.4, tried in a copy: 5 things to change, no way back without a backup. Then chat search on its new index, finding keys in text, a model for side jobs. Plan: `docs/superpowers/specs/2026-12-28-dsh-0.4-design.md`. L.
+- [ ] 0.4 is in (step 1 of `docs/superpowers/specs/2026-12-28-dsh-0.4-design.md`). Next: chat search on its new index, finding keys in text before learning saves, a model for side jobs. M each.
+- [ ] Bots say what they found while they work: DSH's `progress-updates` guidance, left out of our preset for now. Try it with one bot first. S.
+- [ ] At the next release: `desktop/sandbox-setup/compose.yaml` to the new helper image together with `SERVICE_TAG`. S.
+- [ ] Very long chats on OpenRouter or a custom endpoint can get answers of one token (DSH discussion 16720): a lower `thresholdRatio` for those models, tried with a long chat. S.
 
 **Agents and brains** (`docs/brain.md`)
 - [ ] The locked room of a chat without a sandbox (API `src/coding/room.ts`): in Docker (its defaults do not allow bubblewrap; such a chat gets a sandbox today), Codex and the other agents in it, no way to services on the server itself, and a limit on memory. M.
