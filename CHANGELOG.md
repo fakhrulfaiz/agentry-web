@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+## 0.12.0 - 2026-12-27
+
 - 2026-12-27: Fix: a message sent in the first moment after opening a chat could go to Agentry's own model although Claude Code answers there, and showed above older messages. It waits now until the chat is loaded.
 - 2026-12-27: Fix: a bot's chat goes down to the message you just sent, also after you answered an approval.
 - 2026-12-27: The buttons at the top of a chat (Inbox, Screen, Files) are lit while their panel is open. The screen icon only turned a dim blue.
