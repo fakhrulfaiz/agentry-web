@@ -89,7 +89,8 @@ Built and tested, but not yet tried for real.
 - [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
 
 **DeepSeek Harness 0.4**
-- [ ] 0.4 is in (step 1 of `docs/superpowers/specs/2026-12-28-dsh-0.4-design.md`). Chat search is on its new index too. Next: finding keys in text before learning saves, a model for side jobs. M each.
+- [ ] Side jobs (`/agents/side-model`): workflows' "Ask AI" default and the summary of a long chat still use the chat's or the server's model. S.
+- [ ] Keys in tool output: learning covers and refuses them, but a chat still shows and keeps what a tool prints. DSH's web page covers them on screen (`ui-secret-mask`). M.
 - [ ] In a normal chat the window or computer picked beside it is not told to the agent, as it is for a bot (`screen` of a room message). S.
 - [ ] Search in chats: accents count in messages (cafe does not find café; in titles it does), and what tools gave back and the thinking are not searched. S to M.
 - [ ] Bots say what they found while they work: DSH's `progress-updates` guidance, left out of our preset for now. Try it with one bot first. S.

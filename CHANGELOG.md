@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-28: **Model for side jobs** in Settings, Models: pick a cheap one for chat titles and learning, or keep each chat's own.
+- 2026-12-28: Learning never saves a key or a password: the agent has to write the lesson again without it.
 - 2026-12-28: **Search (Ctrl+K) finds parts of words** and file names in your chats, and with Steps on also what the agents did: commands, files, addresses.
 - 2026-12-28: **The whole screen of your computer can be picked beside a chat too**, a bot's or any other. Only you see it: the bot or agent never gets it.
 - 2026-12-28: **A bot works on the screen you have open beside its chat**: its desktop, a window, or your computer. With the whole screen open it uses that computer (a window you share, or a program it asks for) and no longer goes to its own desktop or browser. With the panel closed the bot decides itself.

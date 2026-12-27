@@ -4,7 +4,7 @@
  * Settings → Models: the providers this server can call (OpenRouter, Anthropic, a custom endpoint, …) and which of
  * their models the picker offers. Keys go up when saved and are never read back.
  */
-import { availableIds, modelSelectorOptions } from '@/api/model-options'
+import { availableIds, isOwnModel, modelSelectorOptions } from '@/api/model-options'
 import type { ModelOption } from '@/api/types'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -21,12 +21,14 @@ import { PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outli
 import { useEffect, useState } from 'react'
 import { api, isSignedOut } from '@/api/client'
 import { announceModelsChanged } from '@/api/models-changed'
-import type { ModelProvider, ModelProviderList } from '@/api/types'
+import type { ModelProvider, ModelProviderList, SideModel } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
 import { pickModel, readModelCookie, writeModelCookie } from '@/ui/chat/model-cookie'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { DesktopRows } from './DesktopRows'
 import { ModelProviderDialog } from './ModelProviderDialog'
+
+const CHATS_OWN = 'own'
 
 function summary(provider: ModelProvider): string {
   const count = `${provider.models.length} ${provider.models.length === 1 ? 'model' : 'models'}`
@@ -44,6 +46,9 @@ export function ModelsPage() {
   const [models, setModels] = useState<ModelOption[] | null>(null)
   const [defaultModel, setDefaultModel] = useState('')
   const [modelError, setModelError] = useState<string | null>(null)
+  /** Null while loading, and with an API that has no such choice. */
+  const [side, setSide] = useState<SideModel | null>(null)
+  const [sideError, setSideError] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -70,6 +75,27 @@ export function ModelsPage() {
     )
     return () => { live = false }
   }, [version])
+
+  useEffect(() => {
+    let live = true
+    api.sideModel().then(next => { if (live) setSide(next) }, () => undefined)
+    return () => { live = false }
+  }, [version])
+
+  async function changeSide(value: string) {
+    if (side === null) return
+    const before = side
+    const model = value === CHATS_OWN ? null : value
+    setSide({ ...side, model })
+    setSideError(null)
+    try {
+      setSide(await api.setSideModel(model))
+    } catch (e) {
+      if (isSignedOut(e)) return goToLogin()
+      setSide(before)
+      setSideError(e instanceof Error ? e.message : 'Could not save.')
+    }
+  }
 
   function changeDefault(value: string) {
     setDefaultModel(value)
@@ -116,6 +142,24 @@ export function ModelsPage() {
           <Text type="supporting" color="secondary">Used for new chats and new bots.</Text>
         </VStack>
       </Card>
+      {side !== null && (
+        <Card padding={4}>
+          <VStack gap={3}>
+            <Heading level={3}>Side jobs</Heading>
+            <Selector
+              label="Model for side jobs"
+              options={[{ value: CHATS_OWN, label: 'Same model as the chat' }, ...modelSelectorOptions((models ?? []).filter(model => !isOwnModel(model.id)), side.model)]}
+              value={side.model ?? CHATS_OWN}
+              onChange={value => { if (value != null) void changeSide(value) }}
+              isLoading={models === null}
+              isDisabled={!side.can_configure}
+              status={sideError === null ? undefined : { type: 'error', message: sideError }}
+              width="100%"
+            />
+            <Text type="supporting" color="secondary">Used for chat titles and learning, in everybody’s chats.</Text>
+          </VStack>
+        </Card>
+      )}
       {list !== null && list.data.length === 0 && <Text type="supporting">No providers added.</Text>}
       {list !== null && list.data.length > 0 && (
         <SettingList label="Providers">

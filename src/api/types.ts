@@ -2285,6 +2285,13 @@ export interface ModelProviderList {
   can_configure: boolean
 }
 
+/** The server's model for chat titles and learning; `model` null: each chat's own. */
+export interface SideModel {
+  model: string | null
+  provider: string | null
+  can_configure: boolean
+}
+
 export interface ModelProviderInput {
   api_key?: string
   base_url?: string

@@ -156,7 +156,7 @@ import type {
   RoomList,
   RoomMessageList,
   RoomMessageResult,
-  RoomPage, RoomScreen,
+  RoomPage, RoomScreen, SideModel,
   RoomStopResult,
   CreateRoomParams,
   BotDepartment,
@@ -666,6 +666,16 @@ export const api = {
   /** Tries a saved model with text, an image and a tool call; one that sees images is saved as such. */
   checkProviderModel(id: string, model: string): Promise<ModelCheck> {
     return request('POST', `${AGENTRY}/agents/model-providers/${seg(id)}/check`, { model })
+  },
+
+  /** The model for chat titles and learning. */
+  sideModel(): Promise<SideModel> {
+    return request('GET', `${AGENTRY}/agents/side-model`)
+  },
+
+  /** Choose it (admin); null: each chat's own model. */
+  setSideModel(model: string | null): Promise<SideModel> {
+    return request('POST', `${AGENTRY}/agents/side-model`, { model })
   },
 
   /** Model ids a provider offers. */
