@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: **Desktop app on Windows: a picture of any window into your chat with Ctrl+Shift+Space.** Turn it on in the tray menu (off by default). Agentry comes to the front with the picture in the message box, named after the app and the window's title; nothing is sent until you send it. With Agentry in front, it takes the window behind it. It works with a server as home too.
 - 2026-12-27: **Notifications on your phone or computer, from the browser.** Settings, Notifications, This device: Agentry tells you when an agent needs you, something failed, or an answer that took a minute or longer is ready; a tap opens that chat. On an iPhone, add Agentry to the Home Screen first (Share, Add to Home Screen) and turn it on there. Your other devices are listed with a button to remove them; signing out turns it off for that browser. It needs https and the API of this date. Not in the desktop app.
 - 2026-12-27: Agentry can be kept as an app of its own on a phone or computer (Add to Home Screen, Install), with its icon and without the browser's bars.
 - 2026-12-27: **Search everything with Ctrl+K** (⌘K on a Mac, the magnifier in the sidebar, also on a phone): chats by their title or by what was said in them, bots and their chats, pages and settings, or start a new chat or agent. It takes the place of the title filter in the sidebar. Words in messages need the API of this date; with an older one it finds titles.

@@ -9,6 +9,7 @@ import { Suspense, type ReactNode } from 'react'
 import { BotIcon } from '@/ui/icons/BotIcon'
 import { useSkillsLoader } from '@/skills/skills-store'
 import { AskAgentryLauncher } from './AskAgentryLauncher'
+import { CaptureReceiver } from './capture'
 import { CommandMenu } from './CommandMenu'
 import { FeaturesProvider, useFeature } from './features'
 import { OpenFromNotification } from './OpenFromNotification'
@@ -100,6 +101,7 @@ export function Shell({ identity, settings, features, children }: { identity: Sh
       </PhoneBarProvider>
       <CommandMenu />
       <OpenFromNotification />
+      <CaptureReceiver />
       <AskAgentryLauncher Chat={(features ?? ALL_FEATURES_ON).bots ? AgentryDrawerChat : undefined} />
       <Suspense fallback={null}>
         <SettingsDialog identity={identity} {...settings} />

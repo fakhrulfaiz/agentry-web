@@ -56,6 +56,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } 
 import type { AgentCommand, ReasoningEffort } from '@/api/types'
 import { APP_COMMANDS, AppCommandError, parseSlashLine, type AppCommandHandlers } from '@/commands/app-commands'
 import type { UserFile } from '@/chat/attachments'
+import { useCaptured } from '@/ui/shell/capture'
 import { AttachmentCards, useAttachments } from './ComposerAttachments'
 import { focusEditor } from './focus'
 import { VoiceInput } from './VoiceInput'
@@ -368,6 +369,7 @@ export function Composer({
   // A phone's keyboard comes up when the person asks for it, not with the page or after each message.
   const refocus = useRef(autoFocus && !isPhone)
   const attachments = useAttachments()
+  useCaptured(canAttach && !isDisabled, attachments.add)
   const picker = useRef<HTMLInputElement | null>(null)
   const [dragging, setDragging] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)

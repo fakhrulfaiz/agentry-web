@@ -15,7 +15,8 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 Agreed with the user 2026-12-27. Each one is described in its section below.
 
 1. Release what is on `develop` (section 2).
-2. Capture a window into a chat (Desktop app).
+2. Agentry Link: the whole screen for you, and more windows on request for bots (design first).
+3. Project instructions and files (`docs/superpowers/specs/2026-12-26-project-files-design.md`).
 
 ## 1. To try
 
@@ -23,6 +24,7 @@ Built and tested, but not yet tried for real.
 
 **Needs the user**
 - [ ] The microphone in the Windows app, and ten sentences with names and numbers. S.
+- [ ] Ctrl+Shift+Space in Excel, a browser and a program on a second monitor (Windows). S.
 - [ ] Esc twice on a real keyboard while an agent works in a shared window (Windows). S.
 - [ ] Ctrl+Super+Esc, and bots' own display, on the user's own Fedora with a real monitor. S.
 - [ ] A real laptop with Agentry Link, through Agentry, with a real model. S.
@@ -187,7 +189,7 @@ Built and tested, but not yet tried for real.
 - [ ] macOS: sharing windows and folders, the build, signing. Configured only, never built. L.
 - [ ] The computer stays awake while bots work, with a rule for the battery. S. Schedules missed during sleep run once afterwards (check DSH first). S to M.
 - [ ] A copy of a connected folder that works while the PC sleeps. L.
-- [ ] Capture a window into a chat: a shortcut in any app puts a picture of its window, the app's name, the title and the text it offers into the message box; the person still presses send. Off until turned on, and the text can be left out. Later: drag a box around a part of the screen. Windows first, then Linux (Wayland needs a way for each desktop). T3 Code has it (`docs/user/snap-shot.md` there). M to L.
+- [ ] Capture a window into a chat (Ctrl+Shift+Space, Windows, built 2026-12-27): also the text the window offers, with a switch to leave it out; a box around a part of the screen; your own keys; then Linux, where Wayland asks before each picture and the keys must go through GNOME. M.
 - [ ] Undo for bots that change real folders, through a hidden git copy. For any file, also documents and sheets, and folders that are no git project. In a sandbox the same button could use a workspace snapshot made before the work. T3 Code (MIT) does it for git projects: read `apps/server/src/checkpointing` and `apps/server/src/vcs` there for the difficult cases, and write our own small version. M to L.
 - [ ] A fence that also stops reading and the network on Windows, with Microsoft MXC (recent Windows 11 only, sends telemetry). Try it first. M.
 - [ ] Bot rooms and replays are not in the shared tests for SQLite; Settings still offers channels that cannot work there. S.

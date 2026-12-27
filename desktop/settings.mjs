@@ -7,7 +7,7 @@ export const KNOWN_FEATURES = ['bots']
 export const UI_SCOPES = ['both', 'chat', 'bots']
 /** Bumped when setup gains a step; a person who finished an older setup sees only the steps added since. 2: Show and Brain. */
 export const SETUP_VERSION = 2
-const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null, workspaceGranted: null, sandboxUrl: null, hostedPort: null, ui: 'both', setupSeen: 0, share: false, home: null, shareWindows: null, deviceId: null, direct: null, move: null }
+const DEFAULTS = { features: ['bots'], autostart: true, setupDone: false, workspaceRoot: null, workspaceGranted: null, sandboxUrl: null, hostedPort: null, ui: 'both', setupSeen: 0, share: false, home: null, shareWindows: null, deviceId: null, direct: null, move: null, capture: false }
 
 const MOVE_PHASES = ['copying', 'ready', 'starting', 'moved', 'leftover']
 function readDirect(raw) {
@@ -33,6 +33,8 @@ export function loadSettings(dir) {
     workspaceGranted: typeof raw.workspaceGranted === 'string' ? raw.workspaceGranted : null,
     setupSeen: Number.isInteger(raw.setupSeen) ? raw.setupSeen : 0,
     share: raw.share === true,
+    // Ctrl+Shift+Space takes a picture of the window in front into a chat (capture.mjs).
+    capture: raw.capture === true,
     // Which Agentry does the work: `local`, or the id of a saved server; null until setup asked. Older versions only had this computer.
     home: 'home' in raw ? (typeof raw.home === 'string' && raw.home ? raw.home : null) : 'local',
     // The server this computer's windows are shared with, and this computer's name for servers (share-windows.mjs).
