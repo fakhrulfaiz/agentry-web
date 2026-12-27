@@ -15,10 +15,8 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 Agreed with the user 2026-12-27. Each one is described in its section below.
 
 1. Release what is on `develop` (section 2).
-2. Search in the messages of all chats (Chats, documents and files).
-3. The Ctrl+K menu (Chats, documents and files).
-4. The web app on the phone, with notifications (Phone).
-5. Capture a window into a chat (Desktop app).
+2. The web app on the phone, with notifications (Phone).
+3. Capture a window into a chat (Desktop app).
 
 ## 1. To try
 
@@ -146,8 +144,6 @@ Built and tested, but not yet tried for real.
 - [ ] Office previews in the desktop app: LibreOffice as a download at first use (190 to 250 MB); fonts such as Arial in the Docker image. M.
 - [ ] Changed files and background jobs are forgotten when the API restarts. M.
 - [ ] Pictures in the result of a shell command (needs a change in the API's contract and DSH). M.
-- [ ] Search in the messages of all chats (the API has `session_search`, the web has no page for it). M.
-- [ ] Ctrl+K menu: go to any chat, bot, page or setting, and start the common actions. Uses the search in all chats once it is there. S to M.
 - [ ] Snooze a chat or a request in the Inbox until a time; it comes back by itself, can be seen while it sleeps, and can be woken early. S to M.
 - [ ] Attach files and pictures to the answer of an agent's question. S to M.
 - [ ] A very long paste becomes a text file on the message, with a way to paste it as text. S.

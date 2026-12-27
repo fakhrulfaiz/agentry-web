@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: **Search everything with Ctrl+K** (⌘K on a Mac, the magnifier in the sidebar, also on a phone): chats by their title or by what was said in them, bots and their chats, pages and settings, or start a new chat or agent. It takes the place of the title filter in the sidebar. Words in messages need the API of this date; with an older one it finds titles.
+
 ## 0.12.0 - 2026-12-27
 
 - 2026-12-27: Fix: a message sent in the first moment after opening a chat could go to Agentry's own model although Claude Code answers there, and showed above older messages. It waits now until the chat is loaded.

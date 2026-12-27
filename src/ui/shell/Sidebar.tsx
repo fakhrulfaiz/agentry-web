@@ -8,6 +8,7 @@
  * global paged list stays the source for Recent/Unfiled and search. Collapsing
  * is remembered in `localStorage`; on a phone (`isPhone`) the same lists are the menu (`PhoneMenu`).
  */
+import { useAppShellMobile } from '@astryxdesign/core/AppShell'
 import { Button } from '@astryxdesign/core/Button'
 import { WorkflowIcon } from '@/ui/icons/WorkflowIcon'
 import { Divider } from '@astryxdesign/core/Divider'
@@ -21,10 +22,9 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
-import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, XMarkIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, GlobeAltIcon, BookOpenIcon, BuildingOffice2Icon, ViewColumnsIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, GlobeAltIcon, BookOpenIcon, BuildingOffice2Icon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
@@ -39,6 +39,7 @@ import { BotSidebarRoster } from '@/ui/bots/BotSidebarRoster'
 import { preloadOfficeWhenIdle } from '@/ui/bots/office-preload'
 import { sessionTitle } from './group'
 import { askAgentryStore } from './ask-agentry-store'
+import { commandMenu } from './command-menu-store'
 import { ProjectSkillsDialog } from '@/ui/projects/ProjectSkills'
 import { ArchivedProjectsDialog, DeleteProjectDialog, MoveProjectDialog, ProjectDialog, useSessionMove } from './project-actions'
 import { announceProjects, useProjectChanges } from './project-events'
@@ -55,7 +56,7 @@ import { DEFAULT_VIEW, groupByEnvironment, orderProjects, orderSessions, readVie
 const styles = stylex.create({
   // A row's menu takes no space until the row is under the pointer or focused, so titles use the full width.
   rowActions: { display: 'flex', width: 0, overflow: 'hidden', opacity: 0 },
-  rowActionsShown: { width: 'auto', overflow: 'visible', opacity: 1 },
+  rowActionsShown: { width: 'auto', overflow: 'sessions', opacity: 1 },
   // A project's caret and folder, side by side in the row's icon slot.
   projectIcon: { display: 'inline-flex', alignItems: 'center', gap: 2 },
   // A project's chats sit under it, indented like a tree.
@@ -149,6 +150,12 @@ function sessionIdFrom(pathname: string | null): string | null {
   return match ? decodeURIComponent(match[1]) : null
 }
 
+/** Opens the Ctrl+K menu; on a phone the menu this is in closes first. */
+function SearchButton() {
+  const { closeMobileNav } = useAppShellMobile()
+  return <IconButton label="Search" tooltip="Search (Ctrl/⌘+K)" icon={<Icon icon={MagnifyingGlassIcon} size="sm" />} size="sm" variant="ghost" onClick={() => { closeMobileNav(); commandMenu.set(true) }} />
+}
+
 export function Sidebar({ identity, isChats = false, isPhone = false }: { identity: ShellIdentity; /** As the phone's menu: every page by name, and only the list scrolls. */ isPhone?: boolean; /** The chat list whatever the page: on wide screens Bot mode has a panel of its own. */ isChats?: boolean }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -177,7 +184,6 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
   const [foldedHere, setCollapsed] = useState(false)
   // A menu is open or shut; folding to icons is for the panel of a wide screen.
   const collapsed = foldedHere && !isPhone
@@ -198,12 +204,6 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
       writeView(next)
       return next
     })
-  // Search opens from the Workspace header; closing it clears the query.
-  const [searching, setSearching] = useState(false)
-  const closeSearch = () => {
-    setSearching(false)
-    setQuery('')
-  }
   // Sandbox names for "Group by environment", read only when that view is on.
   const [environmentNames, setEnvironmentNames] = useState<Record<string, string>>({})
   useEffect(() => {
@@ -404,26 +404,16 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
     return () => observer.disconnect()
   }, [cursor, hasMore, load, recentsHidden])
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return q ? sessions.filter((s) => sessionTitle(s).toLowerCase().includes(q)) : sessions
-  }, [query, sessions])
-  const matches = (s: Session) => !query.trim() || sessionTitle(s).toLowerCase().includes(query.trim().toLowerCase())
-  // The filtered list first, plus any starred row the loaded pages have that it does not (a star made a moment ago).
+  // The list of its own first, plus any starred row the loaded pages have that it does not (a star made a moment ago).
   const starred = [...starredSessions, ...sessions.filter((s) => isStarred(s) && !starredSessions.some((x) => x.id === s.id))].filter(
-    (s) => isStarred(s) && matches(s),
+    isStarred,
   )
-  const grouped = groupSessionsForSidebar(projects, visible, new Date())
+  const grouped = groupSessionsForSidebar(projects, sessions, new Date())
   const projectSections = grouped.filter((section): section is ProjectSection => section.type === 'project')
   const dateSections = grouped.filter((section): section is DateSection => section.type === 'date')
   // One flat Recents list (newest first, as the date groups were ordered), without the starred chats shown above it.
-  const recents = orderSessions(dateSections.flatMap((section) => section.sessions).filter((s) => !isStarred(s) && matches(s)), view.order)
+  const recents = orderSessions(dateSections.flatMap((section) => section.sessions).filter((s) => !isStarred(s)), view.order)
   const loadedProjectRows = Object.values(projectSessions).flat()
-
-  // Search is a flat list: partial Project sections would be confusing while filtering.
-  const searchRows = [...visible, ...starred, ...loadedProjectRows]
-    .filter(matches)
-    .filter((s, i, all) => all.findIndex((other) => other.id === s.id) === i)
 
   const removed = (id: string) => {
     if (id === currentId) router.push('/')
@@ -462,7 +452,7 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
   const projectItem = (project: OAIProject) => {
     const isExpanded = expanded.has(project.id)
     const loaded = projectSessions[project.id]
-    const chats = (loaded ?? []).filter(matches)
+    const chats = (loaded ?? [])
     const error = projectLoadErrors[project.id]
     return (
       <Fragment key={project.id}>
@@ -557,31 +547,10 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
         </StackItem>
         {/* Ask Agentry: opens the global helper drawer, without leaving this page. */}
         <IconButton label="Ask Agentry" tooltip="Ask Agentry (Ctrl/⌘+Shift+A)" icon={<Icon icon={SparklesIcon} size="sm" />} size="sm" variant="ghost" onClick={() => askAgentryStore.open()} />
-        <IconButton
-          label={searching ? 'Close search' : 'Search chats'}
-          icon={<Icon icon={searching ? XMarkIcon : MagnifyingGlassIcon} size="sm" />}
-          size="sm"
-          variant="ghost"
-          onClick={() => (searching ? closeSearch() : setSearching(true))}
-        />
+        <SearchButton />
         {viewMenu}
         <IconButton label="New project" icon={<Icon icon={FolderPlusIcon} size="sm" />} size="sm" variant="ghost" onClick={() => setProjectDialog({ isOpen: true, project: null })} />
       </HStack>
-      {searching && (
-        <TextInput
-          label="Search chats"
-          isLabelHidden
-          type="search"
-          size="sm"
-          placeholder="Search chats"
-          startIcon={MagnifyingGlassIcon}
-          value={query}
-          onChange={setQuery}
-          onKeyDown={(e: React.KeyboardEvent) => e.key === 'Escape' && closeSearch()}
-          hasAutoFocus
-          hasClear
-        />
-      )}
     </VStack>
   )
 
@@ -632,14 +601,12 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
         ) : (
           <>
           {!isPhone && workspaceHeader}
-          {query.trim() ? (
-            <SideNavSection title="Search results">{rows(orderSessions(searchRows, view.order))}</SideNavSection>
-          ) : view.show === 'starred' ? (
+          {view.show === 'starred' ? (
             <SideNavSection title="Starred">{rows(orderSessions(starred, view.order))}</SideNavSection>
           ) : view.group === 'list' ? (
-            <SideNavSection title="All chats" isHeaderHidden>{rows(orderSessions(visible, view.order))}</SideNavSection>
+            <SideNavSection title="All chats" isHeaderHidden>{rows(orderSessions(sessions, view.order))}</SideNavSection>
           ) : view.group === 'environment' ? (
-            groupByEnvironment(visible, environmentNames, view.order).map((group) => (
+            groupByEnvironment(sessions, environmentNames, view.order).map((group) => (
               <SideNavSection key={group.key} title={group.title}>{rows(group.sessions)}</SideNavSection>
             ))
           ) : (
@@ -656,12 +623,10 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
           )}
           {!loading &&
             !loadError &&
-            (query.trim()
-              ? searchRows.length === 0
-              : visible.length === 0 && starred.length === 0 && projects.length === 0 && loadedProjectRows.length === 0) && (
+            sessions.length === 0 && starred.length === 0 && projects.length === 0 && loadedProjectRows.length === 0 && (
               <VStack padding={3} gap={1}>
                 <Icon icon={ChatBubbleLeftIcon} color="secondary" />
-                <Text type="supporting">{query.trim() ? 'No chats match.' : 'No chats yet.'}</Text>
+                <Text type="supporting">No chats yet.</Text>
               </VStack>
             )}
           {loadError && (

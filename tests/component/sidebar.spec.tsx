@@ -248,26 +248,15 @@ describe('Sidebar', () => {
     window.localStorage.removeItem('agentry_recents_hidden')
   })
 
-  it('title search filters the loaded rows, and scrolling to the end loads the next page', async () => {
+  it('scrolling to the end loads the next page', async () => {
     apiMock.listSessions.mockImplementation(async (q: { after?: string; metadata?: unknown }) =>
       q.metadata ? page([]) : q.after ? page([session('s3', 'Launch retro')]) : page([session('s1', 'Plan the launch'), session('s2', 'Fix the build')], true),
     )
-    const user = userEvent.setup()
     render(<Sidebar identity={IDENTITY} />)
     await screen.findByRole('link', { name: 'Plan the launch' })
-
-    await user.click(screen.getByRole('button', { name: 'Search chats' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Search chats' }), 'launch')
-    expect(screen.getByRole('link', { name: 'Plan the launch' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Fix the build' })).not.toBeInTheDocument()
-
     act(() => intersect())
     expect(await screen.findByRole('link', { name: 'Launch retro' })).toBeInTheDocument()
     expect(apiMock.listSessions).toHaveBeenCalledWith({ limit: 30, after: 's2' })
-    expect(screen.queryByRole('link', { name: 'Fix the build' })).not.toBeInTheDocument()
-
-    await user.clear(screen.getByRole('searchbox', { name: 'Search chats' }))
-    expect(screen.getByRole('link', { name: 'Fix the build' })).toBeInTheDocument()
   })
 
   it('rename updates the row', async () => {
@@ -707,30 +696,6 @@ describe('Sidebar', () => {
     })
     expect(heard).toContain('changed')
     window.removeEventListener('agentry:projects-changed', listen)
-  })
-
-  it('search filters chats loaded into expanded project sections', async () => {
-    apiMock.listProjects.mockResolvedValue(page([project('p1', 'Website work')]))
-    apiMock.listSessions.mockImplementation(async (q: { metadata?: unknown; projectId?: string }) =>
-      q.metadata ? page([]) : q.projectId ? page([filed('s1', 'Website chat', 'p1')]) : page([]),
-    )
-    const user = userEvent.setup()
-    render(<Sidebar identity={IDENTITY} />)
-    await waitFor(() => expect(projectRow('Website work')).toBeInTheDocument())
-    await user.click(projectRow('Website work'))
-    expect(await screen.findByRole('link', { name: 'Website chat' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Search chats' }))
-    const search = screen.getByRole('searchbox', { name: 'Search chats' })
-    await user.type(search, 'no such chat')
-    expect(group('Search results')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Website chat' })).not.toBeInTheDocument()
-    expect(screen.getByText('No chats match.')).toBeInTheDocument()
-
-    await user.clear(search)
-    await user.type(search, 'Website chat')
-    expect(await screen.findByRole('link', { name: 'Website chat' })).toBeInTheDocument()
-    expect(screen.queryByText('No chats match.')).not.toBeInTheDocument()
   })
 })
 

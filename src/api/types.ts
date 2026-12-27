@@ -1033,6 +1033,18 @@ export interface UpdateBotParams {
   hand_over_coding?: boolean
 }
 
+/** One chat of `GET /agents/search`. */
+export interface FoundChat {
+  session_id: string
+  title: string
+  in: 'title' | 'user' | 'assistant'
+  /** The piece of the message around the words; null when the title has them. */
+  snippet: string | null
+  at: number
+  bot_id: string | null
+  room_id: string | null
+}
+
 export interface BotList {
   object: 'list'
   data: Bot[]

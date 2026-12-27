@@ -139,6 +139,7 @@ import type {
   UpdateScheduleParams,
   Bot,
   BotList,
+  FoundChat,
   BotComputerList,
   BotReplayList,
   ReplayStepList,
@@ -391,6 +392,11 @@ export const api = {
     for (const [key, value] of Object.entries(q.metadata ?? {})) params.set(`metadata[${key}]`, value)
     const query = params.size > 0 ? `?${params}` : ''
     return request('GET', `${AGENTRY}/agents/sessions${query}`)
+  },
+
+  /** Chats with these words in their title or in a message, bots' chats too. */
+  searchChats(q: string): Promise<{ data: FoundChat[] }> {
+    return request('GET', `${AGENTRY}/agents/search?${new URLSearchParams({ q: q.slice(0, 200) })}`)
   },
 
   getSession(id: string): Promise<OAIAgentSession> {
