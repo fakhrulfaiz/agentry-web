@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { makeKey } from '@/computers/sealed'
 import { type ControlState, takeControl } from '@/computers/window-control'
+import { screenOpener } from '@/computers/window-video'
 import { linkAppSide } from '../helpers/link-app-side'
 
 class FakeSocket {
@@ -59,4 +60,15 @@ it('ends when somebody between forges a message, and tells a refused start from 
   const refused = begin()
   refused.socket.close()
   await expect.poll(() => refused.told.at(-1)).toEqual({ is: 'over', why: 'unable' })
+})
+
+it('opens the sealed picture of a whole screen with the key it was told, and no other', async () => {
+  const [key, other] = [crypto.getRandomValues(new Uint8Array(32)), crypto.getRandomValues(new Uint8Array(32))]
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const made = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt'])
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, made, new TextEncoder().encode('picture')))
+  const data = new Uint8Array([...new Uint8Array(9), ...iv, ...sealed]).buffer
+  const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
+  expect(new TextDecoder().decode(await (await screenOpener(b64(key)))(data))).toBe('picture')
+  await expect((await screenOpener(b64(other)))(data)).rejects.toThrow()
 })

@@ -25,12 +25,14 @@ import { ConnectComputerDialog } from './ConnectComputerDialog'
 const POLL_MS = 10_000
 
 /** The windows shared now, in one line. */
-export function sharedWords(computer: Pick<OwnComputer, 'connected' | 'windows'>): string {
+export function sharedWords(computer: Pick<OwnComputer, 'connected' | 'windows' | 'screens'>): string {
   if (!computer.connected) return 'Not connected'
-  const titles = computer.windows.map((window) => window.title || window.app)
-  if (titles.length === 0) return 'Shares no window'
+  const titles = [...(computer.screens ?? []).map((one) => one.title), ...computer.windows.map((window) => window.title || window.app)]
+  if (titles.length === 0) return 'Shares nothing'
   return titles.length <= 3 ? titles.join(', ') : `${titles.slice(0, 3).join(', ')} and ${titles.length - 3} more`
 }
+
+const isSharing = (computer: OwnComputer): boolean => computer.windows.length + (computer.screens?.length ?? 0) > 0
 
 export function ComputersSection({ services, here }: {
   services: SandboxServiceList | null
@@ -87,7 +89,7 @@ export function ComputersSection({ services, here }: {
             <EntityCard
               key={computer.id}
               title={computer.name}
-              {...(computer.connected && computer.windows.length > 0 ? { href: href(`/sandboxes/own/${encodeURIComponent(computer.id)}`) } : {})}
+              {...(computer.connected && isSharing(computer) ? { href: href(`/sandboxes/own/${encodeURIComponent(computer.id)}`) } : {})}
               leading={<IconTile icon={ComputerDesktopIcon} hue={computer.connected ? 'blue' : 'slate'} />}
               dimmed={busy === computer.id}
               trailing={
@@ -98,7 +100,7 @@ export function ComputersSection({ services, here }: {
                     size="sm"
                     alignment="end"
                     items={[
-                      ...(computer.windows.length > 0 ? [{ label: 'Stop sharing', onClick: () => void act(computer, () => api.stopOwnComputer(computer.id), `Could not stop sharing from ${computer.name}.`) }] : []),
+                      ...(isSharing(computer) ? [{ label: 'Stop sharing', onClick: () => void act(computer, () => api.stopOwnComputer(computer.id), `Could not stop sharing from ${computer.name}.`) }] : []),
                       { label: 'Remove', variant: 'destructive' as const, onClick: () => setRemoving(computer) },
                     ]}
                   />

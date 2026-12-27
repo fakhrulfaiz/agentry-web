@@ -14,7 +14,7 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 
 Agreed with the user 2026-12-27. Each one is described in its section below.
 
-1. Agentry Link: the whole screen for you, and more windows on request for bots (design first).
+1. Agentry Link: the whole screen on Fedora.
 
 ## 1. To try
 
@@ -75,20 +75,17 @@ Built and tested, but not yet tried for real.
 - [ ] Live video and control by hand of a shared window of a Linux computer. M.
 - [ ] The screen icon and its list (a bot's chat has them) in the other chats too: the shared window an agent works in, live beside the chat. S.
 - [ ] The brain plugin on its own (repo `agentry-brains`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
-- [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
+- [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; in the desktop app a bot asked by another bot still answers with its Agentry model; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
 - [ ] A bot with Claude Code as its brain that another bot asks still answers with its Agentry model. M.
 - [ ] The locked room can reach services on the server's own localhost, and has no memory limit. M.
-- [ ] A chat made for Claude Code or Codex (in a sandbox of its own) has no Vault secrets, also when the person changes it back to Agentry later. Give them back then. S.
-- [ ] New chats with Claude Code count towards the limit of sandboxes (5 by default): one shared sandbox for them with a folder each, or a higher limit for sandboxes that sleep. S.
-- [ ] The API still names a bot's sandbox "Wren's computer"; it should say desktop or sandbox. S.
-- [ ] Setting up a sandbox downloads packages without a time limit; on a slow network it hangs. S.
+- [ ] New chats with Codex count towards the limit of sandboxes (5 by default; Claude Code needs none since 2026-12-26): count only running ones. S.
 - [ ] Pick a screen for a chat that Claude Code or Codex runs: they get the note, but only Claude Code on This computer has the tools for your computers. S.
 - [ ] Codex and the other agents as brain get the computer tools; today Agentry's own loop, and Claude Code on This computer. M.
-- [ ] A computer connected while a chat is open: its tools come only when the chat is loaded again. S.
 - [ ] Share this computer with a server that is not home, and from the browser. M.
 - [ ] Control from far away: always allow a browser, but with a passkey each time; keep the laptop awake. M.
 - [ ] Copy and paste between computers by a button, 30 pictures a second, phone, WebRTC if needed. M.
-- [ ] Agentry Link, whole screen and apps (agreed with the user 2026-12-27; write the design after Claude Code works as a brain). The person: each display has its own tick, watch and control from the browser; off after each start of Link, a border while somebody watches, a new browser is allowed on the computer first, ends when the computer locks or after an hour without a viewer. Bots: never the whole screen, but apps they ask for ("May I use GridCraft on LAPTOP?": this chat or always), which Link opens; all windows of an allowed app. One switch on the computer first, off by default; never terminals; browsers and mail are asked in each chat. L.
+- [ ] Agentry Link, whole screen: on Fedora (GNOME), on the page of the sandbox service itself, and a name for each allowed browser with Remove. Windows is done (2026-12-27); try it on the real screen with two displays and a scale over 100%. M.
+- [ ] Agentry Link, programs on request: some programs of the Microsoft Store (Calculator, Settings) cannot be asked for. S.
 - [ ] A display for agents on Windows: needs a display driver installed once by an administrator, such as Virtual Display Driver (MIT, signed). Offered, never installed silently, tried only with the user's yes. L.
 - [ ] Their own display on Linux: live beside the chat, typing in the background into the text editor, the same in Link. M.
 - [ ] GNOME 50 and newer: no pictures, keys or mouse, because the CUA driver's extension ends whole sessions there (trycua/cua 3985). Wait for them, or take the picture through GNOME's own question (portal ScreenCast). M.
@@ -109,7 +106,6 @@ Built and tested, but not yet tried for real.
 - [ ] Prompt size: log the real tools of one saved agent and what each costs, before deciding what to cut. S.
 - [ ] Big MCP servers: load on demand also for servers a chat brings itself and for Composio; the Tools tab says "6 of 94 tools". M.
 - [ ] Longer chains of agents that hand work on, and one way of working for every hand-over (delegation, room queue, schedules). L.
-- [ ] After a helper reports, the chat sometimes adds an empty message; the cause is in DSH (two wake-ups). Needs a fix there. S.
 - [ ] A helper cannot ask the person a question (DSH refuses it); its live steps are not replayed. M.
 
 **Agentry and bots**
