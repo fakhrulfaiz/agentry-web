@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process'
 import { createServer } from 'node:net'
 
 /** The service version this app was tried with. */
-export const SERVICE_TAG = '0.7.0'
+export const SERVICE_TAG = '0.8.0'
 export const SERVICE_NAME = 'Docker on this computer'
 const PROJECT = 'agentry-sandbox-standalone'
 const FIRST_PORT = 3090
