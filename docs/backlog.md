@@ -88,6 +88,9 @@ Built and tested, but not yet tried for real.
 - [ ] Link for Linux: live video M, dialogs that come with their window S, LibreOffice by cell names M, control by hand of one window L (the whole screen has it), KDE M, and text typed in front can land in the window the person clicks (2 of 8 tries before Link waited for the person; measure again) S.
 - [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
 
+**DeepSeek Harness 0.4**
+- [ ] Move from `0.3.0-rc.4` to 0.4 (0.4.0-rc.1 came 2026-12-26). It has no `workflow` tool any more: the rows `workflow-ptc` and `tool-workflow` in the API's `cordis.patch.yml` must go first, or no new chat starts (their discussion 16447). Agentry's Workflows page has its own engine. New there and worth using: chat search with an index, a model for side jobs, workspaces with several folders, finding keys in text. Read its upgrade guides, also for `dsh-brains`. L.
+
 **Agents and brains** (`docs/brain.md`)
 - [ ] The locked room of a chat without a sandbox (API `src/coding/room.ts`): in Docker (its defaults do not allow bubblewrap; such a chat gets a sandbox today), Codex and the other agents in it, no way to services on the server itself, and a limit on memory. M.
 - [ ] Change the brain in the middle of a chat, with what was said so far. L.
