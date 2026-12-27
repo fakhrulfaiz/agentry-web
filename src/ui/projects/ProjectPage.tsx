@@ -8,6 +8,7 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
@@ -102,7 +103,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(true) },
   ]
   const parts: Record<Part, ReactNode> = {
-    chats: <ProjectChats projectId={project.id} />,
+    chats: <ProjectChats projectId={project.id} hasTitle={!isPhone} />,
     instructions: <ProjectInstructions project={project} onSaved={setProject} isReadOnly={isArchived} />,
     files: <ProjectFiles projectId={project.id} isReadOnly={isArchived} />,
     skills: (
@@ -114,7 +115,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
 
   const page = (composer: ReactNode) => (
     <>
-      {isPhone && <TopBar title={project.name} menu={menu} />}
+      {isPhone && <TopBar title={<Heading level={4} accessibilityLevel={1} maxLines={1}>{project.name}</Heading>} menu={menu} />}
       <div {...stylex.props(styles.scroll)} data-testid="project-page">
         <div {...stylex.props(styles.columns)}>
           <VStack gap={6} xstyle={styles.main}>
@@ -147,7 +148,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   return <NewChatIn projectId={project.id} render={page} />
 }
 
-function ProjectChats({ projectId }: { projectId: string }) {
+function ProjectChats({ projectId, hasTitle }: { projectId: string; hasTitle: boolean }) {
   const [chats, setChats] = useCachedState<OAIAgentSession[]>(`project.${projectId}.chats`)
   const [cursor, setCursor] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -171,7 +172,7 @@ function ProjectChats({ projectId }: { projectId: string }) {
 
   return (
     <VStack as="section" aria-label="Chats" gap={2}>
-      <PanelSectionTitle title="Chats" />
+      {hasTitle && <PanelSectionTitle title="Chats" />}
       {error !== null && <Banner status="error" title={error} endContent={<Button label="Retry" size="sm" onClick={() => void load()} />} />}
       {chats !== null && chats.length === 0 && error === null && <EmptyState title="No chats yet" isCompact />}
       {chats !== null && chats.length > 0 && (

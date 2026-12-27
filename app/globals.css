@@ -260,3 +260,8 @@ body:has([data-testid='ask-dock'], [data-testid='canvas-split']) [data-ask-float
     animation: none;
   }
 }
+
+/* The search window is one field that always has the focus: a ring inside its own frame says nothing. */
+.astryx-command-palette-input input:focus-visible {
+  outline: none;
+}
