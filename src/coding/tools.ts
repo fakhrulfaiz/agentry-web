@@ -19,6 +19,8 @@ export interface CodingTool {
   signed_in: boolean
   /** Signed in with the person's own login on this computer (desktop app), for chats that run there. */
   signed_in_here?: boolean
+  /** Claude Code on this computer: whether its commands are fenced; `needs` is what to install first on Linux. */
+  fence?: { on: boolean; needs?: string[]; blocked?: boolean }
   /** As a chat's brain it needs no sandbox: it works in a locked room of the chat's own. */
   without_sandbox?: boolean
   /** As a chat's or bot's brain it answers in the chat itself, with the tools, apps and skills of that agent or bot. */

@@ -357,6 +357,23 @@ describe('agents in the desktop app', () => {
     expect(screen.queryByRole('button', { name: 'Sign in to Codex' })).toBeNull()
     expect(screen.queryByText('In sandboxes')).toBeNull()
   })
+  it('says what to install when an agent\'s commands are not fenced', async () => {
+    vi.stubGlobal('agentryHost', { chooseFolder: async () => ({}), call: async () => undefined })
+    let fence: Record<string, unknown> = { on: false, needs: ['bubblewrap', 'socat'] }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const path = new URL(url, 'http://x').pathname
+      if (path.endsWith('/agents/coding-tools')) return Response.json(list([tool({ id: 'claude-code', name: 'Claude Code', installed: true, signed_in_here: true, fence })]))
+      if (path.endsWith('/agents/harnesses')) return Response.json({ object: 'list', data: [{ id: 'coding:claude-code', name: 'Claude Code', kind: 'coding', available: true, where: ['desktop'] }] })
+      return Response.json({ object: 'list', data: [] })
+    }))
+    const { unmount } = render(<CodingTools />)
+    expect(await screen.findByText(/Install bubblewrap and socat/)).toBeInTheDocument()
+    unmount()
+    fence = { on: true }
+    render(<CodingTools />)
+    expect(await screen.findByText('Ready')).toBeInTheDocument()
+    expect(screen.queryByText(/read your keys/)).toBeNull()
+  })
   it('tells this computer from sandboxes once a service is connected', async () => {
     open(['local', 'host', 'sandbox'])
     expect(await screen.findByRole('button', { name: 'Sign in to Codex' })).toBeInTheDocument()
