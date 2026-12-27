@@ -505,7 +505,9 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
   const bridged = isInChat || (brain !== null && !isOutside(brain) && brain.tool === 'claude-code' && isComputer && computerOf(bot).kind === 'server')
   const inApp = useInDesktopApp()
   const serverIds = useMemo(() => agentSettings?.servers ?? [], [agentSettings?.servers])
-  const { names, hasFailed, reload } = useMapKnown(section === 'overview', bot.id, serverIds.length > 0)
+  /** Agentry has every add-on until somebody picks. */
+  const hasAddonsByDefault = crowned && agentSettings?.servers === null
+  const { names, hasFailed, reload } = useMapKnown(section === 'overview', bot.id, serverIds.length > 0 || hasAddonsByDefault)
   useEffect(() => {
     if (section !== 'overview') return
     let alive = true
@@ -521,7 +523,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     }
     const known = {
       ...names, groups: capData.groups, presets: capData.presets, tools: hostTools, apps: connectedApps, harnesses: harnessList,
-      servers: [...mcpRows(agentTools), ...serverIds.map((id) => {
+      servers: [...mcpRows(agentTools), ...(hasAddonsByDefault ? (names.registry ?? []).filter((one) => one.addon_id !== undefined).map((one) => one.id) : serverIds).map((id) => {
         const server = names.registry?.find((one) => one.id === id)
         return { label: server?.server_label ?? id, where: server === undefined ? '' : transportWhere(server.transport) }
       })],
@@ -533,7 +535,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
       notes: learning?.notes.filter((note) => note.status === 'active').length,
       extra: botParts({ bot, bots, locations, computer: computerRow, sandboxes: environments, routines, channels }, settings, known),
     })
-  }, [section, agentSettings, names, capData.loaded, capData.groups, capData.presets, brain, ownBrain, savedModel, model, effort, instructions, learning, hostTools, connectedApps, harnessList, agentTools, serverIds, bot, bots, locations, inApp, bridged, isInChat, computerRow, environments, routines, channels])
+  }, [section, agentSettings, names, capData.loaded, capData.groups, capData.presets, brain, ownBrain, savedModel, model, effort, instructions, learning, hostTools, connectedApps, harnessList, agentTools, serverIds, hasAddonsByDefault, bot, bots, locations, inApp, bridged, isInChat, computerRow, environments, routines, channels])
   const rows = crowned ? allRows.filter((row) => row.section !== 'profile') : allRows
   const rowItem = (row: Row) => {
     // With an agent as the brain, what it cannot take from Agentry stays listed but off, and says whose it is.

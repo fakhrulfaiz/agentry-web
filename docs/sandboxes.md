@@ -159,7 +159,7 @@ Agentry Sandbox enforces these. Going over one refuses the request with the reas
 
 | Setting | Default | Limits |
 |---|---|---|
-| `AGENTRY_SANDBOX_MAX_PER_OWNER` | 5 | Sandboxes one user may have, running or stopped |
+| `AGENTRY_SANDBOX_MAX_PER_OWNER` | 20 | Sandboxes one user may have, running or stopped |
 | `AGENTRY_SANDBOX_MAX_RUNNING_PER_OWNER` | 2 | Running at once per user |
 | `AGENTRY_SANDBOX_MAX_TOTAL` | 50 | Sandboxes on the whole service |
 | `AGENTRY_SANDBOX_MAX_RUNNING_TOTAL` | 10 | Running at once across everyone |

@@ -52,7 +52,7 @@ Built and tested, but not yet tried for real.
 
 ## 2. Before other people use it
 
-- [ ] **Release.** The last releases are web 0.7.0, API 0.8.0 and sandbox 0.6.0; everything since is only on `develop`. Order: sandbox, API, web. S.
+- [ ] **Release.** The last releases are web 0.12.0, API 0.9.0 and sandbox 0.7.0 (2026-12-27); everything since is only on `develop`. Order: sandbox, API, web. S.
 - [ ] Publish the images of Tracepage (`0.2.0`) and Agent dock (`0.1.0`): Install in the desktop app works only then. S.
 - [ ] **Switch off the stored Claude sign-in** where anyone but the owner uses a deployment: Anthropic does not allow developers to store or pass on other people's Claude credentials. Each person signs in in their own sandbox's Terminal, or uses an API key. S.
 - [ ] **A separate user for coding agents in a sandbox**, so that they can work beside Vault secrets without reading them (today they do not start there, unless Run beside Vault secrets is on). M.
@@ -76,9 +76,7 @@ Built and tested, but not yet tried for real.
 - [ ] The screen icon and its list (a bot's chat has them) in the other chats too: the shared window an agent works in, live beside the chat. S.
 - [ ] The brain plugin on its own (repo `agentry-brains`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
 - [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; in the desktop app a bot asked by another bot still answers with its Agentry model; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
-- [ ] A bot with Claude Code as its brain that another bot asks still answers with its Agentry model. M.
 - [ ] The locked room can reach services on the server's own localhost, and has no memory limit. M.
-- [ ] New chats with Codex count towards the limit of sandboxes (5 by default; Claude Code needs none since 2026-12-26): count only running ones. S.
 - [ ] Pick a screen for a chat that Claude Code or Codex runs: they get the note, but only Claude Code on This computer has the tools for your computers. S.
 - [ ] Codex and the other agents as brain get the computer tools; today Agentry's own loop, and Claude Code on This computer. M.
 - [ ] Share this computer with a server that is not home, and from the browser. M.
@@ -90,7 +88,7 @@ Built and tested, but not yet tried for real.
 - [ ] Their own display on Linux: live beside the chat, typing in the background into the text editor, the same in Link. M.
 - [ ] GNOME 50 and newer: no pictures, keys or mouse, because the CUA driver's extension ends whole sessions there (trycua/cua 3985). Wait for them, or take the picture through GNOME's own question (portal ScreenCast). M.
 - [ ] Link for Linux: live video M, dialogs that come with their window S, LibreOffice by cell names M, control by hand L, KDE M, and text typed in front can land in the window the person clicks (2 of 8 tries before Link waited for the person; measure again) S.
-- [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the screen stays on while somebody watches S; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
+- [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
 
 **Agents and brains** (`docs/brain.md`)
 - [ ] The locked room of a chat without a sandbox (API `src/coding/room.ts`): in Docker (its defaults do not allow bubblewrap; such a chat gets a sandbox today), Codex and the other agents in it, no way to services on the server itself, and a limit on memory. M.
@@ -117,7 +115,7 @@ Built and tested, but not yet tried for real.
 - [ ] Goals and long work with many helpers (DSH's goals and `workflow` tool). M.
 - [ ] Choose which tools Agentry has in each place. M.
 - [ ] The page a message comes from: also with bots off, and with the open dialog or drawer. S.
-- [ ] Its Tools page adds the tokens of both places, and its Overview misses the add-ons it has by default. S.
+- [ ] Its Tools page adds the tokens of both places. S.
 - [ ] Only the 200 newest bot chats of a person are listed; "Only some bots" has no search. S.
 - [ ] Move bots: Kanban cards, workflows, tool presets and add-ons stay behind; moving again after Undo makes a second copy. M.
 - [ ] Pause for agents (bots have it); Retry in bot chats and with attachments; the raw error behind Details on a problem. S to M.
@@ -167,7 +165,7 @@ Built and tested, but not yet tried for real.
 
 **Learning**
 - [ ] In a chat of an agent that learns, `skill_create` still saves to the library; it should become one of that agent's learned skills. S.
-- [ ] Skills that a schedule uses can be archived (`protectedNames` is never filled); model calls for learning and helpers are missing in Usage and in the limits; chats from before 29 November are not searched; a correction cannot change a skill's extra files. M.
+- [ ] Model calls for learning and helpers are missing in Usage and in the limits; chats from before 29 November are not searched; a correction cannot change a skill's extra files. M.
 - [ ] Later: a cheap model asks first whether a review is worth it; a new skill is tried in a sandbox before it is trusted; skills are scored by their results; good ones are proposed to the team.
 
 **Vault and settings**
@@ -207,7 +205,6 @@ Built and tested, but not yet tried for real.
 - [ ] The picture of subagents inside a bot's chat and in the Ask Agentry button; a bot's Tasks tab has it. S.
 - [ ] Kanban cards and published sites on the bots Board. A card belongs to a saved agent, so first decide which bot it counts for. M.
 - [ ] How full each agent's memory is, as a bar: the model's limit is not known for every model. S once it is.
-- [ ] **Folders of deleted chats** (2026-12-26): a chat that Claude Code or Codex runs without a sandbox works in `this-computer/chats/<id>` of its owner. Deleting the chat leaves that folder; Storage's clean-up should take it like other chats' folders.
 
 ## 4. Big or later
 

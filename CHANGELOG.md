@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: Fix: Agentry's Overview shows the add-ons it has by default.
 - 2026-12-27: Fix: a helper's report no longer leaves an empty message in the chat.
 - 2026-12-27: **Your whole screen in Agentry.** Tick a display in Agentry Link on your Windows computer, then open the computer under Sandboxes: watch it, take control. The first time you allow the browser on that computer. Only for you; agents never see it. Needs Agentry Link 0.3.0.
 - 2026-12-27: **An agent can ask for a program on your computer**, such as Excel: the question is in the chat, with Allow for this chat or Always allow. Turn it on in Agentry Link first.
