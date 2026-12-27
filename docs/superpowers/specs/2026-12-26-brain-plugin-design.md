@@ -204,4 +204,11 @@ Each step works by itself, sits behind the same `brain` setting, and is shown in
 
 - 2026-12-27: bots too (server): asking another bot and telling its answer, a desktop with pictures, an approval, Stop, and changing the brain away and back were tried with the real Claude Code.
 
+- 2026-12-27: **the plugin works in any DeepSeek Harness**, without Agentry: a Claude Code connector (`@agentry/brains/claude-code`,
+  this computer's program and sign-in) and a web part that draws the steps with DSH's own rows. Tried with the real Claude Code in
+  a plain profile: web page (model menu, steps, helper, approval, question, Stop, reopening), terminal (all three access modes,
+  going on in a chat) and the TypeScript SDK with an approval. GitHub: `fakhrulfaiz/agentry-brains`, private for now.
+- Agentry loads the core only, by the row `{ id: brains, name: '@agentry/brains' }` in the profile's patch, never as a bundle: the
+  built-in Claude Code has one sign-in for everybody. If it is there anyway, it steps aside for the one Agentry registers.
+
 Still to try live: a restart of the API during an answer. Still to build: the clean start, the plugin in Docker and the desktop app, this computer, the other agents.

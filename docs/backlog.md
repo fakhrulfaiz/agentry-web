@@ -10,6 +10,16 @@ Rules:
 
 Checked line by line against the code on 2026-12-26. The older, longer text of an item is in git before that date.
 
+## Next, in this order
+
+Agreed with the user 2026-12-27. Each one is described in its section below.
+
+1. Release what is on `develop` (section 2).
+2. Search in the messages of all chats (Chats, documents and files).
+3. The Ctrl+K menu (Chats, documents and files).
+4. The web app on the phone, with notifications (Phone).
+5. Capture a window into a chat (Desktop app).
+
 ## 1. To try
 
 Built and tested, but not yet tried for real.
@@ -64,7 +74,7 @@ Built and tested, but not yet tried for real.
 **Your computers and Agentry Link** (designs: `2026-12-25-your-computers-design.md`; in agentry-sandbox `2026-12-24-agentry-link-design.md`, `2026-12-24-agentry-link-control-design.md`, `2026-12-25-agentry-link-linux-design.md`)
 - [ ] Live video and control by hand of a shared window of a Linux computer. M.
 - [ ] The screen icon and its list (a bot's chat has them) in the other chats too: the shared window an agent works in, live beside the chat. S.
-- [ ] **The brain plugin for any DeepSeek Harness** (design so far: `docs/superpowers/specs/2026-12-26-brain-plugin-design.md`). `@agentry/brains` gets its own Claude Code connector and its own part in DeepSeek's web page, and works in the terminal and the SDK; Agentry is one user of it. L.
+- [ ] The brain plugin on its own (repo `agentry-brains`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
 - [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
 - [ ] A bot's chat does not scroll down to your new message after you answered an approval in it. S.
 - [ ] A bot with Claude Code as its brain that another bot asks still answers with its Agentry model. M.
@@ -138,6 +148,11 @@ Built and tested, but not yet tried for real.
 - [ ] Changed files and background jobs are forgotten when the API restarts. M.
 - [ ] Pictures in the result of a shell command (needs a change in the API's contract and DSH). M.
 - [ ] Search in the messages of all chats (the API has `session_search`, the web has no page for it). M.
+- [ ] Ctrl+K menu: go to any chat, bot, page or setting, and start the common actions. Uses the search in all chats once it is there. S to M.
+- [ ] Snooze a chat or a request in the Inbox until a time; it comes back by itself, can be seen while it sleeps, and can be woken early. S to M.
+- [ ] Attach files and pictures to the answer of an agent's question. S to M.
+- [ ] A very long paste becomes a text file on the message, with a way to paste it as text. S.
+- [ ] Pick an element: click a part of a website, slide or preview and say what to change; the agent gets that part. Together with pointing at a part of a mini app. M.
 - [ ] `@` for files, folders, addresses and changes; Copy link on a chat's row. S to M.
 - [ ] Preview of a sandbox's port: an address of its own, live reload, E2B, opening by itself. M.
 - [ ] Browser of an agent: copying out of the page, file uploads and dialogs during Take control, a switch for one chat, `file:` pages, and staying signed in between chats. M.
@@ -177,7 +192,8 @@ Built and tested, but not yet tried for real.
 - [ ] macOS: sharing windows and folders, the build, signing. Configured only, never built. L.
 - [ ] The computer stays awake while bots work, with a rule for the battery. S. Schedules missed during sleep run once afterwards (check DSH first). S to M.
 - [ ] A copy of a connected folder that works while the PC sleeps. L.
-- [ ] Undo for bots that change real folders, through a hidden git copy. M to L.
+- [ ] Capture a window into a chat: a shortcut in any app puts a picture of its window, the app's name, the title and the text it offers into the message box; the person still presses send. Off until turned on, and the text can be left out. Later: drag a box around a part of the screen. Windows first, then Linux (Wayland needs a way for each desktop). T3 Code has it (`docs/user/snap-shot.md` there). M to L.
+- [ ] Undo for bots that change real folders, through a hidden git copy. For any file, also documents and sheets, and folders that are no git project. In a sandbox the same button could use a workspace snapshot made before the work. T3 Code (MIT) does it for git projects: read `apps/server/src/checkpointing` and `apps/server/src/vcs` there for the difficult cases, and write our own small version. M to L.
 - [ ] A fence that also stops reading and the network on Windows, with Microsoft MXC (recent Windows 11 only, sends telemetry). Try it first. M.
 - [ ] Bot rooms and replays are not in the shared tests for SQLite; Settings still offers channels that cannot work there. S.
 - [ ] `agentry://` links to chats, a check of itself, and a word when an agent goes silent or repeats the same call. M.
@@ -203,6 +219,10 @@ Built and tested, but not yet tried for real.
 ## 4. Big or later
 
 - [ ] Several people edit one sheet at the same time. XL.
+- [ ] MCP Apps: a connected tool shows its own buttons, forms and charts in the chat, for example Tracepage's review. Needs a design for security first, because it shows other people's pages inside Agentry. L.
+- [ ] A guest link: somebody without an account reads one chat, until the owner closes the link. T3 Code has it (`docs/user/guest-links.md` there). Needs a design. M to L.
+- [ ] Codex through `codex app-server` instead of `codex exec`, so that it can ask before it acts, with our approval cards. Today it runs with its own approvals and sandbox off. M.
+- [ ] Agentry Sandbox for people who use T3 Code: try its MCP address with an agent there, then a page in the sandbox docs. Later perhaps T3 Code itself inside a sandbox, as a template. S, then M.
 - [ ] Add-ons made by others: a review, permissions, a catalog, Install with one click from any address. L.
 - [ ] Trace inspector (`2026-11-26-f4-trace-inspector.md`, 5 open questions); check first what Trajectory and Tracing already give. L.
 - [ ] Checkpoints of a chat: go back to a point and try again. The API has no such call yet. L.
