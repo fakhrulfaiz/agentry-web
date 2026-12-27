@@ -22,9 +22,13 @@ export interface CodingTool {
   /** As a chat's brain it needs no sandbox: it works in a locked room of the chat's own. */
   without_sandbox?: boolean
   sign_in: SignInKind
-  /** With `key`: whose keys it takes, and whether a model has to be named with the key. */
+  /** Whose API keys it takes (with `sign_in: 'key'` the only way in, else instead of the sign-in), and whether a model has to be named with the key. */
   keys?: { env: string; label: string }[]
   needs_model?: boolean
+  /** What is saved is an API key, not a sign-in. */
+  has_key?: boolean
+  /** Its program on the server, where it can be put there; `error` is why the last download failed. */
+  server_program?: { state: 'absent' | 'installing' | 'installed'; error?: string; can_install: boolean }
   updated_at: number | null
   /** The default model; null is the tool's own. */
   model: string | null
@@ -89,6 +93,9 @@ export const codingTools = {
   /** The models an agent offers (found by starting it once, without a prompt; kept by the API, `refresh` looks again). Never throws for a tool that fails: `ok` is false with `error`. */
   models: (tool: string, refresh = false) => request<AgentCheck>('POST', `${BASE}/${enc(tool)}/models${refresh ? '?refresh=1' : ''}`),
   setKey: (tool: string, input: { name: string; key: string; model?: string }) => request<CodingTool>('POST', `${BASE}/${enc(tool)}/key`, input),
+  /** Downloads its program to the server; answers at once, the list says when it is there. */
+  install: (tool: string) => request<CodingTool>('POST', `${BASE}/${enc(tool)}/install`),
+  uninstall: (tool: string) => request<CodingTool>('DELETE', `${BASE}/${enc(tool)}/install`),
   startSignIn: (tool: string) => request<SignInStart>('POST', `${BASE}/${enc(tool)}/sign-in`),
   async completeSignIn(tool: string, flow: { id: string; code?: string }): Promise<SignInResult> {
     const answer = await request<CodingTool | { pending: true }>('POST', `${BASE}/${enc(tool)}/sign-in/complete`, flow)

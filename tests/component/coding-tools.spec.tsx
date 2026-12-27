@@ -46,6 +46,40 @@ describe('an agent that takes a key', () => {
   })
 })
 
+describe('Claude Code on a server', () => {
+  it('is installed first, then signed in to or given a key', async () => {
+    const user = userEvent.setup()
+    let state = 'absent'
+    let hasKey = false
+    let asked = 0
+    const claude = () => tool({ id: 'claude-code', name: 'Claude Code', sign_in: 'code', keys: [{ env: 'ANTHROPIC_API_KEY', label: 'Anthropic' }], server_program: { state, can_install: true }, ...(hasKey ? { signed_in: true, has_key: true, updated_at: 1_795_000_000 } : {}) })
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url, 'http://x').pathname.replace('/api/agentry/agents/coding-tools', '')
+      if (path === '' && (init?.method ?? 'GET') === 'GET') {
+        if (state === 'installing' && (asked += 1) > 1) state = 'installed'
+        return Response.json(list([claude()]))
+      }
+      if (path === '/claude-code/install') state = init?.method === 'DELETE' ? 'absent' : 'installing'
+      else if (path === '/claude-code/key') hasKey = true
+      else return Response.json({ error: { code: 'nope', message: 'nope' } }, { status: 404 })
+      return Response.json(claude())
+    }))
+    render(<CodingTools />)
+    await user.click(await screen.findByRole('button', { name: 'Install Claude Code' }))
+    expect(screen.getByText('Installing')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Sign in to Claude Code' }, { timeout: 8000 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More for Claude Code' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Use an API key' }))
+    await user.type(screen.getByLabelText('Anthropic API key'), 'sk-ant-1234567890')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/^Key saved/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More for Claude Code' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Uninstall' }))
+    expect(await screen.findByRole('button', { name: 'Install Claude Code' })).toBeInTheDocument()
+    for (const method of ['POST', 'DELETE']) expect(isAllowed(method, '/agents/coding-tools/claude-code/install')).toBe(true)
+  }, 15_000)
+})
+
 describe('Codex sign-in', () => {
   it('shows the code to type and finishes by itself', async () => {
     const user = userEvent.setup()

@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: **Install Claude Code** under Plugins, Connect agents: an admin presses Install, then each person signs in with their own Claude plan or gives an Anthropic API key. Uninstall is in the same row's menu. Needs the API of this date.
 - 2026-12-27: **Claude Code needs no sandbox to be a chat's brain**, just like Agentry. It works in a locked room on the server that holds only the chat's own files, with all its own tools; pick a sandbox when you want one. Before, every such chat made an empty sandbox. The desktop app is as before. Needs the API of this date.
 - 2026-12-27: **Claude Code answers in the chat itself** in a new chat: its steps show while it works and stay in the chat, Stop and files work as with Agentry, and the brain can change midway without losing what was said. Older chats go on as before. Needs the API of this date with the plugin `@agentry/brains`.
 - 2026-12-26: Fix: a window of a Linux computer said "Connecting to the window" for ever. It says now that there is no live picture (needs the sandbox service of this date).

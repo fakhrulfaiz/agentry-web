@@ -268,6 +268,8 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
   const [error, setError] = useState<string | null>(null)
   const [keyOpen, setKeyOpen] = useState(false)
   const visible = usePageVisible()
+  const program = tool.server_program
+  const installing = program?.state === 'installing'
   const flowId = flow?.start.id
   const polling = flow !== null && flow.device && !flow.expired
   const toolId = tool.id
@@ -327,6 +329,31 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
     }
   }, [polling, visible, flowId, toolId, onChange])
 
+  // A download on the server is asked about while the page is shown.
+  useEffect(() => {
+    if (!installing || !visible) return
+    let live = true
+    const timer = window.setInterval(() => {
+      void codingTools.list().then(({ data }) => {
+        const next = data.find((one) => one.id === toolId)
+        if (live && next !== undefined && next.server_program?.state !== 'installing') onChange(next)
+      }, () => undefined)
+    }, DEVICE_POLL_MS)
+    return () => {
+      live = false
+      window.clearInterval(timer)
+    }
+  }, [installing, visible, toolId, onChange])
+
+  const changeProgram = async (install: boolean) => {
+    setError(null)
+    try {
+      onChange(await (install ? codingTools.install(toolId) : codingTools.uninstall(toolId)))
+    } catch (e) {
+      fail(e, install ? `Could not install ${tool.name}.` : `Could not remove ${tool.name}.`)
+    }
+  }
+
   const finish = async (code: string) => {
     if (flow === null || pending) return
     setPending(true)
@@ -364,23 +391,42 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
   const acp = isAcp(tool)
   const terminal = tool.sign_in === 'terminal'
   const keyed = tool.sign_in === 'key'
-  const state = acp ? (tool.installed === true ? 'Installed' : 'Not installed') : tool.signed_in ? signedInOn(tool.updated_at, keyed ? 'Key saved' : undefined) : keyed ? 'No key' : terminal ? 'Sign in from a sandbox’s Terminal' : 'Not signed in'
+  const hasKey = tool.has_key === true
+  const canInstall = program?.can_install === true && program.state !== 'installed'
+  const signedState = acp ? (tool.installed === true ? 'Installed' : 'Not installed') : tool.signed_in ? signedInOn(tool.updated_at, keyed || hasKey ? 'Key saved' : undefined) : keyed ? 'No key' : terminal ? 'Sign in from a sandbox’s Terminal' : 'Not signed in'
+  const state = installing ? 'Installing' : program?.state === 'absent' && !tool.signed_in ? 'Not installed' : signedState
   const plan = tool.signed_in ? planLine(tool.plan, tool.plan_seen_at) : null
-  const control = tool.signed_in && !acp
-    ? <DropdownMenu hasChevron={false} renderTrigger={(props) => <IconButton {...props} label={`More for ${tool.name}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />} items={keyed ? [{ label: 'Change key', onClick: () => setKeyOpen(true) }, { label: 'Remove key', onClick: () => void signOut() }] : [{ label: 'Sign out', onClick: () => void signOut() }]} alignment="end" />
-    : keyed
-      ? <Button variant="primary" size="sm" label="Add key" aria-label={`Add a key for ${tool.name}`} onClick={() => setKeyOpen(true)} isDisabled={!secretsEnabled} />
-    : flow === null && !terminal
-      ? <Button variant="primary" size="sm" label="Sign in" aria-label={`Sign in to ${tool.name}`} onClick={() => void begin()} isLoading={pending} isDisabled={!secretsEnabled} />
-      : undefined
+  const useKey = { label: hasKey || (keyed && tool.signed_in) ? 'Change key' : 'Use an API key', onClick: () => setKeyOpen(true), isDisabled: !secretsEnabled }
+  const more = acp ? [] : [
+    ...(tool.keys !== undefined && (tool.signed_in || !keyed) ? [useKey] : []),
+    ...(tool.signed_in ? [{ label: keyed || hasKey ? 'Remove key' : 'Sign out', onClick: () => void signOut() }] : []),
+    ...(program?.state === 'installed' && program.can_install ? [{ label: 'Uninstall', onClick: () => void changeProgram(false) }] : []),
+  ]
+  const enter = canInstall
+    ? <Button variant="primary" size="sm" label="Install" aria-label={`Install ${tool.name}`} onClick={() => void changeProgram(true)} isLoading={installing} />
+    : tool.signed_in || acp
+      ? undefined
+      : keyed
+        ? <Button variant="primary" size="sm" label="Add key" aria-label={`Add a key for ${tool.name}`} onClick={() => setKeyOpen(true)} isDisabled={!secretsEnabled} />
+        : flow === null && !terminal
+          ? <Button variant="primary" size="sm" label="Sign in" aria-label={`Sign in to ${tool.name}`} onClick={() => void begin()} isLoading={pending} isDisabled={!secretsEnabled} />
+          : undefined
+  const models = acp ? tool.installed === true : tool.signed_in
+  const control = !models && enter === undefined && more.length === 0 ? undefined : (
+    <HStack gap={2} vAlign="center">
+      {models && (keyed ? <ModelField tool={tool} onSaved={onChange} onError={setError} /> : <ListedModelField tool={tool} onSaved={onChange} onError={setError} />)}
+      {enter}
+      {more.length > 0 && <DropdownMenu hasChevron={false} renderTrigger={(props) => <IconButton {...props} label={`More for ${tool.name}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />} items={more} alignment="end" />}
+    </HStack>
+  )
 
   return (
-    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={tool.signed_in && !acp ? <HStack gap={2} vAlign="center">{keyed ? <ModelField tool={tool} onSaved={onChange} onError={setError} /> : <ListedModelField tool={tool} onSaved={onChange} onError={setError} />}{control}</HStack> : acp && tool.installed === true ? <ListedModelField tool={tool} onSaved={onChange} onError={setError} /> : control}>
+    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={control}>
       {acp && tool.installed !== true && tool.install_command !== undefined && <HStack gap={2} vAlign="center"><Text type="supporting" xstyle={styles.code}>{tool.install_command}</Text><CopyButton text={tool.install_command} label="Copy install command" /></HStack>}
       {!tool.signed_in && !secretsEnabled && !terminal && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
       {keyOpen && <KeyDialog tool={tool} onSaved={onChange} onClose={() => setKeyOpen(false)} />}
       {flow !== null && <SignInSteps tool={tool} flow={flow} pending={pending} onFinish={(code) => void finish(code)} onCancel={cancel} onRestart={restart} />}
-      {error !== null && <Text type="supporting" role="alert">{error}</Text>}
+      {(error ?? program?.error) != null && <Text type="supporting" role="alert">{error ?? program?.error}</Text>}
     </SettingRow>
   )
 }

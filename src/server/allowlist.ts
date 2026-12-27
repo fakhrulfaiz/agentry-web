@@ -278,6 +278,7 @@ const RULES: readonly Rule[] = [
   { methods: ['POST', 'DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL] },
   { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'models'] },
   { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'key'] },
+  { methods: ['POST', 'DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL, 'install'] },
   { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in'] },
   { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in', 'complete'] },
   { methods: ['DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in', SIGN_IN] },
