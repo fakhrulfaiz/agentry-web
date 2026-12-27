@@ -31,6 +31,7 @@ export function trayTemplate(s) {
       { label: s.windows.shared > 0 ? `Stop sharing (${s.windows.shared})` : 'Nothing is shared', enabled: s.windows.shared > 0, click: () => s.handlers.stopSharing() },
     ] : []),
     { type: 'separator' },
+    ...(s.capture ? [{ label: `Capture the window in front with ${s.capture.keys}`, type: 'checkbox', checked: s.capture.on, click: (item) => s.handlers.capture(item.checked) }] : []),
     { label: 'Start at login', type: 'checkbox', checked: s.autostart, click: (item) => s.handlers.autostart(item.checked) },
     {
       label: 'Show',

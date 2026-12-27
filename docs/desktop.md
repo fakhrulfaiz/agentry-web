@@ -58,7 +58,7 @@ The microphone in a message box works for Agentry's own page only, in the window
 
 ## Tray
 
-Closing the window hides it; Agentry keeps running. The tray icon has Open, Model key, Workspace folder..., Server, Start at login (on by default), Features (Bots) and Quit. Quit stops both background processes. Launching the app again while it runs shows the existing window.
+Closing the window hides it; Agentry keeps running. The tray icon has Open, Model key, Workspace folder..., Server, Capture the window in front with Ctrl+Shift+Space (Windows, off by default: `capture.mjs` takes the picture and hands it to the page), Start at login (on by default), Features (Bots) and Quit. Quit stops both background processes. Launching the app again while it runs shows the existing window.
 
 If the API or the web process stops, it restarts after 1 s, 2 s, 4 s and then every 5 minutes; the window shows Reconnecting meanwhile. If the app itself is killed, the background processes end within a few seconds.
 

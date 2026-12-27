@@ -115,6 +115,7 @@ import type {
   AppToolEntry,
   CreateProjectParams,
   UpdateProjectParams,
+  ProjectFile,
   ApprovalMode,
   OAIAgentSession,
   OAIInputEvent,
@@ -139,6 +140,7 @@ import type {
   UpdateScheduleParams,
   Bot,
   BotList,
+  FoundChat,
   BotComputerList,
   BotReplayList,
   ReplayStepList,
@@ -391,6 +393,11 @@ export const api = {
     for (const [key, value] of Object.entries(q.metadata ?? {})) params.set(`metadata[${key}]`, value)
     const query = params.size > 0 ? `?${params}` : ''
     return request('GET', `${AGENTRY}/agents/sessions${query}`)
+  },
+
+  /** Chats with these words in their title or in a message, bots' chats too. */
+  searchChats(q: string): Promise<{ data: FoundChat[] }> {
+    return request('GET', `${AGENTRY}/agents/search?${new URLSearchParams({ q: q.slice(0, 200) })}`)
   },
 
   getSession(id: string): Promise<OAIAgentSession> {
@@ -1155,6 +1162,21 @@ export const api = {
     return request('POST', `${AGENTRY}/agents/projects/${seg(id)}`, params)
   },
 
+  listProjectFiles(id: string): Promise<ProjectFile[]> {
+    return request<{ data: ProjectFile[] }>('GET', `${AGENTRY}/agents/projects/${seg(id)}/files`).then((r) => r.data)
+  },
+
+  /** Adds an uploaded file, or a file of a chat. A taken name is refused (`file_exists`) unless `replace` is set. */
+  addProjectFile(id: string, from: { file_id: string } | { session_id: string; path: string }, replace = false): Promise<ProjectFile> {
+    return request('POST', `${AGENTRY}/agents/projects/${seg(id)}/files`, { ...from, ...(replace ? { replace } : {}) })
+  },
+
+  deleteProjectFile(id: string, name: string): Promise<unknown> {
+    return request('DELETE', `${AGENTRY}/agents/projects/${seg(id)}/files/${encodeURIComponent(name)}`)
+  },
+
+  projectFileUrl: (id: string, name: string): string => `${AGENTRY}/agents/projects/${seg(id)}/files/${encodeURIComponent(name)}`,
+
   archiveProject(id: string): Promise<OAIProject> {
     return request('POST', `${AGENTRY}/agents/projects/${seg(id)}/archive`, {})
   },
@@ -1617,6 +1639,15 @@ export const api = {
 
   saveNotifications(patch: NotificationSettingsPatch): Promise<NotificationSettings> {
     return request('PUT', `${AGENTRY}/agents/notifications`, patch)
+  },
+
+  /** Show notifications in the browser of this push subscription. */
+  addNotificationDevice(device: { endpoint: string; keys: { p256dh: string; auth: string }; name: string }): Promise<NotificationSettings> {
+    return request('POST', `${AGENTRY}/agents/notifications/devices`, device)
+  },
+
+  removeNotificationDevice(id: string): Promise<NotificationSettings> {
+    return request('DELETE', `${AGENTRY}/agents/notifications/devices/${seg(id)}`)
   },
 
   /** Sends a test message to every enabled destination; `sent` is how many got it. */

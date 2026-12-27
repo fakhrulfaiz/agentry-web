@@ -14,21 +14,21 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 
 Agreed with the user 2026-12-27. Each one is described in its section below.
 
-1. Release what is on `develop` (section 2).
-2. Search in the messages of all chats (Chats, documents and files).
-3. The Ctrl+K menu (Chats, documents and files).
-4. The web app on the phone, with notifications (Phone).
-5. Capture a window into a chat (Desktop app).
+1. Agentry Link: the whole screen for you, and more windows on request for bots (design first).
 
 ## 1. To try
 
 Built and tested, but not yet tried for real.
 
+- [ ] A project's instructions for an agent on another server (LangGraph, CrewAI): it does not get them, and the project page does not say so.
+
 **Needs the user**
 - [ ] The microphone in the Windows app, and ten sentences with names and numbers. S.
+- [ ] Ctrl+Shift+Space in Excel, a browser and a program on a second monitor (Windows). S.
 - [ ] Esc twice on a real keyboard while an agent works in a shared window (Windows). S.
 - [ ] Ctrl+Super+Esc, and bots' own display, on the user's own Fedora with a real monitor. S.
 - [ ] A real laptop with Agentry Link, through Agentry, with a real model. S.
+- [ ] Notifications on the user's iPhone: Add to Home Screen, sign in there once, turn them on, a test, a tap. S.
 - [ ] A shared window in Agentry on a real iPhone: the video, a tap, scrolling, the keyboard, zooming with two fingers. S.
 - [ ] Shared windows on a second monitor, also with another scale. S.
 - [ ] Agentry and a bot in Telegram with a real account. S.
@@ -146,8 +146,6 @@ Built and tested, but not yet tried for real.
 - [ ] Office previews in the desktop app: LibreOffice as a download at first use (190 to 250 MB); fonts such as Arial in the Docker image. M.
 - [ ] Changed files and background jobs are forgotten when the API restarts. M.
 - [ ] Pictures in the result of a shell command (needs a change in the API's contract and DSH). M.
-- [ ] Search in the messages of all chats (the API has `session_search`, the web has no page for it). M.
-- [ ] Ctrl+K menu: go to any chat, bot, page or setting, and start the common actions. Uses the search in all chats once it is there. S to M.
 - [ ] Snooze a chat or a request in the Inbox until a time; it comes back by itself, can be seen while it sleeps, and can be woken early. S to M.
 - [ ] Attach files and pictures to the answer of an agent's question. S to M.
 - [ ] A very long paste becomes a text file on the message, with a way to paste it as text. S.
@@ -191,7 +189,7 @@ Built and tested, but not yet tried for real.
 - [ ] macOS: sharing windows and folders, the build, signing. Configured only, never built. L.
 - [ ] The computer stays awake while bots work, with a rule for the battery. S. Schedules missed during sleep run once afterwards (check DSH first). S to M.
 - [ ] A copy of a connected folder that works while the PC sleeps. L.
-- [ ] Capture a window into a chat: a shortcut in any app puts a picture of its window, the app's name, the title and the text it offers into the message box; the person still presses send. Off until turned on, and the text can be left out. Later: drag a box around a part of the screen. Windows first, then Linux (Wayland needs a way for each desktop). T3 Code has it (`docs/user/snap-shot.md` there). M to L.
+- [ ] Capture a window into a chat (Ctrl+Shift+Space, Windows, built 2026-12-27): also the text the window offers, with a switch to leave it out; a box around a part of the screen; your own keys; then Linux, where Wayland asks before each picture and the keys must go through GNOME. M.
 - [ ] Undo for bots that change real folders, through a hidden git copy. For any file, also documents and sheets, and folders that are no git project. In a sandbox the same button could use a workspace snapshot made before the work. T3 Code (MIT) does it for git projects: read `apps/server/src/checkpointing` and `apps/server/src/vcs` there for the difficult cases, and write our own small version. M to L.
 - [ ] A fence that also stops reading and the network on Windows, with Microsoft MXC (recent Windows 11 only, sends telemetry). Try it first. M.
 - [ ] Bot rooms and replays are not in the shared tests for SQLite; Settings still offers channels that cannot work there. S.
@@ -205,7 +203,8 @@ Built and tested, but not yet tried for real.
 - [ ] Reading aloud in the Linux desktop app (`enable-speech-dispatcher`). S.
 
 **Phone**
-- [ ] Install the web app on the phone, and notifications there for "needs you" and finished runs. M.
+- [ ] Notifications: Approve and Deny on the notification itself (Android and computers; an iPhone has no buttons there). S.
+- [ ] Notifications of the desktop app itself; its window has no push service, so the shell must show them. S.
 
 
 **Who did what** (design: `2026-12-26-branches-design.md`)

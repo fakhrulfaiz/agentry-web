@@ -2,9 +2,9 @@
 export const ID_SEGMENT = /^[A-Za-z0-9_-]+$/
 
 /** Names under `/agents/` that are routes, never an agent id. */
-const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'coding-agents', 'harnesses', 'external', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features', 'devices', 'screen', 'addons', 'sandbox-services', 'computers', 'sandbox-default', 'storage', 'monitoring'])
+const RESERVED_AGENT_IDS = new Set(['sessions', 'tools', 'environments', 'schedules', 'skills', 'artifacts', 'commands', 'files', 'projects', 'app-tools', 'import', 'connectors', 'coding-tools', 'coding-agents', 'harnesses', 'external', 'library', 'learning', 'channels', 'vault', 'me', 'admin', 'bots', 'desktop-options', 'usage', 'problems', 'notifications', 'published', 'mcp_servers', 'kanban', 'workflows', 'tool_groups', 'presets', 'model-providers', 'features', 'devices', 'screen', 'addons', 'sandbox-services', 'computers', 'sandbox-default', 'storage', 'monitoring', 'search'])
 
-type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'device' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'coding_agent' | 'workflow' | 'workflow_part' | 'screen_app' | 'external_provider' | 'external_agent' | 'addon' | 'sandbox_service' | 'own_computer' }
+type Segment = string | { id: 'agent' | 'session' | 'app' | 'subagent' | 'schedule' | 'artifact' | 'command' | 'file' | 'template' | 'environment' | 'skill' | 'terminal' | 'turn' | 'index' | 'device' | 'job' | 'project' | 'snapshot' | 'source' | 'channel' | 'channel_provider' | 'department' | 'app_tool' | 'mcp_server' | 'sign_in' | 'note' | 'bot' | 'room' | 'vault_secret' | 'vault_request' | 'machine' | 'problem' | 'published' | 'replay' | 'mcp_label' | 'preset' | 'kanban_card' | 'coding_tool' | 'coding_agent' | 'workflow' | 'workflow_part' | 'screen_app' | 'external_provider' | 'external_agent' | 'addon' | 'sandbox_service' | 'own_computer' | 'browser' }
 interface Rule {
   methods: readonly string[]
   segments: readonly Segment[]
@@ -56,6 +56,8 @@ const SOURCE_ID = /^lsrc_[a-f0-9]{32}$/
 const DEPARTMENT_ID = /^dept_[a-f0-9]{32}$/
 const CHANNEL_ID = /^chb_[a-f0-9]{32}$/
 const CHANNEL_PROVIDER_ID = /^[a-z][a-z0-9-]{0,39}$/
+/** Browsers that show notifications. */
+const BROWSER_ID = /^[0-9a-f]{24}$/
 const DEVICE_ID = /^[0-9a-f-]{36}$/
 /** Sandbox snapshot ids. */
 const SNAPSHOT_ID = /^snap_[a-f0-9]{32}$/
@@ -252,6 +254,8 @@ const RULES: readonly Rule[] = [
   // Notifier: what to message the owner about, where, and a test message.
   { methods: ['GET', 'PUT'], segments: ['agents', 'notifications'] },
   { methods: ['POST'], segments: ['agents', 'notifications', 'test'] },
+  { methods: ['POST'], segments: ['agents', 'notifications', 'devices'] },
+  { methods: ['DELETE'], segments: ['agents', 'notifications', 'devices', { id: 'browser' }] },
   // Sites agents and bots published.
   { methods: ['GET'], segments: ['agents', 'published'] },
   { methods: ['GET'], segments: ['agents', 'published', 'destinations'] },
@@ -295,8 +299,11 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'coding-agents', CODING_AGENT, 'check'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'projects'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'projects', PROJECT] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'projects', PROJECT, 'files'] },
+  // One file by its name has its own route (app/api/agentry/agents/projects/[id]/files/[name]).
   { methods: ['POST'], segments: ['agents', 'projects', PROJECT, 'archive'] },
   { methods: ['POST'], segments: ['agents', 'projects', PROJECT, 'unarchive'] },
+  { methods: ['GET'], segments: ['agents', 'search'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'sessions'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'sessions', SESSION] },
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'events'] },
@@ -388,6 +395,7 @@ function matches(rule: Segment, part: string): boolean {
   if (rule.id === 'own_computer') return OWN_COMPUTER_ID.test(part)
   if (rule.id === 'sandbox_service') return SANDBOX_SERVICE_ID.test(part)
   if (rule.id === 'workflow') return WORKFLOW_ID.test(part)
+  if (rule.id === 'browser') return BROWSER_ID.test(part)
   if (rule.id === 'snapshot') return SNAPSHOT_ID.test(part)
   if (rule.id === 'source') return SOURCE_ID.test(part)
   if (rule.id === 'department') return DEPARTMENT_ID.test(part)

@@ -12,6 +12,7 @@ vi.mock('@/config/env', async () => {
 })
 
 const proxy = await import('../../app/api/agentry/[...path]/route')
+const fileRoute = await import('../../app/api/agentry/agents/projects/[id]/files/[name]/route')
 const { getSession } = await import('@/server/session')
 
 const CSRF = 'csrf-token-value'
@@ -63,6 +64,8 @@ describe('projects proxy paths', () => {
       ['POST', '/agents/projects/p_1/archive'],
       ['POST', '/agents/projects/p_1/unarchive'],
       ['DELETE', '/agents/projects/p_1'],
+      ['GET', '/agents/projects/p_1/files'],
+      ['POST', '/agents/projects/p_1/files'],
     ]) {
       expect(isAllowed(method, path), `${method} ${path}`).toBe(true)
     }
@@ -100,5 +103,27 @@ describe('projects proxy paths', () => {
     const archive = await call('POST', '/agents/projects/p_1/archive', { csrf: CSRF, body: '{}', headers })
     expect(archive.status).toBe(200)
     expect(String(fetchMock.mock.calls[0][0])).toBe('http://agentry.test/v1/agents/projects/p_1/archive')
+  })
+})
+
+describe('one file of a project', () => {
+  const at = (id: string, name: string) => ({ params: Promise.resolve({ id, name }) })
+  const url = `${BASE}/agents/projects/p_1/files/x`
+
+  it('reads a file by its name, as a file and never as a page', async () => {
+    fetchMock.mockResolvedValue(new Response('<script>1</script>', { headers: { 'content-type': 'application/octet-stream' } }))
+    const answer = await fileRoute.GET(sameOriginRequest(url, { method: 'GET' }), at('p_1', 'Übersicht 2.html'))
+    expect(String(fetchMock.mock.calls[0][0])).toBe(`http://agentry.test/v1/agents/projects/p_1/files/${encodeURIComponent('Übersicht 2.html')}`)
+    expect(answer.status).toBe(200)
+    expect(answer.headers.get('content-type')).toBe('text/plain; charset=utf-8')
+    expect(answer.headers.get('x-content-type-options')).toBe('nosniff')
+  })
+
+  it('refuses a name that leaves the folder, and a delete without the csrf token', async () => {
+    for (const [id, name] of [['p_1', '../secret'], ['p_1', '..'], ['p_1', 'a\\b'], ['a/b', 'x']]) {
+      expect((await fileRoute.GET(sameOriginRequest(url, { method: 'GET' }), at(id, name))).status, `${id} ${name}`).toBe(404)
+    }
+    expect((await fileRoute.DELETE(sameOriginRequest(url, { method: 'DELETE' }), at('p_1', 'x.md'))).status).toBe(403)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

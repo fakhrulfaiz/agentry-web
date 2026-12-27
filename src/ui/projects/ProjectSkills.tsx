@@ -12,7 +12,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Text } from '@astryxdesign/core/Text'
 import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
-import { TrashIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { InstalledSkill, SkillManifest } from '@/api/types'
@@ -21,12 +21,13 @@ import { CardGrid, EntityCard } from '@/ui/cards/EntityCard'
 import { AddSkillMenu } from '@/ui/plugins/AddSkillMenu'
 import { SkillReviewDialog } from '@/ui/plugins/SkillDialogs'
 import { skillVisual } from '@/ui/plugins/skill-visual'
-import { FormDialog } from '@/ui/shared/FormDialog'
 import { IconTile } from '@/ui/shared/IconTile'
+import { PanelSectionTitle } from './PanelSectionTitle'
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong.')
 
-export function ProjectSkills({ projectId }: { projectId: string; projectName: string }) {
+export function ProjectSkills({ projectId, isReadOnly = false }: { projectId: string; isReadOnly?: boolean }) {
+  const [adding, setAdding] = useState(false)
   const [skills, setSkills] = useState<InstalledSkill[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [review, setReview] = useState<SkillManifest | null>(null)
@@ -63,11 +64,12 @@ export function ProjectSkills({ projectId }: { projectId: string; projectName: s
   }
 
   return (
-    <VStack gap={4}>
-      <AddSkillMenu target={{ scope: 'project', projectId }} onStaged={(s) => { void load(); void openReview(s) }} onCreated={() => { announceSkillsChanged(); void load() }} />
+    <VStack gap={2}>
+      <PanelSectionTitle title="Skills" end={isReadOnly ? undefined : <IconButton label="Add a skill" tooltip="Add a skill" aria-expanded={adding} size="sm" variant="ghost" icon={<Icon icon={adding ? XMarkIcon : PlusIcon} size="sm" />} onClick={() => setAdding((open) => !open)} />} />
+      {adding && <AddSkillMenu target={{ scope: 'project', projectId }} onStaged={(s) => { setAdding(false); void load(); void openReview(s) }} onCreated={() => { setAdding(false); announceSkillsChanged(); void load() }} />}
       {error && <Banner status="error" title={error} isDismissable onDismiss={() => setError(null)} />}
       {skills !== null && skills.length === 0 ? (
-        <EmptyState title="No skills in this project yet" />
+        <EmptyState title="No skills yet" isCompact />
       ) : (
         <CardGrid label="Project skills" layout="rows">
           {(skills ?? []).map((s) => {
@@ -81,7 +83,7 @@ export function ProjectSkills({ projectId }: { projectId: string; projectName: s
                 trailing={
                   <>
                     {s.status === 'pending_review' && <Token label="Pending review" size="sm" color="yellow" />}
-                    <IconButton label={`Delete ${s.name}`} tooltip="Delete" size="sm" variant="ghost" icon={<Icon icon={TrashIcon} size="sm" />} onClick={() => setDeleting(s)} />
+                    {!isReadOnly && <IconButton label={`Delete ${s.name}`} tooltip="Delete" size="sm" variant="ghost" icon={<Icon icon={TrashIcon} size="sm" />} onClick={() => setDeleting(s)} />}
                   </>
                 }
               >
@@ -109,14 +111,5 @@ export function ProjectSkills({ projectId }: { projectId: string; projectName: s
         cancelLabel="Cancel"
       />
     </VStack>
-  )
-}
-
-/** A project's Skills in a dialog (opened from the project's menu). */
-export function ProjectSkillsDialog({ project, onClose }: { project: { id: string; name: string } | null; onClose(): void }) {
-  return (
-    <FormDialog isOpen={project !== null} onClose={onClose} width={640} title="Skills" subtitle={project?.name} hideCancel action={{ label: 'Done', onClick: onClose }}>
-      {project && <ProjectSkills projectId={project.id} projectName={project.name} />}
-    </FormDialog>
   )
 }

@@ -6,9 +6,12 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NotificationSettings } from '@/api/types'
 
-const apiMock = vi.hoisted(() => ({ getNotifications: vi.fn(), saveNotifications: vi.fn(), sendTestNotification: vi.fn() }))
+const apiMock = vi.hoisted(() => ({ getNotifications: vi.fn(), saveNotifications: vi.fn(), sendTestNotification: vi.fn(), removeNotificationDevice: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/client')>()), api: apiMock }))
 vi.mock('@/chat/use-conversation', () => ({ goToLogin: vi.fn() }))
+
+const push = vi.hoisted(() => ({ pushAbility: vi.fn(), thisDevice: vi.fn(), turnOnPush: vi.fn(), turnOffPush: vi.fn() }))
+vi.mock('@/push/browser', () => push)
 
 const { NotificationsPage } = await import('@/ui/settings/NotificationsPage')
 
@@ -19,7 +22,9 @@ const base: NotificationSettings = {
 }
 
 beforeEach(() => {
-  for (const fn of Object.values(apiMock)) fn.mockReset()
+  for (const fn of [...Object.values(apiMock), ...Object.values(push)]) fn.mockReset()
+  push.pushAbility.mockReturnValue('no')
+  push.thisDevice.mockResolvedValue(null)
   apiMock.getNotifications.mockResolvedValue(base)
   apiMock.saveNotifications.mockImplementation((patch: { kinds?: object }) => Promise.resolve({ ...base, kinds: { ...base.kinds, ...patch.kinds } }))
   apiMock.sendTestNotification.mockResolvedValue({ sent: 1 })
@@ -52,5 +57,31 @@ describe('Notifications settings', () => {
     expect(await screen.findByText('Pair Telegram in Channels to get messages.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Open Channels' }))
     expect(onOpenChannels).toHaveBeenCalled()
+  })
+
+  it('turns notifications on for this device, and takes another one away', async () => {
+    const phone = { id: 'phone', name: 'iPhone', added_at: 1 }
+    push.pushAbility.mockReturnValue('yes')
+    apiMock.getNotifications.mockResolvedValue({ ...base, destinations: [], devices: [phone], push_key: 'key' })
+    push.turnOnPush.mockImplementation(async () => { push.thisDevice.mockResolvedValue('me'); return { ...base, destinations: [], devices: [phone, { id: 'me', name: 'Chrome', added_at: 2 }], push_key: 'key' } })
+    apiMock.removeNotificationDevice.mockResolvedValue({ ...base, destinations: [], devices: [], push_key: 'key' })
+    const user = userEvent.setup()
+    render(<NotificationsPage onOpenChannels={vi.fn()} />)
+    const here = await screen.findByRole('switch', { name: 'Show notifications on this device' })
+    expect(here).not.toBeChecked()
+    await user.click(here)
+    expect(push.turnOnPush).toHaveBeenCalledWith('key')
+    await waitFor(() => expect(here).toBeChecked())
+    expect(screen.queryByText('Chrome')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Remove iPhone' }))
+    expect(apiMock.removeNotificationDevice).toHaveBeenCalledWith('phone')
+  })
+
+  it('says what an iPhone needs first', async () => {
+    push.pushAbility.mockReturnValue('install')
+    apiMock.getNotifications.mockResolvedValue({ ...base, destinations: [], devices: [], push_key: 'key' })
+    render(<NotificationsPage onOpenChannels={vi.fn()} />)
+    expect(await screen.findByText(/Add Agentry to your Home Screen first/)).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Show notifications on this device' })).not.toBeInTheDocument()
   })
 })

@@ -426,6 +426,8 @@ export interface OAIProject {
   agent_id: string | null
   /** `null` means the default workspace. */
   environment: OAIEnvironmentConfig | null
+  /** What every chat in the project is told; an older API leaves it out. */
+  instructions?: string | null
   archived_at: number | null
   created_at: number
   updated_at: number
@@ -437,6 +439,14 @@ export interface CreateProjectParams {
   agent_id?: string | null
   environment?: OAIEnvironmentConfig | null
   pinned?: boolean
+  instructions?: string | null
+}
+
+/** A file every chat of a project can read. */
+export interface ProjectFile {
+  name: string
+  bytes: number
+  modified_at: number
 }
 
 /** Body for `POST /v1/agents/projects/{id}`; omitted fields are left alone. */
@@ -1031,6 +1041,18 @@ export interface UpdateBotParams {
   approval_mode?: ApprovalMode
   always_allow?: string[]
   hand_over_coding?: boolean
+}
+
+/** One chat of `GET /agents/search`. */
+export interface FoundChat {
+  session_id: string
+  title: string
+  in: 'title' | 'user' | 'assistant'
+  /** The piece of the message around the words; null when the title has them. */
+  snippet: string | null
+  at: number
+  bot_id: string | null
+  room_id: string | null
 }
 
 export interface BotList {
@@ -2077,7 +2099,7 @@ export interface Problem {
 
 // ---------- Notifications, Published sites, Replays ----------
 
-export type NotificationKind = 'needs_you' | 'problems' | 'schedule_done' | 'usage' | 'workflow'
+export type NotificationKind = 'needs_you' | 'problems' | 'schedule_done' | 'usage' | 'workflow' | 'finished'
 
 export interface NotificationDestination {
   binding_id: string
@@ -2096,9 +2118,14 @@ export interface QuietHours {
 
 /** `GET/PUT /v1/agents/notifications`. */
 export interface NotificationSettings {
-  kinds: Record<NotificationKind, boolean>
+  /** An older API leaves out the newer kinds, `devices` and `push_key`. */
+  kinds: Partial<Record<NotificationKind, boolean>>
   quiet_hours: QuietHours | null
   destinations: NotificationDestination[]
+  /** Browsers that show notifications. */
+  devices?: Array<{ id: string; name: string; added_at: number }>
+  /** What a browser subscribes with. */
+  push_key?: string
 }
 
 /** Body for `PUT /v1/agents/notifications`; every part is optional. */
@@ -2496,7 +2523,7 @@ export interface ScreenState { activity?: ScreenStep[] }
 
 // ---- Storage (`/agents/storage`); times are unix seconds ----
 
-export type StoragePartId = 'folders' | 'history' | 'files'
+export type StoragePartId = 'folders' | 'history' | 'files' | 'projects'
 
 export interface StorageReport {
   object: 'storage'
