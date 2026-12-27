@@ -42,7 +42,7 @@ beforeEach(() => {
       if (url.startsWith(`/api/agentry/agents/sessions/${SID}/items`)) return list(items)
       if (url.startsWith(`/api/agentry/agents/sessions/${SID}/turns`)) return list([])
       if (url.startsWith(`/api/agentry/agents/sessions/${SID}/subagents`)) return list([])
-      if (url === `/api/agentry/agents/sessions/${SID}`) return snapshot
+      if (url === `/api/agentry/agents/sessions/${SID}`) return (await snapshot).clone()
       if (url.endsWith('/stream')) return new Response(new ReadableStream<Uint8Array>({ start(controller) { stream = controller } }), { status: 200, headers: { 'content-type': 'text/event-stream' } })
       return Response.json({ error: 'not_found' }, { status: 404 })
     }),

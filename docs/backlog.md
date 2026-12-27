@@ -76,7 +76,6 @@ Built and tested, but not yet tried for real.
 - [ ] The screen icon and its list (a bot's chat has them) in the other chats too: the shared window an agent works in, live beside the chat. S.
 - [ ] The brain plugin on its own (repo `agentry-brains`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
 - [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
-- [ ] A bot's chat does not scroll down to your new message after you answered an approval in it. S.
 - [ ] A bot with Claude Code as its brain that another bot asks still answers with its Agentry model. M.
 - [ ] The locked room can reach services on the server's own localhost, and has no memory limit. M.
 - [ ] A chat made for Claude Code or Codex (in a sandbox of its own) has no Vault secrets, also when the person changes it back to Agentry later. Give them back then. S.
@@ -208,7 +207,6 @@ Built and tested, but not yet tried for real.
 **Phone**
 - [ ] Install the web app on the phone, and notifications there for "needs you" and finished runs. M.
 
-- [ ] A message sent in the first moment after opening a chat, before the chat is loaded, goes to Agentry's own model even when Claude Code is its brain, and shows above older messages until a reload. Hold it until the chat is loaded. S.
 
 **Who did what** (design: `2026-12-26-branches-design.md`)
 - [ ] The picture of subagents inside a bot's chat and in the Ask Agentry button; a bot's Tasks tab has it. S.

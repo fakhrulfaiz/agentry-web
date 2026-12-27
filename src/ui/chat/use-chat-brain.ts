@@ -22,10 +22,10 @@ export function useDefaultBrain(): Brain | null | undefined {
   return brain
 }
 
-/** The owner's default brain when it is an agent Agentry runs; null for anything else (an external agent is taken by a chat when it is made). */
-export function useDefaultToolBrain(): ToolBrain | null {
+/** The owner's default brain when it is an agent Agentry runs; null for anything else (an external agent is taken by a chat when it is made), `undefined` until read. */
+export function useDefaultToolBrain(): ToolBrain | null | undefined {
   const brain = useDefaultBrain()
-  return brain == null || isOutside(brain) ? null : brain
+  return brain === undefined ? undefined : brain === null || isOutside(brain) ? null : brain
 }
 
 export function useChatBrain(sessionId: string, fallback: string | null = null): [string | null, (tool: string | null) => void] {

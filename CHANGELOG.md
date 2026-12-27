@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: Fix: a message sent in the first moment after opening a chat could go to Agentry's own model although Claude Code answers there, and showed above older messages. It waits now until the chat is loaded.
+- 2026-12-27: Fix: a bot's chat goes down to the message you just sent, also after you answered an approval.
+- 2026-12-27: The buttons at the top of a chat (Inbox, Screen, Files) are lit while their panel is open. The screen icon only turned a dim blue.
 - 2026-12-27: **Claude Code as a bot's brain answers in the bot's chat itself**, with the bot's tools, apps, skills and subagents; its settings are no longer greyed. On a server; the desktop app is as before. Needs the API of this date.
 - 2026-12-27: **Install Claude Code** under Plugins, Connect agents: an admin presses Install, then each person signs in with their own Claude plan or gives an Anthropic API key. Uninstall is in the same row's menu. Needs the API of this date.
 - 2026-12-27: **Claude Code needs no sandbox to be a chat's brain**, just like Agentry. It works in a locked room on the server that holds only the chat's own files, with all its own tools; pick a sandbox when you want one. Before, every such chat made an empty sandbox. The desktop app is as before. Needs the API of this date.

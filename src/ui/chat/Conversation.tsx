@@ -146,8 +146,9 @@ function PreviewControls() {
   return (
     <IconButton
       label={state.open ? 'Close workspace panel' : 'Open workspace panel'}
+      aria-pressed={state.open}
       tooltip={state.open ? 'Close workspace panel' : 'Workspace: files and terminal'}
-      variant="ghost"
+      variant={state.open ? 'secondary' : 'ghost'}
       size="sm"
       icon={<Icon icon={PanelRightIcon} size="sm" />}
       onClick={actions.toggle}
@@ -581,6 +582,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
           </>
         }
           onSend={onSend}
+          isLoading={!loaded || session === null || (chatBrain === undefined && defaultTool === undefined)}
           canAttach={outside === null}
           coding={outside === null ? { tools: codingMentions, run: runCoding, brain: { tool: brain, model: brainModel, inChat: answersInChat, onChange: setBrain } } : undefined}
           onStop={onStop}

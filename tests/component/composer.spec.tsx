@@ -48,6 +48,19 @@ describe('Composer', () => {
     expect(onSend).not.toHaveBeenCalled()
   })
 
+  it('holds a message until the chat has loaded, then gives it to the brain that chat has', async () => {
+    const user = userEvent.setup()
+    const onSend = vi.fn(async () => {})
+    const run = vi.fn(async () => {})
+    const { rerender } = render(<Composer onSend={onSend} isLoading coding={{ tools: [], run, brain: { tool: null, onChange: vi.fn() } }} />)
+    await user.click(input())
+    await user.keyboard('hello{Enter}')
+    expect(onSend).not.toHaveBeenCalled()
+    rerender(<Composer onSend={onSend} coding={{ tools: [], run, brain: { tool: 'claude-code', onChange: vi.fn() } }} />)
+    await waitFor(() => expect(run).toHaveBeenCalledWith('claude-code', 'hello', false, true))
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
   it('disables the input while sending, then moves focus back to it', async () => {
     const user = userEvent.setup()
     const pending = deferred()

@@ -58,6 +58,7 @@ import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
 import { MessageFiles } from '@/ui/chat/MessageFiles'
 import { QuestionCard, isApprovalQuestion, typedAnswer } from '@/ui/chat/QuestionCard'
+import { ToNewest } from '@/ui/chat/StreamScrollButton'
 import { Thinking } from '@/ui/chat/Thinking'
 import { activityWords } from '@/chat/activity-words'
 import { useStoredChoice } from '@/ui/shared/FilterChips'
@@ -442,6 +443,8 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
   const onScreen = useCallback((next: RoomScreen | undefined) => { screenNow.current = next }, [])
   const onQuestion = useCallback((question: OpenQuestion | null) => { openQuestion.current = question }, [])
 
+  /** Grows with every message of the person: the chat goes to its end then, wherever it was scrolled. */
+  const [sentCount, setSentCount] = useState(0)
   const send = async (text: string, files?: UserFile[]) => {
     setLimitMessage(null)
     const question = openQuestion.current
@@ -457,6 +460,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
       }
       return
     }
+    setSentCount((count) => count + 1)
     try {
       const result = await api.sendRoomMessage(roomId, text, { files, page: page?.(), screen: screenNow.current })
       announceBotRosterChanged()
@@ -614,6 +618,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
           </VStack>
         }
       >
+        <ToNewest at={sentCount} />
         <ReplacedApps.Provider value={replacedLines}>
         <ChatMessageList align="bottom" gap={2}>
           {lines.flatMap((line, index) => {

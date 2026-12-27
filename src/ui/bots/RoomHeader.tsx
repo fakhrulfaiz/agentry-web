@@ -103,6 +103,7 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
     else preview.actions.openView(view.key, view.title)
   }
   const canWatch = inPanel || ownScreen || hasSession
+  const filesOpen = preview.state.open && !onComputer
   const toggleFiles = () => { botPanel.close(); preview.actions.toggle() }
   // A phone's row has the bot and its chats; the rest is behind ⋯ by name.
   const phoneItems: DropdownMenuOption[] = [
@@ -138,7 +139,8 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
         label="Inbox"
         tooltip="Inbox"
         size="sm"
-        variant="ghost"
+        variant={panelView === 'inbox' ? 'secondary' : 'ghost'}
+        aria-pressed={panelView === 'inbox'}
         icon={<Icon icon={InboxIcon} />}
         onClick={() => botPanel.toggle('inbox')}
       />
@@ -147,10 +149,10 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
           label={onComputer ? 'Close the screen' : 'Screen'}
           tooltip={inPanel || ownScreen ? 'Screen' : hasSession ? 'Its browser' : 'Send a message first'}
           size="sm"
-          variant="ghost"
+          variant={onComputer ? 'secondary' : 'ghost'}
           aria-pressed={onComputer}
           isDisabled={!canWatch}
-          icon={<Icon icon={ComputerDesktopIcon} color={onComputer ? 'accent' : undefined} />}
+          icon={<Icon icon={ComputerDesktopIcon} />}
           onClick={toggleComputer}
         />
       )}
@@ -158,7 +160,8 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
         label={preview.state.open ? 'Close workspace panel' : 'Open workspace panel'}
         tooltip={hasSession ? 'Files' : 'Send a message first'}
         size="sm"
-        variant="ghost"
+        variant={filesOpen ? 'secondary' : 'ghost'}
+        aria-pressed={filesOpen}
         isDisabled={!hasSession}
         icon={<Icon icon={PanelRightIcon} size="sm" />}
         onClick={toggleFiles}

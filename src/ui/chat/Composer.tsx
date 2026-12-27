@@ -271,6 +271,7 @@ export function Composer({
   isRunning = false,
   extraTriggers,
   isDisabled = false,
+  isLoading = false,
   placeholder: placeholderProp,
   settings,
   commands = [],
@@ -298,6 +299,8 @@ export function Composer({
   /** Extra `@`-style triggers, for example the bot picker in a bot chat. */
   extraTriggers?: ChatComposerTrigger[]
   isDisabled?: boolean
+  /** The chat is not read yet: a message can be written and sent, and goes out once it is. */
+  isLoading?: boolean
   placeholder?: string
   settings?: ComposerSettings
   /** Skills for the `/` menu's Skills group (none until Agentry lists them). */
@@ -357,6 +360,9 @@ export function Composer({
     return () => clearTimeout(timer)
   }, [sending])
   const takeBack = useRef<(() => void) | null>(null)
+  // A message sent while the chat still loads waits for it: until then nobody knows who answers here.
+  const release = useRef<(() => void) | null>(null)
+  useEffect(() => { if (!isLoading) release.current?.() }, [isLoading])
   const root = useRef<HTMLDivElement | null>(null)
   const editor = useRef<ChatComposerInputHandle | null>(null)
   // A phone's keyboard comes up when the person asks for it, not with the page or after each message.
@@ -378,6 +384,7 @@ export function Composer({
   const box = usePhoneBox(root, isPhone, value.trim() !== '' || attachments.items.length > 0 || quote != null || recording || sending)
 
   const submitRef = useRef<(text: string) => Promise<void>>(async () => {})
+  const deliverRef = useRef<(text: string) => Promise<void>>(async () => {})
   const app = useMemo(() => APP_COMMANDS.filter((c) => appHandlers?.[c.name]), [appHandlers])
   const slash = useMemo<ChatComposerTrigger | null>(() => {
     const items = buildSlashItems({ commands: onRunCommand ? dshCommands : [], app, skills: commands, busy: isRunning })
@@ -458,7 +465,11 @@ export function Composer({
       takeBack.current = () => reject(new Error('taken back'))
     })
     try {
-      await Promise.race([deliver(text), takenBack])
+      if (isLoading) {
+        await Promise.race([new Promise<void>((resolve) => { release.current = resolve }), takenBack])
+        // As the box is now, not as it was when Send was pressed.
+        await Promise.race([deliverRef.current(text), takenBack])
+      } else await Promise.race([deliver(text), takenBack])
       attachments.clear()
       picked.current = null
       setValue('')
@@ -469,6 +480,7 @@ export function Composer({
       setValue(text)
     } finally {
       takeBack.current = null
+      release.current = null
       refocus.current = !isPhone
       setSending(false)
     }
@@ -500,6 +512,7 @@ export function Composer({
     }
   }
   submitRef.current = submit
+  deliverRef.current = deliver
 
   const brainActive = coding?.run === undefined || coding.brain?.tool == null ? undefined : coding.tools.find((candidate) => candidate.id === coding.brain!.tool && brainReason(candidate) === undefined)
   const leading = coding?.run === undefined ? undefined : leadingTool(value, coding.tools, coding.botHandles) ?? brainActive
