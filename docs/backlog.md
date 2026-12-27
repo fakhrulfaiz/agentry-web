@@ -83,7 +83,7 @@ Built and tested, but not yet tried for real.
 - [ ] Control from far away: always allow a browser, but with a passkey each time; keep the laptop awake. M.
 - [ ] Copy and paste between computers by a button, 30 pictures a second, phone, WebRTC if needed. M.
 - [ ] Agentry Link, whole screen: on Fedora (GNOME), on the page of the sandbox service itself, and a name for each allowed browser with Remove. Windows is done (2026-12-27); try it on the real screen with two displays and a scale over 100%. M.
-- [ ] Agentry Link, programs on request: some programs of the Microsoft Store (Calculator, Settings) cannot be asked for. S.
+- [ ] Agentry Link, programs on request: Calculator and other programs of its kind cannot be asked for, because their windows all belong to `ApplicationFrameHost`; the window inside (`Windows.UI.Core.CoreWindow`) names the real program. Needs a real desktop to try. Settings stays refused on purpose. S.
 - [ ] A display for agents on Windows: needs a display driver installed once by an administrator, such as Virtual Display Driver (MIT, signed). Offered, never installed silently, tried only with the user's yes. L.
 - [ ] Their own display on Linux: live beside the chat, typing in the background into the text editor, the same in Link. M.
 - [ ] GNOME 50 and newer: no pictures, keys or mouse, because the CUA driver's extension ends whole sessions there (trycua/cua 3985). Wait for them, or take the picture through GNOME's own question (portal ScreenCast). M.
