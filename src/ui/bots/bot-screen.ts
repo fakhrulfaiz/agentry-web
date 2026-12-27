@@ -61,10 +61,17 @@ export function useNoPicture(pathname: string | null, botIds: readonly string[])
 /** For tests. */
 export function forgetBotScreens(): void { choices = null; onYours = NOBODY }
 
+/** Whether the bot went on with a window of the computer whose whole screen the person watches: they see it there already. */
+function isOnIt(options: readonly BotScreenOption[], chosen: BotScreenOption | undefined, usedId: string): boolean {
+  if (chosen?.window?.isScreen !== true || usedId === DESKTOP) return false
+  const used = options.find((one) => one.id === usedId)
+  return used === undefined || used.computer?.id === chosen.computer?.id
+}
+
 /** What to show. */
 export function pickScreen(options: readonly BotScreenOption[], choice: Choice | undefined, used: { key: string; id: string } | null): BotScreenOption | undefined {
-  const chosen = choice !== undefined && (used === null || choice.after === used.key) ? options.find((one) => one.id === choice.id) : undefined
-  if (chosen !== undefined) return chosen
+  const chosen = options.find((one) => one.id === choice?.id)
+  if (chosen !== undefined && (used === null || choice?.after === used.key || isOnIt(options, chosen, used.id))) return chosen
   const own = options.filter((one) => one.window?.isScreen !== true)
   return own.find((one) => one.id === used?.id) ?? own.find((one) => one.window?.minimized !== true) ?? own[0]
 }

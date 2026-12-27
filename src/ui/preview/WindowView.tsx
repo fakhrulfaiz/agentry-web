@@ -33,7 +33,10 @@ export function WindowView({ sessionId }: { sessionId: string | null }) {
   const own = windows.filter(({ window }) => window.isScreen !== true)
   const after = usedScreen?.key ?? null
   const used = usedScreen?.screen.kind === 'window' ? usedScreen.screen.window : undefined
-  const chosen = choice !== undefined && choice.after === after ? windows.find(({ window }) => window.id === choice.id) : undefined
+  const picked = windows.find(({ window }) => window.id === choice?.id)
+  // The whole screen stays while the agent works in windows of that computer: they show there already.
+  const isOnIt = picked?.window.isScreen === true && used !== undefined && (own.find(({ window }) => window.id === used)?.computer.id ?? picked.computer.id) === picked.computer.id
+  const chosen = choice?.after === after || isOnIt ? picked : undefined
   const current = chosen ?? own.find(({ window }) => window.id === used) ?? own.find(({ window }) => window.minimized !== true) ?? own[0]
   const go = (id: string, withControl = false) => {
     const next = { id, after }

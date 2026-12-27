@@ -35,6 +35,13 @@ it('a whole screen shows only when the person picks it', () => {
   expect(pickScreen(options, { id: 'all', after: null }, null)?.id).toBe('all')
 })
 
+it('the whole screen stays while the bot works in windows of that computer', () => {
+  const [laptop, other] = [{ id: 'c1' }, { id: 'c2' }]
+  const options = [{ id: 'desktop' }, { id: 'all', computer: laptop, window: { isScreen: true } }, { id: 'win_1', computer: laptop, window: {} }, { id: 'win_2', computer: other, window: {} }] as BotScreenOption[]
+  const after = (id: string) => pickScreen(options, { id: 'all', after: null }, { key: 'k1', id })?.id
+  expect(['win_1', 'win_closed', 'win_2', 'desktop'].map(after)).toEqual(['all', 'all', 'win_2', 'desktop'])
+})
+
 it('with the whole screen picked, the bot hears which computer, never the screen itself', () => {
   const computer = { name: 'Laptop' }
   const say = (window: object | undefined, id = 'win_1') => screenForMessage({ id, computer, window } as unknown as BotScreenOption)
