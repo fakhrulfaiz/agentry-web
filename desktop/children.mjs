@@ -14,6 +14,7 @@ import { fileUrl } from './fileurl.mjs'
 import { freePort } from './ports.mjs'
 import { resolvePaths, SCREEN_ADAPTER } from './paths.mjs'
 import { KNOWN_FEATURES } from './settings.mjs'
+import { keepOldStorages } from './storage-copy.mjs'
 import { supervise as realSupervise } from './supervisor.mjs'
 
 /** The name shown in the sidebar: whose computer this is. */
@@ -152,6 +153,7 @@ export async function startAgentry(opts, deps = {}) {
   for (const dir of [dataDir, home, dshHome, dshRoot, join(userData, 'logs'), join(userData, 'web-data')]) mkdirSync(dir, { recursive: true, mode: 0o700 })
   for (const dir of ['uploads', 'learning', 'office']) mkdirSync(join(userData, dir), { recursive: true })
 
+  keepOldStorages(dshHome)
   const patch = join(paths.apiPackage, 'profiles', 'local.patch.yml')
   if (!existsSync(patch)) throw new Error(`The API package has no profiles/local.patch.yml (${paths.apiPackage})`)
   linkProfile(join(dshHome, 'profiles', 'agents'), paths.apiPackage, patch, opts.cuaDriver ? paths.screenAdapter : undefined)

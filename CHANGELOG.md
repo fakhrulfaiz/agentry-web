@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-28: **DeepSeek Harness 0.4** underneath (desktop app and API). Your chats and sandboxes stay as they are. The desktop app copies the two files that 0.4 rewrites before its first start (`dsh/storages-before-0.4`), because an older version cannot read them after that.
+- 2026-12-28: The real mouse and keyboard stay off for agents until you turn them on; 0.4 offers them by default.
+
 ## 0.13.0 - 2026-12-27
 
 - 2026-12-27: **Agents on this computer cannot read your keys** (desktop app; the API does it): SSH and cloud keys, browser profiles, sign-ins and Agentry's own data. Claude Code and Codex now work behind a fence there, and a command that wants out asks "Run a command outside the folder". Connect agents says when a Linux computer needs `bubblewrap` or `socat` for it; the rpm and deb recommend both.
