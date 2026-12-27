@@ -17,7 +17,7 @@ import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import * as stylex from '@stylexjs/stylex'
 import { useIsPhone } from '@/ui/shell/use-is-phone'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, isCancelledSend, isSignedOut, isUsageLimit } from '@/api/client'
 import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgent, OAIProject, SandboxEnvironment, SandboxProvider, SandboxServiceList, SandboxTemplate } from '@/api/types'
@@ -93,7 +93,13 @@ const NO_RUNS: never[] = []
 type Failure = { message: string; unavailable: boolean; limit?: boolean; retry: () => void }
 
 
-function NewChatInner() {
+/** A page around the message box: the project its chats go into, and how the page places the box until a chat starts. */
+export interface NewChatPlace {
+  projectId: string
+  render(composer: ReactNode): ReactNode
+}
+
+function NewChatInner({ inside }: { inside?: NewChatPlace }) {
   const isPhone = useIsPhone()
   const toast = useToast()
   const router = useRouter()
@@ -112,7 +118,7 @@ function NewChatInner() {
   // `?environment=` (an environment's "New chat here") preselects it in the environment menu.
   const [wantedEnvironment] = useState(() => params.get('environment'))
   // `?project=` (a Project's "New chat here") files the chat under the Project and inherits its defaults.
-  const [wantedProject] = useState(() => params.get('project'))
+  const [wantedProject] = useState(() => inside?.projectId ?? params.get('project'))
   // `?agent=` (the sidebar's Ask Agentry) preselects that agent in the agent menu.
   const [wantedAgent] = useState(() => params.get('agent'))
   // `?runs_on=` (an external agent's New chat) starts with that agent as the Brain.
@@ -120,11 +126,12 @@ function NewChatInner() {
   const [initialValue] = useState(() => seedText(seed) ?? (schedule === '1' ? scheduleSeedText() : peekDraft() ?? promptText(prompt)))
   useEffect(clearDraft, [])
   useEffect(() => {
+    if (inside !== undefined) return
     // Clean the URL so presets don't linger; the outer wrapper ignores this cleanup navigation.
     if (seed !== null || (createParam !== null && draftKind === null) || schedule !== null || prompt !== null || fresh !== null || wantedEnvironment !== null || wantedProject !== null || wantedAgent !== null || wantedOutside !== null) {
       router.replace('/', { scroll: false })
     }
-  }, [seed, createParam, draftKind, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, wantedOutside, router])
+  }, [seed, createParam, draftKind, schedule, prompt, fresh, wantedEnvironment, wantedProject, wantedAgent, wantedOutside, router, inside])
   const commands = useSkillCommands()
   const [models, setModels] = useState<ModelOption[] | null>(() => cached<ModelOption[]>('newchat.models') ?? null)
   const [model, setModel] = useState(() => (models === null ? '' : pickModel(availableIds(models), readModelCookie())))
@@ -482,7 +489,7 @@ function NewChatInner() {
       canAttach={outside === null}
       coding={outside === null ? { tools: codingMentions, run: startCoding, ...(needsAgentry ? {} : { brain: { tool: toolBrain?.tool ?? null, model: toolBrain?.model ?? null, onChange: chooseTool } }) } : undefined}
       // A draft opens on its blank content, which keeps the focus.
-      autoFocus={draftKind === null}
+      autoFocus={draftKind === null && !(inside !== undefined && isPhone)}
       tucked={floating}
       density={draftKind === null && !pending ? 'spacious' : 'balanced'}
       isDisabled={outside === null && (!model || (!needsAgentry && defaultBrain === undefined))}
@@ -506,12 +513,13 @@ function NewChatInner() {
     )
   }
   const composer = composerFor(false)
+  const isPlaced = inside !== undefined && !pending
   return (
     <VStack xstyle={styles.page}>
-      <TopBar />
+      {!isPlaced && <TopBar />}
       {failure?.limit && <UsageLimitBanner message={failure.message} />}
       {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={failure.retry} />}
-      {draftKind !== null ? (
+      {isPlaced ? inside.render(composer) : draftKind !== null ? (
         <div {...stylex.props(styles.draftStage)} data-testid="new-chat-draft">
           {draftError !== null && <Banner status="error" title={draftError} />}
           <CanvasSplit
@@ -626,4 +634,9 @@ export function NewChat() {
   }, [actionKey])
 
   return <NewChatInner key={innerKey} />
+}
+
+/** The message box inside another page (a project's); the first message turns the page into the chat. */
+export function NewChatIn(props: NewChatPlace) {
+  return <NewChatInner inside={props} />
 }

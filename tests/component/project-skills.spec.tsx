@@ -36,17 +36,19 @@ afterEach(cleanup)
 
 describe('ProjectSkills', () => {
   it('lists the project\'s skills, each opening its skill page', async () => {
-    render(<ProjectSkills projectId="proj_1" projectName="Website work" />)
+    render(<ProjectSkills projectId="proj_1" />)
     const link = await screen.findByRole('link', { name: /style-guide/u })
     expect(link.getAttribute('href')).toBe('/plugins/skills/style-guide')
     expect(apiMock.listInstalledSkills).toHaveBeenCalledWith({ scope: 'project', projectId: 'proj_1' })
-    expect(screen.getByRole('button', { name: 'Write a skill' })).toBeInTheDocument()
+    // The ways to add one open from the plus.
+    expect(screen.queryByRole('button', { name: 'Write a skill' })).toBeNull()
   })
 
   it('writes a skill into the project and shows a name clash inline', async () => {
     const user = userEvent.setup()
     apiMock.createSkill.mockRejectedValueOnce(new Error('A skill named notes already exists.')).mockResolvedValueOnce(row({ name: 'notes' }))
-    render(<ProjectSkills projectId="proj_1" projectName="Website work" />)
+    render(<ProjectSkills projectId="proj_1" />)
+    await user.click(await screen.findByRole('button', { name: 'Add a skill' }))
     await user.click(await screen.findByRole('button', { name: 'Write a skill' }))
     const dialog = await screen.findByRole('dialog', { name: 'Write a skill' })
     await user.type(within(dialog).getByLabelText(/^Name/u), 'notes')
@@ -61,7 +63,7 @@ describe('ProjectSkills', () => {
   it('deletes a skill after a confirm', async () => {
     const user = userEvent.setup()
     apiMock.deleteSkill.mockResolvedValue(undefined)
-    render(<ProjectSkills projectId="proj_1" projectName="Website work" />)
+    render(<ProjectSkills projectId="proj_1" />)
     await user.click(await screen.findByRole('button', { name: 'Delete style-guide' }))
     await user.click(await screen.findByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(apiMock.deleteSkill).toHaveBeenCalledWith(`skill_${'b'.repeat(32)}`))
@@ -69,8 +71,8 @@ describe('ProjectSkills', () => {
 
   it('says so when the project has no skills', async () => {
     apiMock.listInstalledSkills.mockResolvedValue([])
-    render(<ProjectSkills projectId="proj_1" projectName="Website work" />)
-    expect(await screen.findByText('No skills in this project yet')).toBeInTheDocument()
+    render(<ProjectSkills projectId="proj_1" />)
+    expect(await screen.findByText('No skills yet')).toBeInTheDocument()
   })
 })
 

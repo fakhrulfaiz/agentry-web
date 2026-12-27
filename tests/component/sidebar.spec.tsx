@@ -27,6 +27,7 @@ const apiMock = vi.hoisted(() => ({
   archiveProject: vi.fn(),
   unarchiveProject: vi.fn(),
   deleteProject: vi.fn(),
+  listProjectFiles: vi.fn(async () => []),
   setSessionProject: vi.fn(),
   listAgents: vi.fn(),
   listSandboxEnvironments: vi.fn(),
@@ -62,8 +63,8 @@ function session(id: string, title: string, createdAt = NOW_S, extra: Record<str
 }
 const starred = (id: string, title: string, createdAt = NOW_S) => session(id, title, createdAt, { starred: 'true' })
 const group = (name: string) => screen.getByRole('group', { name })
-/** A Project's folder row in the sidebar; clicking it shows or hides its chats. */
-const projectRow = (name: string) => screen.getByRole('button', { name })
+/** The arrow of a Project's row; clicking it shows or hides its chats. */
+const projectRow = (name: string) => screen.getByRole('button', { name: new RegExp(`^(Expand|Collapse) ${name}`, 'u') })
 
 function page<T extends { id: string }>(data: T[], hasMore = false): OAIListResponse<T> {
   return { object: 'list', data, first_id: data[0]?.id ?? null, last_id: data.at(-1)?.id ?? null, has_more: hasMore }
@@ -651,7 +652,7 @@ describe('Sidebar', () => {
 
     await user.click(screen.getByRole('button', { name: 'Options for Website work' }))
     expect(await screen.findByRole('menuitem', { name: 'New chat here' })).toBeInTheDocument()
-    expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Edit project' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Pin' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument()

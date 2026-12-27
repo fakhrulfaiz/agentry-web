@@ -90,6 +90,7 @@ import { StreamScrollButton } from './StreamScrollButton'
 import { DeliveredFiles, useSessionDeliverables } from './SessionArtifacts'
 import { ApprovalLevelChip } from '@/ui/shared/ApprovalLevelChip'
 import { SessionFilesContext } from './session-files'
+import { ChatProjectContext } from './chat-project'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { SubagentActions, SubagentItems } from './SubagentCard'
 import { waitingOnSubagentsOnly } from '@/chat/subagent-actions'
@@ -168,6 +169,7 @@ function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }
 }) {
   const { actions } = usePreviewPanel()
   const place = useChatPlace(session?.environment, session?.project_id)
+  const router = useRouter()
   if (session === null || isBlank) return <TopBar status={connection} />
   return (
     <TopBar
@@ -185,7 +187,7 @@ function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }
         ...(onOpenCanvas ? [{ label: 'Open in canvas', icon: <Icon icon={RectangleGroupIcon} />, onClick: onOpenCanvas }] : []),
         ...(place === null ? [] : [
           { type: 'divider' as const },
-          { label: place.label, icon: <Icon icon={place.kind === 'project' ? FolderIcon : CubeTransparentIcon} />, isDisabled: true },
+          { label: place.label, icon: <Icon icon={place.kind === 'project' ? FolderIcon : CubeTransparentIcon} />, ...(place.kind === 'project' && session.project_id ? { onClick: () => router.push(`/projects/${encodeURIComponent(session.project_id!)}`) } : { isDisabled: true }) },
         ]),
       ]}
       status={connection}
@@ -242,6 +244,8 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const [renaming, setRenaming] = useState<SessionRef | null>(null)
   const [models, setModels] = useState<ModelOption[] | null>(null)
   const settings = useChatSettings(session)
+  const chatProjectId = session?.project_id ?? null
+  const chatProject = useMemo(() => (session === null || chatProjectId === null ? null : { sessionId: session.id, projectId: chatProjectId }), [session?.id, chatProjectId]) // eslint-disable-line react-hooks/exhaustive-deps -- only the ids matter
   const [missing, setMissing] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const isPhone = useIsPhone()
@@ -712,6 +716,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
       <PreviewPanelProvider sessionId={session?.id ?? null}>
       <PanelConversationContext.Provider value={{ ...panel, isWorking: running || sent || (firstSend !== null && !turnEnded) }}>
       <SessionFilesContext.Provider value={session?.id ?? null}>
+      <ChatProjectContext.Provider value={chatProject}>
       <VStack xstyle={styles.page}>
         <TopBar
           title={session ? <ChatTitleMenu sessionId={session.id} metadata={session.metadata} /> : undefined}
@@ -746,6 +751,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
         </CanvasFocus>
         <RenameDialog session={renaming} onClose={() => setRenaming(null)} />
       </VStack>
+      </ChatProjectContext.Provider>
       </SessionFilesContext.Provider>
       </PanelConversationContext.Provider>
       </PreviewPanelProvider>
@@ -760,6 +766,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     <BrowserAutoOpen loaded={loaded && ready} run={state.subagents.find((r) => r.subagent.run_status === 'running' && r.subagent.used_browser === true)?.subagent.id} />
     {session && <CanvasAutoOpen key={session.id} />}
     <SessionFilesContext.Provider value={session?.id ?? null}>
+      <ChatProjectContext.Provider value={chatProject}>
     <HStack gap={0} xstyle={styles.page}>
     <VStack xstyle={[styles.page, styles.column]}>
       <OpenLinkedFile />
@@ -790,7 +797,8 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     </VStack>
     {session && <PreviewPanel sessionId={session.id} idle={!running} onOpenCanvas={openFileCanvas} {...sandboxEnvironmentProp(session.environment)} />}
     </HStack>
-    </SessionFilesContext.Provider>
+    </ChatProjectContext.Provider>
+      </SessionFilesContext.Provider>
     </PanelConversationContext.Provider>
     </PreviewPanelProvider>
     </SignInHandoffContext.Provider>

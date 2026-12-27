@@ -14,13 +14,13 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 
 Agreed with the user 2026-12-27. Each one is described in its section below.
 
-1. Release what is on `develop` (section 2).
-2. Agentry Link: the whole screen for you, and more windows on request for bots (design first).
-3. Project instructions and files (`docs/superpowers/specs/2026-12-26-project-files-design.md`).
+1. Agentry Link: the whole screen for you, and more windows on request for bots (design first).
 
 ## 1. To try
 
 Built and tested, but not yet tried for real.
+
+- [ ] A project's instructions for an agent on another server (LangGraph, CrewAI): it does not get them, and the project page does not say so.
 
 **Needs the user**
 - [ ] The microphone in the Windows app, and ten sentences with names and numbers. S.

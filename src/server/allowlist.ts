@@ -299,6 +299,8 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'coding-agents', CODING_AGENT, 'check'] },
   { methods: ['GET', 'POST'], segments: ['agents', 'projects'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['agents', 'projects', PROJECT] },
+  { methods: ['GET', 'POST'], segments: ['agents', 'projects', PROJECT, 'files'] },
+  // One file by its name has its own route (app/api/agentry/agents/projects/[id]/files/[name]).
   { methods: ['POST'], segments: ['agents', 'projects', PROJECT, 'archive'] },
   { methods: ['POST'], segments: ['agents', 'projects', PROJECT, 'unarchive'] },
   { methods: ['GET'], segments: ['agents', 'search'] },

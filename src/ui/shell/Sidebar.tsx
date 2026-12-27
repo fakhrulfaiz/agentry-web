@@ -24,11 +24,11 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, GlobeAltIcon, BookOpenIcon, BuildingOffice2Icon, ViewColumnsIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, GlobeAltIcon, BookOpenIcon, BuildingOffice2Icon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
-import { Fragment, useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react'
+import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react'
 import { pickable } from '@/ui/shared/choose-folder'
 import { api, ApiError, isSignedOut, STARRED_KEY } from '@/api/client'
 import type { OAIAgentSession, OAIProject } from '@/api/types'
@@ -40,7 +40,6 @@ import { preloadOfficeWhenIdle } from '@/ui/bots/office-preload'
 import { sessionTitle } from './group'
 import { askAgentryStore } from './ask-agentry-store'
 import { commandMenu } from './command-menu-store'
-import { ProjectSkillsDialog } from '@/ui/projects/ProjectSkills'
 import { ArchivedProjectsDialog, DeleteProjectDialog, MoveProjectDialog, ProjectDialog, useSessionMove } from './project-actions'
 import { announceProjects, useProjectChanges } from './project-events'
 import { groupSessionsForSidebar, type SidebarSection } from './project-groups'
@@ -56,11 +55,7 @@ import { DEFAULT_VIEW, groupByEnvironment, orderProjects, orderSessions, readVie
 const styles = stylex.create({
   // A row's menu takes no space until the row is under the pointer or focused, so titles use the full width.
   rowActions: { display: 'flex', width: 0, overflow: 'hidden', opacity: 0 },
-  rowActionsShown: { width: 'auto', overflow: 'sessions', opacity: 1 },
-  // A project's caret and folder, side by side in the row's icon slot.
-  projectIcon: { display: 'inline-flex', alignItems: 'center', gap: 2 },
-  // A project's chats sit under it, indented like a tree.
-  projectChats: { paddingInlineStart: 12 },
+  rowActionsShown: { width: 'auto', overflow: 'visible', opacity: 1 },
 })
 
 /** How long a row's menu stays after the pointer or focus leaves, so crossing the gap to it does not hide it. */
@@ -69,7 +64,7 @@ const ROW_LEAVE_MS = 100
 type RowMenuItems = React.ComponentProps<typeof MoreMenu>['items']
 
 /** A sidebar row (a chat or a project) whose actions appear on hover or focus (and while its menu is open). */
-function HoverRow({ label, href, onClick, icon, isSelected = false, items, extra }: {
+function HoverRow({ label, href, onClick, icon, isSelected = false, items, extra, fold, children }: {
   label: string
   href?: string
   onClick?: () => void
@@ -78,6 +73,9 @@ function HoverRow({ label, href, onClick, icon, isSelected = false, items, extra
   items: RowMenuItems
   /** Quiet actions before the ⋯ menu, shown with it (e.g. a project's "New chat here"). */
   extra?: React.ReactNode
+  /** Opens and closes `children` with an arrow of its own, beside the link. */
+  fold?: { isOpen: boolean; onToggle(): void }
+  children?: React.ReactNode
 }) {
   const [hot, setHot] = useState(false)
   const [open, setOpen] = useState(false)
@@ -107,7 +105,10 @@ function HoverRow({ label, href, onClick, icon, isSelected = false, items, extra
           <MoreMenu label={`Options for ${label}`} size="sm" items={items} onOpenChange={setOpen} />
         </span>
       }
-    />
+      {...(fold ? { collapsible: { isCollapsed: !fold.isOpen, onCollapsedChange: fold.onToggle } } : {})}
+    >
+      {children}
+    </SideNavItem>
   )
 }
 
@@ -192,7 +193,6 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
   const [deleting, setDeleting] = useState<Session | null>(null)
   const [projectDialog, setProjectDialog] = useState<{ isOpen: boolean; project: OAIProject | null }>({ isOpen: false, project: null })
   const [deletingProject, setDeletingProject] = useState<OAIProject | null>(null)
-  const [skillsProject, setSkillsProject] = useState<OAIProject | null>(null)
   const [moving, setMoving] = useState<Session | null>(null)
   const [archivedOpen, setArchivedOpen] = useState(false)
   // Workspace view options (Group by / Order by / Show), remembered per browser.
@@ -455,28 +455,24 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
     const chats = (loaded ?? [])
     const error = projectLoadErrors[project.id]
     return (
-      <Fragment key={project.id}>
-        <HoverRow
+      <HoverRow
+        key={project.id}
           label={project.name}
-          onClick={() => toggleProject(project.id)}
-          icon={
-            <span {...stylex.props(styles.projectIcon)}>
-              <Icon icon={isExpanded ? ChevronDownIcon : ChevronRightIcon} size="xsm" color="secondary" />
-              <Icon icon={FolderIcon} size="sm" />
-            </span>
-          }
+          href={`/projects/${encodeURIComponent(project.id)}`}
+          isSelected={pathname === `/projects/${project.id}`}
+          fold={{ isOpen: isExpanded, onToggle: () => toggleProject(project.id) }}
+          icon={<Icon icon={FolderIcon} size="sm" />}
           extra={<IconButton label={`New chat in ${project.name}`} tooltip="New chat here" size="sm" variant="ghost" icon={<Icon icon={PlusIcon} size="sm" />} onClick={() => router.push(`/?project=${encodeURIComponent(project.id)}`)} />}
           items={[
             { label: 'New chat here', onClick: () => router.push(`/?project=${encodeURIComponent(project.id)}`) },
-            { label: 'Rename', onClick: () => setProjectDialog({ isOpen: true, project }) },
-            { label: 'Skills', onClick: () => setSkillsProject(project) },
+            { label: 'Edit project', onClick: () => setProjectDialog({ isOpen: true, project }) },
             { label: project.pinned ? 'Unpin' : 'Pin', onClick: () => changeProject('pin', () => api.updateProject(project.id, { pinned: !project.pinned })) },
             { label: 'Archive', onClick: () => changeProject('archive', () => api.archiveProject(project.id)) },
             { label: 'Delete', variant: 'destructive', onClick: () => setDeletingProject(project) },
           ]}
-        />
-        {isExpanded && (
-          <VStack role="group" aria-label={project.name} xstyle={styles.projectChats}>
+        >
+        {isExpanded ? (
+          <>
             {rows(chats)}
             {loaded && chats.length === 0 && !error && (
               <VStack paddingInline={2} paddingBlock={1}>
@@ -492,9 +488,9 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
             {projectHasMore[project.id] && (
               <Button label="More" size="sm" variant="ghost" onClick={() => void loadProjectSessions(project.id, projectCursors[project.id] ?? undefined)} />
             )}
-          </VStack>
-        )}
-      </Fragment>
+          </>
+        ) : <></>}
+      </HoverRow>
     )
   }
 
@@ -647,7 +643,6 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
       <RenameDialog session={renaming} onClose={() => setRenaming(null)} />
       <DeleteDialog session={deleting} onClose={() => setDeleting(null)} onDeleted={removed} />
       <ProjectDialog project={projectDialog.project} isOpen={projectDialog.isOpen} onClose={() => setProjectDialog({ isOpen: false, project: null })} />
-      <ProjectSkillsDialog project={skillsProject} onClose={() => setSkillsProject(null)} />
       <DeleteProjectDialog project={deletingProject} onClose={() => setDeletingProject(null)} />
       <MoveProjectDialog session={moving} projects={projects} onClose={() => setMoving(null)} />
       <ArchivedProjectsDialog isOpen={archivedOpen} onClose={() => setArchivedOpen(false)} />

@@ -4,6 +4,9 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: **A project has a page, with instructions and files for all its chats.** Click a project in the sidebar: write a message to start a chat in it, see its chats, and give all of them the same instructions, files and skills. The arrow beside the name still shows the chats in the sidebar. On a phone the parts are tabs. Needs the API of this date.
+- 2026-12-27: **Add to project** on a file an agent made puts it in the project's files, so the next chat can use it. A name that is taken asks first.
+- 2026-12-27: Storage counts the files of projects; deleting a project says how many files go with it.
 - 2026-12-27: **Desktop app on Windows: a picture of any window into your chat with Ctrl+Shift+Space.** Turn it on in the tray menu (off by default). Agentry comes to the front with the picture in the message box, named after the app and the window's title; nothing is sent until you send it. With Agentry in front, it takes the window behind it. It works with a server as home too.
 - 2026-12-27: **Notifications on your phone or computer, from the browser.** Settings, Notifications, This device: Agentry tells you when an agent needs you, something failed, or an answer that took a minute or longer is ready; a tap opens that chat. On an iPhone, add Agentry to the Home Screen first (Share, Add to Home Screen) and turn it on there. Your other devices are listed with a button to remove them; signing out turns it off for that browser. It needs https and the API of this date. Not in the desktop app.
 - 2026-12-27: Agentry can be kept as an app of its own on a phone or computer (Add to Home Screen, Install), with its icon and without the browser's bars.

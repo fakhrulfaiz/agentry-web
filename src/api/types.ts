@@ -426,6 +426,8 @@ export interface OAIProject {
   agent_id: string | null
   /** `null` means the default workspace. */
   environment: OAIEnvironmentConfig | null
+  /** What every chat in the project is told; an older API leaves it out. */
+  instructions?: string | null
   archived_at: number | null
   created_at: number
   updated_at: number
@@ -437,6 +439,14 @@ export interface CreateProjectParams {
   agent_id?: string | null
   environment?: OAIEnvironmentConfig | null
   pinned?: boolean
+  instructions?: string | null
+}
+
+/** A file every chat of a project can read. */
+export interface ProjectFile {
+  name: string
+  bytes: number
+  modified_at: number
 }
 
 /** Body for `POST /v1/agents/projects/{id}`; omitted fields are left alone. */
@@ -2513,7 +2523,7 @@ export interface ScreenState { activity?: ScreenStep[] }
 
 // ---- Storage (`/agents/storage`); times are unix seconds ----
 
-export type StoragePartId = 'folders' | 'history' | 'files'
+export type StoragePartId = 'folders' | 'history' | 'files' | 'projects'
 
 export interface StorageReport {
   object: 'storage'

@@ -115,6 +115,7 @@ import type {
   AppToolEntry,
   CreateProjectParams,
   UpdateProjectParams,
+  ProjectFile,
   ApprovalMode,
   OAIAgentSession,
   OAIInputEvent,
@@ -1160,6 +1161,21 @@ export const api = {
   updateProject(id: string, params: UpdateProjectParams): Promise<OAIProject> {
     return request('POST', `${AGENTRY}/agents/projects/${seg(id)}`, params)
   },
+
+  listProjectFiles(id: string): Promise<ProjectFile[]> {
+    return request<{ data: ProjectFile[] }>('GET', `${AGENTRY}/agents/projects/${seg(id)}/files`).then((r) => r.data)
+  },
+
+  /** Adds an uploaded file, or a file of a chat. A taken name is refused (`file_exists`) unless `replace` is set. */
+  addProjectFile(id: string, from: { file_id: string } | { session_id: string; path: string }, replace = false): Promise<ProjectFile> {
+    return request('POST', `${AGENTRY}/agents/projects/${seg(id)}/files`, { ...from, ...(replace ? { replace } : {}) })
+  },
+
+  deleteProjectFile(id: string, name: string): Promise<unknown> {
+    return request('DELETE', `${AGENTRY}/agents/projects/${seg(id)}/files/${encodeURIComponent(name)}`)
+  },
+
+  projectFileUrl: (id: string, name: string): string => `${AGENTRY}/agents/projects/${seg(id)}/files/${encodeURIComponent(name)}`,
 
   archiveProject(id: string): Promise<OAIProject> {
     return request('POST', `${AGENTRY}/agents/projects/${seg(id)}/archive`, {})
