@@ -13,8 +13,8 @@ export interface CommandItem {
     icon?: ComponentType<SVGProps<SVGSVGElement>>
     /** Other words that find it. */
     words?: readonly string[]
-    /** A piece of the message that matched, and who wrote it. */
-    said?: { by: 'user' | 'assistant'; text: string }
+    /** A piece of the message or step that matched, and whose it is. */
+    said?: { by: 'user' | 'assistant' | 'step'; text: string }
     /** Unix seconds. */
     at?: number
   }
@@ -38,16 +38,25 @@ export function foundHref(chat: Pick<FoundChat, 'session_id' | 'bot_id' | 'room_
   return `/bots/${encodeURIComponent(chat.bot_id)}${chat.room_id === null ? '' : `?chat=${encodeURIComponent(chat.room_id)}`}`
 }
 
-/** `text` cut into parts, those that begin with a word of `query` marked. */
+/** The words and `"words together"` of a search as the API reads them, without the signs around them. */
+const termsOf = (query: string): string[] => [...new Set([...query.matchAll(/"([^"]*)"|(\S+)/gu)]
+  .map((match) => fold(match[1] ?? match[2] ?? '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').replace(/\s+/gu, ' ')).filter((term) => term !== ''))]
+
+/** `text` cut into parts, those that a word of `query` is found in marked. */
 export function marked(text: string, query: string): { text: string; isMatch: boolean }[] {
-  const words = wordsOf(query)
-  const parts: { text: string; isMatch: boolean }[] = []
-  for (const piece of text.split(/([\p{L}\p{N}\p{M}]+)/u)) {
-    if (piece === '') continue
-    const isMatch = words.some((word) => fold(piece).startsWith(word))
-    const last = parts.at(-1)
-    if (last !== undefined && last.isMatch === isMatch) last.text += piece
-    else parts.push({ text: piece, isMatch })
+  const letters = [...text]
+  // Folding can drop or add letters, so each folded letter remembers where it came from.
+  const from: number[] = []
+  const folded = letters.map((letter, at) => { const plain = fold(letter); for (let i = 0; i < plain.length; i++) from.push(at); return plain }).join('')
+  const hit = new Set<number>()
+  for (const term of termsOf(query)) {
+    for (let at = folded.indexOf(term); at !== -1; at = folded.indexOf(term, at + term.length)) for (let i = at; i < at + term.length; i++) hit.add(from[i]!)
   }
+  const parts: { text: string; isMatch: boolean }[] = []
+  letters.forEach((letter, at) => {
+    const last = parts.at(-1)
+    if (last !== undefined && last.isMatch === hit.has(at)) last.text += letter
+    else parts.push({ text: letter, isMatch: hit.has(at) })
+  })
   return parts
 }

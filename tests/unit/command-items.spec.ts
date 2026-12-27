@@ -19,7 +19,10 @@ describe('the Ctrl+K menu', () => {
 
   it('marks the words that match and keeps the text whole', () => {
     const parts = marked('The Budget for budgets', 'budget')
-    expect(parts.filter((p) => p.isMatch).map((p) => p.text)).toEqual(['Budget', 'budgets'])
+    expect(parts.filter((p) => p.isMatch).map((p) => p.text)).toEqual(['Budget', 'budget'])
     expect(parts.map((p) => p.text).join('')).toBe('The Budget for budgets')
+    const inside = (text: string, query: string) => marked(text, query).filter((p) => p.isMatch).map((p) => p.text)
+    expect(inside('A papaya at the Café', 'apay (cafe)')).toEqual(['apay', 'Café'])
+    expect(inside('demo data, data of the demo', '"demo data"')).toEqual(['demo data'])
   })
 })

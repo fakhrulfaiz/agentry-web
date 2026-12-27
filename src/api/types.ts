@@ -1058,7 +1058,8 @@ export interface UpdateBotParams {
 export interface FoundChat {
   session_id: string
   title: string
-  in: 'title' | 'user' | 'assistant'
+  /** `step`: in something the agent did (a tool call). */
+  in: 'title' | 'user' | 'assistant' | 'step'
   /** The piece of the message around the words; null when the title has them. */
   snippet: string | null
   at: number

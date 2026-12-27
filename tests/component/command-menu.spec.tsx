@@ -16,6 +16,7 @@ import { commandMenu } from '@/ui/shell/command-menu-store'
 beforeEach(() => {
   vi.clearAllMocks()
   commandMenu.set(false)
+  window.localStorage.clear()
   api.listSessions.mockResolvedValue({ data: [{ id: 's1', metadata: { title: 'Trip to Japan' }, last_active_at: 1 }] })
   api.listBots.mockResolvedValue({ data: [] })
   api.searchChats.mockResolvedValue({ data: [{ session_id: 's2', title: 'Money', in: 'user', snippet: 'my budget is small', at: 1, bot_id: null, room_id: null }] })
@@ -33,6 +34,19 @@ describe('CommandMenu', () => {
     await user.click(await screen.findByText('Money'))
     expect(push).toHaveBeenCalledWith('/c/s2')
     await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument())
+  })
+
+  it('looks in what agents did when Steps is on, and searches again at once', async () => {
+    const user = userEvent.setup()
+    render(<CommandMenu />)
+    await user.keyboard('{Control>}k{/Control}')
+    await user.type(await screen.findByRole('combobox'), 'budget')
+    await screen.findByText('Money')
+    expect(api.searchChats).toHaveBeenLastCalledWith('budget', false)
+    api.searchChats.mockResolvedValue({ data: [{ session_id: 's3', title: 'Sums', in: 'step', snippet: 'bash command: python3 budget.py', at: 1, bot_id: null, room_id: null }] })
+    await user.click(screen.getByRole('button', { name: 'Steps' }))
+    expect(await screen.findByText('Sums')).toBeInTheDocument()
+    expect(api.searchChats).toHaveBeenLastCalledWith('budget', true)
   })
 
   it('still finds chats by title with an API that has no search', async () => {

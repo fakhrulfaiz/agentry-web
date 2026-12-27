@@ -395,9 +395,9 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/sessions${query}`)
   },
 
-  /** Chats with these words in their title or in a message, bots' chats too. */
-  searchChats(q: string): Promise<{ data: FoundChat[] }> {
-    return request('GET', `${AGENTRY}/agents/search?${new URLSearchParams({ q: q.slice(0, 200) })}`)
+  /** Chats with these words in their title or in a message, bots' chats too; `steps` also looks in what the agents did. */
+  searchChats(q: string, steps = false): Promise<{ data: FoundChat[] }> {
+    return request('GET', `${AGENTRY}/agents/search?${new URLSearchParams({ q: q.slice(0, 200), ...(steps ? { steps: 'true' } : {}) })}`)
   },
 
   getSession(id: string): Promise<OAIAgentSession> {
