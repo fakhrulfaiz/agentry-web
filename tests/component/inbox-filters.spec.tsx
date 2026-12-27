@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({
 
 const apiMock = vi.hoisted(() => ({
   listBots: vi.fn(), listRooms: vi.fn(), listRoomMessages: vi.fn(), getSession: vi.fn(), listSessions: vi.fn(),
-  listSchedules: vi.fn(), listBotComputers: vi.fn(), listBotDepartments: vi.fn(), listProblems: vi.fn(), retryProblem: vi.fn(), dismissProblem: vi.fn(),
+  listSchedules: vi.fn(), listBotComputers: vi.fn(), listBotDepartments: vi.fn(), listProblems: vi.fn(), retryProblem: vi.fn(), dismissProblem: vi.fn(), snoozed: vi.fn(), snooze: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
@@ -21,6 +21,7 @@ vi.mock('@/api/client', async (importOriginal) => {
 })
 
 const { InboxBody } = await import('@/ui/bots/InboxPanel')
+const { forgetSnoozes } = await import('@/inbox/snoozes')
 const { resetBotRosterCache } = await import('@/ui/bots/use-bot-roster')
 
 const now = Math.floor(Date.now() / 1000)
@@ -28,6 +29,7 @@ const session = (id: string, status: string, title: string) => ({ id, status, la
 
 beforeEach(() => {
   resetBotRosterCache()
+  forgetSnoozes()
   window.localStorage.clear()
   for (const fn of Object.values(apiMock)) fn.mockReset()
   apiMock.listBots.mockResolvedValue({ object: 'list', data: [] })
@@ -41,6 +43,7 @@ beforeEach(() => {
     data: [{ id: 'prob_1', kind: 'turn_failed', created_at: '2026-12-05T00:00:00Z', title: 'Coder’s turn failed: model provider returned 503', detail: null, session_id: 's9', agent_id: null, bot_id: null, task_id: null, actions: ['retry', 'open', 'dismiss'] }],
   })
   apiMock.retryProblem.mockResolvedValue(undefined)
+  apiMock.snoozed.mockResolvedValue([])
 })
 afterEach(cleanup)
 
@@ -62,5 +65,22 @@ describe('Inbox filters', () => {
     await user.click(screen.getByRole('button', { name: 'Problems 1' }))
     await user.click(await screen.findByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(apiMock.retryProblem).toHaveBeenCalledWith('prob_1'))
+  })
+
+  it('snoozes a finished chat without opening it, and wakes it', async () => {
+    const user = userEvent.setup()
+    apiMock.snooze.mockImplementation(async (id: string, until: string | null, mark: string) => {
+      const list = until === null ? [] : [{ id, until, mark }]
+      apiMock.snoozed.mockResolvedValue(list)
+      return list
+    })
+    render(<InboxBody />)
+    await user.click(await screen.findByRole('button', { name: 'Snooze Old chat' }))
+    await user.click(await screen.findByRole('menuitem', { name: /Tomorrow morning/ }))
+    await waitFor(() => expect(screen.queryByText('Old chat')).not.toBeInTheDocument())
+    expect(apiMock.snooze).toHaveBeenCalledWith('f:s2', expect.stringMatching(/Z$/), expect.stringMatching(/Z$/))
+    await user.click(screen.getByRole('button', { name: /^Snoozed/ }))
+    await user.click(await screen.findByRole('button', { name: /^Wake Old chat/ }))
+    await waitFor(() => expect(apiMock.snooze).toHaveBeenLastCalledWith('f:s2', null, expect.any(String)))
   })
 })

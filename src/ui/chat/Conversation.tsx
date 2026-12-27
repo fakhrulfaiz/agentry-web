@@ -31,7 +31,7 @@ import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, CubeTransparentIcon, FolderIcon, ListBulletIcon, RectangleGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ChevronDownIcon, ComputerDesktopIcon, CubeTransparentIcon, FolderIcon, ListBulletIcon, RectangleGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
@@ -53,10 +53,11 @@ import { ChatTitleMenu } from '@/ui/shell/ChatTitleMenu'
 import { RenameDialog, SESSIONS_CHANGED, type SessionRef } from '@/ui/shell/session-actions'
 import { TopBar } from '@/ui/shell/TopBar'
 import { PreviewPanelProvider, usePreviewPanel } from '@/preview/store'
-import { PanelConversationContext } from '@/chat/panel-data'
+import { PanelConversationContext, usePanelConversation } from '@/chat/panel-data'
 import { usePanelData } from '@/chat/use-panel-data'
 import { BrowserAutoOpen } from '@/ui/preview/BrowserView'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
+import { WINDOW_TITLE, WINDOW_VIEW } from '@/ui/preview/WindowView'
 import { CanvasAutoOpen } from '@/ui/preview/CanvasView'
 import { useSessionView, ViewTabs, type ViewOption } from '@/ui/shell/ViewTabs'
 import { useIsPhone } from '@/ui/shell/use-is-phone'
@@ -66,7 +67,7 @@ import { useChatSettings, withSettings } from './chat-settings'
 import type { UserFile } from '@/chat/attachments'
 import { brainLabel, brainName, brainOf, isOutside } from '@/coding/brain'
 import { useHarnesses } from '@/coding/use-harnesses'
-import { useChatBrain, useDefaultToolBrain } from './use-chat-brain'
+import { CHAT_BRAIN_KEY, useChatBrain, useDefaultToolBrain } from './use-chat-brain'
 import { codingToolName } from '@/chat/delegation'
 import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
@@ -167,7 +168,12 @@ function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }
   onOpenCanvas?: (() => void) | undefined
   connection: ReactNode
 }) {
-  const { actions } = usePreviewPanel()
+  const { state: panel, actions } = usePreviewPanel()
+  const { usedScreen } = usePanelConversation()
+  // An agent that may see your computers, or did.
+  const hasWindows = (session?.agent.computers ?? 'off') !== 'off' || usedScreen?.screen.kind === 'window'
+  const isWatching = panel.open && panel.active === `view:${WINDOW_VIEW}`
+  const toggleWatch = () => { if (isWatching) actions.close(); else actions.openView(WINDOW_VIEW, WINDOW_TITLE) }
   const place = useChatPlace(session?.environment, session?.project_id)
   const router = useRouter()
   if (session === null || isBlank) return <TopBar status={connection} />
@@ -178,12 +184,14 @@ function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }
         <>
           {onOpenCanvas && <Button label="Open in canvas" size="sm" variant="secondary" onClick={onOpenCanvas} />}
           <ChatEnvironmentChip environment={session.environment} projectId={session.project_id} />
+          {hasWindows && <IconButton label={isWatching ? 'Hide your computers' : 'Show your computers'} tooltip="Your computers" variant="ghost" size="sm" aria-pressed={isWatching} icon={<Icon icon={ComputerDesktopIcon} size="sm" />} onClick={toggleWatch} />}
           <PreviewControls />
         </>
       }
       menu={[
         ...VIEWS.filter((other) => other.value !== view).map((other) => ({ label: other.label, icon: <Icon icon={other.value === 'chat' ? ChatBubbleLeftIcon : ListBulletIcon} />, onClick: () => onView(other.value) })),
         { label: 'Files and terminal', icon: <Icon icon={PanelRightIcon} />, onClick: actions.toggle },
+        ...(hasWindows ? [{ label: WINDOW_TITLE, icon: <Icon icon={ComputerDesktopIcon} />, onClick: toggleWatch }] : []),
         ...(onOpenCanvas ? [{ label: 'Open in canvas', icon: <Icon icon={RectangleGroupIcon} />, onClick: onOpenCanvas }] : []),
         ...(place === null ? [] : [
           { type: 'divider' as const },
@@ -391,7 +399,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   // The chat's own brain (its saved agent's) comes before the owner's default.
   const defaultTool = useDefaultToolBrain()
   const ownTool = chatBrain != null && !isOutside(chatBrain) ? chatBrain : null
-  const [pickedBrain, pickBrain] = useChatBrain(sessionId, (chatBrain === undefined ? defaultTool : ownTool)?.tool ?? null)
+  const [pickedBrain, pickBrain] = useChatBrain(sessionId, session?.metadata?.[CHAT_BRAIN_KEY], (chatBrain === undefined ? defaultTool : ownTool)?.tool ?? null)
   const answersInChat = session?.agent.brain?.in_chat === true
   const brain = answersInChat ? session.agent.brain!.tool : pickedBrain
   const inSandbox = sandboxEnvironmentProp(session?.environment).environmentId !== undefined

@@ -16,7 +16,7 @@ const api = vi.hoisted(() => ({
   job: vi.fn(),
   killJob: vi.fn(),
 }))
-vi.mock('@/api/client', () => ({ api, ApiError: class ApiError extends Error { status = 0 } }))
+vi.mock('@/api/client', () => ({ isSignedOut: () => false, api, ApiError: class ApiError extends Error { status = 0 } }))
 
 const NOW = 1_764_230_100
 const job = (over: Partial<OAIJob> = {}): OAIJob => ({

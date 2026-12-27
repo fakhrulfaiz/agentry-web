@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inboxSections } from '@/ui/bots/inbox-items'
+import { applyFrom, buildInbox, FROM_ANYONE, inboxCounts, inboxSections } from '@/ui/bots/inbox-items'
 
 const bot = (id: string) => ({ id, name: id, handle: id, presence: 'available', description: null }) as never
 const room = (id: string, botId: string) => ({ id, kind: 'dm', member_bot_ids: [botId] }) as never
@@ -16,5 +16,17 @@ describe('inbox sections', () => {
     })
     expect(sections.working.map((item) => item.href)).toEqual(['/bots/ada'])
     expect(sections.recent.map((item) => item.href)).toEqual(['/bots/dan', '/bots/bob'])
+  })
+})
+
+describe('snoozed rows', () => {
+  const now = new Date('2026-12-27T10:00:00Z')
+  const chat = (minute: number) => ({ id: 's1', status: 'idle', last_active_at: Date.UTC(2026, 11, 27, 9, minute) / 1000, metadata: { title: 'Report' }, agent: { name: 'Writer' } }) as never
+  const roster = { bots: [], rooms: [], statusByRoomId: {}, lastAtByRoomId: {}, routineByBotId: {}, needs: [] }
+  const counts = (minute: number, until: string) => inboxCounts(applyFrom(buildInbox({ roster, problems: [], sessions: [chat(minute)], schedules: [], snoozes: [{ id: 'f:s1', until, mark: '2026-12-27T09:00:00.000Z' }], now }), [], FROM_ANYONE))
+  it('leaves the list until its time, and comes back sooner when something new happens', () => {
+    expect(counts(0, '2026-12-27T12:00:00Z')).toMatchObject({ all: 0, finished: 0, snoozed: 1 })
+    expect(counts(0, '2026-12-27T09:30:00Z')).toMatchObject({ all: 1, finished: 1, snoozed: 0 })
+    expect(counts(5, '2026-12-27T12:00:00Z')).toMatchObject({ all: 1, finished: 1, snoozed: 0 })
   })
 })

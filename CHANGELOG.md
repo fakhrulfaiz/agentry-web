@@ -4,6 +4,13 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: **Snooze in the Inbox**: the clock on a request or a chat puts it away for an hour, until this evening, tomorrow or Monday. It comes back then, or sooner when something new happens in it. Snoozed shows what sleeps, with a button to wake it. Kept for all your devices.
+- 2026-12-27: **A very long paste becomes a text file** on the message; its second button puts the words in the message after all.
+- 2026-12-27: **Your computers beside any chat**: the screen icon at the top shows the window an agent works in, live, with Take control and the other shared windows. Before, only a bot's chat had it.
+- 2026-12-27: A bot's chat and Ask Agentry show the picture of the helpers of a turn, as other chats do.
+- 2026-12-27: **Your words** in Settings, Voice: names the speech model gets wrong, and what it writes instead. They are put right in every recording.
+- 2026-12-27: The brain you choose for a chat is kept with the chat, so every device has it.
+- 2026-12-27: Fix: in a chat beside an open panel the model's name disappeared from the message box; the brain shows as its logo there.
 - 2026-12-27: **Many more looks for a bot**: 23 shapes (ghost, cat, bunny, droid, mushroom…) and 19 faces (laughing, cool, grumpy, starry eyes…), and a texture: glossy, plush, clay, metal, spots or stripes. Also in the 3D Office.
 - 2026-12-27: **A bot's face shows what it does**: small hops and busy eyes while it works, looking up and jumping when it needs you, asleep while paused. In the Office it reads its screen at the desk and sleeps on the beanbag.
 - 2026-12-27: A small orb of dots while a reply is being worked on, and light along the message box while you speak (new dependency: `thinking-orbs`, MIT).

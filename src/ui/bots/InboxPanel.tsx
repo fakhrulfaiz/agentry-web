@@ -17,6 +17,8 @@ import type { AgentSchedule, OAIAgentSession } from '@/api/types'
 import { useProblems } from '@/problems/use-problems'
 import { ProblemRows } from '@/ui/problems/ProblemRows'
 import { FilterChips, useStoredChoice } from '@/ui/shared/FilterChips'
+import { SnoozeButton } from '@/ui/shared/SnoozeButton'
+import { useSnoozes } from '@/inbox/snoozes'
 import { BotAvatar, botMascotOf } from './BotAvatar'
 import { applyFrom, buildInbox, FROM_AGENTS, FROM_ANYONE, INBOX_EMPTY_TEXT, INBOX_FILTER_LABELS, INBOX_FILTERS, inboxCounts, type InboxFilter, type InboxRow } from './inbox-items'
 import { NeedsYouPanel } from './NeedsYouPanel'
@@ -53,8 +55,9 @@ export function InboxBody() {
   const [from, setFrom] = useState<string>(FROM_ANYONE)
   const now = new Date()
 
-  const data = useMemo(() => buildInbox({ roster, problems, sessions, schedules, now: new Date() }), [roster, problems, sessions, schedules])
-  const view = applyFrom(data, roster.needs, from)
+  const { list: snoozes } = useSnoozes()
+  const data = useMemo(() => buildInbox({ roster, problems, sessions, schedules, snoozes, now: new Date() }), [roster, problems, sessions, schedules, snoozes])
+  const view = applyFrom(data, roster.needs, from, roster.snoozed)
   const counts = inboxCounts(view)
   const loaded = roster.loaded && problemsLoaded
 
@@ -72,9 +75,18 @@ export function InboxBody() {
           label={item.label}
           description={item.description}
           startContent={item.bot === undefined ? undefined : <BotAvatar {...botMascotOf(item.bot)} size="sm" label={item.bot.name} />}
-          endContent={<Text type="supporting" color="secondary">{item.at ? relativeTime(item.at, now) : ''}</Text>}
+          endContent={(
+            <HStack gap={1} vAlign="center">
+              <Text type="supporting" color="secondary">{item.at ? relativeTime(item.at, now) : ''}</Text>
+              {item.filter !== 'working' && <SnoozeButton id={item.id} mark={item.at} name={item.label} />}
+            </HStack>
+          )}
           href={item.href}
-          onClickCapture={(e) => { e.preventDefault(); router.push(item.href) }}
+          onClickCapture={(e) => {
+            if ((e.target as Element).closest('button, [role="menu"]') !== null) return
+            e.preventDefault()
+            router.push(item.href)
+          }}
         />
       ))}
     </List>
@@ -88,7 +100,7 @@ export function InboxBody() {
     </VStack>
   )
 
-  const show = (kind: InboxFilter) => filter === 'all' || filter === kind
+  const show = (kind: InboxFilter) => (filter === 'all' && kind !== 'snoozed') || filter === kind
   const needsOnly = from === FROM_ANYONE ? undefined : (need: { botId?: string }) => (need.botId ?? '') === from
   const empty = loaded && counts[filter] === 0
 
@@ -98,7 +110,7 @@ export function InboxBody() {
         label="Filter the inbox"
         value={filter}
         onChange={setFilter}
-        chips={INBOX_FILTERS.map((id) => ({ id, label: INBOX_FILTER_LABELS[id], count: counts[id] }))}
+        chips={INBOX_FILTERS.filter((id) => id !== 'snoozed' || filter === id || counts.snoozed > 0).map((id) => ({ id, label: INBOX_FILTER_LABELS[id], count: counts[id] }))}
       />
       <HStack>
         <Selector label="From" size="sm" variant="secondary" value={from} onChange={setFrom} options={fromOptions} />
@@ -110,6 +122,8 @@ export function InboxBody() {
         {show('working') && rows('Working', rowsFor('working'))}
         {show('scheduled') && rows('Scheduled', rowsFor('scheduled'))}
         {show('finished') && rows(filter === 'all' ? 'Recent' : 'Finished', rowsFor('finished'))}
+        {show('snoozed') && view.snoozedNeeds.length > 0 && <NeedsYouPanel hideWhenEmpty isSnoozed {...(needsOnly === undefined ? {} : { only: needsOnly })} />}
+        {show('snoozed') && rows('Snoozed chats', view.snoozed)}
         {empty && <EmptyState isCompact title={INBOX_EMPTY_TEXT[filter]} />}
       </VStack>
     </VStack>

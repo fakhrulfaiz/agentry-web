@@ -215,6 +215,23 @@ describe('Composer footer and header', () => {
     await waitFor(() => expect(screen.queryByTestId('attachment-card')).not.toBeInTheDocument())
   })
 
+  it('a very long paste becomes a text file, which can go into the message after all', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api, 'uploadFile').mockImplementation(async (file) => ({ id: 'file_3', object: 'file', bytes: file.size, filename: file.name, media_type: 'text/plain', status: 'staged' }))
+    vi.spyOn(api, 'deleteFile').mockResolvedValue(undefined)
+    render(<Composer onSend={vi.fn(async () => {})} />)
+    const box = screen.getByRole('textbox', { name: 'Message input' })
+    await user.click(box)
+    await user.paste('a short one ')
+    expect(box).toHaveTextContent('a short one')
+    await user.paste('long words '.repeat(500))
+    expect(await screen.findByTestId('attachment-card')).toHaveTextContent('Pasted text.txt')
+    expect(box).not.toHaveTextContent('long words')
+    await user.click(screen.getByRole('button', { name: 'Put it in the message' }))
+    expect(screen.queryByTestId('attachment-card')).not.toBeInTheDocument()
+    expect(box).toHaveTextContent('long words')
+  })
+
   it('removing a staged file deletes it, and an oversized file is refused with a short error', async () => {
     const user = userEvent.setup()
     vi.spyOn(api, 'uploadFile').mockImplementation(async (file) => ({ id: 'file_2', object: 'file', bytes: file.size, filename: file.name, media_type: 'text/plain', status: 'staged' }))

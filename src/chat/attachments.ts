@@ -9,6 +9,9 @@ import type { Artifact } from '@/api/types'
 export const MAX_FILE_BYTES = 25 * 1024 * 1024
 export const MAX_FILES = 10
 
+/** A paste this long would bury the message: it becomes a text file on it. */
+export const isLongPaste = (text: string): boolean => text.length > 4_000 || text.split('\n', 121).length > 120
+
 /** A file on a user message: staged by this app, or echoed by the backend. */
 export interface UserFile {
   /** Absent when the file was not uploaded through the API; it then has no content link. */

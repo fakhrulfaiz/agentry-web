@@ -73,7 +73,7 @@ Built and tested, but not yet tried for real.
 
 **Your computers and Agentry Link** (designs: `2026-12-25-your-computers-design.md`; in agentry-sandbox `2026-12-24-agentry-link-design.md`, `2026-12-24-agentry-link-control-design.md`, `2026-12-25-agentry-link-linux-design.md`)
 - [ ] Live video and control by hand of a shared window of a Linux computer. M.
-- [ ] The screen icon and its list (a bot's chat has them) in the other chats too: the shared window an agent works in, live beside the chat. S.
+- [ ] Tell the agent which window the person looks at in a chat that is not a bot's (a bot gets it as `screen` with each message). S.
 - [ ] The brain plugin on its own (repo `agentry-brains`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
 - [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; in the desktop app a bot asked by another bot still answers with its Agentry model; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
 - [ ] The locked room can reach services on the server's own localhost, and has no memory limit. M.
@@ -92,7 +92,6 @@ Built and tested, but not yet tried for real.
 
 **Agents and brains** (`docs/brain.md`)
 - [ ] The locked room of a chat without a sandbox (API `src/coding/room.ts`): in Docker (its defaults do not allow bubblewrap; such a chat gets a sandbox today), Codex and the other agents in it, no way to services on the server itself, and a limit on memory. M.
-- [ ] The brain of a chat is remembered in this browser only; keep it on the server. M.
 - [ ] Change the brain in the middle of a chat, with what was said so far. L.
 - [ ] A backup model or brain when the main one is down, and a line that says who answered. S to M.
 - [ ] Cheaper models for side jobs: titles, summaries, finding tools, learning. S to M.
@@ -139,9 +138,9 @@ Built and tested, but not yet tried for real.
 - [ ] Office previews in the desktop app: LibreOffice as a download at first use (190 to 250 MB); fonts such as Arial in the Docker image. M.
 - [ ] Changed files and background jobs are forgotten when the API restarts. M.
 - [ ] Pictures in the result of a shell command (needs a change in the API's contract and DSH). M.
-- [ ] Snooze a chat or a request in the Inbox until a time; it comes back by itself, can be seen while it sleeps, and can be woken early. S to M.
+- [ ] A notification when something snoozed in the Inbox is back; a problem cannot be snoozed yet. S.
+- [ ] In the Ask Agentry button, a click on a helper's bar does nothing: there is no panel to open there. S.
 - [ ] Attach files and pictures to the answer of an agent's question. S to M.
-- [ ] A very long paste becomes a text file on the message, with a way to paste it as text. S.
 - [ ] Pick an element: click a part of a website, slide or preview and say what to change; the agent gets that part. Together with pointing at a part of a mini app. M.
 - [ ] `@` for files, folders, addresses and changes; Copy link on a chat's row. S to M.
 - [ ] Preview of a sandbox's port: an address of its own, live reload, E2B, opening by itself. M.
@@ -191,7 +190,6 @@ Built and tested, but not yet tried for real.
 - [ ] Code and comments still say "coding tool" for an agent; rename them. S.
 
 **Voice** (`2026-12-25-voice-design.md`)
-- [ ] A list of the person's own words, applied after the model: single digits and names come out wrong. S.
 - [ ] A pause to think becomes a full stop. S.
 - [ ] Reading aloud in the Linux desktop app (`enable-speech-dispatcher`). S.
 
@@ -201,7 +199,6 @@ Built and tested, but not yet tried for real.
 
 
 **Who did what** (design: `2026-12-26-branches-design.md`)
-- [ ] The picture of subagents inside a bot's chat and in the Ask Agentry button; a bot's Tasks tab has it. S.
 - [ ] Kanban cards and published sites on the bots Board. A card belongs to a saved agent, so first decide which bot it counts for. M.
 - [ ] How full each agent's memory is, as a bar: the model's limit is not known for every model. S once it is.
 
