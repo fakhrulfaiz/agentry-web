@@ -1052,9 +1052,12 @@ export const api = {
     const res = await request<{ object: 'list'; data: WireToolGroup[] }>('GET', `${AGENTRY}/agents/tool_groups`)
     return { object: 'list', data: (res.data ?? []).map(toToolGroup) }
   },
-  /** The tool list a new chat with this agent (or bot) would get, with token estimates. */
-  async getAgentTools(id: string): Promise<AgentToolsReport> {
-    const res = await request<WireAgentTools>('GET', `${AGENTRY}/agents/${seg(id)}/tools`)
+  /** The tool list a new chat with this agent (or bot) would get, with token estimates. `loaded`: as if these groups were on; `place`: Agentry behind the Ask Agentry button. */
+  async getAgentTools(id: string, options: { loaded?: string[]; place?: 'app' } = {}): Promise<AgentToolsReport> {
+    const query = new URLSearchParams()
+    if (options.loaded) query.set('session_overrides', JSON.stringify({ tool_groups: Object.fromEntries(options.loaded.map((group) => [group, 'loaded'])) }))
+    if (options.place) query.set('place', options.place)
+    const res = await request<WireAgentTools>('GET', `${AGENTRY}/agents/${seg(id)}/tools${query.size > 0 ? `?${query.toString()}` : ''}`)
     return {
       object: 'agent.tools',
       groups: res.groups.map((g) => ({ name: g.id, mode: g.mode, source: g.source, tokens: g.tokens })),

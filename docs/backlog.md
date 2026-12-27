@@ -113,9 +113,7 @@ Built and tested, but not yet tried for real.
 - [ ] One tool per family for the big groups that still load in full: Manage Agentry (about 3,700 tokens), sandboxes, routines, apps. M.
 - [ ] Agentry and the `agent_*` tools know nothing about learning: turn it on for an agent; list, approve and forget its notes and skills. M.
 - [ ] Goals and long work with many helpers (DSH's goals and `workflow` tool). M.
-- [ ] Choose which tools Agentry has in each place. M.
 - [ ] The page a message comes from: also with bots off, and with the open dialog or drawer. S.
-- [ ] Its Tools page adds the tokens of both places. S.
 - [ ] Only the 200 newest bot chats of a person are listed; "Only some bots" has no search. S.
 - [ ] Move bots: Kanban cards, workflows, tool presets and add-ons stay behind; moving again after Undo makes a second copy. M.
 - [ ] Pause for agents (bots have it); Retry in bot chats and with attachments; the raw error behind Details on a problem. S to M.

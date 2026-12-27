@@ -53,6 +53,7 @@ import { AppsSection } from '@/ui/agents/AppsSection'
 import { ServersSection } from '@/ui/agents/ServersSection'
 import { SkillsSection } from '@/ui/agents/SkillsSection'
 import { CapabilitiesPanel } from '@/ui/agents/CapabilitiesPanel'
+import { PlaceTools } from './PlaceTools'
 import { useCapabilityData } from '@/agents/use-capability-data'
 import type { ToolGroupModes } from '@/api/types'
 import { mcpRows, transportWhere } from '@/ui/agents/McpServersSection'
@@ -84,6 +85,8 @@ type BotAgentSettings = {
   skills: AgentSkillSelection | null
   preset: string | null
   toolGroups: ToolGroupModes
+  /** Agentry's own switches behind the Ask Agentry button; `null`: as `toolGroups`. */
+  appToolGroups: ToolGroupModes | null
   browser: AgentForm['browser']
   screen: boolean
   computers: AgentForm['computers']
@@ -216,6 +219,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
         skills: agent.skills ?? null,
         preset: agent.preset ?? null,
         toolGroups: agent.tool_groups ?? {},
+        appToolGroups: agent.app_tool_groups ?? null,
         browser: form.browser,
         screen: form.screen,
         computers: form.computers,
@@ -433,6 +437,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
           // Agentry's own tool list changes with the place it is in; its groups are the owner's switches.
           ...(crowned ? {} : { host_tools: { allow: agentSettings.allTools ? null : agentSettings.tools, deny: agentSettings.deniedTools }, preset: agentSettings.preset }),
           tool_groups: agentSettings.toolGroups,
+          ...(crowned && agentSettings.appToolGroups !== null ? { app_tool_groups: agentSettings.appToolGroups } : {}),
           browser: agentSettings.browser === 'on' ? true : agentSettings.browser === 'off' ? false : null,
           screen: agentSettings.screen,
           computers: agentSettings.computers,
@@ -786,16 +791,25 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
           {error !== null && <Banner status="error" title={error} />}
           {configLoading || agentSettings === null ? <Text type="supporting" color="secondary">Loading settings…</Text> : <>
             {section === 'tools' && bridged && <Banner status="warning" title={`${agentName}’s own terminal, files and web stay on`} />}
-            {section === 'tools' && <CapabilitiesPanel
+            {section === 'tools' && crowned && <PlaceTools
+              id={bot.id}
               groups={capData.groups}
-              presets={crowned ? [] : capData.presets}
-              kind={crowned ? 'builtin' : 'bot'}
+              bot={agentSettings.toolGroups}
+              app={agentSettings.appToolGroups}
+              onChange={(next) => setAgentSettings((current) => current ? { ...current, toolGroups: next.bot, appToolGroups: next.app } : current)}
+            >
+              <BrowserSetting value={agentSettings.browser} onChange={(browser) => setAgentSettings((current) => current ? { ...current, browser } : current)} />
+            </PlaceTools>}
+            {section === 'tools' && !crowned && <CapabilitiesPanel
+              groups={capData.groups}
+              presets={capData.presets}
+              kind="bot"
               preset={agentSettings.preset}
               toolGroups={agentSettings.toolGroups}
               onChange={(next) => setAgentSettings((current) => current ? { ...current, ...next } : current)}
               onPresetSaved={capData.reloadPresets}
             />}
-            {section === 'tools' && <BrowserSetting value={agentSettings.browser} onChange={(browser) => setAgentSettings((current) => current ? { ...current, browser } : current)} />}
+            {section === 'tools' && !crowned && <BrowserSetting value={agentSettings.browser} onChange={(browser) => setAgentSettings((current) => current ? { ...current, browser } : current)} />}
             {section === 'subagents' && <SubagentsSection kind="bot" selfId={bot.id} value={agentSettings} onChange={(patch) => setAgentSettings((current) => current ? { ...current, ...patch } : current)} />}
             {section === 'tools' && !crowned && <ToolsPicker
               handedOver={agentSettings.handOverCoding ? HANDED_OVER_TOOLS : undefined}

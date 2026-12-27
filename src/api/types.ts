@@ -191,6 +191,8 @@ export interface OAIAgent {
   /** The preset this agent follows (`general`, an owner preset id) and only the tool-group modes it changes itself. */
   preset?: string | null
   tool_groups?: ToolGroupModes | null
+  /** Only Agentry: the same behind the Ask Agentry button; absent there too: as `tool_groups`. */
+  app_tool_groups?: ToolGroupModes | null
   /** Ids of the owner's registry MCP servers this agent uses. */
   mcp_servers?: string[] | null
   /** When tools ask before running (default `ask`). */
@@ -327,6 +329,8 @@ export interface CreateAgentParams {
   always_allow?: string[]
   preset?: string | null
   tool_groups?: ToolGroupModes | null
+  /** Only Agentry: the same behind the Ask Agentry button; absent there too: as `tool_groups`. */
+  app_tool_groups?: ToolGroupModes | null
   /** Hand coding to a signed-in coding tool: this agent's own file-writing and command tools are removed. */
   hand_over_coding?: boolean
   /** The agent that is this agent's or bot's brain: every plain message goes to it. Null: Agentry's own loop on purpose; absent: follows the owner's default brain. */
