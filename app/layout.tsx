@@ -13,6 +13,7 @@ const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', displ
 export const metadata: Metadata = {
   title: 'Agentry',
   description: 'Chat with Agentry agents',
+  appleWebApp: { capable: true, title: 'Agentry', statusBarStyle: 'default' },
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

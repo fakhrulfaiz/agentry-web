@@ -2089,7 +2089,7 @@ export interface Problem {
 
 // ---------- Notifications, Published sites, Replays ----------
 
-export type NotificationKind = 'needs_you' | 'problems' | 'schedule_done' | 'usage' | 'workflow'
+export type NotificationKind = 'needs_you' | 'problems' | 'schedule_done' | 'usage' | 'workflow' | 'finished'
 
 export interface NotificationDestination {
   binding_id: string
@@ -2108,9 +2108,14 @@ export interface QuietHours {
 
 /** `GET/PUT /v1/agents/notifications`. */
 export interface NotificationSettings {
-  kinds: Record<NotificationKind, boolean>
+  /** An older API leaves out the newer kinds, `devices` and `push_key`. */
+  kinds: Partial<Record<NotificationKind, boolean>>
   quiet_hours: QuietHours | null
   destinations: NotificationDestination[]
+  /** Browsers that show notifications. */
+  devices?: Array<{ id: string; name: string; added_at: number }>
+  /** What a browser subscribes with. */
+  push_key?: string
 }
 
 /** Body for `PUT /v1/agents/notifications`; every part is optional. */

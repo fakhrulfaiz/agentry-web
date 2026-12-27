@@ -15,8 +15,7 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 Agreed with the user 2026-12-27. Each one is described in its section below.
 
 1. Release what is on `develop` (section 2).
-2. The web app on the phone, with notifications (Phone).
-3. Capture a window into a chat (Desktop app).
+2. Capture a window into a chat (Desktop app).
 
 ## 1. To try
 
@@ -27,6 +26,7 @@ Built and tested, but not yet tried for real.
 - [ ] Esc twice on a real keyboard while an agent works in a shared window (Windows). S.
 - [ ] Ctrl+Super+Esc, and bots' own display, on the user's own Fedora with a real monitor. S.
 - [ ] A real laptop with Agentry Link, through Agentry, with a real model. S.
+- [ ] Notifications on the user's iPhone: Add to Home Screen, sign in there once, turn them on, a test, a tap. S.
 - [ ] A shared window in Agentry on a real iPhone: the video, a tap, scrolling, the keyboard, zooming with two fingers. S.
 - [ ] Shared windows on a second monitor, also with another scale. S.
 - [ ] Agentry and a bot in Telegram with a real account. S.
@@ -201,7 +201,8 @@ Built and tested, but not yet tried for real.
 - [ ] Reading aloud in the Linux desktop app (`enable-speech-dispatcher`). S.
 
 **Phone**
-- [ ] Install the web app on the phone, and notifications there for "needs you" and finished runs. M.
+- [ ] Notifications: Approve and Deny on the notification itself (Android and computers; an iPhone has no buttons there). S.
+- [ ] Notifications of the desktop app itself; its window has no push service, so the shell must show them. S.
 
 
 **Who did what** (design: `2026-12-26-branches-design.md`)

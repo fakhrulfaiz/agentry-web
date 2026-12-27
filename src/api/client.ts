@@ -1625,6 +1625,15 @@ export const api = {
     return request('PUT', `${AGENTRY}/agents/notifications`, patch)
   },
 
+  /** Show notifications in the browser of this push subscription. */
+  addNotificationDevice(device: { endpoint: string; keys: { p256dh: string; auth: string }; name: string }): Promise<NotificationSettings> {
+    return request('POST', `${AGENTRY}/agents/notifications/devices`, device)
+  },
+
+  removeNotificationDevice(id: string): Promise<NotificationSettings> {
+    return request('DELETE', `${AGENTRY}/agents/notifications/devices/${seg(id)}`)
+  },
+
   /** Sends a test message to every enabled destination; `sent` is how many got it. */
   sendTestNotification(): Promise<{ sent: number }> {
     return request('POST', `${AGENTRY}/agents/notifications/test`)

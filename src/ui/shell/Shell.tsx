@@ -11,6 +11,7 @@ import { useSkillsLoader } from '@/skills/skills-store'
 import { AskAgentryLauncher } from './AskAgentryLauncher'
 import { CommandMenu } from './CommandMenu'
 import { FeaturesProvider, useFeature } from './features'
+import { OpenFromNotification } from './OpenFromNotification'
 import { BOT_PAGES, CHAT_PAGES } from './pages'
 import { NavRail, type RailItem } from './NavRail'
 import { PhoneBar, PhoneBarProvider } from './PhoneBar'
@@ -98,6 +99,7 @@ export function Shell({ identity, settings, features, children }: { identity: Sh
       </div>
       </PhoneBarProvider>
       <CommandMenu />
+      <OpenFromNotification />
       <AskAgentryLauncher Chat={(features ?? ALL_FEATURES_ON).bots ? AgentryDrawerChat : undefined} />
       <Suspense fallback={null}>
         <SettingsDialog identity={identity} {...settings} />
