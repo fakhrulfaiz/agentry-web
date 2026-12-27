@@ -169,7 +169,7 @@ Built and tested, but not yet tried for real.
 - [ ] A warm pool for bots' desktops, only if their start is still slow (about 11 s, 2 s when kept). M.
 
 **Learning**
-- [ ] Self-learning in a repo of its own (`dsh-self-learning`), generic like `dsh-brains`, with its own page in DeepSeek Harness; Agentry loads the core only. Broken today without Agentry (tried 2026-12-27): with `review: true` it does not start (`cannot get property "commands" without inject`). M.
+- [ ] The Memory page could show each lesson's proof: the quote and its chat (`dsh-self-learning` keeps both). S.
 - [ ] In a chat of an agent that learns, `skill_create` still saves to the library; it should become one of that agent's learned skills. S.
 - [ ] Model calls for learning and helpers are missing in Usage and in the limits; chats from before 29 November are not searched; a correction cannot change a skill's extra files. M.
 - [ ] Later: a cheap model asks first whether a review is worth it; a new skill is tried in a sandbox before it is trusted; skills are scored by their results; good ones are proposed to the team.
