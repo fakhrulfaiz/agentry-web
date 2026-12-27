@@ -5,22 +5,20 @@
  * picker at the top changes it, and the bot is told with the next message; when the bot goes to another screen, this
  * follows (`bot-screen.ts`).
  */
-import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
-import { radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
-import type { Bot, BotComputerState, OwnComputer, Room, SharedWindow } from '@/api/types'
-import { useWindowScreen, windowName } from '@/ui/computers/window-screen'
+import type { Bot, BotComputerState, OwnComputer, Room } from '@/api/types'
+import { windowName } from '@/ui/computers/window-screen'
+import { WindowStage } from '@/ui/computers/WindowStage'
 import { BrowserTab } from '@/ui/preview/BrowserView'
 import { DesktopScreen } from '@/ui/shared/DesktopScreen'
-import { FullscreenFrame } from '@/ui/shared/FullscreenFrame'
 import { BROWSER, DESKTOP, useBotScreen } from './bot-screen'
 import { computerOf } from './computer'
 
@@ -31,9 +29,6 @@ const styles = stylex.create({
   panel: { minBlockSize: 0, blockSize: '100%' },
   picker: { minInlineSize: 0 },
   browser: { display: 'flex', flexDirection: 'column', flexGrow: 1, minBlockSize: 320 },
-  stage: { position: 'relative', inlineSize: '100%', overflow: 'hidden', backgroundColor: '#000' },
-  beside: { aspectRatio: '16 / 10', borderRadius: radiusVars['--radius-container'] },
-  full: { blockSize: '100%' },
 })
 
 export function WatchPanel({ bot, room, sessionId }: { bot: Bot; room: Room | null; sessionId: string | null }) {
@@ -100,16 +95,11 @@ function OwnDesktop({ bot: { id: botId, name }, bot }: { bot: Bot }) {
   )
 }
 
-function OwnWindow({ bot, computer, shown, take, onOpen }: { bot: Bot; computer: OwnComputer; shown: SharedWindow; take: boolean; onOpen(next: SharedWindow, withControl: boolean): void }) {
-  const screen = useWindowScreen({ computer, shown, take, onOpen })
-  const controls = <>{screen.dialogButtons}{screen.keyboardButton}{screen.controlButton}</>
+function OwnWindow({ bot, ...window }: { bot: Bot } & Parameters<typeof WindowStage>[0]) {
   return (
     <VStack gap={3}>
       <MayUse bot={bot} />
-      {screen.problem !== '' && <Banner status="warning" title={screen.problem} />}
-      <FullscreenFrame stretch lockKeys={screen.isOn} bar={controls} note={<Text type="supporting" color="secondary" role="status">{screen.words}</Text>}>
-        {(isFull) => <div {...stylex.props(styles.stage, isFull ? styles.full : styles.beside)}>{screen.stage}</div>}
-      </FullscreenFrame>
+      <WindowStage {...window} />
     </VStack>
   )
 }

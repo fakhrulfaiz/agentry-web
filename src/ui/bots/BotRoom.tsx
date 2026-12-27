@@ -38,6 +38,8 @@ import { miniAppFromLine, replacedAppLines } from '@/chat/mini-app'
 import { PreviewPanelProvider } from '@/preview/store'
 import { sandboxEnvironmentId } from '@/ui/chat/environment-chip'
 import { SessionFilesContext } from '@/ui/chat/session-files'
+import { buildTrajectory } from '@/ui/trajectory/build-trajectory'
+import { TeamPicture } from '@/ui/chat/TeamPicture'
 import { BrowserAutoOpen } from '@/ui/preview/BrowserView'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 import { goToLogin, useConversation, type ActionAnswer } from '@/chat/use-conversation'
@@ -578,6 +580,17 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
     if (at === -1) runsAtEnd.push(run)
     else runsBefore.set(at, [...(runsBefore.get(at) ?? []), run])
   }
+  // A turn with several helpers shows them as in any chat, above the first line the bot wrote in it.
+  const history = panel.history
+  const teams = useMemo(() => (history === undefined || history.subagents.length < 2 || sessionId === null ? [] : buildTrajectory(history.turns, history.log, history.subagents).turns.filter((turn) => new Set(turn.records.flatMap((r) => (r.subagentId === undefined ? [] : [r.subagentId]))).size > 1)), [history, sessionId])
+  const teamsBefore = new Map<number, typeof teams>()
+  const teamsAtEnd: typeof teams = []
+  for (const turn of teams) {
+    const at = lines.findIndex((l) => 'bot_id' in l.author && l.created_at !== '' && Date.parse(l.created_at) / 1000 >= turn.startedAt - 1)
+    if (at === -1) teamsAtEnd.push(turn)
+    else teamsBefore.set(at, [...(teamsBefore.get(at) ?? []), turn])
+  }
+  const teamPicture = (turn: (typeof teams)[number]) => <TeamPicture key={`team:${turn.id}`} turn={turn} agentName={dmBot?.name ?? 'Bot'} waiting={new Set(panel.actions.keys())} />
   const greeting = lines.length === 0 ? dmBot?.greeting ?? undefined : undefined
   // Only a bot made from nothing needs to be told its job, and only until the user has said something.
   // The starting points set the bot up with Agentry's tools; one that runs on your own agent has none of them.
@@ -624,6 +637,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
           {lines.flatMap((line, index) => {
             if (line.queued === true) return []
             const entries: ReactNode[] = []
+            for (const turn of teamsBefore.get(index) ?? []) entries.push(teamPicture(turn))
             for (const run of runsBefore.get(index) ?? []) entries.push(<CodingRunEntry key={`run:${run.id}`} sessionId={sessionId ?? ''} run={run} />)
             if (dividerBefore[index] === true) {
               entries.push(
@@ -653,6 +667,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
           {isNewBot && !compact && !starterClosed && (
             <StarterCard name={dmBot.name} onPick={(text) => { setStarterClosed(true); void send(text) }} onDismiss={() => setStarterClosed(true)} />
           )}
+          {teamsAtEnd.map(teamPicture)}
           {sessionId !== null && streamBot !== undefined && (
             <LiveTurn key={sessionId} sessionId={sessionId} botId={streamBot.id} agentName={streamBot.name} onLive={onLive} onPanel={onPanel} onActive={onTurnActive} onQuestion={onQuestion} onTakeControl={takeControl} />
           )}

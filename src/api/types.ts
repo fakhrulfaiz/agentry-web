@@ -191,6 +191,8 @@ export interface OAIAgent {
   /** The preset this agent follows (`general`, an owner preset id) and only the tool-group modes it changes itself. */
   preset?: string | null
   tool_groups?: ToolGroupModes | null
+  /** Only Agentry: the same behind the Ask Agentry button; absent there too: as `tool_groups`. */
+  app_tool_groups?: ToolGroupModes | null
   /** Ids of the owner's registry MCP servers this agent uses. */
   mcp_servers?: string[] | null
   /** When tools ask before running (default `ask`). */
@@ -327,6 +329,8 @@ export interface CreateAgentParams {
   always_allow?: string[]
   preset?: string | null
   tool_groups?: ToolGroupModes | null
+  /** Only Agentry: the same behind the Ask Agentry button; absent there too: as `tool_groups`. */
+  app_tool_groups?: ToolGroupModes | null
   /** Hand coding to a signed-in coding tool: this agent's own file-writing and command tools are removed. */
   hand_over_coding?: boolean
   /** The agent that is this agent's or bot's brain: every plain message goes to it. Null: Agentry's own loop on purpose; absent: follows the owner's default brain. */
@@ -375,6 +379,8 @@ export interface ToolGroupInfo {
   defaults: { agent: ToolGroupMode; bot?: ToolGroupMode; builtin?: ToolGroupMode }
   /** Cannot be turned off (Core). */
   locked?: boolean
+  /** Comes with a sandbox (its browser, its desktop): listed only, the API takes no switch for it. */
+  fromSandbox?: boolean
 }
 
 /** `GET /v1/agents/{id}/tools`: what a new chat with the agent would carry. */
@@ -426,6 +432,8 @@ export interface OAIProject {
   agent_id: string | null
   /** `null` means the default workspace. */
   environment: OAIEnvironmentConfig | null
+  /** What every chat in the project is told; an older API leaves it out. */
+  instructions?: string | null
   archived_at: number | null
   created_at: number
   updated_at: number
@@ -437,6 +445,14 @@ export interface CreateProjectParams {
   agent_id?: string | null
   environment?: OAIEnvironmentConfig | null
   pinned?: boolean
+  instructions?: string | null
+}
+
+/** A file every chat of a project can read. */
+export interface ProjectFile {
+  name: string
+  bytes: number
+  modified_at: number
 }
 
 /** Body for `POST /v1/agents/projects/{id}`; omitted fields are left alone. */
@@ -916,7 +932,10 @@ export interface UpdateScheduleParams {
 /** A bot's room-facing state. `working` and `needs_you` are set by the turn engine. */
 export type BotPresence = 'available' | 'working' | 'needs_you' | 'paused'
 export type BotMascotBody = 'pointer' | 'orb' | 'tile' | 'capsule' | 'drop' | 'prism' | 'comet'
+  | 'ghost' | 'cat' | 'bunny' | 'bear' | 'cloud' | 'star' | 'flower' | 'cookie' | 'heart' | 'droid' | 'egg' | 'hexagon' | 'sprout' | 'mushroom' | 'gem' | 'pebble'
+export type BotMascotTexture = 'glossy' | 'plush' | 'clay' | 'metal' | 'spots' | 'stripes'
 export type BotMascotFace = 'friendly' | 'curious' | 'focused' | 'sleepy' | 'playful' | 'calm' | 'wink' | 'surprised' | 'thoughtful'
+  | 'happy' | 'laughing' | 'cool' | 'cheeky' | 'smirk' | 'shy' | 'determined' | 'grumpy' | 'dreamy' | 'starry' | 'smitten' | 'pixel' | 'cyclops'
 
 /**
  * A bot is a separate agent row copied from a saved agent; `id === bot_id` is the
@@ -938,6 +957,7 @@ export interface BotProfile {
   color?: string
   mascot_body?: BotMascotBody
   mascot_face?: BotMascotFace
+  mascot_texture?: BotMascotTexture
   /** Department folder; `null` or absent means the Bots section. */
   department_id?: string | null
   /** The crowned Agentry bot: its name, look and brief are fixed. */
@@ -1022,6 +1042,7 @@ export interface UpdateBotParams {
   color?: string
   mascot_body?: BotMascotBody
   mascot_face?: BotMascotFace
+  mascot_texture?: BotMascotTexture
   department_id?: string | null
   presence?: BotPresence
   contact_scope?: string[] | null
@@ -1031,6 +1052,18 @@ export interface UpdateBotParams {
   approval_mode?: ApprovalMode
   always_allow?: string[]
   hand_over_coding?: boolean
+}
+
+/** One chat of `GET /agents/search`. */
+export interface FoundChat {
+  session_id: string
+  title: string
+  in: 'title' | 'user' | 'assistant'
+  /** The piece of the message around the words; null when the title has them. */
+  snippet: string | null
+  at: number
+  bot_id: string | null
+  room_id: string | null
 }
 
 export interface BotList {
@@ -1487,12 +1520,20 @@ export interface VoiceState {
   can_set_up: boolean
 }
 
+/** A name or term of the person for voice, and what the speech model writes instead. */
+export interface VoiceWord { word: string; heard: string[] }
+
+/** Something out of sight in the Inbox until a time, or until it no longer looks like `mark`. */
+export interface Snooze { id: string; until: string; mark: string }
+
 /** One of the person's own computers, connected with Agentry Link. */
 export interface OwnComputer {
   id: string
   name: string
   connected: boolean
   windows: SharedWindow[]
+  /** Whole screens, for the person alone: no agent finds or reaches one. */
+  screens?: { id: string; title: string }[]
   /** May be controlled by hand now (its switch in Agentry Link). Absent: Agentry Link there is too old, or runs on Linux. */
   control?: boolean
   created_at: number
@@ -1507,6 +1548,10 @@ export interface SharedWindow {
   minimized: boolean
   /** It is a dialog of that window. */
   parent?: string
+  /** An agent asked for this program, and the person said yes. */
+  asked?: string
+  /** Not a window but a whole screen (`OwnComputer.screens`): its picture is sealed. */
+  isScreen?: boolean
 }
 
 export interface OwnComputerList {
@@ -2077,7 +2122,7 @@ export interface Problem {
 
 // ---------- Notifications, Published sites, Replays ----------
 
-export type NotificationKind = 'needs_you' | 'problems' | 'schedule_done' | 'usage' | 'workflow'
+export type NotificationKind = 'needs_you' | 'problems' | 'schedule_done' | 'usage' | 'workflow' | 'finished'
 
 export interface NotificationDestination {
   binding_id: string
@@ -2096,9 +2141,14 @@ export interface QuietHours {
 
 /** `GET/PUT /v1/agents/notifications`. */
 export interface NotificationSettings {
-  kinds: Record<NotificationKind, boolean>
+  /** An older API leaves out the newer kinds, `devices` and `push_key`. */
+  kinds: Partial<Record<NotificationKind, boolean>>
   quiet_hours: QuietHours | null
   destinations: NotificationDestination[]
+  /** Browsers that show notifications. */
+  devices?: Array<{ id: string; name: string; added_at: number }>
+  /** What a browser subscribes with. */
+  push_key?: string
 }
 
 /** Body for `PUT /v1/agents/notifications`; every part is optional. */
@@ -2496,7 +2546,7 @@ export interface ScreenState { activity?: ScreenStep[] }
 
 // ---- Storage (`/agents/storage`); times are unix seconds ----
 
-export type StoragePartId = 'folders' | 'history' | 'files'
+export type StoragePartId = 'folders' | 'history' | 'files' | 'projects'
 
 export interface StorageReport {
   object: 'storage'

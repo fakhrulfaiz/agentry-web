@@ -4,6 +4,38 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+## 0.13.0 - 2026-12-27
+
+- 2026-12-27: **Agents on this computer cannot read your keys** (desktop app; the API does it): SSH and cloud keys, browser profiles, sign-ins and Agentry's own data. Claude Code and Codex now work behind a fence there, and a command that wants out asks "Run a command outside the folder". Connect agents says when a Linux computer needs `bubblewrap` or `socat` for it; the rpm and deb recommend both.
+- 2026-12-27: The desktop app keeps its sign-in key in the system's keychain, no longer in a file.
+- 2026-12-27: **Snooze in the Inbox**: the clock on a request or a chat puts it away for an hour, until this evening, tomorrow or Monday. It comes back then, or sooner when something new happens in it. Snoozed shows what sleeps, with a button to wake it. Kept for all your devices.
+- 2026-12-27: **A very long paste becomes a text file** on the message; its second button puts the words in the message after all.
+- 2026-12-27: **Your computers beside any chat**: the screen icon at the top shows the window an agent works in, live, with Take control and the other shared windows. Before, only a bot's chat had it.
+- 2026-12-27: A bot's chat and Ask Agentry show the picture of the helpers of a turn, as other chats do.
+- 2026-12-27: **Your words** in Settings, Voice: names the speech model gets wrong, and what it writes instead. They are put right in every recording.
+- 2026-12-27: The brain you choose for a chat is kept with the chat, so every device has it.
+- 2026-12-27: Fix: in a chat beside an open panel the model's name disappeared from the message box; the brain shows as its logo there.
+- 2026-12-27: **Many more looks for a bot**: 23 shapes (ghost, cat, bunny, droid, mushroom…) and 19 faces (laughing, cool, grumpy, starry eyes…), and a texture: glossy, plush, clay, metal, spots or stripes. Also in the 3D Office.
+- 2026-12-27: **A bot's face shows what it does**: small hops and busy eyes while it works, looking up and jumping when it needs you, asleep while paused. In the Office it reads its screen at the desk and sleeps on the beanbag.
+- 2026-12-27: A small orb of dots while a reply is being worked on, and light along the message box while you speak (new dependency: `thinking-orbs`, MIT).
+- 2026-12-27: **The panel beside a bot's chat can be made wider or narrower**: drag its edge. Settings, the screen and a recording each remember their own width in this browser. The details beside a trajectory too.
+- 2026-12-27: **Your whole screen in Agentry, also from a Linux computer** (GNOME). Type `w` in Agentry Link 0.3.0 there.
+- 2026-12-27: Fix: while you control a computer and somebody uses it for longer than 2 seconds, the page keeps saying so.
+- 2026-12-27: Fix: the Tools page of an agent or bot no longer has switches for a sandbox's browser and desktop. Saving them, and Save as preset, was refused.
+- 2026-12-27: **Agentry's Tools page has a tab for each place**, Bot mode and Ask Agentry: only the tools it has there, the biggest first, their real size, and switches of their own. The size used to add up both places.
+- 2026-12-27: Documents and small apps can be turned off for an agent, a bot or Agentry; plain files stay.
+- 2026-12-27: Fix: Agentry's Overview shows the add-ons it has by default.
+- 2026-12-27: Fix: a helper's report no longer leaves an empty message in the chat.
+- 2026-12-27: **Your whole screen in Agentry.** Tick a display in Agentry Link on your Windows computer, then open the computer under Sandboxes: watch it, take control. The first time you allow the browser on that computer. Only for you; agents never see it. Needs Agentry Link 0.3.0.
+- 2026-12-27: **An agent can ask for a program on your computer**, such as Excel: the question is in the chat, with Allow for this chat or Always allow. Turn it on in Agentry Link first.
+- 2026-12-27: **A project has a page, with instructions and files for all its chats.** Click a project in the sidebar: write a message to start a chat in it, see its chats, and give all of them the same instructions, files and skills. The arrow beside the name still shows the chats in the sidebar. On a phone the parts are tabs. Needs the API of this date.
+- 2026-12-27: **Add to project** on a file an agent made puts it in the project's files, so the next chat can use it. A name that is taken asks first.
+- 2026-12-27: Storage counts the files of projects; deleting a project says how many files go with it.
+- 2026-12-27: **Desktop app on Windows: a picture of any window into your chat with Ctrl+Shift+Space.** Turn it on in the tray menu (off by default). Agentry comes to the front with the picture in the message box, named after the app and the window's title; nothing is sent until you send it. With Agentry in front, it takes the window behind it. It works with a server as home too.
+- 2026-12-27: **Notifications on your phone or computer, from the browser.** Settings, Notifications, This device: Agentry tells you when an agent needs you, something failed, or an answer that took a minute or longer is ready; a tap opens that chat. On an iPhone, add Agentry to the Home Screen first (Share, Add to Home Screen) and turn it on there. Your other devices are listed with a button to remove them; signing out turns it off for that browser. It needs https and the API of this date. Not in the desktop app.
+- 2026-12-27: Agentry can be kept as an app of its own on a phone or computer (Add to Home Screen, Install), with its icon and without the browser's bars.
+- 2026-12-27: **Search everything with Ctrl+K** (⌘K on a Mac, the magnifier in the sidebar, also on a phone): chats by their title or by what was said in them, bots and their chats, pages and settings, or start a new chat or agent. It takes the place of the title filter in the sidebar. Words in messages need the API of this date; with an older one it finds titles.
+
 ## 0.12.0 - 2026-12-27
 
 - 2026-12-27: Fix: a message sent in the first moment after opening a chat could go to Agentry's own model although Claude Code answers there, and showed above older messages. It waits now until the chat is loaded.

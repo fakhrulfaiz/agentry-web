@@ -53,6 +53,7 @@ import { AppsSection } from '@/ui/agents/AppsSection'
 import { ServersSection } from '@/ui/agents/ServersSection'
 import { SkillsSection } from '@/ui/agents/SkillsSection'
 import { CapabilitiesPanel } from '@/ui/agents/CapabilitiesPanel'
+import { PlaceTools } from './PlaceTools'
 import { useCapabilityData } from '@/agents/use-capability-data'
 import type { ToolGroupModes } from '@/api/types'
 import { mcpRows, transportWhere } from '@/ui/agents/McpServersSection'
@@ -84,6 +85,8 @@ type BotAgentSettings = {
   skills: AgentSkillSelection | null
   preset: string | null
   toolGroups: ToolGroupModes
+  /** Agentry's own switches behind the Ask Agentry button; `null`: as `toolGroups`. */
+  appToolGroups: ToolGroupModes | null
   browser: AgentForm['browser']
   screen: boolean
   computers: AgentForm['computers']
@@ -216,6 +219,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
         skills: agent.skills ?? null,
         preset: agent.preset ?? null,
         toolGroups: agent.tool_groups ?? {},
+        appToolGroups: agent.app_tool_groups ?? null,
         browser: form.browser,
         screen: form.screen,
         computers: form.computers,
@@ -357,6 +361,8 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
         color: avatar.color,
         mascot_body: avatar.body,
         mascot_face: avatar.face,
+        // An older API does not know textures.
+        ...(avatar.texture !== (bot.mascot_texture ?? 'glossy') ? { mascot_texture: avatar.texture } : {}),
       })
       onSaved(saved)
       leave()
@@ -433,6 +439,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
           // Agentry's own tool list changes with the place it is in; its groups are the owner's switches.
           ...(crowned ? {} : { host_tools: { allow: agentSettings.allTools ? null : agentSettings.tools, deny: agentSettings.deniedTools }, preset: agentSettings.preset }),
           tool_groups: agentSettings.toolGroups,
+          ...(crowned && agentSettings.appToolGroups !== null ? { app_tool_groups: agentSettings.appToolGroups } : {}),
           browser: agentSettings.browser === 'on' ? true : agentSettings.browser === 'off' ? false : null,
           screen: agentSettings.screen,
           computers: agentSettings.computers,
@@ -505,7 +512,9 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
   const bridged = isInChat || (brain !== null && !isOutside(brain) && brain.tool === 'claude-code' && isComputer && computerOf(bot).kind === 'server')
   const inApp = useInDesktopApp()
   const serverIds = useMemo(() => agentSettings?.servers ?? [], [agentSettings?.servers])
-  const { names, hasFailed, reload } = useMapKnown(section === 'overview', bot.id, serverIds.length > 0)
+  /** Agentry has every add-on until somebody picks. */
+  const hasAddonsByDefault = crowned && agentSettings?.servers === null
+  const { names, hasFailed, reload } = useMapKnown(section === 'overview', bot.id, serverIds.length > 0 || hasAddonsByDefault)
   useEffect(() => {
     if (section !== 'overview') return
     let alive = true
@@ -521,7 +530,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     }
     const known = {
       ...names, groups: capData.groups, presets: capData.presets, tools: hostTools, apps: connectedApps, harnesses: harnessList,
-      servers: [...mcpRows(agentTools), ...serverIds.map((id) => {
+      servers: [...mcpRows(agentTools), ...(hasAddonsByDefault ? (names.registry ?? []).filter((one) => one.addon_id !== undefined).map((one) => one.id) : serverIds).map((id) => {
         const server = names.registry?.find((one) => one.id === id)
         return { label: server?.server_label ?? id, where: server === undefined ? '' : transportWhere(server.transport) }
       })],
@@ -533,7 +542,7 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
       notes: learning?.notes.filter((note) => note.status === 'active').length,
       extra: botParts({ bot, bots, locations, computer: computerRow, sandboxes: environments, routines, channels }, settings, known),
     })
-  }, [section, agentSettings, names, capData.loaded, capData.groups, capData.presets, brain, ownBrain, savedModel, model, effort, instructions, learning, hostTools, connectedApps, harnessList, agentTools, serverIds, bot, bots, locations, inApp, bridged, isInChat, computerRow, environments, routines, channels])
+  }, [section, agentSettings, names, capData.loaded, capData.groups, capData.presets, brain, ownBrain, savedModel, model, effort, instructions, learning, hostTools, connectedApps, harnessList, agentTools, serverIds, hasAddonsByDefault, bot, bots, locations, inApp, bridged, isInChat, computerRow, environments, routines, channels])
   const rows = crowned ? allRows.filter((row) => row.section !== 'profile') : allRows
   const rowItem = (row: Row) => {
     // With an agent as the brain, what it cannot take from Agentry stays listed but off, and says whose it is.
@@ -658,10 +667,12 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
                           <BotMascotPicker
                             body={avatar.body}
                             face={avatar.face}
+                            texture={avatar.texture}
                             color={avatar.color}
                             onChange={(patch) => setAvatar((current) => ({
                               body: patch.mascot_body ?? current.body,
                               face: patch.mascot_face ?? current.face,
+                              texture: patch.mascot_texture ?? current.texture,
                               color: patch.color ?? current.color,
                             }))}
                           />
@@ -784,16 +795,25 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
           {error !== null && <Banner status="error" title={error} />}
           {configLoading || agentSettings === null ? <Text type="supporting" color="secondary">Loading settings…</Text> : <>
             {section === 'tools' && bridged && <Banner status="warning" title={`${agentName}’s own terminal, files and web stay on`} />}
-            {section === 'tools' && <CapabilitiesPanel
+            {section === 'tools' && crowned && <PlaceTools
+              id={bot.id}
               groups={capData.groups}
-              presets={crowned ? [] : capData.presets}
-              kind={crowned ? 'builtin' : 'bot'}
+              bot={agentSettings.toolGroups}
+              app={agentSettings.appToolGroups}
+              onChange={(next) => setAgentSettings((current) => current ? { ...current, toolGroups: next.bot, appToolGroups: next.app } : current)}
+            >
+              <BrowserSetting value={agentSettings.browser} onChange={(browser) => setAgentSettings((current) => current ? { ...current, browser } : current)} />
+            </PlaceTools>}
+            {section === 'tools' && !crowned && <CapabilitiesPanel
+              groups={capData.groups}
+              presets={capData.presets}
+              kind="bot"
               preset={agentSettings.preset}
               toolGroups={agentSettings.toolGroups}
               onChange={(next) => setAgentSettings((current) => current ? { ...current, ...next } : current)}
               onPresetSaved={capData.reloadPresets}
             />}
-            {section === 'tools' && <BrowserSetting value={agentSettings.browser} onChange={(browser) => setAgentSettings((current) => current ? { ...current, browser } : current)} />}
+            {section === 'tools' && !crowned && <BrowserSetting value={agentSettings.browser} onChange={(browser) => setAgentSettings((current) => current ? { ...current, browser } : current)} />}
             {section === 'subagents' && <SubagentsSection kind="bot" selfId={bot.id} value={agentSettings} onChange={(patch) => setAgentSettings((current) => current ? { ...current, ...patch } : current)} />}
             {section === 'tools' && !crowned && <ToolsPicker
               handedOver={agentSettings.handOverCoding ? HANDED_OVER_TOOLS : undefined}

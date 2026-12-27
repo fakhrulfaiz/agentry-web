@@ -11,6 +11,7 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
+import { useToast } from '@astryxdesign/core/Toast'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import {
   ArrowDownTrayIcon,
@@ -20,14 +21,17 @@ import {
   PresentationChartBarIcon,
   TableCellsIcon,
   FilmIcon,
+  FolderPlusIcon,
 } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
-import { useCallback, useEffect, useState, type ComponentType, type SVGProps } from 'react'
+import { useCallback, useEffect, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { api } from '@/api/client'
 import type { Artifact } from '@/api/types'
 import { artifactContentUrl, deliverableEntries } from '@/artifacts/artifact'
 import { artifactKind, artifactUrl, contentTypeForName, previewMode, type ArtifactKind } from '@/artifacts/kind'
 import { usePreviewPanel } from '@/preview/store'
+import { useAddToProject } from '@/ui/projects/ProjectFiles'
+import { useChatProject } from './chat-project'
 
 type IconType = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -103,7 +107,7 @@ const styles = stylex.create({
 })
 
 /** One file card: icon or image thumbnail, name and type, a download button. Shared with the files on user messages. */
-export function FileCard({ artifact, onOpen }: { artifact: Artifact; onOpen: () => void }) {
+export function FileCard({ artifact, onOpen, end }: { artifact: Artifact; onOpen: () => void; /** One more action before Download. */ end?: ReactNode }) {
   const kind = artifactKind(artifact)
   const ext = artifact.name.includes('.') ? artifact.name.split('.').pop()!.toUpperCase() : ''
   return (
@@ -126,6 +130,7 @@ export function FileCard({ artifact, onOpen }: { artifact: Artifact; onOpen: () 
           </Text>
         </span>
       </button>
+      {end}
       <Button
         label={`Download ${artifact.name}`}
         variant="ghost"
@@ -200,13 +205,28 @@ export function DeliveredFiles({ files, label = 'Files in this chat', onOpen }: 
   onOpen?: ((artifact: Artifact) => void) | undefined
 }) {
   const { actions } = usePreviewPanel()
+  const project = useChatProject()
+  const toast = useToast()
+  const { add, dialog } = useAddToProject(() => undefined)
+  const addToProject = (artifact: Artifact) => {
+    if (project === null) return
+    add(artifact.name, (replace) => api.addProjectFile(project.projectId, { session_id: project.sessionId, path: artifact.path }, replace)).then(
+      (added) => { if (added) toast({ body: `${artifact.name} is in the project’s files.`, uniqueID: 'project-file' }) },
+      (e: unknown) => toast({ type: 'error', body: e instanceof Error ? e.message : 'Something went wrong.', uniqueID: 'project-file' }),
+    )
+  }
   if (files.length === 0) return null
   return (
+    <>
     <ul {...stylex.props(styles.grid)} aria-label={label} data-testid="chat-artifacts">
       {files.map((artifact) => (
-        <FileCard key={artifact.id} artifact={artifact} onOpen={() => onOpen === undefined ? actions.openFile(artifact.path) : onOpen(artifact)} />
+        <FileCard key={artifact.id} artifact={artifact} onOpen={() => onOpen === undefined ? actions.openFile(artifact.path) : onOpen(artifact)}
+          end={project === null ? undefined : <Button label={`Add ${artifact.name} to the project`} tooltip="Add to project" variant="ghost" size="sm" isIconOnly icon={<Icon icon={FolderPlusIcon} size="sm" />} onClick={() => addToProject(artifact)} />}
+        />
       ))}
     </ul>
+    {dialog}
+    </>
   )
 }
 

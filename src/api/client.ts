@@ -55,7 +55,7 @@ import type {
   WorkflowFile,
   Addon,
   SandboxServiceList, OwnComputerList,
-  VoiceState, ComputerCode, ElsewhereSandbox,
+  VoiceState, VoiceWord, Snooze, ComputerCode, ElsewhereSandbox,
   SandboxServiceTest,
   WorkflowStep,
   WorkflowVersion,
@@ -115,6 +115,7 @@ import type {
   AppToolEntry,
   CreateProjectParams,
   UpdateProjectParams,
+  ProjectFile,
   ApprovalMode,
   OAIAgentSession,
   OAIInputEvent,
@@ -139,6 +140,7 @@ import type {
   UpdateScheduleParams,
   Bot,
   BotList,
+  FoundChat,
   BotComputerList,
   BotReplayList,
   ReplayStepList,
@@ -391,6 +393,11 @@ export const api = {
     for (const [key, value] of Object.entries(q.metadata ?? {})) params.set(`metadata[${key}]`, value)
     const query = params.size > 0 ? `?${params}` : ''
     return request('GET', `${AGENTRY}/agents/sessions${query}`)
+  },
+
+  /** Chats with these words in their title or in a message, bots' chats too. */
+  searchChats(q: string): Promise<{ data: FoundChat[] }> {
+    return request('GET', `${AGENTRY}/agents/search?${new URLSearchParams({ q: q.slice(0, 200) })}`)
   },
 
   getSession(id: string): Promise<OAIAgentSession> {
@@ -778,6 +785,20 @@ export const api = {
   cancelVoiceSetup(): Promise<VoiceState> {
     return request('DELETE', `${AGENTRY}/agents/voice/setup`)
   },
+  async voiceWords(): Promise<VoiceWord[]> {
+    return (await request<{ data: VoiceWord[] }>('GET', `${AGENTRY}/agents/voice/words`)).data
+  },
+  /** Replaces the whole list. */
+  async setVoiceWords(words: readonly VoiceWord[]): Promise<VoiceWord[]> {
+    return (await request<{ data: VoiceWord[] }>('POST', `${AGENTRY}/agents/voice/words`, { words })).data
+  },
+  async snoozed(): Promise<Snooze[]> {
+    return (await request<{ data: Snooze[] }>('GET', `${AGENTRY}/agents/snoozed`)).data
+  },
+  /** `until: null` wakes it. */
+  async snooze(id: string, until: string | null, mark: string): Promise<Snooze[]> {
+    return (await request<{ data: Snooze[] }>('POST', `${AGENTRY}/agents/snoozed`, { id, until, mark })).data
+  },
   /** The words of one WAV recording. */
   async transcribe(recording: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<string> {
     const form = new FormData()
@@ -1045,9 +1066,12 @@ export const api = {
     const res = await request<{ object: 'list'; data: WireToolGroup[] }>('GET', `${AGENTRY}/agents/tool_groups`)
     return { object: 'list', data: (res.data ?? []).map(toToolGroup) }
   },
-  /** The tool list a new chat with this agent (or bot) would get, with token estimates. */
-  async getAgentTools(id: string): Promise<AgentToolsReport> {
-    const res = await request<WireAgentTools>('GET', `${AGENTRY}/agents/${seg(id)}/tools`)
+  /** The tool list a new chat with this agent (or bot) would get, with token estimates. `loaded`: as if these groups were on; `place`: Agentry behind the Ask Agentry button. */
+  async getAgentTools(id: string, options: { loaded?: string[]; place?: 'app' } = {}): Promise<AgentToolsReport> {
+    const query = new URLSearchParams()
+    if (options.loaded) query.set('session_overrides', JSON.stringify({ tool_groups: Object.fromEntries(options.loaded.map((group) => [group, 'loaded'])) }))
+    if (options.place) query.set('place', options.place)
+    const res = await request<WireAgentTools>('GET', `${AGENTRY}/agents/${seg(id)}/tools${query.size > 0 ? `?${query.toString()}` : ''}`)
     return {
       object: 'agent.tools',
       groups: res.groups.map((g) => ({ name: g.id, mode: g.mode, source: g.source, tokens: g.tokens })),
@@ -1154,6 +1178,21 @@ export const api = {
   updateProject(id: string, params: UpdateProjectParams): Promise<OAIProject> {
     return request('POST', `${AGENTRY}/agents/projects/${seg(id)}`, params)
   },
+
+  listProjectFiles(id: string): Promise<ProjectFile[]> {
+    return request<{ data: ProjectFile[] }>('GET', `${AGENTRY}/agents/projects/${seg(id)}/files`).then((r) => r.data)
+  },
+
+  /** Adds an uploaded file, or a file of a chat. A taken name is refused (`file_exists`) unless `replace` is set. */
+  addProjectFile(id: string, from: { file_id: string } | { session_id: string; path: string }, replace = false): Promise<ProjectFile> {
+    return request('POST', `${AGENTRY}/agents/projects/${seg(id)}/files`, { ...from, ...(replace ? { replace } : {}) })
+  },
+
+  deleteProjectFile(id: string, name: string): Promise<unknown> {
+    return request('DELETE', `${AGENTRY}/agents/projects/${seg(id)}/files/${encodeURIComponent(name)}`)
+  },
+
+  projectFileUrl: (id: string, name: string): string => `${AGENTRY}/agents/projects/${seg(id)}/files/${encodeURIComponent(name)}`,
 
   archiveProject(id: string): Promise<OAIProject> {
     return request('POST', `${AGENTRY}/agents/projects/${seg(id)}/archive`, {})
@@ -1619,6 +1658,15 @@ export const api = {
     return request('PUT', `${AGENTRY}/agents/notifications`, patch)
   },
 
+  /** Show notifications in the browser of this push subscription. */
+  addNotificationDevice(device: { endpoint: string; keys: { p256dh: string; auth: string }; name: string }): Promise<NotificationSettings> {
+    return request('POST', `${AGENTRY}/agents/notifications/devices`, device)
+  },
+
+  removeNotificationDevice(id: string): Promise<NotificationSettings> {
+    return request('DELETE', `${AGENTRY}/agents/notifications/devices/${seg(id)}`)
+  },
+
   /** Sends a test message to every enabled destination; `sent` is how many got it. */
   sendTestNotification(): Promise<{ sent: number }> {
     return request('POST', `${AGENTRY}/agents/notifications/test`)
@@ -1807,6 +1855,7 @@ export const api = {
 /** `GET /agents/tool_groups` entry as the API sends it. */
 interface WireToolGroup {
   id: string
+  source?: 'agentry' | 'sandbox'
   label: string
   summary: string
   tools: Array<{ name: string; tokens: number | null; description?: string | null; parameters?: Record<string, unknown> | null }>
@@ -1829,7 +1878,7 @@ interface WirePreset {
 }
 
 function toToolGroup(g: WireToolGroup): ToolGroupInfo {
-  return { name: g.id, title: g.label, description: g.summary, tools: g.tools.map((t) => ({ name: t.name, tokens: t.tokens ?? 0, description: t.description ?? null, parameters: t.parameters ?? null })), tokens: g.tokens, defaults: g.defaults, ...(g.locked ? { locked: true } : {}) }
+  return { ...(g.source === 'sandbox' ? { fromSandbox: true } : {}), name: g.id, title: g.label, description: g.summary, tools: g.tools.map((t) => ({ name: t.name, tokens: t.tokens ?? 0, description: t.description ?? null, parameters: t.parameters ?? null })), tokens: g.tokens, defaults: g.defaults, ...(g.locked ? { locked: true } : {}) }
 }
 
 function toPreset(p: WirePreset): AgentPreset {

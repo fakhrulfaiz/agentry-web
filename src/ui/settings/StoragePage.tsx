@@ -36,11 +36,12 @@ import { countWords, failureText } from './ops-words'
 export const MEASURE_POLL_MS = 2000
 const DAY_CHOICES = [30, 90, 180, 365]
 
-/** The three parts, each with its own fixed colour (validated for colour-blind readers); the legend names them too. */
+/** The parts, each with its own fixed colour (validated for colour-blind readers); the legend names them too. */
 const PARTS: ReadonlyArray<{ id: StoragePartId; label: string; color: string; unit: string }> = [
   { id: 'folders', label: 'Work folders', color: HUES.blue, unit: 'folder' },
   { id: 'history', label: 'Chat history', color: HUES.orange, unit: 'chat' },
   { id: 'files', label: 'Files from agents', color: HUES.violet, unit: 'file' },
+  { id: 'projects', label: 'Project files', color: HUES.teal, unit: 'file' },
 ]
 
 const styles = stylex.create({

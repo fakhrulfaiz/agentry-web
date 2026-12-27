@@ -2,11 +2,12 @@
 
 /**
  * A bot's state as a small mark and plain words: working (pulsing accent), needs you (warning),
- * paused (muted), nothing when available. Words come from `roomStatus`, so they match the room header.
+ * paused (muted), nothing when available. The mascot inside shows it with its face too. Words come from `roomStatus`, so they match the room header.
  */
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
+import { BotMoodContext, moodOf } from './BotAvatar'
 import type { RoomStatus } from './room-status'
 
 const styles = stylex.create({
@@ -37,7 +38,7 @@ export function WithStatusMark({ status, children }: { status: RoomStatus; child
   const mark = MARKS[status]
   return (
     <span {...stylex.props(styles.wrap)}>
-      {children}
+      <BotMoodContext value={moodOf(status)}>{children}</BotMoodContext>
       <StatusDot variant={mark.variant} isPulsing={mark.pulsing} label={mark.words} tooltip={mark.words} xstyle={styles.dot} />
     </span>
   )

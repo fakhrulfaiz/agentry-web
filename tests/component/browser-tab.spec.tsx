@@ -11,7 +11,7 @@ import { ToolCard } from '@/ui/chat/ToolCard'
 import { BrowserAutoOpen } from '@/ui/preview/BrowserView'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 
-vi.mock('@/api/client', () => ({ api: { listSessionArtifacts: vi.fn(async () => ({ object: 'list', data: [] })) } }))
+vi.mock('@/api/client', () => ({ isSignedOut: () => false, api: { listSessionArtifacts: vi.fn(async () => ({ object: 'list', data: [] })) } }))
 
 const base: PanelConversation = { tasks: [], jobs: [], subagentViews: [], todos: [], browser: EMPTY_BROWSER, items: new Map(), actions: new Map(), answer: async () => {} }
 const browsing: BrowserState = {

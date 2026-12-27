@@ -7,6 +7,7 @@ import { PreviewPanelProvider, usePreviewPanel } from '@/preview/store'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
 
 vi.mock('@/api/client', () => ({
+  isSignedOut: () => false,
   api: {
     listSessionArtifacts: vi.fn(async () => ({ object: 'list', data: [{ path: 'a.md' }, { path: 'b.py' }] })),
     sessionChanges: vi.fn(async () => ({ object: 'list', data: [] })),

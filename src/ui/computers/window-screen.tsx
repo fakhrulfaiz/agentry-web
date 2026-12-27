@@ -15,11 +15,12 @@ import { canShowVideo, type VideoNow, watchWindow } from '@/computers/window-vid
 import { useIsPhone } from '@/ui/shell/use-is-phone'
 import { WindowHands } from './WindowHands'
 
-const TURN_ON = 'First turn on “May be controlled from the page” in Agentry Link on that computer.'
+const TURN_ON = 'First allow it on that computer: “May be controlled from the page” in Agentry Link, or on Linux “Allow Remote Interaction” when GNOME asks.'
 
 /** Why control ended, in words; empty when the person gave it back. */
 export const ENDED_WORDS: Record<EndedWhy, string> = {
   off: TURN_ON,
+  screen: 'On Linux only the whole screen can be controlled, not one window.',
   busy: 'Control is taken, or was refused a moment ago. Try again in a minute.',
   refused: 'Control was not allowed on that computer.',
   closed: 'Control ended: the window is not shared any more.',
@@ -30,6 +31,16 @@ export const ENDED_WORDS: Record<EndedWhy, string> = {
   back: '',
   lost: 'The connection was lost. Take control again.',
   unable: 'Control did not start. Try again. If it stays like this, the sandbox service needs an update, or was connected without its service key.',
+}
+
+/** The same for a whole screen, where the person asked to see it. */
+const SCREEN_WORDS: Partial<Record<EndedWhy, string>> = {
+  busy: 'That computer is asked already, or it was refused a moment ago. Try again in a minute.',
+  refused: 'It was not allowed on that computer.',
+  closed: 'This screen is not shared any more.',
+  stopped: 'Sharing was stopped on that computer.',
+  lost: 'The connection was lost.',
+  unable: 'It did not start. Try again.',
 }
 
 const styles = stylex.create({
@@ -56,13 +67,11 @@ export function useWindowScreen({ computer, shown, take, onOpen }: {
   const [able, setAble] = useState(true)
   const [canFill, setCanFill] = useState(false)
   useEffect(() => { setAble(canShowVideo()); setCanFill(document.fullscreenEnabled === true) }, [])
-  useEffect(() => {
-    if (!canShowVideo() || canvas.current === null) return
-    return watchWindow(windowSocketUrl(computer.id, shown.id, 'live'), canvas.current, setNow)
-  }, [computer.id, shown.id])
-
+  const isScreen = shown.isScreen === true
+  /** Opens the picture of a whole screen; there once the person allowed this browser on that computer. */
+  const [screenKey, setScreenKey] = useState<string>()
   const [hands, setHands] = useState<WindowControl | null>(null)
-  const [state, setState] = useState<Exclude<ControlState, { is: 'over' }> | null>(null)
+  const [state, setState] = useState<Exclude<ControlState, { is: 'over' | 'watching' }> | null>(null)
   const [problem, setProblem] = useState('')
   const [hasKeyboard, setKeyboard] = useState(false)
   /** Was in control until its window closed. */
@@ -71,17 +80,35 @@ export function useWindowScreen({ computer, shown, take, onOpen }: {
     setProblem('')
     setKeyboard(false)
     setHands(takeControl(windowSocketUrl(computer.id, shown.id, 'control'), shown.id, (next) => {
+      if (next.is === 'watching') {
+        setScreenKey(next.key)
+        setProblem(next.why === undefined ? '' : ENDED_WORDS[next.why])
+        return setState(null)
+      }
       if (next.is !== 'over') {
         if (next.is === 'on') had.current = true
         return setState(next)
       }
       setState(null)
       setHands(null)
+      if (isScreen) {
+        // Nothing of the screen stays on the page.
+        setScreenKey(undefined)
+        setNow('connecting')
+        canvas.current?.getContext('2d')?.clearRect(0, 0, canvas.current.width, canvas.current.height)
+        return setProblem(SCREEN_WORDS[next.why] ?? ENDED_WORDS[next.why])
+      }
       setProblem(ENDED_WORDS[next.why])
       if (next.why !== 'closed' && next.why !== 'lost') had.current = false
     }))
-  }, [computer.id, shown.id])
+  }, [computer.id, shown.id, isScreen])
   useEffect(() => () => hands?.end(), [hands])
+  useEffect(() => {
+    if (!canShowVideo() || canvas.current === null || (isScreen && screenKey === undefined)) return
+    return watchWindow(windowSocketUrl(computer.id, shown.id, 'live'), canvas.current, setNow, screenKey)
+  }, [computer.id, shown.id, isScreen, screenKey])
+  // A whole screen is asked for at once: without that there is nothing to see.
+  useEffect(() => { if (isScreen && canShowVideo()) begin() }, [isScreen, begin])
   const wanted = useRef(take)
   useEffect(() => {
     if (!wanted.current || now !== 'live') return
@@ -97,22 +124,28 @@ export function useWindowScreen({ computer, shown, take, onOpen }: {
   const isOn = state?.is === 'on'
   const press = () => {
     if (isOn) return giveBack()
-    if (hands !== null) {
+    const isSeen = isScreen && state === null && hands !== null
+    if (isScreen && hands === null) return begin()
+    if (hands !== null && !isSeen) {
       hands.end()
       setHands(null)
       return setState(null)
     }
-    if (computer.control === undefined) return setProblem('Agentry Link on that computer does not offer control. It needs the newest version, on Windows.')
+    if (computer.control === undefined) return setProblem('Agentry Link on that computer does not offer control. It needs the newest version, and on Linux your whole screen shared (type w there).')
     if (!computer.control) return setProblem(TURN_ON)
+    if (isSeen) {
+      setProblem('')
+      return hands.send({ k: 'take' })
+    }
     begin()
   }
   const controlButton = (
     <Button
-      label={isOn ? 'Give back' : hands !== null ? 'Cancel' : 'Take control'}
+      label={isOn ? 'Give back' : isScreen && hands === null ? 'Ask to see it' : hands !== null && (state !== null || !isScreen) ? 'Cancel' : 'Take control'}
       icon={<Icon icon={CursorArrowRaysIcon} size="sm" />}
       size="sm"
       variant={isOn ? 'primary' : 'secondary'}
-      isDisabled={now !== 'live' && hands === null}
+      isDisabled={isScreen ? hands !== null && state === null && now !== 'live' : now !== 'live' && hands === null}
       onClick={press}
     />
   )
@@ -125,8 +158,9 @@ export function useWindowScreen({ computer, shown, take, onOpen }: {
     : now === 'unable' ? 'This browser cannot show this video. Try Chrome or Edge.'
       : now === 'none' ? 'No live picture of this window. On Linux, GNOME asks first on that computer. Your bots can still use the window.'
       : now === 'minimized' ? 'This window is minimized. Open it on that computer to see it.'
-        : now === 'closed' ? 'This window is not shared any more.'
-          : now === 'connecting' ? null : undefined
+        : now === 'closed' ? `This ${isScreen ? 'screen' : 'window'} is not shared any more.`
+          : isScreen && hands === null ? 'You are not watching this screen.'
+            : now === 'connecting' ? null : undefined
 
   const stage = (
     <>
@@ -136,13 +170,13 @@ export function useWindowScreen({ computer, shown, take, onOpen }: {
         <div role="status" {...stylex.props(styles.cover)}>
           {state.number === undefined ? <Spinner label="Asking that computer" /> : (
             <>
-              Allow this on that computer, if it shows the same number:
+              {isScreen && 'You ask to see the whole screen. '}Allow this on that computer, if it shows the same number:
               <strong {...stylex.props(styles.number)}>{state.number}</strong>
             </>
           )}
         </div>
       )}
-      {cover !== undefined && <div role="status" {...stylex.props(styles.cover)}>{cover ?? <><Spinner />Connecting to the window…</>}</div>}
+      {cover !== undefined && state?.is !== 'asking' && <div role="status" {...stylex.props(styles.cover)}>{cover ?? <><Spinner />{isScreen ? 'Connecting to the screen…' : 'Connecting to the window…'}</>}</div>}
     </>
   )
   const keyboardButton = isPhone && isOn ? (

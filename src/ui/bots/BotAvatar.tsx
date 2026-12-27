@@ -1,18 +1,25 @@
 'use client'
 
 /**
- * Agentry's own bot mascot: a glossy, softly shaded body (one of seven silhouettes) in the bot's colour with a face
- * (one of six expressions). At rest it only blinks now and then, each mascot on its own beat. When the pointer is over
+ * Agentry's own bot mascot: a softly shaded body in the bot's colour, with a shape, a texture and a face of its
+ * own. At rest it only blinks now and then, each mascot on its own beat. When the pointer is over
  * it, or over the row or button that holds it, it hops, sways, blinks faster and looks at the pointer. The selected
- * one perks up once and then breathes slowly. With reduced motion on it stays still.
+ * one perks up once and then breathes slowly. Inside `BotMoodContext` it shows what the bot does: small hops and busy eyes
+ * while it works, eyes up and a jump now and then when it needs you, asleep while paused. With reduced motion on it stays still.
  */
 import * as stylex from '@stylexjs/stylex'
-import { useEffect, useId, useRef, useState } from 'react'
-import type { Bot, BotMascotBody, BotMascotFace } from '@/api/types'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import type { Bot, BotMascotBody, BotMascotFace, BotMascotTexture } from '@/api/types'
 import { avatarOf } from '@/agents/avatar'
 import { HUES, type HueName } from '@/ui/brand/palette'
 import { usePrefersReducedMotion } from '@/ui/chat/use-reduced-motion'
-import { BODIES, FACES } from './mascot-shapes'
+import { ASLEEP, BODIES, FACES } from './mascot-shapes'
+import type { RoomStatus } from './room-status'
+
+export type BotMood = 'working' | 'needs you' | 'paused'
+/** What the bot does now, for the mascots inside (`WithStatusMark` gives it). */
+export const BotMoodContext = createContext<BotMood | undefined>(undefined)
+export const moodOf = (status: RoomStatus): BotMood | undefined => (status === 'available' ? undefined : status === 'queued' ? 'working' : status)
 
 export const BOT_MASCOT_BODIES: readonly { id: BotMascotBody; name: string }[] = [
   { id: 'pointer', name: 'Pointer' },
@@ -22,6 +29,22 @@ export const BOT_MASCOT_BODIES: readonly { id: BotMascotBody; name: string }[] =
   { id: 'drop', name: 'Drop' },
   { id: 'prism', name: 'Prism' },
   { id: 'comet', name: 'Comet' },
+  { id: 'ghost', name: 'Ghost' },
+  { id: 'cat', name: 'Cat' },
+  { id: 'bunny', name: 'Bunny' },
+  { id: 'bear', name: 'Bear' },
+  { id: 'cloud', name: 'Cloud' },
+  { id: 'star', name: 'Star' },
+  { id: 'flower', name: 'Flower' },
+  { id: 'cookie', name: 'Cookie' },
+  { id: 'heart', name: 'Heart' },
+  { id: 'droid', name: 'Droid' },
+  { id: 'egg', name: 'Egg' },
+  { id: 'hexagon', name: 'Hexagon' },
+  { id: 'sprout', name: 'Sprout' },
+  { id: 'mushroom', name: 'Mushroom' },
+  { id: 'gem', name: 'Gem' },
+  { id: 'pebble', name: 'Pebble' },
 ]
 
 export const BOT_MASCOT_FACES: readonly { id: BotMascotFace; name: string }[] = [
@@ -31,14 +54,37 @@ export const BOT_MASCOT_FACES: readonly { id: BotMascotFace; name: string }[] = 
   { id: 'wink', name: 'Wink' },
   { id: 'thoughtful', name: 'Thoughtful' },
   { id: 'surprised', name: 'Surprised' },
+  { id: 'happy', name: 'Happy' },
+  { id: 'laughing', name: 'Laughing' },
+  { id: 'cool', name: 'Cool' },
+  { id: 'cheeky', name: 'Cheeky' },
+  { id: 'smirk', name: 'Smirk' },
+  { id: 'shy', name: 'Shy' },
+  { id: 'determined', name: 'Determined' },
+  { id: 'grumpy', name: 'Grumpy' },
+  { id: 'dreamy', name: 'Dreamy' },
+  { id: 'starry', name: 'Starry eyes' },
+  { id: 'smitten', name: 'Heart eyes' },
+  { id: 'pixel', name: 'Pixel' },
+  { id: 'cyclops', name: 'One eye' },
+]
+
+export const BOT_MASCOT_TEXTURES: readonly { id: BotMascotTexture; name: string }[] = [
+  { id: 'glossy', name: 'Glossy' },
+  { id: 'plush', name: 'Plush' },
+  { id: 'clay', name: 'Clay' },
+  { id: 'metal', name: 'Metal' },
+  { id: 'spots', name: 'Spots' },
+  { id: 'stripes', name: 'Stripes' },
 ]
 
 const BOX = { xs: 20, sm: 28, md: 40, lg: 56, xl: 88 } as const
 
-export function botMascotOf(bot: Pick<Bot, 'id' | 'icon' | 'color' | 'mascot_body' | 'mascot_face'>) {
+export function botMascotOf(bot: Pick<Bot, 'id' | 'icon' | 'color' | 'mascot_body' | 'mascot_face' | 'mascot_texture'>) {
   return {
     body: bot.mascot_body ?? 'orb',
     face: bot.mascot_face ?? 'friendly',
+    texture: bot.mascot_texture ?? 'glossy',
     color: avatarOf(bot).color,
   } as const
 }
@@ -87,6 +133,30 @@ const glance = stylex.keyframes({
 })
 const tilt = stylex.keyframes({ '0%, 20%, 100%': { transform: 'rotate(0deg)' }, '8%, 14%': { transform: 'rotate(-5deg)' } })
 
+// What the bot does. Working: two quick hops, then a rest. Needs you: one high jump, then a long wait.
+const busy = stylex.keyframes({
+  '0%, 44%, 100%': { transform: 'translateY(0) scale(1, 1)' },
+  '5%, 27%': { transform: 'translateY(0.5px) scale(1.05, 0.94)' },
+  '13%, 35%': { transform: 'translateY(-2.4px) scale(0.97, 1.04)' },
+  '22%': { transform: 'translateY(0) scale(1.02, 0.98)' },
+})
+const reading = stylex.keyframes({
+  '0%, 100%': { transform: 'translate(-1.5px, 0.7px)' },
+  '40%': { transform: 'translate(1.5px, 0.7px)' },
+  '50%': { transform: 'translate(-1.5px, 1.3px)' },
+  '90%': { transform: 'translate(1.5px, 1.3px)' },
+})
+const callYou = stylex.keyframes({
+  '0%, 26%, 100%': { transform: 'translateY(0) scale(1, 1) rotate(0deg)' },
+  '4%': { transform: 'translateY(0.6px) scale(1.08, 0.9) rotate(0deg)' },
+  '11%': { transform: 'translateY(-4px) scale(0.95, 1.07) rotate(-6deg)' },
+  '18%': { transform: 'translateY(0.4px) scale(1.06, 0.93) rotate(3deg)' },
+})
+const doze = stylex.keyframes({
+  '0%, 100%': { transform: 'translateY(0) scale(1, 1) rotate(4deg)' },
+  '50%': { transform: 'translateY(0) scale(1.03, 0.95) rotate(5deg)' },
+})
+
 const styles = stylex.create({
   frame: { display: 'inline-grid', placeItems: 'center', flexShrink: 0 },
   svg: { overflow: 'visible' },
@@ -105,6 +175,11 @@ const styles = stylex.create({
     animationTimingFunction: 'cubic-bezier(.25,1.2,.4,1), ease-in-out',
     animationIterationCount: '1, infinite',
   },
+  working: { animationName: busy, animationDuration: '1.9s', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite' },
+  needsYou: { animationName: callYou, animationDuration: '3.4s', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite' },
+  asleep: { animationName: doze, animationDuration: '4.6s', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite' },
+  busyEyes: { animationName: reading, animationDuration: '1.6s', animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite' },
+  lookUp: { transform: 'translateY(-1.6px)' },
   gesture: { transformBox: 'fill-box', transformOrigin: 'center', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' },
   gFriendly: { animationName: widen },
   gCalm: { animationName: sigh },
@@ -121,16 +196,36 @@ const styles = stylex.create({
 const MARK_GESTURE = { friendly: styles.gFriendly, calm: styles.gCalm, curious: styles.gCurious, wink: styles.gWink, surprised: styles.gSurprised } as const
 const EYE_GESTURE = { thoughtful: styles.gThoughtful, curious: styles.gTilt } as const
 
+/** Short hairs that hang down, spread by a fixed rule so the server and the browser draw the same. */
+const FUR = (() => {
+  let seed = 7
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const hairs = (count: number) => Array.from({ length: count }, () => {
+    const [x, y, lean, long] = [next() * 20, next() * 18, (next() - 0.5) * 1.4, 1.2 + next() * 1.2]
+    return `M${x.toFixed(1)} ${y.toFixed(1)}q${(lean * 0.2).toFixed(1)} ${(long * 0.6).toFixed(1)} ${lean.toFixed(1)} ${long.toFixed(1)}`
+  }).join('')
+  return { dark: hairs(190), light: hairs(170) }
+})()
+
+/** The body's colour from the top left to the bottom right: where, how much of the bot's colour, and with what. */
+const STOPS: Record<'glossy' | 'clay' | 'metal', readonly (readonly [number, number, 'white' | 'black'])[]> = {
+  glossy: [[0, 62, 'white'], [0.5, 100, 'white'], [1, 66, 'black']],
+  clay: [[0, 84, 'white'], [0.55, 96, 'black'], [1, 80, 'black']],
+  // Bands of light and dark, as polished metal has.
+  metal: [[0, 72, 'black'], [0.2, 34, 'white'], [0.38, 88, 'white'], [0.54, 56, 'black'], [0.7, 82, 'white'], [0.84, 40, 'white'], [1, 52, 'black']],
+}
+
 /** The element whose hover wakes the mascot: the row, link or button around it, or the mascot itself. */
 function hoverHost(el: HTMLElement): HTMLElement {
   return el.closest<HTMLElement>('a, button, [role="button"], [role="link"], [role="menuitem"], [role="option"], li') ?? el
 }
 
 export function BotAvatar({
-  body = 'orb', face = 'friendly', color, size = 'md', label, isStill = false, isSelected = false,
+  body = 'orb', face = 'friendly', texture = 'glossy', color, size = 'md', label, isStill = false, isSelected = false,
 }: {
   body?: BotMascotBody | undefined
   face?: BotMascotFace | undefined
+  texture?: BotMascotTexture | undefined
   color: HueName
   size?: keyof typeof BOX
   label?: string | undefined
@@ -146,6 +241,8 @@ export function BotAvatar({
   const [awake, setAwake] = useState(false)
   const reduced = usePrefersReducedMotion()
   const moves = !isStill && !reduced
+  const mood = useContext(BotMoodContext)
+  const asleep = mood === 'paused'
   // Every mascot blinks on its own beat, from its own id so the server and the browser agree.
   const beat = [...id].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 9973, 7) / 9973
 
@@ -186,16 +283,17 @@ export function BotAvatar({
   const hue = HUES[color]
   const { d, face: [fx, fy, fs] } = BODIES[body] ?? BODIES.orb
   const shape = <path d={d} />
-  const { eyes, marks } = FACES[face] ?? FACES.friendly!
-  const lively = moves && awake
+  const { eyes, marks } = asleep ? ASLEEP : FACES[face] ?? FACES.friendly!
+  const lively = moves && awake && !asleep
+  const doing = !moves || lively ? undefined : mood === 'working' ? styles.working : mood === 'needs you' ? styles.needsYou : asleep ? styles.asleep : undefined
   return (
     <span ref={frame} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} {...stylex.props(styles.frame)}>
       <svg width={box} height={box} viewBox="0 0 40 40" aria-hidden="true" {...stylex.props(styles.svg)}>
         <defs>
           <linearGradient id={`${id}-fill`} x1="0.15" y1="0" x2="0.85" y2="1">
-            <stop offset="0" style={{ stopColor: `color-mix(in srgb, ${hue} 62%, white)` }} />
-            <stop offset="0.5" style={{ stopColor: hue }} />
-            <stop offset="1" style={{ stopColor: `color-mix(in srgb, ${hue} 66%, black)` }} />
+            {STOPS[texture === 'metal' || texture === 'clay' ? texture : 'glossy'].map(([offset, part, other]) => (
+              <stop key={offset} offset={offset} style={{ stopColor: `color-mix(in srgb, ${hue} ${part}%, ${other})` }} />
+            ))}
           </linearGradient>
           {/* Volume: the edges turn away from the light, the middle stays clear. */}
           <radialGradient id={`${id}-turn`} cx="0.42" cy="0.36" r="0.72">
@@ -207,26 +305,49 @@ export function BotAvatar({
             <stop offset="0" stopColor="white" stopOpacity="0.5" />
             <stop offset="1" stopColor="white" stopOpacity="0" />
           </radialGradient>
+          {texture === 'plush' && (
+            <pattern id={`${id}-tex`} width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d={FUR.dark} fill="none" stroke="black" strokeOpacity="0.2" strokeWidth="0.5" strokeLinecap="round" />
+              <path d={FUR.light} fill="none" stroke="white" strokeOpacity="0.3" strokeWidth="0.5" strokeLinecap="round" />
+            </pattern>
+          )}
+          {texture === 'spots' && (
+            <pattern id={`${id}-tex`} width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+              <g fill="white" fillOpacity="0.3"><circle cx="3" cy="3" r="2" /><circle cx="8.6" cy="8.4" r="1.5" /></g>
+            </pattern>
+          )}
+          {texture === 'stripes' && (
+            <pattern id={`${id}-tex`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)">
+              <rect width="8" height="3.4" fill="white" fillOpacity="0.26" />
+            </pattern>
+          )}
           {/* The body as it is drawn, with its rounded stroke, so the shading reaches the very edge. */}
           <mask id={`${id}-body`}>
             <g fill="white" stroke="white" strokeWidth="3" strokeLinejoin="round">{shape}</g>
           </mask>
         </defs>
-        <g {...stylex.props(styles.body, moves && isSelected && styles.selected, lively && styles.lively)}>
+        <g {...stylex.props(styles.body, moves && isSelected && styles.selected, doing, lively && styles.lively)} style={doing === undefined ? undefined : { animationDelay: `-${(beat * 3).toFixed(2)}s` }}>
           {/* The stroke in the body's own fill rounds every corner. */}
+          {/* Hairs all around the edge: a wide stroke cut into thin pieces. */}
+          {texture === 'plush' && <g fill="none" strokeLinejoin="round">
+            <g stroke={`color-mix(in srgb, ${hue} 74%, black)`} strokeWidth="5.4" strokeDasharray="0.7 0.5 0.4 0.8 0.9 0.4">{shape}</g>
+            <g stroke={`color-mix(in srgb, ${hue} 88%, white)`} strokeWidth="4.7" strokeDasharray="0.5 0.7 0.8 0.3 0.6 0.9 0.3">{shape}</g>
+          </g>}
           <g fill={`url(#${id}-fill)`} stroke={`url(#${id}-fill)`} strokeWidth="3" strokeLinejoin="round">{shape}</g>
           <g mask={`url(#${id}-body)`}>
+            {texture !== 'glossy' && texture !== 'clay' && texture !== 'metal' && <rect x="-2" y="-2" width="44" height="44" fill={`url(#${id}-tex)`} />}
             <rect width="40" height="40" fill={`url(#${id}-turn)`} />
-            <ellipse cx="13.5" cy="10" rx="11.5" ry="7.5" fill={`url(#${id}-sheen)`} transform="rotate(-24 13.5 10)" />
+            {texture !== 'metal' && <ellipse cx="13.5" cy="10" rx="11.5" ry="7.5" fill={`url(#${id}-sheen)`} opacity={texture === 'clay' ? 0.45 : 1} transform="rotate(-24 13.5 10)" />}
             {/* The glint of a glossy surface: one small, crisp highlight. */}
-            <ellipse cx="11" cy="8.4" rx="2.6" ry="1.35" fill="white" opacity="0.55" transform="rotate(-28 11 8.4)" />
+            {texture !== 'plush' && texture !== 'clay' && <ellipse cx="11" cy="8.4" rx="2.6" ry="1.35" fill="white" opacity={texture === 'metal' ? 0.8 : 0.55} transform="rotate(-28 11 8.4)" />}
           </g>
           <g transform={`translate(${fx} ${fy}) scale(${(fs * 1.22).toFixed(3)})`}>
-            <g ref={gazeRef} {...stylex.props(moves && styles.gaze)}>
+            <g {...stylex.props(mood === 'needs you' && styles.lookUp, moves && !lively && mood === 'working' && styles.busyEyes)}>
+            <g ref={gazeRef} {...stylex.props(moves && !asleep && styles.gaze)}>
               <g {...stylex.props(styles.gesture, moves && EYE_GESTURE[kind as keyof typeof EYE_GESTURE])} style={moves ? rhythm : undefined}>
               <g
                 fill="white"
-                {...stylex.props(styles.eye, moves && styles.blinking)}
+                {...stylex.props(styles.eye, moves && !asleep && styles.blinking)}
                 style={moves ? { animationDuration: lively ? '3.2s' : `${(5 + beat * 3).toFixed(2)}s`, animationDelay: lively ? '0s' : `-${(beat * 8).toFixed(2)}s` } : undefined}
               >
                 {eyes.map((eye, i) => eye.kind === 'open'
@@ -239,11 +360,12 @@ export function BotAvatar({
                 stroke="white"
                 strokeWidth="1.7"
                 strokeLinecap="round"
-                {...stylex.props(styles.gesture, moves && MARK_GESTURE[kind as keyof typeof MARK_GESTURE])}
+                {...stylex.props(styles.gesture, moves && (MARK_GESTURE[kind as keyof typeof MARK_GESTURE] ?? styles.gFriendly))}
                 style={moves ? rhythm : undefined}
               >
                 {marks.map((mark) => <path key={mark.d} d={mark.d} {...(mark.filled ? { fill: 'white', stroke: 'none' } : {})} />)}
               </g>
+            </g>
             </g>
           </g>
         </g>

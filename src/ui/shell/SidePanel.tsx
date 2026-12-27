@@ -3,7 +3,7 @@
 /**
  * The right panel slot of a page: the page content with an optional panel at
  * its end. Closed by default (the page owns `isOpen`). From 768px wide it is a
- * docked column beside the content; below that it is a drawer over the page.
+ * docked column beside the content, as wide as the person drags it; below that it is a drawer over the page.
  * Both have one close button: beside the title (a panel that hides the title shows its own).
  */
 import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer'
@@ -15,13 +15,17 @@ import { StackItem } from '@astryxdesign/core/Layout'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Layout, LayoutContent, LayoutPanel } from '@astryxdesign/core/Layout'
+import { percent, ResizeHandle, useResizable } from '@astryxdesign/core/Resizable'
+import { pixel } from '@astryxdesign/core/Table'
 import { VStack } from '@astryxdesign/core/VStack'
 import * as stylex from '@stylexjs/stylex'
-import type { ReactNode } from 'react'
+import { type ReactNode, type RefObject, useRef } from 'react'
 
 /** Below this width the panel is a drawer (the shell's mobile breakpoint). */
 export const NARROW_QUERY = '(max-width: 767.98px)'
 const PANEL_WIDTH = 360
+const PANEL_MIN = 320
+const PANEL_MAX = 960
 
 const styles = stylex.create({
   // Fill the slot and never grow past it: long one-line rows (tool results) truncate instead of widening the page.
@@ -33,10 +37,23 @@ const styles = stylex.create({
   scroll: { minBlockSize: 0, minInlineSize: 0, maxInlineSize: '100%' },
 })
 
+/** The docked column. Drag its edge (or use the arrow keys on it); the width is remembered in this browser, for each `sizeId`. */
+function DockedPanel({ sizeId, width, title, page, children }: { sizeId: string; width: number; title: string; page: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+  // The page beside it keeps at least a third.
+  const region = useResizable({ defaultSize: width, minSize: PANEL_MIN, maxSize: percent(66, { max: pixel(PANEL_MAX) }), containerRef: page, autoSaveId: `agentry-${sizeId}` })
+  return (
+    <>
+      <ResizeHandle resizable={region} isReversed hasDivider isAlwaysVisible={false} label={`Resize ${title.toLowerCase()}`} />
+      <LayoutPanel resizable={region} isScrollable label={title} role="complementary" padding={4}>{children}</LayoutPanel>
+    </>
+  )
+}
+
 export function SidePanelLayout({
   title,
   isTitleHidden = false,
   width = PANEL_WIDTH,
+  sizeId = 'page-panel',
   isOpen,
   onOpenChange,
   panel,
@@ -47,8 +64,10 @@ export function SidePanelLayout({
   title: string
   /** The panel shows its own heading; `title` still names it. */
   isTitleHidden?: boolean
-  /** The docked column's width (the drawer's too); wide content such as a screen asks for more. */
+  /** The docked column's width until the person drags it (the drawer's too); wide content such as a screen asks for more. */
   width?: number
+  /** What the dragged width is remembered for; content that needs another width gives its own. */
+  sizeId?: string
   isOpen: boolean
   onOpenChange(isOpen: boolean): void
   panel: ReactNode
@@ -57,9 +76,11 @@ export function SidePanelLayout({
   children: ReactNode
 }) {
   const narrow = useMediaQuery(NARROW_QUERY)
+  const page = useRef<HTMLDivElement>(null)
   return (
     <>
       <Layout
+        ref={page}
         xstyle={styles.frame}
         padding={0}
         content={
@@ -69,7 +90,7 @@ export function SidePanelLayout({
         }
         end={
           isOpen && !narrow ? (
-            <LayoutPanel width={width} hasDivider isScrollable label={title} role="complementary" padding={4}>
+            <DockedPanel key={sizeId} sizeId={sizeId} width={width} title={title} page={page}>
               <VStack gap={4}>
                 {!isTitleHidden && (
                   <HStack gap={2} vAlign="center">
@@ -79,7 +100,7 @@ export function SidePanelLayout({
                 )}
                 {panel}
               </VStack>
-            </LayoutPanel>
+            </DockedPanel>
           ) : undefined
         }
       />

@@ -1,6 +1,6 @@
 'use client'
 
-/** One of the person's own computers: a window it shares, live, with Take control. */
+/** One of the person's own computers: a window it shares, or its whole screen, live, with Take control. */
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
@@ -40,7 +40,8 @@ export function SharedWindowPage({ computerId }: { computerId: string }) {
   const { list, failed } = useOwnComputers(POLL_MS)
 
   const computer = list?.data.find((one) => one.id === computerId)
-  if (computer !== undefined && computer.connected && computer.windows.length > 0) return <Windows computer={computer} />
+  const shared = computer === undefined ? [] : allShared(computer)
+  if (computer !== undefined && computer.connected && shared.length > 0) return <Windows computer={computer} shared={shared} />
   return (
     <VStack xstyle={styles.page}>
       <TopBar title={computer?.name ?? 'Your computer'} menu={[]} />
@@ -48,8 +49,8 @@ export function SharedWindowPage({ computerId }: { computerId: string }) {
         {list === null && !failed ? <Spinner label="Loading" /> : (
           <EmptyState
             icon={<Icon icon={ComputerDesktopIcon} />}
-            title={computer === undefined ? (failed ? 'Agentry does not answer' : 'This computer is not connected') : computer.connected ? 'Shares no window' : 'Not connected'}
-            description={computer === undefined ? undefined : computer.connected ? 'Tick a window in Agentry Link on that computer.' : 'Open Agentry Link on that computer.'}
+            title={computer === undefined ? (failed ? 'Agentry does not answer' : 'This computer is not connected') : computer.connected ? 'Shares nothing' : 'Not connected'}
+            description={computer === undefined ? undefined : computer.connected ? 'Tick a window, or your whole screen, in Agentry Link on that computer.' : 'Open Agentry Link on that computer.'}
             actions={<Button label="Back to Sandboxes" href={href('/sandboxes')} />}
           />
         )}
@@ -58,17 +59,23 @@ export function SharedWindowPage({ computerId }: { computerId: string }) {
   )
 }
 
-function Windows({ computer }: { computer: OwnComputer }) {
-  const first = computer.windows.find((one) => !one.minimized && one.parent === undefined) ?? computer.windows[0]!
+/** Its windows, then its whole screens. */
+const allShared = (computer: OwnComputer): SharedWindow[] => [
+  ...computer.windows,
+  ...(computer.screens ?? []).map((one) => ({ id: one.id, title: one.title, app: '', minimized: false, isScreen: true })),
+]
+
+function Windows({ computer, shared }: { computer: OwnComputer; shared: readonly SharedWindow[] }) {
+  const first = shared.find((one) => !one.minimized && one.parent === undefined) ?? shared[0]!
   const [picked, setPicked] = useState<SharedWindow>(first)
   /** Take control at once: the person had it in the window this one belongs to. */
   const [take, setTake] = useState(false)
-  const shown = computer.windows.find((one) => one.id === picked.id) ?? picked
+  const shown = shared.find((one) => one.id === picked.id) ?? picked
   const open = useCallback((next: SharedWindow, withControl: boolean) => { setTake(withControl); setPicked(next) }, [])
-  return <LiveWindow key={shown.id} computer={computer} shown={shown} take={take} onOpen={open} />
+  return <LiveWindow key={shown.id} computer={computer} shared={shared} shown={shown} take={take} onOpen={open} />
 }
 
-function LiveWindow({ computer, shown, take, onOpen }: { computer: OwnComputer; shown: SharedWindow; take: boolean; onOpen(next: SharedWindow, withControl: boolean): void }) {
+function LiveWindow({ computer, shared, shown, take, onOpen }: { computer: OwnComputer; shared: readonly SharedWindow[]; shown: SharedWindow; take: boolean; onOpen(next: SharedWindow, withControl: boolean): void }) {
   const href = useSectionHref()
   const isPhone = useIsPhone()
   const screen = useWindowScreen({ computer, shown, take, onOpen })
@@ -79,8 +86,8 @@ function LiveWindow({ computer, shown, take, onOpen }: { computer: OwnComputer; 
       isLabelHidden
       size="sm"
       value={shown.id}
-      options={(computer.windows.some((one) => one.id === shown.id) ? computer.windows : [shown, ...computer.windows]).map((one) => ({ value: one.id, label: windowName(one) }))}
-      onChange={(id) => { const next = computer.windows.find((one) => one.id === id); if (next !== undefined) onOpen(next, false) }}
+      options={(shared.some((one) => one.id === shown.id) ? shared : [shown, ...shared]).map((one) => ({ value: one.id, label: windowName(one) }))}
+      onChange={(id) => { const next = shared.find((one) => one.id === id); if (next !== undefined) onOpen(next, false) }}
     />
   )
   const back = <IconButton label="Back to Sandboxes" icon={<Icon icon={ChevronLeftIcon} size="sm" />} size="sm" variant="ghost" href={href('/sandboxes')} />

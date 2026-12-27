@@ -54,6 +54,7 @@ import { createBrowserHost } from './browser-host.mjs'
 import { startBrowserServer } from './browser-mcp.mjs'
 import { createSharing } from './sharing.mjs'
 import { createAgentSetup, prepareAgentPaths } from './agent-setup.mjs'
+import { CAPTURE_KEY_WORDS, createCapture } from './capture.mjs'
 import { agentEnv } from './env.mjs'
 import { findProgram, hostPathOf } from './shell-path.mjs'
 import { nodeBinaryFor, screenDriverFor, resolvePaths } from './paths.mjs'
@@ -105,6 +106,10 @@ function run() {
     apiUrl: () => handle?.apiUrl,
     headers: () => handle ? { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } : {},
     onChange: () => { tray?.refresh(trayState()); void screenEscape.sync().catch((error) => console.error(`The key that stops bots does not work: ${error.message}`)) },
+  })
+  const capture = createCapture({
+    electron, dir: linkDir(resources, { dev }), show: () => lifecycle.onSecondInstance(),
+    page: () => { const contents = windows?.get()?.webContents; return contents && /^https?:/.test(contents.getURL()) ? contents : undefined },
   })
   const screenEscape = createScreenEscape({ electron, dir: linkDir(resources, { dev }), screen: screenState })
   let agentSetup = null
@@ -231,6 +236,7 @@ function run() {
     ports: handle === null ? undefined : { api: new URL(handle.apiUrl).port, web: new URL(handle.webUrl).port },
     autostart: settings.autostart, features: settings.features, known: KNOWN_FEATURES, ui: settings.ui,
     windows: sharedNow(),
+    capture: capture.can ? { on: settings.capture, keys: CAPTURE_KEY_WORDS } : undefined,
     screen: screenState.get().available ? { busy: screenState.get().busy, stopped: screenState.get().stopped } : undefined,
     handlers: {
       open: () => lifecycle.onSecondInstance(),
@@ -245,6 +251,12 @@ function run() {
       },
       ui: async (scope) => { applySettings({ ui: scope }); await handle?.update({ ui: scope }); windows?.get()?.webContents.loadURL(handle.webUrl) },
       autostart: (on) => { applySettings({ autostart: on }); setAutostart(on, process.platform, { app, fs, home: homedir(), exec: process.env.APPIMAGE ?? process.execPath }) },
+      capture: (on) => {
+        const done = capture.set(on)
+        if (!done) dialog.showErrorBox('Capture', `Another program uses ${CAPTURE_KEY_WORDS}.`)
+        applySettings({ capture: on && done })
+        tray?.refresh(trayState())
+      },
       feature: async (id, on) => {
         const features = on ? [...new Set([...settings.features, id])] : settings.features.filter((f) => f !== id)
         applySettings({ features })
@@ -502,6 +514,7 @@ function run() {
       Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate({ platform: process.platform, handlers: { servers: h.manageConnections, modelKey: h.modelKey, workspaceFolder: h.workspaceFolder, quit: h.quit } })))
     }
     tray = createTray({ Tray, Menu, nativeImage, icon: join(here, 'assets', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png') }, trayState())
+    if (settings.capture && !capture.set(true)) console.error(`capture: another program uses ${CAPTURE_KEY_WORDS}`)
     if (!flag('--hidden')) windows.create()
     void move.tidy()
     void shareWindows.follow()

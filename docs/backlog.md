@@ -14,21 +14,21 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 
 Agreed with the user 2026-12-27. Each one is described in its section below.
 
-1. Release what is on `develop` (section 2).
-2. Search in the messages of all chats (Chats, documents and files).
-3. The Ctrl+K menu (Chats, documents and files).
-4. The web app on the phone, with notifications (Phone).
-5. Capture a window into a chat (Desktop app).
+1. Agentry Link: the whole screen on a real Fedora laptop (built 2026-12-27, tried only in a container).
 
 ## 1. To try
 
 Built and tested, but not yet tried for real.
 
+- [ ] A project's instructions for an agent on another server (LangGraph, CrewAI): it does not get them, and the project page does not say so.
+
 **Needs the user**
 - [ ] The microphone in the Windows app, and ten sentences with names and numbers. S.
+- [ ] Ctrl+Shift+Space in Excel, a browser and a program on a second monitor (Windows). S.
 - [ ] Esc twice on a real keyboard while an agent works in a shared window (Windows). S.
 - [ ] Ctrl+Super+Esc, and bots' own display, on the user's own Fedora with a real monitor. S.
 - [ ] A real laptop with Agentry Link, through Agentry, with a real model. S.
+- [ ] Notifications on the user's iPhone: Add to Home Screen, sign in there once, turn them on, a test, a tap. S.
 - [ ] A shared window in Agentry on a real iPhone: the video, a tap, scrolling, the keyboard, zooming with two fingers. S.
 - [ ] Shared windows on a second monitor, also with another scale. S.
 - [ ] Agentry and a bot in Telegram with a real account. S.
@@ -52,7 +52,7 @@ Built and tested, but not yet tried for real.
 
 ## 2. Before other people use it
 
-- [ ] **Release.** The last releases are web 0.7.0, API 0.8.0 and sandbox 0.6.0; everything since is only on `develop`. Order: sandbox, API, web. S.
+- [ ] **Release.** The last releases are web 0.12.0, API 0.9.0 and sandbox 0.7.0 (2026-12-27); everything since is only on `develop`. Order: sandbox, API, web. S.
 - [ ] Publish the images of Tracepage (`0.2.0`) and Agent dock (`0.1.0`): Install in the desktop app works only then. S.
 - [ ] **Switch off the stored Claude sign-in** where anyone but the owner uses a deployment: Anthropic does not allow developers to store or pass on other people's Claude credentials. Each person signs in in their own sandbox's Terminal, or uses an API key. S.
 - [ ] **A separate user for coding agents in a sandbox**, so that they can work beside Vault secrets without reading them (today they do not start there, unless Run beside Vault secrets is on). M.
@@ -64,40 +64,32 @@ Built and tested, but not yet tried for real.
 - [ ] A signing certificate in the owner's name (Azure's is not for Malaysia), then updates that install themselves, for the desktop app and Agentry Link. M.
 - [ ] Company sign-in (Keycloak) in the desktop app. M.
 - [ ] Finish `.github/workflows/desktop.yml`: it cannot check out the API, the sandbox service and DSH yet. S.
-- [ ] The API's own tests do not run in its CI, neither `pnpm test` nor `pnpm test:no-bots`: they need a DSH checkout and the sandbox repo. S.
-- [ ] A fence for **Claude Code and Codex on This computer**: Gemini CLI, OpenCode and the others can write only inside the chat's folder, these two follow only their own rules. Then: folders nobody may read (`~/.ssh`, `~/.aws`, browser profiles, Agentry's data), a question for a write outside the folder instead of a silent refusal, `HostComputerProvider.confinement()` from the real probe, an allow-list for the network, and work that is not trusted in a container with a copy of the folder. M to L.
-- [ ] A bot's shell must not reach the local API as its owner. S.
+- [ ] The fence on This computer (built 2026-12-27), what is left: on **Windows** a command of a bot, Claude Code or Codex can still read keys and Agentry's data (DSH's Windows sandbox and Landlock limit writing only); a question instead of a refusal when a file tool wants a private file; `HostComputerProvider.confinement()` from the real probe; an allow-list for the network; work that is not trusted in a container with a copy of the folder. macOS is written and not tried. M to L.
 - [ ] Reading and drafting only, for mail and calendar work that runs without a person. M.
 
 ## 3. Next, by area
 
 **Your computers and Agentry Link** (designs: `2026-12-25-your-computers-design.md`; in agentry-sandbox `2026-12-24-agentry-link-design.md`, `2026-12-24-agentry-link-control-design.md`, `2026-12-25-agentry-link-linux-design.md`)
 - [ ] Live video and control by hand of a shared window of a Linux computer. M.
-- [ ] The screen icon and its list (a bot's chat has them) in the other chats too: the shared window an agent works in, live beside the chat. S.
+- [ ] Tell the agent which window the person looks at in a chat that is not a bot's (a bot gets it as `screen` with each message). S.
 - [ ] The brain plugin on its own (repo `agentry-brains`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
-- [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
-- [ ] A bot with Claude Code as its brain that another bot asks still answers with its Agentry model. M.
+- [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; in the desktop app a bot asked by another bot still answers with its Agentry model; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
 - [ ] The locked room can reach services on the server's own localhost, and has no memory limit. M.
-- [ ] A chat made for Claude Code or Codex (in a sandbox of its own) has no Vault secrets, also when the person changes it back to Agentry later. Give them back then. S.
-- [ ] New chats with Claude Code count towards the limit of sandboxes (5 by default): one shared sandbox for them with a folder each, or a higher limit for sandboxes that sleep. S.
-- [ ] The API still names a bot's sandbox "Wren's computer"; it should say desktop or sandbox. S.
-- [ ] Setting up a sandbox downloads packages without a time limit; on a slow network it hangs. S.
 - [ ] Pick a screen for a chat that Claude Code or Codex runs: they get the note, but only Claude Code on This computer has the tools for your computers. S.
 - [ ] Codex and the other agents as brain get the computer tools; today Agentry's own loop, and Claude Code on This computer. M.
-- [ ] A computer connected while a chat is open: its tools come only when the chat is loaded again. S.
 - [ ] Share this computer with a server that is not home, and from the browser. M.
 - [ ] Control from far away: always allow a browser, but with a passkey each time; keep the laptop awake. M.
 - [ ] Copy and paste between computers by a button, 30 pictures a second, phone, WebRTC if needed. M.
-- [ ] Agentry Link, whole screen and apps (agreed with the user 2026-12-27; write the design after Claude Code works as a brain). The person: each display has its own tick, watch and control from the browser; off after each start of Link, a border while somebody watches, a new browser is allowed on the computer first, ends when the computer locks or after an hour without a viewer. Bots: never the whole screen, but apps they ask for ("May I use GridCraft on LAPTOP?": this chat or always), which Link opens; all windows of an allowed app. One switch on the computer first, off by default; never terminals; browsers and mail are asked in each chat. L.
+- [ ] Agentry Link, whole screen: on the page of the sandbox service itself, and a name for each allowed browser with Remove. Windows and GNOME are done (2026-12-27); try both on a real screen, with two displays and a scale over 100%. M. On GNOME: letters that are not on that computer's keyboard are lost (é on a US one; GNOME's clipboard portal could paste them), and the desktop app on Linux has no whole screen yet, only Link in the terminal. M.
+- [ ] Agentry Link, programs on request: Calculator and other programs of its kind cannot be asked for, because their windows all belong to `ApplicationFrameHost`; the window inside (`Windows.UI.Core.CoreWindow`) names the real program. Needs a real desktop to try. Settings stays refused on purpose. S.
 - [ ] A display for agents on Windows: needs a display driver installed once by an administrator, such as Virtual Display Driver (MIT, signed). Offered, never installed silently, tried only with the user's yes. L.
 - [ ] Their own display on Linux: live beside the chat, typing in the background into the text editor, the same in Link. M.
 - [ ] GNOME 50 and newer: no pictures, keys or mouse, because the CUA driver's extension ends whole sessions there (trycua/cua 3985). Wait for them, or take the picture through GNOME's own question (portal ScreenCast). M.
-- [ ] Link for Linux: live video M, dialogs that come with their window S, LibreOffice by cell names M, control by hand L, KDE M, and text typed in front can land in the window the person clicks (2 of 8 tries before Link waited for the person; measure again) S.
-- [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the screen stays on while somebody watches S; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
+- [ ] Link for Linux: live video M, dialogs that come with their window S, LibreOffice by cell names M, control by hand of one window L (the whole screen has it), KDE M, and text typed in front can land in the window the person clicks (2 of 8 tries before Link waited for the person; measure again) S.
+- [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
 
 **Agents and brains** (`docs/brain.md`)
 - [ ] The locked room of a chat without a sandbox (API `src/coding/room.ts`): in Docker (its defaults do not allow bubblewrap; such a chat gets a sandbox today), Codex and the other agents in it, no way to services on the server itself, and a limit on memory. M.
-- [ ] The brain of a chat is remembered in this browser only; keep it on the server. M.
 - [ ] Change the brain in the middle of a chat, with what was said so far. L.
 - [ ] A backup model or brain when the main one is down, and a line that says who answered. S to M.
 - [ ] Cheaper models for side jobs: titles, summaries, finding tools, learning. S to M.
@@ -109,19 +101,17 @@ Built and tested, but not yet tried for real.
 - [ ] Prompt size: log the real tools of one saved agent and what each costs, before deciding what to cut. S.
 - [ ] Big MCP servers: load on demand also for servers a chat brings itself and for Composio; the Tools tab says "6 of 94 tools". M.
 - [ ] Longer chains of agents that hand work on, and one way of working for every hand-over (delegation, room queue, schedules). L.
-- [ ] After a helper reports, the chat sometimes adds an empty message; the cause is in DSH (two wake-ups). Needs a fix there. S.
 - [ ] A helper cannot ask the person a question (DSH refuses it); its live steps are not replayed. M.
 
 **Agentry and bots**
+- [ ] Bot looks: see the furry and metal bots in the real Office on a computer with a graphics card, how smooth many of them are on a phone, and the furry ones on the light theme (tried so far: a page with all 23 in 3D, dark). Hats and other things to wear. S.
 - [ ] Agentry in new chats and workflow steps has no memory: let it read the bot's notes. S to M.
 - [ ] Telegram and other channels: files and pictures both ways, the answer as it is written, and the later result of work handed to a helper. M.
 - [ ] In Bot mode and Telegram, Agentry points to the button for setup work: let it hand that work over. Decide whether it may run workflows and cards there. M.
 - [ ] One tool per family for the big groups that still load in full: Manage Agentry (about 3,700 tokens), sandboxes, routines, apps. M.
 - [ ] Agentry and the `agent_*` tools know nothing about learning: turn it on for an agent; list, approve and forget its notes and skills. M.
 - [ ] Goals and long work with many helpers (DSH's goals and `workflow` tool). M.
-- [ ] Choose which tools Agentry has in each place. M.
 - [ ] The page a message comes from: also with bots off, and with the open dialog or drawer. S.
-- [ ] Its Tools page adds the tokens of both places, and its Overview misses the add-ons it has by default. S.
 - [ ] Only the 200 newest bot chats of a person are listed; "Only some bots" has no search. S.
 - [ ] Move bots: Kanban cards, workflows, tool presets and add-ons stay behind; moving again after Undo makes a second copy. M.
 - [ ] Pause for agents (bots have it); Retry in bot chats and with attachments; the raw error behind Details on a problem. S to M.
@@ -146,11 +136,9 @@ Built and tested, but not yet tried for real.
 - [ ] Office previews in the desktop app: LibreOffice as a download at first use (190 to 250 MB); fonts such as Arial in the Docker image. M.
 - [ ] Changed files and background jobs are forgotten when the API restarts. M.
 - [ ] Pictures in the result of a shell command (needs a change in the API's contract and DSH). M.
-- [ ] Search in the messages of all chats (the API has `session_search`, the web has no page for it). M.
-- [ ] Ctrl+K menu: go to any chat, bot, page or setting, and start the common actions. Uses the search in all chats once it is there. S to M.
-- [ ] Snooze a chat or a request in the Inbox until a time; it comes back by itself, can be seen while it sleeps, and can be woken early. S to M.
+- [ ] A notification when something snoozed in the Inbox is back; a problem cannot be snoozed yet. S.
+- [ ] In the Ask Agentry button, a click on a helper's bar does nothing: there is no panel to open there. S.
 - [ ] Attach files and pictures to the answer of an agent's question. S to M.
-- [ ] A very long paste becomes a text file on the message, with a way to paste it as text. S.
 - [ ] Pick an element: click a part of a website, slide or preview and say what to change; the agent gets that part. Together with pointing at a part of a mini app. M.
 - [ ] `@` for files, folders, addresses and changes; Copy link on a chat's row. S to M.
 - [ ] Preview of a sandbox's port: an address of its own, live reload, E2B, opening by itself. M.
@@ -173,7 +161,7 @@ Built and tested, but not yet tried for real.
 
 **Learning**
 - [ ] In a chat of an agent that learns, `skill_create` still saves to the library; it should become one of that agent's learned skills. S.
-- [ ] Skills that a schedule uses can be archived (`protectedNames` is never filled); model calls for learning and helpers are missing in Usage and in the limits; chats from before 29 November are not searched; a correction cannot change a skill's extra files. M.
+- [ ] Model calls for learning and helpers are missing in Usage and in the limits; chats from before 29 November are not searched; a correction cannot change a skill's extra files. M.
 - [ ] Later: a cheap model asks first whether a review is worth it; a new skill is tried in a sandbox before it is trusted; skills are scored by their results; good ones are proposed to the team.
 
 **Vault and settings**
@@ -191,7 +179,7 @@ Built and tested, but not yet tried for real.
 - [ ] macOS: sharing windows and folders, the build, signing. Configured only, never built. L.
 - [ ] The computer stays awake while bots work, with a rule for the battery. S. Schedules missed during sleep run once afterwards (check DSH first). S to M.
 - [ ] A copy of a connected folder that works while the PC sleeps. L.
-- [ ] Capture a window into a chat: a shortcut in any app puts a picture of its window, the app's name, the title and the text it offers into the message box; the person still presses send. Off until turned on, and the text can be left out. Later: drag a box around a part of the screen. Windows first, then Linux (Wayland needs a way for each desktop). T3 Code has it (`docs/user/snap-shot.md` there). M to L.
+- [ ] Capture a window into a chat (Ctrl+Shift+Space, Windows, built 2026-12-27): also the text the window offers, with a switch to leave it out; a box around a part of the screen; your own keys; then Linux, where Wayland asks before each picture and the keys must go through GNOME. M.
 - [ ] Undo for bots that change real folders, through a hidden git copy. For any file, also documents and sheets, and folders that are no git project. In a sandbox the same button could use a workspace snapshot made before the work. T3 Code (MIT) does it for git projects: read `apps/server/src/checkpointing` and `apps/server/src/vcs` there for the difficult cases, and write our own small version. M to L.
 - [ ] A fence that also stops reading and the network on Windows, with Microsoft MXC (recent Windows 11 only, sends telemetry). Try it first. M.
 - [ ] Bot rooms and replays are not in the shared tests for SQLite; Settings still offers channels that cannot work there. S.
@@ -200,19 +188,17 @@ Built and tested, but not yet tried for real.
 - [ ] Code and comments still say "coding tool" for an agent; rename them. S.
 
 **Voice** (`2026-12-25-voice-design.md`)
-- [ ] A list of the person's own words, applied after the model: single digits and names come out wrong. S.
 - [ ] A pause to think becomes a full stop. S.
 - [ ] Reading aloud in the Linux desktop app (`enable-speech-dispatcher`). S.
 
 **Phone**
-- [ ] Install the web app on the phone, and notifications there for "needs you" and finished runs. M.
+- [ ] Notifications: Approve and Deny on the notification itself (Android and computers; an iPhone has no buttons there). S.
+- [ ] Notifications of the desktop app itself; its window has no push service, so the shell must show them. S.
 
 
 **Who did what** (design: `2026-12-26-branches-design.md`)
-- [ ] The picture of subagents inside a bot's chat and in the Ask Agentry button; a bot's Tasks tab has it. S.
 - [ ] Kanban cards and published sites on the bots Board. A card belongs to a saved agent, so first decide which bot it counts for. M.
 - [ ] How full each agent's memory is, as a bar: the model's limit is not known for every model. S once it is.
-- [ ] **Folders of deleted chats** (2026-12-26): a chat that Claude Code or Codex runs without a sandbox works in `this-computer/chats/<id>` of its owner. Deleting the chat leaves that folder; Storage's clean-up should take it like other chats' folders.
 
 ## 4. Big or later
 

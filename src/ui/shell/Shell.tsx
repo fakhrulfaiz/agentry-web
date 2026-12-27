@@ -1,16 +1,19 @@
 'use client'
 
 import { AppShell } from '@astryxdesign/core/AppShell'
-import { BookOpenIcon, BuildingOffice2Icon, ChatBubbleLeftRightIcon, ClockIcon, GlobeAltIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, UserGroupIcon, ViewColumnsIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
 import { BotIcon } from '@/ui/icons/BotIcon'
-import { WorkflowIcon } from '@/ui/icons/WorkflowIcon'
 import { useSkillsLoader } from '@/skills/skills-store'
 import { AskAgentryLauncher } from './AskAgentryLauncher'
+import { CaptureReceiver } from './capture'
+import { CommandMenu } from './CommandMenu'
 import { FeaturesProvider, useFeature } from './features'
+import { OpenFromNotification } from './OpenFromNotification'
+import { BOT_PAGES, CHAT_PAGES } from './pages'
 import { NavRail, type RailItem } from './NavRail'
 import { PhoneBar, PhoneBarProvider } from './PhoneBar'
 import { Sidebar } from './Sidebar'
@@ -40,32 +43,11 @@ function Rail() {
   const chatOn = useFeature('chat')
   // Showing only bots keeps the rail on the bots' pages; showing only chats leaves them out.
   const inBots = botsOn && (pathname.startsWith('/bots') || !chatOn)
-  const pages: Array<Omit<RailItem, 'isCurrent' | 'startsGroup' | 'page'> & { at: string }> = inBots
-    ? [
-        { id: 'office', label: 'Office', href: '/bots/office', at: '/bots/office', icon: BuildingOffice2Icon },
-        { id: 'kanban', label: 'Kanban', href: '/bots/kanban', at: '/bots/kanban', icon: ViewColumnsIcon },
-        { id: 'routines', label: 'Routines', href: '/bots/scheduled', at: '/bots/scheduled', icon: ClockIcon },
-        { id: 'files', label: 'Files', href: '/bots/files', at: '/bots/files', icon: RectangleStackIcon },
-        { id: 'published', label: 'Published', href: '/bots/published', at: '/bots/published', icon: GlobeAltIcon },
-        { id: 'apps', label: 'Apps', href: '/bots/apps', at: '/bots/apps', icon: PuzzlePieceIcon },
-        { id: 'computers', label: 'Sandboxes & computers', href: '/bots/computers', at: '/bots/computers', icon: ServerStackIcon },
-        { id: 'memory', label: 'Memory', href: '/bots/memory', at: '/bots/memory', icon: BookOpenIcon },
-      ]
-    : [
-        { id: 'agents', label: 'Agents', href: '/agents', at: '/agents', icon: UserGroupIcon },
-        { id: 'kanban', label: 'Kanban', href: '/kanban', at: '/kanban', icon: ViewColumnsIcon },
-        { id: 'workflows', label: 'Workflows', href: '/workflows', at: '/workflows', icon: WorkflowIcon },
-        { id: 'scheduled', label: 'Scheduled', href: '/scheduled', at: '/scheduled', icon: ClockIcon },
-        { id: 'artifacts', label: 'Artifacts', href: '/artifacts', at: '/artifacts', icon: RectangleStackIcon },
-        { id: 'published', label: 'Published', href: '/published', at: '/published', icon: GlobeAltIcon },
-        { id: 'plugins', label: 'Plugins', href: '/plugins', at: '/plugins', icon: PuzzlePieceIcon },
-        { id: 'sandboxes', label: 'Sandboxes', href: '/sandboxes', at: '/sandboxes', icon: ServerStackIcon },
-        { id: 'memory', label: 'Memory', href: '/memory', at: '/memory', icon: BookOpenIcon },
-      ]
+  const pages = inBots ? BOT_PAGES : CHAT_PAGES
   const items: RailItem[] = [
     ...(chatOn ? [{ id: 'chats', label: 'Chats', href: '/', icon: ChatBubbleLeftRightIcon, isCurrent: !inBots } satisfies RailItem] : []),
     ...(botsOn ? [{ id: 'bots', label: 'Bots', href: '/bots', icon: BotIcon, isCurrent: inBots } satisfies RailItem] : []),
-    ...pages.map(({ at, ...page }, index): RailItem => ({ ...page, page: true, isCurrent: pathname.startsWith(at), ...(index === 0 ? { startsGroup: true } : {}) })),
+    ...pages.map((page, index): RailItem => ({ ...page, page: true, isCurrent: pathname.startsWith(page.href), ...(index === 0 ? { startsGroup: true } : {}) })),
   ]
   return <NavRail items={items} pagesKey={inBots ? 'bots' : 'chats'} />
 }
@@ -117,6 +99,9 @@ export function Shell({ identity, settings, features, children }: { identity: Sh
         </div>
       </div>
       </PhoneBarProvider>
+      <CommandMenu />
+      <OpenFromNotification />
+      <CaptureReceiver />
       <AskAgentryLauncher Chat={(features ?? ALL_FEATURES_ON).bots ? AgentryDrawerChat : undefined} />
       <Suspense fallback={null}>
         <SettingsDialog identity={identity} {...settings} />

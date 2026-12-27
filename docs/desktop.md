@@ -58,13 +58,13 @@ The microphone in a message box works for Agentry's own page only, in the window
 
 ## Tray
 
-Closing the window hides it; Agentry keeps running. The tray icon has Open, Model key, Workspace folder..., Server, Start at login (on by default), Features (Bots) and Quit. Quit stops both background processes. Launching the app again while it runs shows the existing window.
+Closing the window hides it; Agentry keeps running. The tray icon has Open, Model key, Workspace folder..., Server, Capture the window in front with Ctrl+Shift+Space (Windows, off by default: `capture.mjs` takes the picture and hands it to the page), Start at login (on by default), Features (Bots) and Quit. Quit stops both background processes. Launching the app again while it runs shows the existing window.
 
 If the API or the web process stops, it restarts after 1 s, 2 s, 4 s and then every 5 minutes; the window shows Reconnecting meanwhile. If the app itself is killed, the background processes end within a few seconds.
 
 ## Where things live
 
-- Data directory: `%APPDATA%/Agentry` (Windows), `~/Library/Application Support/Agentry` (macOS), `~/.config/Agentry` (Linux). It holds `data/agentry.db` (SQLite), `data/local-key` (the sign-in key), `uploads/`, `dsh/`, `logs/api.log` and `logs/web.log`, `settings.json` and `secrets/`.
+- Data directory: `%APPDATA%/Agentry` (Windows), `~/Library/Application Support/Agentry` (macOS), `~/.config/Agentry` (Linux). It holds `data/agentry.db` (SQLite), `uploads/`, `dsh/`, `logs/api.log` and `logs/web.log`, `settings.json` and `secrets/`.
 - The model key, the secrets key and the web session secret are stored through the operating system keychain (Electron safeStorage). Without a keyring on Linux the model key is refused unless you confirm storing it unprotected; the other two are then kept in 0600 files.
 - Start at login: the tray checkbox; on Linux it is `~/.config/autostart/agentry.desktop`.
 
@@ -113,7 +113,8 @@ Design choices:
 - Add-ons (2026-12-25): `addon-setup.mjs` runs Tracepage or Agent dock in the person's Docker for **Install** on Plugins, Add-ons (`desktopCall('addon-setup')`); one container each, 127.0.0.1 only, data in volumes that updates and Remove keep. A new one is an entry in `ADDONS`.
 - Browser isolation: one Electron session per connection (`persist:conn-<id>`), so storage and cookies never mix; Remove clears that session. Other sessions are blocked from the local ports. Permissions: notifications, clipboard and fullscreen only.
 - Keys: kept in the secrets store, never in `connections.json`, never in a child's environment or command line. The shell sends a connection's key once, in the body of the web server's own sign-in call over loopback; the web server checks it with the API and keeps it only in its sealed session cookie. The per-launch capability (a random token, sent to each child as one line on stdin) is required on every request to the local web and API servers (`x-agentry-launch`): the window gets it from its Electron session below JavaScript, the web server adds it to its calls to the local API. A bot's shell that finds a port gets 403.
-- Remaining gap: the local sign-in key file `data/local-key` is readable by any process of the same user (as is the keychain-less secrets fallback). The capability stops port access, not file reading.
+- The local sign-in key is kept in the secrets store since 2026-12-27 (before: the file `data/local-key`, moved on the next start). Without a keychain it is a file only this user can read.
+- What agents on this computer cannot read (the API's `src/local/private-paths.ts`): SSH and cloud keys, browser profiles, agents' sign-ins, and Agentry's own `data/`, `secrets/`, `web-data/` and chat logs. It holds for bots' shells on Linux (bubblewrap) and macOS, for the file tools everywhere, for Codex on Linux and macOS, and for Claude Code: its file tools everywhere, its commands on macOS and on Linux with `bubblewrap` and `socat` installed (Settings, Connect agents says when they are missing). On Windows, and on Linux without bubblewrap, a shell command can still read them; it asks first unless the chat has Full access.
 
 
 ## Other computers (Tailscale)

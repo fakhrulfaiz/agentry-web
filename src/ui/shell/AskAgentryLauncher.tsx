@@ -82,8 +82,8 @@ function useDialogHost(): AskHost | null {
         candidate.getAttribute('role') !== 'alertdialog' &&
         candidate.getAttribute('data-variant') !== 'fullscreen' &&
         !candidate.hasAttribute('data-agentry-ask-drawer') &&
-        // A phone's menu has its own Ask Agentry, and a sheet from below is a short choice.
-        candidate.querySelector('.astryx-bottom-sheet, [data-testid="phone-menu-list"]') === null,
+        // A phone's menu has its own Ask Agentry, a sheet from below is a short choice, and the search window is one field.
+        candidate.querySelector('.astryx-bottom-sheet, .astryx-command-palette-input, [data-testid="phone-menu-list"]') === null,
       ).at(-1)
       const next = dialog ? (besideClose(dialog) ?? { element: dialog, beside: false }) : null
       setHost((current) => (current?.element === next?.element && current?.beside === next?.beside ? current : next))

@@ -7,6 +7,7 @@
  */
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
+import { HStack } from '@astryxdesign/core/HStack'
 import { Item } from '@astryxdesign/core/Item'
 import { Link } from '@astryxdesign/core/Link'
 import { List } from '@astryxdesign/core/List'
@@ -17,16 +18,23 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { Bot, OAIRequiredAction, Room } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
+import { asleep, loadSnoozes, onSnoozes } from '@/inbox/snoozes'
+import { SnoozeButton } from '@/ui/shared/SnoozeButton'
 import { announceBotRosterChanged } from './bot-roster-events'
 import { chatHref } from './room-navigation'
 import { approvalsIn, roomTitle, type RoomApproval } from './room-status'
 
 export type Need = RoomApproval & { roomId: string; roomName: string; botName: string; botId?: string; href: string; /** A question to answer in the chat, not an approval to approve or deny. */ isQuestion?: boolean; /** From a Kanban card's chat, which is no room. */ isCard?: boolean }
 
+/** The Inbox's name for a need, for its sleep. */
+export const needKey = (need: Pick<Need, 'actionId'>): string => `need:${need.actionId}`
+
 export interface NeedsSnapshot {
   rooms: Room[]
   bots: Bot[]
   needs: Need[]
+  /** What would need you, but sleeps until later. */
+  snoozed: Need[]
   /** Rooms whose last stored line arrived while the room was busy, i.e. waits for the next turn. */
   queued: Map<string, number>
   /** `created_at` of each room's last stored line, for sidebar activity times. */
@@ -64,7 +72,7 @@ async function cardNeeds(bots: readonly Bot[]): Promise<Need[]> {
 
 /** Reads unanswered cards from the owning sessions; a stored approval line alone is not proof it is still pending. */
 export async function collectNeeds(): Promise<NeedsSnapshot> {
-  const [allRooms, bots] = await Promise.all([api.listRooms(), api.listBots()])
+  const [allRooms, bots, sleeping] = await Promise.all([api.listRooms(), api.listBots(), loadSnoozes()])
   // Only one-bot chats are shown; group rooms are retired from the web app.
   const rooms = { data: allRooms.data.filter((room) => room.kind === 'dm') }
   const queued = new Map<string, number>()
@@ -98,18 +106,20 @@ export async function collectNeeds(): Promise<NeedsSnapshot> {
       return roomNeeds
     }),
   )
-  const needs: Need[] = [...perRoom.flat(), ...(await cardNeeds(bots.data))]
+  const found: Need[] = [...perRoom.flat(), ...(await cardNeeds(bots.data))]
+  const needs = found.filter((need, index) => found.findIndex((other) => other.actionId === need.actionId) === index)
   return {
     rooms: rooms.data,
     bots: bots.data,
-    needs: needs.filter((need, index) => needs.findIndex((other) => other.actionId === need.actionId) === index),
+    needs: needs.filter((need) => asleep(sleeping, needKey(need)) === undefined),
+    snoozed: needs.filter((need) => asleep(sleeping, needKey(need)) !== undefined),
     queued,
     lastAt,
     lastText,
   }
 }
 
-export function NeedsYouPanel({ hideWhenEmpty = false, only }: { hideWhenEmpty?: boolean; /** Shows only the needs this accepts (the Inbox's From picker). */ only?: (need: Need) => boolean }) {
+export function NeedsYouPanel({ hideWhenEmpty = false, only, isSnoozed = false }: { hideWhenEmpty?: boolean; /** Shows what sleeps instead. */ isSnoozed?: boolean; /** Shows only the needs this accepts (the Inbox's From picker). */ only?: (need: Need) => boolean }) {
   const [allNeeds, setNeeds] = useState<Need[]>([])
   const [loaded, setLoaded] = useState(false)
   const needs = only === undefined ? allNeeds : allNeeds.filter(only)
@@ -118,7 +128,7 @@ export function NeedsYouPanel({ hideWhenEmpty = false, only }: { hideWhenEmpty?:
   const load = useCallback(async () => {
     try {
       const result = await collectNeeds()
-      setNeeds(result.needs)
+      setNeeds(isSnoozed ? result.snoozed : result.needs)
       setError(null)
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
@@ -126,9 +136,10 @@ export function NeedsYouPanel({ hideWhenEmpty = false, only }: { hideWhenEmpty?:
     } finally {
       setLoaded(true)
     }
-  }, [])
+  }, [isSnoozed])
   useEffect(() => {
     void load()
+    return onSnoozes(() => void load())
   }, [load])
 
   const answer = async (need: Need, decision: 'approve' | 'deny') => {
@@ -147,12 +158,12 @@ export function NeedsYouPanel({ hideWhenEmpty = false, only }: { hideWhenEmpty?:
   if (!loaded) return <Spinner size="sm" label="Checking your bots…" aria-label="Checking your bots" />
   return (
     <VStack gap={1}>
-      <Text type="supporting" color="secondary">Needs you {needs.length > 0 ? `(${needs.length})` : ''}</Text>
+      <Text type="supporting" color="secondary">{isSnoozed ? 'Snoozed' : 'Needs you'} {needs.length > 0 ? `(${needs.length})` : ''}</Text>
       {error !== null && <Banner status="error" title={error} />}
       {needs.length === 0 ? (
         <Text type="supporting" color="secondary">Nothing needs you right now.</Text>
       ) : (
-        <List header="Needs you" density="compact" hasDividers>
+        <List header={isSnoozed ? 'Snoozed' : 'Needs you'} density="compact" hasDividers>
           {needs.map((need) => (
             <Item
               key={need.actionId}
@@ -161,12 +172,15 @@ export function NeedsYouPanel({ hideWhenEmpty = false, only }: { hideWhenEmpty?:
               description={`${need.botName}: ${need.prompt}`}
               endContent={need.isQuestion
                 // A question has options or free text, which the chat's card takes; Approve would be refused.
-                ? <Button label="Answer" size="sm" variant="primary" href={need.href} />
+                ? <HStack gap={1} vAlign="center"><SnoozeButton id={needKey(need)} name={need.roomName} /><Button label="Answer" size="sm" variant="primary" href={need.href} /></HStack>
                 : (
-                  <VStack gap={1}>
-                    <Button label="Approve" size="sm" variant="primary" onClick={() => void answer(need, 'approve')} />
-                    <Button label="Deny" size="sm" variant="secondary" onClick={() => void answer(need, 'deny')} />
-                  </VStack>
+                  <HStack gap={1} vAlign="center">
+                    <SnoozeButton id={needKey(need)} name={need.roomName} />
+                    <VStack gap={1}>
+                      <Button label="Approve" size="sm" variant="primary" onClick={() => void answer(need, 'approve')} />
+                      <Button label="Deny" size="sm" variant="secondary" onClick={() => void answer(need, 'deny')} />
+                    </VStack>
+                  </HStack>
                 )}
             />
           ))}

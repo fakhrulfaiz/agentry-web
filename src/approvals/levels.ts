@@ -20,12 +20,13 @@ export function approvalModeOf(value: string | null | undefined): ApprovalMode {
  * `tool:x` -> x; `tool:x@workspace-write` -> x (workspace-write). Several keys joined with ", " read joined the same way.
  */
 export function describeAllowKey(key: string): string {
-  if (key.includes(', ') && !key.startsWith('cmd:') && !key.startsWith('computer:')) return key.split(', ').map(describeAllowKey).join(', ')
+  if (key.includes(', ') && !key.startsWith('cmd:') && !key.startsWith('cmd-outside:') && !key.startsWith('computer')) return key.split(', ').map(describeAllowKey).join(', ')
   const at = key.indexOf(':')
   if (at < 0) return key
   const kind = key.slice(0, at)
   const rest = key.slice(at + 1)
   if (kind === 'cmd') return `Run \`${rest}\``
+  if (kind === 'cmd-outside') return `Run \`${rest}\` outside the folder`
   if (kind === 'tool') {
     // One tool that stands for many (`agentry_workflows.run_step`): the family, then what it does.
     const [family = '', inner] = rest.split('.')
@@ -36,6 +37,8 @@ export function describeAllowKey(key: string): string {
   }
   // `computer:<id>:<name>`: one of the person's own computers.
   if (kind === 'computer') return `Use ${rest.slice(rest.indexOf(':') + 1)}`
+  // `computer-app:<id>:<exe>:<Excel on Laptop>`: one program of it.
+  if (kind === 'computer-app') return `Use ${rest.split(':').slice(2).join(':')}`
   if (kind === 'composio') {
     const words = rest.toLowerCase().split('_').filter(Boolean)
     const [app = '', ...action] = words

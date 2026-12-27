@@ -265,10 +265,19 @@ export function MoveProjectDialog({
 }
 
 /** Confirms an irreversible Project deletion, like the chat DeleteDialog. */
-export function DeleteProjectDialog({ project, onClose }: { project: OAIProject | null; onClose(): void }) {
+export function DeleteProjectDialog({ project, onClose, onDeleted }: { project: OAIProject | null; onClose(): void; onDeleted?(): void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => setError(null), [project])
+  const [files, setFiles] = useState(0)
+  useEffect(() => {
+    setError(null)
+    setFiles(0)
+    if (project === null) return
+    let alive = true
+    // An older API has no project files: the count stays 0.
+    api.listProjectFiles(project.id).then((list) => { if (alive) setFiles(list.length) }, () => undefined)
+    return () => { alive = false }
+  }, [project])
 
   async function remove() {
     if (!project || busy) return
@@ -278,6 +287,7 @@ export function DeleteProjectDialog({ project, onClose }: { project: OAIProject 
       announceProjects()
       announceSessions()
       onClose()
+      onDeleted?.()
     } catch (e) {
       if (isSignedOut(e)) {
         window.location.assign('/login')
@@ -295,7 +305,7 @@ export function DeleteProjectDialog({ project, onClose }: { project: OAIProject 
       isOpen={project !== null}
       onOpenChange={(open) => !open && onClose()}
       title="Delete project?"
-      description={error ?? `“${project?.name ?? ''}” will be permanently deleted. Its chats stay, outside any project.`}
+      description={error ?? `“${project?.name ?? ''}” will be permanently deleted${files === 0 ? '' : files === 1 ? ' with its file' : ` with its ${files} files`}. Its chats stay, outside any project.`}
       actionLabel="Delete"
       onAction={() => void remove()}
       isActionLoading={busy}

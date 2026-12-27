@@ -71,6 +71,8 @@ export function groupTurns(items: MessageView[], turnOf: ReadonlyMap<string, str
   }
   const out: ChatEntry[] = []
   for (const v of items) {
+    // A turn that a helper's report woke can end without a word: an empty reply is not shown.
+    if (v.kind === 'assistant' && !v.streaming && v.text.trim() === '') continue
     const id = turnOf.get(v.id)
     const g = id ? grouped.get(id) : undefined
     if (!g || !id || !g.views.includes(v)) {

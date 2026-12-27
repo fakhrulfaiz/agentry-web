@@ -82,7 +82,7 @@ export function useChatPlace(environment: OAIEnvironmentConfig | undefined, proj
 export function ChatEnvironmentChip({ environment, projectId }: { environment: OAIEnvironmentConfig | undefined; projectId?: string | null }): React.JSX.Element | null {
   const place = useChatPlace(environment, projectId)
   if (place === null) return null
-  if (place.kind === 'project') return <Token label={place.label} size="sm" icon={<Icon icon={FolderIcon} size="sm" />} description="Project" />
+  if (place.kind === 'project') return <Token label={place.label} size="sm" icon={<Icon icon={FolderIcon} size="sm" />} description="Project" {...(projectId ? { href: `/projects/${encodeURIComponent(projectId)}` } : {})} />
   return (
     <Token
       label={place.label}

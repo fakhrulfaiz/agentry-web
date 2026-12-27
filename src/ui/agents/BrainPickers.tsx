@@ -87,7 +87,7 @@ export function BrainPickers({ value, standard = null, harnesses, own, onChange,
       value={follows ? FOLLOW : brain === null ? AGENTRY : brainValue(brain)}
       hasSearch={count > SEARCH_FROM}
       isLoading={isLoading}
-      {...(look === 'composer' ? { renderValue: (option: { label?: string }) => <span {...stylex.props(styles.chosen)}>{brainIcon(brain, option.label)}<span {...stylex.props(styles.name)}>{option.label}</span></span> } : {})}
+      {...(look === 'composer' ? { renderValue: (option: { label?: string }) => <span {...stylex.props(styles.chosen)}>{brainIcon(brain, option.label)}<span data-composer-brain="" {...stylex.props(styles.name)}>{option.label}</span></span> } : {})}
       onChange={(next: string) => onChange?.(next === FOLLOW ? 'default' : parseBrainValue(next) ?? null)}
     />
   )

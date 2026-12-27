@@ -31,7 +31,7 @@ import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, CubeTransparentIcon, FolderIcon, ListBulletIcon, RectangleGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ChevronDownIcon, ComputerDesktopIcon, CubeTransparentIcon, FolderIcon, ListBulletIcon, RectangleGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
@@ -53,10 +53,11 @@ import { ChatTitleMenu } from '@/ui/shell/ChatTitleMenu'
 import { RenameDialog, SESSIONS_CHANGED, type SessionRef } from '@/ui/shell/session-actions'
 import { TopBar } from '@/ui/shell/TopBar'
 import { PreviewPanelProvider, usePreviewPanel } from '@/preview/store'
-import { PanelConversationContext } from '@/chat/panel-data'
+import { PanelConversationContext, usePanelConversation } from '@/chat/panel-data'
 import { usePanelData } from '@/chat/use-panel-data'
 import { BrowserAutoOpen } from '@/ui/preview/BrowserView'
 import { PreviewPanel } from '@/ui/preview/PreviewPanel'
+import { WINDOW_TITLE, WINDOW_VIEW } from '@/ui/preview/WindowView'
 import { CanvasAutoOpen } from '@/ui/preview/CanvasView'
 import { useSessionView, ViewTabs, type ViewOption } from '@/ui/shell/ViewTabs'
 import { useIsPhone } from '@/ui/shell/use-is-phone'
@@ -66,7 +67,7 @@ import { useChatSettings, withSettings } from './chat-settings'
 import type { UserFile } from '@/chat/attachments'
 import { brainLabel, brainName, brainOf, isOutside } from '@/coding/brain'
 import { useHarnesses } from '@/coding/use-harnesses'
-import { useChatBrain, useDefaultToolBrain } from './use-chat-brain'
+import { CHAT_BRAIN_KEY, useChatBrain, useDefaultToolBrain } from './use-chat-brain'
 import { codingToolName } from '@/chat/delegation'
 import { codingTools } from '@/coding/tools'
 import { useCodingMentions } from './use-coding-mentions'
@@ -90,6 +91,7 @@ import { StreamScrollButton } from './StreamScrollButton'
 import { DeliveredFiles, useSessionDeliverables } from './SessionArtifacts'
 import { ApprovalLevelChip } from '@/ui/shared/ApprovalLevelChip'
 import { SessionFilesContext } from './session-files'
+import { ChatProjectContext } from './chat-project'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { SubagentActions, SubagentItems } from './SubagentCard'
 import { waitingOnSubagentsOnly } from '@/chat/subagent-actions'
@@ -166,8 +168,14 @@ function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }
   onOpenCanvas?: (() => void) | undefined
   connection: ReactNode
 }) {
-  const { actions } = usePreviewPanel()
+  const { state: panel, actions } = usePreviewPanel()
+  const { usedScreen } = usePanelConversation()
+  // An agent that may see your computers, or did.
+  const hasWindows = (session?.agent.computers ?? 'off') !== 'off' || usedScreen?.screen.kind === 'window'
+  const isWatching = panel.open && panel.active === `view:${WINDOW_VIEW}`
+  const toggleWatch = () => { if (isWatching) actions.close(); else actions.openView(WINDOW_VIEW, WINDOW_TITLE) }
   const place = useChatPlace(session?.environment, session?.project_id)
+  const router = useRouter()
   if (session === null || isBlank) return <TopBar status={connection} />
   return (
     <TopBar
@@ -176,16 +184,18 @@ function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }
         <>
           {onOpenCanvas && <Button label="Open in canvas" size="sm" variant="secondary" onClick={onOpenCanvas} />}
           <ChatEnvironmentChip environment={session.environment} projectId={session.project_id} />
+          {hasWindows && <IconButton label={isWatching ? 'Hide your computers' : 'Show your computers'} tooltip="Your computers" variant="ghost" size="sm" aria-pressed={isWatching} icon={<Icon icon={ComputerDesktopIcon} size="sm" />} onClick={toggleWatch} />}
           <PreviewControls />
         </>
       }
       menu={[
         ...VIEWS.filter((other) => other.value !== view).map((other) => ({ label: other.label, icon: <Icon icon={other.value === 'chat' ? ChatBubbleLeftIcon : ListBulletIcon} />, onClick: () => onView(other.value) })),
         { label: 'Files and terminal', icon: <Icon icon={PanelRightIcon} />, onClick: actions.toggle },
+        ...(hasWindows ? [{ label: WINDOW_TITLE, icon: <Icon icon={ComputerDesktopIcon} />, onClick: toggleWatch }] : []),
         ...(onOpenCanvas ? [{ label: 'Open in canvas', icon: <Icon icon={RectangleGroupIcon} />, onClick: onOpenCanvas }] : []),
         ...(place === null ? [] : [
           { type: 'divider' as const },
-          { label: place.label, icon: <Icon icon={place.kind === 'project' ? FolderIcon : CubeTransparentIcon} />, isDisabled: true },
+          { label: place.label, icon: <Icon icon={place.kind === 'project' ? FolderIcon : CubeTransparentIcon} />, ...(place.kind === 'project' && session.project_id ? { onClick: () => router.push(`/projects/${encodeURIComponent(session.project_id!)}`) } : { isDisabled: true }) },
         ]),
       ]}
       status={connection}
@@ -242,6 +252,8 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const [renaming, setRenaming] = useState<SessionRef | null>(null)
   const [models, setModels] = useState<ModelOption[] | null>(null)
   const settings = useChatSettings(session)
+  const chatProjectId = session?.project_id ?? null
+  const chatProject = useMemo(() => (session === null || chatProjectId === null ? null : { sessionId: session.id, projectId: chatProjectId }), [session?.id, chatProjectId]) // eslint-disable-line react-hooks/exhaustive-deps -- only the ids matter
   const [missing, setMissing] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const isPhone = useIsPhone()
@@ -387,7 +399,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   // The chat's own brain (its saved agent's) comes before the owner's default.
   const defaultTool = useDefaultToolBrain()
   const ownTool = chatBrain != null && !isOutside(chatBrain) ? chatBrain : null
-  const [pickedBrain, pickBrain] = useChatBrain(sessionId, (chatBrain === undefined ? defaultTool : ownTool)?.tool ?? null)
+  const [pickedBrain, pickBrain] = useChatBrain(sessionId, session?.metadata?.[CHAT_BRAIN_KEY], (chatBrain === undefined ? defaultTool : ownTool)?.tool ?? null)
   const answersInChat = session?.agent.brain?.in_chat === true
   const brain = answersInChat ? session.agent.brain!.tool : pickedBrain
   const inSandbox = sandboxEnvironmentProp(session?.environment).environmentId !== undefined
@@ -712,6 +724,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
       <PreviewPanelProvider sessionId={session?.id ?? null}>
       <PanelConversationContext.Provider value={{ ...panel, isWorking: running || sent || (firstSend !== null && !turnEnded) }}>
       <SessionFilesContext.Provider value={session?.id ?? null}>
+      <ChatProjectContext.Provider value={chatProject}>
       <VStack xstyle={styles.page}>
         <TopBar
           title={session ? <ChatTitleMenu sessionId={session.id} metadata={session.metadata} /> : undefined}
@@ -746,6 +759,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
         </CanvasFocus>
         <RenameDialog session={renaming} onClose={() => setRenaming(null)} />
       </VStack>
+      </ChatProjectContext.Provider>
       </SessionFilesContext.Provider>
       </PanelConversationContext.Provider>
       </PreviewPanelProvider>
@@ -760,6 +774,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     <BrowserAutoOpen loaded={loaded && ready} run={state.subagents.find((r) => r.subagent.run_status === 'running' && r.subagent.used_browser === true)?.subagent.id} />
     {session && <CanvasAutoOpen key={session.id} />}
     <SessionFilesContext.Provider value={session?.id ?? null}>
+      <ChatProjectContext.Provider value={chatProject}>
     <HStack gap={0} xstyle={styles.page}>
     <VStack xstyle={[styles.page, styles.column]}>
       <OpenLinkedFile />
@@ -790,7 +805,8 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     </VStack>
     {session && <PreviewPanel sessionId={session.id} idle={!running} onOpenCanvas={openFileCanvas} {...sandboxEnvironmentProp(session.environment)} />}
     </HStack>
-    </SessionFilesContext.Provider>
+    </ChatProjectContext.Provider>
+      </SessionFilesContext.Provider>
     </PanelConversationContext.Provider>
     </PreviewPanelProvider>
     </SignInHandoffContext.Provider>

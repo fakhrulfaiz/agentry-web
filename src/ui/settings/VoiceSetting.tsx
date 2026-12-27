@@ -12,6 +12,7 @@ import type { VoiceState } from '@/api/types'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { VoiceSetup } from '@/ui/shared/VoiceSetup'
 import { pickVoice, readChoice, saveChoice, SPEEDS, stopReading, useVoices, type ReadingChoice } from '@/voice/read-aloud'
+import { VoiceWords } from './VoiceWords'
 import { refreshVoice, setVoice, useVoice } from '@/voice/use-voice'
 
 const PLACES: Record<VoiceState['place'], string> = { here: 'This Agentry', deepseek: 'DeepSeek cloud' }
@@ -54,6 +55,7 @@ export function VoiceSetting() {
             {voice.status !== 'ready' && <VoiceSetup voice={voice} />}
           </SettingRow>
         )}
+        {voice !== null && <VoiceWords />}
         {hasReading && (
           <SettingRow
             title="Reading voice"

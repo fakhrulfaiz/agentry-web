@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync, existsSy
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { startAgentry, keptRows } from '../children.mjs'
+import { ensureLocalKey, startAgentry, keptRows } from '../children.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = mkdtempSync(join(tmpdir(), 'agentry-children-'))
@@ -127,6 +127,20 @@ test('the same key is returned after a restart of the shell', async () => {
     assert.match(key, /^agk_[A-Za-z0-9_-]{43}$/)
     assert.equal(statSync(join(userData, 'data', 'local-key')).mode & 0o777, 0o600)
   } finally { await second.handle.stop() }
+})
+
+test('the sign-in key moves from the older file into the secrets store, and stays in the file when the store does not keep it', () => {
+  const store = new Map()
+  const secrets = { get: (name) => store.get(name), set: (name, value) => { store.set(name, value) } }
+  const dir = join(root, 'key-move')
+  const file = join(dir, 'local-key')
+  const before = ensureLocalKey(dir)
+  assert.equal(readFileSync(file, 'utf8').trim(), before.key)
+  assert.deepEqual(ensureLocalKey(dir, { get: () => undefined, set: () => { throw new Error('locked') } }), before)
+  assert.equal(existsSync(file), true)
+  assert.deepEqual(ensureLocalKey(dir, secrets), before)
+  assert.equal(existsSync(file), false)
+  assert.deepEqual(ensureLocalKey(dir, secrets), before)
 })
 
 test('neither child sees the parent environment, and the model key goes only to the API', async () => {

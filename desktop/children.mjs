@@ -21,22 +21,28 @@ const userName = () => { try { return userInfo().username } catch { return '' } 
 
 const KEY_PATTERN = /^agk_[A-Za-z0-9_-]{43}$/
 
-/** The sign-in key: made once, kept in `<dir>/local-key` (0600); same format and hash as the API's ensureLocalKey. */
-export function ensureLocalKey(dir) {
+const newKey = () => `agk_${randomBytes(32).toString('base64url')}`
+
+/**
+ * The sign-in key, made once; same format and hash as the API's ensureLocalKey. It is kept in the secrets store, where no
+ * other program can just read it. Without one, and for a store that does not keep it, in `<dir>/local-key` (0600), where
+ * older versions had it: a key found there moves to the store.
+ */
+export function ensureLocalKey(dir, secrets) {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const file = join(dir, 'local-key')
-  let key
+  const valid = (text) => { const value = text?.trim() ?? ''; return KEY_PATTERN.test(value) ? value : undefined }
+  let inFile
+  try { inFile = valid(readFileSync(file, 'utf8')) } catch (error) { if (error.code !== 'ENOENT') throw error }
+  const key = inFile ?? valid(secrets?.get('local-key')) ?? newKey()
+  let kept = false
   try {
-    const existing = readFileSync(file, 'utf8').trim()
-    if (KEY_PATTERN.test(existing)) {
-      chmodSync(file, 0o600)
-      key = existing
-    }
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error
-  }
-  if (!key) {
-    key = `agk_${randomBytes(32).toString('base64url')}`
+    if (secrets && secrets.get('local-key') !== key) secrets.set('local-key', key)
+    kept = secrets?.get('local-key') === key
+  } catch { /* the file stays */ }
+  if (kept) rmSync(file, { force: true })
+  else if (inFile) chmodSync(file, 0o600)
+  else {
     const partial = `${file}.${process.pid}.tmp`
     writeFileSync(partial, `${key}\n`, { mode: 0o600 })
     renameSync(partial, file)
@@ -150,7 +156,7 @@ export async function startAgentry(opts, deps = {}) {
   if (!existsSync(patch)) throw new Error(`The API package has no profiles/local.patch.yml (${paths.apiPackage})`)
   linkProfile(join(dshHome, 'profiles', 'agents'), paths.apiPackage, patch, opts.cuaDriver ? paths.screenAdapter : undefined)
 
-  const { key, hash } = ensureLocalKey(dataDir)
+  const { key, hash } = ensureLocalKey(dataDir, opts.secrets)
   const secretsKey = persistent(opts.secrets, dataDir, 'secrets-key', () => randomBytes(32).toString('hex'))
   const sessionSecret = persistent(opts.secrets, dataDir, 'session-secret', () => randomBytes(32).toString('hex'))
   const [apiPort, webPort] = [await freePort(), await freePort()]
