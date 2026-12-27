@@ -22,7 +22,7 @@ import { useSectionHref } from '@/ui/shell/section-href'
 import { TopBar } from '@/ui/shell/TopBar'
 import { useIsPhone } from '@/ui/shell/use-is-phone'
 import { FullscreenFrame } from '@/ui/shared/FullscreenFrame'
-import { useWindowScreen, windowName } from './window-screen'
+import { allShared, useWindowScreen, windowName } from './window-screen'
 
 const POLL_MS = 3_000
 
@@ -58,12 +58,6 @@ export function SharedWindowPage({ computerId }: { computerId: string }) {
     </VStack>
   )
 }
-
-/** Its windows, then its whole screens. */
-const allShared = (computer: OwnComputer): SharedWindow[] => [
-  ...computer.windows,
-  ...(computer.screens ?? []).map((one) => ({ id: one.id, title: one.title, app: '', minimized: false, isScreen: true })),
-]
 
 function Windows({ computer, shared }: { computer: OwnComputer; shared: readonly SharedWindow[] }) {
   const first = shared.find((one) => !one.minimized && one.parent === undefined) ?? shared[0]!

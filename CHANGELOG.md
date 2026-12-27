@@ -5,6 +5,7 @@ All notable changes to Agentry Web are recorded here.
 ## Unreleased
 
 - 2026-12-28: **Search (Ctrl+K) finds parts of words** and file names in your chats, and with Steps on also what the agents did: commands, files, addresses.
+- 2026-12-28: **The whole screen of your computer can be picked beside a chat too**, a bot's or any other. Only you see it: the bot or agent never gets it.
 - 2026-12-28: **DeepSeek Harness 0.4** underneath (desktop app and API). Your chats and sandboxes stay as they are. The desktop app copies the two files that 0.4 rewrites before its first start (`dsh/storages-before-0.4`), because an older version cannot read them after that.
 - 2026-12-28: The real mouse and keyboard stay off for agents until you turn them on; 0.4 offers them by default.
 

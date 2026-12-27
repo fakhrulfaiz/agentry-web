@@ -15,7 +15,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { Bot, BotComputerState, OwnComputer, Room } from '@/api/types'
-import { windowName } from '@/ui/computers/window-screen'
+import { sharedName } from '@/ui/computers/window-screen'
 import { WindowStage } from '@/ui/computers/WindowStage'
 import { BrowserTab } from '@/ui/preview/BrowserView'
 import { DesktopScreen } from '@/ui/shared/DesktopScreen'
@@ -38,18 +38,19 @@ export function WatchPanel({ bot, room, sessionId }: { bot: Bot; room: Room | nu
   const go = (id: string, withControl = false) => { setTake(withControl); pick(id) }
   return (
     <VStack gap={3} xstyle={styles.panel}>
-      {options.length + without.length > 1 && (
+      {(options.length + without.length > 1 || (current === undefined && options.length > 0)) && (
         <Selector
           label={`Screen for ${bot.name}`}
           isLabelHidden
           value={current?.id}
+          placeholder="Choose a screen"
           onChange={(id) => { if (id != null) go(id) }}
           options={[
             ...options.map((one) => ({
               value: one.id,
-              label: one.window === undefined ? (one.id === DESKTOP ? `${bot.name}’s desktop` : `${bot.name}’s browser`) : `${one.computer!.name} · ${windowName(one.window)}`,
+              label: one.window === undefined ? (one.id === DESKTOP ? `${bot.name}’s desktop` : `${bot.name}’s browser`) : sharedName(one.computer!, one.window),
             })),
-            ...without.map((computer) => ({ value: computer.id, label: computer.name, description: computer.connected ? 'Shares no window' : 'Not connected', disabled: true })),
+            ...without.map((computer) => ({ value: computer.id, label: computer.name, description: computer.connected ? 'Shares nothing' : 'Not connected', disabled: true })),
           ]}
         />
       )}
@@ -59,7 +60,7 @@ export function WatchPanel({ bot, room, sessionId }: { bot: Bot; room: Room | nu
           ? <div {...stylex.props(styles.browser)}><BrowserTab sessionId={sessionId} /></div>
           : current?.id === DESKTOP
             ? <OwnDesktop bot={bot} />
-            : <Text type="supporting" color="secondary">Tick a window in Agentry Link on your computer.</Text>}
+            : options.length === 0 && <Text type="supporting" color="secondary">Tick a window in Agentry Link on your computer.</Text>}
     </VStack>
   )
 }
@@ -98,7 +99,7 @@ function OwnDesktop({ bot: { id: botId, name }, bot }: { bot: Bot }) {
 function OwnWindow({ bot, ...window }: { bot: Bot } & Parameters<typeof WindowStage>[0]) {
   return (
     <VStack gap={3}>
-      <MayUse bot={bot} />
+      {window.shown.isScreen !== true && <MayUse bot={bot} />}
       <WindowStage {...window} />
     </VStack>
   )

@@ -2,12 +2,14 @@
 
 /**
  * Which screen shows beside a bot's chat: its own desktop or browser, or a window of the person's own computer. The newest
- * choice counts, the person's (remembered in this browser) or the bot's, which is the screen it worked on last.
+ * choice counts, the person's (remembered in this browser) or the bot's, which is the screen it worked on last. A whole
+ * screen shows only when the person picks it, and the bot is never told: it is for the person alone.
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { Bot, OwnComputer, Room, RoomScreen, SharedWindow } from '@/api/types'
 import { usePanelConversation } from '@/chat/panel-data'
 import { useOwnComputers } from '@/computers/use-own-computers'
+import { allShared } from '@/ui/computers/window-screen'
 import { computerOf } from './computer'
 
 export const DESKTOP = 'desktop'
@@ -43,7 +45,8 @@ export function forgetBotScreens(): void { choices = null }
 export function pickScreen(options: readonly BotScreenOption[], choice: Choice | undefined, used: { key: string; id: string } | null): { current: BotScreenOption | undefined; byPerson: boolean } {
   const chosen = choice !== undefined && (used === null || choice.after === used.key) ? options.find((one) => one.id === choice.id) : undefined
   if (chosen !== undefined) return { current: chosen, byPerson: true }
-  return { current: options.find((one) => one.id === used?.id) ?? options.find((one) => one.window?.minimized !== true) ?? options[0], byPerson: false }
+  const own = options.filter((one) => one.window?.isScreen !== true)
+  return { current: own.find((one) => one.id === used?.id) ?? own.find((one) => one.window?.minimized !== true) ?? own[0], byPerson: false }
 }
 
 export function useBotScreen(bot: Bot | undefined, room: Pick<Room, 'computer'> | null, hasSession: boolean, everyMs: number) {
@@ -54,7 +57,7 @@ export function useBotScreen(bot: Bot | undefined, room: Pick<Room, 'computer'> 
   const hasDesktop = bot !== undefined && computerOf(bot).kind === 'desktop' && (room?.computer ?? null) === null
   const options = useMemo<BotScreenOption[]>(() => [
     ...(hasDesktop ? [{ id: DESKTOP }] : hasSession ? [{ id: BROWSER }] : []),
-    ...(list?.data ?? []).filter((computer) => computer.connected).flatMap((computer) => computer.windows.map((window) => ({ id: window.id, computer, window }))),
+    ...(list?.data ?? []).filter((computer) => computer.connected).flatMap((computer) => allShared(computer).map((window) => ({ id: window.id, computer, window }))),
   ], [hasDesktop, hasSession, list])
   const used = last === null ? null : { key: last.key, id: last.screen.kind === 'desktop' ? DESKTOP : last.screen.window }
   const { current, byPerson } = pickScreen(options, choice, used)
@@ -62,10 +65,10 @@ export function useBotScreen(bot: Bot | undefined, room: Pick<Room, 'computer'> 
   const botId = bot?.id
   const pick = useCallback((id: string) => { if (botId !== undefined) choose(botId, { id, after }) }, [botId, after])
   /** What a message tells the bot; nothing when nobody chose, or for its browser. */
-  const forMessage: RoomScreen | undefined = !byPerson || current === undefined || current.id === BROWSER ? undefined
+  const forMessage: RoomScreen | undefined = !byPerson || current === undefined || current.id === BROWSER || current.window?.isScreen === true ? undefined
     : current.window === undefined ? { kind: 'desktop' }
       : { kind: 'window', window: current.window.id, title: current.window.title, computer: current.computer!.name }
   /** Computers with nothing to choose now: they are named all the same, with the reason. */
-  const without = (list?.data ?? []).filter((computer) => !computer.connected || computer.windows.length === 0)
+  const without = (list?.data ?? []).filter((computer) => !computer.connected || allShared(computer).length === 0)
   return { options, without, current, pick, hasDesktop, hasComputers: (list?.data ?? []).length > 0, forMessage }
 }

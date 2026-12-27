@@ -51,6 +51,15 @@ const styles = stylex.create({
 
 export const windowName = (window: Pick<SharedWindow, 'title' | 'app'>): string => window.title || window.app || 'Window'
 
+/** What a computer shares: its windows, then its whole screens. A whole screen is for the person alone, never for an agent. */
+export const allShared = (computer: OwnComputer): SharedWindow[] => [
+  ...computer.windows,
+  ...(computer.screens ?? []).map((one) => ({ id: one.id, title: one.title, app: '', minimized: false, isScreen: true })),
+]
+
+/** Its name in a list of screens beside a chat. */
+export const sharedName = (computer: OwnComputer, shared: SharedWindow): string => `${computer.name} · ${windowName(shared)}${shared.isScreen === true ? ' (only you)' : ''}`
+
 /** Give the component that calls this the window's id as its `key`: another window starts anew. */
 export function useWindowScreen({ computer, shown, take, onOpen }: {
   computer: OwnComputer

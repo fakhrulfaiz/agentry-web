@@ -27,3 +27,10 @@ it('the newest choice counts, whoever made it; a window that is gone does not', 
   expect(pick({ id: 'desktop', after: 'k1' }, { key: 'k1', id: 'win_2' })).toEqual(['desktop', true])
   expect(pick({ id: 'win_gone', after: null }, null)).toEqual(['desktop', false])
 })
+
+it('a whole screen shows only when the person picks it', () => {
+  const options = [{ id: 'all', window: { isScreen: true } }, { id: 'win_1', window: {} }] as BotScreenOption[]
+  expect(pickScreen(options, undefined, null).current?.id).toBe('win_1')
+  expect(pickScreen(options.slice(0, 1), undefined, null).current).toBeUndefined()
+  expect(pickScreen(options, { id: 'all', after: null }, null).current?.id).toBe('all')
+})
