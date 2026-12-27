@@ -107,6 +107,7 @@ Built and tested, but not yet tried for real.
 - [ ] A helper cannot ask the person a question (DSH refuses it); its live steps are not replayed. M.
 
 **Agentry and bots**
+- [ ] Bot looks: see the furry and metal bots in the real Office on a computer with a graphics card, how smooth many of them are on a phone, and the light theme (tried so far: a page with all 23 in 3D, dark). Hats and other things to wear. S.
 - [ ] Agentry in new chats and workflow steps has no memory: let it read the bot's notes. S to M.
 - [ ] Telegram and other channels: files and pictures both ways, the answer as it is written, and the later result of work handed to a helper. M.
 - [ ] In Bot mode and Telegram, Agentry points to the button for setup work: let it hand that work over. Decide whether it may run workflows and cards there. M.
