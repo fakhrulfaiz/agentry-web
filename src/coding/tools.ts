@@ -21,6 +21,8 @@ export interface CodingTool {
   signed_in_here?: boolean
   /** As a chat's brain it needs no sandbox: it works in a locked room of the chat's own. */
   without_sandbox?: boolean
+  /** As a chat's or bot's brain it answers in the chat itself, with the tools, apps and skills of that agent or bot. */
+  in_chat?: boolean
   sign_in: SignInKind
   /** Whose API keys it takes (with `sign_in: 'key'` the only way in, else instead of the sign-in), and whether a model has to be named with the key. */
   keys?: { env: string; label: string }[]

@@ -98,7 +98,7 @@ const AGENTRY_ONLY: ReadonlySet<Section> = new Set<Section>(['tools', 'apps', 's
 /** What does not reach an external agent: it takes the messages and nothing else. */
 const OUTSIDE_OFF: ReadonlySet<Section> = new Set<Section>([...AGENTRY_ONLY, 'memory', 'approvals'])
 
-/** What Claude Code is given over the API's bridge. */
+/** What Claude Code is given on This computer. One that answers in the chat itself is given all of them. */
 const BRIDGED: ReadonlySet<Section> = new Set<Section>(['tools', 'apps'])
 
 /** The section that changes a part of the picture; the brain is on the first page (`null`). */
@@ -168,12 +168,17 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
   const [defaultBrain, setDefaultBrain] = useState<Brain | null>(null)
   const brain = ownBrain === undefined ? defaultBrain : ownBrain
   const [harnessList, setHarnessList] = useState<Harness[]>([])
+  const [inChatTools, setInChatTools] = useState<string[]>([])
   const readBrains = () => void harnessApi.list().then((list) => setHarnessList(list.data), () => {})
   const [effort, setEffort] = useState<EffortChoice>('auto')
   useEffect(() => {
     let alive = true
     void harnessApi.list().then((list) => { if (alive) setHarnessList(list.data) }, () => {})
-    void codingTools.list().then((list) => { if (alive) setDefaultBrain(list.default_brain ?? null) }, () => {})
+    void codingTools.list().then((list) => {
+      if (!alive) return
+      setDefaultBrain(list.default_brain ?? null)
+      setInChatTools((list.data ?? []).filter((tool) => tool.in_chat === true).map((tool) => tool.id))
+    }, () => {})
     return () => { alive = false }
   }, [])
   useEffect(() => {
@@ -495,8 +500,9 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
   const outside = isOutside(brain)
   // The open chat stays where it started when the bot moves to or from an external agent.
   const movedFrom = chatBrain === undefined || configLoading ? undefined : (isOutside(chatBrain) ? chatBrain.runs_on : null) === (isOutside(brain) ? brain.runs_on : null) ? undefined : chatBrain
+  const isInChat = brain !== null && !isOutside(brain) && inChatTools.includes(brain.tool)
   // Claude Code on This computer gets the bot's own tools and apps from the API.
-  const bridged = brain !== null && !isOutside(brain) && brain.tool === 'claude-code' && isComputer && computerOf(bot).kind === 'server'
+  const bridged = isInChat || (brain !== null && !isOutside(brain) && brain.tool === 'claude-code' && isComputer && computerOf(bot).kind === 'server')
   const inApp = useInDesktopApp()
   const serverIds = useMemo(() => agentSettings?.servers ?? [], [agentSettings?.servers])
   const { names, hasFailed, reload } = useMapKnown(section === 'overview', bot.id, serverIds.length > 0)
@@ -523,15 +529,15 @@ export function BotDetails({ bot, bots, model, chatBrain, onClose, onSaved }: {
     const isHere = computerLocation(computerOf(bot), locations, environments)?.provider === 'host'
     return describeAgent(settings, known, {
       kind: 'bot', selfId: bot.id, hasLearning: true, hasScreen: inApp && isHere,
-      given: { learning: true, tools: bridged, apps: bridged },
+      given: { learning: true, tools: bridged, apps: bridged, all: isInChat },
       notes: learning?.notes.filter((note) => note.status === 'active').length,
       extra: botParts({ bot, bots, locations, computer: computerRow, sandboxes: environments, routines, channels }, settings, known),
     })
-  }, [section, agentSettings, names, capData.loaded, capData.groups, capData.presets, brain, ownBrain, savedModel, model, effort, instructions, learning, hostTools, connectedApps, harnessList, agentTools, serverIds, bot, bots, locations, inApp, bridged, computerRow, environments, routines, channels])
+  }, [section, agentSettings, names, capData.loaded, capData.groups, capData.presets, brain, ownBrain, savedModel, model, effort, instructions, learning, hostTools, connectedApps, harnessList, agentTools, serverIds, bot, bots, locations, inApp, bridged, isInChat, computerRow, environments, routines, channels])
   const rows = crowned ? allRows.filter((row) => row.section !== 'profile') : allRows
   const rowItem = (row: Row) => {
     // With an agent as the brain, what it cannot take from Agentry stays listed but off, and says whose it is.
-    const off = (outside ? OUTSIDE_OFF : AGENTRY_ONLY).has(row.section) && brain !== null && !(bridged && BRIDGED.has(row.section))
+    const off = (outside ? OUTSIDE_OFF : AGENTRY_ONLY).has(row.section) && brain !== null && !isInChat && !(bridged && BRIDGED.has(row.section))
     const offWords = brain === null ? '' : row.section === 'subagents' && !outside ? `${agentName}’s own` : `Not with ${agentName}`
     return (
     <ListItem

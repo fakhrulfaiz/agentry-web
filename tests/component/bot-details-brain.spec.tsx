@@ -17,8 +17,10 @@ vi.mock('@/api/client', async (importOriginal) => {
 vi.mock('@/coding/tools', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>()
   const data = [{ id: 'coding:claude-code', kind: 'coding', name: 'Claude Code', available: true }, { id: 'coding:codex', kind: 'coding', name: 'Codex', available: true }, { id: 'dock/echo', kind: 'agent', name: 'Echo', available: true, models: [{ id: 'fast', label: 'fast' }] }]
-  return { ...original, harnesses: { list: async () => ({ data }) }, codingTools: { list: async () => ({ data: [], default_brain: null }), models: async () => ({ ok: true, default_model: 'GPT-9', models: [{ id: 'gpt-9', label: 'GPT-9' }, { id: 'mini', label: 'GPT-9 mini' }] }) } }
+  return { ...original, harnesses: { list: async () => ({ data }) }, codingTools: { list: async () => ({ data: inChat.tools, default_brain: null }), models: async () => ({ ok: true, default_model: 'GPT-9', models: [{ id: 'gpt-9', label: 'GPT-9' }, { id: 'mini', label: 'GPT-9 mini' }] }) } }
 })
+
+const inChat = vi.hoisted(() => ({ tools: [] as { id: string; in_chat?: boolean }[] }))
 
 const { BotDetails } = await import('@/ui/bots/BotDetails')
 
@@ -64,6 +66,17 @@ describe('a bot with an agent as its brain', () => {
     await waitFor(() => expect(row('Tools')).not.toHaveTextContent('Not with'))
     await userEvent.setup().click(button('Tools'))
     expect(await screen.findByText('Claude Code’s own terminal, files and web stay on')).toBeInTheDocument()
+  })
+
+  it('has everything of the bot where Claude Code answers in the chat itself', async () => {
+    inChat.tools = [{ id: 'claude-code', in_chat: true }]
+    try {
+      open('claude-code')
+      await waitFor(() => expect(row('Skills')).not.toHaveTextContent('Not with'))
+      await waitFor(() => expect(button('Skills')).toBeEnabled())
+      expect(row('Subagents')).not.toHaveTextContent('own')
+      expect(row('Tools')).not.toHaveTextContent('Not with')
+    } finally { inChat.tools = [] }
   })
 
   it('keeps them off for another agent', async () => {

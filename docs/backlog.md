@@ -64,7 +64,11 @@ Built and tested, but not yet tried for real.
 **Your computers and Agentry Link** (designs: `2026-12-25-your-computers-design.md`; in agentry-sandbox `2026-12-24-agentry-link-design.md`, `2026-12-24-agentry-link-control-design.md`, `2026-12-25-agentry-link-linux-design.md`)
 - [ ] Live video and control by hand of a shared window of a Linux computer. M.
 - [ ] The screen icon and its list (a bot's chat has them) in the other chats too: the shared window an agent works in, live beside the chat. S.
-- [ ] **A real brain plugin** (design: `docs/superpowers/specs/2026-12-26-brain-plugin-design.md`). Claude Code and Codex as a brain still run through DSH's subagent plugin: the reply is a run beside the chat, and the chat's own items stay empty. Give them a provider whose model is the whole agent, as agent dock's agents have (`runs_on`), so that the messages and steps are the chat's own (search, export, memory, changing the brain midway). `@Claude Code` and `delegate` stay subagents. L.
+- [ ] **The brain plugin for any DeepSeek Harness** (design so far: `docs/superpowers/specs/2026-12-26-brain-plugin-design.md`). `@agentry/brains` gets its own Claude Code connector and its own part in DeepSeek's web page, and works in the terminal and the SDK; Agentry is one user of it. L.
+- [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
+- [ ] A bot's chat does not scroll down to your new message after you answered an approval in it. S.
+- [ ] A bot with Claude Code as its brain that another bot asks still answers with its Agentry model. M.
+- [ ] The locked room can reach services on the server's own localhost, and has no memory limit. M.
 - [ ] A chat made for Claude Code or Codex (in a sandbox of its own) has no Vault secrets, also when the person changes it back to Agentry later. Give them back then. S.
 - [ ] New chats with Claude Code count towards the limit of sandboxes (5 by default): one shared sandbox for them with a folder each, or a higher limit for sandboxes that sleep. S.
 - [ ] The API still names a bot's sandbox "Wren's computer"; it should say desktop or sandbox. S.

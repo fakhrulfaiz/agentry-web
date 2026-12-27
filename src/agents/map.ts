@@ -97,8 +97,8 @@ export interface MapOptions {
   hasScreen: boolean
   /** The server lets agents learn. */
   hasLearning: boolean
-  /** What reaches an agent as the brain all the same. */
-  given?: { tools?: boolean; apps?: boolean; learning?: boolean }
+  /** What reaches an agent as the brain all the same; `all` when it answers in the chat itself. */
+  given?: { tools?: boolean; apps?: boolean; learning?: boolean; all?: boolean }
   /** The notes it keeps, when known. */
   notes?: number | undefined
   /** The caller's own parts. */
@@ -305,29 +305,30 @@ export function describeAgent(settings: MapSettings, known: MapKnown, options: M
   const modes = groupModes(settings, known, options.kind)
   const own = brain === null
   const given = options.given ?? {}
+  const all = own || given.all === true
   const gated: MapPart[] = []
   if (!own) {
     gated.push({
       id: 'own', icon: 'own', title: 'Its own tools', note: `Set up in ${main.title}`, place: 'gated', edit: 'basics',
-      facts: [{ label: 'Tools', value: `${main.title}’s own` }, { label: 'Skills', value: `${main.title}’s own` }, { label: 'Subagents', value: `${main.title}’s own` }],
+      facts: ['Tools', 'Skills', 'Subagents'].map((label) => ({ label, value: `${main.title}’s own` })),
     })
   }
-  if (own || given.tools === true) {
+  if (all || given.tools === true) {
     const lists = toolLists(settings, known, modes, options)
     const count = lists.reduce((sum, group) => sum + group.items.length, 0)
     const preset = known.presets.find((one) => one.id === settings.preset)?.name
     if (count > 0) gated.push({ id: 'tools', icon: 'tools', title: 'Tools', note: lists.map((group) => group.title).join(', '), count, place: 'gated', edit: 'tools', lists, ...(preset === undefined ? {} : { facts: [{ label: 'Preset', value: preset }] }) })
   }
-  if (own && known.servers.length > 0) {
+  if (all && known.servers.length > 0) {
     const items = known.servers.map((server): MapItem => ({ title: server.label, note: server.where }))
     gated.push({ id: 'servers', icon: 'servers', title: items.length === 1 ? items[0]!.title : 'MCP servers', note: items.length === 1 ? 'MCP server' : names(items), ...(items.length === 1 ? {} : { count: items.length }), place: 'gated', edit: 'servers', lists: list(items.length === 1 ? 'MCP server' : 'MCP servers', items) })
   }
-  if ((own || given.apps === true) && modes.apps !== 'off') gated.push(...appsPart(settings, known))
+  if ((all || given.apps === true) && modes.apps !== 'off') gated.push(...appsPart(settings, known))
   if (settings.browser !== 'off' && (own || BROWSER_BRAINS.has(brain.tool))) {
     gated.push({ id: 'browser', icon: 'browser', title: 'Web browser', note: settings.browser === 'on' ? 'On' : 'Auto', place: 'gated', edit: 'browser', facts: [{ label: 'Web browser', value: settings.browser === 'on' ? 'On' : 'Auto' }] })
   }
   if (settings.screen && options.hasScreen) gated.push({ id: 'screen', icon: 'screen', title: 'This computer’s screen', note: 'Asks in each chat', place: 'gated', edit: 'screen', facts: [{ label: 'This computer’s screen', value: 'On' }] })
-  if ((own || given.tools === true) && settings.computers !== 'off') {
+  if ((all || given.tools === true) && settings.computers !== 'off') {
     const value = settings.computers === 'use' ? 'Use' : 'Look'
     gated.push({ id: 'computers', icon: 'screen', title: 'Your computers', note: `${value}, asks in each chat`, place: 'gated', edit: 'computers', facts: [{ label: 'Your computers', value }] })
   }
@@ -346,10 +347,10 @@ export function describeAgent(settings: MapSettings, known: MapKnown, options: M
     brain: main,
     parts: [
       ...extra.filter((part) => part.place === 'before'),
-      ...(own ? skillsPart(settings, known) : []),
+      ...(all ? skillsPart(settings, known) : []),
       ...(own || given.learning === true ? learningPart(settings, options) : []),
       ...acts,
-      ...(own ? delegationParts(settings, known, modes, options) : []),
+      ...(all ? delegationParts(settings, known, modes, options) : []),
       ...extra.filter((part) => part.place === 'beside'),
     ],
     gate,

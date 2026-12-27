@@ -202,4 +202,6 @@ Each step works by itself, sits behind the same `brain` setting, and is shown in
 - 2026-12-27: Claude Code in a sandbox answers in the real session (new chats, web and API): steps, helpers on cards, Trajectory, Stop, and changing the brain midway were tried with the real Claude Code. 
 - 2026-12-27: chats without a sandbox (the locked room) and the shared copy for sandboxes are built.
 
-Still to try live: an approval of an Agentry tool, and a restart of the API during an answer. Still to build: the clean start, the plugin in Docker and the desktop app, this computer, the other agents, bots.
+- 2026-12-27: bots too (server): asking another bot and telling its answer, a desktop with pictures, an approval, Stop, and changing the brain away and back were tried with the real Claude Code.
+
+Still to try live: a restart of the API during an answer. Still to build: the clean start, the plugin in Docker and the desktop app, this computer, the other agents.
