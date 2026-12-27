@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-27: Fix: the Tools page of an agent or bot no longer has switches for a sandbox's browser and desktop. Saving them, and Save as preset, was refused.
 - 2026-12-27: **Agentry's Tools page has a tab for each place**, Bot mode and Ask Agentry: only the tools it has there, the biggest first, their real size, and switches of their own. The size used to add up both places.
 - 2026-12-27: Documents and small apps can be turned off for an agent, a bot or Agentry; plain files stay.
 - 2026-12-27: Fix: Agentry's Overview shows the add-ons it has by default.

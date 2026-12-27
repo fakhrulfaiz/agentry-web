@@ -24,4 +24,10 @@ describe('CapabilitiesPanel', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Discard and switch' }))
     expect(onChange).toHaveBeenCalledWith({ preset: 'coding', toolGroups: {} })
   })
+
+  it('has no switch for what comes with a sandbox', () => {
+    const browser = { name: 'browser', title: 'Browser', description: 'In a sandbox.', tools: [], tokens: 700, defaults: { agent: 'loaded' as const }, fromSandbox: true }
+    render(<CapabilitiesPanel groups={[...groups, browser]} presets={presets} preset="standard" toolGroups={{}} onChange={vi.fn()} onPresetSaved={async () => presets} />)
+    expect(screen.queryByText('Browser')).toBeNull()
+  })
 })

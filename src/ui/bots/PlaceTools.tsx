@@ -12,10 +12,18 @@ import { CapabilitiesPanel } from '@/ui/agents/CapabilitiesPanel'
 
 type Place = 'bot' | 'app'
 
-/** What a group is in a place where Agentry has only some of its tools. */
+/** A group in a few words; what differs between the places is in `ONLY`. */
+const SHORT: Record<string, string> = {
+  documents: 'Documents, sheets, slides and small apps.',
+  bots: 'Your bots and work handed to them.',
+  routines: 'Scheduled tasks.',
+  learning: 'Notes, learned skills and past chats.',
+  manage: 'Creates and changes agents, projects and skills.',
+  apps: 'Gmail, Calendar and other connected apps.',
+}
 const ONLY: Record<Place, Record<string, string>> = {
-  bot: { manage: 'Looks up your agents, projects and sandboxes.', bot_departments: 'The folders of your bots.' },
-  app: { core: 'Reads files, searches the web, asks questions and keeps a todo list.', bots: 'Sees your bots and makes new ones.', bot_departments: 'Changes the settings of your bots.', sandboxes: 'Lists, creates and starts sandboxes.' },
+  bot: { core: 'Files, shell, web and questions.', manage: 'Looks up agents, projects and sandboxes.', bot_departments: 'The folders of your bots.' },
+  app: { core: 'Reads files, web and questions.', bot_departments: 'The settings of your bots.', sandboxes: 'Lists, creates and starts sandboxes.' },
 }
 
 /** The groups with only the tools this place has, the biggest first; a group without any is left out. */
@@ -25,7 +33,7 @@ export function groupsOfPlace(groups: readonly ToolGroupInfo[], report: AgentToo
     if (here.size === 0) return []
     return [{
       ...group,
-      description: ONLY[place][group.name] ?? group.description,
+      description: ONLY[place][group.name] ?? SHORT[group.name] ?? group.description,
       tools: group.tools.filter((tool) => here.has(tool.name)),
       tokens: [...here.values()].reduce((sum, tokens) => sum + tokens, 0),
     }]
@@ -47,7 +55,7 @@ export function PlaceTools({ id, groups, bot, app, onChange, children }: {
   useEffect(() => {
     if (groups.length === 0) return
     let alive = true
-    const all = groups.map((group) => group.name)
+    const all = groups.filter((group) => group.fromSandbox !== true).map((group) => group.name)
     Promise.all([api.getAgentTools(id, { loaded: all }), api.getAgentTools(id, { loaded: all, place: 'app' })])
       .then(([inBots, inApp]) => { if (alive) setReports({ bot: inBots, app: inApp }) }, () => { if (alive) setReports('failed') })
     return () => { alive = false }

@@ -1841,6 +1841,7 @@ export const api = {
 /** `GET /agents/tool_groups` entry as the API sends it. */
 interface WireToolGroup {
   id: string
+  source?: 'agentry' | 'sandbox'
   label: string
   summary: string
   tools: Array<{ name: string; tokens: number | null; description?: string | null; parameters?: Record<string, unknown> | null }>
@@ -1863,7 +1864,7 @@ interface WirePreset {
 }
 
 function toToolGroup(g: WireToolGroup): ToolGroupInfo {
-  return { name: g.id, title: g.label, description: g.summary, tools: g.tools.map((t) => ({ name: t.name, tokens: t.tokens ?? 0, description: t.description ?? null, parameters: t.parameters ?? null })), tokens: g.tokens, defaults: g.defaults, ...(g.locked ? { locked: true } : {}) }
+  return { ...(g.source === 'sandbox' ? { fromSandbox: true } : {}), name: g.id, title: g.label, description: g.summary, tools: g.tools.map((t) => ({ name: t.name, tokens: t.tokens ?? 0, description: t.description ?? null, parameters: t.parameters ?? null })), tokens: g.tokens, defaults: g.defaults, ...(g.locked ? { locked: true } : {}) }
 }
 
 function toPreset(p: WirePreset): AgentPreset {

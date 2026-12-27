@@ -23,7 +23,7 @@ import { FormDialog } from '@/ui/shared/FormDialog'
 /** The shipped preset an agent with `preset: null` follows. */
 const DEFAULT_PRESET = 'standard'
 
-export function CapabilitiesPanel({ groups, presets, kind = 'agent', preset, toolGroups, onChange, onPresetSaved }: {
+export function CapabilitiesPanel({ groups: all, presets, kind = 'agent', preset, toolGroups, onChange, onPresetSaved }: {
   groups: ToolGroupInfo[]
   presets: AgentPreset[]
   kind?: 'agent' | 'bot' | 'builtin'
@@ -33,6 +33,7 @@ export function CapabilitiesPanel({ groups, presets, kind = 'agent', preset, too
   /** After "Save as preset": the agent now follows the new preset. */
   onPresetSaved(): Promise<AgentPreset[]>
 }) {
+  const groups = all.filter((group) => group.fromSandbox !== true)
   const current = presets.find((p) => p.id === (preset ?? DEFAULT_PRESET)) ?? null
   const base = baseModes(groups, current, kind)
   const changedCount = changedGroups(base, toolGroups).length
