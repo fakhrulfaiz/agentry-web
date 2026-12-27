@@ -932,7 +932,10 @@ export interface UpdateScheduleParams {
 /** A bot's room-facing state. `working` and `needs_you` are set by the turn engine. */
 export type BotPresence = 'available' | 'working' | 'needs_you' | 'paused'
 export type BotMascotBody = 'pointer' | 'orb' | 'tile' | 'capsule' | 'drop' | 'prism' | 'comet'
+  | 'ghost' | 'cat' | 'bunny' | 'bear' | 'cloud' | 'star' | 'flower' | 'cookie' | 'heart' | 'droid' | 'egg' | 'hexagon' | 'sprout' | 'mushroom' | 'gem' | 'pebble'
+export type BotMascotTexture = 'glossy' | 'plush' | 'clay' | 'metal' | 'spots' | 'stripes'
 export type BotMascotFace = 'friendly' | 'curious' | 'focused' | 'sleepy' | 'playful' | 'calm' | 'wink' | 'surprised' | 'thoughtful'
+  | 'happy' | 'laughing' | 'cool' | 'cheeky' | 'smirk' | 'shy' | 'determined' | 'grumpy' | 'dreamy' | 'starry' | 'smitten' | 'pixel' | 'cyclops'
 
 /**
  * A bot is a separate agent row copied from a saved agent; `id === bot_id` is the
@@ -954,6 +957,7 @@ export interface BotProfile {
   color?: string
   mascot_body?: BotMascotBody
   mascot_face?: BotMascotFace
+  mascot_texture?: BotMascotTexture
   /** Department folder; `null` or absent means the Bots section. */
   department_id?: string | null
   /** The crowned Agentry bot: its name, look and brief are fixed. */
@@ -1038,6 +1042,7 @@ export interface UpdateBotParams {
   color?: string
   mascot_body?: BotMascotBody
   mascot_face?: BotMascotFace
+  mascot_texture?: BotMascotTexture
   department_id?: string | null
   presence?: BotPresence
   contact_scope?: string[] | null

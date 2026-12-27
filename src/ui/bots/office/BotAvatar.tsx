@@ -9,6 +9,7 @@ import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useRef, useState, type RefObject } from 'react'
 import type { Group } from 'three'
+import { moodOf } from '../BotAvatar'
 import { statusWords } from '../BotStatusMark'
 import type { RoomStatus } from '../room-status'
 import { isDragEnd } from './keys'
@@ -102,7 +103,7 @@ export function BotAvatar({
       }}
     >
       <group scale={MASCOT_SCALE}>
-        <MascotRig look={bot.look} animRef={animRef} isCalling={isCalling} isActive={isHovered || isDeskHovered} />
+        <MascotRig look={bot.look} animRef={animRef} mood={moodOf(bot.status)} isCalling={isCalling} isActive={isHovered || isDeskHovered} />
       </group>
       {/* The Kanban card it carries, held in front of its body. */}
       <group ref={cardRef} visible={false} position={[0, 0.42, 0.5]} rotation={[-0.35, 0, 0]} scale={MASCOT_SCALE}>

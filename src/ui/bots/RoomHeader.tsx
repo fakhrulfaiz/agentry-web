@@ -17,7 +17,7 @@ import { ComputerDesktopIcon, InboxIcon, StopIcon } from '@heroicons/react/24/ou
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useState } from 'react'
 import type { Bot, Room, RoomScreen } from '@/api/types'
-import { BotAvatar, botMascotOf } from './BotAvatar'
+import { BotAvatar, BotMoodContext, botMascotOf, moodOf } from './BotAvatar'
 import { brainOf, isOutside, type Brain } from '@/coding/brain'
 import { BrainButton } from './BrainMark'
 import { usePreviewPanel } from '@/preview/store'
@@ -122,7 +122,7 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
             label={`${bot.name} details`}
             tooltip="Bot details"
             variant="ghost"
-            icon={<BotAvatar {...botMascotOf(bot)} size="sm" label={bot.name} />}
+            icon={<BotMoodContext value={moodOf(status)}><BotAvatar {...botMascotOf(bot)} size="sm" label={bot.name} /></BotMoodContext>}
             onClick={() => botPanel.toggle('details')}
           >
             {title}
