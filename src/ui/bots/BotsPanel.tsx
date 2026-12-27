@@ -32,6 +32,7 @@ import { DeleteDepartmentDialog, DepartmentNameDialog } from './DepartmentDialog
 import { liveThumbs } from './live-thumbs'
 import { botPanel, useBotPanelView } from './panel-store'
 import { chatHref } from './room-navigation'
+import { useNoPicture } from './bot-screen'
 import { relativeTime } from './room-time'
 import { useBotRoster } from './use-bot-roster'
 import { useNewBot } from './use-new-bot'
@@ -77,7 +78,7 @@ export function BotsPanel({ identity }: { identity: ShellIdentity }) {
   const rows = botRows({ bots, rooms, statusByRoomId, lastAtByRoomId, routineByBotId, needs, query })
   const rowOf = new Map(rows.map((row) => [row.bot.id, row]))
   const { crown, sections } = groupBots(rows.map((row) => row.bot), departments)
-  const thumbs = liveThumbs(rows, computers)
+  const thumbs = liveThumbs(rows, computers, useNoPicture(pathname, bots.map((bot) => bot.id)))
   const waiting = needs.length + problems.length
 
   const botRow = (row: BotRow) => {

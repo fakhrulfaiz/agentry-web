@@ -5,12 +5,14 @@
  * choice counts, the person's (remembered in this browser) or the bot's, which is the screen it worked on last. A whole
  * screen shows only when the person picks it. The bot never gets it, only which computer is meant.
  */
-import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { Bot, OwnComputer, Room, RoomScreen, SharedWindow } from '@/api/types'
 import { usePanelConversation } from '@/chat/panel-data'
 import { useOwnComputers } from '@/computers/use-own-computers'
 import { allShared } from '@/ui/computers/window-screen'
 import { computerOf } from './computer'
+import { useBotPanelView } from './panel-store'
+import { chatHref } from './room-navigation'
 
 export const DESKTOP = 'desktop'
 export const BROWSER = 'browser'
@@ -38,8 +40,26 @@ function choose(botId: string, choice: Choice): void {
 }
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
 
+const NOBODY: ReadonlySet<string> = new Set()
+/** Bots whose chat, as last seen in this tab, is on a computer of the person. */
+let onYours = NOBODY
+export function noteScreen(botId: string, isYours: boolean): void {
+  if (onYours.has(botId) === isYours) return
+  onYours = new Set(isYours ? [...onYours, botId] : [...onYours].filter((id) => id !== botId))
+  for (const listener of listeners) listener()
+}
+export const useBotsOnYours = (): ReadonlySet<string> => useSyncExternalStore(subscribe, () => onYours, () => NOBODY)
+
+/** Bots that need no small picture of their desktop in a list: they are on another screen, or theirs is open beside the chat. */
+export function useNoPicture(pathname: string | null, botIds: readonly string[]): ReadonlySet<string> {
+  const yours = useBotsOnYours()
+  const isOpen = useBotPanelView() === 'watch'
+  const shown = isOpen ? botIds.find((id) => chatHref(id) === pathname) : undefined
+  return shown === undefined ? yours : new Set([...yours, shown])
+}
+
 /** For tests. */
-export function forgetBotScreens(): void { choices = null }
+export function forgetBotScreens(): void { choices = null; onYours = NOBODY }
 
 /** What to show. */
 export function pickScreen(options: readonly BotScreenOption[], choice: Choice | undefined, used: { key: string; id: string } | null): BotScreenOption | undefined {
@@ -72,6 +92,8 @@ export function useBotScreen(bot: Bot | undefined, room: Pick<Room, 'computer'> 
   const after = used?.key ?? null
   const botId = bot?.id
   const pick = useCallback((id: string) => { if (botId !== undefined) choose(botId, { id, after }) }, [botId, after])
+  const isYours = current?.window !== undefined
+  useEffect(() => { if (botId !== undefined && list !== null) noteScreen(botId, isYours) }, [botId, isYours, list])
   /** The bot works on the screen that is open; with the panel closed it decides itself. */
   const forMessage = isOpen ? screenForMessage(current) : undefined
   /** Computers with nothing to choose now: they are named all the same, with the reason. */
