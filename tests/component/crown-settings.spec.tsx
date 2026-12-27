@@ -36,6 +36,7 @@ beforeEach(() => {
     { name: 'manage', title: 'Manage Agentry', description: 'Agents and projects.', tools: [tool('agent_list', 100), tool('agent_create', 3000)], tokens: 3100, defaults: { agent: 'loaded' } },
     { name: 'routines', title: 'Routines', description: 'Scheduled tasks.', tools: [tool('schedule_create', 1000)], tokens: 1000, defaults: { agent: 'loaded' } },
     { name: 'kanban', title: 'Kanban board', description: 'The board.', tools: [tool('agentry_kanban', 200)], tokens: 200, defaults: { agent: 'loaded' } },
+    { name: 'browser', title: 'Browser', description: 'In a sandbox.', tools: [tool('browser_open', 700)], tokens: 700, defaults: {}, fromSandbox: true },
   ]))
   apiMock.getAgentTools.mockImplementation(async (_id: string, options: { place?: string } = {}) => ({
     object: 'agent.tools', groups: [], total_tokens: 0,
@@ -80,6 +81,8 @@ it('has a tab for each place, with its own size and switches', async () => {
   await user.click(screen.getByRole('button', { name: /^Tools/ }))
   expect(await screen.findByText('About 1.1k tokens on every first message')).toBeInTheDocument()
   expect(screen.queryByText('Kanban board')).toBeNull()
+  // The API refuses a switch for what comes with a sandbox.
+  expect(apiMock.getAgentTools).toHaveBeenCalledWith('agentry_bot', { loaded: ['manage', 'routines', 'kanban'], place: 'app' })
   await user.click(screen.getByRole('tab', { name: 'Ask Agentry' }))
   expect(await screen.findByText('About 4.3k tokens on every first message')).toBeInTheDocument()
   await user.click(within(screen.getByRole('radiogroup', { name: 'Manage Agentry' })).getByRole('radio', { name: 'Off' }))
