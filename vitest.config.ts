@@ -16,7 +16,7 @@ export default defineConfig({
     // Node by default; DOM tests opt in per file with `// @vitest-environment jsdom`.
     environment: 'node',
     // Our stylex.create() calls are not compiled under Vitest; see the stub.
-    setupFiles: ['tests/stubs/stylex-setup.ts', 'tests/stubs/page-cache-reset.ts'],
+    setupFiles: ['tests/stubs/stylex-setup.ts', 'tests/stubs/page-cache-reset.ts', 'tests/stubs/features-setup.ts'],
     // jsdom renders of the whole app are CPU heavy: with a worker per core the 5s test timeout
     // trips under contention (reveal, schedule-detail, agent-form, sandboxes). Fewer workers keep it steady.
     maxWorkers: 3,

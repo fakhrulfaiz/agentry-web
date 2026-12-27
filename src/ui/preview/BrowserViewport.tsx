@@ -262,7 +262,7 @@ export function BrowserViewport({ frame, screenshotUrl, inControl, send, pointer
         </>
       ) : (
         <Center padding={0} xstyle={styles.fill}>
-          <Text type="supporting" color="secondary">No screenshot yet.</Text>
+          <Text type="supporting" color="secondary">No page open</Text>
         </Center>
       )}
       {frame && <BrowserCursor pointer={agentPointer} focus={agentFocus} page={frame} inControl={inControl} />}

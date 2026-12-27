@@ -17,8 +17,16 @@
 # file with the web tag pinned.
 name: agentry
 
+# Container logs are kept to 5 files of 10 MB each.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   web:
+    logging: *logging
     image: ghcr.io/fakhrulfaiz/agentry-web:${AGENTRY_WEB_TAG:-latest}
     restart: unless-stopped
     # Full stack: start once the API is healthy (its /health waits for its database).
@@ -48,6 +56,7 @@ services:
       - web-data:/data
 
   api:
+    logging: *logging
     profiles: [full]
     image: ghcr.io/fakhrulfaiz/agentry-api:${AGENTRY_API_TAG:-latest}
     restart: unless-stopped
@@ -56,6 +65,7 @@ services:
         condition: service_healthy
     environment:
       AGENTRY_DEV_KEY: ${AGENTRY_DEV_KEY:-}
+      AGENTRY_ADMIN_OWNERS: ${AGENTRY_ADMIN_OWNERS:-}
       # The bundled Postgres: the API's entrypoint builds the connection from these parts.
       POSTGRES_HOST: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
@@ -74,6 +84,7 @@ services:
       - api-data:/data
 
   postgres:
+    logging: *logging
     profiles: [full]
     image: postgres:16-alpine
     restart: unless-stopped
@@ -95,6 +106,7 @@ services:
   # It drives this machine's Docker through the mounted socket (the sandboxes never get it) and needs
   # the host network, so Linux only: see https://github.com/fakhrulfaiz/agentry-sandbox/blob/main/docker/README.md
   sandbox:
+    logging: *logging
     profiles: [sandbox]
     image: ghcr.io/fakhrulfaiz/agentry-sandbox-service:${AGENTRY_SANDBOX_TAG:-latest}
     restart: unless-stopped
@@ -116,6 +128,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
 
   sandbox-postgres:
+    logging: *logging
     profiles: [sandbox]
     image: postgres:16-alpine
     restart: unless-stopped

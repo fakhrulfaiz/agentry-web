@@ -23,6 +23,7 @@ import live from '../fixtures/live/web-search.json'
 const WEB = buildTrajectory(live.turns as OAITurn[], live.items as StoredSessionItem[], [], { model: 'mock-model' })
 const DELEGATION = buildTrajectory(delegation.turns as OAITurn[], delegation.items as StoredSessionItem[], delegation.subagents as unknown as SubagentRun[])
 
+beforeEach(() => { window.localStorage.setItem('agentry.choice.trajectory-look', 'details') })
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -85,6 +86,20 @@ describe('TrajectoryView ledger', () => {
     expect(within(section).getByText(/Your task: list the files/)).toBeInTheDocument()
   })
 
+  it('opens as a story; a line and a bar open the Inspector, and the choice of Details stays', async () => {
+    window.localStorage.clear()
+    const user = userEvent.setup()
+    render(<Harness trajectory={DELEGATION} />)
+    const lines = screen.getAllByTestId('story-line')
+    expect(lines[0]).toHaveTextContent(/^You asked/)
+    await user.click(lines.find((line) => line.textContent?.includes('gave work to'))!)
+    expect(await screen.findByTestId('trajectory-inspector')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /Who did what/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Details' }))
+    expect(rows().length).toBeGreaterThan(0)
+    expect(window.localStorage.getItem('agentry.choice.trajectory-look')).toBe('details')
+  })
+
   it('subcalls start folded into a summary that expands', async () => {
     const user = userEvent.setup()
     render(<Harness trajectory={DELEGATION} />)
@@ -145,6 +160,7 @@ describe('Conversation views', () => {
   beforeEach(() => {
     document.head.innerHTML = '<meta name="agentry-csrf" content="t">'
     window.localStorage.clear()
+    window.localStorage.setItem('agentry.choice.trajectory-look', 'details')
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {

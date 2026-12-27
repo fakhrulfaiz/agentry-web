@@ -4,6 +4,9 @@
  * The proactive routines of one bot. Routines are ordinary schedules whose session carries the bot
  * id; the API posts each non-empty result into the room instead of leaving it in a private chat.
  */
+import { PauseIcon, PlayIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { useCallback, useEffect, useState } from 'react'
@@ -66,10 +69,10 @@ export function BotRoutines({ botId }: { botId: string }) {
           description={task.next_run_at === null ? `${task.status} · no next run` : new Date(task.next_run_at).toLocaleString()}
           control={
             <HStack gap={2}>
-              <Button
-                label={task.status === 'active' ? 'Pause' : 'Resume'}
+              <IconButton
+                label={task.status === 'active' ? 'Pause' : 'Resume'} tooltip={task.status === 'active' ? 'Pause' : 'Resume'} icon={<Icon icon={task.status === 'active' ? PauseIcon : PlayIcon} size="sm" />}
                 size="sm"
-                variant="secondary"
+                variant="ghost"
                 isLoading={busy === task.id}
                 isDisabled={busy !== null}
                 onClick={() => void act(task, () => task.status === 'active' ? api.pauseSchedule(task.id) : api.resumeSchedule(task.id))}

@@ -5,7 +5,9 @@
  * and a Watch button that opens the larger Watch panel. It shows nothing when the bot is idle, is not a
  * desktop, or the Watch panel is already open.
  */
-import { Button } from '@astryxdesign/core/Button'
+import { EyeIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Card } from '@astryxdesign/core/Card'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Text } from '@astryxdesign/core/Text'
@@ -60,7 +62,7 @@ export function ScreenCard({ bot, isBusy }: { bot: Bot | undefined; isBusy: bool
         </VStack>
         <VStack gap={2}>
           <Text type="supporting">{bot.name} is using its computer</Text>
-          <Button label="Watch" size="sm" variant="secondary" onClick={() => botPanel.open('watch')} />
+          <IconButton label="Watch" tooltip="Watch" icon={<Icon icon={EyeIcon} size="sm" />} size="sm" variant="secondary" onClick={() => botPanel.open('watch')} />
         </VStack>
       </HStack>
     </Card>

@@ -20,12 +20,14 @@ import type { SandboxEnvironment, SandboxPlace, SandboxTemplate } from '@/api/ty
 import { CardGrid, EntityCard } from '@/ui/cards/EntityCard'
 import { useInBotMode, useSectionHref } from '@/ui/shell/section-href'
 import { canChatIn } from './format'
-import { cardName, imageShort, statusLine, templateFacts, unavailablePlace } from './overview'
+import { cardName, imageShort, statusLine, templateFacts, unavailableText } from './overview'
 
 export interface EnvironmentCardProps {
   env: SandboxEnvironment
   template?: SandboxTemplate
   places: SandboxPlace[]
+  /** Say where it runs: only worth it when sandboxes run in several places. */
+  hasWhere?: boolean
   chats: number | null
   /** The bots working on this computer (Bot mode's list). */
   users?: readonly string[]
@@ -35,27 +37,28 @@ export interface EnvironmentCardProps {
   onLifecycle(action: 'start' | 'stop'): void
 }
 
-export function EnvironmentCard({ env, template, places, chats, users, busy, onRename, onDelete, onLifecycle }: EnvironmentCardProps) {
+export function EnvironmentCard({ env, template, places, hasWhere = false, chats, users, busy, onRename, onDelete, onLifecycle }: EnvironmentCardProps) {
   const router = useRouter()
   const href = useSectionHref()
   const inBots = useInBotMode()
   const name = cardName(env)
-  const line = statusLine(env, places)
+  const line = statusLine(env, places, Date.now(), hasWhere)
   const state = env.sandbox?.state
-  const down = Boolean(unavailablePlace(env, places))
+  const down = unavailableText(env, places) !== null
   const live = state === 'running' && !down
   const stopped = state === 'stopped' && !down
   const facts = templateFacts(template)
   const image = env.sandbox?.image ?? template?.image
   const gpus = env.sandbox?.gpus ?? template?.gpus
   const gpuText = gpus === 'all' ? 'All GPUs' : typeof gpus === 'number' && gpus > 0 ? `${gpus} ${gpus === 1 ? 'GPU' : 'GPUs'}` : null
-  const origin = env.template_id ? (template?.name || 'Deleted template') : 'Custom'
+  const isElsewhere = env.provider_metadata?.['made_elsewhere'] === '1'
+  const origin = isElsewhere ? 'Made elsewhere' : env.template_id ? (template?.name || 'Deleted template') : 'Custom'
   const open = href(`/sandboxes/${env.id}`)
   const menu = [
     { label: 'Open', onClick: () => router.push(open) },
     { label: 'Rename', onClick: onRename },
     { type: 'divider' as const },
-    { label: 'Delete', variant: 'destructive' as const, onClick: onDelete },
+    { label: isElsewhere ? 'Remove from here' : 'Delete', variant: 'destructive' as const, onClick: onDelete },
   ]
   const hasFacts = image || facts.cpu || facts.memory || gpuText || facts.internet || (chats ?? 0) > 0
   return (

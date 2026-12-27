@@ -4,6 +4,8 @@ import { cookies, headers } from 'next/headers'
 import { getConfig, type WebConfig } from '@/config/env'
 
 export const SESSION_COOKIE = 'agentry_session'
+/** One sign-in per browser and year. The key itself is checked by the API on every call, so a key taken back ends it at once. */
+export const SESSION_SECONDS = 365 * 24 * 60 * 60
 
 /** Agentry credential; lives only inside the encrypted session cookie. */
 export type Credential =
@@ -44,6 +46,7 @@ export function sessionOptions(secure: boolean): SessionOptions {
   return {
     cookieName: SESSION_COOKIE,
     password: config.sessionSecret,
+    ttl: SESSION_SECONDS,
     // Keycloak access, refresh and id tokens together exceed one 4 KB cookie.
     chunk: true,
     cookieOptions: {

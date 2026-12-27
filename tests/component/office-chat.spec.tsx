@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/api/client'
 import { OfficeChat } from '@/ui/bots/office/OfficeChat'
@@ -21,12 +22,14 @@ describe('office chat', () => {
     render(<OfficeChat bot={{ id: 'b1', name: 'Ada' } as never} rooms={[]} roomId="r1" onSent={onSent} onClose={() => {}} />)
 
     expect(await screen.findByText('Report is ready')).toBeTruthy()
-    const box = screen.getByRole('textbox', { name: 'Message Ada' })
-    fireEvent.change(box, { target: { value: 'send it' } })
-    fireEvent.keyDown(box, { key: 'Enter' })
+    const user = userEvent.setup()
+    await user.click(screen.getByLabelText('Message input'))
+    await user.keyboard('send it{Enter}')
 
     await waitFor(() => expect(sent).toHaveBeenCalledWith('r1', 'send it'))
     expect(onSent).toHaveBeenCalledWith('send it')
+    // A bot takes words only: nothing to attach a file with.
+    expect(screen.queryByRole('button', { name: 'Attach files' })).toBeNull()
   })
 
   it('gives a card to this bot', async () => {

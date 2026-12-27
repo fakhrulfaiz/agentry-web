@@ -13,5 +13,8 @@ vi.mock('@stylexjs/stylex', async (importOriginal) => {
     Object.fromEntries(Object.entries(styles).map(([key, value]) => [key, typeof value === 'function' ? () => ({ $$css: true }) : { $$css: true }]))
   // `keyframes` returns the animation name the compiler would; any string does here.
   const keyframes = () => 'stub-keyframes'
-  return { ...actual, create, keyframes }
+  // Relational selectors (`when.ancestor(':hover')`) and their marker are compiled away too.
+  const when = { ancestor: () => 'when-ancestor', descendant: () => 'when-descendant', siblingBefore: () => 'when-before', siblingAfter: () => 'when-after', anySibling: () => 'when-sibling' }
+  const defaultMarker = () => ({ $$css: true })
+  return { ...actual, create, keyframes, when, defaultMarker }
 })

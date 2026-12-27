@@ -14,6 +14,9 @@ export type BrowserInputEvent =
   | { type: 'key'; action: 'down' | 'up'; key: string; code?: string; key_code?: number; text?: string; modifiers?: number }
   | { type: 'text'; text: string }
   | { type: 'resize'; width: number; height: number }
+  /** The address bar: a web address, and the page's back, forward and reload. */
+  | { type: 'navigate'; url: string }
+  | { type: 'history'; action: 'back' | 'forward' | 'reload' }
 
 export interface BrowserControlGrant {
   control_id: string
@@ -176,7 +179,7 @@ export function useBrowserControl(sessionId: string | null, serverControl: { con
     if (!grant.current) return
     queue.current.push(event)
     // Keys and clicks go out at once; moves and wheels wait a little to be merged.
-    const urgent = event.type === 'key' || event.type === 'text' || (event.type === 'mouse' && event.action !== 'move')
+    const urgent = event.type === 'key' || event.type === 'text' || event.type === 'navigate' || event.type === 'history' || (event.type === 'mouse' && event.action !== 'move')
     if (urgent) {
       if (timer.current !== undefined) clearTimeout(timer.current)
       flush()
@@ -223,5 +226,11 @@ export function useBrowserControl(sessionId: string | null, serverControl: { con
     }
   }, [sessionId, handBack])
 
-  return { control, take, handBack, send }
+  // The address bar and back, forward and reload: they take control first when the person does not have it.
+  const drive = useCallback(async (event: BrowserInputEvent) => {
+    if (!grant.current) await take(control.status === 'held')
+    send(event)
+  }, [take, send, control.status])
+
+  return { control, take, handBack, send, drive }
 }

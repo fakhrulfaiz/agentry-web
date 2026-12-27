@@ -1,5 +1,5 @@
 /** The settings pages and the words that find them in the settings search. */
-export type SettingsPageId = 'general' | 'models' | 'vault' | 'channels' | 'usage' | 'notifications'
+export type SettingsPageId = 'general' | 'models' | 'vault' | 'channels' | 'usage' | 'notifications' | 'storage' | 'monitoring'
 
 export interface SettingsPage {
   label: string
@@ -11,14 +11,16 @@ export interface SettingsPage {
 }
 
 export const SETTINGS_PAGES: SettingsPage[] = [
-  { id: 'general', label: 'General', synonyms: ['theme', 'appearance', 'model', 'name', 'account', 'dark', 'light'] },
-  { id: 'models', label: 'Models', synonyms: ['llm', 'provider', 'openrouter', 'anthropic', 'openai', 'claude', 'api key', 'endpoint'] },
+  { id: 'general', label: 'General', synonyms: ['theme', 'appearance', 'name', 'account', 'dark', 'light', 'workspace', 'folder', 'server', 'tailscale', 'voice', 'microphone', 'speech', 'read aloud'] },
+  { id: 'models', label: 'Models', synonyms: ['llm', 'provider', 'openrouter', 'anthropic', 'openai', 'claude', 'api key', 'endpoint', 'model key'] },
   { id: 'vault', label: 'Vault', synonyms: ['password', 'secret', 'key', 'token', 'credential', 'api key'] },
   { id: 'usage', label: 'Usage', synonyms: ['limits', 'spending', 'cost', 'budget', 'limit', 'price', 'tokens', 'money', 'dollars'] },
   { id: 'notifications', label: 'Notifications', synonyms: ['notify', 'alert', 'message', 'quiet hours', 'push', 'needs you', 'problems'] },
   { id: 'channels', label: 'Channels', synonyms: ['telegram', 'slack', 'messaging'] },
+  { id: 'storage', label: 'Storage', synonyms: ['disk', 'space', 'clean up', 'cleanup', 'delete old chats', 'auto delete', 'retention', 'leftovers', 'free'] },
+  { id: 'monitoring', label: 'Monitoring', synonyms: ['logs', 'errors', 'tracing', 'langfuse', 'opentelemetry', 'otlp', 'grafana', 'prometheus', 'metrics', 'health', 'status'] },
   { href: '/plugins', label: 'Connectors & plugins', synonyms: ['connector', 'app', 'mcp', 'skill', 'plugin', 'composio'] },
-  { href: '/sandboxes', label: 'Sandboxes', synonyms: ['sandbox', 'environment', 'machine', 'template', 'snapshot'] },
+  { href: '/sandboxes', label: 'Sandboxes', synonyms: ['sandbox', 'environment', 'machine', 'template', 'snapshot', 'sandbox service', 'docker'] },
 ]
 
 export const SETTINGS_PARAM = 'settings'
@@ -36,6 +38,17 @@ export function settingsHref(pathname: string, search: string, page: SettingsPag
   else query.set(SETTINGS_PARAM, page)
   const text = query.toString()
   return text === '' ? pathname : `${pathname}?${text}`
+}
+
+/**
+ * Opens (`push`, so Back closes it), switches or closes (`replace`) the Settings dialog on the page that is open. The
+ * native history call is followed by Next's router (`useSearchParams`) without asking the server for the page again,
+ * which a `router.push` of a new query does: that made every pick wait. Browser only.
+ */
+export function showSettings(page: SettingsPageId | null, mode: 'push' | 'replace' = 'replace'): void {
+  const href = settingsHref(window.location.pathname, window.location.search, page)
+  if (mode === 'push') window.history.pushState(null, '', href)
+  else window.history.replaceState(null, '', href)
 }
 
 /** Pages whose label or a synonym contains the query (case-insensitive); all pages for an empty query. */

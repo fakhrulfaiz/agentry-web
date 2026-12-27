@@ -6,9 +6,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const push = vi.hoisted(() => vi.fn())
+const replace = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({
   usePathname: () => '/sandboxes/env_sbx',
-  useRouter: () => ({ push, refresh: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, refresh: vi.fn(), replace }),
 }))
 
 const apiMock = vi.hoisted(() => ({
@@ -33,6 +34,7 @@ vi.mock('@/chat/use-conversation', () => ({ goToLogin: vi.fn() }))
 
 import { ApiError } from '@/api/client'
 import { EnvironmentDetail } from '@/ui/sandboxes/EnvironmentDetail'
+import { cached, remember } from '@/ui/page-cache'
 
 const base = { id: 'env_sbx', object: 'agent.environment', type: 'openai_hosted', status: 'connected', provider: 'sandbox', name: 'Data box', created_at: 1_700_000_000 }
 const running = { ...base, sandbox: { state: 'running', image: 'python:3.13' } }
@@ -55,6 +57,12 @@ afterEach(() => {
 })
 
 describe('EnvironmentDetail', () => {
+  it('says that a deleted sandbox is gone, instead of crashing', async () => {
+    apiMock.getSandboxEnvironment.mockRejectedValue(new ApiError(404, 'resource_not_found', 'not found'))
+    render(<EnvironmentDetail environmentId="env_sbx" />)
+    expect(await screen.findByText('This sandbox no longer exists.')).toBeInTheDocument()
+  })
+
   it('shows a sandbox that is still being set up without actions, then refreshes until it is ready', async () => {
     const setting = { ...base, status: 'pending', sandbox: { state: 'provisioning' } }
     apiMock.getSandboxEnvironment.mockResolvedValue(setting)
@@ -243,6 +251,7 @@ describe('EnvironmentDetail', () => {
     const snaps = [{ id: `snap_${'a'.repeat(32)}`, object: 'snapshot', environment_id: 'env_sbx', place: 'service', level: 'workspace', name: 'Before the refactor', state: 'ready', size_bytes: 10, error: null, created_at: 1_700_000_000, expires_at: null }]
     apiMock.listEnvironmentSnapshots.mockResolvedValue({ object: 'list', data: snaps, has_more: false })
     apiMock.deleteSandboxEnvironment.mockResolvedValue(undefined)
+    remember('sandboxes.environments', [{ id: 'env_sbx' }, { id: 'env_other' }])
     const user = userEvent.setup()
     render(<EnvironmentDetail environmentId="env_sbx" />)
     await user.click(await screen.findByRole('tab', { name: /Snapshots/ }))
@@ -252,6 +261,9 @@ describe('EnvironmentDetail', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Also delete its 1 snapshot' }))
     await user.click(screen.getByRole('button', { name: 'Delete sandbox' }))
     await waitFor(() => expect(apiMock.deleteSandboxEnvironment).toHaveBeenCalledWith('env_sbx', { deleteSnapshots: true }))
+    // Neither Back nor the list's last data leads to the page of a deleted sandbox.
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/sandboxes'))
+    expect(cached('sandboxes.environments')).toEqual([{ id: 'env_other' }])
   })
 
   it('shows network mode in About and blocked count from the network log', async () => {

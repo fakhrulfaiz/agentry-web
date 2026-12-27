@@ -8,7 +8,7 @@ import { HUES, tint, type HueName } from '@/ui/brand/palette'
 
 export type TileIcon = ComponentType<SVGProps<SVGSVGElement>>
 
-const SIZES = { sm: { box: 28, radius: 7, icon: 'sm' }, md: { box: 40, radius: 10, icon: 'md' }, lg: { box: 56, radius: 14, icon: 'lg' } } as const
+const SIZES = { xs: { box: 20, radius: 6, icon: 'sm' }, sm: { box: 28, radius: 7, icon: 'sm' }, md: { box: 40, radius: 10, icon: 'md' }, lg: { box: 56, radius: 14, icon: 'lg' } } as const
 
 export function IconTile({ icon, hue, size = 'md', label }: { icon: TileIcon; hue: HueName; size?: keyof typeof SIZES; label?: string }) {
   const s = SIZES[size]

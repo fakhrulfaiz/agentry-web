@@ -6,6 +6,7 @@ import type { PanelConversation } from './panel-data'
 import { splitSubagentActions } from './subagent-actions'
 import { deriveTasks } from './tasks'
 import { deriveTodos } from './todos'
+import { usedScreen } from './used-screen'
 import type { useConversation } from './use-conversation'
 
 type Conversation = ReturnType<typeof useConversation>
@@ -26,20 +27,23 @@ export function usePanelData(agentName: string | undefined, state: Conversation[
     () => new Map(subagents.flatMap(({ subagent, items }) => (items ? [[subagent.id, items] as const] : []))),
     [subagents],
   )
+  const history = useMemo(() => ({ turns: state.turns, log: state.log, subagents }), [state.turns, state.log, subagents])
   const panel = useMemo<PanelConversation>(
     () => ({
       agentName,
       tasks: deriveTasks(state.items, subagents, split.bySubagent),
+      history,
       jobs,
       subagentViews: state.items.flatMap((v) => (v.kind === 'subagent' ? [v] : [])),
       todos: deriveTodos(state.items),
       browser: browserState(state.items),
+      usedScreen: usedScreen(state.items),
       items: subagentItems,
       actions: split.bySubagent,
       answer: onAnswer,
       canvas,
     }),
-    [agentName, state.items, subagents, jobs, split.bySubagent, subagentItems, onAnswer, canvas],
+    [agentName, state.items, subagents, history, jobs, split.bySubagent, subagentItems, onAnswer, canvas],
   )
   return { panel, split, subagentItems, onAnswer }
 }

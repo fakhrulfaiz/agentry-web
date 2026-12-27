@@ -251,7 +251,7 @@ export function RendererBody(props: RendererProps) {
     case 'docx':
       return <DocxView {...props} />
     case 'officePdf':
-      return <OfficePdfView sessionId={sessionId} path={path} reloadKey={props.reloadKey} onMissing={props.onMissing} onRetry={props.onRetry} />
+      return <OfficePdfView sessionId={sessionId} path={path} reloadKey={props.reloadKey} onMissing={props.onMissing} onRetry={props.onRetry} fallback={path.toLowerCase().endsWith('.docx') ? <DocxView {...props} /> : undefined} />
     case 'sheet':
       return <SheetView sessionId={sessionId} path={path} reloadKey={props.reloadKey} onMissing={props.onMissing} onRetry={props.onRetry} />
     case 'download':

@@ -11,7 +11,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { PencilIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { PencilIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
@@ -252,7 +252,7 @@ export function SkillsTab() {
               <StackItem size="fill">
                 <TextInput label="Registry index URL" placeholder="https://raw.githubusercontent.com/owner/repo/main/index.json" value={sourceUrl} onChange={setSourceUrl} />
               </StackItem>
-              <Button label="Add source" size="sm" variant="secondary" onClick={addSource} isDisabled={!sourceUrl.trim()} />
+              <Button label="Add source" icon={<Icon icon={PlusIcon} size="sm" />} size="sm" variant="secondary" onClick={addSource} isDisabled={!sourceUrl.trim()} />
               <Button label="Open skills.sh" size="sm" variant="ghost" onClick={() => window.open('https://skills.sh', '_blank', 'noopener,noreferrer')} />
             </HStack>
             {sources.length > 0 && (
@@ -260,7 +260,7 @@ export function SkillsTab() {
                 {sources.map((src) => (
                   <HStack key={src.id} gap={1} vAlign="center">
                     <Token label={src.label} size="sm" />
-                    <Button label="Remove" size="sm" variant="ghost" onClick={() => removeSource(src.id)} />
+                    <IconButton label="Remove" tooltip="Remove" icon={<Icon icon={XMarkIcon} size="sm" />} size="sm" variant="ghost" onClick={() => removeSource(src.id)} />
                   </HStack>
                 ))}
               </HStack>

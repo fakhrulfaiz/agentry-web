@@ -6,6 +6,7 @@
  * (USD per million tokens; your price replaces the catalog's). An empty limit field means no limit. A limit applies
  * from the next turn; a running turn always finishes.
  */
+import { useModelName } from '@/coding/use-harnesses'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
@@ -23,10 +24,11 @@ import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { UsageLimits, UsagePrice } from '@/api/types'
+import { useFeature } from '@/ui/shell/features'
 import { goToLogin } from '@/chat/use-conversation'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { UsageOverview } from '@/ui/usage/UsageOverview'
-import { preciseMoney, rangeDates } from '@/usage/format'
+import { limitReset, preciseMoney, utcRangeDates } from '@/usage/format'
 
 interface Named { id: string; name: string }
 
@@ -58,7 +60,9 @@ function LimitMeter({ spent, limit, warnAt, period }: { spent: number | null; li
 }
 
 /** The spending limits and per bot and agent limits, saved together. */
-export function UsageLimitsPage() {
+export function UsageLimitsPage({ prices = null, onSetPrice }: { prices?: UsagePrice[] | null; onSetPrice?(): void }) {
+  const botsOn = useFeature('bots')
+  const nameOf = useModelName()
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const [daily, setDaily] = useState('')
@@ -69,6 +73,7 @@ export function UsageLimitsPage() {
   const [bots, setBots] = useState<Named[]>([])
   const [agents, setAgents] = useState<Named[]>([])
   const [spent, setSpent] = useState<{ today: number | null; month: number | null }>({ today: null, month: null })
+  const [uncounted, setUncounted] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -76,7 +81,7 @@ export function UsageLimitsPage() {
     let live = true
     Promise.all([
       api.getUsageLimits(),
-      api.listBots().catch(() => ({ data: [] })),
+      botsOn ? api.listBots().catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
       api.listAgents().catch(() => ({ data: [] })),
     ]).then(([limits, botList, agentList]) => {
       if (!live) return
@@ -93,11 +98,15 @@ export function UsageLimitsPage() {
       if (live) setFailed(err instanceof ApiError ? err.message : 'Could not load your limits.')
     })
     Promise.all([
-      api.getUsage({ ...rangeDates('today'), group: 'model' }),
-      api.getUsage({ ...rangeDates('month'), group: 'model' }),
-    ]).then(([today, month]) => { if (live) setSpent({ today: today?.total?.cost_usd ?? null, month: month?.total?.cost_usd ?? null }) }).catch(() => {})
+      api.getUsage({ ...utcRangeDates('today'), tz: 'UTC', group: 'model' }),
+      api.getUsage({ ...utcRangeDates('month'), tz: 'UTC', group: 'model' }),
+    ]).then(([today, month]) => {
+      if (!live) return
+      setSpent({ today: today?.total?.cost_usd ?? null, month: month?.total?.cost_usd ?? null })
+      setUncounted((month?.data ?? []).filter((row) => (row.unpriced_turns ?? 0) > 0).map((row) => row.key))
+    }).catch(() => {})
     return () => { live = false }
-  }, [])
+  }, [botsOn])
 
   const save = async () => {
     setSaving(true)
@@ -141,6 +150,8 @@ export function UsageLimitsPage() {
     if (kind === 'bot') setPerBot((cur) => ({ ...cur, [id]: '' }))
     else setPerAgent((cur) => ({ ...cur, [id]: '' }))
   }
+  // Models used this month that still have no price; one that got a price since then counts from now on.
+  const unpriced = uncounted.filter((model) => prices?.some((price) => price.model === model && price.source === 'none') === true)
   const drop = (kind: 'bot' | 'agent', id: string) => (kind === 'bot' ? setPerBot : setPerAgent)((cur) => Object.fromEntries(Object.entries(cur).filter(([key]) => key !== id)))
 
   return (
@@ -150,13 +161,20 @@ export function UsageLimitsPage() {
         <Text type="supporting" color="secondary">US dollars. Empty means no limit.</Text>
       </VStack>
       {failed !== null && <Banner status="error" title={failed} />}
+      {unpriced.length > 0 && (
+        <Banner
+          status="warning"
+          title={`${unpriced.map(nameOf).join(', ')} ${unpriced.length === 1 ? 'has no price, so it doesn\'t' : 'have no price, so they don\'t'} count toward limits.`}
+          endContent={onSetPrice !== undefined && <Button label="Set a price" size="sm" onClick={onSetPrice} />}
+        />
+      )}
       {loaded && (
         <>
           <SettingList label="Spending limits">
-            <SettingRow title="Daily limit" control={<AmountField label="Daily limit in dollars" value={daily} onChange={setDaily} />}>
+            <SettingRow title="Daily limit" description={limitReset('daily')} control={<AmountField label="Daily limit in dollars" value={daily} onChange={setDaily} />}>
               <LimitMeter spent={spent.today} limit={parseAmount(daily)} warnAt={warnAt} period="Daily" />
             </SettingRow>
-            <SettingRow title="Monthly limit" control={<AmountField label="Monthly limit in dollars" value={monthly} onChange={setMonthly} />}>
+            <SettingRow title="Monthly limit" description={limitReset('monthly')} control={<AmountField label="Monthly limit in dollars" value={monthly} onChange={setMonthly} />}>
               <LimitMeter spent={spent.month} limit={parseAmount(monthly)} warnAt={warnAt} period="Monthly" />
             </SettingRow>
             <SettingRow title="Warn me at" description="Inbox note at this share of a limit." control={<HStack gap={1} vAlign="center"><AmountField label="Warning level in percent" placeholder="80" value={warn} onChange={setWarn} /><Text color="secondary">%</Text></HStack>} />
@@ -203,7 +221,8 @@ type PriceRow = { [K in keyof UsagePrice]: UsagePrice[K] }
 interface PriceDraft { input: string; output: string; cached: string }
 
 /** Every model used, with its price per million tokens; a row saves on its own. */
-export function UsagePrices() {
+export function UsagePrices({ onPrices }: { onPrices?(prices: UsagePrice[]): void }) {
+  const nameOf = useModelName()
   const [prices, setPrices] = useState<UsagePrice[] | null>(null)
   const [drafts, setDrafts] = useState<Record<string, PriceDraft>>({})
   const [busy, setBusy] = useState<string | null>(null)
@@ -211,6 +230,7 @@ export function UsagePrices() {
 
   const adopt = (list: UsagePrice[]) => {
     setPrices(list)
+    onPrices?.(list)
     setDrafts(Object.fromEntries(list.map((price) => [price.model, { input: show(price.input), output: show(price.output), cached: show(price.cached_input) }])))
   }
   useEffect(() => {
@@ -241,7 +261,7 @@ export function UsagePrices() {
     const draft = drafts[price.model]
     return draft !== undefined && (draft.input !== show(price.input) || draft.output !== show(price.output) || draft.cached !== show(price.cached_input))
   }
-  const field = (price: UsagePrice, key: keyof PriceDraft, name: string) => <AmountField narrow label={`${price.model} ${name} price`} placeholder="—" value={drafts[price.model]?.[key] ?? ''} onChange={edit(price.model, key)} />
+  const field = (price: UsagePrice, key: keyof PriceDraft, name: string) => <AmountField narrow label={`${nameOf(price.model)} ${name} price`} placeholder="—" value={drafts[price.model]?.[key] ?? ''} onChange={edit(price.model, key)} />
 
   const columns: TableColumn<PriceRow>[] = [
     {
@@ -249,7 +269,7 @@ export function UsagePrices() {
       header: 'Model',
       renderCell: (price) => (
         <VStack gap={0.5}>
-          <Text size="sm" maxLines={1}>{price.model}</Text>
+          <Text size="sm" maxLines={1}>{nameOf(price.model)}</Text>
           <Text type="supporting" color="secondary">{price.source === 'custom' ? 'Your price' : price.source === 'catalog' ? 'Catalog price' : 'No price yet'}</Text>
         </VStack>
       ),
@@ -276,15 +296,17 @@ export function UsagePrices() {
 
 /** The whole Settings → Usage page. */
 export function UsageSettingsPage() {
-  const prices = useRef<HTMLElement | null>(null)
+  const [prices, setPrices] = useState<UsagePrice[] | null>(null)
+  const section = useRef<HTMLElement | null>(null)
+  const showPrices = () => section.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   return (
     <VStack gap={8} padding={4} width="100%" maxWidth={860}>
       <VStack gap={1}>
         <Heading level={2}>Usage</Heading>
       </VStack>
-      <UsageOverview onSetPrice={() => prices.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
-      <UsageLimitsPage />
-      <VStack ref={prices}><UsagePrices /></VStack>
+      <UsageOverview onSetPrice={showPrices} />
+      <UsageLimitsPage prices={prices} onSetPrice={showPrices} />
+      <VStack ref={section}><UsagePrices onPrices={setPrices} /></VStack>
     </VStack>
   )
 }

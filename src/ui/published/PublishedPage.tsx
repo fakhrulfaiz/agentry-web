@@ -6,6 +6,7 @@
  * its chat, Copy link and Unpublish (asks first). Shared by Chat mode (`/published`) and
  * Bot mode (`/bots/published`, narrowed to bots through the page scope, with a From picker).
  */
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
@@ -18,11 +19,12 @@ import { pixel, Table, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { Timestamp } from '@astryxdesign/core/Timestamp'
 import { VStack } from '@astryxdesign/core/VStack'
-import { GlobeAltIcon } from '@heroicons/react/24/outline'
+import { ArrowTopRightOnSquareIcon, GlobeAltIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { PublishedSite, VaultSecretList } from '@/api/types'
+import { useFeature } from '@/ui/shell/features'
 import { setDraft } from '@/chat/draft'
 import { destinationLabel, siteSize } from '@/chat/publish-site'
 import { goToLogin } from '@/chat/use-conversation'
@@ -32,6 +34,7 @@ import { FormDialog } from '@/ui/shared/FormDialog'
 import { useChatHref, usePageScope } from '@/ui/shared/page-scope'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 import { SourcePicker } from '@/ui/shared/SourcePicker'
+import { useCachedState } from '@/ui/page-cache'
 import { PublishHosts } from './PublishHosts'
 import { PublishSite, type SiteBuilders } from './PublishSite'
 
@@ -53,18 +56,20 @@ const useIsWide = () => useSyncExternalStore(subscribeWide, () => !canMatch() ||
 const COLUMN_WIDTH = 960
 
 export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
+  const botsOn = useFeature('bots')
   const isWide = useIsWide()
   const router = useRouter()
   const scope = usePageScope()
   const chatHref = useChatHref()
-  const [vault, setVault] = useState<VaultSecretList | null>(null)
+  const [vault, setVault] = useCachedState<VaultSecretList>('published.vault')
   const loadVault = useCallback(() => {
     // Without the Vault the hosts section stays away; the sites still show.
     api.listVaultSecrets().then(setVault, () => setVault(null))
   }, [])
   useEffect(loadVault, [loadVault])
-  const [sites, setSites] = useState<PublishedSite[] | null>(null)
-  const [names, setNames] = useState<Map<string, string | null>>(new Map())
+  const [sites, setSites] = useCachedState<PublishedSite[]>('published.sites')
+  const [cachedNames, setNames] = useCachedState<Map<string, string | null>>('published.names')
+  const names = useMemo(() => cachedNames ?? new Map<string, string | null>(), [cachedNames])
   const [error, setError] = useState<string | null>(null)
   const [from, setFrom] = useState('')
   const [asking, setAsking] = useState<PublishedSite | null>(null)
@@ -76,7 +81,7 @@ export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
       const [list, agents, bots] = await Promise.all([
         api.listPublished(),
         api.listAgents().catch(() => ({ data: [] })),
-        api.listBots().catch(() => ({ data: [] })),
+        botsOn ? api.listBots().catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
       ])
       setSites(list.data)
       setNames(new Map([...agents.data.map((agent) => [agent.id, agent.name] as const), ...bots.data.map((bot) => [bot.id, bot.name] as const)]))
@@ -85,7 +90,7 @@ export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
       if (isSignedOut(err)) return goToLogin()
       setError(err instanceof ApiError ? err.message : 'Could not load published sites.')
     }
-  }, [])
+  }, [botsOn])
 
   useEffect(() => { void load() }, [load])
 
@@ -126,7 +131,7 @@ export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
     { key: 'by', header: 'By', width: pixel(140), renderCell: (site) => <Text type="supporting" color="secondary" maxLines={1}>{byWhom(site) || '—'}</Text> },
     { key: 'actions', header: '', width: pixel(300), align: 'end', renderCell: (site) => (
       <HStack gap={1} wrap="wrap" vAlign="center" hAlign="end">
-        <Button label="Open" size="sm" variant="secondary" href={site.url} target="_blank" rel="noopener noreferrer" />
+        <IconButton label="Open" tooltip="Open" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" variant="ghost" href={site.url} target="_blank" rel="noopener noreferrer" />
         {/* Its chat is where to ask for changes; publishing the same name updates the same address. */}
         {site.session_id !== null && (site.bot_id === null || scope !== null) && <Button label="Change" size="sm" variant="ghost" href={chatHref(site.session_id)} />}
         <CopyButton text={site.url} label={`Copy link to ${site.name}`} />

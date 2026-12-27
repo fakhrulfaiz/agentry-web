@@ -10,28 +10,19 @@ import { isAllowed } from '@/server/allowlist'
 const apiMock = vi.hoisted(() => ({
   getLearning: vi.fn(), listSandboxEnvironments: vi.fn(), updateBot: vi.fn(), listSessions: vi.fn(), listSchedules: vi.fn(),
   listBotComputers: vi.fn(), updateAgent: vi.fn(), getAgent: vi.fn(), listBotDepartments: vi.fn(),
+  listSandboxProviders: vi.fn(), listSandboxServices: vi.fn(), listOwnComputers: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
   return { ...original, api: { ...original.api, ...apiMock } }
 })
 
-// noVNC never connects here: it reports an unclean close, so Watch falls back to the MJPEG stream.
-vi.mock('@novnc/novnc', () => ({
-  default: class FakeRfb extends EventTarget {
-    viewOnly = true
-    scaleViewport = false
-    clipViewport = false
-    constructor() {
-      super()
-      queueMicrotask(() => this.dispatchEvent(new CustomEvent('disconnect', { detail: { clean: false } })))
-    }
-    disconnect() {}
-    focus() {}
-    clipboardPasteFrom() {}
-  },
-}))
-
+// The live screen never connects here, so Watch falls back to the MJPEG stream.
+class ClosedSocket {
+  onclose: (() => void) | null = null
+  constructor() { queueMicrotask(() => this.onclose?.()) }
+  close() {}
+}
 const { BotDetails } = await import('@/ui/bots/BotDetails')
 const { WatchPanel } = await import('@/ui/bots/WatchPanel')
 
@@ -41,7 +32,10 @@ const BOT: Bot = {
   computer: { kind: 'own', environment_id: null },
 }
 
+const DESKTOP_BOT: Bot = { ...BOT, computer: { kind: 'desktop', environment_id: 'env_1' } }
+
 beforeEach(() => {
+  vi.stubGlobal('WebSocket', ClosedSocket)
   for (const fn of Object.values(apiMock)) fn.mockReset()
   apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
   apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [] })
@@ -51,6 +45,7 @@ beforeEach(() => {
   apiMock.getAgent.mockResolvedValue({ id: 'bot_ada', instructions: '' })
   apiMock.listBotComputers.mockResolvedValue({ object: 'list', data: [{ bot_id: 'bot_ada', kind: 'own', environment_id: null, name: null, place: null, state: 'none' }] })
   apiMock.updateAgent.mockResolvedValue({})
+  apiMock.listOwnComputers.mockResolvedValue({ object: 'list', can_connect: true, away: [], data: [] })
   apiMock.updateBot.mockImplementation(async (_id: string, patch: Record<string, unknown>) => ({ ...BOT, ...patch }))
 })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals() })
@@ -59,12 +54,30 @@ describe('bot computer', () => {
   it('saves the chosen kind and says it is not created yet', async () => {
     const user = userEvent.setup()
     render(<BotDetails bot={BOT} bots={[BOT]} onClose={vi.fn()} onSaved={vi.fn()} />)
-    await user.click(screen.getByRole('button', { name: /Computer/ }))
+    await user.click(screen.getByRole('button', { name: /Where it works/ }))
     expect(await screen.findByText('Not created yet')).toBeInTheDocument()
-    await user.click(screen.getByRole('checkbox', { name: 'A desktop it can use' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Own desktop' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalled())
     expect(apiMock.updateBot.mock.calls[0]![1]).toMatchObject({ computer: { kind: 'desktop' } })
+  })
+})
+
+describe('where a bot works', () => {
+  it('moves it to another service or to this computer, says its files stay, and saves where', async () => {
+    apiMock.listSandboxProviders.mockResolvedValue({ data: [{ name: 'host', default: true }] })
+    const one = (id: string, name: string) => ({ id, object: 'agent.sandbox_service', name, managed: false, is_default: false, state: 'ready' })
+    apiMock.listSandboxServices.mockResolvedValue({ object: 'list', here: 'computer', default_id: null, can_manage: true, data: [one('sbs_a', 'Home Docker'), one('sbs_b', 'Office')] })
+    const bot: Bot = { ...BOT, computer: { kind: 'own', environment_id: 'env_1', service_id: 'sbs_a' } }
+    const user = userEvent.setup()
+    render(<BotDetails bot={bot} bots={[bot]} onClose={vi.fn()} onSaved={vi.fn()} />)
+    expect(await screen.findByText('Own sandbox on Home Docker')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Where it works/ }))
+    await user.click(await screen.findByRole('combobox', { name: 'Where' }))
+    await user.click(await screen.findByRole('option', { name: 'Office' }))
+    expect(screen.getByText('Its files on Home Docker stay there.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(apiMock.updateBot.mock.calls[0]?.[1]).toMatchObject({ computer: { kind: 'own', service_id: 'sbs_b' } }))
   })
 })
 
@@ -72,11 +85,11 @@ describe('shared computer', () => {
   it('is the first choice, warns in one line, and saves as shared', async () => {
     const user = userEvent.setup()
     render(<BotDetails bot={BOT} bots={[BOT]} onClose={vi.fn()} onSaved={vi.fn()} />)
-    await user.click(screen.getByRole('button', { name: /Computer/ }))
+    await user.click(screen.getByRole('button', { name: /Where it works/ }))
     const choices = await screen.findAllByRole('checkbox')
-    expect(choices.map((c) => c.getAttribute('aria-label') ?? c.textContent).slice(0, 2)).toEqual(['Shared computer', 'Its own computer'])
+    expect(choices.map((c) => c.getAttribute('aria-label') ?? c.textContent).slice(0, 2)).toEqual(['Shared sandbox', 'Own sandbox'])
     expect(screen.queryByText('Bots on it can read each other’s files.')).toBeNull()
-    await user.click(screen.getByRole('checkbox', { name: 'Shared computer' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Shared sandbox' }))
     expect(screen.getByText('Bots on it can read each other’s files.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(apiMock.updateBot).toHaveBeenCalled())
@@ -93,6 +106,22 @@ describe('shared computer', () => {
 })
 
 describe('Watch', () => {
+  beforeEach(() => { apiMock.listBotComputers.mockResolvedValue({ object: 'list', data: [{ bot_id: 'bot_ada', kind: 'desktop', environment_id: 'env_1', name: null, place: null, state: 'ready' }] }) })
+  it('changes to a window of your own computer, and lets the bot use it with one press', async () => {
+    window.localStorage.clear()
+    apiMock.listOwnComputers.mockResolvedValue({ object: 'list', can_connect: true, away: [], data: [{ id: 'cmp_a', name: 'Laptop', connected: true, control: true, windows: [{ id: 'win_1', title: 'Budget', app: 'Excel', minimized: false }], created_at: 1, service: null }, { id: 'cmp_b', name: 'Fedora', connected: false, control: true, windows: [], created_at: 1, service: null }] })
+    apiMock.getAgent.mockResolvedValue({ id: 'bot_ada', instructions: '', computers: 'off' })
+    const user = userEvent.setup()
+    render(<WatchPanel bot={DESKTOP_BOT} room={null} sessionId={null} />)
+    await user.click(await screen.findByRole('combobox', { name: 'Screen for Ada' }))
+    expect(await screen.findByText('Not connected')).toBeInTheDocument()
+    await user.click(await screen.findByRole('option', { name: 'Laptop · Budget' }))
+    await user.click(await screen.findByRole('button', { name: 'Let Ada use them' }))
+    expect(apiMock.updateAgent).toHaveBeenCalledWith('bot_ada', { computers: 'use' })
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Let Ada use them' })).toBeNull())
+    window.localStorage.clear()
+  })
+
   it('asks for the screen only while it is open and the tab is visible', async () => {
     vi.useFakeTimers()
     const loads: string[] = []
@@ -102,7 +131,7 @@ describe('Watch', () => {
       set src(value: string) { loads.push(value); queueMicrotask(() => this.onload?.()) }
     }
     vi.stubGlobal('Image', FakeImage)
-    const view = render(<WatchPanel environmentId="env_1" botName="Ada" />)
+    const view = render(<WatchPanel bot={DESKTOP_BOT} room={null} sessionId={null} />)
     // Real VNC is tried first and fails here; then it plays the live stream, and only when that fails refreshing pictures.
     await act(async () => { await vi.advanceTimersByTimeAsync(200) })
     const stream = screen.getByRole('img', { name: 'Ada’s screen' })
@@ -123,7 +152,7 @@ describe('Watch', () => {
     const user = userEvent.setup()
     const request = vi.fn().mockResolvedValue(undefined)
     HTMLElement.prototype.requestFullscreen = request
-    render(<WatchPanel environmentId="env_1" botName="Ada" />)
+    render(<WatchPanel bot={DESKTOP_BOT} room={null} sessionId={null} />)
     await user.click(await screen.findByRole('button', { name: 'Full screen' }))
     expect(request).toHaveBeenCalled()
     const frame = request.mock.contexts[0] as HTMLElement

@@ -9,7 +9,8 @@ import { createContext, useContext, type ReactNode } from 'react'
 import type { OAIAgentSession } from '@/api/types'
 
 export interface PageScope {
-  sources: Array<{ id: string; label: string }>
+  /** `runsOn`: the agent outside Agentry that answers for the source, if any. */
+  sources: Array<{ id: string; label: string; runsOn?: string | null }>
   /** The source a chat belongs to; `undefined` for a chat outside the scope. */
   sourceOf(sessionId: string): string | undefined
   /** The scope's chats, newest first, optionally one source's. */

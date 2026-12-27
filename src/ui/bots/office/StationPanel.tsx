@@ -1,6 +1,9 @@
 'use client'
 
 /** What a station holds: skills, schedules, the mailbox, spend, files, replays or connected apps. */
+import { ArrowDownTrayIcon, PlayIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
@@ -110,7 +113,7 @@ function Schedules() {
             key={schedule.id}
             title={schedule.title}
             detail={schedule.running ? 'Running now' : schedule.next_run_at ? `Next ${new Date(schedule.next_run_at).toLocaleString()}` : schedule.status}
-            action={<Button label="Run now" size="sm" variant="secondary" isLoading={running === schedule.id} isDisabled={schedule.running} onClick={() => void run(schedule.id)} />}
+            action={<IconButton label="Run now" tooltip="Run now" icon={<Icon icon={PlayIcon} size="sm" />} size="sm" variant="ghost" isLoading={running === schedule.id} isDisabled={schedule.running} onClick={() => void run(schedule.id)} />}
           />
         ))}
       </Loaded>
@@ -169,7 +172,7 @@ function Files({ bots }: StationData) {
   return (
     <Loaded state={state} empty="Your bots have made no files yet.">
       {(rows) => rows.map(({ bot, file }) => (
-        <Row key={`${file.session_id}-${file.id}`} title={file.name} detail={bot.name} action={<Button label="Download" size="sm" variant="secondary" href={artifactUrl(file, true)} />} />
+        <Row key={`${file.session_id}-${file.id}`} title={file.name} detail={bot.name} action={<IconButton label="Download" tooltip="Download" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} size="sm" variant="ghost" href={artifactUrl(file, true)} />} />
       ))}
     </Loaded>
   )
@@ -206,7 +209,7 @@ function Replays({ bots }: StationData) {
       {error && <Banner status="error" title={error} />}
       <Loaded state={state} empty="No recordings yet. Bots with a desktop record what they do.">
         {(rows) => rows.map(({ bot, replay }) => (
-          <Row key={replay.id} title={replay.title} detail={`${bot.name} · ${new Date(replay.started_at * 1000).toLocaleString()}`} action={<Button label="Play" size="sm" variant="secondary" onClick={() => void play(bot.id, replay)} />} />
+          <Row key={replay.id} title={replay.title} detail={`${bot.name} · ${new Date(replay.started_at * 1000).toLocaleString()}`} action={<IconButton label="Play" tooltip="Play" icon={<Icon icon={PlayIcon} size="sm" />} size="sm" variant="ghost" onClick={() => void play(bot.id, replay)} />} />
         ))}
       </Loaded>
     </>

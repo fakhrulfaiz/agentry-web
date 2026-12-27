@@ -58,3 +58,17 @@ export function StreamScrollButton(): React.JSX.Element | null {
   if (!layout) return null
   return <ChatLayoutScrollButton isVisible={scrolledUp} label={hasNew ? 'New messages' : undefined} onClick={toBottom} />
 }
+
+/** Goes to the newest message, and stays there, each time `at` changes (a message was sent). Put it inside a ChatLayout. */
+export function ToNewest({ at }: { at: number }): null {
+  const layout = useChatLayoutContext()
+  const seen = useRef(at)
+  useEffect(() => {
+    if (seen.current === at) return
+    seen.current = at
+    const el = layout?.scrollContainerRef.current
+    // At once, not smoothly: the layout follows new rows again only from the very end.
+    if (el) el.scrollTop = el.scrollHeight
+  }, [at, layout])
+  return null
+}

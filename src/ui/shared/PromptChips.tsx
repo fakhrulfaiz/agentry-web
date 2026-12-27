@@ -7,14 +7,15 @@
 import { HStack } from '@astryxdesign/core/HStack'
 import { Token } from '@astryxdesign/core/Token'
 
-export function PromptChips({ prompts, onPick, label }: {
+export function PromptChips({ prompts, onPick, label, hAlign }: {
   prompts: readonly string[]
   onPick(text: string): void
   /** Accessible name of the group, such as "Starter prompts". */
   label: string
+  hAlign?: 'center'
 }) {
   return (
-    <HStack gap={1} wrap="wrap" role="group" aria-label={label}>
+    <HStack gap={1} wrap="wrap" {...(hAlign === undefined ? {} : { hAlign })} role="group" aria-label={label}>
       {prompts.map((text) => (
         <Token key={text} label={text.endsWith(' ') ? `${text.trimEnd()}…` : text} size="sm" onClick={() => onPick(text)} />
       ))}

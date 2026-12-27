@@ -312,6 +312,7 @@ describe('bot and room routes', () => {
     ['GET', '/rooms/room_1'],
     ['GET', '/rooms/room_1/messages'],
     ['POST', '/rooms/room_1/messages'],
+    ['POST', '/rooms/room_1/messages/msg_1/send_now'],
     ['POST', '/rooms/room_1/stop'],
   ])('allows %s %s (paths are relative to /v1)', (method, path) => {
     expect(isAllowed(method, path)).toBe(true)

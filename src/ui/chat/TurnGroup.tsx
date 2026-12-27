@@ -5,12 +5,16 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { MessageView } from '@/chat/reducer'
 import { browserToolTitle } from '@/chat/browser-tools'
+import { screenToolTitle, shownToolName } from '@/chat/screen-tools'
+import { familyToolTitle } from '@/chat/family-tools'
+import { computerToolTitle } from '@/chat/computer-tools'
 import type { ChatEntry } from './group-turns'
 import { formatDuration } from './group-turns'
 import { summarizeArgs } from './ToolCard'
+import { useNow } from './use-now'
 
 type Group = Extract<ChatEntry, { type: 'group' }>
 
@@ -34,10 +38,12 @@ export function currentStepLabel(view: MessageView | undefined): string {
   if (view.kind === 'reasoning') return view.streaming ? 'Thinking…' : 'Thought'
   if (view.kind === 'subagent') return `Subagent: ${view.name}`
   if (view.kind === 'tool') {
-    const title = browserToolTitle(view.name, view.args)
+    if (view.name === 'wait_agent') return 'Waiting for its subagents'
+    const title = browserToolTitle(view.name, view.args) ?? screenToolTitle(view.name, view.args) ?? computerToolTitle(view.name, view.output) ?? familyToolTitle(view.name, view.args)
     if (title) return title
     const args = summarizeArgs(view.args)
-    return args ? `${view.name} ${args}` : view.name
+    const name = shownToolName(view.name)
+    return args ? `${name} ${args}` : name
   }
   return 'Working…'
 }
@@ -48,17 +54,6 @@ export function runningLabel(group: Pick<Group, 'current' | 'steps' | 'startedAt
   if (group.steps > 1) parts.push(`${String(group.steps)} steps`)
   if (group.startedAt !== undefined && now >= group.startedAt) parts.push(formatDuration(now - group.startedAt))
   return parts.join(' · ')
-}
-
-/** Epoch seconds, ticking once a second while `active`. */
-function useNow(active: boolean): number {
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(() => { setNow(Math.floor(Date.now() / 1000)) }, 1000)
-    return () => { clearInterval(timer) }
-  }, [active])
-  return now
 }
 
 /**
@@ -83,7 +78,7 @@ export function TurnGroup({ group, open, onOpenChange, children }: { group: Grou
             </Text>
           </HStack>
         ) : (
-          <Text type="supporting" weight="medium" textWrap="nowrap">
+          <Text type="supporting" weight="medium">
             {groupLabel(group)}
           </Text>
         )

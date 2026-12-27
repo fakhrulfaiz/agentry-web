@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '@/api/types'
+import { BOTS_OFF_RUN, withFeatures } from '../helpers/features'
 
 const nav = vi.hoisted(() => ({ push: vi.fn() }))
 const agents = vi.hoisted(() => ([{
@@ -43,7 +44,7 @@ beforeEach(() => {
   for (const fn of Object.values(apiMock)) fn.mockReset()
   agents.splice(0, agents.length, { id: 'agent_ada', name: 'Ada', model: 'm1', instructions: 'Sort the mail', description: 'Keeps your inbox tidy' })
   apiMock.listAgents.mockImplementation(async () => ({ data: [...agents] }))
-  apiMock.models.mockResolvedValue(['m1'])
+  apiMock.models.mockResolvedValue([{ id: 'm1', available: true }])
   apiMock.createBot.mockResolvedValue(BOT)
   apiMock.createSession.mockResolvedValue({ id: 'sess_maker' })
   apiMock.listSkills.mockResolvedValue({ data: [] })
@@ -62,7 +63,17 @@ async function openDialog() {
 }
 
 describe('Evolve to bot', () => {
-  it('shows one plain list of optional steps under a concise title and summary', async () => {
+  const onlyWithBots = it.skipIf(BOTS_OFF_RUN)
+  it('is not offered when bots is off', async () => {
+    const user = userEvent.setup()
+    render(withFeatures({ bots: false })(<AgentsPage />))
+    await screen.findByText('Keeps your inbox tidy')
+    await user.click(screen.getByRole('button', { name: 'More for Ada' }))
+    await screen.findByRole('menuitem', { name: 'Export as JSON' })
+    expect(screen.queryByRole('menuitem', { name: 'Evolve to bot' })).not.toBeInTheDocument()
+  })
+
+  onlyWithBots('shows one plain list of optional steps under a concise title and summary', async () => {
     const { dialog } = await openDialog()
     expect(dialog).toHaveAccessibleName('Make a bot from Ada')
     for (const label of [
@@ -75,7 +86,7 @@ describe('Evolve to bot', () => {
     expect(screen.queryByRole('heading', { name: 'Always copied' })).not.toBeInTheDocument()
   })
 
-  it('creates the bot copy, seeds the maker chat with the chosen step and source id, and leaves the agent untouched', async () => {
+  onlyWithBots('creates the bot copy, seeds the maker chat with the chosen step and source id, and leaves the agent untouched', async () => {
     const { user } = await openDialog()
     await user.click(screen.getByRole('checkbox', { name: 'Seed memory' }))
     await user.click(screen.getByRole('button', { name: 'Make bot' }))

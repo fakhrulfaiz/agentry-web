@@ -8,7 +8,8 @@ export function agentryUrl(path: string, search = ''): string {
 
 /** Headers every upstream Agentry call carries. */
 export function agentryHeaders(authorization: string, extra: Record<string, string> = {}): Headers {
-  return new Headers({ ...extra, authorization, 'openai-beta': 'agents=v1' })
+  const { device } = getConfig()
+  return new Headers({ ...extra, authorization, 'openai-beta': 'agents=v1', ...(device === undefined ? {} : { 'x-agentry-device': device }) })
 }
 
 export function jsonError(status: number, error: string): Response {

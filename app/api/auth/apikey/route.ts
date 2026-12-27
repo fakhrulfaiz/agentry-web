@@ -6,8 +6,8 @@ import { getSession, type Identity } from '@/server/session'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** Display identity when Agentry does not expose the key's principal. */
-const API_KEY_IDENTITY: Identity = { owner: '', roles: [], displayName: 'API key user' }
+/** Display identity when Agentry does not expose the key's principal; the desktop app gives the name of the person whose computer it is. */
+const API_KEY_IDENTITY: Identity = { owner: '', roles: [], displayName: process.env['AGENTRY_WEB_USER_NAME']?.trim() || 'API key user' }
 
 function principalOf(body: unknown): Identity | null {
   const principal = (body as { principal?: { owner?: unknown; roles?: unknown } } | null)?.principal

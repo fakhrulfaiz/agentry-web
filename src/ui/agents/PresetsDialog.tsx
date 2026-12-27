@@ -4,9 +4,11 @@
  * Your presets and the shipped ones. Shipped presets are read-only; your own can be renamed, given a new
  * line of help, or deleted (agents that follow a deleted preset fall back to Standard and keep their changes).
  */
+import { PencilIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
-import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -80,8 +82,8 @@ export function PresetsDialog({ isOpen, onClose }: { isOpen: boolean; onClose():
       control={
         p.shipped ? undefined : (
           <HStack gap={1}>
-            <Button label="Rename" size="sm" variant="ghost" onClick={() => { setRenaming(p); setName(p.name); setDescription(p.description) }} />
-            <Button label="Delete" size="sm" variant="ghost" onClick={() => setDeleting(p)} />
+            <IconButton label="Rename" tooltip="Rename" icon={<Icon icon={PencilIcon} size="sm" />} size="sm" variant="ghost" onClick={() => { setRenaming(p); setName(p.name); setDescription(p.description) }} />
+            <IconButton label="Delete" tooltip="Delete" icon={<Icon icon={TrashIcon} size="sm" />} size="sm" variant="ghost" onClick={() => setDeleting(p)} />
           </HStack>
         )
       }

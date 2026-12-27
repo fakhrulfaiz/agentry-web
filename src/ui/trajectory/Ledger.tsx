@@ -175,9 +175,12 @@ function Summary({ label, onExpand, testId }: { label: string; onExpand(): void;
   )
 }
 
+/** Whether a record, or one under it, is among the ones to show. */
+const isShown = (records: readonly TrajectoryRecord[], visible: ReadonlySet<string>): boolean => records.some((r) => visible.has(r.id) || (r.subcalls !== undefined && isShown(r.subcalls, visible)))
+
 function Records({ records, props }: { records: TrajectoryRecord[]; props: LedgerProps }) {
   const { folds, onToggle, visible, selectedId, onSelect } = props
-  const shown = (r: TrajectoryRecord): boolean => visible === null || visible.has(r.id) || (r.subcalls?.some(shown) ?? false)
+  const shown = (r: TrajectoryRecord): boolean => visible === null || isShown([r], visible)
   const out: React.ReactNode[] = []
   for (const r of records) {
     if (!shown(r)) continue
@@ -193,11 +196,7 @@ function Records({ records, props }: { records: TrajectoryRecord[]; props: Ledge
       if (folds.subcalls.has(r.id) || (searching && children.length > 0)) {
         out.push(
           <VStack key={`${r.id}:sub`} xstyle={styles.nested} as="li">
-            <List density="compact" hasDividers>
-              {children.map((c) => (
-                <Row key={c.id} record={c} selected={selectedId === c.id} onSelect={() => onSelect(c)} />
-              ))}
-            </List>
+            <Records records={children} props={props} />
           </VStack>,
         )
       } else {
@@ -215,7 +214,7 @@ function TurnSection({ turn, props }: { turn: TrajectoryTurn; props: LedgerProps
   const end = turn.endedAt ?? (turn.status === 'in_progress' || turn.status === 'queued' || turn.status === 'waiting' ? props.now : undefined)
   const time = end !== undefined ? formatSeconds(end - turn.startedAt) : EMPTY
   const status = STATUS[turnRecordStatus(turn.status)]
-  if (props.visible !== null && !turn.records.some((r) => props.visible?.has(r.id) || r.subcalls?.some((c) => props.visible?.has(c.id)))) return null
+  if (props.visible !== null && !isShown(turn.records, props.visible)) return null
   return (
     <VStack as="section" aria-label={`Turn ${turn.index}`} data-testid="trajectory-turn">
       <HStack gap={3} vAlign="center" paddingBlock={0.5} paddingInline={1} xstyle={styles.header}>

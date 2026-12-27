@@ -4,6 +4,9 @@
  * A card's drawer: edit title, details, priority, agent and parents; the status actions; comments; and the run
  * history with a link to the chat each run worked in. Presentational: the page owns the data and the actions.
  */
+import { XMarkIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -137,12 +140,12 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
       <VStack gap={4}>
         <HStack gap={2} align="center" justify="between" ref={top}>
           <Badge label={STATUS_LABEL[card.status]} variant={toneVariant(card.status)} />
-          <HStack gap={1} align="center"><Button label="Close" size="sm" variant="secondary" onClick={onClose} /></HStack>
+          <HStack gap={1} align="center"><IconButton label="Close" tooltip="Close" icon={<Icon icon={XMarkIcon} size="sm" />} size="sm" variant="ghost" onClick={onClose} /></HStack>
         </HStack>
         {card.needs_you === true && last !== undefined && (
           <Banner status="warning" title="Needs you" endContent={<Button label="Answer" size="sm" variant="primary" href={section(`/c/${last.session_id}`)} />} />
         )}
-        {problem !== null && <Banner status="error" title={problem} endContent={onDismissProblem === undefined ? undefined : <Button label="Dismiss" size="sm" onClick={onDismissProblem} />} />}
+        {problem !== null && <Banner status="error" title={problem} endContent={onDismissProblem === undefined ? undefined : <IconButton variant="ghost" label="Dismiss" tooltip="Dismiss" icon={<Icon icon={XMarkIcon} size="sm" />} size="sm" onClick={onDismissProblem} />} />}
         {card.blocked_reason !== null && <Text color="secondary">Blocked: {card.blocked_reason}</Text>}
         {card.waiting_for != null && <Text color="secondary" role="status">Waiting for {card.waiting_for}</Text>}
 
@@ -186,7 +189,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
             {parents.map(id => (
               <HStack key={id} gap={2} align="center" justify="between">
                 <Text maxLines={1}>{byId.get(id)?.title ?? id}</Text>
-                <Button label={`Remove ${byId.get(id)?.title ?? id}`} size="sm" variant="secondary" onClick={() => setParents(parents.filter(p => p !== id))} />
+                <IconButton label={`Remove ${byId.get(id)?.title ?? id}`} tooltip="Remove" icon={<Icon icon={XMarkIcon} size="sm" />} size="sm" variant="ghost" onClick={() => setParents(parents.filter(p => p !== id))} />
               </HStack>
             ))}
             {candidates.length > 0 && (

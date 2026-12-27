@@ -17,13 +17,8 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { useMemo, useState } from 'react'
 import type { HostToolInfo } from '@/api/types'
+import { toolTitle } from '@/agents/tool-title'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
-
-/** A tool's name in words: `load_workspace_dependencies` → "Load workspace dependencies"; MCP-style names keep their server prefix readable. */
-export function toolTitle(name: string): string {
-  const words = name.replace(/^mcp__/, '').replace(/__/g, ': ').replace(/[_-]+/g, ' ').trim()
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
 
 const NONE: readonly string[] = []
 

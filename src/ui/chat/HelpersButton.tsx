@@ -27,18 +27,20 @@ export function HelpersButton() {
   }
   return (
     <Button
-      label={needs > 0 ? `${needs} need${needs === 1 ? 's' : ''} you` : `${running} running`}
-      aria-label={label}
+      label={label}
       tooltip="Helpers"
       variant="ghost"
       size="sm"
-      icon={<Icon icon={WorkflowIcon} size="sm" />}
+      icon={<span data-composer-icon=""><Icon icon={WorkflowIcon} size="sm" /></span>}
       endContent={
         <span data-testid="helpers-dot" data-state={needs > 0 ? 'needs' : 'running'}>
           <StatusDot variant={needs > 0 ? 'warning' : 'success'} label={needs > 0 ? 'Needs you' : 'Running'} isPulsing={needs === 0} />
         </span>
       }
       onClick={open}
-    />
+    >
+      {/* A narrow message box has room for the number only; the dot's colour says which (`globals.css`). */}
+      {needs > 0 ? needs : running}<span data-composer-word="">{needs > 0 ? ` need${needs === 1 ? 's' : ''} you` : ' running'}</span>
+    </Button>
   )
 }

@@ -17,8 +17,8 @@ import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { CircleStackIcon, CloudIcon, CommandLineIcon, CpuChipIcon, ServerIcon, ServerStackIcon } from '@heroicons/react/24/outline'
-import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { CircleStackIcon, CloudIcon, CommandLineIcon, CpuChipIcon, PlusIcon, ServerIcon, ServerStackIcon } from '@heroicons/react/24/outline'
+import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { AllowedBrowser, LimitValues, Machine, Me, SandboxLimits, SandboxPlace } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
@@ -148,7 +148,7 @@ function Limits() {
   )
 }
 
-export function MachinesTab({ me, places, onChanged, children }: { me: Me | null; places: SandboxPlace[]; onChanged(): void; children?: ReactNode }) {
+export function MachinesTab({ me, title = 'Machines', places, onChanged }: { me: Me | null; title?: string; places: SandboxPlace[]; onChanged(): void }) {
   const manage = Boolean(me?.is_admin && me.can_manage_machines)
   const [machines, setMachines] = useState<Machine[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -186,10 +186,10 @@ export function MachinesTab({ me, places, onChanged, children }: { me: Me | null
         <HStack gap={3} vAlign="center" wrap="wrap">
           <StackItem size="fill">
             <VStack gap={0.5}>
-              <Heading level={2}>Machines</Heading>
+              <Heading level={2}>{title}</Heading>
             </VStack>
           </StackItem>
-          {manage && <Button label="Add a machine" variant="primary" onClick={() => setAdding(true)} />}
+          {manage && <Button label="Add a machine" icon={<Icon icon={PlusIcon} size="sm" />} variant="primary" onClick={() => setAdding(true)} />}
         </HStack>
         {me?.is_admin && !me.can_manage_machines && (
           <Banner
@@ -241,7 +241,6 @@ export function MachinesTab({ me, places, onChanged, children }: { me: Me | null
       </VStack>
       {manage && <Limits />}
       {manage && <DesktopBrowsers />}
-      {children}
       {manage && <AddMachineDialog isOpen={adding} onClose={() => setAdding(false)} onAdded={changed} />}
       {manage && <EditMachineDialog machine={editing} onClose={() => setEditing(null)} onSaved={changed} />}
       <AlertDialog

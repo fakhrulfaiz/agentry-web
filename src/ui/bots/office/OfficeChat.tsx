@@ -5,12 +5,13 @@
  * approval and question cards, its Kanban card's work (each card has its own chat), New chat, and a box to type in. Esc closes it.
  */
 import { Banner } from '@astryxdesign/core/Banner'
-import { Button } from '@astryxdesign/core/Button'
-import { HStack } from '@astryxdesign/core/HStack'
+import { ChatMessage, ChatMessageBubble, ChatMessageList } from '@astryxdesign/core/Chat'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
-import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
+import { ArrowsPointingOutIcon, PencilSquareIcon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -19,15 +20,19 @@ import type { Bot, KanbanStatus, Room, RoomMessage } from '@/api/types'
 import { goToLogin, useConversation } from '@/chat/use-conversation'
 import { STATUS_LABEL } from '@/kanban/columns'
 import { ApprovalCard } from '@/ui/chat/ApprovalCard'
+import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
 import { QuestionCard } from '@/ui/chat/QuestionCard'
 import { Thinking } from '@/ui/chat/Thinking'
+import { BotAvatar, botMascotOf } from '../BotAvatar'
 import { announceBotRosterChanged } from '../bot-roster-events'
 import { chatHref, openPrivateRoom } from '../room-navigation'
 import { OfficePanel } from './OfficePanel'
 
 const styles = stylex.create({
   lines: { flexGrow: 1, minBlockSize: 0, overflowY: 'auto' },
+  // Nothing said yet: the greeting sits just above the box, where the first words will go.
+  blank: { display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' },
 })
 
 /** How many of the latest lines the panel shows; the full chat has the rest. */
@@ -67,8 +72,6 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, card, onSent, 
   const [roomId, setRoomId] = useState<string | null>(null)
   const [lines, setLines] = useState<RoomMessage[] | null>(null)
   const [sessionId, setSessionId] = useState<string | null>(null)
-  const [text, setText] = useState('')
-  const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
 
@@ -128,46 +131,44 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, card, onSent, 
     }
   }
 
-  const send = async () => {
-    const line = text.trim()
-    if (line === '' || roomId === null || sending) return
-    setSending(true)
+  const send = async (line: string) => {
+    if (roomId === null) return
     setError(null)
     try {
       await api.sendRoomMessage(roomId, line)
-      setText('')
-      onSent(line)
-      announceBotRosterChanged()
-      await load()
     } catch (err) {
       fail(err, 'Could not send that line.')
-    } finally {
-      setSending(false)
+      throw err // the composer keeps the words
     }
+    onSent(line)
+    announceBotRosterChanged()
+    await load()
   }
 
   const shown = (lines ?? []).filter((line) => line.role === 'user' || line.role === 'assistant').slice(-SHOWN)
+  const blank = lines !== null && shown.length === 0 && card === undefined
   return (
     <OfficePanel
       label={`Chat with ${bot.name}`}
       title={bot.name}
+      lead={<BotAvatar {...botMascotOf(bot)} size="sm" label={bot.name} />}
       extra={
-        <HStack gap={2} vAlign="center">
-          <Button label="New chat" size="sm" variant="secondary" onClick={() => void startChat()} />
-          {onGiveCard && <Button label="Give a card" size="sm" variant="secondary" onClick={() => onGiveCard(bot.id)} />}
-          <Link href={chatHref(bot.id, undefined, roomId ?? undefined)}>Full chat</Link>
-        </HStack>
+        <>
+          <IconButton label="New chat" tooltip="New chat" size="sm" variant="ghost" icon={<Icon icon={PencilSquareIcon} size="sm" />} onClick={() => void startChat()} />
+          {onGiveCard && <IconButton label="Give a card" tooltip="Give a card" size="sm" variant="ghost" icon={<Icon icon={ViewColumnsIcon} size="sm" />} onClick={() => onGiveCard(bot.id)} />}
+          <IconButton label="Full chat" tooltip="Full chat" size="sm" variant="ghost" as={Link} href={chatHref(bot.id, undefined, roomId ?? undefined)} icon={<Icon icon={ArrowsPointingOutIcon} size="sm" />} />
+        </>
       }
       onClose={onClose}
     >
-      <div {...stylex.props(styles.lines)}>
-        <VStack gap={3}>
+      <div {...stylex.props(styles.lines, blank && styles.blank)}>
+        <ChatMessageList gap={2}>
           {lines === null && error === null && <Spinner size="sm" label="Loading the chat…" />}
+          {blank && <Text color="secondary">{bot.greeting ?? `Say hello to ${bot.name}.`}</Text>}
           {shown.map((line) => (
-            <VStack key={line.id} gap={1}>
-              <Text type="supporting" color="secondary">{line.role === 'user' ? 'You' : bot.name}</Text>
-              <Markdown text={line.text} />
-            </VStack>
+            <ChatMessage key={line.id} sender={line.role === 'user' ? 'user' : 'assistant'}>
+              <ChatMessageBubble {...(line.role === 'user' ? {} : { variant: 'ghost' as const })}><Markdown text={line.text} /></ChatMessageBubble>
+            </ChatMessage>
           ))}
           {sessionId !== null && <LiveAsks key={sessionId} sessionId={sessionId} botName={bot.name} />}
           {card !== undefined && (
@@ -179,19 +180,10 @@ export function OfficeChat({ bot, rooms, roomId: preferredRoomId, card, onSent, 
             </VStack>
           )}
           <div ref={end} />
-        </VStack>
+        </ChatMessageList>
       </div>
       {error !== null && <Banner status="error" title={error} />}
-      <TextInput
-        label={`Message ${bot.name}`}
-        isLabelHidden
-        placeholder={`Message ${bot.name}…`}
-        value={text}
-        onChange={(value) => setText(value)}
-        onEnter={() => void send()}
-        isLoading={sending}
-        hasAutoFocus
-      />
+      <Composer slim density="compact" canAttach={false} autoFocus isDisabled={roomId === null} placeholder={`Message ${bot.name}`} onSend={send} />
     </OfficePanel>
   )
 }

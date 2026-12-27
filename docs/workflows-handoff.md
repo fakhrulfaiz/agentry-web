@@ -134,6 +134,6 @@ Not permissive — do not treat as "open source" for copying: n8n
 
 ## Backlog pointer
 
-`docs/backlog.md` (this repo) has the one-line entry for this workstream
+What is still open for workflows: `docs/backlog.md` (this repo), Add-ons and workflows
 (search "Workflows (OpenBot port)"). Update it as slices land; delete the
 entry when the Phase-1 API + UI slice is done.

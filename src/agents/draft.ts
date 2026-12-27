@@ -43,7 +43,8 @@ export function applyDraft(base: AgentForm, draft: AgentDraft, catalog: string[]
   // A draft without one stays empty: the form asks the user instead of deriving it from instructions.
   if (typeof description === 'string') next.description = descriptionOf({ description, metadata: null, instructions: null })
   if (draft.delegation !== undefined) next.delegation = normalizeDelegation(draft.delegation)
-  if (draft.model && models.includes(draft.model)) next.model = draft.model
+  if (typeof draft.runs_on === 'string') next.brain = { runs_on: draft.runs_on, model: draft.model ?? null }
+  else if (draft.model && models.includes(draft.model)) next.model = draft.model
   const { icon, color, connectors: _connectors, description: _description, ...metadata } = draft.metadata ?? {}
   Object.assign(next.extraMetadata, metadata)
   // A Library agent brings its avatar; anything unknown keeps the form's.

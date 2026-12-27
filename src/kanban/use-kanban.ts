@@ -5,12 +5,13 @@
  * the saved agents to assign, and the actions. A refused action (409 stale card, parent still open) shows
  * its message and refetches, so the board never keeps a card the API changed.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { KanbanCard, MoveKanbanCardParams, OAIAgent, SandboxEnvironment, UpdateKanbanCardParams, CreateKanbanCardParams } from '@/api/types'
 import { canChatIn } from '@/ui/sandboxes/format'
 import { goToLogin } from '@/chat/use-conversation'
 import { codingTools, type CodingTool } from '@/coding/tools'
+import { cached, remember, useCachedState } from '@/ui/page-cache'
 
 export const KANBAN_POLL_MS = 6000
 
@@ -41,10 +42,13 @@ export interface KanbanState {
 }
 
 export function useKanban(): KanbanState {
-  const [cards, setCards] = useState<KanbanCard[] | null>(null)
-  const [agents, setAgents] = useState<OAIAgent[]>([])
-  const [tools, setTools] = useState<CodingTool[]>([])
-  const [sandboxes, setSandboxes] = useState<SandboxEnvironment[]>([])
+  const [cards, setCards] = useState<KanbanCard[] | null>(() => cached<KanbanCard[]>('kanban.cards') ?? null)
+  const [cachedAgents, setAgents] = useCachedState<OAIAgent[]>('kanban.agents')
+  const agents = useMemo<OAIAgent[]>(() => cachedAgents ?? [], [cachedAgents])
+  const [cachedTools, setTools] = useCachedState<CodingTool[]>('kanban.tools')
+  const tools = useMemo<CodingTool[]>(() => cachedTools ?? [], [cachedTools])
+  const [cachedSandboxes, setSandboxes] = useCachedState<SandboxEnvironment[]>('kanban.sandboxes')
+  const sandboxes = useMemo<SandboxEnvironment[]>(() => cachedSandboxes ?? [], [cachedSandboxes])
   const [error, setError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [showArchived, setShowArchived] = useState(false)
@@ -60,6 +64,8 @@ export function useKanban(): KanbanState {
       const { data } = await api.listKanbanCards(archived.current)
       if (ticket < applied.current) return
       applied.current = ticket
+      // The archived view is not what the board opens on.
+      if (!archived.current) remember('kanban.cards', data)
       setCards(data)
       setError(null)
     } catch (err) {
@@ -85,7 +91,7 @@ export function useKanban(): KanbanState {
     // Coding cards need these; an older API or a failed read leaves them empty and the board still works.
     void Promise.resolve().then(() => codingTools.list()).then(list => setTools(list.data), () => undefined)
     void Promise.resolve().then(() => api.listSandboxEnvironments()).then(page => setSandboxes(page.data.filter(e => e.provider === 'sandbox' && canChatIn(e))), () => undefined)
-  }, [])
+  }, [setAgents, setSandboxes, setTools])
 
   /** Runs an action; a failure shows its message and refetches. */
   const act = useCallback(async <T,>(work: () => Promise<T>, fallback: string): Promise<T | undefined> => {

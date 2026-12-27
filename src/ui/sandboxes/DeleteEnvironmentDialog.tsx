@@ -10,9 +10,11 @@ import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
 
-export function DeleteEnvironmentDialog({ environmentId, name, isOpen, onClose, onConfirm }: {
+export function DeleteEnvironmentDialog({ environmentId, name, isElsewhere = false, isOpen, onClose, onConfirm }: {
   environmentId: string
   name: string
+  /** Made by another Agentry or on the service's page: it stays there, this Agentry forgets it. */
+  isElsewhere?: boolean
   isOpen: boolean
   onClose(): void
   onConfirm(deleteSnapshots: boolean): void
@@ -35,9 +37,9 @@ export function DeleteEnvironmentDialog({ environmentId, name, isOpen, onClose, 
     return () => { live = false }
   }, [isOpen, environmentId])
   return (
-    <FormDialog isOpen={isOpen} onClose={onClose} width={440} title={`Delete ${name}?`} action={{ label: 'Delete sandbox', variant: 'destructive', onClick: () => onConfirm(count > 0 && also) }}>
-      <Text>Its workspace and every file in it are removed. Chats that used it keep their history.</Text>
-      {count > 0 && <CheckboxInput label={`Also delete its ${String(count)} ${count === 1 ? 'snapshot' : 'snapshots'}`} value={also} onChange={setAlso} />}
+    <FormDialog isOpen={isOpen} onClose={onClose} width={440} title={isElsewhere ? `Remove ${name} from here?` : `Delete ${name}?`} action={{ label: isElsewhere ? 'Remove' : 'Delete sandbox', variant: 'destructive', onClick: () => onConfirm(count > 0 && also) }}>
+      <Text>{isElsewhere ? 'The sandbox and its files stay where it was made. Chats here can no longer use it.' : 'Its workspace and every file in it are removed. Chats that used it keep their history.'}</Text>
+      {!isElsewhere && count > 0 && <CheckboxInput label={`Also delete its ${String(count)} ${count === 1 ? 'snapshot' : 'snapshots'}`} value={also} onChange={setAlso} />}
     </FormDialog>
   )
 }

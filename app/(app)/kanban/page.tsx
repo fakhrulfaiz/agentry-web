@@ -1,5 +1,5 @@
 import { requirePageSession } from '@/server/require-auth'
-import { ChatKanban } from '@/ui/bots/ChatKanban'
+import { ChatKanban } from '@/ui/kanban/ChatKanban'
 
 export const dynamic = 'force-dynamic'
 

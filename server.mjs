@@ -1,6 +1,7 @@
-// Agentry Web's server: Next.js plus one WebSocket route. The browser's noVNC connects to
-// /api/agentry-ws/screen?environment=<id>; this checks the origin and the session (through an internal Next
-// route), then pipes the socket to the Agentry API's screen-socket. The upstream credential stays here.
+// Agentry Web's server: Next.js plus two WebSocket routes. The browser's noVNC connects to
+// /api/agentry-ws/screen?environment=<id>, and a window shared from a person's own computer comes over
+// /api/agentry-ws/window?computer=<id>&window=<id>&kind=live|control. This checks the origin and the session (through an internal Next
+// route), then pipes the socket to the Agentry API. The upstream credential stays here.
 //   node server.mjs [--dev] [-p <port>] [-H <host>]     (PORT env also sets the port)
 // In development Next runs as the normal `next dev` on an internal loopback port and this server forwards to it
 // (HTTP and WebSockets, so hot reload works): started inside a custom server, or with node directly, Next 16's
@@ -23,7 +24,11 @@ const standalone = process.env.AGENTRY_WEB_STANDALONE_SERVER === '1'
 const dev = !standalone && (args.includes('--dev') || process.env.NODE_ENV === 'development')
 const port = Number(flag('-p', '--port') ?? process.env.PORT ?? 3000)
 const hostname = flag('-H', '--hostname') ?? (standalone ? process.env.HOSTNAME : undefined) ?? '0.0.0.0'
-const WS_PATH = '/api/agentry-ws/screen'
+/** What each WebSocket route may be asked for; the internal route checks the values again. */
+const WS_ROUTES = {
+  '/api/agentry-ws/screen': { environment: /^env_[A-Za-z0-9_-]+$/ },
+  '/api/agentry-ws/window': { computer: /^cmp_[0-9a-f]+$/, window: /^win_[a-z0-9]+$/, kind: /^(live|control)$/ },
+}
 
 if (!dev) process.env.NODE_ENV = 'production'
 if (standalone) {
@@ -51,12 +56,12 @@ function ownOrigin(req) {
 }
 
 /** Asks the internal route who this is and where their screen socket lives: `{ url, headers }`, or a status. */
-async function authenticate(req, environment) {
+async function authenticate(req, query) {
   const headers = { 'x-agentry-internal': secret, cookie: req.headers.cookie ?? '' }
   const proto = first(req.headers['x-forwarded-proto'])
   if (proto) headers['x-forwarded-proto'] = proto
   try {
-    const res = await fetch(`http://127.0.0.1:${innerPort ?? port}/api/internal/screen-auth?environment=${encodeURIComponent(environment)}`, { headers, signal: AbortSignal.timeout(10_000) })
+    const res = await fetch(`http://127.0.0.1:${innerPort ?? port}/api/internal/screen-auth?${query}`, { headers, signal: AbortSignal.timeout(10_000) })
     if (!res.ok) { await res.body?.cancel(); return { status: res.status === 401 ? 401 : res.status === 400 ? 400 : 502 } }
     return await res.json()
   } catch (error) {
@@ -64,12 +69,17 @@ async function authenticate(req, environment) {
   }
 }
 
-async function handleScreen(req, socket, head) {
+async function handleSocket(req, socket, head, route) {
   const origin = req.headers.origin
   if (!origin || origin.toLowerCase() !== ownOrigin(req)) return refuse(socket, 403, 'Forbidden')
-  const environment = new URL(req.url, 'http://localhost').searchParams.get('environment') ?? ''
-  if (!/^env_[A-Za-z0-9_-]+$/.test(environment)) return refuse(socket, 400, 'Bad Request')
-  const auth = await authenticate(req, environment)
+  const asked = new URL(req.url, 'http://localhost').searchParams
+  const query = new URLSearchParams()
+  for (const [name, shape] of Object.entries(route)) {
+    const value = asked.get(name) ?? ''
+    if (!shape.test(value)) return refuse(socket, 400, 'Bad Request')
+    query.set(name, value)
+  }
+  const auth = await authenticate(req, query)
   if (!auth.url) return refuse(socket, auth.status === 401 ? 401 : auth.status === 400 ? 400 : 502, auth.status === 401 ? 'Unauthorized' : 'Bad Gateway')
 
   const target = new URL(auth.url)
@@ -162,7 +172,8 @@ const server = http.createServer((req, res) => {
 })
 server.on('upgrade', (req, socket, head) => {
   const pathname = new URL(req.url ?? '/', 'http://localhost').pathname
-  if (pathname === WS_PATH) { handleScreen(req, socket, head).catch(() => refuse(socket, 500, 'Error')); return }
+  const route = Object.hasOwn(WS_ROUTES, pathname) ? WS_ROUTES[pathname] : undefined
+  if (route) { handleSocket(req, socket, head, route).catch(() => refuse(socket, 500, 'Error')); return }
   upgrade(req, socket, head)
 })
 server.listen(port, hostname, () => console.log(`Agentry Web on http://${hostname}:${port} (${dev ? `development, next dev on 127.0.0.1:${innerPort}` : 'production'})`))

@@ -1,9 +1,11 @@
 'use client'
 
 /** The settings of one step. Every change goes straight into the document (autosaved, undoable). */
+import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { DateTimeInput } from '@astryxdesign/core/DateTimeInput'
+import { FileInput } from '@astryxdesign/core/FileInput'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { StackItem } from '@astryxdesign/core/Layout'
@@ -23,8 +25,9 @@ import { api } from '@/api/client'
 import { CopyButton } from '@/ui/shared/CopyButton'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { TemplateField } from '@/ui/shared/TemplateField'
-import type { OAIAgent, WorkflowAppAction, WorkflowNode, WorkflowSchedule } from '@/api/types'
-import { canFail, nodeMode, NODE_LABEL, OPERATORS, type ModelMode } from '@/workflows/graph'
+import { fieldsOf } from '@/plugins/tool-schema'
+import type { Addon, AddonField, McpServer, OAIAgent, WorkflowAppAction, WorkflowNode, WorkflowSchedule } from '@/api/types'
+import { canFail, nodeMode, NODE_LABEL, OPERATORS, testFiles, waysText, type ModelMode } from '@/workflows/graph'
 import { ModelField } from '@/ui/workflows/ModelField'
 import { explain } from '@/ui/workflows/use-workflow'
 import { agentName, DEFAULT_AGENT } from '@/ui/workflows/node-look'
@@ -117,6 +120,103 @@ function FollowFields({ workflowId, followed, on, set }: { workflowId: string; f
 }
 
 type SetFields = (patch: Record<string, Value | undefined>, key: string) => void
+
+/** One field of an add-on's step, drawn from what the add-on says about it. */
+function AddonFieldInput({ field, value, onChange }: { field: AddonField; value: Value | undefined; onChange(value: Value | undefined): void }) {
+  const label = field.required ? `${field.label} *` : field.label
+  const words = String(value ?? '')
+  const said = { ...(field.placeholder === undefined ? {} : { placeholder: field.placeholder }), ...(field.help === undefined ? {} : { description: field.help }) }
+  if (field.type === 'yes_no') return <Switch label={label} value={value === true || value === 'true'} onChange={onChange} />
+  if (field.type === 'number') return <NumberInput label={label} value={value === undefined || value === '' ? null : Number(value)} {...said} onChange={(n) => onChange(n ?? undefined)} />
+  if (field.type === 'choice') return <Selector label={label} value={words} placeholder="Choose" onChange={(v) => onChange(v ?? undefined)} options={withChosen(field.choices ?? [], words, words)} />
+  return <TemplateField label={label} rows={field.type === 'long_text' ? 6 : 1} value={words} {...(field.type === 'file' ? { placeholder: 'Pick a file from Input' } : {})} {...said} onChange={(v) => onChange(v === '' ? undefined : v)} />
+}
+
+function AddonFields({ node, addons, put }: { node: WorkflowNode; addons: readonly Addon[]; put: SetFields }) {
+  const addon = addons.find((one) => one.id === node.fields.addon)
+  const step = addon?.manifest.nodes.find((one) => one.name === node.fields.node)
+  const ways = step === undefined || step.ways === undefined ? undefined : waysText(step)
+  // The add-on may name its ways out differently now; the wires follow.
+  useEffect(() => {
+    if (ways !== undefined && ways !== node.fields.ways) put({ ways }, 'ways')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ways])
+  if (addon === undefined || step === undefined) return <Banner status="warning" title={addon === undefined ? 'Its add-on is not there.' : `${addon.manifest.name} does not have this step.`} endContent={<Button label="Add-ons" size="sm" href="/plugins?tab=addons" />} />
+  return (
+    <>
+      {!addon.enabled && <Banner status="warning" title={`${addon.manifest.name} is switched off.`} endContent={<Button label="Add-ons" size="sm" href="/plugins?tab=addons" />} />}
+      {addon.enabled && addon.last_check.error !== null && <Banner status="warning" title={addon.last_check.error} />}
+      {step.fields.map((field) => <AddonFieldInput key={field.name} field={field} value={node.fields[`with.${field.name}`]} onChange={(value) => put({ [`with.${field.name}`]: value }, `with.${field.name}`)} />)}
+    </>
+  )
+}
+
+function ToolFields({ node, put }: { node: WorkflowNode; put: SetFields }) {
+  const [servers, setServers] = useState<McpServer[]>([])
+  useEffect(() => { let live = true; api.listMcpServers().then((list) => { if (live) setServers(list.data) }, () => {}); return () => { live = false } }, [])
+  const serverId = String(node.fields.server ?? '')
+  const name = String(node.fields.tool ?? '')
+  const server = servers.find((one) => one.id === serverId)
+  const tools = (server?.tools ?? []).filter((tool) => server!.allowed_tools === null || server!.allowed_tools.includes(tool.name))
+  const inputsOf = (tool: (typeof tools)[number] | undefined): WorkflowAppAction | undefined =>
+    tool && { slug: tool.name, description: tool.description ?? '', inputs: fieldsOf(tool.parameters ?? {}).map((field) => ({ name: field.name, required: field.required, type: { text: 'string', choice: 'string', number: 'number', boolean: 'boolean', list: 'array', json: 'object' }[field.kind] })) }
+  const chosen = inputsOf(tools.find((tool) => tool.name === name))
+  return (
+    <>
+      <Selector label="Server" value={serverId} placeholder="Choose a server" onChange={(v) => put({ server: v ?? '', tool: '', args: '{}' }, 'server')} options={withChosen(servers.filter((one) => one.off !== true).map((one) => ({ value: one.id, label: one.server_label })), serverId, server?.server_label ?? 'Missing server')} />
+      {serverId === '' && <HStack><Button label="MCP servers" size="sm" variant="ghost" href="/plugins?tab=mcp" /></HStack>}
+      {server !== undefined && server.tools === null && <Banner status="warning" title="Its tools are not known yet." endContent={<Button label="Load tools" size="sm" onClick={() => void api.testMcpServerById(server.id).then((result) => setServers((before) => before.map((one) => (one.id === server.id ? result.server : one))), () => {})} />} />}
+      {(tools.length > 0 || name !== '') && (
+        <Selector
+          label="Tool"
+          value={name}
+          placeholder="Choose a tool"
+          hasSearch
+          onChange={(v) => {
+            const inputs = inputsOf(tools.find((tool) => tool.name === v))?.inputs ?? []
+            put({ tool: v ?? '', args: JSON.stringify(Object.fromEntries(inputs.filter((input) => input.required).map((input) => [input.name, ''])), null, 2) }, 'tool')
+          }}
+          options={withChosen(tools.map((tool) => ({ value: tool.name, label: tool.name })), name, name)}
+        />
+      )}
+      {chosen && <Text type="supporting" color="secondary" maxLines={4}>{chosen.description}</Text>}
+      {name !== '' && <ArgumentRows args={String(node.fields.args ?? '')} action={chosen} onChange={(v) => put({ args: v }, 'args')} />}
+    </>
+  )
+}
+
+/** Files a test run starts with. They are uploaded at once and kept with the workflow. */
+function TestFiles({ node, workflowId, put }: { node: WorkflowNode; workflowId: string; put: SetFields }) {
+  const files = testFiles(node)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const save = (next: typeof files) => put({ testFiles: next.length === 0 ? undefined : JSON.stringify(next) }, 'testFiles')
+  const add = async (chosen: File[]) => {
+    if (chosen.length === 0) return
+    setBusy(true)
+    setProblem(null)
+    try {
+      const uploads = await Promise.all(chosen.map((file) => api.uploadFile(file, () => {})))
+      save([...files, ...(await api.addWorkflowFiles(workflowId, uploads.map((file) => file.id))).data].slice(0, MAX_TEST_FILES))
+    } catch (e) {
+      setProblem(explain(e, 'Could not add the files.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <FileInput label="Test files" isMultiple maxFiles={MAX_TEST_FILES} value={[]} isLoading={busy} onChange={(chosen) => void add(chosen === null ? [] : Array.isArray(chosen) ? chosen : [chosen])} {...(problem === null ? {} : { status: { type: 'error' as const, message: problem } })} />
+      {files.map((file) => (
+        <HStack key={file.file} gap={1} vAlign="center">
+          <StackItem size="fill"><Text maxLines={1}>{file.name}</Text></StackItem>
+          <IconButton label={`Remove ${file.name}`} size="sm" variant="ghost" icon={<Icon icon={XMarkIcon} size="sm" />} onClick={() => save(files.filter((one) => one.file !== file.file))} />
+        </HStack>
+      ))}
+    </>
+  )
+}
+const MAX_TEST_FILES = 20
 
 function AppFields({ node, put }: { node: WorkflowNode; put: SetFields }) {
   const app = String(node.fields.app ?? '')
@@ -311,10 +411,11 @@ function CodeFields({ node, set, rows }: { node: WorkflowNode; set(name: string,
   )
 }
 
-export function StepSettings({ node, workflowId, agents, nextDue, hookUrl, onChange, onNewHook }: {
+export function StepSettings({ node, workflowId, agents, addons, nextDue, hookUrl, onChange, onNewHook }: {
   node: WorkflowNode
   workflowId: string
   agents: readonly OAIAgent[]
+  addons: readonly Addon[]
   nextDue: number | null
   hookUrl: string | undefined
   onNewHook(): void
@@ -332,7 +433,8 @@ export function StepSettings({ node, workflowId, agents, nextDue, hookUrl, onCha
   )
   const agentOptions = [
     { value: DEFAULT_AGENT, label: 'Agentry' },
-    ...agents.filter((a) => a.id !== DEFAULT_AGENT).map((a) => ({ value: a.id, label: a.name ?? a.id })),
+    // An agent that runs outside Agentry cannot be a step.
+    ...agents.filter((a) => a.id !== DEFAULT_AGENT && a.runs_on == null).map((a) => ({ value: a.id, label: a.name ?? a.id })),
   ]
   // A follow trigger needs a workflow to follow, so it is offered only when there is one.
   const [otherWorkflow, setOtherWorkflow] = useState('')
@@ -369,6 +471,7 @@ export function StepSettings({ node, workflowId, agents, nextDue, hookUrl, onCha
           {text('triggerType') === 'message' && <MessageFields match={text('match')} channel={text('channel')} set={set} />}
           {text('triggerType') === 'workflow' && <FollowFields workflowId={workflowId} followed={text('workflowId')} on={text('on')} set={set} />}
           <TextArea label="Test message" rows={3} value={text('testMessage')} onChange={(v) => put({ testMessage: v === '' ? undefined : v }, 'testMessage')} />
+          <TestFiles node={node} workflowId={workflowId} put={put} />
         </>
       )}
       {node.kind === 'prompt' && template('text', 'Text', 6)}
@@ -396,6 +499,8 @@ export function StepSettings({ node, workflowId, agents, nextDue, hookUrl, onCha
       )}
       {node.kind === 'code' && <CodeFields node={node} set={set} rows={18} />}
       {node.kind === 'app' && <AppFields node={node} put={put} />}
+      {node.kind === 'addon' && <AddonFields node={node} addons={addons} put={put} />}
+      {node.kind === 'tool' && <ToolFields node={node} put={put} />}
       {node.kind === 'set' && <PairRows label="Fields" addLabel="Add field" text={text('values')} onChange={(v) => set('values', v)} />}
       {node.kind === 'switch' && (
         <>

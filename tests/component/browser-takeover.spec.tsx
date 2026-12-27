@@ -61,7 +61,7 @@ describe('Browser tab take-over', () => {
 
     await user.click(screen.getByRole('button', { name: 'Take control' }))
     expect(calls.take).toHaveBeenCalledWith('s1', false)
-    expect(screen.getByText('You have control')).toBeInTheDocument()
+    expect(screen.getByLabelText('You have control')).toBeInTheDocument()
     const field = screen.getByRole('textbox', { name: "Type into the agent's browser" })
     expect(field).toHaveFocus()
 
@@ -96,10 +96,10 @@ describe('Browser tab take-over', () => {
     const { ApiError } = await import('@/api/client') as unknown as { ApiError: new (s: number, c: string, m: string) => Error }
     calls.take.mockRejectedValueOnce(new ApiError(409, 'browser_control_held', 'held'))
     await user.click(screen.getByRole('button', { name: 'Take control' }))
-    expect(screen.getByText('You have control in another tab')).toBeInTheDocument()
+    expect(screen.getByLabelText('You have control in another tab')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Take control here' }))
     expect(calls.take).toHaveBeenLastCalledWith('s1', true)
-    expect(screen.getByText('You have control')).toBeInTheDocument()
+    expect(screen.getByLabelText('You have control')).toBeInTheDocument()
   })
 
   it('hands control back when the chat closes or the tab is hidden', async () => {

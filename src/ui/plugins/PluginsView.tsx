@@ -9,6 +9,7 @@ import { ownerOf } from '@/server/connectors-store'
 import type { ConnectionStatus } from '@/connectors/status'
 import { pageAuthorization, requirePageSession } from '@/server/require-auth'
 import { getSession } from '@/server/session'
+import { AddonsPanel } from '@/ui/plugins/AddonsPanel'
 import { PluginsPage } from '@/ui/plugins/PluginsPage'
 import { SkillsTab } from '@/ui/plugins/SkillsTab'
 import { pluginsTabOf } from '@/ui/plugins/tab'
@@ -68,7 +69,7 @@ export async function PluginsView({ searchParams, title = 'Plugins' }: { searchP
           <PageTitle>
             {title}
           </PageTitle>
-          <PluginsPage tab={tab} connectors={connectors} mcp={mcp} tools={tools} skills={skills} connectAgents={connectAgents} />
+          <PluginsPage tab={tab} connectors={connectors} addons={<AddonsPanel />} mcp={mcp} tools={tools} skills={skills} connectAgents={connectAgents} />
         </VStack>
       </div>
     </VStack>

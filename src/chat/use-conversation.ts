@@ -48,7 +48,7 @@ import {
   applyEvent,
   applyItems,
   applyJobs,
-  applySubagents,
+  mergeSubagents,
   applyTurns,
   initialState,
   LOCAL_PREFIX,
@@ -116,7 +116,7 @@ function reducer(s: ConversationState, a: Action): ConversationState {
     case 'turns':
       return applyTurns(s, a.turns)
     case 'subagents':
-      return applySubagents(s, a.children)
+      return mergeSubagents(s, a.children)
     case 'jobs':
       return applyJobs(s, a.jobs)
     case 'local-user':
@@ -166,6 +166,8 @@ export function useConversation(
   /** Sends a message, with the model / effort the user changed (if any). */
   send(text: string, change?: SettingsChange, files?: UserFile[]): Promise<void>
   stop(): Promise<void>
+  /** Takes back a message still being sent; `send` rejects with `aborted`. */
+  cancelSend(): void
   answer(actionId: string, a: ActionAnswer): Promise<void>
   /** Runs a backend slash command and shows its result item at once (the stream carries the same item). */
   runCommand(name: string, input: string): Promise<void>
@@ -382,8 +384,7 @@ export function useConversation(
       let reconnect = false
       while (!signal.aborted) {
         if (reconnect) {
-          // Subagent events are never replayed: catch up on what happened while disconnected.
-          void loadSubagents()
+          // Catch up on what happened while disconnected (subagents: once the stream is open).
           void loadJobs()
           void loadRecentTurns()
         }
@@ -411,6 +412,8 @@ export function useConversation(
           if (res.ok && res.body) {
             setConnection('live')
             openedAt = Date.now()
+            // Subagent events are never replayed: this read has what happened before the stream was open, the events what comes after.
+            void loadSubagents()
             for await (const message of readSse(res.body)) {
               let event: OAISessionEvent
               try {
@@ -455,18 +458,29 @@ export function useConversation(
     }
   }, [onSignedOut])
 
+  const sending = useRef<AbortController | null>(null)
   const send = useCallback(
     async (text: string, change?: SettingsChange, files?: UserFile[]) => {
+      const control = new AbortController()
+      sending.current = control
       dispatch({ type: 'local-user', text, files })
       try {
-        await guard(() => api.sendMessage(sessionId, text, change, files))
+        await guard(() => api.sendMessage(sessionId, text, change, files, control.signal))
       } catch (error) {
         dispatch({ type: 'drop-local', text })
         throw error
+      } finally {
+        if (sending.current === control) sending.current = null
       }
     },
     [guard, sessionId],
   )
+  const cancelSend = useCallback(() => {
+    if (sending.current === null) return
+    sending.current.abort()
+    // The API may hold the message already, waiting for the chat to start: tell it to drop that one too.
+    void guard(() => api.cancel(sessionId)).catch(() => undefined)
+  }, [guard, sessionId])
 
   const stop = useCallback(() => guard(() => api.cancel(sessionId)), [guard, sessionId])
 
@@ -484,5 +498,5 @@ export function useConversation(
     [guard, sessionId],
   )
 
-  return { state, loaded, ready, firstSend, connection, closedReason, send, stop, answer, runCommand }
+  return { state, loaded, ready, firstSend, connection, closedReason, send, stop, cancelSend, answer, runCommand }
 }

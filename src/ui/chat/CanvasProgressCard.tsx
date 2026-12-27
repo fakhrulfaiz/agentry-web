@@ -1,7 +1,9 @@
 'use client'
 
 /** Small live-progress card above a composer while work is happening, with Stop when the work can be stopped. */
-import { Button } from '@astryxdesign/core/Button'
+import { StopIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Card } from '@astryxdesign/core/Card'
 import { HStack } from '@astryxdesign/core/HStack'
 import { StackItem } from '@astryxdesign/core/Layout'
@@ -15,7 +17,7 @@ export function CanvasProgressCard({ label, live = false, onStop }: { label: str
       <HStack gap={2} vAlign="center" wrap="nowrap">
         {live && <Spinner size="sm" />}
         <StackItem size="fill"><Text type="supporting" color="secondary" maxLines={2}>{label}</Text></StackItem>
-        {onStop && <Button label="Stop" size="sm" variant="secondary" onClick={onStop} />}
+        {onStop && <IconButton label="Stop" tooltip="Stop" icon={<Icon icon={StopIcon} size="sm" />} size="sm" variant="secondary" onClick={onStop} />}
       </HStack>
     </Card>
   )

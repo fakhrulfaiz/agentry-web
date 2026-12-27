@@ -20,6 +20,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { ChannelAdapterStatus, ChannelBinding, ChannelConfigList, OAIAgent } from '@/api/types'
 import { goToLogin } from '@/chat/use-conversation'
+import { useCachedState } from '@/ui/page-cache'
 import { ChannelAccounts } from './channels/ChannelAccounts'
 import { ChannelLogo } from './channels/ChannelLogo'
 import { ChannelSetup } from './channels/ChannelSetup'
@@ -46,10 +47,10 @@ const styles = stylex.create({
 })
 
 export function ChannelsPage({ isAdmin }: { isAdmin: boolean }) {
-  const [adapters, setAdapters] = useState<ChannelAdapterStatus[] | null>(null)
+  const [adapters, setAdapters] = useCachedState<ChannelAdapterStatus[]>('settings.channels.adapters')
   const [bindings, setBindings] = useState<ChannelBinding[]>([])
   const [agents, setAgents] = useState<OAIAgent[]>([])
-  const [config, setConfig] = useState<ChannelConfigList | null>(null)
+  const [config, setConfig] = useCachedState<ChannelConfigList>('settings.channels.config')
   const [chosen, setChosen] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [error, setError] = useState<string | null>(null)

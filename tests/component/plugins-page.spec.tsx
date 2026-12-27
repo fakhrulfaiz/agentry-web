@@ -35,7 +35,7 @@ afterEach(() => {
 
 describe('PluginsPage', () => {
   it('renders Connectors tab by default', () => {
-    render(<PluginsPage tab="connectors" connectors={<p>dir</p>} mcp={<p>mcp</p>} tools={<p>tools</p>} skills={<p>sk</p>} />)
+    render(<PluginsPage tab="connectors" connectors={<p>dir</p>} addons={<p>ADDONS</p>} mcp={<p>mcp</p>} tools={<p>tools</p>} skills={<p>sk</p>} />)
     expect(screen.getByRole('button', { name: 'Connectors' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByText('dir')).toBeInTheDocument()
     expect(screen.queryByText('sk')).toBeNull()
@@ -49,7 +49,7 @@ describe('PluginsPage', () => {
 
   it('switching to Skills updates the URL', async () => {
     const user = userEvent.setup()
-    render(<PluginsPage tab="connectors" connectors={<p>dir</p>} mcp={<p>mcp</p>} tools={<p>tools</p>} skills={<p>sk</p>} />)
+    render(<PluginsPage tab="connectors" connectors={<p>dir</p>} addons={<p>ADDONS</p>} mcp={<p>mcp</p>} tools={<p>tools</p>} skills={<p>sk</p>} />)
     await user.click(screen.getByRole('button', { name: 'Skills' }))
     expect(replace).toHaveBeenCalledWith('/plugins?tab=skills')
     expect(screen.getByText('sk')).toBeInTheDocument()
@@ -57,14 +57,14 @@ describe('PluginsPage', () => {
 
   it('has an MCP servers tab', async () => {
     const user = userEvent.setup()
-    render(<PluginsPage tab="connectors" connectors={<p>dir</p>} mcp={<p>mcp</p>} tools={<p>tools</p>} skills={<p>sk</p>} />)
+    render(<PluginsPage tab="connectors" connectors={<p>dir</p>} addons={<p>ADDONS</p>} mcp={<p>mcp</p>} tools={<p>tools</p>} skills={<p>sk</p>} />)
     await user.click(screen.getByRole('button', { name: 'MCP servers' }))
     expect(replace).toHaveBeenCalledWith('/plugins?tab=mcp')
   })
 
   it('has a Tools tab', async () => {
     const user = userEvent.setup()
-    render(<PluginsPage tab="connectors" connectors={<p>dir</p>} mcp={<p>mcp</p>} tools={<p>tools</p>} skills={<p>sk</p>} />)
+    render(<PluginsPage tab="connectors" connectors={<p>dir</p>} addons={<p>ADDONS</p>} mcp={<p>mcp</p>} tools={<p>tools</p>} skills={<p>sk</p>} />)
     await user.click(screen.getByRole('button', { name: 'Tools' }))
     expect(replace).toHaveBeenCalledWith('/plugins?tab=tools')
   })

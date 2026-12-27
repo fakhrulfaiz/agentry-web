@@ -28,11 +28,12 @@ describe('sandboxEnvironmentId', () => {
 })
 
 describe('environmentChip', () => {
-  it('names the default server workspace for local, legacy and missing configs', () => {
-    const server = { label: 'Server', variant: 'neutral', description: 'Runs on this server, not in a sandbox' }
-    expect(environmentChip({ type: 'local' }, undefined)).toEqual(server)
-    expect(environmentChip({ type: 'none' }, undefined)).toEqual(server)
-    expect(environmentChip(undefined, undefined)).toEqual(server)
+  it('names nothing for a chat without a sandbox, nor for a folder outside the desktop app', () => {
+    expect(environmentChip({ type: 'local' }, undefined)).toBeNull()
+    expect(environmentChip({ type: 'none' }, undefined)).toBeNull()
+    expect(environmentChip(undefined, undefined)).toBeNull()
+    expect(environmentChip(sandbox('env_this_computer'), undefined)).toBeNull()
+    expect(environmentChip(sandbox(), env({ provider: 'host', name: 'notes' }))).toBeNull()
   })
 
   it('stays neutral while sandbox details load', () => {
@@ -91,6 +92,6 @@ describe('environmentChip', () => {
   })
 
   it('uses the provider in plain words in the description', () => {
-    expect(environmentChip(sandbox(), env({ provider: 'local', sandbox: { state: 'running' } })).description).toBe('This server · Running')
+    expect(environmentChip(sandbox(), env({ provider: 'local', sandbox: { state: 'running' } }))?.description).toBe('Plain folder · Running')
   })
 })

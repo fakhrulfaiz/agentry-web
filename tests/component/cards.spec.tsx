@@ -11,6 +11,7 @@ import { Conversation } from '@/ui/chat/Conversation'
 import { ConnectionPill } from '@/ui/chat/ConnectionPill'
 import { SessionFilesContext } from '@/ui/chat/session-files'
 import { Message } from '@/ui/chat/Message'
+import { friendlyToolTitle } from '@/ui/chat/ApprovalCard'
 import { summarizeArgs } from '@/ui/chat/ToolCard'
 import { ErrorBanner } from '@/ui/errors/ErrorBanner'
 import live from '../fixtures/live/web-search.json'
@@ -225,10 +226,35 @@ describe('views', () => {
 })
 
 describe('ApprovalCard', () => {
+  it('titles an internal tool name in words, and keeps the prompt', () => {
+    const screenAsk = { ...approval, prompt: 'Use your screen in this chat: see your windows', tool_name: 'use_screen' }
+    render(<Message view={{ kind: 'action', id: 'action:appr_1', action: screenAsk }} answer={vi.fn(async () => {})} />)
+    expect(screen.getByText('Use your screen')).toBeInTheDocument()
+    expect(screen.queryByText('use_screen')).toBeNull()
+    expect(screen.getByText('Use your screen in this chat: see your windows')).toBeInTheDocument()
+  })
+
+  it('humanizes an unknown snake_case name and leaves a prefixed one', () => {
+    expect(friendlyToolTitle('delete_files', 'Allow?')).toBe('Delete files')
+    expect(friendlyToolTitle('mcp__github__create_issue', 'Allow?')).toBeNull()
+    expect(friendlyToolTitle('bash', 'Run ls')).toBeNull()
+    expect(friendlyToolTitle('delete_files', '')).toBeNull()
+  })
+
   it('warns about scripts on a skill install', () => {
     const install = { ...approval, prompt: 'Install skill "tidy" (2 files, has scripts): Tidies', tool_name: 'skill_install' }
     render(<Message view={{ kind: 'action', id: 'action:appr_1', action: install }} answer={vi.fn(async () => {})} />)
     expect(screen.getByText(/includes scripts that run in your agent's sandbox/u)).toBeInTheDocument()
+  })
+
+  it('a long command is one line until it is opened', async () => {
+    const command = `cat ${'very/long/path/'.repeat(12)}file.txt`
+    render(<Message view={{ kind: 'action', id: 'action:appr_1', action: { ...approval, prompt: `Run: ${command}`, tool_name: 'bash' } }} answer={vi.fn(async () => {})} />)
+    expect(screen.getByText('Run a command')).toBeInTheDocument()
+    expect(screen.getByText(command)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Allow' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('Allow answers approve, and focus starts on Allow', async () => {
@@ -291,6 +317,37 @@ describe('QuestionCard', () => {
     await user.type(screen.getByRole('textbox', { name: 'Or type your own answer' }), 'Green')
     await user.click(screen.getByRole('button', { name: 'Send answer' }))
     expect(answer).toHaveBeenCalledWith('appr_q', { decision: 'answer', payload: { selected: [], custom: 'Green' } })
+  })
+
+  it('shows an approval intent as buttons and sends the picked label', async () => {
+    const user = userEvent.setup()
+    const answer = vi.fn(async () => {})
+    const options = ['Allow for this chat', 'Deny', 'Always allow', 'Always deny']
+    const approval: OAIApprovalAction = {
+      ...question,
+      options,
+      questions: [{
+        id: 'cua-app-access', question: 'Allow computer use for Notepad?', options: options.map((label) => ({ label })),
+        intent: { kind: 'approval', approve: 'Allow for this chat', reject: 'Deny', remember: { approve: 'Always allow', reject: 'Always deny' }, subject: { name: 'Notepad' } },
+      }],
+    }
+    render(<Message view={{ kind: 'action', id: 'action:appr_q', action: approval }} answer={answer} />)
+    const names = screen.getAllByRole('button').map((b) => b.textContent)
+    expect(names).toEqual(['Allow for this chat', 'Always allow', 'Deny', 'Always deny'])
+    await user.click(screen.getByRole('button', { name: 'Always deny' }))
+    expect(answer).toHaveBeenCalledWith('appr_q', { decision: 'answer', payload: { selected: ['Always deny'] } })
+  })
+
+  it('shows our own text for the first-use notice', () => {
+    const notice: OAIApprovalAction = {
+      ...question,
+      options: ['Got it'],
+      questions: [{ id: 'cua-first-use', question: 'Computer use', detail: 'DSH words', options: [{ label: 'Got it' }] }],
+    }
+    render(<Message view={{ kind: 'action', id: 'action:appr_q', action: notice }} answer={vi.fn(async () => {})} />)
+    expect(screen.getByText(/Agentry can now use apps on this computer/)).toBeInTheDocument()
+    expect(screen.queryByText('DSH words')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
   })
 
   it('works with a free-text-only question and Enter submits', async () => {
@@ -404,7 +461,7 @@ describe('Conversation', () => {
         if (url === '/api/agentry/agents/sessions/sess_chip') return Response.json(session)
         if (url.includes('/items')) return list(live.items)
         if (url.includes('/turns')) return list(live.turns)
-        if (url.includes('/models')) return Response.json([])
+        if (url.includes('/models')) return Response.json({ models: [] })
         return list([])
       }),
     )

@@ -10,7 +10,7 @@ vi.mock('@/config/env', async () => {
   return { getConfig: () => h.mockState.config }
 })
 
-const { getSession, publicIdentity, SESSION_COOKIE } = await import('@/server/session')
+const { getSession, publicIdentity, sessionOptions, SESSION_COOKIE } = await import('@/server/session')
 
 beforeEach(() => {
   mockState.store = new FakeCookieStore()
@@ -76,6 +76,10 @@ describe('session cookie', () => {
     await session.save()
     return mockState.store.writes.find((w) => w.name === SESSION_COOKIE)!.options
   }
+
+  it('keeps a browser signed in for a year', () => {
+    expect(sessionOptions(true).ttl).toBe(365 * 24 * 60 * 60)
+  })
 
   it('sets Secure in production when the request came over HTTPS', async () => {
     mockState.config = testConfig({ production: true })

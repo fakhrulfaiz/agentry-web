@@ -11,6 +11,8 @@ export interface WebConfig {
   /** Configured model ids from `AGENTRY_WEB_MODELS`; the first is the default. Empty when unset. */
   models: string[]
   production: boolean
+  /** The desktop app's name for its computer (`AGENTRY_WEB_DEVICE`), sent with every call so that a chat knows where it was typed. */
+  device?: string
   /**
    * When the session cookie is `Secure` in production (`AGENTRY_WEB_COOKIE_SECURE`):
    * `auto` (default) when the request came over HTTPS, `always` on every request.
@@ -96,6 +98,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): WebConfig {
     models: list(env.AGENTRY_WEB_MODELS),
     production: env.NODE_ENV === 'production',
     cookieSecure: cookieSecure(env),
+    ...(/^[\w-]{8,64}$/.test(env.AGENTRY_WEB_DEVICE ?? '') ? { device: env.AGENTRY_WEB_DEVICE } : {}),
   }
 
   if (config.auth === 'keycloak') {

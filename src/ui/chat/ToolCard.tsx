@@ -12,6 +12,9 @@ import { ConnectCard, ConnectSettingsLink } from "./ConnectCard";
 import { ToolImages } from "./ToolImages";
 import { notConnectedApp } from "@/chat/not-connected";
 import { browserToolTitle, pageOf, recordingCard, shortUrl } from "@/chat/browser-tools";
+import { screenToolTitle, shownToolName } from "@/chat/screen-tools";
+import { familyToolTitle } from "@/chat/family-tools";
+import { computerToolTitle } from "@/chat/computer-tools";
 import { Button } from "@astryxdesign/core/Button";
 import { FilmIcon } from "@heroicons/react/24/outline";
 import { usePreviewPanel } from "@/preview/store";
@@ -113,8 +116,9 @@ export function ToolCard({ view, anchor }: { view: ToolView; /** `data-item-id` 
       : full;
   // Browser calls read as actions ("Opened example.com"), with the page they left the browser on.
   const recording = recordingCard(view);
-  const browserTitle = browserToolTitle(view.name, view.args) ?? recording?.title ?? null;
-  const page = browserTitle === null || recording !== null ? null : pageOf(view);
+  const screenTitle = screenToolTitle(view.name, view.args) ?? computerToolTitle(view.name, view.output) ?? familyToolTitle(view.name, view.args);
+  const browserTitle = browserToolTitle(view.name, view.args) ?? screenTitle ?? recording?.title ?? null;
+  const page = browserTitle === null || recording !== null || screenTitle !== null ? null : pageOf(view);
   const { actions } = usePreviewPanel();
   return (
     <div data-shimmer={view.status === "running" ? "row" : undefined} data-item-id={anchor}>
@@ -122,7 +126,7 @@ export function ToolCard({ view, anchor }: { view: ToolView; /** `data-item-id` 
         calls={[
           {
             key: view.id,
-            name: browserTitle ?? view.name,
+            name: browserTitle ?? shownToolName(view.name),
             status: STATUS[view.status],
             target:
               browserTitle === null

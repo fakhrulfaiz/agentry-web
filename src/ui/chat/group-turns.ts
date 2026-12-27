@@ -31,14 +31,14 @@ function isProcess(v: MessageView, waiting?: ReadonlySet<string>, hidden?: Reado
 }
 
 const COMMANDS = new Set(['command', 'bash', 'shell', 'sandbox_exec', 'run_code'])
-const EDITS = new Set(['write', 'edit', 'multi_edit', 'apply_patch', 'sandbox_push'])
-const toolsOf = (views: MessageView[], names: Set<string>) => views.filter((v) => v.kind === 'tool' && names.has(v.name)).length
+const EDITS = new Set(['write', 'edit', 'multi_edit', 'multiedit', 'apply_patch', 'sandbox_push'])
+const toolsOf = (views: MessageView[], names: Set<string>) => views.filter((v) => v.kind === 'tool' && names.has(v.name.toLowerCase())).length
 
 function isRunning(v: MessageView): boolean {
   return (
     ((v.kind === 'assistant' || v.kind === 'reasoning') && v.streaming) ||
     (v.kind === 'tool' && v.status === 'running') ||
-    (v.kind === 'subagent' && (v.status === 'running' || v.status === 'in_progress' || v.endedAt === undefined))
+    (v.kind === 'subagent' && (v.status === 'running' || v.status === 'in_progress' || (v.steps === undefined && v.endedAt === undefined)))
   )
 }
 
@@ -105,4 +105,22 @@ export function formatDuration(seconds: number): string {
   const s = Math.max(1, Math.round(seconds))
   const m = Math.floor(s / 60)
   return m === 0 ? `${s}s` : `${m}m${s % 60 ? ` ${s % 60}s` : ''}`
+}
+
+/** Where the picture of a turn's subagents goes: before the first thing the turn did. Turns by the index of that entry. */
+export function teamPlaces<T extends { id: string }>(entries: readonly ChatEntry[], turnOf: ReadonlyMap<string, string>, turns: readonly T[]): Map<number, T> {
+  const byId = new Map(turns.map((turn) => [turn.id, turn]))
+  const places = new Map<number, T>()
+  const placed = new Set<string>()
+  for (const [index, entry] of entries.entries()) {
+    if (entry.type === 'view' && entry.view.kind === 'user') continue
+    // A run without a turn of the chat's agent (its brain, `@Claude Code`) is a turn of its own there.
+    const own = entry.type === 'view' && entry.view.kind === 'subagent' ? `turn_${entry.view.subagentId}` : undefined
+    const id = own !== undefined && byId.has(own) ? own : entry.type === 'group' ? entry.turnId : turnOf.get(entry.view.id)
+    const turn = id === undefined ? undefined : byId.get(id)
+    if (turn === undefined || placed.has(turn.id)) continue
+    placed.add(turn.id)
+    places.set(index, turn)
+  }
+  return places
 }

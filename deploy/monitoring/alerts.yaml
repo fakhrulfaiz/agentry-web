@@ -1,0 +1,29 @@
+# When to look. Grafana shows them under Alerting, Alert rules. `for` is how long it must stay true, so a short dip is no alarm.
+groups:
+  - name: agentry
+    rules:
+      - alert: AgentryIsAway
+        expr: up{job="agentry"} == 0 or agentry_up == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: Agentry does not answer, or its database is closed }
+      - alert: ManyAnswersFail
+        expr: >
+          sum(increase(agentry_turns_total{result="failed"}[15m])) > 3
+          and sum(increase(agentry_turns_total{result="failed"}[15m])) / sum(increase(agentry_turns_total[15m])) > 0.2
+        labels: { severity: page }
+        annotations: { summary: More than one in five answers failed in the last 15 minutes }
+      - alert: AnswersAreSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(agentry_turn_duration_seconds_bucket[30m]))) > 300
+        for: 15m
+        labels: { severity: look }
+        annotations: { summary: The slowest answers take more than five minutes }
+      - alert: DiskIsNearlyFull
+        expr: agentry_disk_free_bytes / agentry_disk_total_bytes < 0.1 or agentry_disk_free_bytes < 5e9
+        for: 10m
+        labels: { severity: look }
+        annotations: { summary: Little disk space is left. See Settings, Storage }
+      - alert: ManyTokens
+        expr: sum(increase(agentry_tokens_total{kind=~"input|output"}[1h])) > 20e6
+        labels: { severity: look }
+        annotations: { summary: More than 20 million tokens in an hour. An agent may be going round in circles }

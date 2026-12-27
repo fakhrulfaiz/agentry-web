@@ -177,7 +177,7 @@ export function DeleteDialog({
       isOpen={session !== null}
       onOpenChange={(open) => !open && onClose()}
       title="Delete chat?"
-      description={error ?? `“${title}” and its history will be permanently deleted.`}
+      description={error ?? `“${title}”, its history and its files will be permanently deleted.`}
       actionLabel="Delete"
       onAction={remove}
       isActionLoading={busy}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Bot, Room, RoomMessage } from '@/api/types'
 import { activeBot, initialRoomState, roomReducer, selectLines } from '@/ui/bots/room-reducer'
+import type { MessageView } from '@/chat/reducer'
 
 const room: Room = {
   id: 'room_team', object: 'room', kind: 'dm', name: 'Team',
@@ -37,7 +38,9 @@ describe('room reducer', () => {
       type: 'message',
       message: message('m2', { author: { kind: 'bot', bot_id: 'bot_bob' }, role: 'assistant', text: 'On it' }),
     })
-    expect(selectLines(replied).at(-1)).toMatchObject({ id: 'm2', author: { kind: 'bot', bot_id: 'bot_bob' }, text: 'On it' })
+    // A line still waiting stays below the bot's newest reply.
+    expect(selectLines(replied).map((line) => line.id)).toEqual(['m2', 'm1'])
+    expect(selectLines(replied)[0]).toMatchObject({ author: { kind: 'bot', bot_id: 'bot_bob' }, text: 'On it' })
   })
 
 
@@ -134,7 +137,17 @@ describe('a working bot', () => {
   const click = (id: string) => ({ kind: 'tool' as const, id, callId: id, name: 'browser_click', args: {}, status: 'done' as const })
   const views = [say('i1', 'I will open the site.\n\n'), say('i2', '\n\n'), click('t1'), say('i3', '\n\n'), click('t2'), say('i4', 'Signing in.')]
   const live = (state: ReturnType<typeof loaded>) => roomReducer(state, { type: 'live', sessionId: 's1', botId: 'bot_ada', views })
-  const shown = (state: ReturnType<typeof loaded>) => selectLines(state).map((line) => line.steps ? `${line.steps.length} steps` : line.text)
+  const shown = (state: ReturnType<typeof loaded>, showSteps = true) => selectLines(state, { showSteps }).map((line) => line.steps ? `${line.steps.length} steps` : line.text)
+
+  it('hides its tool steps unless they are asked for', () => {
+    expect(shown(live(loaded()), false)).toEqual(['I will open the site.', 'Signing in.'])
+  })
+
+  it('keeps a stopped turn above the Stop note', () => {
+    const stopped = message('n1', { role: 'activity', text: 'Stopped the current turn.' })
+    const state = live(roomReducer(loaded(), { type: 'loaded', room, bots: BOTS, messages: [stopped] }))
+    expect(shown(state, false)).toEqual(['I will open the site.', 'Signing in.', 'Stopped the current turn.'])
+  })
 
   it('shows its progress lines and folds the steps between them, with no blank ones', () => {
     expect(shown(live(loaded()))).toEqual(['I will open the site.', '2 steps', 'Signing in.'])
@@ -150,6 +163,35 @@ describe('a working bot', () => {
     expect(shown(reloaded)).toEqual(['Earlier answer', 'I will open the site.', '2 steps', 'Signing in.'])
     const done = roomReducer(reloaded, { type: 'loaded', room, bots: BOTS, messages: [earlier, reply('a1', 'i4', 'Signing in.')] })
     expect(shown(done)).toEqual(['Earlier answer', 'I will open the site.', '2 steps', 'Signing in.'])
+  })
+
+  describe('when you write while it works', () => {
+    const you = (id: string, text: string) => message(id, { text })
+    const asked = (id: string, text: string) => ({ kind: 'user' as const, id, text })
+    const stop = (id: string) => message(id, { role: 'activity', text: 'Stopped the current turn.' })
+    const at = (lines: RoomMessage[], views: MessageView[], busy: boolean) => {
+      const state = roomReducer(loaded(), { type: 'loaded', room: { ...room, busy }, bots: BOTS, messages: lines })
+      return shown(roomReducer(state, { type: 'live', sessionId: 's1', botId: 'bot_ada', views }), false)
+    }
+
+    it('keeps a stopped turn under its line when the next one runs after Stop', () => {
+      const views = [asked('u1', 'update it'), say('a', 'Looking for the button.'), asked('u2', 'never mind'), say('b', 'Okay.')]
+      expect(at([you('m1', 'update it'), you('m2', 'never mind'), stop('n1')], views, true))
+        .toEqual(['update it', 'Looking for the button.', 'never mind', 'Stopped the current turn.', 'Okay.'])
+    })
+
+    it('matches lines that ran together as one turn by the newest of them', () => {
+      const r1 = message('r1', { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text: 'Done.', session_id: 's1', item_id: 'i1', reply_to: 'm1' })
+      const views = [asked('u1', 'one'), say('i1', 'Done.'), asked('u2', 'two\nthree'), say('b', 'Working on both.')]
+      expect(at([you('m1', 'one'), r1, you('m2', 'two'), you('m3', 'three'), stop('n1')], views, false))
+        .toEqual(['one', 'Done.', 'two', 'three', 'Working on both.', 'Stopped the current turn.'])
+    })
+
+    it('puts a failed turn’s work above the line saying it failed', () => {
+      const failed = message('f1', { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'activity', text: 'Ada could not finish this turn: boom', reply_to: 'm1' })
+      expect(at([you('m1', 'go'), failed], [asked('u1', 'go'), say('a', 'Starting.')], false))
+        .toEqual(['go', 'Starting.', 'Ada could not finish this turn: boom'])
+    })
   })
 
   it('says a repeated notice once', () => {

@@ -1,7 +1,7 @@
 'use client'
 
 /** State of the chat's right-hand preview panel: pure reducers plus a per-session React provider. */
-import { createElement, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createElement, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 export interface PanelState {
   open: boolean
@@ -121,10 +121,15 @@ export interface PanelActions {
 
 const Ctx = createContext<{ state: PanelState; actions: PanelActions } | null>(null)
 
-/** Provides the panel state for one session; the state resets when `sessionId` changes. */
+/** Provides the panel state for one session; the state resets when `sessionId` changes, except when a chat gets its first session. */
 export function PreviewPanelProvider({ sessionId, children }: { sessionId: string | null; children: ReactNode }) {
   const [state, setState] = useState<PanelState>(initialState)
+  const previous = useRef(sessionId)
   useEffect(() => {
+    const before = previous.current
+    previous.current = sessionId
+    // What was opened before the first message (this computer's screen) stays open.
+    if (before === null && sessionId !== null) return
     setState({ ...initialState(), width: savedWidth() })
   }, [sessionId])
   const actions = useMemo<PanelActions>(

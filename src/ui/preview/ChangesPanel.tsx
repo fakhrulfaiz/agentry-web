@@ -5,8 +5,8 @@
  * that changed files) and one file's diff tab (`diff:<turn>:<index>`). Tabs are
  * the panel's generic views (`openView`).
  */
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
-import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -15,7 +15,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { colorVars, radiusVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { DocumentTextIcon, PencilSquareIcon, PresentationChartBarIcon, TableCellsIcon } from '@heroicons/react/24/outline'
+import { ArrowTopRightOnSquareIcon, CheckIcon, ClipboardDocumentIcon, DocumentTextIcon, PencilSquareIcon, PresentationChartBarIcon, TableCellsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from 'react'
 import { ApiError, api } from '@/api/client'
@@ -141,8 +141,8 @@ export function DiffView({ sessionId, turnId, index }: { sessionId: string; turn
         <StackItem size="fill">
           <Text type="supporting" color="secondary" maxLines={1}>{diff.display}</Text>
         </StackItem>
-        {!deleted && <Button label="Open file" size="sm" onClick={() => actions.openFile(diff.path)} />}
-        {diff.kind === 'text' && <Button label={copied ? 'Copied' : 'Copy patch'} size="sm" onClick={() => void copy()} />}
+        {!deleted && <IconButton variant="ghost" label="Open file" tooltip="Open file" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" onClick={() => actions.openFile(diff.path)} />}
+        {diff.kind === 'text' && <IconButton variant="ghost" label={copied ? 'Copied' : 'Copy patch'} tooltip={copied ? 'Copied' : 'Copy patch'} icon={<Icon icon={copied ? CheckIcon : ClipboardDocumentIcon} size="sm" />} size="sm" onClick={() => void copy()} />}
       </HStack>
       {diff.kind === 'binary' && <Text color="secondary">{`${basename(diff.path)} is a binary file; no line changes to show.`}</Text>}
       {diff.kind === 'oversized' && <Text color="secondary">{`${basename(diff.path)} is too large to compare.`}</Text>}

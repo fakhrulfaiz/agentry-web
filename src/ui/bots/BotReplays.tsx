@@ -1,8 +1,10 @@
 'use client'
 
 /** A bot's replays (Bot details): each recorded turn on its computer, with Watch and Delete. */
+import { PlayIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Banner } from '@astryxdesign/core/Banner'
-import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
@@ -67,8 +69,8 @@ export function BotReplays({ bot }: { bot: Bot }) {
               description={`${when(replay.started_at)} · ${clockText(replay.duration_seconds)} · ${String(replay.steps_count)} steps`}
               control={
                 <HStack gap={1}>
-                  <Button label="Watch" size="sm" variant="secondary" onClick={() => botPanel.openReplay({ botId: bot.id, botName: bot.name, replay })} />
-                  <Button label="Delete" size="sm" variant="ghost" onClick={() => setAsking(replay)} />
+                  <IconButton label="Watch" tooltip="Watch" icon={<Icon icon={PlayIcon} size="sm" />} size="sm" variant="ghost" onClick={() => botPanel.openReplay({ botId: bot.id, botName: bot.name, replay })} />
+                  <IconButton label="Delete" tooltip="Delete" icon={<Icon icon={TrashIcon} size="sm" />} size="sm" variant="ghost" onClick={() => setAsking(replay)} />
                 </HStack>
               }
             />

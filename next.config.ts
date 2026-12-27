@@ -71,7 +71,8 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // Next 16 blocks dev assets/HMR from hostnames other than the one it was
   // started with. We open the local app as 127.0.0.1 as well as localhost.
-  allowedDevOrigins: ['localhost', '127.0.0.1'],
+  // `next dev` blocks its own resources for other names, and a page then never becomes usable (a phone over Tailscale, say).
+  allowedDevOrigins: ['localhost', '127.0.0.1', ...(process.env.AGENTRY_WEB_DEV_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean)],
   reactStrictMode: true,
   // `/preview/<token>/` must keep its trailing slash: relative URLs in the previewed app resolve against it.
   skipTrailingSlashRedirect: true,

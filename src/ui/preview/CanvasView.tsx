@@ -15,7 +15,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { Link } from '@astryxdesign/core/Link'
-import { ArrowDownTrayIcon, ArrowPathIcon, ArrowTopRightOnSquareIcon, ArrowUpTrayIcon, ChartBarIcon, ChartPieIcon, ChevronLeftIcon, ChevronRightIcon, PresentationChartBarIcon, TableCellsIcon } from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, ArrowPathIcon, ArrowTopRightOnSquareIcon, ArrowUpTrayIcon, ChartBarIcon, ChartPieIcon, ChevronLeftIcon, ChevronRightIcon, CodeBracketIcon, ComputerDesktopIcon, DevicePhoneMobileIcon, DeviceTabletIcon, EyeIcon, PencilIcon, PresentationChartBarIcon, TableCellsIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api, csrfToken, CSRF_HEADER } from '@/api/client'
@@ -367,7 +367,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
             </>
           ) : (
             <>
-              {!isText && <Button label="Edit" size="sm" variant="secondary" isDisabled={!canEdit} onClick={startEdit} />}
+              {!isText && <IconButton label="Edit" tooltip="Edit" icon={<Icon icon={PencilIcon} size="sm" />} size="sm" variant="ghost" isDisabled={!canEdit} onClick={startEdit} />}
               {(!isText || isDeck) && <IconButton label="Present" tooltip="Present" size="sm" variant="ghost" icon={<Icon icon={PresentationChartBarIcon} size="sm" />} isDisabled={shown.html === ''} onClick={present} />}
               {isSheet && (
                 <>
@@ -447,8 +447,8 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
       <HStack gap={1} vAlign="center" wrap="nowrap" xstyle={styles.toolbar} data-testid="canvas-toolbar">
         {!isText && (
           <HStack gap={0} role="group" aria-label="View">
-            <Button label="Preview" size="sm" variant={mode === 'preview' ? 'secondary' : 'ghost'} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')} />
-            <Button label="Code" size="sm" variant={mode === 'code' ? 'secondary' : 'ghost'} aria-pressed={mode === 'code'} onClick={() => setMode('code')} />
+            <IconButton label="Preview" tooltip="Preview" icon={<Icon icon={EyeIcon} size="sm" />} size="sm" variant={mode === 'preview' ? 'secondary' : 'ghost'} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')} />
+            <IconButton label="Code" tooltip="Code" icon={<Icon icon={CodeBracketIcon} size="sm" />} size="sm" variant={mode === 'code' ? 'secondary' : 'ghost'} aria-pressed={mode === 'code'} onClick={() => setMode('code')} />
           </HStack>
         )}
         {!live && shown.html !== '' && (
@@ -465,7 +465,7 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
             {group.kind === 'page' && mode === 'preview' && (
               <HStack gap={0} role="group" aria-label="Device width">
                 {DEVICE_IDS.map((id) => (
-                  <Button key={id} label={id === 'desktop' ? 'Desktop' : id === 'tablet' ? 'Tablet' : 'Phone'} size="sm" variant={id === device ? 'secondary' : 'ghost'} aria-pressed={id === device} onClick={() => setDevice(id)} />
+                  <IconButton key={id} label={id === 'desktop' ? 'Desktop' : id === 'tablet' ? 'Tablet' : 'Phone'} tooltip={id === 'desktop' ? 'Desktop' : id === 'tablet' ? 'Tablet' : 'Phone'} icon={<Icon icon={id === 'desktop' ? ComputerDesktopIcon : id === 'tablet' ? DeviceTabletIcon : DevicePhoneMobileIcon} size="sm" />} size="sm" variant={id === device ? 'secondary' : 'ghost'} aria-pressed={id === device} onClick={() => setDevice(id)} />
                 ))}
               </HStack>
             )}

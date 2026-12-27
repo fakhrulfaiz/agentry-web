@@ -4,8 +4,8 @@
 import { Dialog } from '@astryxdesign/core/Dialog'
 import { AgentForm } from './AgentForm'
 
-/** `draft`: the new agent starts from the held draft (`src/agents/draft.ts`). */
-export type EditorTarget = { kind: 'new'; draft?: boolean } | { kind: 'edit'; agentId: string }
+/** `draft`: the new agent starts from the held draft (`src/agents/draft.ts`). `isOver`: opened from another agent's editor, which stays under it. */
+export type EditorTarget = { kind: 'new'; draft?: boolean } | { kind: 'edit'; agentId: string; isOver?: boolean }
 
 export function AgentEditorDialog({ target, onClose, onSaved }: {
   target: EditorTarget | null
@@ -19,6 +19,7 @@ export function AgentEditorDialog({ target, onClose, onSaved }: {
           key={target.kind === 'edit' ? target.agentId : `new${target.draft ? '-draft' : ''}`}
           agentId={target.kind === 'edit' ? target.agentId : undefined}
           fromDraft={target.kind === 'new' && target.draft === true}
+          isOver={target.kind === 'edit' && target.isOver === true}
           onClose={onClose}
           onSaved={onSaved}
         />

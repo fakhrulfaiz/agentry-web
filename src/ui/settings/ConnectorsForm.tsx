@@ -24,7 +24,7 @@ import { ApiError, isSignedOut, request } from '@/api/client'
 const KEY_URL = '/api/agentry/connectors/key'
 
 /** Shown when the API has no `AGENTRY_SECRETS_KEY` (501 `secrets_disabled`). */
-export const SECRETS_DISABLED_MESSAGE = 'This server cannot store connector keys. Ask the administrator to set AGENTRY_SECRETS_KEY.'
+export const SECRETS_DISABLED_MESSAGE = 'Agentry cannot store connector keys. Ask the administrator to set AGENTRY_SECRETS_KEY.'
 
 export function ConnectorsForm({ configured, last4, disabled = false }: { configured: boolean; last4?: string | null; disabled?: boolean }) {
   const router = useRouter()

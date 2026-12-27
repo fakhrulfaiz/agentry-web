@@ -18,7 +18,7 @@ import { IconTile } from '@/ui/shared/IconTile'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { createPortal } from 'react-dom'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { AskAgentryPanel } from '@/ui/chat/AskAgentryPanel'
 import { askAgentryStore } from './ask-agentry-store'
@@ -36,6 +36,7 @@ const styles = stylex.create({
   // Chat pages have their composer at the bottom: below this width the button
   // would cover its send button, so it hides there (the sidebar ✨ and the
   // shortcut still open the drawer).
+  gone: { display: 'none' },
   floaterOnChat: {
     display: { default: null, '@media (max-width: 1100px)': 'none' },
   },
@@ -80,7 +81,9 @@ function useDialogHost(): AskHost | null {
       const dialog = dialogs.filter((candidate) =>
         candidate.getAttribute('role') !== 'alertdialog' &&
         candidate.getAttribute('data-variant') !== 'fullscreen' &&
-        !candidate.hasAttribute('data-agentry-ask-drawer'),
+        !candidate.hasAttribute('data-agentry-ask-drawer') &&
+        // A phone's menu has its own Ask Agentry, and a sheet from below is a short choice.
+        candidate.querySelector('.astryx-bottom-sheet, [data-testid="phone-menu-list"]') === null,
       ).at(-1)
       const next = dialog ? (besideClose(dialog) ?? { element: dialog, beside: false }) : null
       setHost((current) => (current?.element === next?.element && current?.beside === next?.beside ? current : next))
@@ -94,11 +97,27 @@ function useDialogHost(): AskHost | null {
   return host
 }
 
-export function AskAgentryLauncher() {
+/** What a chat shown in the drawer instead of the plain one is given. */
+export interface HelperChatProps {
+  /** Goes up by one each time New chat is pressed. */
+  newChats: number
+  /** Tells the drawer the chat's own page, for Open full chat. */
+  onHref(href: string): void
+}
+
+/** `Chat` replaces the plain helper chat; Shell passes the Agentry bot's while bots are on. */
+export function AskAgentryLauncher({ Chat }: { Chat?: ComponentType<HelperChatProps> | undefined }) {
   const { isOpen, sessionId } = askAgentryStore.use()
+  const [newChats, setNewChats] = useState(0)
+  const [href, setHref] = useState<string | null>(null)
+  const onHref = useCallback((next: string) => setHref(next), [])
+  const fullHref = Chat !== undefined ? href : sessionId === null ? null : `/c/${encodeURIComponent(sessionId)}`
+  const startNew = () => (Chat !== undefined ? setNewChats((count) => count + 1) : askAgentryStore.setSession(null))
   const dialogHost = useDialogHost()
   const pathname = usePathname()
   const onChat = pathname === '/' || pathname.startsWith('/c/')
+  // Over the live window of a computer it would cover a part of that window.
+  const onWindow = pathname.startsWith('/sandboxes/own/')
   // Bots has its own maker flow: neither the floating launcher nor the shortcut belongs there.
   const isBots = (pathname ?? '').startsWith('/bots')
   // The Drawer keeps its children mounted even while closed. Mount the chat only
@@ -134,7 +153,7 @@ export function AskAgentryLauncher() {
       onClick={askAgentryStore.open}
     />
   ) : (
-    <div {...stylex.props(styles.floater, onChat && styles.floaterOnChat)} data-ask-floater="">
+    <div {...stylex.props(styles.floater, onChat && styles.floaterOnChat, onWindow && styles.gone)} data-ask-floater="">
       <IconButton
         label="Ask Agentry"
         tooltip={SHORTCUT}
@@ -173,16 +192,16 @@ export function AskAgentryLauncher() {
                   <HStack gap={1}>
                     <IconButton
                       label="New chat"
-                      tooltip="Start a new helper chat"
+                      tooltip="Start a new chat"
                       icon={<Icon icon={PencilSquareIcon} size="sm" />}
                       size="sm"
                       variant="ghost"
-                      onClick={() => askAgentryStore.setSession(null)}
+                      onClick={startNew}
                     />
-                    {sessionId && (
+                    {fullHref !== null && (
                       <IconButton
                         as={Link}
-                        href={`/c/${encodeURIComponent(sessionId)}`}
+                        href={fullHref}
                         label="Open full chat"
                         tooltip="Open full chat"
                         icon={<Icon icon={ArrowsPointingOutIcon} size="sm" />}
@@ -197,11 +216,13 @@ export function AskAgentryLauncher() {
             }
             content={
               <LayoutContent isScrollable={false}>
-                <AskAgentryPanel
-                  sessionId={sessionId}
-                  onSessionCreated={askAgentryStore.setSession}
-                  onNewChat={() => askAgentryStore.setSession(null)}
-                />
+                {Chat !== undefined ? <Chat newChats={newChats} onHref={onHref} /> : (
+                  <AskAgentryPanel
+                    sessionId={sessionId}
+                    onSessionCreated={askAgentryStore.setSession}
+                    onNewChat={startNew}
+                  />
+                )}
               </LayoutContent>
             }
           />

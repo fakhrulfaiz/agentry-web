@@ -11,8 +11,32 @@ export function isDelegation(name: string): boolean {
   return DELEGATION_TOOLS.has(name)
 }
 
+/** Claude Code's own tool that starts a helper, by its new and its old name. */
+const OWN_HELPERS: ReadonlySet<string> = new Set(['Agent', 'Task'])
+
+/** As `isDelegation`, inside a run of an agent too: Agentry's tool under its server's name, and the agent's own helpers. */
+export function startsHelper(name: string): boolean {
+  return isDelegation(name.replace(/^mcp__agentry__/u, '')) || OWN_HELPERS.has(name)
+}
+
+export function isOwnHelper(name: string): boolean {
+  return OWN_HELPERS.has(name)
+}
+
+/** What Claude Code's own helper reported, without the frame Claude Code puts around it for its model. */
+export function helperReport(output: unknown): string {
+  const whole = typeof output === 'string' ? output : ''
+  // Notes of Claude Code can stand above the frame.
+  const frame = whole.indexOf('[Subagent hand-back]')
+  if (frame === -1) return whole.trim()
+  const from = whole.indexOf('The report follows:\n', frame)
+  const lines = (from === -1 ? whole : whole.slice(from + 'The report follows:\n'.length)).split('\n')
+  const end = lines.findIndex((line) => line.startsWith('agentId: ') || line.startsWith('<usage>'))
+  return (end === -1 ? lines : lines.slice(0, end)).map((line) => line.replace(/^ {2}/u, '')).join('\n').trim()
+}
+
 /** The coding tools Agentry knows, by id, as shown to people. */
-const CODING_NAMES: Readonly<Record<string, string>> = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI' }
+const CODING_NAMES: Readonly<Record<string, string>> = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI', hermes: 'Hermes', pi: 'Pi' }
 
 export function codingToolName(id: string): string {
   return CODING_NAMES[id] ?? id

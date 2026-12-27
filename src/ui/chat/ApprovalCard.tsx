@@ -1,10 +1,13 @@
 'use client'
 
+import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Code } from '@astryxdesign/core/Code'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { StackItem } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useState } from 'react'
@@ -12,11 +15,35 @@ import { ApiError } from '@/api/client'
 import type { OAIApprovalAction } from '@/api/types'
 import type { ActionAnswer } from '@/chat/use-conversation'
 import { announceSkillsChanged } from '@/skills/skills-store'
+import { StepIcon } from '@/ui/shared/step-icon'
 import { useFocusFirstControl } from './focus'
 import { parseSecretRequest, SecretRequestCard } from './SecretRequestCard'
 import { SignInCard, parseSignIn } from './SignInCard'
 
 const TITLE = { tool_approval: 'Approval needed', sandbox_escalation: 'Permission needed', user_question: 'Question' } as const
+
+/** Internal tool names with a better title. */
+const TOOL_TITLES: Record<string, string> = { use_screen: 'Use your screen', use_computer: 'Use your computer' }
+
+/**
+ * A heading for an internal tool name (snake_case, no server prefix) that comes with a prompt; `null` when the name should
+ * show as it is (a server-prefixed or plain one-word name).
+ */
+export function friendlyToolTitle(toolName: string | undefined, prompt: string): string | null {
+  if (toolName === undefined || prompt.trim() === '' || !/^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(toolName)) return null
+  const known = TOOL_TITLES[toolName]
+  if (known !== undefined) return known
+  const words = toolName.replace(/_/g, ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** What a question about a command or a file is called; the tool's own name says less. */
+const COMMON: Record<string, { title: string; kind: string }> = {
+  bash: { title: 'Run a command', kind: 'command' }, edit: { title: 'Change a file', kind: 'edit' }, file_outside_folder: { title: 'Change a file outside the folder', kind: 'edit' },
+}
+
+/** Longer than this, the card shows the first line and opens for the rest. */
+const SHORT = 90
 
 /** A tool approval or sandbox escalation: Allow / Deny (a secret request gets its own card). Focus moves to the first control. */
 export function ApprovalCard({
@@ -48,6 +75,12 @@ function AllowDenyCard({
   const ref = useFocusFirstControl<HTMLElement>()
   const [busy, setBusy] = useState<'approve' | 'always' | 'deny' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [isOpen, setIsOpen] = useState(false)
+  const common = action.tool_name === undefined ? undefined : COMMON[action.tool_name]
+  const title = common?.title ?? friendlyToolTitle(action.tool_name, action.prompt)
+  const isCommand = common?.kind === 'command'
+  const text = isCommand ? action.prompt.replace(/^Run: /, '') : action.prompt
+  const isLong = text.length > SHORT || text.includes('\n')
 
   async function decide(decision: 'approve' | 'deny', remember = false) {
     if (busy) return
@@ -67,30 +100,35 @@ function AllowDenyCard({
   }
 
   return (
-    <Card padding={4} width="100%">
-      <VStack ref={ref} gap={3} role="group" aria-label={TITLE[action.kind]}>
+    <Card padding={3} width="100%">
+      <VStack ref={ref} gap={2} role="group" aria-label={TITLE[action.kind]}>
         <HStack gap={2} vAlign="center" wrap="wrap">
+          {common !== undefined && <StepIcon kind={common.kind} size={16} />}
           <Text type="label" weight="semibold">
-            {TITLE[action.kind]}
+            {title ?? TITLE[action.kind]}
           </Text>
-          {action.tool_name && <Code>{action.tool_name}</Code>}
+          {title === null && action.tool_name && <Code>{action.tool_name}</Code>}
         </HStack>
-        <Text>{action.prompt}</Text>
+        <Text type={isCommand ? 'code' : 'body'} size={isCommand ? 'sm' : undefined} display="block" maxLines={isLong && !isOpen ? (isCommand ? 1 : 2) : 0} hasTruncateTooltip={false}>{text}</Text>
         {action.prompt.startsWith('Install skill') && action.prompt.includes('has scripts') && (
           <Banner status="warning" title="This skill includes scripts that run in your agent's sandbox." />
         )}
-        <HStack gap={2}>
-          <Button label="Allow" variant="primary" isLoading={busy === 'approve'} isDisabled={busy !== null && busy !== 'approve'} onClick={() => void decide('approve')} />
+        <HStack gap={2} vAlign="center">
+          <Button label="Allow" size="sm" variant="primary" isLoading={busy === 'approve'} isDisabled={busy !== null && busy !== 'approve'} onClick={() => void decide('approve')} />
           {action.can_remember === true && (
             <Button
               label="Always allow"
+              size="sm"
+              variant="ghost"
               tooltip={ownerName ? `Stop asking for this in ${ownerName}` : 'Stop asking for this'}
               isLoading={busy === 'always'}
               isDisabled={busy !== null && busy !== 'always'}
               onClick={() => void decide('approve', true)}
             />
           )}
-          <Button label="Deny" isLoading={busy === 'deny'} isDisabled={busy !== null && busy !== 'deny'} onClick={() => void decide('deny')} />
+          <Button label="Deny" size="sm" variant="ghost" isLoading={busy === 'deny'} isDisabled={busy !== null && busy !== 'deny'} onClick={() => void decide('deny')} />
+          <StackItem size="fill" />
+          {isLong && <Button label={isOpen ? 'Show less' : 'Show all'} tooltip={isOpen ? 'Show less' : 'Show all'} isIconOnly size="sm" variant="ghost" icon={<Icon icon={isOpen ? ChevronUpIcon : ChevronDownIcon} size="sm" />} aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} />}
         </HStack>
         {error && (
           <Text type="supporting" role="alert">

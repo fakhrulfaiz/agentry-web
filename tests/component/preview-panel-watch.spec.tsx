@@ -77,3 +77,22 @@ describe('PreviewPanel workspace watch', () => {
     expect(listSessionArtifacts.mock.calls.length).toBeGreaterThan(callsBefore)
   })
 })
+
+describe('PreviewPanelProvider', () => {
+  afterEach(() => cleanup())
+
+  it('keeps what was opened when a new chat gets its session', () => {
+    let panel: ReturnType<typeof usePreviewPanel> | undefined
+    function Read() {
+      panel = usePreviewPanel()
+      return null
+    }
+    const view = (id: string | null) => <PreviewPanelProvider sessionId={id}><Read /></PreviewPanelProvider>
+    const { rerender } = render(view(null))
+    act(() => panel!.actions.openView('screen', 'Screen'))
+    rerender(view('s1'))
+    expect(panel!.state.active).toBe('view:screen')
+    rerender(view('s2'))
+    expect(panel!.state.open).toBe(false)
+  })
+})

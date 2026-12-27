@@ -4,6 +4,9 @@
  * A coding run in a chat that has no card stream of its own (a bot chat): the full card while it runs, and afterwards one
  * line, "Claude Code · 3 files · 4m", that opens the run's steps in the panel. Generic: it takes the subagent resource
  * and the session, and knows nothing about bots.
+ *
+ * A run of the chat's brain is the reply itself: nothing names the agent. While it works `BrainWorking` says its current step, as
+ * for Agentry's own loop.
  */
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -13,16 +16,27 @@ import type { OAISubagent } from '@/api/types'
 import { applySubagents, initialState, type MessageView } from '@/chat/reducer'
 import { usePreviewPanel } from '@/preview/store'
 import { formatDuration, SubagentCard } from './SubagentCard'
+import { BrainReply } from './BrainReply'
 
 /** `Claude Code · 3 files · 4m`; the parts that are unknown are left out. */
 export function runSummary(run: OAISubagent): string {
   const files = run.changes?.length ?? 0
   const seconds = run.closed_at !== undefined ? run.closed_at - run.created_at : null
   return [
-    run.name ?? run.provider ?? 'Coding tool',
+    run.name ?? run.provider ?? 'Agent',
     files > 0 ? `${String(files)} file${files === 1 ? '' : 's'}` : null,
     seconds === null ? null : formatDuration(seconds).replace(/ \d+s$/u, ''),
   ].filter(Boolean).join(' · ')
+}
+
+/** What the chat's brain is doing now, read from its run while it works. */
+export function BrainWorking({ sessionId, run }: { sessionId: string; run: OAISubagent }) {
+  return <BrainReply sessionId={sessionId} runId={run.id} running />
+}
+
+/** Whether a run is the reply of the chat's brain. Runs stored before the mark existed carry the person's message as their task. */
+export function isBrainRun(run: OAISubagent, said: ReadonlySet<string>): boolean {
+  return run.brain === true || (run.brain === undefined && run.direct === true && said.has((run.task ?? '').trim()))
 }
 
 export function CodingRunEntry({ sessionId, run }: { sessionId: string; run: OAISubagent }) {

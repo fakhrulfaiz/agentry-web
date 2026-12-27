@@ -14,7 +14,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { ArchiveBoxIcon, ArrowPathIcon, BoltIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { ArchiveBoxIcon, ArrowPathIcon, BoltIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, useState } from 'react'
 import type { KanbanCard, OAIAgent } from '@/api/types'
@@ -55,7 +55,7 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
   const [filter, setFilter] = useState<string>(ALL)
   const [nudged, setNudged] = useState(false)
 
-  const agents: OAIAgent[] = scope === null ? board.agents : scope.sources.map(s => ({ id: s.id, name: s.label }) as OAIAgent)
+  const agents: OAIAgent[] = scope === null ? board.agents : scope.sources.map(s => ({ id: s.id, name: s.label, runs_on: s.runsOn ?? null }) as OAIAgent)
   const inScope = scope === null ? null : new Set(scope.sources.map(s => s.id))
   const every = board.cards ?? []
   const cards = every.filter(c => inScope === null ? c.assignee === null || !hiddenAssignees.has(c.assignee) : c.assignee !== null && inScope.has(c.assignee))
@@ -66,7 +66,7 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
   const count = (id: string) => cards.filter(c => c.assignee === id && c.status !== 'archived').length
   const toolCount = (id: string) => cards.filter(c => c.coding?.tool === id && c.status !== 'archived').length
   // A signed-in tool, or one a card still names.
-  const toolChips = tools.filter(t => t.signed_in || toolCount(t.id) > 0).map(t => ({ id: `${CODING}${t.id}`, label: t.name, count: toolCount(t.id) }))
+  const toolChips = tools.filter(t => t.protocol !== 'acp' && (t.signed_in || toolCount(t.id) > 0)).map(t => ({ id: `${CODING}${t.id}`, label: t.name, count: toolCount(t.id) }))
   const chips = [
     { id: ALL, label: 'All', count: cards.filter(c => c.status !== 'archived').length },
     ...agents.map(a => ({ id: a.id, label: a.name ?? a.id, count: count(a.id) })),
@@ -119,7 +119,7 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
 
       <Text role="status" aria-live="polite" xstyle={styles.announce}>{announcement}</Text>
       {board.error !== null && <Banner status="error" title={board.error} />}
-      {board.actionError !== null && <Banner status="error" title={board.actionError} endContent={<Button label="Dismiss" size="sm" onClick={board.clearActionError} />} />}
+      {board.actionError !== null && <Banner status="error" title={board.actionError} endContent={<IconButton variant="ghost" label="Dismiss" tooltip="Dismiss" icon={<Icon icon={XMarkIcon} size="sm" />} size="sm" onClick={board.clearActionError} />} />}
 
       {board.cards === null && board.error === null
         ? <HStack gap={3}><Skeleton height={320} width={248} index={0} /><Skeleton height={320} width={248} index={1} /><Skeleton height={320} width={248} index={2} /></HStack>

@@ -56,9 +56,9 @@ describe('template editor body', () => {
 })
 
 describe('environment menu label', () => {
-  it('names the provider and state', async () => {
+  it('names the state', async () => {
     const { environmentMenuLabel } = await import('@/ui/sandboxes/format')
-    expect(environmentMenuLabel(env({ name: 'Data box', sandbox: { state: 'stopped' } }))).toBe('Data box (Isolated sandbox, stopped)')
+    expect(environmentMenuLabel(env({ name: 'Data box', sandbox: { state: 'stopped' } }))).toBe('Data box (stopped)')
   })
 })
 
@@ -98,7 +98,7 @@ describe('place kinds in plain words', () => {
   it('names an SSH machine place and says it has no isolation', () => {
     expect(placeKindTitle('ssh-machine')).toBe('Machine over SSH (no isolation)')
     expect(placeKindTitle('docker-ssh')).toBe('Docker over SSH')
-    expect(placeKindTitle('docker')).toBe('Docker on this server')
+    expect(placeKindTitle('docker')).toBe('Docker')
   })
 
   it('names E2B places', () => {

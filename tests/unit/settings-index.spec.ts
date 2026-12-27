@@ -9,7 +9,9 @@ describe('settings search', () => {
   })
   it('finds pages by label and synonyms', () => {
     expect(labels('password')).toEqual(['Vault'])
-    expect(labels('tele')).toEqual(['Channels'])
+    expect(labels('telegram')).toEqual(['Channels'])
+    expect(labels('langfuse')).toEqual(['Monitoring'])
+    expect(labels('clean up')).toEqual(['Storage'])
     expect(labels('MCP')).toEqual(['Connectors & plugins'])
     expect(labels('vault')).toEqual(['Vault'])
   })

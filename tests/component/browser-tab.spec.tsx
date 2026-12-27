@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMPTY_BROWSER, type BrowserState } from '@/chat/browser-tools'
@@ -101,13 +101,12 @@ describe('Browser tab live view', () => {
   it('shows the live frames with the current page and a Live status', async () => {
     openBrowserTab(browsing)
     expect(lastSource().url).toBe('/api/agentry/agents/sessions/s1/browser/live')
-    expect(screen.getByText('Not browsing')).toBeInTheDocument()
+    expect(screen.getByLabelText('Not browsing')).toBeInTheDocument()
     lastSource().emit('frame', { data: '/9j/AA==', url: 'https://news.example.org/a', title: 'News', width: 1280, height: 720, timestamp: 1 })
     expect(screen.getByRole('img', { name: /live view/i })).toHaveAttribute('src', 'data:image/jpeg;base64,/9j/AA==')
     expect(screen.getByLabelText('Live')).toBeInTheDocument()
     const toolbar = screen.getByTestId('browser-toolbar')
-    expect(toolbar).toHaveTextContent('news.example.org')
-    expect(toolbar).toHaveTextContent('/a')
+    expect(within(toolbar).getByRole('textbox')).toHaveValue('https://news.example.org/a')
     expect(toolbar.querySelector('a')).toHaveAttribute('href', 'https://news.example.org/a')
     // The history is still there, behind its collapsed disclosure.
     await userEvent.click(screen.getByRole('button', { name: /Pages visited \(2\)/ }))
@@ -115,7 +114,7 @@ describe('Browser tab live view', () => {
     // The browser closed: back to the last screenshot.
     lastSource().emit('idle', { reason: 'not_started' })
     expect(screen.getByTestId('browser-frame')).toHaveAttribute('src', '/api/agentry/agents/files/file_9/content')
-    expect(screen.getByText('Not browsing')).toBeInTheDocument()
+    expect(screen.getByLabelText('Not browsing')).toBeInTheDocument()
   })
 
   it('shows live frames even before any browser call is in the history', () => {

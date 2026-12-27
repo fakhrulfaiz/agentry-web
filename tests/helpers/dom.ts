@@ -18,3 +18,6 @@ if (proto && typeof proto.showModal !== 'function') {
   }
 }
 export {}
+
+// jsdom lays nothing out, so there is never a size to report.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver

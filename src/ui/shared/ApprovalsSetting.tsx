@@ -1,6 +1,9 @@
 'use client'
 
 /** The Approvals setting of an agent or bot: the three levels and its Always allowed list with Remove. */
+import { XMarkIcon } from '@heroicons/react/24/outline'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Text } from '@astryxdesign/core/Text'
@@ -42,7 +45,7 @@ export function ApprovalsSetting({ mode, alwaysAllow, onMode, onAlwaysAllow }: {
               {alwaysAllow.map((key) => (
                 <HStack key={key} gap={2} vAlign="center">
                   <Text>{describeAllowKey(key)}</Text>
-                  <Button label="Remove" aria-label={`Remove ${describeAllowKey(key)}`} size="sm" variant="ghost" onClick={() => onAlwaysAllow(alwaysAllow.filter((k) => k !== key))} />
+                  <IconButton label={`Remove ${describeAllowKey(key)}`} tooltip="Remove" icon={<Icon icon={XMarkIcon} size="sm" />} size="sm" variant="ghost" onClick={() => onAlwaysAllow(alwaysAllow.filter((k) => k !== key))} />
                 </HStack>
               ))}
             </VStack>

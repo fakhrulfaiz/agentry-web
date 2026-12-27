@@ -10,13 +10,13 @@ afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe('a step\'s model field', () => {
   it('keeps a typed model id that is not in the list', async () => {
-    vi.spyOn(api, 'models').mockResolvedValue(['deepseek-flash'])
+    vi.spyOn(api, 'models').mockResolvedValue([{ id: 'deepseek-flash', available: true }])
     render(<ModelField value="typesafe/jev-1.13" onChange={vi.fn()} />)
     expect(await screen.findByDisplayValue('typesafe/jev-1.13')).toBeTruthy()
   })
 
   it('offers the model list, and the default when empty', async () => {
-    vi.spyOn(api, 'models').mockResolvedValue(['deepseek-flash', 'other-model'])
+    vi.spyOn(api, 'models').mockResolvedValue([{ id: 'deepseek-flash', available: true }, { id: 'other-model', available: true }])
     const user = userEvent.setup()
     const change = vi.fn()
     render(<ModelField value="" onChange={change} />)
@@ -26,7 +26,7 @@ describe('a step\'s model field', () => {
   })
 
   it('asks for the kinds of model it is given', async () => {
-    const models = vi.spyOn(api, 'models').mockResolvedValue(['m'])
+    const models = vi.spyOn(api, 'models').mockResolvedValue([{ id: 'm', available: true }])
     render(<ModelField value="" onChange={vi.fn()} kinds={['chat', 'decision']} />)
     await screen.findByRole('button', { name: /model/i })
     expect(models).toHaveBeenCalledWith(['chat', 'decision'])

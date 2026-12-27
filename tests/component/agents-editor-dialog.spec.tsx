@@ -10,7 +10,7 @@ import { AgentsPage } from '@/ui/agents/AgentsPage'
 const { apiMock, nav } = vi.hoisted(() => ({
   apiMock: {
     listAgents: vi.fn(async () => ({ data: [{ id: 'agent_1', name: 'Mailer', model: 'm1', instructions: 'Sort mail', description: 'Keeps your inbox tidy' }] })),
-    models: vi.fn(async () => ['m1']),
+    models: vi.fn(async () => [{ id: 'm1', available: true }]),
     listHostTools: vi.fn(async () => []),
     getAgent: vi.fn(async () => ({ id: 'agent_1', name: 'Mailer', model: 'm1', instructions: 'Sort mail' })),
     listSkills: vi.fn(async () => ({ data: [] })),
@@ -53,6 +53,7 @@ describe('AgentsPage editor', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ connected: [] })))
     nav.params = new URLSearchParams('agent=agent_1')
     render(<AgentsPage />)
+    ;(await screen.findByRole('tab', { name: 'Settings' })).click()
     expect(await screen.findByRole('textbox', { name: /Name/ })).toHaveValue('Mailer')
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Mailer' })).toHaveAttribute('href', '/agents?agent=agent_1')

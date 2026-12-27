@@ -33,6 +33,8 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+import { BOTS_OFF_RUN } from '../helpers/features'
+
 describe('Settings → Usage overview', () => {
   it('shows the total, each model with its share, and a breakdown by bot on request', async () => {
     apiMock.getUsage.mockImplementation(async (q: { group: string }) => {
@@ -55,7 +57,23 @@ describe('Settings → Usage overview', () => {
 })
 
 describe('Settings → Usage limits', () => {
-  it('saves the limits it shows', async () => {
+  it('asks for UTC days and warns about models with no price', async () => {
+    apiMock.getUsageLimits.mockResolvedValue({ daily_usd: null, monthly_usd: null, per_bot: {}, per_agent: {}, warn_at: 0.8 })
+    apiMock.listBots.mockResolvedValue({ data: [] })
+    apiMock.listAgents.mockResolvedValue({ data: [] })
+    const used = (key: string) => ({ ...total, key, label: key, unpriced_turns: 2 })
+    apiMock.getUsage.mockResolvedValue(report([used('no-price'), used('priced-since')]))
+    const price = { provider: 'p', input: null, output: null, cached_input: null }
+    const prices = [{ ...price, model: 'no-price', source: 'none' as const }, { ...price, model: 'priced-since', input: 1, output: 2, source: 'catalog' as const }]
+    const onSetPrice = vi.fn()
+    render(<UsageLimitsPage prices={prices} onSetPrice={onSetPrice} />)
+    expect(await screen.findByText("no-price has no price, so it doesn't count toward limits.")).toBeInTheDocument()
+    expect(apiMock.getUsage).toHaveBeenCalledWith(expect.objectContaining({ tz: 'UTC', from: new Date().toISOString().slice(0, 10) }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Set a price' }))
+    expect(onSetPrice).toHaveBeenCalled()
+  })
+
+  it.skipIf(BOTS_OFF_RUN)('saves the limits it shows', async () => {
     apiMock.getUsageLimits.mockResolvedValue({ daily_usd: null, monthly_usd: 50, per_bot: {}, per_agent: {}, warn_at: 0.8 })
     apiMock.listBots.mockResolvedValue({ data: [{ id: 'bot_ada', name: 'Ada' }] })
     apiMock.listAgents.mockResolvedValue({ data: [] })

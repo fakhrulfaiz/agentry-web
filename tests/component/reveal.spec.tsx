@@ -27,6 +27,7 @@ const session = { id: SID, object: 'agent.session', created_at: 1, last_active_a
 beforeEach(() => {
   document.head.innerHTML = '<meta name="agentry-csrf" content="t">'
   window.localStorage.clear()
+  window.localStorage.setItem('agentry.choice.trajectory-look', 'details')
   scroll.calls = 0
   vi.stubGlobal(
     'fetch',

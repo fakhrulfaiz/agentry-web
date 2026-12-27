@@ -6,6 +6,10 @@
  */
 import type { ChatComposerTrigger } from '@astryxdesign/core/Chat'
 import type { SearchableItem } from '@astryxdesign/core/Typeahead'
+import type { ToolNotice } from '@/ui/shared/ToolStatusBanner'
+
+/** Why an ACP agent cannot be used in a sandbox or a browser. */
+export const ONLY_THIS_COMPUTER = 'This computer only'
 
 /** One coding tool as the menu needs it. */
 export interface CodingMentionTool {
@@ -13,19 +17,31 @@ export interface CodingMentionTool {
   name: string
   /** Why the tool cannot be used now ("Sign in first", "Needs a sandbox", "Busy"); absent when it can. */
   reason?: string
+  /** Why the tool is not ready, for the banner above the composer (not installed; needs a sign-in). */
+  notice?: ToolNotice
+  /** Ready, but only in a sandbox made for the chat. */
+  needsSandbox?: boolean
+  /** As the chat's brain it is ready without a sandbox; `reason` and `needsSandbox` then count only for `@`. */
+  withoutSandbox?: boolean
   /** The chat already has a run of this tool, so "Continue last session" is offered. */
   hasSession: boolean
   /** The tool's default model, shown in the composer while the tool leads the message; null is the tool's own. */
   model: string | null
 }
 
+/** Why the tool cannot be the chat's brain now; absent when it can. */
+export const brainReason = (tool: CodingMentionTool): string | undefined => (tool.withoutSandbox === true ? undefined : tool.reason)
+
 type Aux = { kind: 'bot' | 'coding'; text: string; tool?: CodingMentionTool; newSession?: boolean; plain: string }
 type Item = SearchableItem<Aux>
 
 const norm = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/gu, '')
 
-/** The handle inserted for a tool: its id (`claude-code`, `codex`). */
-export const mentionHandle = (tool: CodingMentionTool): string => tool.id
+/** The handle inserted for a tool: its id (`claude-code`, `codex`); for the person's own agent (`custom:<id>`, a colon no handle holds) its name without spaces. */
+export const mentionHandle = (tool: CodingMentionTool): string => {
+  if (!tool.id.startsWith('custom:')) return tool.id
+  return tool.name.replace(/[^\p{L}\p{N}_-]+/gu, '') || tool.id.replace(/[^\p{L}\p{N}_-]+/gu, '')
+}
 
 /**
  * The tool and task of a message that starts with a tool, else `undefined`. `tools` are the tools listed (usable or not,
@@ -54,7 +70,7 @@ export function codingItems(tools: readonly CodingMentionTool[], opts: { plain?:
   return tools.flatMap((tool): Item[] => {
     const row = (text: string, newSession: boolean): Item => ({
       id: `coding:${tool.id}:${newSession ? 'new' : 'last'}`,
-      label: tool.id,
+      label: mentionHandle(tool),
       auxiliaryData: { kind: 'coding', text, tool, newSession, plain: `${tool.name} ${text}` },
     })
     if (opts.plain === true) return [row(tool.name, false)]
@@ -86,12 +102,12 @@ export function codingTrigger(input: {
   return {
     character: '@',
     searchSource: { search, bootstrap: () => search('') },
-    menuLabel: lead ? 'Ask a bot or a coding tool' : 'Coding tools',
+    menuLabel: lead ? 'Ask a bot or an agent' : 'Agents',
     emptySearchText: 'No match',
     renderItem: (item: Item) => {
       if (!isCoding(item)) return lead ? lead.renderItem(item) : ''
       const tool = item.auxiliaryData!.tool!
-      return `@${tool.id} — ${item.auxiliaryData!.text}${tool.reason === undefined ? '' : ` (${tool.reason})`}`
+      return `@${mentionHandle(tool)} — ${item.auxiliaryData!.text}${tool.reason === undefined ? '' : ` (${tool.reason})`}`
     },
     onSelect: (item: Item) => {
       if (!isCoding(item)) return lead ? lead.onSelect(item) : ''

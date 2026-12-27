@@ -18,7 +18,7 @@ const fields = ['image', 'packages', 'setup_commands', 'env', 'network', 'files'
 const sandbox = (over: Partial<SandboxProvider> = {}): SandboxProvider => ({
   object: 'sandbox.provider', name: 'sandbox', default: true, available: true, capabilities: { templateFields: fields, files: true, exec: true },
   places: [
-    { id: 'here', name: 'This server', kind: 'docker', default: true, available: true, capabilities: { reset: true, isolated: true, gpu: false } },
+    { id: 'here', name: 'Docker', kind: 'docker', default: true, available: true, capabilities: { reset: true, isolated: true, gpu: false } },
     { id: 'gpu-box', name: 'GPU box', kind: 'docker-ssh', default: false, available: true, gpus: { count: 2, models: ['A100', 'A100'] }, capabilities: { reset: false, isolated: true, gpu: true } },
   ],
   ...over,
@@ -33,7 +33,7 @@ describe('RunsOnPicker places', () => {
   it('offers the kinds as cards and the places as a dropdown under the chosen sandbox', async () => {
     const user = userEvent.setup()
     const onPlace = vi.fn()
-    render(<RunsOnPicker providers={[sandbox()]} value="sandbox" place="here" onChange={() => {}} onPlaceChange={onPlace} />)
+    render(<RunsOnPicker providers={[sandbox(), { ...sandbox(), name: 'local', places: [] }]} value="sandbox" place="here" onChange={() => {}} onPlaceChange={onPlace} />)
     expect(screen.getByRole('checkbox', { name: /Isolated sandbox/ })).toBeChecked()
     expect(screen.queryByRole('checkbox', { name: /GPU box/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('combobox', { name: /Where it runs/ }))
