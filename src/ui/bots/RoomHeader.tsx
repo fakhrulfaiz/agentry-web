@@ -57,7 +57,7 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
   /** Whether the bot's tool steps show between what it says. */
   showSteps?: boolean
   onShowSteps?(next: boolean): void
-  /** The screen chosen for the bot to work on, for the next message. */
+  /** The screen for the bot to work on, for the next message. */
   onScreen?(screen: RoomScreen | undefined): void
 }) {
   const [computerOpen, setComputerOpen] = useState(false)
@@ -84,7 +84,7 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
   ]
   // Its computer, always in the same place: a desktop's screen, else the browser it works in, beside the chat.
   // A chat that picked its own computer is not on the bot's desktop.
-  const { hasDesktop: desktop, hasComputers, forMessage } = useBotScreen(bot, room, hasSession, WINDOWS_MS)
+  const { hasDesktop: desktop, hasComputers, forMessage } = useBotScreen(bot, room, hasSession, WINDOWS_MS, panelView === 'watch')
   useEffect(() => { onScreen?.(forMessage) })
 
   // On This computer in the desktop app its computer is your own screen; elsewhere, without a Desktop, its browser.

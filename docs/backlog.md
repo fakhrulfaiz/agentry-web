@@ -90,6 +90,7 @@ Built and tested, but not yet tried for real.
 
 **DeepSeek Harness 0.4**
 - [ ] 0.4 is in (step 1 of `docs/superpowers/specs/2026-12-28-dsh-0.4-design.md`). Chat search is on its new index too. Next: finding keys in text before learning saves, a model for side jobs. M each.
+- [ ] In a normal chat the window or computer picked beside it is not told to the agent, as it is for a bot (`screen` of a room message). S.
 - [ ] Search in chats: accents count in messages (cafe does not find café; in titles it does), and what tools gave back and the thinking are not searched. S to M.
 - [ ] Bots say what they found while they work: DSH's `progress-updates` guidance, left out of our preset for now. Try it with one bot first. S.
 - [ ] At the next release: `desktop/sandbox-setup/compose.yaml` to the new helper image together with `SERVICE_TAG`. S.

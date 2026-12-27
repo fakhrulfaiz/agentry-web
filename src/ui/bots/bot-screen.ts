@@ -3,7 +3,7 @@
 /**
  * Which screen shows beside a bot's chat: its own desktop or browser, or a window of the person's own computer. The newest
  * choice counts, the person's (remembered in this browser) or the bot's, which is the screen it worked on last. A whole
- * screen shows only when the person picks it, and the bot is never told: it is for the person alone.
+ * screen shows only when the person picks it. The bot never gets it, only which computer is meant.
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { Bot, OwnComputer, Room, RoomScreen, SharedWindow } from '@/api/types'
@@ -41,15 +41,23 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 /** For tests. */
 export function forgetBotScreens(): void { choices = null }
 
-/** What to show, and whether somebody chose it. */
-export function pickScreen(options: readonly BotScreenOption[], choice: Choice | undefined, used: { key: string; id: string } | null): { current: BotScreenOption | undefined; byPerson: boolean } {
+/** What to show. */
+export function pickScreen(options: readonly BotScreenOption[], choice: Choice | undefined, used: { key: string; id: string } | null): BotScreenOption | undefined {
   const chosen = choice !== undefined && (used === null || choice.after === used.key) ? options.find((one) => one.id === choice.id) : undefined
-  if (chosen !== undefined) return { current: chosen, byPerson: true }
+  if (chosen !== undefined) return chosen
   const own = options.filter((one) => one.window?.isScreen !== true)
-  return { current: own.find((one) => one.id === used?.id) ?? own.find((one) => one.window?.minimized !== true) ?? own[0], byPerson: false }
+  return own.find((one) => one.id === used?.id) ?? own.find((one) => one.window?.minimized !== true) ?? own[0]
 }
 
-export function useBotScreen(bot: Bot | undefined, room: Pick<Room, 'computer'> | null, hasSession: boolean, everyMs: number) {
+/** What a message tells the bot about the screen of the chat; nothing for its own browser. */
+export function screenForMessage(chosen: BotScreenOption | undefined): RoomScreen | undefined {
+  if (chosen === undefined || chosen.id === BROWSER) return undefined
+  if (chosen.window === undefined) return { kind: 'desktop' }
+  const computer = chosen.computer!.name
+  return chosen.window.isScreen === true ? { kind: 'computer', computer } : { kind: 'window', window: chosen.window.id, title: chosen.window.title, computer }
+}
+
+export function useBotScreen(bot: Bot | undefined, room: Pick<Room, 'computer'> | null, hasSession: boolean, everyMs: number, isOpen = false) {
   const { list } = useOwnComputers(everyMs)
   const { usedScreen: last = null } = usePanelConversation()
   const choice = useSyncExternalStore(subscribe, read, () => NOTHING)[bot?.id ?? '']
@@ -60,14 +68,12 @@ export function useBotScreen(bot: Bot | undefined, room: Pick<Room, 'computer'> 
     ...(list?.data ?? []).filter((computer) => computer.connected).flatMap((computer) => allShared(computer).map((window) => ({ id: window.id, computer, window }))),
   ], [hasDesktop, hasSession, list])
   const used = last === null ? null : { key: last.key, id: last.screen.kind === 'desktop' ? DESKTOP : last.screen.window }
-  const { current, byPerson } = pickScreen(options, choice, used)
+  const current = pickScreen(options, choice, used)
   const after = used?.key ?? null
   const botId = bot?.id
   const pick = useCallback((id: string) => { if (botId !== undefined) choose(botId, { id, after }) }, [botId, after])
-  /** What a message tells the bot; nothing when nobody chose, or for its browser. */
-  const forMessage: RoomScreen | undefined = !byPerson || current === undefined || current.id === BROWSER || current.window?.isScreen === true ? undefined
-    : current.window === undefined ? { kind: 'desktop' }
-      : { kind: 'window', window: current.window.id, title: current.window.title, computer: current.computer!.name }
+  /** The bot works on the screen that is open; with the panel closed it decides itself. */
+  const forMessage = isOpen ? screenForMessage(current) : undefined
   /** Computers with nothing to choose now: they are named all the same, with the reason. */
   const without = (list?.data ?? []).filter((computer) => !computer.connected || allShared(computer).length === 0)
   return { options, without, current, pick, hasDesktop, hasComputers: (list?.data ?? []).length > 0, forMessage }
