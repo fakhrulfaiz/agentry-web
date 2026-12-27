@@ -72,7 +72,7 @@ Built and tested, but not yet tried for real.
 **Your computers and Agentry Link** (designs: `2026-12-25-your-computers-design.md`; in agentry-sandbox `2026-12-24-agentry-link-design.md`, `2026-12-24-agentry-link-control-design.md`, `2026-12-25-agentry-link-linux-design.md`)
 - [ ] Live video and control by hand of a shared window of a Linux computer. M.
 - [ ] Tell the agent which window the person looks at in a chat that is not a bot's (a bot gets it as `screen` with each message). S.
-- [ ] The brain plugin on its own (repo `agentry-brains`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
+- [ ] The brain plugin on its own (repo `dsh-brains`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
 - [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; in the desktop app a bot asked by another bot still answers with its Agentry model; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
 - [ ] The locked room can reach services on the server's own localhost, and has no memory limit. M.
 - [ ] Pick a screen for a chat that Claude Code or Codex runs: they get the note, but only Claude Code on This computer has the tools for your computers. S.
@@ -160,6 +160,7 @@ Built and tested, but not yet tried for real.
 - [ ] A warm pool for bots' desktops, only if their start is still slow (about 11 s, 2 s when kept). M.
 
 **Learning**
+- [ ] Self-learning in a repo of its own (`dsh-self-learning`), generic like `dsh-brains`, with its own page in DeepSeek Harness; Agentry loads the core only. Broken today without Agentry (tried 2026-12-27): with `review: true` it does not start (`cannot get property "commands" without inject`). M.
 - [ ] In a chat of an agent that learns, `skill_create` still saves to the library; it should become one of that agent's learned skills. S.
 - [ ] Model calls for learning and helpers are missing in Usage and in the limits; chats from before 29 November are not searched; a correction cannot change a skill's extra files. M.
 - [ ] Later: a cheap model asks first whether a review is worth it; a new skill is tried in a sandbox before it is trusted; skills are scored by their results; good ones are proposed to the team.
