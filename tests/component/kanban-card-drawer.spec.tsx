@@ -210,7 +210,7 @@ describe('coding cards in the drawer', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'Sandbox' }))
     await userEvent.click(screen.getByRole('option', { name: 'Test sandbox' }))
     await userEvent.click(screen.getByRole('button', { name: 'Create' }))
-    expect(onCreate).toHaveBeenCalledWith({ title: 'Add login', body: '', assignee: null, coding: { tool: 'claude-code', environment_id: 'env_1' }, status: 'todo' })
+    expect(onCreate).toHaveBeenCalledWith({ title: 'Add login', body: '', assignee: null, coding: { tool: 'claude-code', environment_id: 'env_1' }, labels: [], due_on: null, status: 'todo' })
   })
 })
 

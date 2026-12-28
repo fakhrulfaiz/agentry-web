@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-28: **Kanban: labels, due days and search.** A card takes labels and a day it is due; a late card says so in red. Search finds cards by any word in them, and a list shows one label. Of cards with the same priority, the one due first starts first.
 - 2026-12-28: **Answer from the notification.** A browser's notification has Approve and Deny, a question's one or two choices, or a problem's Retry, Run now or Dismiss (Chrome, Edge, Android; elsewhere a tap opens it as before). If it could not be done, a notification says why and opens the chat. Switch off with **Buttons in notifications** in Settings, Notifications.
 - 2026-12-28: **Edit and Retry go back.** What came after the message is taken back from the agent's memory and folds into one line ("3 messages taken back") that you can open. Files those answers changed go back too unless you switch that off. Chats and bot chats; outside agents still send a new message. On an older answer, Undo can now take the later answers along ("Undo all 3 answers").
 - 2026-12-28: **Undo for files.** The "files changed" card has an Undo button that puts the files back as they were before that answer, and Redo afterwards. If a file changed again since, you see which ones first and choose "Put back anyway". The changes of chats without a sandbox now survive a restart.

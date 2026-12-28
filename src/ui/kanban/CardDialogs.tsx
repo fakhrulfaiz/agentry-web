@@ -1,16 +1,21 @@
 'use client'
 
-/** The board's two small forms: a new card, and the input a move needs (summary, reason or time). */
+/** The board's two small forms: a new card, and the input a move needs (summary, reason or time); and the fields they share with the drawer. */
+import type { ISODateString } from '@astryxdesign/core/Calendar'
+import { DateInput } from '@astryxdesign/core/DateInput'
 import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { Token } from '@astryxdesign/core/Token'
+import { Tokenizer } from '@astryxdesign/core/Tokenizer'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useEffect, useRef, useState } from 'react'
 import type { KanbanCard, KanbanCoding, OAIAgent, SandboxEnvironment } from '@/api/types'
 import type { CodingTool } from '@/coding/tools'
 import { assigneeOptions, suggestedSummary, toolOfValue } from '@/kanban/coding'
 import type { DragAction } from '@/kanban/columns'
+import { MAX_LABEL_LENGTH, MAX_LABELS, labelColor } from '@/kanban/planning'
 import { environmentName } from '@/ui/sandboxes/format'
 import { FormDialog } from '@/ui/shared/FormDialog'
 
@@ -58,7 +63,44 @@ export function AssigneeFields({ agents, tools, sandboxes, value, sandbox, onCha
   )
 }
 
-export function NewCardDialog({ isOpen, assignee: initialAssignee = NONE, agents, tools = [], sandboxes = [], isAssigneeRequired = false, onClose, onCreate }: {
+const labelItem = (label: string) => ({ id: label.toLowerCase(), label })
+
+/** Labels (those on the board are offered, a new word makes one) and the due day. */
+export function PlanningFields({ known, labels, dueOn, onLabels, onDueOn }: {
+  /** Labels already on the board. */
+  known: readonly string[]
+  labels: readonly string[]
+  dueOn: string | null
+  onLabels(next: string[]): void
+  onDueOn(next: string | null): void
+}) {
+  const items = known.map(labelItem)
+  return (
+    <>
+      <Tokenizer
+        label="Labels"
+        placeholder={labels.length === 0 ? 'Add a label' : undefined}
+        searchSource={{ search: (query: string) => items.filter(item => item.id.includes(query.trim().toLowerCase())), bootstrap: () => items }}
+        value={labels.map(labelItem)}
+        onChange={next => {
+          const words = next.map(item => item.label.trim().replace(/\s+/gu, ' ').slice(0, MAX_LABEL_LENGTH)).filter(Boolean)
+          onLabels(words.filter((word, index) => words.findIndex(other => other.toLowerCase() === word.toLowerCase()) === index))
+        }}
+        renderToken={(item, onRemove) => <Token label={item.label} color={labelColor(item.label)} size="sm" onRemove={onRemove} />}
+        hasCreate
+        hasEntriesOnFocus={items.length > 0}
+        maxEntries={MAX_LABELS}
+      />
+      <DateInput label="Due" hasClear value={(dueOn ?? undefined) as ISODateString | undefined} onChange={value => onDueOn(value ?? null)} />
+    </>
+  )
+}
+
+const NO_LABELS: readonly string[] = []
+
+export function NewCardDialog({ knownLabels = NO_LABELS, isOpen, assignee: initialAssignee = NONE, agents, tools = [], sandboxes = [], isAssigneeRequired = false, onClose, onCreate }: {
+  /** Labels already on the board, to pick from. */
+  knownLabels?: readonly string[]
   isOpen: boolean
   /** The Assignee choice the form opens with (an agent id); nobody when left out. */
   assignee?: string
@@ -69,10 +111,12 @@ export function NewCardDialog({ isOpen, assignee: initialAssignee = NONE, agents
   /** The board holds only assigned cards, so a new one needs an assignee. */
   isAssigneeRequired?: boolean
   onClose(): void
-  onCreate(input: { title: string; body: string; assignee: string | null; coding: KanbanCoding | null; status: 'triage' | 'todo' | 'ready' }): Promise<boolean>
+  onCreate(input: { title: string; body: string; assignee: string | null; coding: KanbanCoding | null; labels: string[]; due_on: string | null; status: 'triage' | 'todo' | 'ready' }): Promise<boolean>
 }) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
+  const [labels, setLabels] = useState<string[]>([])
+  const [dueOn, setDueOn] = useState<string | null>(null)
   const [assignee, setAssignee] = useState(initialAssignee)
   // Opened for a given assignee (a bot's "Give a card"), the choice starts there whatever was picked before.
   // A later plain New card does not keep that bot.
@@ -91,9 +135,9 @@ export function NewCardDialog({ isOpen, assignee: initialAssignee = NONE, agents
   const [busy, setBusy] = useState(false)
   const submit = async () => {
     setBusy(true)
-    const ok = await onCreate({ title: title.trim(), body, ...assigneeOf(assignee, sandbox), status })
+    const ok = await onCreate({ title: title.trim(), body, ...assigneeOf(assignee, sandbox), labels, due_on: dueOn, status })
     setBusy(false)
-    if (ok) { setTitle(''); setBody(''); setAssignee(NONE); setSandbox(NONE); setStatus('todo'); onClose() }
+    if (ok) { setTitle(''); setBody(''); setLabels([]); setDueOn(null); setAssignee(NONE); setSandbox(NONE); setStatus('todo'); onClose() }
   }
   return (
     <FormDialog
@@ -108,6 +152,7 @@ export function NewCardDialog({ isOpen, assignee: initialAssignee = NONE, agents
         <TextInput label="Title" value={title} onChange={setTitle} />
         <TextArea label="Details" value={body} onChange={setBody} rows={4} />
         <AssigneeFields agents={agents} tools={tools} sandboxes={sandboxes} value={assignee} sandbox={sandbox} onChange={next => { setAssignee(next.value); setSandbox(next.sandbox); if (!assigneeComplete(next.value, next.sandbox) && status === 'ready') setStatus('todo') }} />
+        <PlanningFields known={knownLabels} labels={labels} dueOn={dueOn} onLabels={setLabels} onDueOn={setDueOn} />
         <Selector
           label="Start in"
           value={status}

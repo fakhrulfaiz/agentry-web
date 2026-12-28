@@ -25,8 +25,8 @@ The archive button in the header adds an Archived column. Archive instead of del
 
 1. **New card.** Give it a title and details, pick the agent, and choose where it starts: To do, Ready, or Triage. A card starting in Ready with an agent runs at the next dispatcher pass.
 2. **Dispatch.** The dispatcher runs about once a minute. Dispatch runs it now.
-3. **Filter.** The chips under the title show one agent's cards, with counts.
-4. **Open a card.** Click it to see its details, runs, and comments. Change the title, details, priority (higher runs first), agent, or parents, then Save.
+3. **Filter.** The chips under the title show one agent's cards, with counts. The search box finds cards by words in their title, details, labels, comments and results; the list beside it shows one label.
+4. **Open a card.** Click it to see its details, runs, and comments. Change the title, details, priority (higher runs first), labels, due day, agent, or parents, then Save. Of cards with the same priority, the one due first runs first. A card past its day says Late; the day never starts or stops a card.
 5. **Move a card.** Drag it to another column, use the icons that appear on the card, or the buttons in its drawer. Done asks for a summary, Block asks for a reason, Scheduled asks for a time. You cannot drop onto In progress: only the dispatcher starts a card.
 6. **One card per agent.** An agent works one card at a time; its other ready cards wait their turn.
 

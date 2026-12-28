@@ -29,7 +29,8 @@ import { assigneeValue, lastRun, toolName } from '@/kanban/coding'
 import { COLUMNS, STATUS_LABEL, dragAction, nextActions, type DragAction } from '@/kanban/columns'
 import { useSectionHref } from '@/ui/shell/section-href'
 import { Markdown } from '@/ui/chat/Markdown'
-import { AssigneeFields, assigneeComplete, assigneeOf } from './CardDialogs'
+import { labelsOf } from '@/kanban/planning'
+import { AssigneeFields, PlanningFields, assigneeComplete, assigneeOf } from './CardDialogs'
 
 const NONE = ''
 const NO_TOOLS: readonly CodingTool[] = []
@@ -56,7 +57,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
   problem?: string | null
   onDismissProblem?(): void
   onClose(): void
-  onSave(card: KanbanCard, patch: { title: string; body: string; priority: number; assignee: string | null; coding: KanbanCoding | null; parents: string[] }): Promise<void>
+  onSave(card: KanbanCard, patch: { title: string; body: string; priority: number; assignee: string | null; coding: KanbanCoding | null; parents: string[]; labels?: string[]; due_on?: string | null }): Promise<void>
   /** A move that needs input is handed to the page's dialog; a plain one runs at once. */
   onMove(card: KanbanCard, action: DragAction): void
   onComment(card: KanbanCard, text: string): Promise<void>
@@ -70,6 +71,8 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
   const [assignee, setAssignee] = useState(NONE)
   const [sandbox, setSandbox] = useState(NONE)
   const [parents, setParents] = useState<string[]>([])
+  const [labels, setLabels] = useState<string[]>([])
+  const [dueOn, setDueOn] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [change, setChange] = useState('')
   const [busy, setBusy] = useState(false)
@@ -83,7 +86,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
     if (card === null) { seeded.current = null; return }
     const prev = seeded.current
     const was = assigneeFields(prev ?? card)
-    const edited = prev !== null && prev.id === card.id && (title !== prev.title || body !== prev.body || priority !== String(prev.priority) || assignee !== was.value || sandbox !== was.sandbox || parents.join() !== prev.parents.join())
+    const edited = prev !== null && prev.id === card.id && (title !== prev.title || body !== prev.body || priority !== String(prev.priority) || assignee !== was.value || sandbox !== was.sandbox || parents.join() !== prev.parents.join() || labels.join() !== (prev.labels ?? []).join() || dueOn !== (prev.due_on ?? null))
     seeded.current = card
     if (edited) return
     setTitle(card.title)
@@ -92,6 +95,8 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
     setAssignee(assigneeFields(card).value)
     setSandbox(assigneeFields(card).sandbox)
     setParents(card.parents)
+    setLabels(card.labels ?? [])
+    setDueOn(card.due_on ?? null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed])
   // Words typed for one card never show up on another; a refresh of the same card keeps them.
@@ -102,7 +107,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
   const byId = new Map(cards.map(c => [c.id, c]))
   const parsedPriority = Number.parseInt(priority, 10)
   const now = assigneeFields(card)
-  const dirty = title !== card.title || body !== card.body || assignee !== now.value || sandbox !== now.sandbox || String(parsedPriority) !== String(card.priority) || parents.join() !== card.parents.join()
+  const dirty = title !== card.title || body !== card.body || assignee !== now.value || sandbox !== now.sandbox || String(parsedPriority) !== String(card.priority) || parents.join() !== card.parents.join() || labels.join() !== (card.labels ?? []).join() || dueOn !== (card.due_on ?? null)
   const candidates = cards.filter(c => c.id !== card.id && !parents.includes(c.id) && c.status !== 'archived')
   const agentName = (id: string | null) => (id === null ? 'Unassigned' : (agents.find(a => a.id === id)?.name ?? id))
   const ownerName = card.coding != null ? toolName(tools, card.coding.tool) : agentName(card.assignee)
@@ -113,7 +118,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
 
   const save = async () => {
     setBusy(true)
-    await onSave(card, { title: title.trim(), body, priority: Number.isFinite(parsedPriority) ? parsedPriority : 0, ...assigneeOf(assignee, sandbox), parents })
+    await onSave(card, { title: title.trim(), body, priority: Number.isFinite(parsedPriority) ? parsedPriority : 0, ...assigneeOf(assignee, sandbox), parents, ...(card.labels === undefined ? {} : { labels, due_on: dueOn }) })
     setBusy(false)
   }
   const sendBack = async () => {
@@ -184,6 +189,7 @@ export function CardDrawer({ card, cards, agents, tools = NO_TOOLS, sandboxes = 
             <TextInput label="Priority" value={priority} onChange={setPriority} width={96} />
           </HStack>
           <AssigneeFields agents={agents} tools={tools} sandboxes={sandboxes} value={assignee} sandbox={sandbox} onChange={next => { setAssignee(next.value); setSandbox(next.sandbox) }} />
+          {card.labels !== undefined && <PlanningFields known={labelsOf(cards)} labels={labels} dueOn={dueOn} onLabels={setLabels} onDueOn={setDueOn} />}
           <VStack gap={2}>
             <Text weight="medium">Parents</Text>
             {parents.map(id => (
