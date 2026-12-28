@@ -33,6 +33,7 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 
 ## Rewind: left out (2026-12-28)
 
+- On a very busy computer the copy of the files before an answer can take more than 3 seconds. That answer's files are then not recorded and cannot be put back; nothing says so. Nobody's file is overwritten. `tests/rewind.spec.ts` in the API fails for the same reason under load.
 - Bringing a taken-back part back.
 - Picking single files to put back.
 - Rewinding from the Trajectory view.
