@@ -41,7 +41,7 @@ Agreed with the user 2026-12-27. Each one is described in its section below.
 
 First, before release 0.14 (agreed 2026-12-28; the user wants development first, 0.14 later on their word):
 
-- [ ] **Agentry Link: WebRTC for the whole screen**, as an extra path; today's way through the service stays as the backup. First measure the delay on the real laptop with the iPhone, on Wi-Fi and on mobile data (never measured). Then Windows (Link is Electron, so WebRTC is in it); measure again; Linux and single windows only if it is clearly better. Agentry only introduces the two sides to each other; asking at the computer, the number to compare and Stop stay as they are. Only ideas from `LewisOrton/tailremote`: it is AGPL. L.
+- [ ] **Agentry Link: WebRTC**, not now: measured 2026-12-28, not faster. A Windows laptop's window (1600 wide) to an iPhone on 4G, both over Tailscale, two rounds of 12 s each, the same H.264 settings as Link: today's way 129 and 121 ms (slowest 5% from 230 and 188 ms), WebRTC 150 and 155 ms (179 and 188 ms), no packet lost. Not measured: Wi-Fi, a bad mobile connection (where WebRTC should do better), a direct way outside Tailscale, a whole screen. Look again if a real screen stutters. Only ideas from `LewisOrton/tailremote`: it is AGPL. L.
 - [ ] **Kanban: labels, due dates and search.** M.
 
 Agreed 2026-12-27:
