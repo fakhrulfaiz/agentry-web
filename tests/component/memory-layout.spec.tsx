@@ -52,7 +52,7 @@ describe('Memory page layout', () => {
   it('says when learning fails, and why', async () => {
     open([], { trouble: { failures: 12, since: 1_797_120_000, last: 1_798_300_000, reason: 'the reviewer model reported an error: 401 no key' } })
     expect(await screen.findByText('Learning fails: 12 tries in a row')).toBeInTheDocument()
-    expect(screen.getByText(/401 no key/)).toBeInTheDocument()
+    expect(screen.getByText(/ago\. The model reported an error: 401 no key\.$/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Model for learning' })).toBeInTheDocument()
   })
 

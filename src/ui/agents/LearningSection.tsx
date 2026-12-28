@@ -26,7 +26,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { Token } from '@astryxdesign/core/Token'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ArchiveBoxArrowDownIcon, ArrowUturnLeftIcon, ClockIcon, EyeIcon, LockClosedIcon, LockOpenIcon, MapPinIcon, PencilIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ArchiveBoxArrowDownIcon, ArrowUturnLeftIcon, ClockIcon, Cog6ToothIcon, EyeIcon, LockClosedIcon, LockOpenIcon, MapPinIcon, PencilIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { AgentLearning, AgentLearningSettings, AgentNote, LearnedSkill, LearningUsage } from '@/api/types'
@@ -63,6 +63,8 @@ export function pendingCount(learning: Pick<AgentLearning, 'notes' | 'skills'>):
 
 const messageOf = (err: unknown, fallback: string): string => (err instanceof ApiError ? err.message : fallback)
 const when = (seconds: number): string => ago(seconds)
+/** A reason from the API as a sentence of its own. */
+const sentence = (reason: string): string => reason.replace(/^the reviewer model/u, 'the model').replace(/^\p{Ll}/u, (c) => c.toUpperCase()).replace(/[^.!?]$/u, '$&.')
 const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`
 
 export function LearningSection({ agentId, value, onChange, onPending, hasForcedLearning = false, layout = 'stack' }: {
@@ -332,8 +334,8 @@ export function LearningSection({ agentId, value, onChange, onPending, hasForced
     <Banner
       status="warning"
       title={trouble.failures === 1 ? 'The last try to learn failed' : `Learning fails: ${String(trouble.failures)} tries in a row`}
-      description={[`Since ${new Date(trouble.since * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, last ${when(trouble.last)}.`, trouble.reason].filter(Boolean).join(' ')}
-      endContent={<Button label="Model for learning" size="sm" variant="secondary" onClick={() => showSettings('models')} />}
+      description={[`Since ${new Date(trouble.since * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, last ${when(trouble.last)}.`, sentence(trouble.reason)].filter(Boolean).join(' ')}
+      endContent={<IconButton label="Model for learning" tooltip="Model for learning" size="sm" variant="ghost" icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={() => showSettings('models')} />}
     />
   )
   const errorBanner = error && <Banner status="error" title={error} isDismissable dismissLabel="Hide" onDismiss={() => setError(null)} />
