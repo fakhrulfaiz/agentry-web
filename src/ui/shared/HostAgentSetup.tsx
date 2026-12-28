@@ -11,15 +11,40 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { memoize } from '@/api/memo'
+import { AGENTS_CHANGED } from '@/coding/use-harnesses'
 import { desktopCall, useInDesktopApp } from './choose-folder'
 
-export interface HostAgentState { installed: boolean; signIn: 'here' | 'terminal'; doing?: 'installing' | 'signing-in'; link?: boolean; wantsCode?: boolean; problem?: string }
-type Action = 'state' | 'install' | 'sign-in' | 'open-link' | 'code' | 'cancel'
+export interface HostAgentState { installed: boolean; signIn: 'here' | 'terminal'; doing?: 'installing' | 'updating' | 'signing-in'; link?: boolean; wantsCode?: boolean; problem?: string }
+type Action = 'state' | 'install' | 'versions' | 'update' | 'sign-in' | 'open-link' | 'code' | 'cancel'
 
 /** Sent when an agent on this computer was installed or signed in: lists of agents read again. */
-export const HOST_AGENTS_CHANGED = 'agentry:host-agents-changed'
+export const HOST_AGENTS_CHANGED = AGENTS_CHANGED
+
+const DOING = { installing: 'Installing', updating: 'Updating', 'signing-in': 'Signing in to' }
 
 const ask = <T,>(action: Action, id = '', value?: string) => desktopCall<T>('agent', { action, id, value })
+
+/** An agent's version here; `latest` only when there is a newer one, `canUpdate` when the app can bring it there. */
+export interface HostAgentVersion { version: string; latest?: string; canUpdate?: boolean }
+
+const versionsMemo = memoize(async () => (await ask<Record<string, HostAgentVersion>>('versions')) ?? {}, 10 * 60_000)
+
+/** The versions of the agents on this computer, read again after a change; empty outside the app and with an older one. */
+export function useHostAgentVersions(enabled = true): Record<string, HostAgentVersion> {
+  const isOn = useInDesktopApp() && enabled
+  const [versions, setVersions] = useState<Record<string, HostAgentVersion>>({})
+  useEffect(() => {
+    if (!isOn) return
+    let live = true
+    const read = () => void versionsMemo.get().then((all) => { if (live) setVersions('error' in all ? {} : all) }, () => undefined)
+    const again = () => { versionsMemo.clear(); read() }
+    read()
+    window.addEventListener(HOST_AGENTS_CHANGED, again)
+    return () => { live = false; window.removeEventListener(HOST_AGENTS_CHANGED, again) }
+  }, [isOn])
+  return versions
+}
 
 /** What the app is doing with one agent, read while it is at work; `null` outside the app or for an agent it cannot set up. */
 export function useHostAgent(id: string | undefined, onReady?: () => void) {
@@ -55,12 +80,20 @@ export function useHostAgent(id: string | undefined, onReady?: () => void) {
   return { state, act }
 }
 
-export function HostAgentSetup({ id, name, isReady, onReady }: { id: string; name: string; /** It can be used already. */ isReady: boolean; onReady?(): void }) {
+export function HostAgentSetup({ id, name, isReady, version, onReady }: { id: string; name: string; /** It can be used already. */ isReady: boolean; version?: HostAgentVersion | undefined; onReady?(): void }) {
   const { state, act } = useHostAgent(id, onReady)
   const [code, setCode] = useState('')
   if (state === null) return null
   if (state.doing === undefined) {
-    if (isReady && state.installed) return null
+    if (isReady && state.installed) {
+      if (version?.canUpdate !== true && state.problem === undefined) return null
+      return (
+        <VStack gap={1} hAlign="end">
+          {version?.canUpdate === true && <Button label="Update" aria-label={`Update ${name}`} size="sm" variant="secondary" onClick={() => void act('update')} />}
+          {state.problem !== undefined && <Text type="supporting" role="alert">{state.problem}</Text>}
+        </VStack>
+      )
+    }
     return (
       <VStack gap={1} hAlign="end">
         <Button label={state.installed ? 'Sign in' : 'Install'} aria-label={`${state.installed ? 'Sign in to' : 'Install'} ${name}`} size="sm" variant="primary" onClick={() => void act(state.installed ? 'sign-in' : 'install')} />
@@ -70,8 +103,8 @@ export function HostAgentSetup({ id, name, isReady, onReady }: { id: string; nam
   }
   return (
     <HStack gap={2} vAlign="center" wrap="wrap" hAlign="end">
-      <Spinner size="sm" aria-label={state.doing === 'installing' ? `Installing ${name}` : `Signing in to ${name}`} />
-      <Text type="supporting">{state.doing === 'installing' ? 'Installing' : 'Waiting for you to sign in'}</Text>
+      <Spinner size="sm" aria-label={`${DOING[state.doing]} ${name}`} />
+      <Text type="supporting">{state.doing === 'signing-in' ? 'Waiting for you to sign in' : DOING[state.doing]}</Text>
       {state.wantsCode === true && (
         <>
           <TextInput label="Code from the sign-in page" isLabelHidden size="sm" placeholder="Code, if shown" value={code} onChange={setCode} />

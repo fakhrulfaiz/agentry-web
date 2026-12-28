@@ -9,6 +9,9 @@ import { modelName } from './brain'
 import { harnesses, type Harness } from './tools'
 
 const NONE: Harness[] = []
+/** Sent when an agent was installed, updated or signed in: lists of agents and their models are read again. */
+export const AGENTS_CHANGED = 'agentry:host-agents-changed'
+
 export const harnessesMemo = memoize(async () => remember('harnesses', (await harnesses.list()).data ?? NONE), 30_000)
 
 /** The list; empty until read, on an error, and while `enabled` is false (nothing is asked then). */
@@ -17,8 +20,11 @@ export function useHarnesses(enabled = true): Harness[] {
   useEffect(() => {
     if (!enabled) return
     let live = true
-    harnessesMemo.get().then((data) => { if (live) setList(data) }, () => undefined)
-    return () => { live = false }
+    const read = () => void harnessesMemo.get().then((data) => { if (live) setList(data) }, () => undefined)
+    const again = () => { harnessesMemo.clear(); read() }
+    read()
+    window.addEventListener(AGENTS_CHANGED, again)
+    return () => { live = false; window.removeEventListener(AGENTS_CHANGED, again) }
   }, [enabled])
   return list
 }

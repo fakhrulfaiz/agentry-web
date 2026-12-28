@@ -20,6 +20,8 @@ export function agentAction(agents, action, id, value) {
   switch (action) {
     case 'state': return agents.state()
     case 'install': return agents.install(name)
+    case 'versions': return agents.versions()
+    case 'update': return agents.update(name)
     case 'sign-in': return agents.signIn(name)
     case 'open-link': return agents.openLink(name)
     case 'code': return agents.giveCode(name, typeof value === 'string' ? value : '')

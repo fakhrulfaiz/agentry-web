@@ -31,8 +31,8 @@ import { BrainPickers } from '@/ui/agents/BrainPickers'
 import { checkLine, codingLogo, codingProblem, codingTools, customAgents, isAcp, planLine, type CodingTool, type CodingToolList, type CustomAgent, type HarnessModel, type Harness, harnesses as harnessApi, type GitIdentity, type SignInStart } from '@/coding/tools'
 import { goToLogin } from '@/chat/use-conversation'
 import { AppLogo } from '@/ui/shared/AppLogo'
-import { useInDesktopApp } from '@/ui/shared/choose-folder'
-import { HOST_AGENTS_CHANGED, HostAgentSetup } from '@/ui/shared/HostAgentSetup'
+import { useOnThisComputer } from '@/ui/shared/choose-folder'
+import { HOST_AGENTS_CHANGED, HostAgentSetup, useHostAgentVersions } from '@/ui/shared/HostAgentSetup'
 import { CopyButton } from '@/ui/shared/CopyButton'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { SECRETS_DISABLED_MESSAGE } from './ConnectorsForm'
@@ -269,7 +269,8 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
   const [keyOpen, setKeyOpen] = useState(false)
   const visible = usePageVisible()
   const program = tool.server_program
-  const installing = program?.state === 'installing'
+  const updating = program?.updating === true
+  const installing = program?.state === 'installing' || updating
   const flowId = flow?.start.id
   const polling = flow !== null && flow.device && !flow.expired
   const toolId = tool.id
@@ -336,7 +337,7 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
     const timer = window.setInterval(() => {
       void codingTools.list().then(({ data }) => {
         const next = data.find((one) => one.id === toolId)
-        if (live && next !== undefined && next.server_program?.state !== 'installing') onChange(next)
+        if (live && next !== undefined && next.server_program?.state !== 'installing' && next.server_program?.updating !== true) { onChange(next); window.dispatchEvent(new Event(HOST_AGENTS_CHANGED)) }
       }, () => undefined)
     }, DEVICE_POLL_MS)
     return () => {
@@ -350,7 +351,7 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
     try {
       onChange(await (install ? codingTools.install(toolId) : codingTools.uninstall(toolId)))
     } catch (e) {
-      fail(e, install ? `Could not install ${tool.name}.` : `Could not remove ${tool.name}.`)
+      fail(e, install ? `Could not ${program?.state === 'installed' ? 'update' : 'install'} ${tool.name}.` : `Could not remove ${tool.name}.`)
     }
   }
 
@@ -394,7 +395,7 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
   const hasKey = tool.has_key === true
   const canInstall = program?.can_install === true && program.state !== 'installed'
   const signedState = acp ? (tool.installed === true ? 'Installed' : 'Not installed') : tool.signed_in ? signedInOn(tool.updated_at, keyed || hasKey ? 'Key saved' : undefined) : keyed ? 'No key' : terminal ? 'Sign in from a sandbox’s Terminal' : 'Not signed in'
-  const state = installing ? 'Installing' : program?.state === 'absent' && !tool.signed_in ? 'Not installed' : signedState
+  const state = updating ? 'Updating' : installing ? 'Installing' : program?.state === 'absent' && !tool.signed_in ? 'Not installed' : signedState
   const plan = tool.signed_in ? planLine(tool.plan, tool.plan_seen_at) : null
   const useKey = { label: hasKey || (keyed && tool.signed_in) ? 'Change key' : 'Use an API key', onClick: () => setKeyOpen(true), isDisabled: !secretsEnabled }
   const more = acp ? [] : [
@@ -411,17 +412,19 @@ function ToolRow({ tool, secretsEnabled, onChange }: { tool: CodingTool; secrets
         : flow === null && !terminal
           ? <Button variant="primary" size="sm" label="Sign in" aria-label={`Sign in to ${tool.name}`} onClick={() => void begin()} isLoading={pending} isDisabled={!secretsEnabled} />
           : undefined
+  const update = program?.latest !== undefined && program.can_install && !updating ? <Button variant="secondary" size="sm" label="Update" aria-label={`Update ${tool.name}`} onClick={() => void changeProgram(true)} /> : undefined
   const models = acp ? tool.installed === true : tool.signed_in
-  const control = !models && enter === undefined && more.length === 0 ? undefined : (
+  const control = !models && enter === undefined && update === undefined && more.length === 0 ? undefined : (
     <HStack gap={2} vAlign="center">
       {models && (keyed ? <ModelField tool={tool} onSaved={onChange} onError={setError} /> : <ListedModelField tool={tool} onSaved={onChange} onError={setError} />)}
+      {update}
       {enter}
       {more.length > 0 && <DropdownMenu hasChevron={false} renderTrigger={(props) => <IconButton {...props} label={`More for ${tool.name}`} icon={<Icon icon={EllipsisHorizontalIcon} size="sm" />} size="sm" variant="ghost" />} items={more} alignment="end" />}
     </HStack>
   )
 
   return (
-    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={plan === null ? state : `${state} · ${plan}`} control={control}>
+    <SettingRow media={<AppLogo slug={codingLogo(tool.id)} name={tool.name} size={32} />} title={tool.name} description={[state, updating ? null : versionLine(program), plan].filter((part) => part !== null).join(' · ')} control={control}>
       {acp && tool.installed !== true && tool.install_command !== undefined && <HStack gap={2} vAlign="center"><Text type="supporting" xstyle={styles.code}>{tool.install_command}</Text><CopyButton text={tool.install_command} label="Copy install command" /></HStack>}
       {!tool.signed_in && !secretsEnabled && !terminal && <Text type="supporting" role="status">{SECRETS_DISABLED_MESSAGE}</Text>}
       {keyOpen && <KeyDialog tool={tool} onSaved={onChange} onClose={() => setKeyOpen(false)} />}
@@ -572,9 +575,13 @@ function fenceGap(fence: CodingTool['fence']) {
   return <Text type="supporting">{names.length > 0 ? `Its commands can read your keys. Install ${names.join(' and ')} to stop that.` : 'Its commands can read your keys: this system does not let bubblewrap start.'}</Text>
 }
 
+/** "2.1.353 → 2.1.358" when a newer one is out, else the version. */
+const versionLine = (it: { version?: string; latest?: string } | undefined): string | null => (it?.version === undefined ? null : it.latest === undefined ? it.version : `${it.version} → ${it.latest}`)
+
 /** The desktop app's own list: each agent on this computer, with Install or Sign in until it can be used. */
 function HostAgents({ inApp, tools }: { inApp: boolean; tools: readonly CodingTool[] }) {
   const [found, setFound] = useState<Harness[]>([])
+  const versions = useHostAgentVersions(inApp)
   useEffect(() => {
     if (!inApp) return
     let alive = true
@@ -588,7 +595,7 @@ function HostAgents({ inApp, tools }: { inApp: boolean; tools: readonly CodingTo
     <SettingList label="On this computer">
       {found.map((harness) => {
         const id = harness.id.replace(/^coding:/u, '')
-        return <SettingRow key={id} media={<AppLogo slug={codingLogo(id)} name={harness.name} size={32} />} title={harness.name} description={harness.available ? 'Ready' : harness.reason ?? 'Not available'} control={<HostAgentSetup id={id} name={harness.name} isReady={harness.available} />}>
+        return <SettingRow key={id} media={<AppLogo slug={codingLogo(id)} name={harness.name} size={32} />} title={harness.name} description={harness.available ? ['Ready', versionLine(versions[id])].filter(Boolean).join(' · ') : harness.reason ?? 'Not available'} control={<HostAgentSetup id={id} name={harness.name} isReady={harness.available} version={versions[id]} />}>
           {harness.available && fenceGap(tools.find((tool) => tool.id === id)?.fence)}
         </SettingRow>
       })}
@@ -597,7 +604,7 @@ function HostAgents({ inApp, tools }: { inApp: boolean; tools: readonly CodingTo
 }
 
 export function CodingTools() {
-  const inApp = useInDesktopApp()
+  const inApp = useOnThisComputer()
   const hasSandboxes = useHasSandboxes(inApp)
   const hasOutside = useHarnesses().some((entry) => entry.kind === 'agent')
   const [list, setList] = useState<CodingToolList | null>(null)

@@ -7,6 +7,7 @@
 import type { ChatComposerTrigger } from '@astryxdesign/core/Chat'
 import type { SearchableItem } from '@astryxdesign/core/Typeahead'
 import type { ToolNotice } from '@/ui/shared/ToolStatusBanner'
+import type { ServerProgram } from '@/coding/tools'
 
 /** Why an ACP agent cannot be used in a sandbox or a browser. */
 export const ONLY_THIS_COMPUTER = 'This computer only'
@@ -27,6 +28,10 @@ export interface CodingMentionTool {
   hasSession: boolean
   /** The tool's default model, shown in the composer while the tool leads the message; null is the tool's own. */
   model: string | null
+  /** The program on the server that answers this chat (a newer version may be out). */
+  program?: ServerProgram
+  /** It runs on the person's own computer in this chat. */
+  isHere?: boolean
 }
 
 /** Why the tool cannot be the chat's brain now; absent when it can. */

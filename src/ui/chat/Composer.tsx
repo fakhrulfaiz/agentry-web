@@ -62,6 +62,7 @@ import { focusEditor } from './focus'
 import { VoiceGlow } from './VoiceGlow'
 import { VoiceInput } from './VoiceInput'
 import { directRunProblem } from '@/coding/tools'
+import { AgentUpdateBanner } from '@/ui/shared/AgentUpdateBanner'
 import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
 import { brainReason, codingTrigger, leadingCodingMention, leadingTool, ONLY_THIS_COMPUTER, type CodingMentionTool } from './coding-mention'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
@@ -625,6 +626,7 @@ export function Composer({
       }}
     />
     {leading !== undefined && toolNotice !== undefined && <ToolStatusBanner id={leading.id} name={leading.name} notice={toolNotice} />}
+    {leading !== undefined && toolNotice === undefined && <AgentUpdateBanner key={leading.id} id={leading.id} name={leading.name} isHere={leading.isHere === true} program={leading.program} />}
     <ChatComposer
       ref={root}
       value={value}
