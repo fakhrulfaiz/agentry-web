@@ -26,6 +26,7 @@ First, before release 0.14 (agreed 2026-12-28; the user wants development first,
 
 - [ ] **Rewind a chat**: go back to an earlier message of yours, chat only, files only, or both, after a look at the files. Today Retry and Edit under a message send a new one at the end (`src/ui/chat/UserMessage.tsx`). DeepSeek Harness 0.4 knows a session of origin `rewind` that takes its archived source's place, and can replace a part of the model's context in place: check both before building. Files use Undo's recorder (`changes-recorder.ts` in the API), over several answers. L.
 - [ ] **Approve and Reject in the notification** (`public/sw.js`). Chrome, Edge and Android; an iPhone probably shows no buttons, so there the tap opens the question. A button must act only for the signed-in person. M.
+- [ ] **Agentry Link: WebRTC for the whole screen**, as an extra path; today's way through the service stays as the backup. First measure the delay on the real laptop with the iPhone, on Wi-Fi and on mobile data (never measured). Then Windows (Link is Electron, so WebRTC is in it); measure again; Linux and single windows only if it is clearly better. Agentry only introduces the two sides to each other; asking at the computer, the number to compare and Stop stay as they are. Only ideas from `LewisOrton/tailremote`: it is AGPL. L.
 - [ ] **Kanban: labels, due dates and search.** M.
 
 Agreed 2026-12-27:
