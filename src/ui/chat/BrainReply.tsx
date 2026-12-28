@@ -13,7 +13,9 @@ import { usePanelConversation } from '@/chat/panel-data'
 import { applyItems, initialState, type MessageView, type Writing } from '@/chat/reducer'
 import { readShowSteps } from '@/chat/show-steps'
 import { ReplyActions } from '@/ui/shared/ReplyActions'
+import { brainAppId } from '@/chat/mini-app'
 import { Markdown } from './Markdown'
+import { PageCards } from './PageCards'
 import { WorkingLine } from './Thinking'
 import { groupTurns, isQuiet } from './group-turns'
 import { TurnGroup } from './TurnGroup'
@@ -54,7 +56,7 @@ function useNewestWords(writing: Writing | undefined, views: readonly MessageVie
  *
  * @param row - draws one step (given in, as the message rows draw this component themselves).
  */
-export function BrainReply({ sessionId, runId, running, startedAt, row }: { sessionId: string; runId: string; running: boolean; /** Unix seconds. */ startedAt: number | undefined; row: (view: MessageView) => ReactNode }) {
+export function BrainReply({ sessionId, runId, running, startedAt, pages = [], row }: { sessionId: string; runId: string; running: boolean; /** Unix seconds. */ startedAt: number | undefined; /** Web pages it wrote. */ pages?: readonly string[] | undefined; row: (view: MessageView) => ReactNode }) {
   const { writing: now } = usePanelConversation()
   const writing = running ? now : undefined
   // A step is over when its words stop growing: read at once what became of them.
@@ -68,8 +70,9 @@ export function BrainReply({ sessionId, runId, running, startedAt, row }: { sess
   useEffect(() => setShowSteps(readShowSteps()), [])
   const views = (read ?? []).filter((view) => view.kind !== 'user')
   const words = useNewestWords(writing, views, running)
-  // What is being written is not shown twice.
-  const shown = views.filter((view, i) => !(i === views.length - 1 && view.kind === 'assistant' && words !== '' && words.startsWith(view.text.trim())))
+  // What is being written is not shown twice, and an app shown again only where it was shown last.
+  const lastShown = new Map(views.flatMap((view) => { const id = brainAppId(view); return id === undefined ? [] : [[id, view.id] as const] }))
+  const shown = views.filter((view, i) => (lastShown.get(brainAppId(view) ?? '') ?? view.id) === view.id && !(i === views.length - 1 && view.kind === 'assistant' && words !== '' && words.startsWith(view.text.trim())))
   const turn: OAITurn = { id: runId, object: 'agent.session.turn', session_id: sessionId, agent_id: '', status: running ? 'in_progress' : 'completed', created_at: startedAt ?? Date.now() / 1000 }
   const entries = groupTurns(shown, new Map(shown.map((view) => [view.id, runId])), [turn], { live: true })
   const answer = shown.findLast((view): view is Extract<MessageView, { kind: 'assistant' }> => view.kind === 'assistant' && view.text !== '')
@@ -90,6 +93,7 @@ export function BrainReply({ sessionId, runId, running, startedAt, row }: { sess
       })}
       {words !== '' && <Markdown text={words} isStreaming />}
       {running && !isMoving && (doing !== undefined || isQuiet(entries) || entries.length === 0) && <WorkingLine label={doing === undefined ? 'Thinking…' : writingLabel({ text: words, doing })} />}
+      {!running && pages.length > 0 && <PageCards sessionId={sessionId} paths={pages} />}
       {!running && answer !== undefined && <ReplyActions text={answer.text} />}
     </VStack>
   )

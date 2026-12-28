@@ -16,12 +16,13 @@ import * as stylex from '@stylexjs/stylex'
 import { useContext, type ReactNode } from 'react'
 import type { LiveCall, MessageView } from '@/chat/reducer'
 import type { ActionAnswer } from '@/chat/use-conversation'
-import { editedAppOf, isMiniApp, buildingTitle, miniAppOf, parsePartialApp, SHOW_APP } from '@/chat/mini-app'
+import { brainAppId, editedAppOf, isMiniApp, buildingTitle, miniAppOf, parsePartialApp, SHOW_APP } from '@/chat/mini-app'
 import { isPublishSite, publishResultOf } from '@/chat/publish-site'
 import { AppBuilding, ChatApp, ReplacedApps } from './AppCard'
 import { PublishCard } from './PublishCard'
 import { ApprovalCard } from './ApprovalCard'
 import { ReplyActions } from '@/ui/shared/ReplyActions'
+import { BrainApp } from './BrainApp'
 import { BrainReply } from './BrainReply'
 import { CommandResult } from './CommandResult'
 import { appLabel } from './ConnectCard'
@@ -61,7 +62,7 @@ export function renderRows(views: readonly MessageView[], row: (view: MessageVie
   }
   for (const view of views) {
     // A mini app is a card of its own, never one line of a run of tool calls.
-    if (view.kind === 'tool' && !isMiniApp(view) && !isCardEdit(view)) run.push(view)
+    if (view.kind === 'tool' && !isMiniApp(view) && brainAppId(view) === undefined && !isCardEdit(view)) run.push(view)
     else {
       flush()
       out.push(row(view))
@@ -187,6 +188,8 @@ export function Message({
           return <AssistantRow anchor={anchor} highlighted={highlighted}><AppBuilding title={buildingTitle(view)} /></AssistantRow>
         }
       }
+      const shownId = brainAppId(view)
+      if (shownId !== undefined) return <AssistantRow anchor={anchor} highlighted={highlighted}><BrainApp viewId={view.id} appId={shownId} /></AssistantRow>
       const edited = isCardEdit(view) ? editedAppOf(view) : null
       if (edited !== null) {
         // A finished edit of a document, spreadsheet, deck or page: the same card as `show_app` (one for each app and turn).
@@ -207,7 +210,7 @@ export function Message({
       if (view.brain === true && view.status !== 'failed' && view.status !== 'cancelled') {
         return (
           <AssistantRow anchor={anchor} highlighted={highlighted}>
-            <BrainReply sessionId={view.sessionId} runId={view.subagentId} startedAt={view.startedAt} running={view.status === 'in_progress' || view.status === 'queued'} row={(step) => <Message view={step} answer={answer} depth={depth + 1} />} />
+            <BrainReply pages={view.pages} sessionId={view.sessionId} runId={view.subagentId} startedAt={view.startedAt} running={view.status === 'in_progress' || view.status === 'queued'} row={(step) => <Message view={step} answer={answer} depth={depth + 1} />} />
           </AssistantRow>
         )
       }

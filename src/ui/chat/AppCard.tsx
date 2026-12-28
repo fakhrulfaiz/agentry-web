@@ -31,6 +31,7 @@ export const ReplacedApps = createContext<ReadonlySet<string>>(new Set())
 const styles = stylex.create({
   grow: { flexGrow: 1, flexShrink: 1, minInlineSize: 0 },
   fixed: { flexShrink: 0, whiteSpace: 'nowrap' },
+  full: { blockSize: '100%', backgroundColor: colorVars['--color-background-card'] },
   well: { overflow: 'hidden', borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-card'] },
 })
 
@@ -96,6 +97,8 @@ export function AppCard({ viewId, app }: { viewId: string; app: MiniApp }) {
       <VStack gap={2}>
         <FullscreenFrame
           stretch
+          keepsBar
+          title={app.title}
           note={
             <HStack gap={2} vAlign="center">
               <Text type="label">{app.title}</Text>
@@ -105,7 +108,7 @@ export function AppCard({ viewId, app }: { viewId: string; app: MiniApp }) {
           bar={<Button label="Download" size="sm" variant="secondary" onClick={() => downloadApp(app)} />}
         >
           {(full) => (
-            <div {...stylex.props(styles.well)}>
+            <div {...stylex.props(full ? styles.full : styles.well)}>
               <AppFrame title={app.title} html={app.html} kind={app.kind} fill={full} />
             </div>
           )}

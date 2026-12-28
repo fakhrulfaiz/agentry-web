@@ -344,6 +344,8 @@ export function CanvasView({ viewKey }: { viewKey: string }) {
     <FullscreenFrame
       fill
       stretch
+      keepsBar
+      title={group.title}
       header={(present) => (
         <HStack gap={2} vAlign="center" wrap="nowrap" xstyle={styles.header}>
           <Text weight="medium" maxLines={1} xstyle={styles.title}>{group.title}</Text>

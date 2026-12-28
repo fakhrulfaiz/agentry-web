@@ -1,5 +1,5 @@
 import type { OAITurn } from '@/api/types'
-import { editedAppOf, hiddenEditCards, isMiniApp } from '@/chat/mini-app'
+import { brainAppId, editedAppOf, hiddenEditCards, isMiniApp } from '@/chat/mini-app'
 import { isPublishSite, publishResultOf } from '@/chat/publish-site'
 import type { MessageView } from '@/chat/reducer'
 
@@ -27,7 +27,7 @@ function isProcess(v: MessageView, waiting?: ReadonlySet<string>, hidden?: Reado
   if (v.kind === 'subagent' && waiting?.has(v.subagentId)) return false
   // A failed tool call stays visible as its own row; it is never folded away. So does a mini app or a published site (the person is meant to see them). So does a call that carries a
   // Connect button: the user has to act on it, so it must not hide inside a collapsed group.
-  return v.kind === 'reasoning' || (v.kind === 'tool' && v.status !== 'failed' && !v.connect && !isMiniApp(v) && !(isCardEdit(v) && !hidden?.has(id)) && !(isPublishSite(v) && publishResultOf(v) !== null)) || v.kind === 'subagent'
+  return v.kind === 'reasoning' || (v.kind === 'tool' && v.status !== 'failed' && !v.connect && !isMiniApp(v) && brainAppId(v) === undefined && !(isCardEdit(v) && !hidden?.has(id)) && !(isPublishSite(v) && publishResultOf(v) !== null)) || v.kind === 'subagent'
 }
 
 function isRunning(v: MessageView): boolean {

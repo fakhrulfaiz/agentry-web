@@ -13,10 +13,12 @@ import { displayTitle } from '@/chat/display-title'
 import { usePreviewPanel } from '@/preview/store'
 import { appViewKey } from '@/ui/preview/CanvasView'
 import { CanvasCard } from './AppCard'
+import { useStandingApps } from './BrainApp'
 
 export function OpenApps({ sessionId, canvas }: { sessionId: string | undefined; canvas: CanvasGroup[] | undefined }) {
   const { actions } = usePreviewPanel()
   const [apps, setApps] = useState<SessionApp[]>([])
+  const standing = useStandingApps()
   const known = (canvas ?? []).map((g) => g.appId).filter(Boolean).join(',')
   useEffect(() => {
     if (sessionId === undefined) return
@@ -24,7 +26,7 @@ export function OpenApps({ sessionId, canvas }: { sessionId: string | undefined;
     api.listSessionApps(sessionId).then((list) => { if (!gone) setApps(list.data) }, () => undefined)
     return () => { gone = true }
   }, [sessionId, known])
-  const shown = apps.filter((a) => a.kind !== 'app' && !(canvas ?? []).some((g) => g.appId === a.app_id))
+  const shown = apps.filter((a) => a.kind !== 'app' && !standing.includes(a.app_id) && !(canvas ?? []).some((g) => g.appId === a.app_id))
   return (
     <>
       {shown.map((a) => {

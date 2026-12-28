@@ -1,4 +1,5 @@
 /** Reading a `publish_site` tool result from a tool view. Pure; no UI. */
+import { shownToolName } from './screen-tools'
 import type { PublishDestination, PublishSiteResult } from '@/api/types'
 import { hostName } from '@/publish/hosts'
 import type { MessageView } from './reducer'
@@ -8,7 +9,7 @@ type ToolView = Extract<MessageView, { kind: 'tool' }>
 export const PUBLISH_SITE = 'publish_site'
 
 export function isPublishSite(view: MessageView): view is ToolView {
-  return view.kind === 'tool' && view.name === PUBLISH_SITE
+  return view.kind === 'tool' && shownToolName(view.name) === PUBLISH_SITE
 }
 
 function object(value: unknown): Record<string, unknown> | undefined {

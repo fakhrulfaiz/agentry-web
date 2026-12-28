@@ -4,6 +4,10 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-28: A web page an agent made is shown in the chat as a picture of the page itself, with Open, Download and Full screen: HTML files it hands over, and those an answer wrote without saying so (one card for a site, none when more than three pages changed).
+- 2026-12-28: Apps that Claude Code or Codex show as a chat's brain appear in the chat. Before, their call was only a step.
+- 2026-12-28: The preview of an HTML file runs the page with its own styles, scripts and pictures beside it, locked away from Agentry; links to other pages of the site work. The Run scripts switch is gone.
+- 2026-12-28: Full screen of an app, page or canvas fills the screen and keeps a row with Exit; on an iPhone, which has no full screen for a part of a page, it covers the page.
 - 2026-12-28: **Chats stay live.** You see what Claude Code and other brains write while they write it, and each step as it happens, in the browser, the desktop app and bot chats. When a connection dies without a word (sleep, another network), the page notices and goes on where it was; no reload needed.
 - 2026-12-28: **Calmer answers.** What the agent says stays, and what it did in between is one quiet line ("Edited release.html, read 4 files") with small pictures of what it looked at. Press the line for the steps. "Always show steps" in Settings still opens them all.
 - 2026-12-28: **About this chat**, a panel at the right (the last icon above a chat, the ⋯ menu on a phone): where the chat works, the agent's to-do list with ticks, its helpers and the changed files.
