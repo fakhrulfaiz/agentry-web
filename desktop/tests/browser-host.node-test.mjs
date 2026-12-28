@@ -24,7 +24,7 @@ function fakeElectron() {
     destroy() { this.gone = true }
   }
   const session = { fromPartition(name) {
-    if (!sessions.has(name)) sessions.set(name, Object.assign(new EventEmitter(), { setPermissionRequestHandler(fn) { this.ask = fn }, setPermissionCheckHandler(fn) { this.check = fn }, getUserAgent: () => 'Mozilla/5.0 (X11) Chrome/152.0 Agentry/0.7.0 Electron/44.11.5 Safari/537.36', setUserAgent(text) { this.agent = text } }))
+    if (!sessions.has(name)) sessions.set(name, Object.assign(new EventEmitter(), { webRequest: { onBeforeRequest() {} }, setPermissionRequestHandler(fn) { this.ask = fn }, setPermissionCheckHandler(fn) { this.check = fn }, getUserAgent: () => 'Mozilla/5.0 (X11) Chrome/152.0 Agentry/0.7.0 Electron/44.11.5 Safari/537.36', setUserAgent(text) { this.agent = text } }))
     return sessions.get(name)
   } }
   return { BrowserWindow, session, windows, sessions }

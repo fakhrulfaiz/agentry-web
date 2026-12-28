@@ -3,8 +3,12 @@
 // Tool names and inputs follow Playwright MCP's, so the guidance an agent already has applies.
 import { createServer } from 'node:http'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { fileAddress, isFileAddress } from './browser-files.mjs'
 
-/** Only web pages: no file:, chrome:, devtools: or data: addresses for an agent to open. */
+/** The folder the chat works in, from the API with each request (percent-encoded). */
+export const FOLDER_HEADER = 'x-agentry-folder'
+
+/** A web page. Files are another matter (browser-files.mjs); chrome:, devtools: and data: addresses are never opened. */
 export function allowedUrl(text) {
   try {
     const url = new URL(text)
@@ -16,7 +20,7 @@ export function allowedUrl(text) {
 
 const REF = { type: 'string', description: 'Exact target element reference from the page snapshot' }
 export const TOOLS = [
-  { name: 'browser_navigate', description: 'Navigate to a URL', inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'The URL to navigate to' } }, required: ['url'] } },
+  { name: 'browser_navigate', description: 'Navigate to a URL, or to an HTML file in the working folder by its full path', inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'The URL to navigate to, or the full path of a file in the working folder' } }, required: ['url'] } },
   { name: 'browser_navigate_back', description: 'Go back to the previous page', inputSchema: { type: 'object', properties: {} } },
   { name: 'browser_snapshot', description: 'Capture an accessibility-style snapshot of the current page; better than a screenshot for acting on it', inputSchema: { type: 'object', properties: {} } },
   { name: 'browser_click', description: 'Click an element on the page', inputSchema: { type: 'object', properties: { element: { type: 'string', description: 'Human-readable element description' }, ref: REF }, required: ['ref'] } },
@@ -30,16 +34,18 @@ export const TOOLS = [
 const text = (value) => ({ content: [{ type: 'text', text: value }] })
 
 /**
- * @param {{ page(id: string, profile?: string): { navigate(url: string): Promise<string>, back(): Promise<string>, snapshot(): Promise<string>, click(ref: string): Promise<string>, type(ref: string, value: string, submit: boolean): Promise<string>, select(ref: string, values: string[]): Promise<string>, key(key: string): Promise<string>, screenshot(): Promise<string>, wait(input: { time?: number, text?: string }): Promise<string> } }} host
+ * @param {{ page(id: string, profile?: string, folder?: string): { navigate(url: string): Promise<string>, back(): Promise<string>, snapshot(): Promise<string>, click(ref: string): Promise<string>, type(ref: string, value: string, submit: boolean): Promise<string>, select(ref: string, values: string[]): Promise<string>, key(key: string): Promise<string>, screenshot(): Promise<string>, wait(input: { time?: number, text?: string }): Promise<string> } }} host
  */
 export function createToolRunner(host, { limitMs = 75_000 } = {}) {
-  const act = async (id, name, args, profile) => {
-    const page = host.page(id, profile)
+  const act = async (id, name, args, profile, folder) => {
+    const page = host.page(id, profile, folder)
     try {
       switch (name) {
-        case 'browser_navigate':
-          if (typeof args.url !== 'string' || !allowedUrl(args.url)) return { ...text('Only http and https addresses can be opened.'), isError: true }
-          return text(await page.navigate(args.url))
+        case 'browser_navigate': {
+          const url = typeof args.url !== 'string' ? undefined : allowedUrl(args.url) ? args.url : fileAddress(args.url, folder)
+          if (url === undefined) return { ...text(isFileAddress(args.url) ? 'This browser opens only pages, pictures and PDFs that are in the folder this chat works in. Copy the file there first.' : 'Only http and https addresses, and files in the working folder, can be opened.'), isError: true }
+          return text(await page.navigate(url))
+        }
         case 'browser_navigate_back': return text(await page.back())
         case 'browser_snapshot': return text(await page.snapshot())
         case 'browser_click': return text(await page.click(String(args.ref)))
@@ -55,15 +61,15 @@ export function createToolRunner(host, { limitMs = 75_000 } = {}) {
     }
   }
   // A page that never answers must not hold the agent's turn.
-  return async function run(id, name, args = {}, profile = id) {
+  return async function run(id, name, args = {}, profile = id, folder = undefined) {
     let timer
     const late = new Promise((resolve) => { timer = setTimeout(() => resolve({ ...text('The page did not answer in time. Try again or open another page.'), isError: true }), limitMs) })
-    try { return await Promise.race([act(id, name, args, profile), late]) } finally { clearTimeout(timer) }
+    try { return await Promise.race([act(id, name, args, profile, folder), late]) } finally { clearTimeout(timer) }
   }
 }
 
 /** One JSON-RPC message in, the reply out (`undefined` for a notification). */
-export async function answer(message, id, run, profile = id) {
+export async function answer(message, id, run, profile = id, folder = undefined) {
   const reply = (result) => ({ jsonrpc: '2.0', id: message.id, result })
   const fail = (code, msg) => ({ jsonrpc: '2.0', id: message.id, error: { code, message: msg } })
   if (message.id === undefined) return undefined
@@ -71,10 +77,12 @@ export async function answer(message, id, run, profile = id) {
     case 'initialize': return reply({ protocolVersion: message.params?.protocolVersion ?? '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'agentry-browser', version: '1' } })
     case 'ping': return reply({})
     case 'tools/list': return reply({ tools: TOOLS })
-    case 'tools/call': return reply(await run(id, String(message.params?.name), message.params?.arguments ?? {}, profile))
+    case 'tools/call': return reply(await run(id, String(message.params?.name), message.params?.arguments ?? {}, profile, folder))
     default: return fail(-32601, 'Method not found')
   }
 }
+
+const folderOf = (value) => { try { return typeof value === 'string' && value !== '' ? decodeURIComponent(value) : undefined } catch { return undefined } }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/
 
@@ -118,8 +126,9 @@ export async function startBrowserServer(host) {
       return res.writeHead(done ? 204 : 409).end()
     }
     const [profile, chat] = ids
+    const folder = folderOf(req.headers[FOLDER_HEADER])
     const batch = Array.isArray(parsed) ? parsed : [parsed]
-    const replies = (await Promise.all(batch.map((m) => answer(m, chat, run, profile)))).filter((r) => r !== undefined)
+    const replies = (await Promise.all(batch.map((m) => answer(m, chat, run, profile, folder)))).filter((r) => r !== undefined)
     if (replies.length === 0) return res.writeHead(202).end()
     return json(res, Array.isArray(parsed) ? replies : replies[0])
   }

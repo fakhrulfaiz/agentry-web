@@ -2,6 +2,7 @@
 // (or chat without a bot), so cookies and sign-ins stay between visits and never mix between bots, and two chats of one bot
 // never move each other's page. Controlled through scripts and real input events; nothing here opens a debugging port. `electron` is passed in so the rest can be tested without it.
 import { allowedUrl } from './browser-mcp.mjs'
+import { fileAddress } from './browser-files.mjs'
 
 // Runs in the page, in a script world of its own (the page cannot see or change it): numbers what a person could act on and
 // lists it with the visible text, going into shadow roots and frames of the same site. `globalThis.__refs` keeps the elements.
@@ -79,7 +80,7 @@ export function createBrowserHost(electron, options = {}) {
   const idleMs = options.idleMs ?? 10 * 60_000
   const maxOpen = options.maxOpen ?? 12
   const now = options.now ?? Date.now
-  /** @type {Map<string, { win: any, used: number, busy: number, url: string, note: string }>} one entry per chat */
+  /** @type {Map<string, { win: any, used: number, busy: number, url: string, note: string, folder?: string }>} one entry per chat */
   const pages = new Map()
   const prepared = new Set()
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -95,6 +96,11 @@ export function createBrowserHost(electron, options = {}) {
       sess.setPermissionCheckHandler(() => false)
       sess.setDevicePermissionHandler?.(() => false)
       sess.setUserAgent(plainUserAgent(sess.getUserAgent()))
+      // A file is read only for the chat whose folder it is in: also a picture, frame or script that a page asks for.
+      sess.webRequest.onBeforeRequest({ urls: ['file://*/*', 'file:///*'] }, (details, callback) => {
+        const entry = [...pages.values()].find((one) => isOpen(one) && one.win.webContents.id === details.webContentsId)
+        callback({ cancel: !entry || fileAddress(details.url, entry.folder) === undefined })
+      })
       // No save dialog on the person's screen and no files written behind their back.
       sess.on('will-download', (event, item, wc) => {
         event.preventDefault()
@@ -108,16 +114,17 @@ export function createBrowserHost(electron, options = {}) {
     const win = new BrowserWindow({ show: false, width: 1280, height: 800, webPreferences: { partition: profileOf(profile), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, disableDialogs: true } })
     const wc = win.webContents
     wc.setAudioMuted(true)
-    // Only web addresses, also when a page redirects or opens a window: no file:, no new windows (the page opens in place).
-    wc.setWindowOpenHandler(({ url }) => { if (allowedUrl(url)) setImmediate(() => { if (!wc.isDestroyed()) wc.loadURL(url).catch(() => {}) }); return { action: 'deny' } })
-    const guard = (event, url) => { if (!allowedUrl(url)) event.preventDefault() }
+    // Web addresses, and files of the chat's folder from a page that is one itself; also when a page redirects or opens a window. No new windows (the page opens in place).
+    const fits = (url) => allowedUrl(url) || (wc.getURL().startsWith('file:') && fileAddress(url, entry.folder) !== undefined)
+    wc.setWindowOpenHandler(({ url }) => { if (fits(url)) setImmediate(() => { if (!wc.isDestroyed()) wc.loadURL(url).catch(() => {}) }); return { action: 'deny' } })
+    const guard = (event, url) => { if (!fits(url)) event.preventDefault() }
     wc.on('will-navigate', guard)
     wc.on('will-redirect', guard)
     wc.on('will-prevent-unload', (event) => event.preventDefault()) // "Leave this page?" never keeps the agent on a page
     wc.on('select-client-certificate', (event, _url, _list, callback) => { event.preventDefault(); callback() })
     wc.on('login', (event) => event.preventDefault())
     wc.on('render-process-gone', () => { if (!win.isDestroyed()) win.destroy() })
-    const remember = () => { if (allowedUrl(wc.getURL())) entry.url = wc.getURL() }
+    const remember = () => { if (fits(wc.getURL())) entry.url = wc.getURL() }
     wc.on('did-navigate', remember)
     wc.on('did-navigate-in-page', remember)
     return win
@@ -143,8 +150,9 @@ export function createBrowserHost(electron, options = {}) {
   }
 
   /** The tools of one chat's page. `profile` is whose sign-ins it uses: a bot's chats share them but each has its own page. */
-  function page(id, profile = id) {
+  function page(id, profile = id, folder = undefined) {
     const entry = entryOf(id)
+    entry.folder = folder
     const wc = () => entry.win.webContents
     const inPage = (code) => wc().executeJavaScriptInIsolatedWorld(WORLD, [{ code }])
     const settle = async () => { for (let i = 0; i < 40 && wc().isLoading(); i++) await sleep(100); await sleep(150) }
