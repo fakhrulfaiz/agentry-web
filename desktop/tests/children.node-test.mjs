@@ -184,18 +184,15 @@ test('the API child gets the chosen workspace folder, and a change restarts it o
   } finally { await handle.stop() }
 })
 
-test('switching the API address restarts only the web child, which then talks to the chosen server; no key or token is in an environment', async () => {
+test('switching the place restarts neither child; no key or token is in an environment', async () => {
   const { handle } = await run(join(root, 'u8'))
   try {
     const apiPid = handle.pids().api
     const webPid = handle.pids().web
-    rmSync(join(out, 'web.json'))
     await handle.switchApi('https://hosted.example.com')
-    for (let i = 0; i < 100 && !existsSync(join(out, 'web.json')); i++) await new Promise((r) => setTimeout(r, 100))
-    for (let i = 0; i < 100 && handle.state().web !== 'up'; i++) await new Promise((r) => setTimeout(r, 100))
-    assert.equal(read('web.json').env.AGENTRY_API_URL, 'https://hosted.example.com')
+    assert.equal(handle.state().web, 'up')
     assert.equal(handle.pids().api, apiPid)
-    assert.notEqual(handle.pids().web, webPid)
+    assert.equal(handle.pids().web, webPid)
     assert.equal(handle.upstream(), 'https://hosted.example.com')
     for (const name of ['api.json', 'web.json']) assert.equal(JSON.stringify(read(name).env).includes(handle.launchToken), false)
     assert.match(handle.launchToken, /^[0-9a-f]{64}$/)

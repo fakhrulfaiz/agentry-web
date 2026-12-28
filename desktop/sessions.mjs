@@ -3,7 +3,7 @@
 //     JavaScript on requests to the local web server, and a short permission allow-list.
 //   - Every other session (the default one, a frame or preview someone opens) is blocked from the local web and API
 //     ports, so a page the person opens cannot talk to Agentry's own servers.
-import { HEADER } from './capability.mjs'
+import { HEADER, PLACE_HEADER } from './capability.mjs'
 
 /** What a window may ask for; camera, location, USB, HID, serial and the rest are refused. The microphone has its own rule (`speaks`). */
 export const ALLOWED_PERMISSIONS = new Set(['notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'])
@@ -55,14 +55,22 @@ export function createSessionGuard({ app, session, ports, token, share }) {
   }
   app.on('session-created', block)
   const webPort = ports[0]
+  const places = new Map() // partition -> the address of the Agentry its window shows
+  /** The headers with ours on them, whatever the page set under those names. */
+  const withOurs = (headers, place) => ({
+    ...Object.fromEntries(Object.entries(headers).filter(([name]) => ![HEADER, PLACE_HEADER].includes(name.toLowerCase()))),
+    [HEADER]: token,
+    ...(place ? { [PLACE_HEADER]: place } : {}),
+  })
   return {
     /** A session that already exists (the default one) gets the same block. */
     block,
-    /** The session of one connection. */
-    own(partition) {
+    /** The session of one connection; `place` is the address of its Agentry, remembered for later calls. */
+    own(partition, place) {
+      if (place) places.set(partition, place)
       const sess = session.fromPartition(partition)
       sess.webRequest.onBeforeRequest({ urls: loopbackUrls(ports) }, (_details, callback) => callback({}))
-      sess.webRequest.onBeforeSendHeaders({ urls: loopbackUrls([webPort]) }, (details, callback) => callback({ requestHeaders: { ...details.requestHeaders, [HEADER]: token } }))
+      sess.webRequest.onBeforeSendHeaders({ urls: loopbackUrls([webPort]) }, (details, callback) => callback({ requestHeaders: withOurs(details.requestHeaders, places.get(partition)) }))
       applyPermissions(sess, `http://127.0.0.1:${webPort}`)
       if (share && partition === share.partition) applyScreenShare(sess, `http://127.0.0.1:${webPort}`, share.desktopCapturer)
       return sess

@@ -372,7 +372,7 @@ function run() {
       return
     }
 
-    // Connections: This computer plus saved servers. The web child points at the active one; the window lives in
+    // Connections: This computer plus saved servers. The web child serves them all; the window lives in
     // that connection's own browser session.
     const ports = [Number(new URL(handle.webUrl).port), Number(new URL(handle.apiUrl).port)]
     guard = createSessionGuard({ app, session, ports, token: handle.launchToken, share: process.platform === 'linux' ? { partition: partitionFor(LOCAL_ID), desktopCapturer } : undefined })
@@ -384,7 +384,7 @@ function run() {
     const isDown = home.isServer() && !(await reachable(start.connection).catch(() => false))
     if (start.fellBack || home.isServer()) connections.setActive(start.connection.id)
     await handle.switchApi(start.connection.kind === 'server' ? start.connection.url : null)
-    guard.own(partitionFor(start.connection.id))
+    guard.own(partitionFor(start.connection.id), start.connection.kind === 'server' ? start.connection.url : handle.apiUrl)
 
     windows = createWindowController({
       BrowserWindow, shell, webUrl: handle.webUrl, preload: join(here, 'preload.cjs'), pagesDir: join(here, 'pages'), icon: join(here, 'assets', 'icon.png'),
@@ -398,7 +398,7 @@ function run() {
     manager = createManager({
       connections, handle, windows,
       cookies: (partition) => guard.own(partition).cookies,
-      prepare: (partition) => guard.own(partition),
+      prepare: (partition, place) => guard.own(partition, place),
       clearPartition: async (partition) => { const sess = session.fromPartition(partition); await sess.clearStorageData(); await sess.clearCache() },
       wake: () => home.wake(), isAwake: () => handle.isAwake(),
       onActivated: (c) => {

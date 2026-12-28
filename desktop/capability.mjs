@@ -3,9 +3,25 @@
 // In the child (guard.mjs installs this) every HTTP request and upgrade must carry the token in `x-agentry-launch`,
 // so a process that merely finds the loopback port, such as a bot's shell, gets 403. The shell's own window gets
 // the header from its Electron session below JavaScript; the web child adds it to its own calls to the local API.
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { timingSafeEqual } from 'node:crypto'
 
 export const HEADER = 'x-agentry-launch'
+/**
+ * The address of the Agentry a window shows (this computer's API or a server). The shell puts it on each window's
+ * requests below JavaScript, so one web server serves every place and a window's key only ever goes to its own.
+ */
+export const PLACE_HEADER = 'x-agentry-place'
+/** The place of the request being answered; the web app reads it by this name (src/server/agentry.ts). */
+const places = globalThis[Symbol.for('agentry.place')] ??= new AsyncLocalStorage()
+
+const isAddress = (value) => { try { return ['http:', 'https:'].includes(new URL(value).protocol) } catch { return false } }
+/** Takes the place out of a request's headers: the app sees it only through `places`. */
+function takePlace(req) {
+  const value = req.headers[PLACE_HEADER]
+  delete req.headers[PLACE_HEADER]
+  return typeof value === 'string' && isAddress(value) ? value : undefined
+}
 
 /** The first line of `stream` parsed as JSON; rejects when the stream ends first or nothing arrives in time. */
 export function readConfigLine(stream, timeoutMs = 10_000) {
@@ -75,8 +91,10 @@ export function installGate(http, token, { shared = [] } = {}) {
         b.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
         return true
       }
-    }
-    return original.call(this, event, a, b, ...rest)
+    } else return original.call(this, event, a, b, ...rest)
+    const place = takePlace(a)
+    const go = () => original.call(this, event, a, b, ...rest)
+    return place === undefined ? go() : places.run(place, go)
   }
   return () => { http.Server.prototype.emit = original }
 }
@@ -91,6 +109,8 @@ export function attachToken({ http, target = globalThis, token, origins }) {
     if (!wanted.has(origin)) return originalFetch(input, init)
     const headers = new Headers(init?.headers ?? (typeof input === 'object' && 'headers' in input ? input.headers : undefined))
     headers.set(HEADER, token)
+    const place = places.getStore()
+    if (place !== undefined) headers.set(PLACE_HEADER, place)
     return originalFetch(input, { ...init, headers })
   }
   const wrap = (name) => {
