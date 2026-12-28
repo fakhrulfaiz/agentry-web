@@ -24,6 +24,7 @@ import type { KanbanCard, KanbanStatus, OAIAgent, SandboxEnvironment } from '@/a
 import { codingLogo, type CodingTool } from '@/coding/tools'
 import { codingFace, sandboxName, toolName } from '@/kanban/coding'
 import { COLUMNS, bucketCards, dragAction, nextActions, type Column, type DragAction } from '@/kanban/columns'
+import { dueWords, labelColor } from '@/kanban/planning'
 import { ago } from '@/ui/sandboxes/overview'
 import { useSectionHref } from '@/ui/shell/section-href'
 import { AppLogo } from '@/ui/shared/AppLogo'
@@ -110,6 +111,8 @@ function CardView({ card, agents, tools, sandboxes, byId, onOpen, onMove }: {
   const progress = parentProgress(card, byId)
   const coding = card.coding ?? null
   const face = coding === null ? null : codingFace(card)
+  const due = dueWords(card)
+  const labels = card.labels ?? []
   return (
     <div
       draggable
@@ -129,9 +132,11 @@ function CardView({ card, agents, tools, sandboxes, byId, onOpen, onMove }: {
           )}
           {card.waiting_for != null && <Text type="supporting" color="secondary" maxLines={2}>Waiting for {card.waiting_for}</Text>}
           {card.status === 'blocked' && card.blocked_reason !== null && <Text type="supporting" color="secondary" maxLines={2}>{card.blocked_reason}</Text>}
-          {(progress !== null || card.priority > 0) && (
+          {labels.length > 0 && <HStack gap={1} wrap="wrap">{labels.map(label => <Token key={label} label={label} color={labelColor(label)} size="sm" />)}</HStack>}
+          {(progress !== null || card.priority > 0 || due !== null) && (
             <HStack gap={2} wrap="wrap" align="center">
               {card.priority > 0 && <Badge label={`P${String(card.priority)}`} variant="neutral" />}
+              {due !== null && (due.isLate ? <Token label={due.text} color="red" size="sm" /> : <Text type="supporting" color="secondary">{due.text}</Text>)}
               {progress !== null && <Text type="supporting" color="secondary">{progress}</Text>}
             </HStack>
           )}

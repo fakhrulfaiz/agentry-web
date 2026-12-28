@@ -6,13 +6,15 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { VStack } from '@astryxdesign/core/VStack'
 import type { SearchSource } from '@astryxdesign/core/Typeahead'
-import { ChatBubbleLeftIcon, Cog6ToothIcon, PencilSquareIcon, PlusIcon, SparklesIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, Cog6ToothIcon, PencilSquareIcon, PlusIcon, SparklesIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef } from 'react'
 import { api } from '@/api/client'
 import { BotIcon } from '@/ui/icons/BotIcon'
+import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { showSettings, SETTINGS_PAGES } from '@/ui/settings/settings-index'
 import { ago } from '@/ui/sandboxes/overview'
 import { askAgentryStore } from './ask-agentry-store'
@@ -43,7 +45,7 @@ function commands(botsOn: boolean, chatOn: boolean): CommandItem[] {
 const chatItem = (id: string, title: string, href: string, at: number, isBot: boolean, group: string): CommandItem => ({ id: `chat:${id}`, label: title || 'Untitled chat', auxiliaryData: { group, href, icon: isBot ? BotIcon : ChatBubbleLeftIcon, at } })
 
 /** Offers `known` at once and what the API finds a moment later. */
-function sourceOf(known: CommandItem[], botsOn: boolean, seen: (items: CommandItem[]) => void): SearchSource<CommandItem> {
+function sourceOf(known: CommandItem[], botsOn: boolean, steps: boolean, seen: (items: CommandItem[]) => void): SearchSource<CommandItem> {
   let latest = 0
   let recent: Promise<CommandItem[]> | undefined
   let bots: Promise<CommandItem[]> | undefined
@@ -62,7 +64,7 @@ function sourceOf(known: CommandItem[], botsOn: boolean, seen: (items: CommandIt
       if (mine !== latest) return []
       const everyBot = await people()
       const here = matching([...everyBot, ...known], query)
-      const found = await api.searchChats(query.trim()).then((list) => list.data.map((chat): CommandItem => {
+      const found = await api.searchChats(query.trim(), steps).then((list) => list.data.map((chat): CommandItem => {
         const bot = chat.bot_id === null ? undefined : everyBot.find((item) => item.id === `bot:${chat.bot_id}`)?.label
         const item = chatItem(chat.session_id, bot === undefined || chat.title === bot ? chat.title : [bot, chat.title].filter(Boolean).join(' · '), foundHref(chat), chat.at, chat.bot_id !== null, 'Chats')
         return chat.in === 'title' || chat.snippet === null ? item : { ...item, auxiliaryData: { ...item.auxiliaryData, said: { by: chat.in, text: chat.snippet } } }
@@ -83,7 +85,7 @@ function Row({ item, query }: { item: CommandItem; query: string }) {
           <Text maxLines={1}>{item.label}</Text>
           {said !== undefined && (
             <Text type="supporting" maxLines={1}>
-              {said.by === 'user' ? 'You: ' : ''}
+              {said.by === 'user' ? 'You: ' : said.by === 'step' ? 'Step: ' : ''}
               {marked(said.text, query).map((part, index) => (part.isMatch ? <Text key={index} type="supporting" weight="semibold" color="primary">{part.text}</Text> : part.text))}
             </Text>
           )}
@@ -114,12 +116,13 @@ function OpenMenu() {
   const router = useRouter()
   const botsOn = useFeature('bots')
   const chatOn = useFeature('chat')
+  const [looksIn, setLooksIn] = useStoredChoice('search-in', 'messages', ['messages', 'steps'])
   const items = useRef(new Map<string, CommandItem>())
   const query = useRef('')
   const source = useMemo(() => {
-    const inner = sourceOf(commands(botsOn, chatOn), botsOn, (shown) => { items.current = new Map(shown.map((item) => [item.id, item])) })
+    const inner = sourceOf(commands(botsOn, chatOn), botsOn, looksIn === 'steps', (shown) => { items.current = new Map(shown.map((item) => [item.id, item])) })
     return { ...inner, search: (text: string) => { query.current = text; return inner.search(text) } }
-  }, [botsOn, chatOn])
+  }, [botsOn, chatOn, looksIn])
   const pick = (id: string) => {
     const data = items.current.get(id)?.auxiliaryData
     commandMenu.set(false)
@@ -131,7 +134,17 @@ function OpenMenu() {
       isOpen
       onOpenChange={commandMenu.set}
       label="Search"
-      input={<CommandPaletteInput placeholder="Search chats, bots, pages and settings" />}
+      input={(
+        <CommandPaletteInput
+          placeholder="Search chats, bots, pages and settings"
+          endContent={(
+            <ToggleButton
+              label="Steps" size="sm" tooltip="Also search what agents did" icon={<Icon icon={WrenchScrewdriverIcon} size="sm" />}
+              isPressed={looksIn === 'steps'} onPressedChange={(isOn) => setLooksIn(isOn ? 'steps' : 'messages')}
+            />
+          )}
+        />
+      )}
       searchSource={source}
       value=""
       onValueChange={pick}

@@ -296,6 +296,10 @@ export interface AgentLearning {
   agent_id: string
   settings: AgentLearningSettings
   notes: AgentNote[]
+  /** Characters all active notes of a kind may hold together; an older API does not say. */
+  note_limits?: Record<AgentNote['kind'], number>
+  /** Learning that fails now; null or absent (an older API): it works, or was never tried. Times are unix seconds. */
+  trouble?: { failures: number; since: number; last: number; reason: string } | null
   skills: LearnedSkill[]
   /** Skills the curator archived; restore one to use it again. */
   archived?: LearnedSkill[]
@@ -530,6 +534,8 @@ export interface OAIAgentSession {
 
 /** One cycle of work inside a session. */
 export interface OAITurn {
+  /** A rewind took it back. */
+  taken_back?: true
   id: string
   object: 'agent.session.turn'
   session_id: string
@@ -581,6 +587,8 @@ export interface OAISubagent {
   plan?: PlanWindow[]
   /** Coding runs only: files the run changed. */
   changes?: ChangedFile[]
+  /** Coding runs only: web pages (HTML files) it wrote and did not hand over itself, relative to the workspace. */
+  pages?: string[]
 }
 
 export type CodingRunStatus = 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted'
@@ -809,6 +817,8 @@ export interface CommandRunResponse {
 
 /** One saved item, with the child id when it belongs to a subagent (`GET .../items`). */
 export type StoredSessionItem = OAISessionItem & {
+  /** A rewind took it back: the agent no longer has it. */
+  taken_back?: true
   subagent_id?: string
   /** Runs of coding agents only: the call that started the agent's own helper this item belongs to. */
   parent_call_id?: string
@@ -1058,7 +1068,8 @@ export interface UpdateBotParams {
 export interface FoundChat {
   session_id: string
   title: string
-  in: 'title' | 'user' | 'assistant'
+  /** `step`: in something the agent did (a tool call). */
+  in: 'title' | 'user' | 'assistant' | 'step'
   /** The piece of the message around the words; null when the title has them. */
   snippet: string | null
   at: number
@@ -1130,10 +1141,12 @@ export interface RoomPage {
   title?: string
 }
 
-/** The screen chosen for the bot to work on: its own desktop, or a window shared from the person's own computer. */
-export type RoomScreen = { kind: 'desktop' } | { kind: 'window'; window: string; title?: string; computer?: string }
+/** The screen chosen for the bot to work on: its own desktop, a window shared from the person's own computer, or that computer itself. */
+export type RoomScreen = { kind: 'desktop' } | { kind: 'computer'; computer: string } | { kind: 'window'; window: string; title?: string; computer?: string }
 
 export interface RoomMessage {
+  /** A rewind took the line back. */
+  taken_back?: true
   id: string
   object: 'room.message'
   room_id: string
@@ -1289,9 +1302,13 @@ export type OAISessionEvent =
   | { type: 'agent.session.subagent.closed'; event_id: string; session_id: string; subagent: OAISubagent }
   | { type: 'agent.session.subagent.item.added'; event_id: string; session_id: string; subagent_id: string; turn_id: string; item: StoredSessionItem }
   | { type: 'agent.session.subagent.item.done'; event_id: string; session_id: string; subagent_id: string; turn_id: string; item: StoredSessionItem }
+  // Live only: what the agent that answers the chat (Claude Code) writes or does now, before that is an item. Whole each time; empty once it is saved.
+  | { type: 'agent.session.writing'; event_id: string; session_id: string; text: string; doing?: { kind: 'thinking' } | { kind: 'tool'; name: string } }
   | { type: 'agent.session.job.updated'; event_id: string; session_id: string; job: OAIJob }
   | { type: 'agent.session.job.removed'; event_id: string; session_id: string; job_id: string }
   // Live only: an agent with learning on proposed (or saved) a skill or note after a turn.
+  // The chat went back to before a message: these items and turns are taken back.
+  | { type: 'agent.session.rewound'; event_id: string; session_id: string; item_id: string; item_ids: string[]; turn_ids: string[] }
   | { type: 'agent.session.learning.proposed'; event_id: string; session_id: string; agent_id: string; kind: 'skill' | 'note'; name?: string; preview: string; status: 'pending_review' | 'active' }
   // Live only: a tool call was allowed without asking, by the chat's approval level or an Always-allow entry.
   | { type: 'agent.session.approval.auto'; event_id: string; session_id: string; approval_id: string; tool_name: string; call_id?: string; prompt: string; decided_by: AutoAllowed; subagent_id?: string }
@@ -1362,7 +1379,22 @@ export interface TurnChangedFile {
   oversized?: true
 }
 
-/** The files a turn changed; `available: false` when nothing was recorded or the API restarted (kept in memory only). */
+/** The files a turn changed; `available: false` when nothing was recorded or the summary is gone. */
+/** What going back to before a message would take (`GET .../rewind`). */
+export interface RewindPreview {
+  messages: number
+  files: Array<{ path: string; display: string; added: number; deleted: number }>
+  total: number
+  can_restore: boolean
+  reason: 'summarised' | 'turn_running' | 'not_supported' | null
+}
+
+/** How to go back: whether the files changed since go back too. */
+export interface RewindChoice {
+  restore_files: boolean
+  force?: boolean
+}
+
 export interface TurnChanges {
   object: 'agent.session.turn.changes'
   turn_id: string
@@ -1373,6 +1405,8 @@ export interface TurnChanges {
   /** Changed files outside the workspace: counted, never listed. */
   outside: number
   files: TurnChangedFile[]
+  /** `ready`: the files can be put back; `undone`: they were; null or missing: neither. */
+  undo?: 'ready' | 'undone' | null
 }
 
 export interface TurnChangesListEntry {
@@ -2101,7 +2135,7 @@ export interface UsageLimits {
   warn_at: number
 }
 
-export type ProblemKind = 'turn_failed' | 'stalled' | 'waiting_long' | 'schedule_failed' | 'limit_reached' | 'limit_warning'
+export type ProblemKind = 'turn_failed' | 'stalled' | 'waiting_long' | 'schedule_failed' | 'limit_reached' | 'limit_warning' | 'learning_failed'
 export type ProblemAction = 'retry' | 'open' | 'stop' | 'run_now' | 'change_limit' | 'dismiss'
 
 export interface Problem {
@@ -2149,6 +2183,8 @@ export interface NotificationSettings {
   devices?: Array<{ id: string; name: string; added_at: number }>
   /** What a browser subscribes with. */
   push_key?: string
+  /** Whether a browser's notification has buttons. An older API leaves it out. */
+  buttons?: boolean
 }
 
 /** Body for `PUT /v1/agents/notifications`; every part is optional. */
@@ -2156,6 +2192,7 @@ export interface NotificationSettingsPatch {
   kinds?: Partial<Record<NotificationKind, boolean>>
   quiet_hours?: QuietHours | null
   destinations?: Array<{ binding_id: string; enabled: boolean }>
+  buttons?: boolean
 }
 
 export type PublishDestination = 'netlify' | 'vercel' | 'agentry'
@@ -2284,6 +2321,13 @@ export interface ModelProviderList {
   can_configure: boolean
 }
 
+/** The server's model for chat titles and learning; `model` null: each chat's own. */
+export interface SideModel {
+  model: string | null
+  provider: string | null
+  can_configure: boolean
+}
+
 export interface ModelProviderInput {
   api_key?: string
   base_url?: string
@@ -2328,6 +2372,10 @@ export interface KanbanCard {
   title: string
   body: string
   priority: number
+  /** Absent on an older API, like `due_on`. */
+  labels?: string[]
+  /** The day it should be done, `YYYY-MM-DD`. */
+  due_on?: string | null
   status: KanbanStatus
   /** Saved agent id that runs the card. */
   assignee: string | null
@@ -2353,6 +2401,8 @@ export interface CreateKanbanCardParams {
   title: string
   body?: string
   priority?: number
+  labels?: string[]
+  due_on?: string | null
   assignee?: string | null
   coding?: KanbanCoding | null
   parents?: string[]
@@ -2364,6 +2414,8 @@ export interface UpdateKanbanCardParams {
   title?: string
   body?: string
   priority?: number
+  labels?: string[]
+  due_on?: string | null
   assignee?: string | null
   coding?: KanbanCoding | null
   parents?: string[]

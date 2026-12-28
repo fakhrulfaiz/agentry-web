@@ -220,12 +220,10 @@ function FileView({
   useOpenFile(state.open && opensInCanvas(path) ? path : null)
   const choices = useMemo(() => renderersFor(basename(path)), [path])
   const [chosen, setChosen] = useState<RendererId | null>(null)
-  const [runScripts, setRunScripts] = useState(false)
   const [retry, setRetry] = useState(0)
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     setChosen(null)
-    setRunScripts(false)
   }, [path])
   const id = chosen ?? choices.default
   const previewId = choices.options.find((o) => SIDE[o] === 'preview')
@@ -255,9 +253,6 @@ function FileView({
           </div>
         </div>
         <div {...stylex.props(styles.actions)}>
-          {id === 'html' && (
-            <ToggleButton label="Run scripts" size="sm" tooltip="Let the page run its scripts. It still cannot reach this app." isPressed={runScripts} onPressedChange={setRunScripts} />
-          )}
           {switchable && (
             <ToggleButtonGroup label="View" size="sm" value={SIDE[id]} onChange={(v) => typeof v === 'string' && setChosen(v === 'preview' ? previewId! : codeId!)}>
               <ToggleButton value="preview" label="Preview" />
@@ -280,7 +275,7 @@ function FileView({
         <div {...stylex.props(styles.content)}>
           {isSheetFile(path) && chosen === null
             ? <FileCanvas key={path} sessionId={sessionId} path={path} reloadKey={reloadKey} />
-            : <RendererBody id={id} sessionId={sessionId} path={path} reloadKey={reloadKey + retry} wrap runScripts={runScripts} onMissing={onMissing} onRetry={() => setRetry((k) => k + 1)} />}
+            : <RendererBody id={id} sessionId={sessionId} path={path} reloadKey={reloadKey + retry} wrap onLink={actions.openFile} onMissing={onMissing} onRetry={() => setRetry((k) => k + 1)} />}
         </div>
       </div>
     </>

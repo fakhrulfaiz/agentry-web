@@ -11,7 +11,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { useState } from 'react'
 import { usePanelConversation } from '@/chat/panel-data'
 import { useOwnComputers } from '@/computers/use-own-computers'
-import { windowName } from '@/ui/computers/window-screen'
+import { allShared, sharedName } from '@/ui/computers/window-screen'
 import { WindowStage } from '@/ui/computers/WindowStage'
 
 export const WINDOW_VIEW = 'window'
@@ -28,11 +28,16 @@ export function WindowView({ sessionId }: { sessionId: string | null }) {
   const [choice, setChoice] = useState(() => choices.get(chat))
   /** Keep control when a dialog of the window in control opens. */
   const [take, setTake] = useState(false)
-  const windows = (list?.data ?? []).filter((computer) => computer.connected).flatMap((computer) => computer.windows.map((window) => ({ computer, window })))
+  const windows = (list?.data ?? []).filter((computer) => computer.connected).flatMap((computer) => allShared(computer).map((window) => ({ computer, window })))
+  /** What shows by itself; a whole screen only when the person picks it. */
+  const own = windows.filter(({ window }) => window.isScreen !== true)
   const after = usedScreen?.key ?? null
   const used = usedScreen?.screen.kind === 'window' ? usedScreen.screen.window : undefined
-  const chosen = choice !== undefined && choice.after === after ? windows.find(({ window }) => window.id === choice.id) : undefined
-  const current = chosen ?? windows.find(({ window }) => window.id === used) ?? windows.find(({ window }) => window.minimized !== true) ?? windows[0]
+  const picked = windows.find(({ window }) => window.id === choice?.id)
+  // The whole screen stays while the agent works in windows of that computer: they show there already.
+  const isOnIt = picked?.window.isScreen === true && used !== undefined && (own.find(({ window }) => window.id === used)?.computer.id ?? picked.computer.id) === picked.computer.id
+  const chosen = choice?.after === after || isOnIt ? picked : undefined
+  const current = chosen ?? own.find(({ window }) => window.id === used) ?? own.find(({ window }) => window.minimized !== true) ?? own[0]
   const go = (id: string, withControl = false) => {
     const next = { id, after }
     choices.set(chat, next)
@@ -40,15 +45,15 @@ export function WindowView({ sessionId }: { sessionId: string | null }) {
     setChoice(next)
   }
   if (list === null) return <Spinner label="Looking for your computers…" aria-label="Looking for your computers" />
-  if (current === undefined) {
+  if (windows.length === 0) {
     return <EmptyState title={list.data.length === 0 ? 'No computer connected' : 'No window shared'} description={list.data.length === 0 ? 'Connect one under Sandboxes.' : 'Tick a window in Agentry Link on your computer.'} headingLevel={2} />
   }
   return (
     <VStack gap={3} data-testid="window-view">
-      {windows.length > 1 && (
-        <Selector label="Window" isLabelHidden value={current.window.id} onChange={(id) => { if (id != null) go(id) }} options={windows.map(({ computer, window }) => ({ value: window.id, label: `${computer.name} · ${windowName(window)}` }))} />
+      {(windows.length > 1 || current === undefined) && (
+        <Selector label="Window" isLabelHidden value={current?.window.id} placeholder="Choose a screen" onChange={(id) => { if (id != null) go(id) }} options={windows.map(({ computer, window }) => ({ value: window.id, label: sharedName(computer, window) }))} />
       )}
-      <WindowStage key={current.window.id} computer={current.computer} shown={current.window} take={take} onOpen={(next, withControl) => go(next.id, withControl)} />
+      {current !== undefined && <WindowStage key={current.window.id} computer={current.computer} shown={current.window} take={take} onOpen={(next, withControl) => go(next.id, withControl)} />}
     </VStack>
   )
 }

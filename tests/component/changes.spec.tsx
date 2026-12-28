@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PreviewPanelProvider, usePreviewPanel } from '@/preview/store'
 import { ChangesCard } from '@/ui/chat/ChangesCard'
 import { DiffView } from '@/ui/preview/ChangesPanel'
+import '../helpers/dom'
 
 afterEach(() => {
   cleanup()
@@ -48,6 +49,56 @@ describe('ChangesCard', () => {
     expect(screen.getByText('Binary')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show changes in src/app.ts' }))
     expect(screen.getByTestId('active')).toHaveTextContent('view:diff:turn_1:1|app.ts (changes)')
+  })
+})
+
+describe('Undo on the card', () => {
+  const card = (undo: 'ready' | 'undone') => Response.json({
+    object: 'agent.session.turn.changes', turn_id: 'turn_1', available: true, total: 2, added: 4, deleted: 1, outside: 0, undo,
+    files: [{ index: 0, path: 'a.txt', display: 'a.txt', added: 4, deleted: 1 }, { index: 1, path: 'b.txt', display: 'b.txt', added: 0, deleted: 0 }],
+  })
+  const base = '/api/agentry/agents/sessions/s1/turns/turn_1/changes'
+
+  it('puts files back, asks about files changed since, and redoes', async () => {
+    const forced: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === base) return card('ready')
+      const { force } = JSON.parse(String(init?.body)) as { force: boolean }
+      if (url === `${base}/redo`) return card('ready')
+      forced.push(force)
+      return force ? card('undone') : Response.json({ error: { code: 'files_changed', message: 'x', files: ['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt', 'f.txt', 'g.txt'] } }, { status: 409 })
+    }))
+    render(<ChangesCard sessionId="s1" turnId="turn_1" completed />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo these changes' }))
+    await screen.findByText('7 files changed again after this')
+    expect(screen.getByText(/e\.txt and 2 more\s+Those later changes will be lost\./)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Put back anyway' }))
+    await screen.findByText('2 files put back')
+    expect(forced).toEqual([false, true])
+    fireEvent.click(screen.getByRole('button', { name: 'Redo these changes' }))
+    await screen.findByText('2 files changed')
+  })
+
+  it('offers to undo the later answers along with this one', async () => {
+    const sent: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === base) return card(sent.length > 1 ? 'undone' : 'ready')
+      sent.push(JSON.parse(String(init?.body)))
+      return sent.length > 1 ? card('undone') : Response.json({ error: { code: 'files_changed', message: 'x', files: ['a.txt'], answers: 3 } }, { status: 409 })
+    }))
+    render(<ChangesCard sessionId="s1" turnId="turn_1" completed />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo these changes' }))
+    await screen.findByText('Later answers changed these files too')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo all 3 answers' }))
+    await screen.findByText('2 files put back')
+    expect(sent).toEqual([{ force: false }, { force: false, later: true }])
+  })
+
+  it('has no button while the chat works', async () => {
+    routes({ [base]: () => card('ready') })
+    render(<ChangesCard sessionId="s1" turnId="turn_1" completed isWorking />)
+    await screen.findByText('2 files changed')
+    expect(screen.queryByRole('button', { name: 'Undo these changes' })).toBeNull()
   })
 })
 

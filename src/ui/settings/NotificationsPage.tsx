@@ -179,6 +179,14 @@ export function NotificationsPage({ onOpenChannels }: { onOpenChannels(): void }
                     />
                   ))}
                 </SettingList>
+                {settings.buttons !== undefined && (canHere || devices.length > 0) && (
+                  <SettingList label="Notifications on devices">
+                    <SettingRow
+                      title="Buttons in notifications"
+                      control={<Switch label="Buttons in notifications" isLabelHidden value={settings.buttons} isDisabled={busy} onChange={(value) => void save({ buttons: value })} />}
+                    />
+                  </SettingList>
+                )}
                 {places > 0 && <HStack gap={3} vAlign="center" wrap="wrap">
                   <Button label="Send a test" size="sm" variant="secondary" isLoading={testing} onClick={() => void sendTest()} />
                   {tested !== null && <Text type="supporting" color="secondary" role="status">{tested}</Text>}

@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OAIAgentSession, OAIRequiredAction, OAISessionEvent, OAISubagent, OAITurn } from '@/api/types'
 import { SEND_LIMIT_MS } from '@/api/client'
-import { useConversation } from '@/chat/use-conversation'
+import { SILENT_MS, useConversation } from '@/chat/use-conversation'
 import approvalTurn from '../fixtures/approval-turn.json'
 import delegation from '../fixtures/live/subagent.json'
 import twoTurns from '../fixtures/two-turns.json'
@@ -216,6 +216,42 @@ describe('useConversation', () => {
     expect(streamCalls()).toHaveLength(2)
     expect(lastEventIds()[1]).toBe('2')
     expect(result.current.connection).toBe('live')
+    unmount()
+  })
+
+  it('opens a stream again that went silent, without a word of reconnecting', async () => {
+    let say!: (text: string) => void
+    streams.push(() => {
+      const signal = fetchMock.mock.calls.at(-1)?.[1]?.signal
+      return new Response(new ReadableStream<Uint8Array>({
+        start(controller) {
+          say = (text) => controller.enqueue(encoder.encode(text))
+          signal?.addEventListener('abort', () => controller.error(new Error('aborted')))
+          say(sse(FRAMES.slice(0, 2)))
+        },
+      }), { status: 200 })
+    })
+    const { result, unmount } = renderHook(() => useConversation(SID))
+    await flush()
+    for (let i = 0; i < 8; i++) {
+      say(': ping\n\n')
+      await advance(15_000)
+    }
+    expect(streamCalls()).toHaveLength(1)
+    // The laptop slept: nothing comes any more, and nothing says so.
+    await advance(SILENT_MS)
+    expect(streamCalls()).toHaveLength(2)
+    expect(lastEventIds()[1]).toBe('2')
+    expect(result.current.connection).toBe('live')
+    unmount()
+  })
+
+  it('leaves a quiet stream of a server without signs of life alone', async () => {
+    streams.push(() => streamResponse(sse(FRAMES.slice(0, 2)), true))
+    const { unmount } = renderHook(() => useConversation(SID))
+    await flush()
+    await advance(SILENT_MS * 3)
+    expect(streamCalls()).toHaveLength(1)
     unmount()
   })
 

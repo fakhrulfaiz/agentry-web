@@ -21,7 +21,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { api, ApiError, isSignedOut, isUsageLimit } from '@/api/client'
 import { ReplyActions } from '@/ui/shared/ReplyActions'
 import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
-import type { Bot, BotReplay, OAIAgentSession, OAIApprovalAction, OAISubagent, RoomPage, RoomScreen } from '@/api/types'
+import type { Bot, BotReplay, OAIAgentSession, OAIApprovalAction, OAISubagent, RoomPage, RoomScreen, RewindChoice } from '@/api/types'
 import type { UserFile } from '@/chat/attachments'
 import { brainOf, isOutside, type Brain } from '@/coding/brain'
 import { Button } from '@astryxdesign/core/Button'
@@ -59,9 +59,13 @@ import { botPanel, type OpenReplay } from './panel-store'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
 import { MessageFiles } from '@/ui/chat/MessageFiles'
+import { TakenBack } from '@/ui/chat/TakenBack'
+import { UserMessage, type Rewinding } from '@/ui/chat/UserMessage'
 import { QuestionCard, isApprovalQuestion, typedAnswer } from '@/ui/chat/QuestionCard'
 import { ToNewest } from '@/ui/chat/StreamScrollButton'
 import { Thinking } from '@/ui/chat/Thinking'
+import { TurnRoom } from '@/ui/chat/TurnRoom'
+import { WritingNow } from '@/ui/chat/WritingNow'
 import { activityWords } from '@/chat/activity-words'
 import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { FormDialog } from '@/ui/shared/FormDialog'
@@ -117,7 +121,7 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive, onQu
         ? <QuestionCard key={view.id} action={view.action} answer={answer} />
         : <ApprovalCard key={view.id} action={view.action} answer={answer} ownerName={agentName} />)}
       {state.status === 'in_progress' && actions.length === 0 && (
-        <Thinking label={activityWords(state.items[state.items.length - 1])} />
+        state.writing ? <WritingNow writing={state.writing} /> : <Thinking label={activityWords(state.items[state.items.length - 1])} />
       )}
     </SignInHandoffContext.Provider>
   )
@@ -183,7 +187,7 @@ function replyEndingAt(lines: readonly RoomLine[], index: number, dividerBefore:
 
 const openWatchWithControl = () => { botPanel.open('watch'); screenControlRequest.ask() }
 
-function TranscriptLine({ line, group, reply, replay, botName, panelSessionId, queuedNote, onSendNow }: {
+function TranscriptLine({ line, group, reply, replay, botName, panelSessionId, queuedNote, onSendNow, onSend, rewind }: {
   line: RoomLine
   /** All the bot said up to here, when this line ends it. */
   reply?: string | undefined
@@ -197,6 +201,10 @@ function TranscriptLine({ line, group, reply, replay, botName, panelSessionId, q
   queuedNote?: string | undefined
   /** Gives a queued line to the running turn. */
   onSendNow?: (() => Promise<void>) | undefined
+  /** Sends a line of yours again (Retry, Edit); absent while the bot works. */
+  onSend?: ((text: string) => void) | undefined
+  /** Going back to before this line. */
+  rewind?: Rewinding | undefined
 }) {
   // A chat is just you and one bot: names and avatars on every line are noise.
   const fromBot = 'bot_id' in line.author
@@ -252,6 +260,23 @@ function TranscriptLine({ line, group, reply, replay, botName, panelSessionId, q
       </ChatSystemMessage>
     )
   }
+  const files = line.files?.map((file) => ({ id: file.id, name: file.name, bytes: file.bytes, mediaType: file.media_type }))
+  if (!fromBot && line.queued !== true) {
+    return (
+      <UserMessage
+        view={{ kind: 'user', id: line.id, text: line.text, ...(files === undefined ? {} : { files }) }}
+        group={group}
+        onSend={onSend}
+        rewind={rewind}
+        body={
+          <>
+            {files !== undefined && <MessageFiles files={files} />}
+            {line.text !== '' && <Markdown text={line.text} />}
+          </>
+        }
+      />
+    )
+  }
   return (
     <ChatMessage
       sender={fromBot ? 'assistant' : 'user'}
@@ -268,9 +293,7 @@ function TranscriptLine({ line, group, reply, replay, botName, panelSessionId, q
           ),
         })}
       >
-        {line.files !== undefined && (
-          <MessageFiles files={line.files.map((file) => ({ id: file.id, name: file.name, bytes: file.bytes, mediaType: file.media_type }))} />
-        )}
+        {files !== undefined && <MessageFiles files={files} />}
         {line.text !== '' && <Markdown text={line.text} />}
         {replay !== undefined && (
           <Button label={`Watch what ${botName ?? 'it'} did (${clockText(replay.replay.duration_seconds)})`} size="sm" variant="ghost" icon={<PlayCircleIcon />} onClick={() => botPanel.openReplay(replay)} />
@@ -447,10 +470,10 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
 
   /** Grows with every message of the person: the chat goes to its end then, wherever it was scrolled. */
   const [sentCount, setSentCount] = useState(0)
-  const send = async (text: string, files?: UserFile[]) => {
+  const send = async (text: string, files?: UserFile[], rewind?: RewindChoice & { message_id: string }) => {
     setLimitMessage(null)
     const question = openQuestion.current
-    if (question !== null && files === undefined && !text.trimStart().startsWith('@')) {
+    if (question !== null && rewind === undefined && files === undefined && !text.trimStart().startsWith('@')) {
       // A second line sent before the card goes is a new message, not a second answer.
       openQuestion.current = null
       try {
@@ -464,7 +487,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
     }
     setSentCount((count) => count + 1)
     try {
-      const result = await api.sendRoomMessage(roomId, text, { files, page: page?.(), screen: screenNow.current })
+      const result = await api.sendRoomMessage(roomId, text, { files, page: page?.(), screen: screenNow.current, rewind })
       announceBotRosterChanged()
       dispatch({ type: 'message', message: result.message, queued: result.queued })
       if (result.ambiguous) {
@@ -484,6 +507,8 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
     } catch (err) {
       if (isSignedOut(err)) return goToLogin()
       settleAwaiting()
+      // A refused rewind is said where the line is edited.
+      if (rewind !== undefined) throw err
       if (isUsageLimit(err)) setLimitMessage((err as ApiError).message)
       else dispatch({ type: 'error', message: err instanceof ApiError ? err.message : 'Could not send that line.' })
       // The composer gives the files back, so they need not be picked again.
@@ -604,6 +629,23 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
     activePresence: responder?.presence ?? 'available',
   })
 
+  const isWorking = state.room?.busy === true || awaitingResponse
+  const resend = isWorking ? undefined : (text: string) => void send(text)
+  const rewindFor = (line: RoomLine): Rewinding | undefined =>
+    line.role !== 'user' || 'bot_id' in line.author ? undefined : {
+      preview: () => api.roomRewindPreview(roomId, line.id),
+      send: (text, choice) => send(text, undefined, { ...choice, message_id: line.id }),
+    }
+  // Each folded line of taken-back messages goes before the first line written after them.
+  const takenBefore = new Map<number, ReactNode[]>()
+  for (const stretch of state.taken) {
+    const last = stretch.items.at(-1)!
+    const next = lines.findIndex((line) => line.created_at !== '' && line.created_at > last.created_at)
+    const at = next === -1 ? lines.length : next
+    const messages = stretch.items.flatMap((line) => (line.role === 'user' || line.role === 'assistant') && line.text !== '' ? [{ id: line.id, role: line.role, text: line.text }] : [])
+    takenBefore.set(at, [...(takenBefore.get(at) ?? []), <TakenBack key={`taken:${stretch.items[0]!.id}`} messages={messages} />])
+  }
+
   const takeControl = compact
     ? () => { if (dmBot !== undefined) { openWatchWithControl(); router.push(chatHref(dmBot.id, undefined, roomId)) } }
     : openWatchWithControl
@@ -637,6 +679,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
           {lines.flatMap((line, index) => {
             if (line.queued === true) return []
             const entries: ReactNode[] = []
+            entries.push(...(takenBefore.get(index) ?? []))
             for (const turn of teamsBefore.get(index) ?? []) entries.push(teamPicture(turn))
             for (const run of runsBefore.get(index) ?? []) entries.push(<CodingRunEntry key={`run:${run.id}`} sessionId={sessionId ?? ''} run={run} />)
             if (dividerBefore[index] === true) {
@@ -655,10 +698,13 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
                 botName={dmBot?.name}
                 panelSessionId={compact ? null : sessionId}
                 replay={!compact && replayByLine.has(line.id) && dmBot !== undefined ? { botId: dmBot.id, botName: dmBot.name, replay: replayByLine.get(line.id)! } : undefined}
+                onSend={resend}
+                rewind={rewindFor(line)}
               />,
             )
             return entries
           })}
+          {takenBefore.get(lines.length)}
           {greeting !== undefined && (
             <ChatMessage sender="assistant">
               <ChatMessageBubble><Markdown text={greeting} /></ChatMessageBubble>
@@ -688,6 +734,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
               queuedNote={state.approvals.length > 0 ? 'Queued · runs after you answer the card above' : 'Queued · runs when this turn ends'}
             />,
           ])}
+          {!compact && <TurnRoom at={sentCount} />}
         </ChatMessageList>
         </ReplacedApps.Provider>
       </ChatLayout>

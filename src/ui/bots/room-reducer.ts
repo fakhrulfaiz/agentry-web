@@ -4,6 +4,7 @@
  * the chat is drawn, so a reload never wipes them and they stay once the answer arrives.
  */
 import type { Bot, Room, RoomMessage } from '@/api/types'
+import { splitTaken, type TakenGroup } from '@/chat/taken'
 import { relayedBot } from '@/chat/delegation'
 import { isMiniApp, miniAppOf } from '@/chat/mini-app'
 import { isPublishSite, publishResultOf } from '@/chat/publish-site'
@@ -17,6 +18,8 @@ export interface RoomState {
   room: Room | null
   bots: Bot[]
   lines: RoomLine[]
+  /** The stretches of lines a rewind took back; they are in no other list. */
+  taken: TakenGroup<RoomLine>[]
   /** The open chat session's items, as its stream reports them. */
   session: { sessionId: string; botId: string; views: readonly MessageView[] } | null
   /** Approval action ids the open session still lists; a stored approval line alone may be answered. */
@@ -33,7 +36,7 @@ export type RoomAction =
   | { type: 'error'; message: string }
 
 export function initialRoomState(): RoomState {
-  return { room: null, bots: [], lines: [], session: null, approvals: [], error: null }
+  return { room: null, bots: [], lines: [], taken: [], session: null, approvals: [], error: null }
 }
 
 /** The turn-level identity shared by a stored reply and its live stream item. */
@@ -111,8 +114,9 @@ function rowsOf(views: readonly MessageView[], sessionId: string, botId: string,
 export function roomReducer(state: RoomState, action: RoomAction): RoomState {
   switch (action.type) {
     case 'loaded': {
-      const lines = action.messages.reduce<RoomLine[]>((acc, line) => upsert(acc, line), [])
-      return { ...state, room: action.room, bots: action.bots, lines, error: null }
+      const { live, taken } = splitTaken<RoomLine>(action.messages)
+      const lines = live.reduce<RoomLine[]>((acc, line) => upsert(acc, line), [])
+      return { ...state, room: action.room, bots: action.bots, lines, taken, error: null }
     }
     case 'clear-live':
       return { ...state, session: null, approvals: [] }

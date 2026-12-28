@@ -36,13 +36,15 @@
  * Reconnecting: when the stream ends or fails it is retried after 1s, doubling
  * to a 30s cap, always resending the last seen id. A connection that delivered
  * an event, or stayed open for `STABLE_CONNECTION_MS`, resets the delay. A
- * hidden tab coming back to the foreground retries at once. A 401 sends the
+ * hidden tab coming back to the foreground retries at once. A connection that died
+ * without a word is noticed by the server's signs of life (`: ping`): when they stop,
+ * it is opened again at once, without showing "Reconnecting…" first. A 401 sends the
  * user to `/login`; a 403 or 404 closes the stream and sets `closedReason`.
  */
 import type { UserFile } from './attachments'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { api, isSignedOut, type SettingsChange } from '@/api/client'
-import type { OAIAgentSession, OAIJob, OAISessionEvent, OAITurn, StoredSessionItem } from '@/api/types'
+import type { OAIAgentSession, OAIJob, OAISessionEvent, OAITurn, StoredSessionItem, RewindChoice } from '@/api/types'
 import {
   appendLocalUserMessage,
   applyEvent,
@@ -69,6 +71,11 @@ export const BACKOFF_START_MS = 1_000
 export const BACKOFF_CAP_MS = 30_000
 /** A connection that stayed open this long resets the backoff, even without events. */
 export const STABLE_CONNECTION_MS = 30_000
+/** The server speaks every 15 s: after this long without a word the connection is gone, though nothing said so (a laptop that slept, another network). */
+export const SILENT_MS = 40_000
+/** The same for a page that comes back into view or online, when a person looks at it. */
+export const SILENT_ON_RETURN_MS = 17_000
+export const CONNECT_MS = 20_000
 /** How long the session snapshot may hold back opening the stream. */
 export const SNAPSHOT_WAIT_MS = 5_000
 /** How many of the newest turns a reconnect reads. */
@@ -164,7 +171,7 @@ export function useConversation(
   connection: Connection
   closedReason: ClosedReason | null
   /** Sends a message, with the model / effort the user changed (if any). */
-  send(text: string, change?: SettingsChange, files?: UserFile[]): Promise<void>
+  send(text: string, change?: SettingsChange, files?: UserFile[], rewind?: RewindChoice & { item_id: string }): Promise<void>
   stop(): Promise<void>
   /** Takes back a message still being sent; `send` rejects with `aborted`. */
   cancelSend(): void
@@ -237,10 +244,25 @@ export function useConversation(
         wake = done
       })
 
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') wake?.()
+    // The open connection: when it said something last, and whether its server gives signs of life (an older one does not).
+    let line: AbortController | null = null
+    let heardAt = Date.now()
+    let hasPings = false
+    let isStale = false
+    const lookAt = (silent: number) => {
+      if (line === null || !hasPings || Date.now() - heardAt < silent) return
+      isStale = true
+      line.abort()
     }
-    document.addEventListener('visibilitychange', onVisibility)
+    const watch = setInterval(() => lookAt(SILENT_MS), 5_000)
+    const onReturn = () => {
+      if (document.visibilityState !== 'visible') return
+      wake?.()
+      lookAt(SILENT_ON_RETURN_MS)
+    }
+    document.addEventListener('visibilitychange', onReturn)
+    window.addEventListener('online', onReturn)
+    window.addEventListener('focus', onReturn)
 
     /** `early`: a read already started (with the first items read), else a new one. */
     const snapshot = async (early?: Promise<OAIAgentSession>) => {
@@ -363,12 +385,26 @@ export function useConversation(
       // No stream event can arrive before the first snapshot, so starting its read now is safe.
       let early: Promise<OAIAgentSession> | undefined = api.getSession(sessionId)
       early.catch(() => {})
-      const connect = () => fetch(streamUrl(sessionId), {
-        headers: { accept: 'text/event-stream', 'last-event-id': lastId },
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal,
-      })
+      const connect = async () => {
+        const control = new AbortController()
+        const stop = () => control.abort()
+        signal.addEventListener('abort', stop, { once: true })
+        if (signal.aborted) stop()
+        const late = setTimeout(stop, CONNECT_MS)
+        line = control
+        heardAt = Date.now()
+        hasPings = false
+        try {
+          return await fetch(streamUrl(sessionId), {
+            headers: { accept: 'text/event-stream', 'last-event-id': lastId },
+            credentials: 'same-origin',
+            cache: 'no-store',
+            signal: control.signal,
+          })
+        } finally {
+          clearTimeout(late)
+        }
+      }
       // The first stream request starts with the history read, so its round trip overlaps it. Its events are
       // only read (and applied) after the items and the snapshot, as before; the server just buffers them.
       let firstStream: Promise<Response> | undefined = connect()
@@ -414,7 +450,9 @@ export function useConversation(
             openedAt = Date.now()
             // Subagent events are never replayed: this read has what happened before the stream was open, the events what comes after.
             void loadSubagents()
-            for await (const message of readSse(res.body)) {
+            heardAt = Date.now()
+            for await (const message of readSse(res.body, () => { hasPings = true; heardAt = Date.now() })) {
+              heardAt = Date.now()
               let event: OAISessionEvent
               try {
                 event = JSON.parse(message.data) as OAISessionEvent
@@ -433,7 +471,13 @@ export function useConversation(
         } catch {
           // Network failure or abort; the loop condition decides.
         }
+        line = null
         if (signal.aborted) return
+        if (isStale) {
+          isStale = false
+          attempt = 0
+          continue
+        }
         setConnection('reconnecting')
         if (received || (openedAt !== null && Date.now() - openedAt >= STABLE_CONNECTION_MS)) attempt = 0
         const delay = Math.min(BACKOFF_START_MS * 2 ** attempt, BACKOFF_CAP_MS)
@@ -445,7 +489,10 @@ export function useConversation(
 
     return () => {
       abort.abort()
-      document.removeEventListener('visibilitychange', onVisibility)
+      clearInterval(watch)
+      document.removeEventListener('visibilitychange', onReturn)
+      window.removeEventListener('online', onReturn)
+      window.removeEventListener('focus', onReturn)
     }
   }, [sessionId, onSignedOut])
 
@@ -460,14 +507,15 @@ export function useConversation(
 
   const sending = useRef<AbortController | null>(null)
   const send = useCallback(
-    async (text: string, change?: SettingsChange, files?: UserFile[]) => {
+    async (text: string, change?: SettingsChange, files?: UserFile[], rewind?: RewindChoice & { item_id: string }) => {
       const control = new AbortController()
       sending.current = control
-      dispatch({ type: 'local-user', text, files })
+      // A rewind takes rows away first: the stream shows that and the new message, in that order.
+      if (rewind === undefined) dispatch({ type: 'local-user', text, files })
       try {
-        await guard(() => api.sendMessage(sessionId, text, change, files, control.signal))
+        await guard(() => api.sendMessage(sessionId, text, change, files, control.signal, rewind))
       } catch (error) {
-        dispatch({ type: 'drop-local', text })
+        if (rewind === undefined) dispatch({ type: 'drop-local', text })
         throw error
       } finally {
         if (sending.current === control) sending.current = null

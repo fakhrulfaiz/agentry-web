@@ -5,7 +5,7 @@
  * scaled to the box's width. It is inert (no clicks, no focus), and the frame is only made once scrolled into view.
  */
 import * as stylex from '@stylexjs/stylex'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { AppKind } from '@/chat/mini-app'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { thumbGrid } from '@/chat/sheet'
@@ -50,7 +50,12 @@ export function AppThumb({ title, html, kind }: { title: string; html: string; k
   return kind === 'sheet' ? <SheetThumb html={html} /> : <FrameThumb title={title} html={html} kind={kind} />
 }
 
-function FrameThumb({ title, html, kind }: { title: string; html: string; kind: AppKind }) {
+const FrameThumb = ({ title, html, kind }: { title: string; html: string; kind: AppKind }) => (
+  <ScaledPicture><AppFrame title={title} html={html} kind={kind} fill /></ScaledPicture>
+)
+
+/** Anything laid out at 1280x720, shown small and still. Made only once scrolled into view. */
+export function ScaledPicture({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const [seen, setSeen] = useState(false)
   const [scale, setScale] = useState(0)
@@ -84,7 +89,7 @@ function FrameThumb({ title, html, kind }: { title: string; html: string; kind: 
     <div ref={box} inert aria-hidden {...stylex.props(styles.box)}>
       {seen && (
         <div {...stylex.props(styles.stage, styles.scale(scale))}>
-          <AppFrame title={title} html={html} kind={kind} fill />
+          {children}
         </div>
       )}
     </div>

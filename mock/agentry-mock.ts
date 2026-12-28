@@ -265,6 +265,22 @@ function userMessage(s: MockSession, turnId: string, text: string, attached: OAI
   s.items.push({ id: `item_msg_${s.seq}`, type: 'message', role: 'user', content, status: 'completed', turn_id: turnId })
 }
 
+/** What a rewind to before `itemId` takes: that item and everything after it. */
+function takenFrom(s: MockSession, itemId: string): MockSession['items'] {
+  const at = s.items.findIndex((item) => item.id === itemId && item.type === 'message' && item.role === 'user')
+  if (at === -1) throw new HttpError(404, 'resource_not_found', `No message '${itemId}'`)
+  return s.items.slice(at).filter((item) => !item.taken_back)
+}
+
+function takeBack(s: MockSession, itemId: string): void {
+  if (s.turn) throw new HttpError(409, 'turn_running', 'The chat is still working')
+  const taken = takenFrom(s, itemId)
+  for (const item of taken) item.taken_back = true
+  const turnIds = [...new Set(taken.flatMap((item) => ('turn_id' in item && item.turn_id !== null ? [item.turn_id] : [])))]
+  for (const turn of s.turns) if (turnIds.includes(turn.id)) turn.taken_back = true
+  emit(s, { type: 'agent.session.rewound', session_id: s.id, item_id: itemId, item_ids: taken.map((item) => item.id), turn_ids: turnIds } as WireBody)
+}
+
 // ---------- scripted turns ----------
 
 function wait(ms: number, signal: AbortSignal): Promise<void> {
@@ -815,6 +831,8 @@ function postEvents(s: MockSession, body: Record<string, unknown>): void {
         const text = inputText(event.input)
         const attached = attachedParts(event.input)
         if (!text && attached.length === 0) throw new HttpError(400, 'invalid_request_error', 'message input is empty')
+        const rewind = event.rewind as { item_id?: string } | undefined
+        if (rewind?.item_id !== undefined) takeBack(s, rewind.item_id)
         if (s.turn) userMessage(s, s.turn.turn.id, text, attached)
         else startTurn(s, text, attached)
         break
@@ -1570,6 +1588,11 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (parts.length === 5 && d === 'commands' && method === 'POST') {
       const body = await readJson(req)
       return send(res, 200, runCommand(s, e, typeof body.input === 'string' ? body.input : ''))
+    }
+    if (parts.length === 4 && d === 'rewind' && method === 'GET') {
+      const itemId = url.searchParams.get('item_id') ?? ''
+      const messages = takenFrom(s, itemId).filter((item) => item.type === 'message').length
+      return send(res, 200, { object: 'agent.session.rewind', item_id: itemId, messages, files: [], total: 0, can_restore: false, reason: s.turn ? 'turn_running' : null })
     }
     if (parts.length === 4 && d === 'items' && method === 'GET') return send(res, 200, list(s.items, url))
     if (parts.length === 4 && d === 'turns' && method === 'GET') return send(res, 200, list(s.turns, url))

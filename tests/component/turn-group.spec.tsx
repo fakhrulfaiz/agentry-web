@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { OAITurn } from '@/api/types'
 import type { MessageView } from '@/chat/reducer'
-import { groupTurns } from '@/ui/chat/group-turns'
+import { groupTurns, isQuiet } from '@/ui/chat/group-turns'
 import { currentStepLabel, groupLabel, runningLabel, TurnGroup } from '@/ui/chat/TurnGroup'
 
 afterEach(cleanup)
@@ -45,16 +45,16 @@ describe('groupTurns', () => {
       { kind: 'user', id: 'u', text: 'go' },
       { kind: 'tool', id: 'c1', callId: 'c1', name: 'command', args: {}, status: 'done' },
       { kind: 'tool', id: 'c2', callId: 'c2', name: 'sandbox_exec', args: {}, status: 'done' },
-      { kind: 'tool', id: 'w1', callId: 'w1', name: 'write', args: {}, status: 'done' },
-      { kind: 'tool', id: 'e1', callId: 'e1', name: 'edit', args: {}, status: 'done' },
+      { kind: 'tool', id: 'w1', callId: 'w1', name: 'write', args: { path: 'a.md' }, status: 'done' },
+      { kind: 'tool', id: 'e1', callId: 'e1', name: 'edit', args: { path: 'b.md' }, status: 'done' },
       { kind: 'assistant', id: 'a', text: 'Done', streaming: false },
     ]
     const of = new Map(views.slice(1).map((v) => [v.id, 't1']))
     const g = groupTurns(views, of, [turn('completed')])[1]
-    expect(groupLabel(g as never)).toBe('Worked for 2m 5s · 2 commands · 2 files edited')
+    expect(groupLabel(g as never)).toBe('Ran 2 commands, edited 2 files · 2m 5s')
   })
   it('reads "Thought for" when the turn only reasoned', () => {
-    expect(groupLabel({ thinking: true, commands: 0, edits: 0, subagents: 0, tools: 0, steps: 1, seconds: 12 })).toBe('Thought for 12s')
+    expect(groupLabel({ views: [items[1]!], seconds: 12 })).toBe('Thought for 12s')
   })
   it('leaves a single quick tool call as one line, and keeps a failed tool visible', () => {
     const one: MessageView[] = [{ kind: 'user', id: 'u', text: 'go' }, { kind: 'tool', id: 't', callId: 'c', name: 'ls', args: {}, status: 'done' }, { kind: 'assistant', id: 'a', text: 'ok', streaming: false }]
@@ -71,10 +71,22 @@ describe('groupTurns', () => {
     const entries = groupTurns(withConnect, new Map([...turnOf, ['c', 't1']]), [turn('completed')])
     expect(entries.map((e) => (e.type === 'group' ? 'group' : e.view.id))).toEqual(['u', 'group', 'c', 'a'])
   })
+  it('keeps what the agent said between its steps, with a group for each stretch', () => {
+    const tool = (id: string): MessageView => ({ kind: 'tool', id, callId: id, name: 'command', args: {}, status: 'done' })
+    const said = (id: string): MessageView => ({ kind: 'assistant', id, text: id, streaming: false })
+    const views: MessageView[] = [items[0]!, tool('c1'), tool('c2'), said('First'), tool('c3'), tool('c4'), said('Then')]
+    const of = new Map(views.slice(1).map((v) => [v.id, 't1']))
+    const shape = (status: OAITurn['status']) => groupTurns(views, of, [turn(status)], { live: true }).map((e) => (e.type === 'group' ? groupLabel(e) : e.view.id))
+    // No time on either: neither is all of the turn's work.
+    expect(shape('completed')).toEqual(['u', 'Ran 2 commands', 'First', 'Ran 2 commands', 'Then'])
+    const going = groupTurns(views, of, [turn('in_progress')], { live: true })
+    expect(going.some((e) => e.type === 'group' && e.running)).toBe(false)
+    expect(isQuiet(going)).toBe(true)
+  })
   it('folds a finished turn above its final answer', () => {
     const entries = groupTurns(items, turnOf, [turn('completed')])
     expect(entries.map((e) => (e.type === 'group' ? 'group' : e.view.id))).toEqual(['u', 'group', 'a'])
-    expect(groupLabel(entries[1] as never)).toBe('Worked for 2m 5s · 1 tool')
+    expect(groupLabel(entries[1] as never)).toBe('Searched files · 2m 5s')
   })
 })
 
@@ -85,8 +97,8 @@ describe('TurnGroup', () => {
     let open = false
     const view = () => <TurnGroup group={group} open={open} onOpenChange={(o) => { open = o; rerender(view()) }}><p>inside</p></TurnGroup>
     const { rerender } = render(view())
-    expect(screen.getByText('Worked for 2m 5s · 1 tool')).toBeInTheDocument()
-    const trigger = screen.getByRole('button', { name: /Worked for/ })
+    expect(screen.getByText('Searched files · 2m 5s')).toBeInTheDocument()
+    const trigger = screen.getByRole('button', { name: /Searched files/ })
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')

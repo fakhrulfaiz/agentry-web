@@ -62,6 +62,10 @@
  * arrives later and must stay above it). The call's item, or the turn's end,
  * removes it. A gap in the offsets marks it `broken`: no more text is taken.
  *
+ * Taken back: after a rewind the items, turns and helpers it took are left out
+ * of `items`, `log`, `turns` and `subagents`, so every panel follows. Their
+ * items stay in `taken` for the folded line.
+ *
  * Required actions: durable status frames own `function_call` and
  * `environment_connection` actions. Approval and question actions only ever
  * travel on ephemeral frames (backend Task 6, provisional), so only an
@@ -71,6 +75,7 @@
  */
 import type { AutoAllowed, ConnectRequest, OAIOutputImagePart } from '@/api/types'
 import type { UserFile } from './attachments'
+import { splitTaken, type TakenGroup } from './taken'
 import { delegationAsk, helperReport, isOwnHelper } from './delegation'
 import type {
   OAIRequiredAction,
@@ -120,6 +125,8 @@ export type MessageView =
     usage?: RunUsage | null
     plan?: PlanWindow[]
     changes?: ChangedFile[]
+    /** Web pages (HTML files) the run wrote. */
+    pages?: string[]
     /** The task as given, when the call or a direct send carries it (cards of `delegate` and coding runs show its first line). */
     titled?: boolean
     /** The run was sent straight to the tool with `@`: no call of the model started it. */
@@ -158,6 +165,8 @@ export interface ConversationState {
   status: SessionStatus
   items: MessageView[]
   liveCalls: LiveCall[]
+  /** What the agent writes or does now, before that is an item (live `writing` events). */
+  writing?: Writing | undefined
   lastEventId: string | null
   seen: ReadonlySet<string>
   /** View id → turn id, for chronological insertion. */
@@ -166,8 +175,12 @@ export interface ConversationState {
   openTurn: string | null
   /** Top-level turn records, oldest first. */
   turns: OAITurn[]
-  /** The saved-items list (`GET .../items`, then streamed items upserted by id). */
+  /** The saved-items list (`GET .../items`, then streamed items upserted by id), without what was taken back. */
   log: StoredSessionItem[]
+  /** What rewinds took back, by where it was. */
+  taken: TakenGroup<StoredSessionItem>[]
+  /** Ids of taken-back items and turns: a replayed frame never brings one back. */
+  takenIds: ReadonlySet<string>
   /** The latest subagent runs as read (for the trajectory). */
   subagents: SubagentActivity[]
   /** Background jobs (`GET .../jobs`, then `agent.session.job.*` events), oldest first. */
@@ -177,6 +190,9 @@ export interface ConversationState {
   /** Call id → who allowed it without asking (live `approval.auto` events; kept for cards that show later). */
   autoAllowed: ReadonlyMap<string, AutoAllowed>
 }
+
+/** `doing`: what it does that is not a step yet. */
+export interface Writing { text: string; doing?: { kind: 'thinking' } | { kind: 'tool'; name: string } }
 
 type ToolView = Extract<MessageView, { kind: 'tool' }>
 type ActionView = Extract<MessageView, { kind: 'action' }>
@@ -194,7 +210,7 @@ export interface SubagentActivity {
 export const LOCAL_PREFIX = 'local:'
 
 export function initialState(sessionId: string): ConversationState {
-  return { sessionId, status: 'idle', items: [], liveCalls: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], subagents: [], jobs: [], learning: [], autoAllowed: new Map() }
+  return { sessionId, status: 'idle', items: [], liveCalls: [], lastEventId: null, seen: new Set(), turnOf: new Map(), openTurn: null, turns: [], log: [], taken: [], takenIds: new Set(), subagents: [], jobs: [], learning: [], autoAllowed: new Map() }
 }
 
 /**
@@ -203,8 +219,10 @@ export function initialState(sessionId: string): ConversationState {
  * Afterwards the views follow the log order (see `inLogOrder`).
  */
 export function applyItems(s: ConversationState, items: StoredSessionItem[]): ConversationState {
-  let next: ConversationState = { ...s, log: items }
-  const top = items.filter((item) => !item.subagent_id)
+  const split = splitTaken(items)
+  const gone = new Set(split.taken.flatMap((group) => group.items.map((item) => item.id)))
+  let next: ConversationState = drop({ ...s, log: split.live, taken: split.taken }, gone)
+  const top = split.live.filter((item) => !item.subagent_id)
   for (const item of top) next = applyItem(next, item, true)
   return settleReasoning(actionsLast(inLogOrder(next, top)))
 }
@@ -225,6 +243,7 @@ const TERMINAL_TURN = new Set<OAITurn['status']>(['completed', 'failed', 'cancel
  */
 function upsertTurn(s: ConversationState, turn: OAITurn): ConversationState {
   if (turn.subagent_id) return s
+  if (turn.taken_back || s.takenIds.has(turn.id)) return drop(s, new Set([turn.id]))
   const index = s.turns.findIndex((t) => t.id === turn.id)
   const current = index === -1 ? undefined : s.turns[index]
   if (current && TERMINAL_TURN.has(current.status) && !TERMINAL_TURN.has(turn.status)) return s
@@ -274,8 +293,53 @@ export function mergeSubagents(s: ConversationState, read: SubagentActivity[]): 
   return applySubagents(s, [...merged, ...s.subagents.filter((run) => !ids.has(run.subagent.id))])
 }
 
+/** Leaves out everything of these ids (items and turns) that is shown. */
+function drop(s: ConversationState, ids: ReadonlySet<string>): ConversationState {
+  if (ids.size === 0) return s
+  const takenIds = new Set([...s.takenIds, ...ids])
+  const items = s.items.filter((v) => !takenIds.has(v.id) && !takenIds.has(s.turnOf.get(v.id) ?? ''))
+  const turns = s.turns.filter((turn) => !takenIds.has(turn.id))
+  return { ...s, takenIds, items, turns, openTurn: s.openTurn !== null && takenIds.has(s.openTurn) ? null : s.openTurn }
+}
+
+/** A rewind: the items it names move from the log to `taken`. */
+function rewound(s: ConversationState, itemIds: readonly string[], turnIds: readonly string[]): ConversationState {
+  const ids = new Set(itemIds)
+  // The log and the earlier stretches put back in order, then split again.
+  const all: StoredSessionItem[] = []
+  const under = (after: string | null): void => {
+    for (const item of s.taken.filter((group) => group.after === after).flatMap((group) => group.items)) all.push(item)
+  }
+  under(null)
+  for (const item of s.log) {
+    all.push(ids.has(item.id) ? { ...item, taken_back: true } : item)
+    under(item.id)
+  }
+  const split = splitTaken(all)
+  const next = drop({ ...s, log: split.live, taken: split.taken }, new Set([...itemIds, ...turnIds]))
+  const runs = next.subagents.filter((run) => isTakenRun(split.taken, run.subagent)).map((run) => run.subagent.id)
+  const hidden = new Set(runs.map(directUserId))
+  return {
+    ...next,
+    items: next.items.filter((v) => !hidden.has(v.id) && !(v.kind === 'subagent' && runs.includes(v.subagentId))),
+    subagents: next.subagents.filter((run) => !runs.includes(run.subagent.id)),
+  }
+}
+
+/** A helper or run that a taken-back answer started. */
+function isTakenRun(taken: ConversationState['taken'], subagent: OAISubagent): boolean {
+  return taken.some(({ items }) => {
+    if (items.some((item) => item.type === 'function_call_output' && item.output.includes(subagent.id))) return true
+    if (subagent.direct !== true) return false
+    // Sent straight to a tool, so no call names it: it goes by when it was made.
+    const times = items.flatMap((item) => ('timing' in item && item.timing?.completed_at_ms !== undefined ? [item.timing.completed_at_ms / 1000] : []))
+    return subagent.created_at >= Math.floor(Math.min(...times)) && subagent.created_at <= Math.max(...times)
+  })
+}
+
 /** Upserts one card per subagent with its live status and timing. */
-export function applySubagents(s: ConversationState, children: SubagentActivity[]): ConversationState {
+export function applySubagents(s: ConversationState, read: SubagentActivity[]): ConversationState {
+  const children = read.filter((run) => !isTakenRun(s.taken, run.subagent))
   let next: ConversationState = { ...s, subagents: children }
   for (const { subagent, turns } of children) {
     const last = turns.at(-1)
@@ -363,7 +427,22 @@ export function applyEvent(s: ConversationState, e: { id?: string; event: OAISes
     seen.add(e.id)
     next = { ...s, seen, lastEventId: e.id }
   }
-  return settleReasoning(actionsLast(reduce(next, e.event, e.id === undefined)))
+  const after = settleReasoning(actionsLast(reduce(next, e.event, e.id === undefined)))
+  return after.writing !== undefined && endsWriting(e.event) ? { ...after, writing: undefined } : after
+}
+
+/** The words themselves are here now, or the turn is over. */
+function endsWriting(event: OAISessionEvent): boolean {
+  switch (event.type) {
+    case 'agent.session.idle': case 'agent.session.failed':
+    case 'agent.session.turn.completed': case 'agent.session.turn.failed': case 'agent.session.turn.cancelled':
+    case 'agent.session.turn.output_text.delta': case 'agent.session.turn.output_text.done':
+      return true
+    case 'agent.session.turn.item.added': case 'agent.session.turn.item.done':
+      return event.item.type === 'message' && event.item.role === 'assistant'
+    default:
+      return false
+  }
 }
 
 /**
@@ -430,7 +509,7 @@ export function isAtOrBefore(id: string, last: string | null): boolean {
 
 /** Upserts a streamed top-level item into `log` by id (subagent items stay in `subagents`). */
 function upsertLog(s: ConversationState, item: StoredSessionItem): ConversationState {
-  if (item.subagent_id) return s
+  if (item.subagent_id || item.taken_back || s.takenIds.has(item.id)) return s
   const index = s.log.findIndex((i) => i.id === item.id)
   if (index === -1) return { ...s, log: [...s.log, item] }
   // The event of a message had no times before the API of 2026-12-26; the ones read with the history stay.
@@ -512,20 +591,26 @@ function reduce(s: ConversationState, event: OAISessionEvent, ephemeral: boolean
       return upsertJob(s, event.job)
     case 'agent.session.job.removed':
       return s.jobs.some((j) => j.id === event.job_id) ? { ...s, jobs: s.jobs.filter((j) => j.id !== event.job_id) } : s
+    case 'agent.session.rewound':
+      return rewound(s, event.item_ids, event.turn_ids)
     case 'agent.session.learning.proposed':
       if (s.learning.some((n) => n.id === event.event_id)) return s
       return { ...s, learning: [...s.learning, { id: event.event_id, agentId: event.agent_id, kind: event.kind, name: event.name, preview: event.preview, status: event.status }] }
+    case 'agent.session.writing':
+      return { ...s, writing: event.text === '' && event.doing === undefined ? undefined : { text: event.text, ...(event.doing ? { doing: event.doing } : {}) } }
     case 'agent.session.tool_call.delta':
       return applyCallDelta(s, event)
     case 'agent.session.approval.auto':
       return applyAutoAllowed(s, event.call_id, event.decided_by)
     case 'agent.session.turn.output_text.delta': {
       const current = find(s.items, event.item_id)
+      if (s.takenIds.has(event.item_id)) return s
       if (current?.kind === 'assistant' && !current.streaming) return s // replay of a finished message
       const text = (current?.kind === 'assistant' ? current.text : '') + event.delta
       return placeAssistant(s, { kind: 'assistant', id: event.item_id, text, streaming: true }, event.turn_id)
     }
     case 'agent.session.turn.output_text.done': {
+      if (s.takenIds.has(event.item_id)) return s
       const current = find(s.items, event.item_id)
       const streaming = current?.kind === 'assistant' ? current.streaming : true
       return placeAssistant(s, { kind: 'assistant', id: event.item_id, text: event.text, streaming }, event.turn_id)
@@ -631,6 +716,7 @@ function runExtras(subagent: OAISubagent): Pick<SubagentView, 'runStatus' | 'fai
     ...(subagent.usage === undefined ? {} : { usage: subagent.usage }),
     ...(subagent.plan === undefined ? {} : { plan: subagent.plan }),
     ...(subagent.changes === undefined ? {} : { changes: subagent.changes }),
+    ...(subagent.pages === undefined ? {} : { pages: subagent.pages }),
   }
 }
 
@@ -687,6 +773,7 @@ function placeSubagentView(
     ...(previous?.usage === undefined ? {} : { usage: previous.usage }),
     ...(previous?.plan === undefined ? {} : { plan: previous.plan }),
     ...(previous?.changes === undefined ? {} : { changes: previous.changes }),
+    ...(previous?.pages === undefined ? {} : { pages: previous.pages }),
     ...update.extra,
     ...(titled ? { titled } : {}),
     ...(direct ? { direct } : {}),
@@ -730,6 +817,8 @@ function placeHelperStep(s: ConversationState, item: StoredSessionItem, turn: st
 
 function applyItem(s: ConversationState, item: OAISessionItem, done: boolean, eventTurn?: string): ConversationState {
   const turn = item.turn_id || eventTurn
+  if (s.takenIds.has(item.id) || (turn !== undefined && s.takenIds.has(turn))) return s
+  if ((item as StoredSessionItem).taken_back) return drop(s, new Set([item.id]))
   const nested = placeHelperStep(s, item, turn)
   if (nested !== null) return nested
   switch (item.type) {
@@ -755,7 +844,12 @@ function applyItem(s: ConversationState, item: OAISessionItem, done: boolean, ev
       // A finished step never streams again; `settleReasoning` ends the current one.
       const current = find(s.items, item.id)
       const streaming = turn !== undefined && turn === s.openTurn && (current?.kind !== 'reasoning' || current.streaming)
-      return place(s, { kind: 'reasoning', id: item.id, text, streaming }, turn)
+      const placed = place(s, { kind: 'reasoning', id: item.id, text, streaming }, turn)
+      // It is saved when its step ends, while the words of that step already stand here: the thought came before them.
+      const at = placed.items.findIndex((v) => v.id === item.id)
+      const words = placed.items[at - 1]
+      if (current !== undefined || words?.kind !== 'assistant' || !words.streaming || placed.turnOf.get(words.id) !== turn) return placed
+      return { ...placed, items: [...placed.items.slice(0, at - 1), placed.items[at]!, words, ...placed.items.slice(at + 1)] }
     }
     case 'function_call':
       return placeTool(s, {

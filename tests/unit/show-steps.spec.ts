@@ -21,12 +21,12 @@ describe('waitingLabel', () => {
   })
   it('says sending until the turn starts, then thinking', () => {
     expect(waitingLabel(false, 'idle')).toBe('Sending…')
-    expect(waitingLabel(false, 'in_progress')).toBe('Agentry is thinking…')
+    expect(waitingLabel(false, 'in_progress')).toBe('Thinking…')
   })
   it('keeps the first-send label until ready, then says thinking', () => {
     const firstSend = { startLabel: 'Starting a sandbox…' }
     expect(waitingLabel(true, 'idle', firstSend, false)).toBe('Starting a sandbox…')
-    expect(waitingLabel(true, 'in_progress', firstSend, true)).toBe('Agentry is thinking…')
+    expect(waitingLabel(true, 'in_progress', firstSend, true)).toBe('Thinking…')
     expect(waitingLabel(true, 'in_progress', null, false)).toBe('Loading conversation…')
   })
   it('keeps the start label while the new session is idle before its turn', () => {

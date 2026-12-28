@@ -10,9 +10,55 @@ Rules:
 
 Checked line by line against the code on 2026-12-26. The older, longer text of an item is in git before that date.
 
+## Pages in the chat: left out (2026-12-28)
+
+- S: A page that an agent brain makes with a shell command, not its file tools, is not noticed (`src/coding/pages.ts` in the API).
+- S: A page that asks for files from its own script (`fetch`, `import` of a file beside it) does not get them in the locked preview.
+- S: In a bot's chat, a page the bot wrote but did not hand over is not shown.
+
+## Live chats: left out (2026-12-28)
+
+- How full the model's memory is, in the About panel: the API does not know each model's window (S).
+- DSH's goals (`packages/goal`): a chat that works until a goal is met. Not loaded in Agentry (M).
+- Tried with a stand-in for Claude Code only; not yet with a real one, a real Codex, or a laptop that slept.
+- Pictures an outside agent looked at before 2026-12-28 were not kept.
+
+## Undo for files: left out (2026-12-28)
+
+- A sandbox chat's changes are still lost when the API restarts (chats without a sandbox keep theirs).
+- Not tried on a real sandbox, on Windows or macOS, with a Claude Code or Codex brain, or in a bot chat.
+- A turn does not list files outside Git's view (gitignored) that DSH's own summary would have shown.
+- A file a person or another program changed while the answer ran counts as the answer's.
+- A restored deleted file gets default permissions; owners, hard links and extended attributes are not kept.
+
+## Buttons in notifications: left out (2026-12-28)
+
+- Not tried with a real system notification: whether Android asks to unlock the phone first, and how much of the text a device shows above Approve.
+- A notification of a question answered elsewhere stays; pressing it then says it is no longer waiting.
+- A question to leave the sandbox does not name the command (DSH's text), so it has only Deny; the same for a text that was shortened.
+
+## Rewind: left out (2026-12-28)
+
+- On a very busy computer the copy of the files before an answer can take more than 3 seconds. That answer's files are then not recorded and cannot be put back; nothing says so. Nobody's file is overwritten. `tests/rewind.spec.ts` in the API fails for the same reason under load.
+- Bringing a taken-back part back.
+- Picking single files to put back.
+- Rewinding from the Trajectory view.
+- An app or a slide deck that was there before and was edited in the taken-back answers keeps those edits.
+- Files of a message sent while the answer ran are not counted on their own.
+- The agent's to-do list is not wound back.
+- A bot chat with several sessions puts its files back one session at a time: a refusal at the second leaves the first put back.
+- Tried with Claude Code as brain on a sandbox (files too) and in a bot chat without files. Not tried: Codex, a real DeepSeek chat, Windows, a real phone, a bot chat with files.
+
 ## Next, in this order
 
 Agreed with the user 2026-12-27. Each one is described in its section below.
+
+First, before release 0.14 (agreed 2026-12-28; the user wants development first, 0.14 later on their word):
+
+- [ ] **Agentry Link: WebRTC**, not now: measured 2026-12-28, not faster. A Windows laptop's window (1600 wide) to an iPhone on 4G, both over Tailscale, two rounds of 12 s each, the same H.264 settings as Link: today's way 129 and 121 ms (slowest 5% from 230 and 188 ms), WebRTC 150 and 155 ms (179 and 188 ms), no packet lost. Not measured: Wi-Fi, a bad mobile connection (where WebRTC should do better), a direct way outside Tailscale, a whole screen. Look again if a real screen stutters. Only ideas from `LewisOrton/tailremote`: it is AGPL. L.
+- [ ] Kanban, left out of labels and due days (2026-12-28): a notification when a card is late, renaming a label on all cards, more than one label in the filter. S.
+
+Agreed 2026-12-27:
 
 1. Agentry Link: the whole screen on a real Fedora laptop (built 2026-12-27, tried only in a container).
 
@@ -52,7 +98,7 @@ Built and tested, but not yet tried for real.
 
 ## 2. Before other people use it
 
-- [ ] **Release.** The last releases are web 0.12.0, API 0.9.0 and sandbox 0.7.0 (2026-12-27); everything since is only on `develop`. Order: sandbox, API, web. S.
+- [ ] **Release.** The last releases are web and desktop 0.14.0, API 0.11.0 and sandbox 0.9.0 (2026-12-28); everything since is only on `develop`. Order: sandbox, API, web. S.
 - [ ] Publish the images of Tracepage (`0.2.0`) and Agent dock (`0.1.0`): Install in the desktop app works only then. S.
 - [ ] **Switch off the stored Claude sign-in** where anyone but the owner uses a deployment: Anthropic does not allow developers to store or pass on other people's Claude credentials. Each person signs in in their own sandbox's Terminal, or uses an API key. S.
 - [ ] **A separate user for coding agents in a sandbox**, so that they can work beside Vault secrets without reading them (today they do not start there, unless Run beside Vault secrets is on). M.
@@ -72,7 +118,8 @@ Built and tested, but not yet tried for real.
 **Your computers and Agentry Link** (designs: `2026-12-25-your-computers-design.md`; in agentry-sandbox `2026-12-24-agentry-link-design.md`, `2026-12-24-agentry-link-control-design.md`, `2026-12-25-agentry-link-linux-design.md`)
 - [ ] Live video and control by hand of a shared window of a Linux computer. M.
 - [ ] Tell the agent which window the person looks at in a chat that is not a bot's (a bot gets it as `screen` with each message). S.
-- [ ] The brain plugin on its own (repo `agentry-brains`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
+- [ ] The plugin with which Claude Code and Codex answer a chat (repo `dsh-cli-agents`; both on its page Settings > CLI agents since 2026-12-28, words live and pictures): OpenCode, Gemini, Hermes and Pi through ACP (then most ACP agents work); a real answer of Codex with a real sign-in, and a sign-in from another computer; DSH's own tools and MCP servers for them; a try on Windows and macOS. M.
+- [ ] Claude Code as brain in Agentry: its words live as it writes (the plugin tells them by `out.words` since 2026-12-28, the API's `src/coding/chat-brain.ts` does not pass them on), and pictures given to it directly (today it gets them as files). S to M.
 - [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; in the desktop app a bot asked by another bot still answers with its Agentry model; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
 - [ ] The locked room can reach services on the server's own localhost, and has no memory limit. M.
 - [ ] Pick a screen for a chat that Claude Code or Codex runs: they get the note, but only Claude Code on This computer has the tools for your computers. S.
@@ -87,6 +134,15 @@ Built and tested, but not yet tried for real.
 - [ ] GNOME 50 and newer: no pictures, keys or mouse, because the CUA driver's extension ends whole sessions there (trycua/cua 3985). Wait for them, or take the picture through GNOME's own question (portal ScreenCast). M.
 - [ ] Link for Linux: live video M, dialogs that come with their window S, LibreOffice by cell names M, control by hand of one window L (the whole screen has it), KDE M, and text typed in front can land in the window the person clicks (2 of 8 tries before Link waited for the person; measure again) S.
 - [ ] Link for Windows: dialogs of old programs are slow and tell no parts M; charts and dragging in Excel M; the app forgets its actions when closed S; an agent can still paste what the person copied through a menu or by position S.
+
+**DeepSeek Harness 0.4**
+- [ ] Side jobs (`/agents/side-model`): workflows' "Ask AI" default and the summary of a long chat still use the chat's or the server's model. S.
+- [ ] Keys in tool output: learning covers and refuses them, but a chat still shows and keeps what a tool prints. DSH's web page covers them on screen (`ui-secret-mask`). M.
+- [ ] In a normal chat the window or computer picked beside it is not told to the agent, as it is for a bot (`screen` of a room message). S.
+- [ ] Search in chats: accents count in messages (cafe does not find café; in titles it does), and what tools gave back and the thinking are not searched. S to M.
+- [ ] Bots say what they found while they work: DSH's `progress-updates` guidance, left out of our preset for now. Try it with one bot first. S.
+- [ ] At the next release: `desktop/sandbox-setup/compose.yaml` to the new helper image together with `SERVICE_TAG`. S.
+- [ ] Very long chats on OpenRouter or a custom endpoint can get answers of one token (DSH discussion 16720): a lower `thresholdRatio` for those models, tried with a long chat. S.
 
 **Agents and brains** (`docs/brain.md`)
 - [ ] The locked room of a chat without a sandbox (API `src/coding/room.ts`): in Docker (its defaults do not allow bubblewrap; such a chat gets a sandbox today), Codex and the other agents in it, no way to services on the server itself, and a limit on memory. M.
@@ -160,6 +216,8 @@ Built and tested, but not yet tried for real.
 - [ ] A warm pool for bots' desktops, only if their start is still slow (about 11 s, 2 s when kept). M.
 
 **Learning**
+- [ ] The Memory page could show each lesson's proof: the quote and its chat (`dsh-self-learning` keeps both). S.
+- [ ] A bot with Claude Code as its brain cannot learn while Side jobs is on "Same model as the chat": the brain answers chat messages only, so each review fails. Say so beside the Learning switch, or offer to pick a model there. S.
 - [ ] In a chat of an agent that learns, `skill_create` still saves to the library; it should become one of that agent's learned skills. S.
 - [ ] Model calls for learning and helpers are missing in Usage and in the limits; chats from before 29 November are not searched; a correction cannot change a skill's extra files. M.
 - [ ] Later: a cheap model asks first whether a review is worth it; a new skill is tried in a sandbox before it is trusted; skills are scored by their results; good ones are proposed to the team.
@@ -192,7 +250,6 @@ Built and tested, but not yet tried for real.
 - [ ] Reading aloud in the Linux desktop app (`enable-speech-dispatcher`). S.
 
 **Phone**
-- [ ] Notifications: Approve and Deny on the notification itself (Android and computers; an iPhone has no buttons there). S.
 - [ ] Notifications of the desktop app itself; its window has no push service, so the shell must show them. S.
 
 

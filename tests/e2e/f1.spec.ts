@@ -36,12 +36,14 @@ const FOLD = /^(Worked( for [^·]+)?( · [^·]+)+|Thought( for .+)?)$/
 /** One reasoning row, not the fold. */
 const THOUGHT = /^Thought(?!.* · \d+ steps?$)/
 
-/** A finished turn folds its thoughts, tools and subagents into "Used N tools"; open every fold. */
+/** A turn folds its thoughts, tools and subagents into one line for each stretch between two texts; open every one. */
 async function openWork(page: Page) {
-  // A turn still working (e.g. its subagent runs on) is the compact live line, "<step> · N steps · 5s".
-  const folds = page.getByRole('button', { name: FOLD }).or(page.getByRole('button', { name: /· \d+ steps? · \d/ }))
+  const folds = page.getByTestId('turn-group')
   await expect(folds.first()).toBeVisible()
-  for (const fold of await folds.all()) if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click()
+  for (const fold of await folds.all()) {
+    const line = fold.getByRole('button').first()
+    if ((await line.getAttribute('aria-expanded')) !== 'true') await line.click()
+  }
 }
 
 /** Records (in `window.__sawBusyAnswer`) whether an assistant message containing `text` was ever shown while still streaming. */
@@ -115,7 +117,7 @@ test('a sent message shows a thinking row until the reply starts', async ({ page
   await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0)
 
   await sendInChat(page, 'slow reply please')
-  await expect(page.getByTestId('thinking')).toContainText('Agentry is thinking…')
+  await expect(page.getByTestId('thinking')).toContainText('Thinking…')
   await expect(assistantMessages(page).last()).toContainText('word1')
   await expect(page.getByTestId('thinking')).toHaveCount(0)
 })
@@ -188,7 +190,7 @@ test('a web lookup shows thinking, tool cards and a streamed answer as it happen
   await expect(live).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Thinking…/ })).toHaveCount(0)
   await openWork(page)
-  await expect(page.getByRole('button', { name: THOUGHT })).toHaveCount(3)
+  await expect(page.getByTestId('reasoning-header')).toHaveCount(3)
   await expect(page.getByRole('button', { name: /web_search/ })).toHaveCount(1)
   await expect(page.getByRole('button', { name: /web_fetch/ })).toHaveCount(1)
   await expect(assistantMessages(page)).toHaveCount(1)
@@ -210,7 +212,7 @@ test('a web lookup shows thinking, tool cards and a streamed answer as it happen
   await expect(assistantMessages(page).last()).toContainText('v26.13.0')
   await page.waitForTimeout(1000) // let the replay settle
   await openWork(page)
-  await expect(page.getByRole('button', { name: THOUGHT })).toHaveCount(3)
+  await expect(page.getByTestId('reasoning-header')).toHaveCount(3)
   await expect(page.getByRole('button', { name: /web_search/ })).toHaveCount(1)
   await expect(page.getByRole('button', { name: /web_fetch/ })).toHaveCount(1)
   await expect(assistantMessages(page)).toHaveCount(1)

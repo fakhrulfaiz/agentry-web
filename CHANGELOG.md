@@ -4,6 +4,33 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-28
+
+- 2026-12-28: Fix: the last thought of an answer stood under the answer until the chat was opened again.
+- 2026-12-28: A web page an agent made is shown in the chat as a picture of the page itself, with Open, Download and Full screen: HTML files it hands over, and those an answer wrote without saying so (one card for a site, none when more than three pages changed).
+- 2026-12-28: Apps that Claude Code or Codex show as a chat's brain appear in the chat. Before, their call was only a step.
+- 2026-12-28: The preview of an HTML file runs the page with its own styles, scripts and pictures beside it, locked away from Agentry; links to other pages of the site work. The Run scripts switch is gone.
+- 2026-12-28: Full screen of an app, page or canvas fills the screen and keeps a row with Exit; on an iPhone, which has no full screen for a part of a page, it covers the page.
+- 2026-12-28: **Chats stay live.** You see what Claude Code and other brains write while they write it, and each step as it happens, in the browser, the desktop app and bot chats. When a connection dies without a word (sleep, another network), the page notices and goes on where it was; no reload needed.
+- 2026-12-28: **Calmer answers.** What the agent says stays, and what it did in between is one quiet line ("Edited release.html, read 4 files") with small pictures of what it looked at. Press the line for the steps. "Always show steps" in Settings still opens them all.
+- 2026-12-28: **About this chat**, a panel at the right (the last icon above a chat, the ⋯ menu on a phone): where the chat works, the agent's to-do list with ticks, its helpers and the changed files.
+- 2026-12-28: The header of a chat is lower and has a line instead of a fade. Chat and Trajectory are icons. A new message stands near the top of the page, with the answer below it.
+- 2026-12-28: **Kanban: labels, due days and search.** A card takes labels and a day it is due; a late card says so in red. Search finds cards by any word in them, and a list shows one label. Of cards with the same priority, the one due first starts first.
+- 2026-12-28: **Answer from the notification.** A browser's notification has Approve and Deny, a question's one or two choices, or a problem's Retry, Run now or Dismiss (Chrome, Edge, Android; elsewhere a tap opens it as before). If it could not be done, a notification says why and opens the chat. Switch off with **Buttons in notifications** in Settings, Notifications.
+- 2026-12-28: **Edit and Retry go back.** What came after the message is taken back from the agent's memory and folds into one line ("3 messages taken back") that you can open. Files those answers changed go back too unless you switch that off. Chats and bot chats; outside agents still send a new message. On an older answer, Undo can now take the later answers along ("Undo all 3 answers").
+- 2026-12-28: **Undo for files.** The "files changed" card has an Undo button that puts the files back as they were before that answer, and Redo afterwards. If a file changed again since, you see which ones first and choose "Put back anyway". The changes of chats without a sandbox now survive a restart.
+- 2026-12-28: **Memory says when learning fails**: how many tries in a row, since when and why. After three it is also in the Inbox and a notification; Open goes to that agent's Memory.
+- 2026-12-28: **Memory shows how full it is**: a bar for the notes about you and one for your work (`312 of 1,375 characters`). Add a note counts against the same limit, so a note that does not fit is stopped before you save.
+- 2026-12-28: Fix: with the whole screen of your computer open beside a bot's chat, it stays open when the bot goes on with one window there.
+- 2026-12-28: **Model for side jobs** in Settings, Models: pick a cheap one for chat titles and learning, or keep each chat's own.
+- 2026-12-28: Learning never saves a key or a password: the agent has to write the lesson again without it.
+- 2026-12-28: **Search (Ctrl+K) finds parts of words** and file names in your chats, and with Steps on also what the agents did: commands, files, addresses.
+- 2026-12-28: **The whole screen of your computer can be picked beside a chat too**, a bot's or any other. Only you see it: the bot or agent never gets it.
+- 2026-12-28: **A bot works on the screen you have open beside its chat**: its desktop, a window, or your computer. With the whole screen open it uses that computer (a window you share, or a program it asks for) and no longer goes to its own desktop or browser. With the panel closed the bot decides itself.
+- 2026-12-28: The small picture of a bot's desktop in the list of bots is away while the bot works on your computer, and while its screen is open beside the chat.
+- 2026-12-28: **DeepSeek Harness 0.4** underneath (desktop app and API). Your chats and sandboxes stay as they are. The desktop app copies the two files that 0.4 rewrites before its first start (`dsh/storages-before-0.4`), because an older version cannot read them after that.
+- 2026-12-28: The real mouse and keyboard stay off for agents until you turn them on; 0.4 offers them by default.
+
 ## 0.13.0 - 2026-12-27
 
 - 2026-12-27: **Agents on this computer cannot read your keys** (desktop app; the API does it): SSH and cloud keys, browser profiles, sign-ins and Agentry's own data. Claude Code and Codex now work behind a fence there, and a command that wants out asks "Run a command outside the folder". Connect agents says when a Linux computer needs `bubblewrap` or `socat` for it; the rpm and deb recommend both.

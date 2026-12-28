@@ -13,7 +13,7 @@
 #   AGENTRY_API_REF   default develop (the local edition is merged there)
 #   AGENTRY_WEB_REF   default develop
 #   DSH_ROOT          DSH checkout the API build links its types from (default ~/code/dsh-pinned); build time only
-#   DSH_VERSION       default 0.3.0-rc.4 (the DSH pin; Electron must stay in DSH's fingerprint table, see desktop/runtime-check.mjs)
+#   DSH_VERSION       default 0.4.0-rc.1 (the DSH pin; Electron must stay in DSH's fingerprint table, see desktop/runtime-check.mjs)
 #   CHAT_VERSION      default 4.45.0 (peers `chat` and `@chat-adapter/telegram`)
 #   PLAYWRIGHT_MCP_VERSION   default 0.0.80 (the browser tool of This computer, installed beside the API)
 #   NPM_VERSION   default 11.21.3 (what the app installs agents with, shipped beside the API)
@@ -52,7 +52,7 @@ SANDBOX_REPO=${AGENTRY_SANDBOX_REPO:-$HOME/code/agentry-sandbox}
 SANDBOX_REF=${AGENTRY_SANDBOX_REF:-develop}
 API_REF=${AGENTRY_API_REF:-develop}
 WEB_REF=${AGENTRY_WEB_REF:-develop}
-DSH_VERSION=${DSH_VERSION:-0.3.0-rc.4}
+DSH_VERSION=${DSH_VERSION:-0.4.0-rc.1}
 CHAT_VERSION=${CHAT_VERSION:-4.45.0}
 PLAYWRIGHT_MCP_VERSION=${PLAYWRIGHT_MCP_VERSION:-0.0.80} # the browser tool of This computer (Apache-2.0, the version the sandbox image ships)
 NPM_VERSION=${NPM_VERSION:-11.21.3} # installs agents from a button in the app (Artistic-2.0); 12 asks before running an agent's install step
@@ -120,7 +120,7 @@ printf '{"name":"agentry-plugin","private":true,"dependencies":{"@agentry/api":"
 # The API sits inside `dsh` without its DSH peers: it then uses DSH's own copies. With a copy of its own it got another version
 # (rc.5 beside rc.4 in 0.8.17), and could not find the remote providers above.
 (cd "$OUT/dsh/plugin" && npm install "${NPM_TARGET[@]}" --legacy-peer-deps --omit=dev --no-audit --no-fund >/dev/null)
-for f in lib/sqlite/schema.sql profiles/local.patch.yml scripts/local-key.ts; do
+for f in lib/sqlite/schema.sql profiles/local.patch.yml profiles/cua-mcp.patch.yml scripts/local-key.ts; do
   [ -f "$OUT/dsh/plugin/node_modules/@agentry/api/$f" ] || { echo "The packed API lacks $f (build the API from a ref that lists it in package.json files)" >&2; exit 1; }
 done
 

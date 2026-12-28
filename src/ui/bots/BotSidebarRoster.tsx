@@ -42,6 +42,7 @@ import { SectionHeader } from '@/ui/shell/SectionHeader'
 import type { BotDepartment } from '@/api/types'
 import { botPanel } from './panel-store'
 import { chatHref } from './room-navigation'
+import { useNoPicture } from './bot-screen'
 import { useNewBot } from './use-new-bot'
 import { relativeTime } from './room-time'
 import { useBotRoster } from './use-bot-roster'
@@ -123,7 +124,7 @@ export function BotSidebarRoster({ pathname, isCollapsed }: { pathname: string |
   const rowByBot = new Map(rows.map((row) => [row.bot.id, row]))
   const grouped = groupBots(rows.map((row) => row.bot), departments)
 
-  const thumbs = liveThumbs(rows, computers)
+  const thumbs = liveThumbs(rows, computers, useNoPicture(pathname, bots.map((bot) => bot.id)))
 
   function renderRow(row: BotRow) {
     const time = timeText(row.lastAt)

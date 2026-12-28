@@ -35,6 +35,7 @@ import { BotMenu } from '@/ui/bots/BotMenu'
 import { groupBots } from '@/ui/bots/bot-sections'
 import { ComputerBadge } from '@/ui/bots/ComputerBadge'
 import { useNewBot } from '@/ui/bots/use-new-bot'
+import { useBotsOnYours } from '@/ui/bots/bot-screen'
 import { readyScreenEnvironment } from '@/ui/bots/live-thumbs'
 import { botPanel } from '@/ui/bots/panel-store'
 import { botChats, chatHref } from '@/ui/bots/room-navigation'
@@ -124,6 +125,7 @@ function LoadingShape() {
 export function OverviewPage() {
   const router = useRouter()
   const roster = useBotRoster()
+  const onYours = useBotsOnYours()
   const { problems, refresh: refreshProblems } = useProblems()
   const needCount = roster.needs.length + problems.length
   const [showAll, setShowAll] = useState(false)
@@ -172,6 +174,7 @@ export function OverviewPage() {
   }
   /** What the hero card says where a screen would be. */
   const withoutScreen = (botId: string) => {
+    if (onYours.has(botId)) return 'Working on your computer'
     const computer = botComputerRow(roster.computers, botId)
     if (computer?.kind === 'desktop') {
       if (computer.state === 'starting') return 'Computer starting'
@@ -181,7 +184,7 @@ export function OverviewPage() {
     return 'Working without a screen'
   }
   const activeCard = (row: BotRow) => {
-    const environmentId = readyScreenEnvironment(roster.computers, row.bot.id)
+    const environmentId = onYours.has(row.bot.id) ? null : readyScreenEnvironment(roster.computers, row.bot.id)
     const href = chatHref(row.bot.id)
     const mascot = botMascotOf(row.bot)
     return (

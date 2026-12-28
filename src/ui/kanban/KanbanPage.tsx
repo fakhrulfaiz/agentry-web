@@ -11,14 +11,17 @@ import { Divider } from '@astryxdesign/core/Divider'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { Selector } from '@astryxdesign/core/Selector'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { ArchiveBoxIcon, ArrowPathIcon, BoltIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, useState } from 'react'
 import type { KanbanCard, OAIAgent } from '@/api/types'
 import { STATUS_LABEL } from '@/kanban/columns'
+import { hasLabel, labelsOf, matchesSearch } from '@/kanban/planning'
 import { useKanban } from '@/kanban/use-kanban'
 import { FilterChips } from '@/ui/shared/FilterChips'
 import { PageTitle } from '@/ui/shared/PageTitle'
@@ -53,6 +56,8 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
   const board = useKanban()
   const scope = usePageScope()
   const [filter, setFilter] = useState<string>(ALL)
+  const [search, setSearch] = useState('')
+  const [label, setLabel] = useState('')
   const [nudged, setNudged] = useState(false)
 
   const agents: OAIAgent[] = scope === null ? board.agents : scope.sources.map(s => ({ id: s.id, name: s.label, runs_on: s.runsOn ?? null }) as OAIAgent)
@@ -62,7 +67,10 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
   // Bot mode's board is for bots: coding tools are not offered there.
   const tools = scope === null ? board.tools : []
   const matches = (c: KanbanCard) => filter.startsWith(CODING) ? c.coding?.tool === filter.slice(CODING.length) : c.assignee === filter
-  const shown = filter === ALL ? cards : cards.filter(matches)
+  const labels = labelsOf(cards)
+  // A label that left the board no longer hides everything.
+  const onlyLabel = labels.find(one => one.toLowerCase() === label.toLowerCase())
+  const shown = cards.filter(c => (filter === ALL || matches(c)) && (onlyLabel === undefined || hasLabel(c, onlyLabel)) && matchesSearch(c, search))
   const count = (id: string) => cards.filter(c => c.assignee === id && c.status !== 'archived').length
   const toolCount = (id: string) => cards.filter(c => c.coding?.tool === id && c.status !== 'archived').length
   // A signed-in tool, or one a card still names.
@@ -93,6 +101,16 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
       <HStack gap={3} align="center" justify="between" wrap="wrap">
         <PageTitle>Kanban</PageTitle>
         <HStack gap={2} align="center" wrap="wrap">
+          <TextInput label="Search cards" isLabelHidden placeholder="Search cards" type="search" startIcon="search" hasClear value={search} onChange={setSearch} width={200} />
+          {labels.length > 0 && (
+            <Selector
+              label="Label"
+              isLabelHidden
+              value={onlyLabel ?? ''}
+              onChange={next => setLabel(next ?? '')}
+              options={[{ value: '', label: 'All labels' }, ...labels.map(one => ({ value: one, label: one }))]}
+            />
+          )}
           <IconButton label="Refresh" tooltip="Refresh" variant="ghost" icon={<Icon icon={ArrowPathIcon} size="sm" />} onClick={() => void board.reload()} />
           <IconButton
             label={board.showArchived ? 'Hide archived' : 'Show archived'}
@@ -115,6 +133,7 @@ export function KanbanPage({ hiddenAssignees = NONE_HIDDEN }: {
       </HStack>
 
       <FilterChips label="Filter by assignee" chips={chips} value={filter} onChange={setFilter} />
+      {shown.length === 0 && cards.length > 0 && (search.trim() !== '' || onlyLabel !== undefined) && <Text color="secondary" role="status">No cards match</Text>}
       <Divider />
 
       <Text role="status" aria-live="polite" xstyle={styles.announce}>{announcement}</Text>

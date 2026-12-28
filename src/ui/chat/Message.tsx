@@ -16,12 +16,13 @@ import * as stylex from '@stylexjs/stylex'
 import { useContext, type ReactNode } from 'react'
 import type { LiveCall, MessageView } from '@/chat/reducer'
 import type { ActionAnswer } from '@/chat/use-conversation'
-import { editedAppOf, isMiniApp, buildingTitle, miniAppOf, parsePartialApp, SHOW_APP } from '@/chat/mini-app'
+import { brainAppId, editedAppOf, isMiniApp, buildingTitle, miniAppOf, parsePartialApp, SHOW_APP } from '@/chat/mini-app'
 import { isPublishSite, publishResultOf } from '@/chat/publish-site'
 import { AppBuilding, ChatApp, ReplacedApps } from './AppCard'
 import { PublishCard } from './PublishCard'
 import { ApprovalCard } from './ApprovalCard'
 import { ReplyActions } from '@/ui/shared/ReplyActions'
+import { BrainApp } from './BrainApp'
 import { BrainReply } from './BrainReply'
 import { CommandResult } from './CommandResult'
 import { appLabel } from './ConnectCard'
@@ -32,7 +33,7 @@ import { QuestionCard } from './QuestionCard'
 import { ReasoningBlock } from './ReasoningBlock'
 import { SubagentCard } from './SubagentCard'
 import { ToolCard } from './ToolCard'
-import { UserMessage } from './UserMessage'
+import { UserMessage, type Rewinding } from './UserMessage'
 import { usePrefersReducedMotion } from './use-reduced-motion'
 
 const styles = stylex.create({
@@ -61,7 +62,7 @@ export function renderRows(views: readonly MessageView[], row: (view: MessageVie
   }
   for (const view of views) {
     // A mini app is a card of its own, never one line of a run of tool calls.
-    if (view.kind === 'tool' && !isMiniApp(view) && !isCardEdit(view)) run.push(view)
+    if (view.kind === 'tool' && !isMiniApp(view) && brainAppId(view) === undefined && !isCardEdit(view)) run.push(view)
     else {
       flush()
       out.push(row(view))
@@ -121,6 +122,7 @@ export function Message({
   onRetry,
   onContinue,
   onSend,
+  rewind,
   depth = 1,
   highlighted = false,
   hasActions = false,
@@ -131,6 +133,8 @@ export function Message({
   onContinue?: () => void
   /** Sends a message (a user row's Retry and Edit); absent while a turn runs. */
   onSend?: (text: string) => void
+  /** Going back to before this message, for a user row. */
+  rewind?: Rewinding | undefined
   /** Subagent nesting: 1 in the conversation, one more inside each expanded subagent card. */
   depth?: number
   /** A reply shows Copy and Read aloud under it; not the words between the steps of a turn. */
@@ -158,7 +162,7 @@ export function Message({
           </AssistantRow>
         )
       }
-      return <UserMessage view={view} anchor={anchor} highlight={highlighted ? styles.highlight : undefined} onSend={onSend} />
+      return <UserMessage view={view} anchor={anchor} highlight={highlighted ? styles.highlight : undefined} onSend={onSend} rewind={rewind} />
     }
     case 'assistant':
       // A step that was only reasoning (or only tool calls) leaves an empty message: show nothing.
@@ -184,6 +188,8 @@ export function Message({
           return <AssistantRow anchor={anchor} highlighted={highlighted}><AppBuilding title={buildingTitle(view)} /></AssistantRow>
         }
       }
+      const shownId = brainAppId(view)
+      if (shownId !== undefined) return <AssistantRow anchor={anchor} highlighted={highlighted}><BrainApp viewId={view.id} appId={shownId} /></AssistantRow>
       const edited = isCardEdit(view) ? editedAppOf(view) : null
       if (edited !== null) {
         // A finished edit of a document, spreadsheet, deck or page: the same card as `show_app` (one for each app and turn).
@@ -204,7 +210,7 @@ export function Message({
       if (view.brain === true && view.status !== 'failed' && view.status !== 'cancelled') {
         return (
           <AssistantRow anchor={anchor} highlighted={highlighted}>
-            <BrainReply sessionId={view.sessionId} runId={view.subagentId} running={view.status === 'in_progress' || view.status === 'queued'} />
+            <BrainReply pages={view.pages} sessionId={view.sessionId} runId={view.subagentId} startedAt={view.startedAt} running={view.status === 'in_progress' || view.status === 'queued'} row={(step) => <Message view={step} answer={answer} depth={depth + 1} />} />
           </AssistantRow>
         )
       }

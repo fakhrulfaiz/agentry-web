@@ -196,6 +196,13 @@ describe('isAllowed', () => {
     ]) expect(isAllowed('GET', path), path).toBe(false)
   })
 
+  it('allows POST, and only POST, on Undo and Redo', () => {
+    for (const path of [`/agents/sessions/${ID}/turns/turn_12/changes/undo`, `/agents/sessions/${ID}/turns/turn_12/changes/redo`]) {
+      expect(isAllowed('POST', path), path).toBe(true)
+      expect(isAllowed('GET', path), path).toBe(false)
+    }
+  })
+
   it('serves session artifacts only through the list rule (bytes have their own validated route)', () => {
     expect(isAllowed('GET', `/agents/sessions/${ID}/artifacts`)).toBe(true)
     expect(isAllowed('POST', `/agents/sessions/${ID}/artifacts`)).toBe(false)
@@ -362,6 +369,8 @@ describe('bot and room routes', () => {
     expect(isAllowed('POST', '/agents/notifications')).toBe(false)
     expect(isAllowed('POST', '/agents/notifications/test')).toBe(true)
     expect(isAllowed('GET', '/agents/notifications/test')).toBe(false)
+    expect(isAllowed('POST', '/agents/notifications/press')).toBe(true)
+    expect(isAllowed('GET', '/agents/notifications/press')).toBe(false)
     expect(isAllowed('GET', '/agents/published')).toBe(true)
     expect(isAllowed('DELETE', '/agents/published/site_1')).toBe(true)
     expect(isAllowed('GET', '/agents/published/destinations')).toBe(true)

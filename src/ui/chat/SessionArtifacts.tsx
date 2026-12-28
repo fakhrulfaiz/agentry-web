@@ -29,6 +29,8 @@ import { api } from '@/api/client'
 import type { Artifact } from '@/api/types'
 import { artifactContentUrl, deliverableEntries } from '@/artifacts/artifact'
 import { artifactKind, artifactUrl, contentTypeForName, previewMode, type ArtifactKind } from '@/artifacts/kind'
+import { isPageFile } from '@/preview/html-page'
+import { PageCards } from './PageCards'
 import { usePreviewPanel } from '@/preview/store'
 import { useAddToProject } from '@/ui/projects/ProjectFiles'
 import { useChatProject } from './chat-project'
@@ -216,8 +218,11 @@ export function DeliveredFiles({ files, label = 'Files in this chat', onOpen }: 
     )
   }
   if (files.length === 0) return null
+  // A page is shown as one; several of one site (or without a chat) stay files.
+  const pages = files.filter((f) => isPageFile(f.path) && f.session_id !== undefined)
   return (
     <>
+    {pages.length > 0 && <PageCards sessionId={pages[0]!.session_id!} paths={pages.map((f) => f.path)} onOpen={onOpen === undefined ? undefined : (path) => onOpen(pages.find((f) => f.path === path)!)} />}
     <ul {...stylex.props(styles.grid)} aria-label={label} data-testid="chat-artifacts">
       {files.map((artifact) => (
         <FileCard key={artifact.id} artifact={artifact} onOpen={() => onOpen === undefined ? actions.openFile(artifact.path) : onOpen(artifact)}

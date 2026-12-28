@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react'
 import type { KanbanCard, OAIAgent } from '@/api/types'
 import type { CodingTool } from '@/coding/tools'
 import type { DragAction } from '@/kanban/columns'
+import { labelsOf } from '@/kanban/planning'
 import type { KanbanState } from '@/kanban/use-kanban'
 import { CardDrawer } from './CardDrawer'
 import { MoveDialog, NewCardDialog } from './CardDialogs'
@@ -48,6 +49,7 @@ export function useCardLayer({ board, cards, agents, tools = NO_TOOLS, isAssigne
   const layer = (
     <>
       <NewCardDialog
+        knownLabels={labelsOf(cards)}
         isOpen={creating !== null}
         assignee={creating?.assignee}
         agents={agents}
@@ -55,7 +57,7 @@ export function useCardLayer({ board, cards, agents, tools = NO_TOOLS, isAssigne
         sandboxes={board.sandboxes}
         isAssigneeRequired={isAssigneeRequired}
         onClose={() => setCreating(null)}
-        onCreate={input => board.create({ title: input.title, body: input.body, assignee: input.assignee, ...(input.coding === null ? {} : { coding: input.coding }), status: input.status })}
+        onCreate={input => board.create({ title: input.title, body: input.body, assignee: input.assignee, ...(input.coding === null ? {} : { coding: input.coding }), ...(input.labels.length === 0 ? {} : { labels: input.labels }), ...(input.due_on === null ? {} : { due_on: input.due_on }), status: input.status })}
       />
       <MoveDialog
         card={moving}

@@ -1,28 +1,28 @@
 'use client'
 
 /**
- * The view chips of a chat (Chat, Trajectory), small toggle buttons that float
- * over the top of the conversation so they take no height. Hidden with fewer
- * than two views. The chosen view is remembered per session in this browser
+ * The view chips of a chat (Chat, Trajectory): two icons in a pill for its top
+ * row, or (`isFloating`) over the conversation where there is no room for them
+ * there. Hidden with fewer than two views. The chosen view is remembered per session in this browser
  * (`localStorage`, best effort).
  */
 import { HStack } from '@astryxdesign/core/HStack'
-import { VStack } from '@astryxdesign/core/VStack'
+import { Icon } from '@astryxdesign/core/Icon'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { colorVars, radiusVars, shadowVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ComponentType, type SVGProps } from 'react'
 
 const styles = stylex.create({
   chips: { position: 'absolute', insetBlockStart: 4, insetInlineStart: 16, zIndex: 2, padding: 3, backgroundColor: colorVars['--color-background-card'], borderRadius: radiusVars['--radius-full'], boxShadow: shadowVars['--shadow-low'] },
   chip: { borderRadius: radiusVars['--radius-full'] },
-  // The conversation scrolls under the chips: it fades out before it gets there. Beside the scroll bar, not over it.
-  fade: { position: 'absolute', insetBlockStart: 0, insetInlineStart: 0, insetInlineEnd: 14, blockSize: 72, zIndex: 1, pointerEvents: 'none', backgroundImage: `linear-gradient(to bottom, ${colorVars['--color-background-surface']} 35%, transparent)` },
+  row: { padding: 2, backgroundColor: colorVars['--color-background-muted'], borderRadius: radiusVars['--radius-full'] },
 })
 
 export interface ViewOption<V extends string> {
   value: V
   label: string
+  icon: ComponentType<SVGProps<SVGSVGElement>>
 }
 
 const KEY = (sessionId: string) => `agentry_view:${sessionId}`
@@ -62,17 +62,13 @@ export function useSessionView<V extends string>(sessionId: string, allowed: rea
   return [view, choose]
 }
 
-/** @param hasFade - the content under the chips scrolls, so it fades out toward them. */
-export function ViewTabs<V extends string>({ views, value, onChange, hasFade = false }: { views: ViewOption<V>[]; value: V; onChange(view: V): void; hasFade?: boolean }) {
+export function ViewTabs<V extends string>({ views, value, onChange, isFloating = false }: { views: ViewOption<V>[]; value: V; onChange(view: V): void; isFloating?: boolean }) {
   if (views.length < 2) return null
   return (
-    <>
-      {hasFade && <VStack aria-hidden="true" xstyle={styles.fade} />}
-      <HStack gap={0.5} role="group" aria-label="Views" xstyle={styles.chips}>
-        {views.map((v) => (
-          <ToggleButton key={v.value} label={v.label} size="sm" isPressed={v.value === value} onPressedChange={() => onChange(v.value)} xstyle={styles.chip} />
-        ))}
-      </HStack>
-    </>
+    <HStack gap={0.5} role="group" aria-label="Views" xstyle={isFloating ? styles.chips : styles.row}>
+      {views.map((v) => (
+        <ToggleButton key={v.value} label={v.label} tooltip={v.label} isIconOnly icon={<Icon icon={v.icon} size="sm" />} size="sm" isPressed={v.value === value} onPressedChange={() => onChange(v.value)} xstyle={styles.chip} />
+      ))}
+    </HStack>
   )
 }

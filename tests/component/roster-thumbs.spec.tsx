@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bot, BotComputer, Room } from '@/api/types'
 
@@ -18,6 +18,9 @@ vi.mock('@/api/client', async (importOriginal) => {
 })
 
 const { BotSidebarRoster } = await import('@/ui/bots/BotSidebarRoster')
+const { noteScreen } = await import('@/ui/bots/bot-screen')
+const { botPanel } = await import('@/ui/bots/panel-store')
+const { chatHref } = await import('@/ui/bots/room-navigation')
 const { resetBotRosterCache } = await import('@/ui/bots/use-bot-roster')
 
 const names = ['Ada', 'Bob', 'Cy', 'Di']
@@ -36,7 +39,7 @@ const computers: BotComputer[] = bots.map((bot, index) => ({
 afterEach(() => cleanup())
 
 describe('roster live screens', () => {
-  it('shows at most three, for working bots with a ready desktop', async () => {
+  it('shows at most three, for working bots with a ready desktop that is not already on the page', async () => {
     resetBotRosterCache()
     apiMock.listBots.mockResolvedValue({ object: 'list', data: bots })
     apiMock.listRooms.mockResolvedValue({ object: 'list', data: rooms })
@@ -45,8 +48,11 @@ describe('roster live screens', () => {
     apiMock.listBotDepartments.mockResolvedValue({ object: 'list', data: [] })
     apiMock.listSchedules.mockResolvedValue({ object: 'list', data: [] })
     apiMock.listSessions.mockResolvedValue({ object: 'list', data: [] })
-    render(<BotSidebarRoster pathname="/bots" isCollapsed={false} />)
+    render(<BotSidebarRoster pathname={chatHref('bot_1')} isCollapsed={false} />)
     await waitFor(() => expect(screen.getAllByRole('button', { name: /^Watch .* screen$/ }).length).toBeGreaterThan(0))
     expect(screen.getAllByRole('button', { name: /^Watch .* screen$/ })).toHaveLength(3)
+    // Ada works in a window of the person's computer; Bob's screen is open beside his chat.
+    act(() => { noteScreen('bot_0', true); botPanel.open('watch') })
+    expect(screen.getAllByRole('button', { name: /^Watch .* screen$/ }).map((one) => one.getAttribute('aria-label'))).toEqual(['Watch Cy’s screen', 'Watch Di’s screen'])
   })
 })

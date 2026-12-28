@@ -36,7 +36,7 @@ export function waitingLabel(loading: boolean, status: string, firstSend: FirstS
   // Session creation answers `idle` before the first turn is queued; that is still the start.
   if (firstSend && !followingUp && (!ready || status !== 'in_progress')) return firstSend.startLabel
   if (loading && !firstSend) return 'Loading conversation…'
-  return status === 'in_progress' ? 'Agentry is thinking…' : 'Sending…'
+  return status === 'in_progress' ? 'Thinking…' : 'Sending…'
 }
 
 /**

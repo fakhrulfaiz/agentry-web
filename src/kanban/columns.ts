@@ -4,6 +4,7 @@
  * `scheduled` a time. The API stays the authority; a refused move comes back as a 409 the page shows.
  */
 import type { KanbanCard, KanbanStatus } from '@/api/types'
+import { byUrgency } from './planning'
 
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
 
@@ -45,7 +46,7 @@ export function dragAction(from: KanbanStatus, to: KanbanStatus): DragAction | u
   return { status: to }
 }
 
-/** Cards by column: highest priority first, then oldest; an unknown status counts as to do. */
+/** Cards by column, the most urgent first; an unknown status counts as to do. */
 export function bucketCards(cards: readonly KanbanCard[]): Record<Column['status'], KanbanCard[]> {
   const buckets = Object.fromEntries(COLUMNS.map(c => [c.status, [] as KanbanCard[]])) as Record<Column['status'], KanbanCard[]>
   for (const card of cards) {
@@ -53,7 +54,7 @@ export function bucketCards(cards: readonly KanbanCard[]): Record<Column['status
     const key = (card.status in buckets ? card.status : 'todo') as Column['status']
     buckets[key].push(card)
   }
-  for (const list of Object.values(buckets)) list.sort((a, b) => b.priority - a.priority || a.created_at - b.created_at)
+  for (const list of Object.values(buckets)) list.sort(byUrgency)
   return buckets
 }
 

@@ -75,6 +75,8 @@ import type {
   CreatedSessionApp, SessionApp, SessionAppList, SessionDeliverableList,
   TurnChangeDiff,
   TurnChanges,
+  RewindChoice,
+  RewindPreview,
   TurnChangesListEntry,
   CreateScheduleParams,
   CreateTemplateParams,
@@ -156,7 +158,7 @@ import type {
   RoomList,
   RoomMessageList,
   RoomMessageResult,
-  RoomPage, RoomScreen,
+  RoomPage, RoomScreen, SideModel,
   RoomStopResult,
   CreateRoomParams,
   BotDepartment,
@@ -198,12 +200,18 @@ const folderName = (path: string): string => path.replace(/[\\/]+$/u, '').split(
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  /** The files a `files_changed` refusal is about. */
+  readonly files: string[]
+  /** On a `files_changed` Undo: how many answers one Undo would cover, when only later ones changed them again. */
+  readonly answers: number
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, files: string[] = [], answers = 0) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.files = files
+    this.answers = answers
   }
 }
 
@@ -239,13 +247,17 @@ function seg(id: string): string {
 async function toError(res: Response): Promise<ApiError> {
   let code = `http_${res.status}`
   let message = res.statusText || `Request failed (${res.status})`
+  let files: string[] = []
+  let answers = 0
   try {
     const body = (await res.json()) as { error?: unknown }
     if (typeof body.error === 'string') {
       code = body.error
       message = body.error
     } else if (body.error && typeof body.error === 'object') {
-      const err = body.error as { code?: unknown; type?: unknown; message?: unknown }
+      const err = body.error as { code?: unknown; type?: unknown; message?: unknown; files?: unknown; answers?: unknown }
+      if (Array.isArray(err.files)) files = err.files.filter((f): f is string => typeof f === 'string')
+      if (typeof err.answers === 'number') answers = err.answers
       if (typeof err.code === 'string') code = err.code
       else if (typeof err.type === 'string') code = err.type
       if (typeof err.message === 'string') message = err.message
@@ -253,14 +265,19 @@ async function toError(res: Response): Promise<ApiError> {
   } catch {
     // Not JSON: keep the status-based code.
   }
-  return new ApiError(res.status, code, message)
+  return new ApiError(res.status, code, message, files, answers)
 }
+
+const READ_MS = 60_000
 
 /** Sends a request to the BFF and parses the JSON answer (`undefined` for an empty body). */
 export async function request<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { accept: 'application/json', [CSRF_HEADER]: csrfToken() }
   if (body !== undefined) headers['content-type'] = 'application/json'
   let res: Response
+  // A read that lost its connection must not hang on: polls would pile up behind it until the page is loaded again.
+  const isRead = method === 'GET' && typeof AbortSignal.any === 'function'
+  const until = isRead ? AbortSignal.any([AbortSignal.timeout(READ_MS), ...(signal ? [signal] : [])]) : signal
   try {
     res = await fetch(url, {
       method,
@@ -268,7 +285,7 @@ export async function request<T>(method: string, url: string, body?: unknown, si
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: 'same-origin',
       cache: 'no-store',
-      ...(signal ? { signal } : {}),
+      ...(until ? { signal: until } : {}),
     })
   } catch (error) {
     if (signal?.aborted) throw new ApiError(0, 'aborted', 'Request cancelled')
@@ -395,9 +412,9 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/sessions${query}`)
   },
 
-  /** Chats with these words in their title or in a message, bots' chats too. */
-  searchChats(q: string): Promise<{ data: FoundChat[] }> {
-    return request('GET', `${AGENTRY}/agents/search?${new URLSearchParams({ q: q.slice(0, 200) })}`)
+  /** Chats with these words in their title or in a message, bots' chats too; `steps` also looks in what the agents did. */
+  searchChats(q: string, steps = false): Promise<{ data: FoundChat[] }> {
+    return request('GET', `${AGENTRY}/agents/search?${new URLSearchParams({ q: q.slice(0, 200), ...(steps ? { steps: 'true' } : {}) })}`)
   },
 
   getSession(id: string): Promise<OAIAgentSession> {
@@ -427,13 +444,14 @@ export const api = {
    * changed; Agentry applies them before queueing the message, and answers 409
    * `session_setting_not_live` (queueing nothing) when it cannot.
    */
-  sendMessage(id: string, text: string, change: SettingsChange = {}, files?: UserFile[], signal?: AbortSignal): Promise<void> {
+  sendMessage(id: string, text: string, change: SettingsChange = {}, files?: UserFile[], signal?: AbortSignal, rewind?: RewindChoice & { item_id: string }): Promise<void> {
     return limited(SEND_LIMIT_MS, (limit) => postEvents(id, [
       {
         type: 'agent.session.input.message',
         input: [{ role: 'user', content: contentParts(text, files) }],
         ...(change.model ? { model: change.model } : {}),
         ...(change.effort !== undefined ? { reasoning: { effort: change.effort } } : {}),
+        ...(rewind === undefined ? {} : { rewind }),
       },
     ], limit), signal)
   },
@@ -668,6 +686,16 @@ export const api = {
     return request('POST', `${AGENTRY}/agents/model-providers/${seg(id)}/check`, { model })
   },
 
+  /** The model for chat titles and learning. */
+  sideModel(): Promise<SideModel> {
+    return request('GET', `${AGENTRY}/agents/side-model`)
+  },
+
+  /** Choose it (admin); null: each chat's own model. */
+  setSideModel(model: string | null): Promise<SideModel> {
+    return request('POST', `${AGENTRY}/agents/side-model`, { model })
+  },
+
   /** Model ids a provider offers. */
   async discoverProviderModels(id: string, input: ModelProviderInput): Promise<string[]> {
     const body = await request<{ data: Array<{ id: string }> }>('POST', `${AGENTRY}/agents/model-providers/${seg(id)}/discover`, input)
@@ -761,6 +789,16 @@ export const api = {
   /** The files one turn changed. */
   turnChanges(id: string, turnId: string, signal?: AbortSignal): Promise<TurnChanges> {
     return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/turns/${seg(turnId)}/changes`, undefined, signal)
+  },
+
+  /** What editing the message `itemId` would take back. */
+  rewindPreview(id: string, itemId: string): Promise<RewindPreview> {
+    return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/rewind?item_id=${encodeURIComponent(itemId)}`)
+  },
+
+  /** Puts a turn's files back (`undo`) or brings the answer's again (`redo`); 409 `files_changed` without `force`. */
+  restoreTurnChanges(id: string, turnId: string, direction: 'undo' | 'redo', force = false, later = false): Promise<TurnChanges> {
+    return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}/turns/${seg(turnId)}/changes/${direction}`, { force, ...(later ? { later } : {}) })
   },
 
   /** One changed file's diff. */
@@ -1822,9 +1860,14 @@ export const api = {
   },
 
   /** Posts one line; the answer says who will respond and whether the line was queued. */
-  sendRoomMessage(id: string, text: string, extra: { files?: UserFile[] | undefined; page?: RoomPage | undefined; screen?: RoomScreen | undefined } = {}): Promise<RoomMessageResult> {
+  /** What editing the line `messageId` of a bot's chat would take back. */
+  roomRewindPreview(id: string, messageId: string): Promise<RewindPreview> {
+    return request('GET', `${AGENTRY}/rooms/${seg(id)}/rewind?message_id=${encodeURIComponent(messageId)}`)
+  },
+
+  sendRoomMessage(id: string, text: string, extra: { files?: UserFile[] | undefined; page?: RoomPage | undefined; screen?: RoomScreen | undefined; rewind?: (RewindChoice & { message_id: string }) | undefined } = {}): Promise<RoomMessageResult> {
     const files = (extra.files ?? []).flatMap((file) => file.id ?? [])
-    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text, ...(files.length === 0 ? {} : { files }), ...(extra.page === undefined ? {} : { page: extra.page }), ...(extra.screen === undefined ? {} : { screen: extra.screen }) })
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text, ...(files.length === 0 ? {} : { files }), ...(extra.page === undefined ? {} : { page: extra.page }), ...(extra.screen === undefined ? {} : { screen: extra.screen }), ...(extra.rewind === undefined ? {} : { rewind: extra.rewind }) })
   },
 
   /** Gives a queued line to the running turn; `sent: false` means it waits as before. */

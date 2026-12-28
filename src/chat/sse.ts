@@ -9,8 +9,8 @@ export interface SseMessage {
   data: string
 }
 
-/** Yields each dispatched message; returns when the body ends. Comments and empty-data blocks are skipped. */
-export async function* readSse(body: ReadableStream<Uint8Array>): AsyncGenerator<SseMessage> {
+/** Yields each dispatched message; returns when the body ends. Empty-data blocks are skipped, and comments (the server's signs of life) only told to `onComment`. */
+export async function* readSse(body: ReadableStream<Uint8Array>, onComment?: () => void): AsyncGenerator<SseMessage> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
@@ -33,7 +33,10 @@ export async function* readSse(body: ReadableStream<Uint8Array>): AsyncGenerator
           block = { data: [] }
           continue
         }
-        if (line.startsWith(':')) continue
+        if (line.startsWith(':')) {
+          onComment?.()
+          continue
+        }
         const colon = line.indexOf(':')
         const field = colon === -1 ? line : line.slice(0, colon)
         let value = colon === -1 ? '' : line.slice(colon + 1)

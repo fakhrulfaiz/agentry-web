@@ -13,6 +13,7 @@ const apiMock = vi.hoisted(() => ({
   listBots: vi.fn(),
   listSessions: vi.fn(),
   sendRoomMessage: vi.fn(),
+  roomRewindPreview: vi.fn(),
   handoffRoom: vi.fn(),
   stopRoom: vi.fn(),
   subagents: vi.fn(),
@@ -234,6 +235,23 @@ describe('BotRoom', () => {
     expect(within(log).getByText('Team, what did we ship?')).toBeInTheDocument()
     expect(within(log).queryByRole('img', { name: 'You' })).not.toBeInTheDocument()
     expect(within(log).queryByText('You')).not.toBeInTheDocument()
+  })
+
+  it('folds taken-back lines and goes back to one of yours', async () => {
+    const user = userEvent.setup()
+    apiMock.listRoomMessages.mockResolvedValue({ object: 'list', data: [
+      message('m1', { text: 'Old question', taken_back: true }),
+      message('m2', { author: { kind: 'bot', bot_id: 'bot_ada' }, role: 'assistant', text: 'Old answer', taken_back: true }),
+      message('m3', { text: 'New question', created_at: '2026-11-30T00:01:00Z' }),
+    ] })
+    apiMock.roomRewindPreview.mockResolvedValue({ messages: 1, files: [], total: 0, can_restore: false, reason: null })
+    render(<BotRoom roomId={room.id} />)
+    await screen.findByText('New question')
+    expect(screen.getByTestId('taken-back')).toHaveTextContent('2 messages taken back')
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.clear(screen.getByRole('textbox', { name: 'Edit message' }))
+    await user.type(screen.getByRole('textbox', { name: 'Edit message' }), 'Better question{Enter}')
+    await waitFor(() => expect(apiMock.sendRoomMessage).toHaveBeenCalledWith(room.id, 'Better question', expect.objectContaining({ rewind: { message_id: 'm3', restore_files: false } })))
   })
 
   it('sends a line through the room, not a private chat session', async () => {
