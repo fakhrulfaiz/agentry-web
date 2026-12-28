@@ -2368,6 +2368,10 @@ export interface KanbanCard {
   title: string
   body: string
   priority: number
+  /** Absent on an older API, like `due_on`. */
+  labels?: string[]
+  /** The day it should be done, `YYYY-MM-DD`. */
+  due_on?: string | null
   status: KanbanStatus
   /** Saved agent id that runs the card. */
   assignee: string | null
@@ -2393,6 +2397,8 @@ export interface CreateKanbanCardParams {
   title: string
   body?: string
   priority?: number
+  labels?: string[]
+  due_on?: string | null
   assignee?: string | null
   coding?: KanbanCoding | null
   parents?: string[]
@@ -2404,6 +2410,8 @@ export interface UpdateKanbanCardParams {
   title?: string
   body?: string
   priority?: number
+  labels?: string[]
+  due_on?: string | null
   assignee?: string | null
   coding?: KanbanCoding | null
   parents?: string[]
