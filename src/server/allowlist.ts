@@ -121,6 +121,8 @@ const RULES: readonly Rule[] = [
   // Undo and Redo of a turn's changed files.
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'turns', TURN, 'changes', 'undo'] },
   { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'turns', TURN, 'changes', 'redo'] },
+  // What going back to before a message would take (Edit and Retry).
+  { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'rewind'] },
   // Attachments: the upload has its own streaming route; content and delete go through the proxy.
   { methods: ['POST'], segments: ['agents', 'files'] },
   { methods: ['GET'], segments: ['agents', 'files', FILE, 'content'] },
@@ -387,6 +389,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST'], segments: ['rooms'] },
   { methods: ['GET', 'POST', 'DELETE'], segments: ['rooms', ROOM] },
   { methods: ['GET', 'POST'], segments: ['rooms', ROOM, 'messages'] },
+  { methods: ['GET'], segments: ['rooms', ROOM, 'rewind'] },
   { methods: ['POST'], segments: ['rooms', ROOM, 'messages', ROOM, 'send_now'] },
   { methods: ['POST'], segments: ['rooms', ROOM, 'stop'] },
 ]

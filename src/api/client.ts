@@ -75,6 +75,8 @@ import type {
   CreatedSessionApp, SessionApp, SessionAppList, SessionDeliverableList,
   TurnChangeDiff,
   TurnChanges,
+  RewindChoice,
+  RewindPreview,
   TurnChangesListEntry,
   CreateScheduleParams,
   CreateTemplateParams,
@@ -200,13 +202,16 @@ export class ApiError extends Error {
   readonly code: string
   /** The files a `files_changed` refusal is about. */
   readonly files: string[]
+  /** On a `files_changed` Undo: how many answers one Undo would cover, when only later ones changed them again. */
+  readonly answers: number
 
-  constructor(status: number, code: string, message: string, files: string[] = []) {
+  constructor(status: number, code: string, message: string, files: string[] = [], answers = 0) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.files = files
+    this.answers = answers
   }
 }
 
@@ -243,14 +248,16 @@ async function toError(res: Response): Promise<ApiError> {
   let code = `http_${res.status}`
   let message = res.statusText || `Request failed (${res.status})`
   let files: string[] = []
+  let answers = 0
   try {
     const body = (await res.json()) as { error?: unknown }
     if (typeof body.error === 'string') {
       code = body.error
       message = body.error
     } else if (body.error && typeof body.error === 'object') {
-      const err = body.error as { code?: unknown; type?: unknown; message?: unknown; files?: unknown }
+      const err = body.error as { code?: unknown; type?: unknown; message?: unknown; files?: unknown; answers?: unknown }
       if (Array.isArray(err.files)) files = err.files.filter((f): f is string => typeof f === 'string')
+      if (typeof err.answers === 'number') answers = err.answers
       if (typeof err.code === 'string') code = err.code
       else if (typeof err.type === 'string') code = err.type
       if (typeof err.message === 'string') message = err.message
@@ -258,7 +265,7 @@ async function toError(res: Response): Promise<ApiError> {
   } catch {
     // Not JSON: keep the status-based code.
   }
-  return new ApiError(res.status, code, message, files)
+  return new ApiError(res.status, code, message, files, answers)
 }
 
 /** Sends a request to the BFF and parses the JSON answer (`undefined` for an empty body). */
@@ -432,13 +439,14 @@ export const api = {
    * changed; Agentry applies them before queueing the message, and answers 409
    * `session_setting_not_live` (queueing nothing) when it cannot.
    */
-  sendMessage(id: string, text: string, change: SettingsChange = {}, files?: UserFile[], signal?: AbortSignal): Promise<void> {
+  sendMessage(id: string, text: string, change: SettingsChange = {}, files?: UserFile[], signal?: AbortSignal, rewind?: RewindChoice & { item_id: string }): Promise<void> {
     return limited(SEND_LIMIT_MS, (limit) => postEvents(id, [
       {
         type: 'agent.session.input.message',
         input: [{ role: 'user', content: contentParts(text, files) }],
         ...(change.model ? { model: change.model } : {}),
         ...(change.effort !== undefined ? { reasoning: { effort: change.effort } } : {}),
+        ...(rewind === undefined ? {} : { rewind }),
       },
     ], limit), signal)
   },
@@ -778,9 +786,14 @@ export const api = {
     return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/turns/${seg(turnId)}/changes`, undefined, signal)
   },
 
+  /** What editing the message `itemId` would take back. */
+  rewindPreview(id: string, itemId: string): Promise<RewindPreview> {
+    return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/rewind?item_id=${encodeURIComponent(itemId)}`)
+  },
+
   /** Puts a turn's files back (`undo`) or brings the answer's again (`redo`); 409 `files_changed` without `force`. */
-  restoreTurnChanges(id: string, turnId: string, direction: 'undo' | 'redo', force = false): Promise<TurnChanges> {
-    return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}/turns/${seg(turnId)}/changes/${direction}`, { force })
+  restoreTurnChanges(id: string, turnId: string, direction: 'undo' | 'redo', force = false, later = false): Promise<TurnChanges> {
+    return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}/turns/${seg(turnId)}/changes/${direction}`, { force, ...(later ? { later } : {}) })
   },
 
   /** One changed file's diff. */
@@ -1842,9 +1855,14 @@ export const api = {
   },
 
   /** Posts one line; the answer says who will respond and whether the line was queued. */
-  sendRoomMessage(id: string, text: string, extra: { files?: UserFile[] | undefined; page?: RoomPage | undefined; screen?: RoomScreen | undefined } = {}): Promise<RoomMessageResult> {
+  /** What editing the line `messageId` of a bot's chat would take back. */
+  roomRewindPreview(id: string, messageId: string): Promise<RewindPreview> {
+    return request('GET', `${AGENTRY}/rooms/${seg(id)}/rewind?message_id=${encodeURIComponent(messageId)}`)
+  },
+
+  sendRoomMessage(id: string, text: string, extra: { files?: UserFile[] | undefined; page?: RoomPage | undefined; screen?: RoomScreen | undefined; rewind?: (RewindChoice & { message_id: string }) | undefined } = {}): Promise<RoomMessageResult> {
     const files = (extra.files ?? []).flatMap((file) => file.id ?? [])
-    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text, ...(files.length === 0 ? {} : { files }), ...(extra.page === undefined ? {} : { page: extra.page }), ...(extra.screen === undefined ? {} : { screen: extra.screen }) })
+    return request('POST', `${AGENTRY}/rooms/${seg(id)}/messages`, { text, ...(files.length === 0 ? {} : { files }), ...(extra.page === undefined ? {} : { page: extra.page }), ...(extra.screen === undefined ? {} : { screen: extra.screen }), ...(extra.rewind === undefined ? {} : { rewind: extra.rewind }) })
   },
 
   /** Gives a queued line to the running turn; `sent: false` means it waits as before. */

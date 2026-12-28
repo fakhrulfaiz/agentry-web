@@ -18,13 +18,23 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 - A file a person or another program changed while the answer ran counts as the answer's.
 - A restored deleted file gets default permissions; owners, hard links and extended attributes are not kept.
 
+## Rewind: left out (2026-12-28)
+
+- Bringing a taken-back part back.
+- Picking single files to put back.
+- Rewinding from the Trajectory view.
+- An app or a slide deck that was there before and was edited in the taken-back answers keeps those edits.
+- Files of a message sent while the answer ran are not counted on their own.
+- The agent's to-do list is not wound back.
+- A bot chat with several sessions puts its files back one session at a time: a refusal at the second leaves the first put back.
+- Not tried with a real model, on a sandbox, or with a Claude Code or Codex brain.
+
 ## Next, in this order
 
 Agreed with the user 2026-12-27. Each one is described in its section below.
 
 First, before release 0.14 (agreed 2026-12-28; the user wants development first, 0.14 later on their word):
 
-- [ ] **Rewind a chat**: go back to an earlier message of yours, chat only, files only, or both, after a look at the files. Today Retry and Edit under a message send a new one at the end (`src/ui/chat/UserMessage.tsx`). DeepSeek Harness 0.4 knows a session of origin `rewind` that takes its archived source's place, and can replace a part of the model's context in place: check both before building. Files use Undo's recorder (`changes-recorder.ts` in the API), over several answers. L.
 - [ ] **Approve and Reject in the notification** (`public/sw.js`). Chrome, Edge and Android; an iPhone probably shows no buttons, so there the tap opens the question. A button must act only for the signed-in person. M.
 - [ ] **Kanban: labels, due dates and search.** M.
 

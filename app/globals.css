@@ -271,3 +271,8 @@ body:has([data-testid='ask-dock'], [data-testid='canvas-split']) [data-ask-float
 .astryx-command-palette-input input:focus-visible {
   outline: none;
 }
+
+/* A message is being edited to go back there: what would be taken back turns grey, and can still be read. */
+[data-rewind-from] ~ * {
+  opacity: 0.45;
+}

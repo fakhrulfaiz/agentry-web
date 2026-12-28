@@ -32,7 +32,7 @@ import { QuestionCard } from './QuestionCard'
 import { ReasoningBlock } from './ReasoningBlock'
 import { SubagentCard } from './SubagentCard'
 import { ToolCard } from './ToolCard'
-import { UserMessage } from './UserMessage'
+import { UserMessage, type Rewinding } from './UserMessage'
 import { usePrefersReducedMotion } from './use-reduced-motion'
 
 const styles = stylex.create({
@@ -121,6 +121,7 @@ export function Message({
   onRetry,
   onContinue,
   onSend,
+  rewind,
   depth = 1,
   highlighted = false,
   hasActions = false,
@@ -131,6 +132,8 @@ export function Message({
   onContinue?: () => void
   /** Sends a message (a user row's Retry and Edit); absent while a turn runs. */
   onSend?: (text: string) => void
+  /** Going back to before this message, for a user row. */
+  rewind?: Rewinding | undefined
   /** Subagent nesting: 1 in the conversation, one more inside each expanded subagent card. */
   depth?: number
   /** A reply shows Copy and Read aloud under it; not the words between the steps of a turn. */
@@ -158,7 +161,7 @@ export function Message({
           </AssistantRow>
         )
       }
-      return <UserMessage view={view} anchor={anchor} highlight={highlighted ? styles.highlight : undefined} onSend={onSend} />
+      return <UserMessage view={view} anchor={anchor} highlight={highlighted ? styles.highlight : undefined} onSend={onSend} rewind={rewind} />
     }
     case 'assistant':
       // A step that was only reasoning (or only tool calls) leaves an empty message: show nothing.

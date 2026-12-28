@@ -42,7 +42,7 @@
 import type { UserFile } from './attachments'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { api, isSignedOut, type SettingsChange } from '@/api/client'
-import type { OAIAgentSession, OAIJob, OAISessionEvent, OAITurn, StoredSessionItem } from '@/api/types'
+import type { OAIAgentSession, OAIJob, OAISessionEvent, OAITurn, StoredSessionItem, RewindChoice } from '@/api/types'
 import {
   appendLocalUserMessage,
   applyEvent,
@@ -164,7 +164,7 @@ export function useConversation(
   connection: Connection
   closedReason: ClosedReason | null
   /** Sends a message, with the model / effort the user changed (if any). */
-  send(text: string, change?: SettingsChange, files?: UserFile[]): Promise<void>
+  send(text: string, change?: SettingsChange, files?: UserFile[], rewind?: RewindChoice & { item_id: string }): Promise<void>
   stop(): Promise<void>
   /** Takes back a message still being sent; `send` rejects with `aborted`. */
   cancelSend(): void
@@ -460,14 +460,15 @@ export function useConversation(
 
   const sending = useRef<AbortController | null>(null)
   const send = useCallback(
-    async (text: string, change?: SettingsChange, files?: UserFile[]) => {
+    async (text: string, change?: SettingsChange, files?: UserFile[], rewind?: RewindChoice & { item_id: string }) => {
       const control = new AbortController()
       sending.current = control
-      dispatch({ type: 'local-user', text, files })
+      // A rewind takes rows away first: the stream shows that and the new message, in that order.
+      if (rewind === undefined) dispatch({ type: 'local-user', text, files })
       try {
-        await guard(() => api.sendMessage(sessionId, text, change, files, control.signal))
+        await guard(() => api.sendMessage(sessionId, text, change, files, control.signal, rewind))
       } catch (error) {
-        dispatch({ type: 'drop-local', text })
+        if (rewind === undefined) dispatch({ type: 'drop-local', text })
         throw error
       } finally {
         if (sending.current === control) sending.current = null
