@@ -43,8 +43,8 @@ const SUMMARISED = 'This part was summarised, so the chat cannot go back there.'
 
 const styles = stylex.create({
   userText: { whiteSpace: 'pre-wrap' },
-  // Hidden actions keep their space, so the list does not jump on hover.
-  actions: { opacity: 0, transition: 'opacity 120ms ease' },
+  // Hidden actions keep their space, so the list does not jump on hover. A touch screen has no hover: they always show.
+  actions: { opacity: { default: 0, '@media (hover: none)': 1 }, transition: 'opacity 120ms ease' },
   shown: { opacity: 1 },
   editor: { width: '100%' },
   names: { overflowWrap: 'anywhere' },
@@ -193,7 +193,7 @@ export function UserMessage({
           {blocked && <Text type="supporting" color="secondary">{preview.reason === 'summarised' ? SUMMARISED : 'Wait until the chat has finished.'}</Text>}
           {error !== null && <Text type="supporting" color="secondary" role="alert">{error}</Text>}
           <HStack gap={2} hAlign="end">
-            <Button label="Cancel" variant="secondary" size="sm" onClick={close} />
+            <Button label="Cancel" variant="ghost" size="sm" onClick={close} />
             <Button label="Send" variant="primary" size="sm" isLoading={busy} isDisabled={!draft.trim() || !onSend || preview === null || blocked} onClick={() => send()} />
           </HStack>
         </VStack>
