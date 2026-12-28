@@ -25,9 +25,9 @@ function isProcess(v: MessageView, waiting?: ReadonlySet<string>, hidden?: Reado
   const id = v.id
   // A helper waiting on the user stays visible too.
   if (v.kind === 'subagent' && waiting?.has(v.subagentId)) return false
-  // A failed tool call stays visible as its own row; it is never folded away. So does a mini app or a published site (the person is meant to see them). So does a call that carries a
-  // Connect button: the user has to act on it, so it must not hide inside a collapsed group.
-  return v.kind === 'reasoning' || (v.kind === 'tool' && v.status !== 'failed' && !v.connect && !isMiniApp(v) && brainAppId(v) === undefined && !(isCardEdit(v) && !hidden?.has(id)) && !(isPublishSite(v) && publishResultOf(v) !== null)) || v.kind === 'subagent'
+  // A mini app or a published site stays its own row (the person is meant to see them). So does a call that carries a Connect button: the user has to act on it. A failed call
+  // is folded with the others, and the line counts it.
+  return v.kind === 'reasoning' || (v.kind === 'tool' && !v.connect && !isMiniApp(v) && brainAppId(v) === undefined && !(isCardEdit(v) && !hidden?.has(id)) && !(isPublishSite(v) && publishResultOf(v) !== null)) || v.kind === 'subagent'
 }
 
 function isRunning(v: MessageView): boolean {
@@ -40,7 +40,7 @@ function isRunning(v: MessageView): boolean {
 
 /**
  * Folds the steps of a turn (reasoning, tool calls, subagents) into a group for each stretch between two things the
- * person is meant to see: what the agent said, a failed tool, an app, an approval. A turn that is still at work is left
+ * person is meant to see: what the agent said, an app, an approval. A turn that is still at work is left
  * as it is, unless `live` is set: then its steps are folded too, and its newest stretch is the `running` group.
  */
 export function groupTurns(items: MessageView[], turnOf: ReadonlyMap<string, string>, turns: OAITurn[], options: { live?: boolean; waitingSubagents?: ReadonlySet<string> } = {}): ChatEntry[] {
@@ -82,8 +82,6 @@ export function groupTurns(items: MessageView[], turnOf: ReadonlyMap<string, str
   return rows.flatMap((row): ChatEntry[] => {
     if (!('views' in row)) return [{ type: 'view', view: row }]
     const { turn, views } = row
-    // One quick tool call and nothing else is just that line, not a block.
-    if (views.length === 1 && views[0]!.kind === 'tool') return [{ type: 'view', view: views[0]! }]
     const running = isBusy(turn) && (open.get(turn.id) === views || views.some(isRunning))
     const start = turn.started_at ?? turn.created_at
     const end = turn.completed_at

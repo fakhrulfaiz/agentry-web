@@ -82,6 +82,8 @@ export function groupParts(g: Pick<Group, 'views' | 'seconds'>): Said[] {
     const name = of.size === 1 ? names.get(kind) : undefined
     return name === undefined ? { text: DID[kind]!(of.size) } : { text: kind === 'edit' ? 'edited' : 'read', name }
   })
+  const failed = g.views.filter((v) => v.kind === 'tool' && v.status === 'failed').length
+  if (failed > 0) said.push({ text: `${String(failed)} failed` })
   said[0] = { ...said[0]!, text: `${said[0]!.text[0]!.toUpperCase()}${said[0]!.text.slice(1)}` }
   return time === '' ? said : [...said.slice(0, -1), said.at(-1)!, { text: `· ${time}` }]
 }

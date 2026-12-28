@@ -56,13 +56,11 @@ describe('groupTurns', () => {
   it('reads "Thought for" when the turn only reasoned', () => {
     expect(groupLabel({ views: [items[1]!], seconds: 12 })).toBe('Thought for 12s')
   })
-  it('leaves a single quick tool call as one line, and keeps a failed tool visible', () => {
-    const one: MessageView[] = [{ kind: 'user', id: 'u', text: 'go' }, { kind: 'tool', id: 't', callId: 'c', name: 'ls', args: {}, status: 'done' }, { kind: 'assistant', id: 'a', text: 'ok', streaming: false }]
-    const of = new Map([['t', 't1'], ['a', 't1']])
-    expect(groupTurns(one, of, [turn('completed')]).every((e) => e.type === 'view')).toBe(true)
-    const failed: MessageView[] = [...items.slice(0, 3), { kind: 'tool', id: 'f', callId: 'f', name: 'command', args: {}, status: 'failed' }, items[3]!]
-    const entries = groupTurns(failed, new Map([...turnOf, ['f', 't1']]), [turn('completed')])
-    expect(entries.map((e) => (e.type === 'group' ? 'group' : e.view.id))).toEqual(['u', 'group', 'f', 'a'])
+  it('folds a step that stands alone, and a failed one with the steps around it', () => {
+    const tool = (id: string, status: 'done' | 'failed'): MessageView => ({ kind: 'tool', id, callId: id, name: 'command', args: {}, status })
+    const lines = (views: MessageView[]) => groupTurns(views, new Map(views.map((v) => [v.id, 't1'])), [turn('completed')]).map((e) => (e.type === 'group' ? groupLabel({ views: e.views }) : e.view.id))
+    expect(lines([tool('a', 'done')])).toEqual(['Ran a command'])
+    expect(lines([tool('a', 'done'), tool('b', 'failed'), tool('c', 'done')])).toEqual(['Ran 3 commands, 1 failed'])
   })
 
   it('keeps a call with a Connect button visible outside the folded steps', () => {
