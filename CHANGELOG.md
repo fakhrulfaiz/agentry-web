@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-28: A project in the side panel no longer flickers under the pointer. Its arrow stays at the end of the row, and the whole row shows the buttons (`HoverRow` in `Sidebar.tsx`).
+
 ## 0.14.0 - 2026-12-28
 
 - 2026-12-28: Fix: the last thought of an answer stood under the answer until the chat was opened again.

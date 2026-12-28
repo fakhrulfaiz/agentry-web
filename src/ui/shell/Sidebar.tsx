@@ -25,6 +25,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
 import { ChatBubbleLeftIcon, AdjustmentsHorizontalIcon, FolderIcon, FolderPlusIcon, PlusIcon, ArchiveBoxIcon, ClockIcon, MagnifyingGlassIcon, PencilSquareIcon, QueueListIcon, BarsArrowDownIcon, StarIcon, PuzzlePieceIcon, RectangleStackIcon, ServerStackIcon, SparklesIcon, Squares2X2Icon, UserGroupIcon, GlobeAltIcon, BookOpenIcon, BuildingOffice2Icon, ViewColumnsIcon } from '@heroicons/react/24/outline'
+import { durationVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
@@ -56,6 +57,9 @@ const styles = stylex.create({
   // A row's menu takes no space until the row is under the pointer or focused, so titles use the full width.
   rowActions: { display: 'flex', width: 0, overflow: 'hidden', opacity: 0 },
   rowActionsShown: { width: 'auto', overflow: 'visible', opacity: 1 },
+  rowEnd: { display: 'flex', alignItems: 'center' },
+  arrow: { display: 'inline-flex', transitionProperty: 'transform', transitionDuration: { default: durationVars['--duration-fast'], '@media (prefers-reduced-motion: reduce)': '0s' } },
+  arrowOpen: { transform: 'rotate(180deg)' },
 })
 
 /** How long a row's menu stays after the pointer or focus leaves, so crossing the gap to it does not hide it. */
@@ -73,7 +77,7 @@ function HoverRow({ label, href, onClick, icon, isSelected = false, items, extra
   items: RowMenuItems
   /** Quiet actions before the ⋯ menu, shown with it (e.g. a project's "New chat here"). */
   extra?: React.ReactNode
-  /** Opens and closes `children` with an arrow of its own, beside the link. */
+  /** Opens and closes `children` with an arrow at the end of the row, which never moves: the other actions come before it. */
   fold?: { isOpen: boolean; onToggle(): void }
   children?: React.ReactNode
 }) {
@@ -81,15 +85,29 @@ function HoverRow({ label, href, onClick, icon, isSelected = false, items, extra
   const [open, setOpen] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
-  const enter = () => {
+  const enter = useCallback(() => {
     clearTimeout(timer.current)
     setHot(true)
-  }
-  const leave = () => {
+  }, [])
+  const leave = useCallback(() => {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setHot(false), ROW_LEAVE_MS)
-  }
-  const hover = { onMouseEnter: enter, onMouseLeave: leave, onFocus: enter, onBlur: leave }
+  }, [])
+  // The whole row counts, not only its link and its actions: a gap between them would hide the actions under the pointer.
+  const watchRow = useCallback((link: HTMLElement | null) => {
+    const row = link?.parentElement
+    if (!row) return
+    row.addEventListener('mouseenter', enter)
+    row.addEventListener('mouseleave', leave)
+    row.addEventListener('focusin', enter)
+    row.addEventListener('focusout', leave)
+    return () => {
+      row.removeEventListener('mouseenter', enter)
+      row.removeEventListener('mouseleave', leave)
+      row.removeEventListener('focusin', enter)
+      row.removeEventListener('focusout', leave)
+    }
+  }, [enter, leave])
   return (
     <SideNavItem
       label={label}
@@ -98,14 +116,26 @@ function HoverRow({ label, href, onClick, icon, isSelected = false, items, extra
       {...(icon ? { icon } : {})}
       isSelected={isSelected}
       size="sm"
-      {...hover}
+      ref={watchRow}
+      collapsible={false}
       actions={
-        <span {...hover} {...stylex.props(styles.rowActions, (hot || open) && styles.rowActionsShown)}>
-          {extra}
-          <MoreMenu label={`Options for ${label}`} size="sm" items={items} onOpenChange={setOpen} />
+        <span {...stylex.props(styles.rowEnd)}>
+          <span {...stylex.props(styles.rowActions, (hot || open) && styles.rowActionsShown)}>
+            {extra}
+            <MoreMenu label={`Options for ${label}`} size="sm" items={items} onOpenChange={setOpen} />
+          </span>
+          {fold && (
+            <IconButton
+              label={`${fold.isOpen ? 'Collapse' : 'Expand'} ${label}`}
+              size="sm"
+              variant="ghost"
+              aria-expanded={fold.isOpen}
+              icon={<span {...stylex.props(styles.arrow, fold.isOpen && styles.arrowOpen)}><Icon icon="chevronDown" size="sm" /></span>}
+              onClick={fold.onToggle}
+            />
+          )}
         </span>
       }
-      {...(fold ? { collapsible: { isCollapsed: !fold.isOpen, onCollapsedChange: fold.onToggle } } : {})}
     >
       {children}
     </SideNavItem>
@@ -489,7 +519,7 @@ export function Sidebar({ identity, isChats = false, isPhone = false }: { identi
               <Button label="More" size="sm" variant="ghost" onClick={() => void loadProjectSessions(project.id, projectCursors[project.id] ?? undefined)} />
             )}
           </>
-        ) : <></>}
+        ) : null}
       </HoverRow>
     )
   }
