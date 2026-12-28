@@ -98,7 +98,7 @@ Built and tested, but not yet tried for real.
 
 ## 2. Before other people use it
 
-- [ ] **Release.** The last releases are web and desktop 0.13.0, API 0.10.0 and sandbox 0.8.0 (2026-12-27); everything since is only on `develop`. Order: sandbox, API, web. S.
+- [ ] **Release.** The last releases are web and desktop 0.14.0, API 0.11.0 and sandbox 0.9.0 (2026-12-28); everything since is only on `develop`. Order: sandbox, API, web. S.
 - [ ] Publish the images of Tracepage (`0.2.0`) and Agent dock (`0.1.0`): Install in the desktop app works only then. S.
 - [ ] **Switch off the stored Claude sign-in** where anyone but the owner uses a deployment: Anthropic does not allow developers to store or pass on other people's Claude credentials. Each person signs in in their own sandbox's Terminal, or uses an API key. S.
 - [ ] **A separate user for coding agents in a sandbox**, so that they can work beside Vault secrets without reading them (today they do not start there, unless Run beside Vault secrets is on). M.
