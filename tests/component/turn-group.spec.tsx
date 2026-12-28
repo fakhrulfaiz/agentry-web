@@ -132,6 +132,7 @@ describe('live running turns', () => {
     expect(currentStepLabel({ kind: 'reasoning', id: 'r', text: '', streaming: true })).toBe('Thinking…')
     expect(currentStepLabel(undefined)).toBe('Working…')
     expect(runningLabel({ current: undefined, steps: 4, startedAt: 100 }, 112)).toBe('Working… · 4 steps · 12s')
+    expect(runningLabel({ current: undefined, steps: 4, views: [{ kind: 'tool', id: 'f', callId: 'f', name: 'command', args: {}, status: 'failed' }] }, 112)).toBe('Working… · 4 steps · 1 failed')
   })
 
   it('shows a spinner and the live line while running', () => {

@@ -60,6 +60,8 @@ const DID: Record<string, (n: number) => string> = {
 /** The parts of a line; `name` is a file, when there is only one. */
 interface Said { text: string; name?: string }
 
+const failedIn = (views: readonly MessageView[]): number => views.filter((v) => v.kind === 'tool' && v.status === 'failed').length
+
 /** What a stretch of work did, in the order it began: "Ran 3 commands, read notes.md"; with nothing but thoughts, "Thought for 12s". */
 export function groupParts(g: Pick<Group, 'views' | 'seconds'>): Said[] {
   const time = g.seconds === undefined ? '' : formatDuration(g.seconds)
@@ -82,7 +84,7 @@ export function groupParts(g: Pick<Group, 'views' | 'seconds'>): Said[] {
     const name = of.size === 1 ? names.get(kind) : undefined
     return name === undefined ? { text: DID[kind]!(of.size) } : { text: kind === 'edit' ? 'edited' : 'read', name }
   })
-  const failed = g.views.filter((v) => v.kind === 'tool' && v.status === 'failed').length
+  const failed = failedIn(g.views)
   if (failed > 0) said.push({ text: `${String(failed)} failed` })
   said[0] = { ...said[0]!, text: `${said[0]!.text[0]!.toUpperCase()}${said[0]!.text.slice(1)}` }
   return time === '' ? said : [...said.slice(0, -1), said.at(-1)!, { text: `· ${time}` }]
@@ -111,10 +113,12 @@ export function currentStepLabel(view: MessageView | undefined): string {
   return 'Working…'
 }
 
-/** "command pnpm test · 4 steps · 12s" for a running group; `now` is epoch seconds. */
-export function runningLabel(group: Pick<Group, 'current' | 'steps' | 'startedAt'>, now: number): string {
+/** "command pnpm test · 4 steps · 1 failed · 12s" for a running group; `now` is epoch seconds. */
+export function runningLabel(group: Pick<Group, 'current' | 'steps' | 'startedAt'> & Partial<Pick<Group, 'views'>>, now: number): string {
   const parts = [currentStepLabel(group.current)]
   if (group.steps > 1) parts.push(`${String(group.steps)} steps`)
+  const failed = failedIn(group.views ?? [])
+  if (failed > 0) parts.push(`${String(failed)} failed`)
   if (group.startedAt !== undefined && now >= group.startedAt) parts.push(formatDuration(now - group.startedAt))
   return parts.join(' · ')
 }
