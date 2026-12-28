@@ -20,6 +20,8 @@
  * (409 `session_setting_not_live`) keeps the draft, shows Agentry's message and
  * puts the menus back.
  */
+import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer'
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
 import { availableIds, withStored } from '@/api/model-options'
 import type { ModelOption, RewindChoice } from '@/api/types'
 import { ChangesCard, changesPlacement } from './ChangesCard'
@@ -31,7 +33,7 @@ import { ChatLayout, ChatMessageList } from '@astryxdesign/core/Chat'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ChatBubbleLeftIcon, ChevronDownIcon, ComputerDesktopIcon, CubeTransparentIcon, FolderIcon, ListBulletIcon, RectangleGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { Bars3BottomLeftIcon, ChevronDownIcon, ComputerDesktopIcon, CubeTransparentIcon, FolderIcon, RectangleGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import * as stylex from '@stylexjs/stylex'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
@@ -92,11 +94,16 @@ import { DeliveredFiles, useSessionDeliverables } from './SessionArtifacts'
 import { ApprovalLevelChip } from '@/ui/shared/ApprovalLevelChip'
 import { SessionFilesContext } from './session-files'
 import { ChatProjectContext } from './chat-project'
+import { ChecklistIcon } from '@/ui/icons/ChecklistIcon'
+import { TrajectoryIcon } from '@/ui/icons/TrajectoryIcon'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { SubagentActions, SubagentItems } from './SubagentCard'
 import { waitingOnSubagentsOnly } from '@/chat/subagent-actions'
 import { Thinking } from './Thinking'
-import { groupTurns, teamPlaces } from './group-turns'
+import { groupTurns, isQuiet, teamPlaces } from './group-turns'
+import { ChatOverview, useOverviewSwitch } from './ChatOverview'
+import { TurnRoom } from './TurnRoom'
+import { WritingNow } from './WritingNow'
 import { TeamPicture } from './TeamPicture'
 import { TurnGroup } from './TurnGroup'
 import { hasVisibleOutput, readShowSteps, shouldWaitForOutput, waitingLabel } from '@/chat/show-steps'
@@ -110,8 +117,8 @@ const NO_COMMANDS: never[] = []
 
 type View = 'chat' | 'trajectory'
 const VIEWS: ViewOption<View>[] = [
-  { value: 'chat', label: 'Chat' },
-  { value: 'trajectory', label: 'Trajectory' },
+  { value: 'chat', label: 'Chat', icon: Bars3BottomLeftIcon },
+  { value: 'trajectory', label: 'Trajectory', icon: TrajectoryIcon },
 ]
 const VIEW_VALUES = VIEWS.map((v) => v.value)
 /** How long a row revealed from the trajectory stays marked. */
@@ -122,7 +129,7 @@ export const REVEAL_FRAMES = 10
 const styles = stylex.create({
   page: { blockSize: '100%', minBlockSize: 0 },
   column: { flexGrow: 1, minInlineSize: 0 },
-  // Room for the view chips above the trajectory's own toolbar.
+  // Room for the view chips above the trajectory's own toolbar (a phone).
   belowChips: { paddingBlockStart: 44 },
   chat: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%' },
   views: { flexGrow: 1, minBlockSize: 0, minInlineSize: 0, inlineSize: '100%', position: 'relative' },
@@ -161,8 +168,22 @@ function PreviewControls() {
   )
 }
 
+/** The place of the panel about the chat: a column where there is room and the workspace is closed, a sheet on a phone. */
+function AboutPanel({ isOpen, onOpenChange, children }: { isOpen: boolean; onOpenChange(open: boolean): void; children: ReactNode }) {
+  const isPhone = useIsPhone()
+  const { state } = usePreviewPanel()
+  if (isPhone) {
+    return (
+      <Drawer isOpen={isOpen} onOpenChange={onOpenChange} label="About this chat">
+        <Layout header={<DrawerHeader title="About this chat" onOpenChange={onOpenChange} />} content={<LayoutContent padding={0}>{children}</LayoutContent>} />
+      </Drawer>
+    )
+  }
+  return isOpen && !state.open ? children : null
+}
+
 /** The open chat's top row: its title, then the canvas, where it runs and the workspace; on a phone all but the title is behind ⋯. */
-function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }: {
+function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection, isAboutOpen, onAbout }: {
   session: OAIAgentSession | null
   isBlank: boolean
   view: View
@@ -170,29 +191,44 @@ function ChatTopBar({ session, isBlank, view, onView, onOpenCanvas, connection }
   /** Absent while the chat has nothing for the canvas. */
   onOpenCanvas?: (() => void) | undefined
   connection: ReactNode
+  /** The panel that says how the chat stands. */
+  isAboutOpen: boolean
+  onAbout(open: boolean): void
 }) {
+  const isPhone = useIsPhone()
   const { state: panel, actions } = usePreviewPanel()
   const { usedScreen } = usePanelConversation()
   // An agent that may see your computers, or did.
   const hasWindows = (session?.agent.computers ?? 'off') !== 'off' || usedScreen?.screen.kind === 'window'
   const isWatching = panel.open && panel.active === `view:${WINDOW_VIEW}`
   const toggleWatch = () => { if (isWatching) actions.close(); else actions.openView(WINDOW_VIEW, WINDOW_TITLE) }
+  // One column beside the chat at a time.
+  const isAboutShown = isAboutOpen && !panel.open
+  const toggleAbout = () => { if (panel.open) actions.close(); onAbout(!isAboutShown) }
   const place = useChatPlace(session?.environment, session?.project_id)
   const router = useRouter()
   if (session === null || isBlank) return <TopBar status={connection} />
   return (
     <TopBar
-      title={<ChatTitleMenu sessionId={session.id} metadata={session.metadata} />}
+      hasLine
+      title={
+        <HStack gap={3} vAlign="center">
+          <ChatTitleMenu sessionId={session.id} metadata={session.metadata} />
+          {!isPhone && <ViewTabs views={VIEWS} value={view} onChange={onView} />}
+        </HStack>
+      }
       end={
         <>
           {onOpenCanvas && <Button label="Open in canvas" size="sm" variant="secondary" onClick={onOpenCanvas} />}
           <ChatEnvironmentChip environment={session.environment} projectId={session.project_id} />
           {hasWindows && <IconButton label={isWatching ? 'Hide your computers' : 'Show your computers'} tooltip="Your computers" variant="ghost" size="sm" aria-pressed={isWatching} icon={<Icon icon={ComputerDesktopIcon} size="sm" />} onClick={toggleWatch} />}
+          <IconButton label={isAboutShown ? 'Hide about this chat' : 'About this chat'} tooltip="To-do, helpers and changes" variant={isAboutShown ? 'secondary' : 'ghost'} size="sm" aria-pressed={isAboutShown} icon={<Icon icon={ChecklistIcon} size="sm" />} onClick={toggleAbout} />
           <PreviewControls />
         </>
       }
       menu={[
-        ...VIEWS.filter((other) => other.value !== view).map((other) => ({ label: other.label, icon: <Icon icon={other.value === 'chat' ? ChatBubbleLeftIcon : ListBulletIcon} />, onClick: () => onView(other.value) })),
+        ...VIEWS.filter((other) => other.value !== view).map((other) => ({ label: other.label, icon: <Icon icon={other.icon} />, onClick: () => onView(other.value) })),
+        { label: 'About this chat', icon: <Icon icon={ChecklistIcon} />, onClick: () => onAbout(true) },
         { label: 'Files and terminal', icon: <Icon icon={PanelRightIcon} />, onClick: actions.toggle },
         ...(hasWindows ? [{ label: WINDOW_TITLE, icon: <Icon icon={ComputerDesktopIcon} />, onClick: toggleWatch }] : []),
         ...(onOpenCanvas ? [{ label: 'Open in canvas', icon: <Icon icon={RectangleGroupIcon} />, onClick: onOpenCanvas }] : []),
@@ -282,6 +318,10 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   )
   // A message was just sent: show the waiting row until the session reports its turn.
   const [sent, setSent] = useState(false)
+  const [isColumnOpen, setColumnOpen] = useOverviewSwitch()
+  // On a phone it covers the chat, so it never opens by itself there.
+  const [isSheetOpen, setSheetOpen] = useState(false)
+  const [isAboutOpen, setAboutOpen] = isPhone ? [isSheetOpen, setSheetOpen] : [isColumnOpen, setColumnOpen]
   // Notices already shown: a turn that fails or is stopped after the send adds a new one and ends the wait.
   const seenNotices = useRef<Set<string>>(new Set())
   const noticesAtSend = useRef<Set<string>>(new Set())
@@ -314,7 +354,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const chatBrain = session == null ? null : brainOf(session.agent)
   // An external agent answers here: it takes words only, and the chat stays with it.
   const outside = isOutside(chatBrain) ? chatBrain : null
-  const harnessList = useHarnesses(outside !== null)
+  const harnessList = useHarnesses(chatBrain != null)
   const model = outside === null ? session?.agent.model : brainLabel(outside, harnessList)
   const trajectory = useMemo(
     () => buildTrajectory(state.turns, state.log, state.subagents, model ? { model } : {}),
@@ -535,6 +575,11 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const waitingWork = useMemo(() => new Set([...waitingHelpers, ...split.items.flatMap((v) => (v.kind === 'action' && v.action.type === 'approval' && v.action.call_id !== undefined ? [v.action.call_id] : []))]), [waitingHelpers, split.items])
   const agentName = session?.agent.name ?? (answersInChat ? codingToolName(session.agent.brain!.tool) : 'Agent')
 
+  // Messages that came while this chat is open, however they were sent: the newest one stands near the top.
+  const said = state.items.filter((v) => v.kind === 'user').length
+  const saidBefore = useRef<number | null>(firstSend === null ? null : 0)
+  if (saidBefore.current === null && loaded && ready) saidBefore.current = said
+  const sends = Math.max(0, said - (saidBefore.current ?? said))
   const running =
     state.status === 'in_progress' || (state.status === 'requires_action' && !waitingOnSubagentsOnly(state))
   const openId = session?.id
@@ -715,14 +760,14 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                   if (entry.type === 'view') return [...takenLine(entryIndex), ...picture, row(entry.view, true), ...(card ?? [])]
                   const group = (
                     <TurnGroup
-                      key={`group-${entry.turnId}`}
+                      key={`group-${entry.id}`}
                       group={entry}
-                      open={expanded.has(entry.turnId) !== showSteps || entry.views.some((v) => v.id === reveal || v.id === highlight)}
+                      open={expanded.has(entry.id) !== showSteps || entry.views.some((v) => v.id === reveal || v.id === highlight)}
                       onOpenChange={(open) =>
                         setExpanded((cur) => {
                           const next = new Set(cur)
-                          if (open !== showSteps) next.add(entry.turnId)
-                          else next.delete(entry.turnId)
+                          if (open !== showSteps) next.add(entry.id)
+                          else next.delete(entry.id)
                           return next
                         })
                       }
@@ -735,9 +780,12 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                 {takenLine(entries.length)}
                 <LearningNotices notices={state.learning} dismissed={dismissedLearning} onDismiss={(id) => setDismissedLearning((cur) => new Set(cur).add(id))} onReview={(agentId) => router.push(`/agents?agent=${encodeURIComponent(agentId)}#learning`)} />
                 {liveApps}
-                {waiting && <Thinking label={waitingLabel(loading, state.status, firstSend, ready, sent)} />}
+                {state.writing && running && <WritingNow writing={state.writing} />}
+                {!waiting && !state.writing && state.status === 'in_progress' && isQuiet(entries) && <Thinking label="Thinking…" />}
+                {waiting && !(state.writing && running) && <Thinking label={waitingLabel(loading, state.status, firstSend, ready, sent)} />}
                 {/* Delivered files whose turn is not in the list (an older backend without turn ids). */}
                 <DeliveredFiles files={unplacedFiles} />
+                <TurnRoom at={sends} />
               </ChatMessageList>
               </SubagentActions.Provider>
             </SubagentItems.Provider>
@@ -812,24 +860,27 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
         onView={setView}
         onOpenCanvas={canvasMade !== undefined || canvasApp !== undefined ? openCanvas : undefined}
         connection={<ConnectionPill connection={connection} />}
+        isAboutOpen={isAboutOpen}
+        onAbout={setAboutOpen}
       />
       {closedReason && <Banner status="warning" container="section" {...CLOSED_NOTICE[closedReason]} />}
       {failure?.limit && <UsageLimitBanner message={failure.message} />}
       {failure?.unavailable && <ErrorBanner message={failure.message} onRetry={() => failure.retry?.()} />}
       <VStack xstyle={styles.views}>
         {/* A phone has the choice behind ⋯; the pill is its way back. */}
-        {!blank && (!isPhone || shown === 'trajectory') && <ViewTabs views={VIEWS} value={view} onChange={setView} hasFade={shown === 'chat'} />}
+        {!blank && isPhone && shown === 'trajectory' && <ViewTabs views={VIEWS} value={view} onChange={setView} isFloating />}
         <VStack xstyle={[styles.chat, shown !== 'chat' && styles.inactive]} inert={shown !== 'chat'} data-testid="chat-pane">
           {chatLayout}
         </VStack>
         {!blank && (
-          <VStack xstyle={[styles.chat, styles.belowChips, shown !== 'trajectory' && styles.inactive]} inert={shown !== 'trajectory'} data-testid="trajectory-pane">
+          <VStack xstyle={[styles.chat, isPhone && styles.belowChips, shown !== 'trajectory' && styles.inactive]} inert={shown !== 'trajectory'} data-testid="trajectory-pane">
             <TrajectoryView trajectory={trajectory} agentName={agentName} waiting={waitingWork} selectedId={shown === 'trajectory' ? selected : null} onSelect={setSelected} onShowInChat={showInChat} />
           </VStack>
         )}
       </VStack>
       <RenameDialog session={renaming} onClose={() => setRenaming(null)} />
     </VStack>
+    {session && !blank && <AboutPanel isOpen={isAboutOpen} onOpenChange={setAboutOpen}><ChatOverview sessionId={session.id} environment={session.environment} projectId={session.project_id} answeredBy={chatBrain != null ? brainLabel(chatBrain, harnessList) : agentName === 'Agent' ? undefined : agentName} /></AboutPanel>}
     {session && <PreviewPanel sessionId={session.id} idle={!running} onOpenCanvas={openFileCanvas} {...sandboxEnvironmentProp(session.environment)} />}
     </HStack>
     </ChatProjectContext.Provider>

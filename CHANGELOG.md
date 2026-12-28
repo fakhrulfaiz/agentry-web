@@ -4,6 +4,10 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-28: **Chats stay live.** You see what Claude Code and other brains write while they write it, and each step as it happens, in the browser, the desktop app and bot chats. When a connection dies without a word (sleep, another network), the page notices and goes on where it was; no reload needed.
+- 2026-12-28: **Calmer answers.** What the agent says stays, and what it did in between is one quiet line ("Edited release.html, read 4 files") with small pictures of what it looked at. Press the line for the steps. "Always show steps" in Settings still opens them all.
+- 2026-12-28: **About this chat**, a panel at the right (the last icon above a chat, the ⋯ menu on a phone): where the chat works, the agent's to-do list with ticks, its helpers and the changed files.
+- 2026-12-28: The header of a chat is lower and has a line instead of a fade. Chat and Trajectory are icons. A new message stands near the top of the page, with the answer below it.
 - 2026-12-28: **Kanban: labels, due days and search.** A card takes labels and a day it is due; a late card says so in red. Search finds cards by any word in them, and a list shows one label. Of cards with the same priority, the one due first starts first.
 - 2026-12-28: **Answer from the notification.** A browser's notification has Approve and Deny, a question's one or two choices, or a problem's Retry, Run now or Dismiss (Chrome, Edge, Android; elsewhere a tap opens it as before). If it could not be done, a notification says why and opens the chat. Switch off with **Buttons in notifications** in Settings, Notifications.
 - 2026-12-28: **Edit and Retry go back.** What came after the message is taken back from the agent's memory and folds into one line ("3 messages taken back") that you can open. Files those answers changed go back too unless you switch that off. Chats and bot chats; outside agents still send a new message. On an older answer, Undo can now take the later answers along ("Undo all 3 answers").

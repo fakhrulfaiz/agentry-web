@@ -70,7 +70,7 @@ describe('first-send waiting row', () => {
     expect(await screen.findByText('Starting the chat…')).toBeInTheDocument()
     expect(screen.queryByText('Loading conversation…')).not.toBeInTheDocument()
     await act(async () => { resolveSession(Response.json({ ...session, status: 'in_progress' })) })
-    await waitFor(() => expect(screen.getByText('Agentry is thinking…')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Thinking…')).toBeInTheDocument())
     expect(screen.queryByText('Loading conversation…')).not.toBeInTheDocument()
   })
 
@@ -83,7 +83,7 @@ describe('first-send waiting row', () => {
     await waitFor(() => expect(screen.getByTestId('thinking')).toBeInTheDocument())
     expect(screen.getByText('Starting the chat…')).toBeInTheDocument()
     emit({ type: 'agent.session.in_progress', session: { ...session, status: 'in_progress' } })
-    await waitFor(() => expect(screen.getByText('Agentry is thinking…')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Thinking…')).toBeInTheDocument())
     expect(screen.getByTestId('thinking')).toBeInTheDocument()
   })
 

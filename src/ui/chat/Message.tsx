@@ -207,7 +207,7 @@ export function Message({
       if (view.brain === true && view.status !== 'failed' && view.status !== 'cancelled') {
         return (
           <AssistantRow anchor={anchor} highlighted={highlighted}>
-            <BrainReply sessionId={view.sessionId} runId={view.subagentId} running={view.status === 'in_progress' || view.status === 'queued'} />
+            <BrainReply sessionId={view.sessionId} runId={view.subagentId} startedAt={view.startedAt} running={view.status === 'in_progress' || view.status === 'queued'} row={(step) => <Message view={step} answer={answer} depth={depth + 1} />} />
           </AssistantRow>
         )
       }

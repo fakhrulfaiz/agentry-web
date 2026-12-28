@@ -268,11 +268,16 @@ async function toError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, code, message, files, answers)
 }
 
+const READ_MS = 60_000
+
 /** Sends a request to the BFF and parses the JSON answer (`undefined` for an empty body). */
 export async function request<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { accept: 'application/json', [CSRF_HEADER]: csrfToken() }
   if (body !== undefined) headers['content-type'] = 'application/json'
   let res: Response
+  // A read that lost its connection must not hang on: polls would pile up behind it until the page is loaded again.
+  const isRead = method === 'GET' && typeof AbortSignal.any === 'function'
+  const until = isRead ? AbortSignal.any([AbortSignal.timeout(READ_MS), ...(signal ? [signal] : [])]) : signal
   try {
     res = await fetch(url, {
       method,
@@ -280,7 +285,7 @@ export async function request<T>(method: string, url: string, body?: unknown, si
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: 'same-origin',
       cache: 'no-store',
-      ...(signal ? { signal } : {}),
+      ...(until ? { signal: until } : {}),
     })
   } catch (error) {
     if (signal?.aborted) throw new ApiError(0, 'aborted', 'Request cancelled')

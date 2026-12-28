@@ -9,7 +9,7 @@ import type { TaskRow } from './tasks'
 import type { SubagentView } from './tasks'
 import type { Todo } from './todos'
 import type { UsedScreen } from './used-screen'
-import type { SubagentActivity } from './reducer'
+import type { SubagentActivity, Writing } from './reducer'
 import type { ActionAnswer } from './use-conversation'
 
 export interface PanelConversation {
@@ -33,6 +33,8 @@ export interface PanelConversation {
   answer(actionId: string, a: ActionAnswer): Promise<void>
   /** Websites and slides for the canvas; absent where there is no canvas (bot rooms, Ask Agentry). */
   canvas?: CanvasGroup[]
+  /** What the agent that answers the chat writes or does now, before that is a step. */
+  writing?: Writing
   /** A turn is under way, from the message being sent until it ends. */
   isWorking?: boolean
   /** Sends a chat message; absent while a turn runs. */

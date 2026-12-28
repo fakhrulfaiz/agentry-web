@@ -173,7 +173,7 @@ export function UserMessage({
 
   if (editing) {
     return (
-      <ChatMessage sender="user" name="" data-item-id={anchor} xstyle={highlight} {...(rewind !== undefined && preview !== 'none' && !blocked ? { 'data-rewind-from': true } : {})}>
+      <ChatMessage sender="user" name="" data-user-message data-item-id={anchor} xstyle={highlight} {...(rewind !== undefined && preview !== 'none' && !blocked ? { 'data-rewind-from': true } : {})}>
         <VStack gap={2} xstyle={styles.editor} onKeyDown={onEditorKey}>
           {view.files && <MessageFiles files={view.files} />}
           <TextArea label="Edit message" isLabelHidden value={draft} onChange={setDraft} rows={Math.min(8, Math.max(2, draft.split('\n').length))} hasAutoFocus />
@@ -208,6 +208,7 @@ export function UserMessage({
     <ChatMessage
       sender="user"
       name=""
+      data-user-message
       data-item-id={anchor}
       xstyle={highlight}
       onPointerEnter={() => setHovered(true)}
