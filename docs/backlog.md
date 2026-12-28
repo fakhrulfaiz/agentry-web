@@ -14,6 +14,14 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 
 Agreed with the user 2026-12-27. Each one is described in its section below.
 
+After 0.14 (agreed 2026-12-28):
+
+- [ ] **Rewind a chat**: go back to an earlier message of yours, chat only, files only, or both, after a look at the files. Today Retry and Edit under a message send a new one at the end (`src/ui/chat/UserMessage.tsx`). DeepSeek Harness 0.4 knows a session of origin `rewind` that takes its archived source's place, and can replace a part of the model's context in place: check both before building. Files use Undo's recorder (`changes-recorder.ts` in the API), over several answers. L.
+- [ ] **Approve and Reject in the notification** (`public/sw.js`). Chrome, Edge and Android; an iPhone probably shows no buttons, so there the tap opens the question. A button must act only for the signed-in person. M.
+- [ ] **Kanban: labels, due dates and search.** M.
+
+Agreed 2026-12-27:
+
 1. Agentry Link: the whole screen on a real Fedora laptop (built 2026-12-27, tried only in a container).
 
 ## 1. To try
