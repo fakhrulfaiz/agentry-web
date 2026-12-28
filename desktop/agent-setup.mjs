@@ -122,7 +122,7 @@ export function createAgentSetup(deps) {
     const { name, pkg } = AGENTS[id]
     const cache = join(agentPaths(deps.userData, platform).prefix, 'cache')
     const env = { ...deps.env(), npm_config_cache: cache, npm_config_update_notifier: 'false', ELECTRON_RUN_AS_NODE: '1' }
-    const result = await run(id, deps.npm.command, [...deps.npm.args, 'install', '-g', '--prefix', prefix, '--no-fund', '--no-audit', '--loglevel=error', `${pkg}@latest`], { env, limitMs: INSTALL_MS })
+    const result = await run(id, deps.npm.command, [...deps.npm.args, 'install', '-g', '--prefix', prefix, '--no-fund', '--no-audit', '--loglevel=error', `--allow-scripts=${pkg}`, `${pkg}@latest`], { env, limitMs: INSTALL_MS })
     if (result.code === 0 && deps.find(AGENTS[id].command)) return undefined
     return problemOf(result.text, name, words)
   }

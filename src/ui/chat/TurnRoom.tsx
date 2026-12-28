@@ -1,15 +1,15 @@
 'use client'
 
 /**
- * Room under the newest turn, so that a message just sent stands near the top of the chat and its reply grows into the
- * space below, instead of both sitting at the bottom. The room shrinks as the reply grows and is gone once that fills the
- * screen; from then on the chat follows the end as before. Put it last in the message list.
+ * A little room under the newest turn: a message just sent is added at the end of the chat, about 70% down the screen, and
+ * its reply begins in the space below. The room shrinks as the reply grows and is soon gone; from then on the chat follows
+ * the end. The first messages of a chat stand at its top, as nothing is above them. Put it last in the message list.
  */
 import { useChatLayoutContext } from '@astryxdesign/core/Chat'
 import { useEffect, useRef } from 'react'
 
-/** What stays free above the message. */
-const ABOVE = 20
+/** Where the message stands, as a part of what is seen above the message box. */
+const DOWN = 0.7
 
 /** @param at - counts the messages sent while this chat is open; 0 leaves no room (an old chat opens at its end). */
 export function TurnRoom({ at }: { at: number }): React.JSX.Element {
@@ -31,7 +31,7 @@ export function TurnRoom({ at }: { at: number }): React.JSX.Element {
       // Everything below the room: the list's own end and the message box, which stands over the chat's end.
       const below = scroller.scrollHeight - scroller.scrollTop - (el.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top)
       const turn = el.getBoundingClientRect().top - message.getBoundingClientRect().top
-      const height = Math.max(0, Math.floor(scroller.clientHeight - below - turn - ABOVE))
+      const height = Math.max(0, Math.floor((scroller.clientHeight - below) * (1 - DOWN) - turn))
       const isNew = message !== newest && Date.now() < until
       newest = message
       if (Math.abs(height - shown) >= 2) {

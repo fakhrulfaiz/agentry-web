@@ -19,6 +19,6 @@
 - **Words as they are written.** The API sends `agent.session.writing`; `WritingNow` shows it until the step is saved.
 - **Always live.** The API sends a sign of life every 15 seconds. After 40 seconds without one (17 when the person comes back to the page), the page connects again from the last event it has. Requests that never answer end after 60 seconds.
 - **What an agent says stays, what it does is one quiet line** ("Edited release.html, read 4 files"), with the last three pictures at its end. Press the line for the steps. "Always show steps" still opens them all.
-- **A new message stands near the top**, and the answer grows below it.
+- **A new message is added at the end, about 70% down the screen**, and the answer grows below it (the owner's change of 2026-12-28; it stood near the top before).
 - **About this chat**, the panel at the right: where it works, the ticked to-dos, helpers, changed files. On a phone it is in the ⋯ menu.
 - **One low header.** Chat and Trajectory are icons of their own, not used anywhere else.
