@@ -156,6 +156,8 @@ export function createBrowserHost(electron, options = {}) {
     const wc = () => entry.win.webContents
     const inPage = (code) => wc().executeJavaScriptInIsolatedWorld(WORLD, [{ code }])
     const settle = async () => { for (let i = 0; i < 40 && wc().isLoading(); i++) await sleep(100); await sleep(150) }
+    // A hidden window hands out the picture it drew last, which can be from before the last scroll: have it draw again first.
+    const drawn = () => { wc().invalidate?.(); return Promise.race([inPage('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))').catch(() => {}), sleep(1000)]) }
     const load = async (url) => {
       let late
       const limit = new Promise((resolve) => { late = setTimeout(() => { wc().stop(); resolve() }, LOAD_MS) })
@@ -224,7 +226,7 @@ export function createBrowserHost(electron, options = {}) {
         return withSnapshot(`Chose ${values.join(', ')} in ${ref}`)
       }),
       key: step(async (key) => { press(key); return withSnapshot(`Pressed ${key}`) }),
-      screenshot: step(async () => { await settle(); return (await wc().capturePage()).toPNG().toString('base64') }),
+      screenshot: step(async () => { await settle(); await drawn(); return (await wc().capturePage()).toPNG().toString('base64') }),
       wait: step(async ({ time, text }) => {
         if (time) await sleep(time * 1000)
         let found = true

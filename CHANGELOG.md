@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-28: Fix: a screenshot by the desktop app's browser could show the page as it was before the last scroll or key.
 - 2026-12-28: The desktop app's own browser opens HTML files, pictures and PDFs from the folder a chat works in (`browser-files.mjs`), so an agent can look at a page it made. Files outside that folder, hidden ones and a home folder stay closed, also for the page itself.
 - 2026-12-28: A new message in a chat is added below the ones before it, about 70% down the screen, and no longer moves to the top.
 - 2026-12-28: Agents can be updated. Connect agents shows the version of each one and Update when a newer one is out, and a line above the message box says so for the agent that answers (closing it lasts for that version). On this computer (desktop app) Claude Code, Codex, OpenCode and Gemini CLI are updated the way they were installed: by their own updater, npm, pnpm, Bun, or in the app's own folder; one installed another way is left alone. On a server an admin updates the Claude Code that answers there. The list of models is read again after it.
