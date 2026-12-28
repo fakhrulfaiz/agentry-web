@@ -21,7 +21,7 @@
  * puts the menus back.
  */
 import { availableIds, withStored } from '@/api/model-options'
-import type { ModelOption } from '@/api/types'
+import type { ModelOption, RewindChoice } from '@/api/types'
 import { ChangesCard, changesPlacement } from './ChangesCard'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -36,7 +36,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { api, ApiError, isCancelledSend, isSignedOut, isUsageLimit, SETTING_NOT_LIVE } from '@/api/client'
+import { api, ApiError, isCancelledSend, isSignedOut, isUsageLimit, SETTING_NOT_LIVE, titleFrom } from '@/api/client'
 import { onModelsChanged } from '@/api/models-changed'
 import type { OAIAgentSession } from '@/api/types'
 import type { MessageView } from '@/chat/reducer'
@@ -50,7 +50,7 @@ import { UsageLimitBanner } from '@/ui/shared/UsageLimitBanner'
 import { ChatEnvironmentChip, useChatPlace } from './ChatEnvironmentChip'
 import { SignInHandoffContext } from './sign-in-handoff'
 import { ChatTitleMenu } from '@/ui/shell/ChatTitleMenu'
-import { RenameDialog, SESSIONS_CHANGED, type SessionRef } from '@/ui/shell/session-actions'
+import { announceSessions, RenameDialog, SESSIONS_CHANGED, type SessionRef } from '@/ui/shell/session-actions'
 import { TopBar } from '@/ui/shell/TopBar'
 import { PreviewPanelProvider, usePreviewPanel } from '@/preview/store'
 import { PanelConversationContext, usePanelConversation } from '@/chat/panel-data'
@@ -102,6 +102,9 @@ import { TurnGroup } from './TurnGroup'
 import { hasVisibleOutput, readShowSteps, shouldWaitForOutput, waitingLabel } from '@/chat/show-steps'
 import { readOpenFolds, writeOpenFolds } from '@/chat/open-folds'
 import { usePrefersReducedMotion } from './use-reduced-motion'
+import { TakenBack } from './TakenBack'
+import { takenLines } from './taken-lines'
+import type { Rewinding } from './UserMessage'
 
 const NO_COMMANDS: never[] = []
 
@@ -438,12 +441,13 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   // Refused (409 session_setting_not_live): nothing was queued, the draft stays, and the menus go back.
   const { change, revert } = settings
   const onSend = useCallback(
-    async (text: string, files?: UserFile[]) => {
+    async (text: string, files?: UserFile[], rewind?: RewindChoice & { item_id: string }) => {
       itemsAtSend.current = new Set(itemsNow.current.map((v) => v.id))
       noticesAtSend.current = new Set(seenNotices.current)
       setSent(true)
       try {
-        await run(() => send(text, change, files))
+        // A refused rewind is said where the message is edited, not in the banner.
+        await (rewind === undefined ? run(() => send(text, change, files)) : send(text, change, files, rewind))
       } catch (error) {
         setSent(false)
         if (error instanceof ApiError && error.code === SETTING_NOT_LIVE) revert()
@@ -456,6 +460,25 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
     },
     [run, send, change, revert],
   )
+  // Edit and Retry go back to before the message; a message the log does not hold yet cannot be gone back to.
+  const rewindFor = (view: MessageView): Rewinding | undefined => {
+    if (view.kind !== 'user' || !view.id.startsWith('item_msg_') || outside !== null) return undefined
+    return {
+      preview: () => api.rewindPreview(sessionId, view.id),
+      send: async (text, choice) => {
+        // A chat named after its first message is named after what replaces it.
+        const isFirst = state.items.find((v) => v.kind === 'user')?.id === view.id
+        await onSend(text, undefined, { ...choice, item_id: view.id })
+        const title = session?.metadata?.['title']
+        if (isFirst && title === titleFrom(view.text) && title !== titleFrom(text)) {
+          const metadata = await api.renameSession(sessionId, titleFrom(text)).catch(() => undefined)
+          if (metadata === undefined) return
+          setSession((current) => (current ? { ...current, metadata } : current))
+          announceSessions({ id: sessionId, metadata })
+        }
+      },
+    }
+  }
   /** Runs a backend slash command. A busy session or a stale catalog is a notice; the typed text stays. */
   const onRunCommand = useCallback(
     async (name: string, input: string) => {
@@ -578,7 +601,9 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   const placedTurns = new Set([...changesAt.values()].map((c) => c.turnId))
   const unplacedFiles = [...deliverables.byTurn].filter(([turnId]) => !placedTurns.has(turnId)).flatMap(([, files]) => files)
   // A chat with nothing in it yet has no trajectory to switch to (unknown while its history loads).
-  const blank = loaded && state.items.length === 0 && state.turns.length === 0
+  const blank = loaded && state.items.length === 0 && state.turns.length === 0 && state.taken.length === 0
+  const takenAt = takenLines(state.taken, state.log, entries)
+  const takenLine = (at: number) => takenAt.get(at)?.map((group) => <TakenBack key={`taken-${group.key}`} messages={group.messages} />) ?? []
   const shown: View = blank ? 'chat' : view
 
   // `floating`: the second composer, the one Ask chat opens over a canvas.
@@ -683,10 +708,11 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                         onRetry={retryText !== undefined && !running ? () => void onSend(retryText).catch(() => {}) : undefined}
                         onContinue={view.id === lastItemId && !running && outside === null ? () => void onSend(CONTINUE_AFTER_RESTART).catch(() => {}) : undefined}
                         onSend={running ? undefined : (text) => void onSend(text).catch(() => {})}
+                        rewind={rewindFor(view)}
                       />
                     )
                   }
-                  if (entry.type === 'view') return [...picture, row(entry.view, true), ...(card ?? [])]
+                  if (entry.type === 'view') return [...takenLine(entryIndex), ...picture, row(entry.view, true), ...(card ?? [])]
                   const group = (
                     <TurnGroup
                       key={`group-${entry.turnId}`}
@@ -704,8 +730,9 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                       {renderRows(entry.views, (view) => row(view))}
                     </TurnGroup>
                   )
-                  return [...picture, group, ...(card ?? [])]
+                  return [...takenLine(entryIndex), ...picture, group, ...(card ?? [])]
                 })}
+                {takenLine(entries.length)}
                 <LearningNotices notices={state.learning} dismissed={dismissedLearning} onDismiss={(id) => setDismissedLearning((cur) => new Set(cur).add(id))} onReview={(agentId) => router.push(`/agents?agent=${encodeURIComponent(agentId)}#learning`)} />
                 {liveApps}
                 {waiting && <Thinking label={waitingLabel(loading, state.status, firstSend, ready, sent)} />}

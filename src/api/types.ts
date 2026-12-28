@@ -534,6 +534,8 @@ export interface OAIAgentSession {
 
 /** One cycle of work inside a session. */
 export interface OAITurn {
+  /** A rewind took it back. */
+  taken_back?: true
   id: string
   object: 'agent.session.turn'
   session_id: string
@@ -813,6 +815,8 @@ export interface CommandRunResponse {
 
 /** One saved item, with the child id when it belongs to a subagent (`GET .../items`). */
 export type StoredSessionItem = OAISessionItem & {
+  /** A rewind took it back: the agent no longer has it. */
+  taken_back?: true
   subagent_id?: string
   /** Runs of coding agents only: the call that started the agent's own helper this item belongs to. */
   parent_call_id?: string
@@ -1139,6 +1143,8 @@ export interface RoomPage {
 export type RoomScreen = { kind: 'desktop' } | { kind: 'computer'; computer: string } | { kind: 'window'; window: string; title?: string; computer?: string }
 
 export interface RoomMessage {
+  /** A rewind took the line back. */
+  taken_back?: true
   id: string
   object: 'room.message'
   room_id: string
@@ -1297,6 +1303,8 @@ export type OAISessionEvent =
   | { type: 'agent.session.job.updated'; event_id: string; session_id: string; job: OAIJob }
   | { type: 'agent.session.job.removed'; event_id: string; session_id: string; job_id: string }
   // Live only: an agent with learning on proposed (or saved) a skill or note after a turn.
+  // The chat went back to before a message: these items and turns are taken back.
+  | { type: 'agent.session.rewound'; event_id: string; session_id: string; item_id: string; item_ids: string[]; turn_ids: string[] }
   | { type: 'agent.session.learning.proposed'; event_id: string; session_id: string; agent_id: string; kind: 'skill' | 'note'; name?: string; preview: string; status: 'pending_review' | 'active' }
   // Live only: a tool call was allowed without asking, by the chat's approval level or an Always-allow entry.
   | { type: 'agent.session.approval.auto'; event_id: string; session_id: string; approval_id: string; tool_name: string; call_id?: string; prompt: string; decided_by: AutoAllowed; subagent_id?: string }
@@ -1368,6 +1376,21 @@ export interface TurnChangedFile {
 }
 
 /** The files a turn changed; `available: false` when nothing was recorded or the summary is gone. */
+/** What going back to before a message would take (`GET .../rewind`). */
+export interface RewindPreview {
+  messages: number
+  files: Array<{ path: string; display: string; added: number; deleted: number }>
+  total: number
+  can_restore: boolean
+  reason: 'summarised' | 'turn_running' | 'not_supported' | null
+}
+
+/** How to go back: whether the files changed since go back too. */
+export interface RewindChoice {
+  restore_files: boolean
+  force?: boolean
+}
+
 export interface TurnChanges {
   object: 'agent.session.turn.changes'
   turn_id: string

@@ -18,7 +18,7 @@ import { FileCard } from './SessionArtifacts'
 
 const styles = stylex.create({
   row: { display: 'flex', flexWrap: 'wrap', gap: 8, listStyle: 'none', margin: 0, padding: 0 },
-  cards: { display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0, 1fr)', width: 280, listStyle: 'none', margin: 0, padding: 0 },
+  cards: { display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0, 1fr)', width: 280, maxWidth: '100%', listStyle: 'none', margin: 0, padding: 0 },
   thumb: {
     all: 'unset',
     display: 'block',

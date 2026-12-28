@@ -6,7 +6,6 @@
  * (or, for history, when the card scrolls into view); hidden when nothing was
  * recorded. Where the API can, the card puts the files back (Undo) and brings them again (Redo).
  */
-import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -24,6 +23,7 @@ import { goToLogin } from '@/chat/use-conversation'
 import type { ChatEntry } from '@/ui/chat/group-turns'
 import { diffViewKey } from '@/preview/diff'
 import { usePreviewPanel } from '@/preview/store'
+import { FilesChangedDialog } from './FilesChangedDialog'
 
 const styles = stylex.create({
   card: {
@@ -52,8 +52,6 @@ const styles = stylex.create({
   // Beside the chevron, outside the collapsible's own button.
   restore: { position: 'absolute', insetInlineEnd: 36, insetBlockStart: { default: 6, '@media (max-width: 767px)': 9 } },
   head: { paddingInlineEnd: 40 },
-  // Keeps the line break in the dialog's description; long file names still wrap.
-  confirm: { whiteSpace: 'pre-line', overflowWrap: 'anywhere' },
   added: { color: colorVars['--color-text-success'] },
   deleted: { color: colorVars['--color-text-error'] },
 })
@@ -100,16 +98,11 @@ export function ChangedFiles({ turnId, files }: { turnId: string; files: TurnCha
   )
 }
 
-const NAMES = 5
-
-/** "a.txt, b.txt and 4 more", and on its own line what "Put back anyway" costs. */
-function lost(files: readonly string[]): string {
-  const names = files.length > NAMES ? `${files.slice(0, NAMES).join(', ')} and ${String(files.length - NAMES)} more` : files.join(', ')
-  return `${names}\nThose later changes will be lost.`
-}
-
-/** The same turn can show twice (in the chat and in the Changes tab): an Undo in one shows in both. */
-const restored = new Set<(sessionId: string, changes: TurnChanges) => void>()
+/**
+ * The same turn can show twice (in the chat and in the Changes tab): an Undo in one shows in both. `null`: several turns
+ * of the chat changed, each card reads its own again.
+ */
+const restored = new Set<(sessionId: string, changes: TurnChanges | null) => void>()
 
 /** Shows when `turnId`'s changes once `completed`; in history, waits until the card is near the viewport. */
 export function ChangesCard({ sessionId, turnId, completed, defaultOpen = false, isWorking = false }: { sessionId: string; turnId: string; completed: boolean; defaultOpen?: boolean; isWorking?: boolean }) {
@@ -118,10 +111,14 @@ export function ChangesCard({ sessionId, turnId, completed, defaultOpen = false,
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [conflicts, setConflicts] = useState<string[] | null>(null)
+  const [answers, setAnswers] = useState(0)
+  const [reads, setReads] = useState(0)
   const anchor = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    const listen = (of: string, next: TurnChanges) => {
-      if (of === sessionId && next.turn_id === turnId) setChanges(next)
+    const listen = (of: string, next: TurnChanges | null) => {
+      if (of !== sessionId) return
+      if (next === null) setReads((count) => count + 1)
+      else if (next.turn_id === turnId) setChanges(next)
     }
     restored.add(listen)
     return () => { restored.delete(listen) }
@@ -139,7 +136,7 @@ export function ChangesCard({ sessionId, turnId, completed, defaultOpen = false,
     const controller = new AbortController()
     api.turnChanges(sessionId, turnId, controller.signal).then(setChanges, () => {})
     return () => controller.abort()
-  }, [sessionId, turnId, completed, visible])
+  }, [sessionId, turnId, completed, visible, reads])
   if (!changes) return <span ref={anchor} />
   if (!changes.available || changes.total + changes.outside === 0) return null
   const undone = changes.undo === 'undone'
@@ -149,10 +146,13 @@ export function ChangesCard({ sessionId, turnId, completed, defaultOpen = false,
     setBusy(true)
     setError(null)
     try {
-      const next = await api.restoreTurnChanges(sessionId, turnId, undone ? 'redo' : 'undo', force)
+      // "Undo all": the later answers go back too; nothing is forced then.
+      const later = force && answers > 1
+      const next = await api.restoreTurnChanges(sessionId, turnId, undone ? 'redo' : 'undo', force && !later, later)
       setConflicts(null)
-      for (const listen of restored) listen(sessionId, next)
+      for (const listen of restored) listen(sessionId, later ? null : next)
     } catch (err) {
+      setAnswers(err instanceof ApiError ? err.answers : 0)
       setConflicts(err instanceof ApiError && err.code === 'files_changed' ? err.files : null)
       if (err instanceof ApiError && isSignedOut(err)) goToLogin()
       else if (!(err instanceof ApiError && err.code === 'files_changed')) setError(err instanceof ApiError ? err.message : 'The files could not be put back.')
@@ -187,17 +187,7 @@ export function ChangesCard({ sessionId, turnId, completed, defaultOpen = false,
         </div>
       )}
       {error !== null && <span role="alert" {...stylex.props(styles.deleted)}><Text type="supporting" color="inherit">{error}</Text></span>}
-      <AlertDialog
-        isOpen={conflicts !== null}
-        onOpenChange={(open) => { if (!open) setConflicts(null) }}
-        title={`${String(conflicts?.length ?? 0)} ${conflicts?.length === 1 ? 'file' : 'files'} changed again after this`}
-        description={lost(conflicts ?? [])}
-        xstyle={styles.confirm}
-        cancelLabel="Cancel"
-        actionLabel="Put back anyway"
-        onAction={() => void restore(true)}
-        isActionLoading={busy}
-      />
+      <FilesChangedDialog files={conflicts} answers={answers} isBusy={busy} onCancel={() => setConflicts(null)} onConfirm={() => void restore(true)} />
     </VStack>
   )
 }

@@ -79,6 +79,21 @@ describe('Undo on the card', () => {
     await screen.findByText('2 files changed')
   })
 
+  it('offers to undo the later answers along with this one', async () => {
+    const sent: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === base) return card(sent.length > 1 ? 'undone' : 'ready')
+      sent.push(JSON.parse(String(init?.body)))
+      return sent.length > 1 ? card('undone') : Response.json({ error: { code: 'files_changed', message: 'x', files: ['a.txt'], answers: 3 } }, { status: 409 })
+    }))
+    render(<ChangesCard sessionId="s1" turnId="turn_1" completed />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo these changes' }))
+    await screen.findByText('Later answers changed these files too')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo all 3 answers' }))
+    await screen.findByText('2 files put back')
+    expect(sent).toEqual([{ force: false }, { force: false, later: true }])
+  })
+
   it('has no button while the chat works', async () => {
     routes({ [base]: () => card('ready') })
     render(<ChangesCard sessionId="s1" turnId="turn_1" completed isWorking />)
