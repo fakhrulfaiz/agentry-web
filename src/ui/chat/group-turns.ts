@@ -10,7 +10,7 @@ import type { MessageView } from '@/chat/reducer'
  */
 export type ChatEntry =
   | { type: 'view'; view: MessageView }
-  | { type: 'group'; /** Its first row's id. */ id: string; turnId: string; views: MessageView[]; steps: number; /** The turn's time, when this is all of its work. */ seconds?: number; running?: boolean; current?: MessageView; startedAt?: number }
+  | { type: 'group'; /** Its first row's id. */ id: string; turnId: string; views: MessageView[]; steps: number; /** The turn's time, when this is all of its work. */ seconds?: number; running?: boolean; current?: MessageView; startedAt?: number; /** What the agent does now, when that is not one of the steps. */ now?: string }
 
 const FINISHED = new Set<OAITurn['status']>(['completed', 'failed', 'cancelled'])
 
@@ -102,6 +102,20 @@ export function isQuiet(entries: readonly ChatEntry[]): boolean {
   const last = entries.at(-1)
   if (last === undefined || (last.type === 'group' ? last.running : last.view.kind === 'action' || isRunning(last.view))) return false
   return !entries.some((entry) => entry.type === 'view' && entry.view.kind === 'action')
+}
+
+/**
+ * One sign of work at a time, where the work is. An agent that tells what it does before it is a step (Claude Code) says so in the line of its running steps;
+ * once it writes, those steps are over. `hasLine`: whether the loading line at the end is still needed.
+ */
+export function whileWriting(entries: ChatEntry[], writing: { text: string } | undefined, label: string): { entries: ChatEntry[]; hasLine: boolean } {
+  const last = entries.at(-1)
+  if (writing === undefined || last?.type !== 'group' || !last.running) return { entries, hasLine: true }
+  const isStepRunning = last.views.some(isRunning)
+  if (writing.text === '') return { entries: isStepRunning ? entries : [...entries.slice(0, -1), { ...last, now: label }], hasLine: false }
+  if (isStepRunning) return { entries, hasLine: false }
+  const { running: _running, current: _current, startedAt: _startedAt, ...over } = last
+  return { entries: [...entries.slice(0, -1), over], hasLine: true }
 }
 
 /** "2m 5s" / "40s"; under a second is "1s". */

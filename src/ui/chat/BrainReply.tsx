@@ -17,7 +17,7 @@ import { brainAppId } from '@/chat/mini-app'
 import { Markdown } from './Markdown'
 import { PageCards } from './PageCards'
 import { WorkingLine } from './Thinking'
-import { groupTurns, isQuiet } from './group-turns'
+import { groupTurns, isQuiet, whileWriting } from './group-turns'
 import { TurnGroup } from './TurnGroup'
 import { writingLabel } from './WritingNow'
 
@@ -75,7 +75,7 @@ export function BrainReply({ sessionId, runId, running, startedAt, pages = [], r
   const lastShown = new Map(views.flatMap((view) => { const id = brainAppId(view); return id === undefined ? [] : [[id, view.id] as const] }))
   const shown = views.filter((view, i) => (lastShown.get(brainAppId(view) ?? '') ?? view.id) === view.id && !(i === views.length - 1 && view.kind === 'assistant' && words !== '' && words.startsWith(view.text.trim())))
   const turn: OAITurn = { id: runId, object: 'agent.session.turn', session_id: sessionId, agent_id: '', status: running ? 'in_progress' : 'completed', created_at: startedAt ?? Date.now() / 1000 }
-  const entries = groupTurns(shown, new Map(shown.map((view) => [view.id, runId])), [turn], { live: true })
+  const { entries, hasLine } = whileWriting(groupTurns(shown, new Map(shown.map((view) => [view.id, runId])), [turn], { live: true }), writing === undefined ? undefined : { text: words }, writing === undefined ? '' : writingLabel({ ...writing, text: words }))
   const answer = shown.findLast((view): view is Extract<MessageView, { kind: 'assistant' }> => view.kind === 'assistant' && view.text !== '')
   if (!running && entries.length === 0) return null
   const doing = writing?.doing
@@ -93,7 +93,7 @@ export function BrainReply({ sessionId, runId, running, startedAt, pages = [], r
         )
       })}
       {words !== '' && <Markdown text={words} isStreaming />}
-      {running && !isMoving && (doing !== undefined || isQuiet(entries) || entries.length === 0) && <WorkingLine label={doing === undefined ? 'Thinking…' : writingLabel({ text: words, doing })} />}
+      {running && hasLine && !isMoving && (doing !== undefined || isQuiet(entries) || entries.length === 0) && <WorkingLine label={doing === undefined ? 'Thinking…' : writingLabel({ text: words, doing })} />}
       {!running && pages.length > 0 && <PageCards sessionId={sessionId} paths={pages} />}
       {!running && answer !== undefined && <ReplyActions text={answer.text} />}
     </VStack>

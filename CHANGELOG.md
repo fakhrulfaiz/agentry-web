@@ -4,6 +4,8 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-29: while an agent of Agent dock works, the line of its steps names the one it is on ("executor › tools") instead of Thinking…. That line has our own moving dots.
+- 2026-12-29: Fix: a chat with Claude Code or Codex showed two signs of work, one in the line of its steps and "Thinking…" below. It is one now, and the line says Thinking… instead of naming a step that was over.
 - 2026-12-29: the steps of a chat, opened, are one thin box of rows in words (the agent's own description of a command, else "Read notes.md"), with a red Failed. A row opens to the command, the change to a file or the arguments, and what came back. Always show steps opens them by itself.
 - 2026-12-29: Every step of a chat is shown in the quiet line. A step that stands alone, or one that failed, was still a row of the old look; a failed one is now counted ("Ran 3 commands, 1 failed"), also while the work goes on.
 - 2026-12-28: Fix: a screenshot by the desktop app's browser could show the page as it was before the last scroll or key.

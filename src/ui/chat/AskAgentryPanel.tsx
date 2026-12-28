@@ -36,8 +36,8 @@ import { ErrorBanner, isUnavailable } from '@/ui/errors/ErrorBanner'
 import { withSettings, useChatSettings } from './chat-settings'
 import { Composer, type EffortChoice } from './Composer'
 import { ConnectionPill } from './ConnectionPill'
-import { groupTurns } from './group-turns'
-import { WritingNow } from './WritingNow'
+import { groupTurns, whileWriting } from './group-turns'
+import { WritingNow, writingLabel } from './WritingNow'
 import { Message, renderRows } from './Message'
 import { TurnGroup } from './TurnGroup'
 import { StreamScrollButton } from './StreamScrollButton'
@@ -276,6 +276,10 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
   }
 
   const running = state.status === 'in_progress' || state.status === 'requires_action'
+  const { entries, hasLine } = whileWriting(
+    groupTurns(split.items, state.turnOf, state.turns, { live: true, waitingSubagents: new Set(split.bySubagent.keys()) }),
+    running ? state.writing : undefined, state.writing ? writingLabel(state.writing) : '',
+  )
   const streaming = state.items.some((v) => v.kind === 'assistant' && v.streaming)
   // Waiting on the user (an approval or a question card) is not "thinking": only a turn at work shows it.
   const waiting = !loaded || !ready || state.status === 'in_progress'
@@ -315,7 +319,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
           {!opening && <SubagentItems.Provider value={subagentItems}>
             <SubagentActions.Provider value={split.bySubagent}>
               <ChatMessageList isStreaming={streaming}>
-                {groupTurns(split.items, state.turnOf, state.turns, { live: true, waitingSubagents: new Set(split.bySubagent.keys()) }).map((entry) => {
+                {entries.map((entry) => {
                   const row = (view: (typeof split.items)[number], hasActions = false) => <Message key={view.id} view={view} answer={answer} hasActions={hasActions} />
                   if (entry.type === 'view') return row(entry.view, true)
                   return (
@@ -336,7 +340,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
                     </TurnGroup>
                   )
                 })}
-                {!waiting && state.writing && running && <WritingNow writing={state.writing} />}
+                {!waiting && state.writing && running && <WritingNow writing={state.writing} hasLine={hasLine} />}
                 {waiting && <Thinking label={waitingLabel(!loaded || !ready, state.status, firstSend, ready)} />}
               </ChatMessageList>
             </SubagentActions.Provider>

@@ -16,7 +16,7 @@ export function writingLabel({ text, doing }: Writing): string {
   return doing?.kind === 'thinking' || text === '' ? 'Thinking…' : 'Writing…'
 }
 
-export function WritingNow({ writing }: { writing: Writing }) {
+export function WritingNow({ writing, hasLine = true }: { writing: Writing; /** Whether nothing else on the screen says that it works. */ hasLine?: boolean }) {
   return (
     <>
       {writing.text !== '' && (
@@ -24,7 +24,7 @@ export function WritingNow({ writing }: { writing: Writing }) {
           <ChatMessageBubble variant="ghost" width="100%"><Markdown text={writing.text} isStreaming /></ChatMessageBubble>
         </ChatMessage>
       )}
-      {(writing.text === '' || writing.doing !== undefined) && <Thinking label={writingLabel(writing)} />}
+      {hasLine && (writing.text === '' || writing.doing !== undefined) && <Thinking label={writingLabel(writing)} />}
     </>
   )
 }

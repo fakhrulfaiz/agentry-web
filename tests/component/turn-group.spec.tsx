@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { OAITurn } from '@/api/types'
 import type { MessageView } from '@/chat/reducer'
-import { groupTurns, isQuiet } from '@/ui/chat/group-turns'
+import { groupTurns, isQuiet, whileWriting } from '@/ui/chat/group-turns'
 import { currentStepLabel, groupLabel, runningLabel, TurnGroup } from '@/ui/chat/TurnGroup'
 
 afterEach(cleanup)
@@ -88,6 +88,28 @@ describe('groupTurns', () => {
   })
 })
 
+describe('whileWriting', () => {
+  const going = groupTurns(items.slice(0, 3), turnOf, [turn('in_progress')], { live: true })
+
+  it('says what the agent does in the line of its running steps, and nowhere else', () => {
+    const { entries, hasLine } = whileWriting(going, { text: '' }, 'Thinking…')
+    expect(hasLine).toBe(false)
+    expect(runningLabel(entries.at(-1) as never, 40)).toBe('Thinking… · 2 steps · 30s')
+    expect(whileWriting(going, undefined, '')).toEqual({ entries: going, hasLine: true })
+  })
+
+  it('has the steps as over once the agent writes', () => {
+    const { entries, hasLine } = whileWriting(going, { text: 'So' }, 'Writing…')
+    expect(entries.at(-1)).not.toHaveProperty('running')
+    expect(hasLine).toBe(true)
+  })
+
+  it('keeps the line of a step that still runs', () => {
+    const working = groupTurns([items[0]!, { ...items[2]!, status: 'running' } as MessageView], turnOf, [turn('in_progress')], { live: true })
+    expect(whileWriting(working, { text: '' }, 'Thinking…')).toEqual({ entries: working, hasLine: false })
+  })
+})
+
 describe('TurnGroup', () => {
   it('is collapsed with a summary and expands on click', async () => {
     const group = groupTurns(items, turnOf, [turn('completed')])[1]
@@ -125,6 +147,13 @@ describe('live running turns', () => {
 
   it('leaves a running turn expanded without live mode ("Always show steps")', () => {
     expect(groupTurns(running, of, [turn('in_progress')]).every((e) => e.type === 'view')).toBe(true)
+  })
+
+  it('names the step that an agent of Agent dock is on', () => {
+    const told = (text: string) => currentStepLabel({ kind: 'reasoning', id: 'r', text, streaming: true })
+    expect(told('▸ planner · 4s\n▸ executor › tools')).toBe('executor › tools')
+    expect(told('▸ planner · 4s')).toBe('planner')
+    expect(told('Let me see')).toBe('Thinking…')
   })
 
   it('describes the step in progress', () => {

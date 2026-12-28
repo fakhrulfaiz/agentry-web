@@ -100,10 +100,10 @@ import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { SubagentActions, SubagentItems } from './SubagentCard'
 import { waitingOnSubagentsOnly } from '@/chat/subagent-actions'
 import { Thinking } from './Thinking'
-import { groupTurns, isQuiet, teamPlaces } from './group-turns'
+import { groupTurns, isQuiet, teamPlaces, whileWriting } from './group-turns'
 import { ChatOverview, useOverviewSwitch } from './ChatOverview'
 import { TurnRoom } from './TurnRoom'
-import { WritingNow } from './WritingNow'
+import { WritingNow, writingLabel } from './WritingNow'
 import { TeamPicture } from './TeamPicture'
 import { TurnGroup } from './TurnGroup'
 import { hasVisibleOutput, readShowSteps, shouldWaitForOutput, waitingLabel } from '@/chat/show-steps'
@@ -640,7 +640,10 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
   // Continue is offered only on the newest item: a later turn means it already went on.
   const lastItemId = state.items.at(-1)?.id
   // A running turn folds into one live line too, unless "Always show steps" is on.
-  const entries = groupTurns(split.items, state.turnOf, state.turns, { live: !showSteps, waitingSubagents: waitingHelpers })
+  const { entries, hasLine } = whileWriting(
+    groupTurns(split.items, state.turnOf, state.turns, { live: !showSteps, waitingSubagents: waitingHelpers }),
+    running ? state.writing : undefined, state.writing ? writingLabel(state.writing) : '',
+  )
   const teams = teamPlaces(entries, state.turnOf, trajectory.turns)
   const changesAt = changesPlacement(entries, state.turnOf, state.turns)
   const placedTurns = new Set([...changesAt.values()].map((c) => c.turnId))
@@ -780,7 +783,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                 {takenLine(entries.length)}
                 <LearningNotices notices={state.learning} dismissed={dismissedLearning} onDismiss={(id) => setDismissedLearning((cur) => new Set(cur).add(id))} onReview={(agentId) => router.push(`/agents?agent=${encodeURIComponent(agentId)}#learning`)} />
                 {liveApps}
-                {state.writing && running && <WritingNow writing={state.writing} />}
+                {state.writing && running && <WritingNow writing={state.writing} hasLine={hasLine} />}
                 {!waiting && !state.writing && state.status === 'in_progress' && isQuiet(entries) && <Thinking label="Thinking…" />}
                 {waiting && !(state.writing && running) && <Thinking label={waitingLabel(loading, state.status, firstSend, ready, sent)} />}
                 {/* Delivered files whose turn is not in the list (an older backend without turn ids). */}

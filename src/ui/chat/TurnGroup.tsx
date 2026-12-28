@@ -3,12 +3,12 @@
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { StackItem } from '@astryxdesign/core/Layout'
-import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { ChevronRightIcon } from '@heroicons/react/24/outline'
+import { ThinkingOrb } from 'thinking-orbs'
 import { Fragment, useId, type ReactNode } from 'react'
 import { toolWords } from '@/chat/tool-words'
 import type { MessageView } from '@/chat/reducer'
@@ -97,10 +97,17 @@ export function groupLabel(g: Pick<Group, 'views' | 'seconds'>): string {
   return parts.map((part, i) => `${joint(parts, i)}${part.text}${part.name === undefined ? '' : ` ${part.name}`}`).join('')
 }
 
+/** An agent of Agent dock tells its steps as thoughts, each on a line that begins with this; the newest one is what it does now. */
+const TOLD = /^▸ (.+?)( done)?( · \d+s)?$/
+
+function stepTold(text: string): string | undefined {
+  return TOLD.exec(text.slice(text.lastIndexOf('\n') + 1))?.[1]
+}
+
 /** What a running turn is doing right now, in a few words: "Thinking…", "Run the tests", "Subagent: research". */
 export function currentStepLabel(view: MessageView | undefined): string {
   if (!view) return 'Working…'
-  if (view.kind === 'reasoning') return view.streaming ? 'Thinking…' : 'Thought'
+  if (view.kind === 'reasoning') return view.streaming ? stepTold(view.text) ?? 'Thinking…' : 'Thought'
   if (view.kind === 'subagent') return `Subagent: ${view.name}`
   if (view.kind === 'tool') {
     if (view.name === 'wait_agent') return 'Waiting for its subagents'
@@ -111,8 +118,8 @@ export function currentStepLabel(view: MessageView | undefined): string {
 }
 
 /** "Run the tests · 4 steps · 1 failed · 12s" for a running group; `now` is epoch seconds. */
-export function runningLabel(group: Pick<Group, 'current' | 'steps' | 'startedAt'> & Partial<Pick<Group, 'views'>>, now: number): string {
-  const parts = [currentStepLabel(group.current)]
+export function runningLabel(group: Pick<Group, 'current' | 'steps' | 'startedAt' | 'now'> & Partial<Pick<Group, 'views'>>, now: number): string {
+  const parts = [group.now ?? currentStepLabel(group.current)]
   if (group.steps > 1) parts.push(`${String(group.steps)} steps`)
   const failed = failedIn(group.views ?? [])
   if (failed > 0) parts.push(`${String(failed)} failed`)
@@ -122,7 +129,7 @@ export function runningLabel(group: Pick<Group, 'current' | 'steps' | 'startedAt
 
 /**
  * A stretch of a turn's steps behind one summary row; `children` is the full timeline. A finished one reads
- * "Ran 3 commands, read 2 files"; a running one shows a spinner and what it is doing now, with a live timer.
+ * "Ran 3 commands, read 2 files"; a running one shows our moving dots and what it is doing now, with a live timer.
  */
 export function TurnGroup({ group, open, onOpenChange, children }: { group: Group; open: boolean; onOpenChange(open: boolean): void; children: ReactNode }) {
   const now = useNow(group.running === true)
@@ -135,7 +142,7 @@ export function TurnGroup({ group, open, onOpenChange, children }: { group: Grou
       <HStack gap={3} vAlign="center">
         <StackItem size="fill">
           <button type="button" aria-expanded={open} aria-controls={open ? content : undefined} onClick={() => onOpenChange(!open)} {...stylex.props(styles.line)}>
-            {group.running && <Spinner size="sm" />}
+            {group.running && <ThinkingOrb state="working" size={20} aria-hidden="true" />}
             <Text color="inherit" maxLines={1}>
               {group.running ? runningLabel(group, now) : parts.map((part, i) => (
                 <Fragment key={i}>
