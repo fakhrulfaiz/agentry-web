@@ -735,7 +735,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
             <SubagentItems.Provider value={subagentItems}>
               <SubagentActions.Provider value={split.bySubagent}>
               <ChatMessageList isStreaming={streaming}>
-                <OpenApps sessionId={sessionId} canvas={panelData.canvas} />
+                <OpenApps sessionId={sessionId} canvas={panelData.canvas} place="before" startedAt={state.turns[0]?.created_at} />
                 {entries.map((entry, entryIndex) => {
                   const team = teams.get(entryIndex)
                   const picture = team ? [<TeamPicture key={`team-${team.id}`} turn={team} agentName={agentName} waiting={waitingWork} />] : []
@@ -781,6 +781,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                   return [...takenLine(entryIndex), ...picture, group, ...(card ?? [])]
                 })}
                 {takenLine(entries.length)}
+                <OpenApps sessionId={sessionId} canvas={panelData.canvas} place="after" startedAt={state.turns[0]?.created_at} />
                 <LearningNotices notices={state.learning} dismissed={dismissedLearning} onDismiss={(id) => setDismissedLearning((cur) => new Set(cur).add(id))} onReview={(agentId) => router.push(`/agents?agent=${encodeURIComponent(agentId)}#learning`)} />
                 {liveApps}
                 {state.writing && running && <WritingNow writing={state.writing} hasLine={hasLine} />}

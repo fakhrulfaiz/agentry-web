@@ -13,7 +13,7 @@ import { Fragment, useId, type ReactNode } from 'react'
 import { toolWords } from '@/chat/tool-words'
 import type { MessageView } from '@/chat/reducer'
 import type { ChatEntry } from './group-turns'
-import { formatDuration } from './group-turns'
+import { formatDuration, stepTold } from './group-turns'
 import { stepTitle } from './ToolCard'
 import { ToolImages } from './ToolImages'
 import { useNow } from './use-now'
@@ -95,13 +95,6 @@ const joint = (parts: readonly Said[], i: number): string => (i === 0 ? '' : par
 export function groupLabel(g: Pick<Group, 'views' | 'seconds'>): string {
   const parts = groupParts(g)
   return parts.map((part, i) => `${joint(parts, i)}${part.text}${part.name === undefined ? '' : ` ${part.name}`}`).join('')
-}
-
-/** An agent of Agent dock tells its steps as thoughts, each on a line that begins with this; the newest one is what it does now. */
-const TOLD = /^▸ (.+?)( done)?( · \d+s)?$/
-
-function stepTold(text: string): string | undefined {
-  return TOLD.exec(text.slice(text.lastIndexOf('\n') + 1))?.[1]
 }
 
 /** What a running turn is doing right now, in a few words: "Thinking…", "Run the tests", "Subagent: research". */

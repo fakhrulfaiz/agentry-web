@@ -4,6 +4,7 @@
 import { ChatMessage, ChatMessageBubble } from '@astryxdesign/core/Chat'
 import type { Writing } from '@/chat/reducer'
 import { toolWords } from '@/chat/tool-words'
+import { stepTold } from './group-turns'
 import { Markdown } from './Markdown'
 import { Thinking } from './Thinking'
 
@@ -13,6 +14,8 @@ export function writingLabel({ text, doing }: Writing): string {
     const words = toolWords(doing.name, undefined)
     return words.kind === 'plan' ? 'Updating the to-do list…' : `${words.bar(1)}…`
   }
+  const step = doing?.kind === 'thinking' ? stepTold(doing.line ?? '') : undefined
+  if (step !== undefined) return step
   return doing?.kind === 'thinking' || text === '' ? 'Thinking…' : 'Writing…'
 }
 

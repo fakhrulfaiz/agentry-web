@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { OAITurn } from '@/api/types'
 import type { MessageView } from '@/chat/reducer'
 import { groupTurns, isQuiet, whileWriting } from '@/ui/chat/group-turns'
+import { writingLabel } from '@/ui/chat/WritingNow'
 import { currentStepLabel, groupLabel, runningLabel, TurnGroup } from '@/ui/chat/TurnGroup'
 
 afterEach(cleanup)
@@ -86,6 +87,11 @@ describe('groupTurns', () => {
     expect(entries.map((e) => (e.type === 'group' ? 'group' : e.view.id))).toEqual(['u', 'group', 'a'])
     expect(groupLabel(entries[1] as never)).toBe('Searched files · 2m 5s')
   })
+})
+
+it('names the step of an Agent dock agent while its thought is still being told', () => {
+  expect(writingLabel({ text: '', doing: { kind: 'thinking', line: '▸ executor › tools' } })).toBe('executor › tools')
+  expect(writingLabel({ text: '', doing: { kind: 'thinking', line: 'Hm, tea' } })).toBe('Thinking…')
 })
 
 describe('whileWriting', () => {

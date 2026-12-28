@@ -192,7 +192,7 @@ export interface ConversationState {
 }
 
 /** `doing`: what it does that is not a step yet. */
-export interface Writing { text: string; doing?: { kind: 'thinking' } | { kind: 'tool'; name: string } }
+export interface Writing { text: string; doing?: { kind: 'thinking'; /** The newest line of the thought. */ line?: string } | { kind: 'tool'; name: string } }
 
 type ToolView = Extract<MessageView, { kind: 'tool' }>
 type ActionView = Extract<MessageView, { kind: 'action' }>

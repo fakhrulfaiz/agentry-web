@@ -15,7 +15,7 @@ import { appViewKey } from '@/ui/preview/CanvasView'
 import { CanvasCard } from './AppCard'
 import { useStandingApps } from './BrainApp'
 
-export function OpenApps({ sessionId, canvas }: { sessionId: string | undefined; canvas: CanvasGroup[] | undefined }) {
+export function OpenApps({ sessionId, canvas, place, startedAt }: { sessionId: string | undefined; canvas: CanvasGroup[] | undefined; /** `before` the messages: what was there when the chat began; `after` them: what an agent made since, until its step shows it. */ place: 'before' | 'after'; /** When the first message was sent, epoch seconds. */ startedAt: number | undefined }) {
   const { actions } = usePreviewPanel()
   const [apps, setApps] = useState<SessionApp[]>([])
   const standing = useStandingApps()
@@ -26,7 +26,7 @@ export function OpenApps({ sessionId, canvas }: { sessionId: string | undefined;
     api.listSessionApps(sessionId).then((list) => { if (!gone) setApps(list.data) }, () => undefined)
     return () => { gone = true }
   }, [sessionId, known])
-  const shown = apps.filter((a) => a.kind !== 'app' && !standing.includes(a.app_id) && !(canvas ?? []).some((g) => g.appId === a.app_id))
+  const shown = apps.filter((a) => (startedAt === undefined || a.updated_at < startedAt || a.edited === true ? 'before' : 'after') === place && a.kind !== 'app' && !standing.includes(a.app_id) && !(canvas ?? []).some((g) => g.appId === a.app_id))
   return (
     <>
       {shown.map((a) => {

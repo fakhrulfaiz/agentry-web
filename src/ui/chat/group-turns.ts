@@ -118,6 +118,13 @@ export function whileWriting(entries: ChatEntry[], writing: { text: string } | u
   return { entries: [...entries.slice(0, -1), over], hasLine: true }
 }
 
+/** An agent of Agent dock tells its steps as thoughts, each on a line that begins with this; the newest one is what it does now. */
+const TOLD = /^▸ (.+?)( done)?( · \d+s)?$/
+
+export function stepTold(text: string): string | undefined {
+  return TOLD.exec(text.slice(text.lastIndexOf('\n') + 1))?.[1]
+}
+
 /** "2m 5s" / "40s"; under a second is "1s". */
 export function formatDuration(seconds: number): string {
   const s = Math.max(1, Math.round(seconds))

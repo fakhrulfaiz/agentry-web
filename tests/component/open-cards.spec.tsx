@@ -46,11 +46,22 @@ describe('cards that open the canvas', () => {
       { app_id: 'app_9', title: 'Untitled document', kind: 'doc', updated_at: 1, versions: 1, html: '<h1>Trip plan</h1>', edited: true },
       { app_id: 'app_1', title: 'Seen', kind: 'sheet', updated_at: 1, versions: 1, html: sheet, edited: false },
     ] })
-    render(page([edit], <OpenApps sessionId="s1" canvas={canvasGroups([edit], [])} />))
+    render(page([edit], <OpenApps sessionId="s1" canvas={canvasGroups([edit], [])} place="before" startedAt={5} />))
     const card = await screen.findByTestId('canvas-card')
     expect(card).toHaveTextContent('Trip plan')
     await waitFor(() => expect(screen.getAllByTestId('canvas-card')).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Open' }))
     expect(screen.getByTestId('panel')).toHaveTextContent('view:canvas:app:app_9')
+  })
+
+  it('stands above the messages only when it was there before them', async () => {
+    vi.spyOn(api, 'listSessionApps').mockResolvedValue({ object: 'list', data: [
+      { app_id: 'app_9', title: 'Old', kind: 'doc', updated_at: 1, versions: 1, html: '<h1>Old</h1>', edited: false },
+      { app_id: 'app_8', title: 'Made now', kind: 'slides', updated_at: 9, versions: 1, html: '<title>Made now</title>', edited: false },
+    ] })
+    render(page([], <><div data-testid="top"><OpenApps sessionId="s1" canvas={[]} place="before" startedAt={5} /></div><div data-testid="end"><OpenApps sessionId="s1" canvas={[]} place="after" startedAt={5} /></div></>))
+    await waitFor(() => expect(screen.getAllByTestId('canvas-card')).toHaveLength(2))
+    expect(screen.getByTestId('top')).toHaveTextContent('Old')
+    expect(screen.getByTestId('end')).toHaveTextContent('Made now')
   })
 })
