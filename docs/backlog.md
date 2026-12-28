@@ -22,7 +22,7 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 
 - Not tried with a real system notification: whether Android asks to unlock the phone first, and how much of the text a device shows above Approve.
 - A notification of a question answered elsewhere stays; pressing it then says it is no longer waiting.
-- Some tools shorten their own approval sentence (long arguments) without saying so. Approve is offered for it, and the chat's card shows the same sentence.
+- A question to leave the sandbox does not name the command (DSH's text), so it has only Deny; the same for a text that was shortened.
 
 ## Rewind: left out (2026-12-28)
 
