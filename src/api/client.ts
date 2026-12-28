@@ -198,12 +198,15 @@ const folderName = (path: string): string => path.replace(/[\\/]+$/u, '').split(
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  /** The files a `files_changed` refusal is about. */
+  readonly files: string[]
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, files: string[] = []) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.files = files
   }
 }
 
@@ -239,13 +242,15 @@ function seg(id: string): string {
 async function toError(res: Response): Promise<ApiError> {
   let code = `http_${res.status}`
   let message = res.statusText || `Request failed (${res.status})`
+  let files: string[] = []
   try {
     const body = (await res.json()) as { error?: unknown }
     if (typeof body.error === 'string') {
       code = body.error
       message = body.error
     } else if (body.error && typeof body.error === 'object') {
-      const err = body.error as { code?: unknown; type?: unknown; message?: unknown }
+      const err = body.error as { code?: unknown; type?: unknown; message?: unknown; files?: unknown }
+      if (Array.isArray(err.files)) files = err.files.filter((f): f is string => typeof f === 'string')
       if (typeof err.code === 'string') code = err.code
       else if (typeof err.type === 'string') code = err.type
       if (typeof err.message === 'string') message = err.message
@@ -253,7 +258,7 @@ async function toError(res: Response): Promise<ApiError> {
   } catch {
     // Not JSON: keep the status-based code.
   }
-  return new ApiError(res.status, code, message)
+  return new ApiError(res.status, code, message, files)
 }
 
 /** Sends a request to the BFF and parses the JSON answer (`undefined` for an empty body). */
@@ -771,6 +776,11 @@ export const api = {
   /** The files one turn changed. */
   turnChanges(id: string, turnId: string, signal?: AbortSignal): Promise<TurnChanges> {
     return request('GET', `${AGENTRY}/agents/sessions/${seg(id)}/turns/${seg(turnId)}/changes`, undefined, signal)
+  },
+
+  /** Puts a turn's files back (`undo`) or brings the answer's again (`redo`); 409 `files_changed` without `force`. */
+  restoreTurnChanges(id: string, turnId: string, direction: 'undo' | 'redo', force = false): Promise<TurnChanges> {
+    return request('POST', `${AGENTRY}/agents/sessions/${seg(id)}/turns/${seg(turnId)}/changes/${direction}`, { force })
   },
 
   /** One changed file's diff. */

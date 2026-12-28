@@ -20,6 +20,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from 'react'
 import { ApiError, api } from '@/api/client'
 import type { TurnChangeDiff, TurnChangesListEntry } from '@/api/types'
+import { usePanelConversation } from '@/chat/panel-data'
 import { diffRows, toPatch } from '@/preview/diff'
 import { usePreviewPanel } from '@/preview/store'
 import { ChangesCard } from '@/ui/chat/ChangesCard'
@@ -75,11 +76,9 @@ export function officeKind(path: string): { label: string; icon: IconType } {
   return { label: 'Document', icon: DocumentTextIcon }
 }
 
-/** Start-page card that opens the Changes tab. */
-const MEMORY_NOTE = 'Changes are kept until the server restarts.'
-
 /** Every turn of the chat that changed files, newest first; each expands to its files. */
 export function ChangesTab({ sessionId }: { sessionId: string }) {
+  const { isWorking = false } = usePanelConversation()
   const [turns, setTurns] = useState<TurnChangesListEntry[] | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -91,14 +90,13 @@ export function ChangesTab({ sessionId }: { sessionId: string }) {
   }, [sessionId])
   if (failed) return <Banner status="error" title="Could not load the changes." />
   if (!turns) return <Skeleton height={120} />
-  if (turns.length === 0) return <EmptyState title="No changes yet" description={MEMORY_NOTE} headingLevel={2} />
+  if (turns.length === 0) return <EmptyState title="No changes yet" headingLevel={2} />
   return (
     <VStack gap={3} data-testid="changes-list">
-      <Text type="supporting" color="secondary">{MEMORY_NOTE}</Text>
       {turns.map((t, i) => (
         <VStack key={t.turn_id} gap={1}>
           <Text type="supporting" color="secondary">{i === 0 ? 'Latest turn' : `Turn ${String(turns.length - i)}`}</Text>
-          <ChangesCard sessionId={sessionId} turnId={t.turn_id} completed defaultOpen={i === 0} />
+          <ChangesCard sessionId={sessionId} turnId={t.turn_id} completed defaultOpen={i === 0} isWorking={isWorking} />
         </VStack>
       ))}
     </VStack>
@@ -124,7 +122,7 @@ export function DiffView({ sessionId, turnId, index }: { sessionId: string; turn
   }, [sessionId, turnId, index])
   const rows = useMemo(() => (state.status === 'ok' ? diffRows(state.diff.hunks ?? []) : []), [state])
   if (state.status === 'loading') return <Skeleton height={160} />
-  if (state.status === 'gone') return <EmptyState title="These changes are no longer available." description={MEMORY_NOTE} headingLevel={2} />
+  if (state.status === 'gone') return <EmptyState title="These changes are no longer available." headingLevel={2} />
   if (state.status === 'error') return <Banner status="error" title="Could not load the changes." />
   const { diff } = state
   const copy = async () => {

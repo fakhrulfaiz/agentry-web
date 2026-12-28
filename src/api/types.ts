@@ -1367,7 +1367,7 @@ export interface TurnChangedFile {
   oversized?: true
 }
 
-/** The files a turn changed; `available: false` when nothing was recorded or the API restarted (kept in memory only). */
+/** The files a turn changed; `available: false` when nothing was recorded or the summary is gone. */
 export interface TurnChanges {
   object: 'agent.session.turn.changes'
   turn_id: string
@@ -1378,6 +1378,8 @@ export interface TurnChanges {
   /** Changed files outside the workspace: counted, never listed. */
   outside: number
   files: TurnChangedFile[]
+  /** `ready`: the files can be put back; `undone`: they were; null or missing: neither. */
+  undo?: 'ready' | 'undone' | null
 }
 
 export interface TurnChangesListEntry {

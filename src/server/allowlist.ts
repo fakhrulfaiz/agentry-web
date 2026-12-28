@@ -118,6 +118,9 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'changes'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'turns', TURN, 'changes'] },
   { methods: ['GET'], segments: ['agents', 'sessions', SESSION, 'turns', TURN, 'changes', INDEX] },
+  // Undo and Redo of a turn's changed files.
+  { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'turns', TURN, 'changes', 'undo'] },
+  { methods: ['POST'], segments: ['agents', 'sessions', SESSION, 'turns', TURN, 'changes', 'redo'] },
   // Attachments: the upload has its own streaming route; content and delete go through the proxy.
   { methods: ['POST'], segments: ['agents', 'files'] },
   { methods: ['GET'], segments: ['agents', 'files', FILE, 'content'] },
