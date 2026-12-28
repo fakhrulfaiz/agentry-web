@@ -12,6 +12,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { BookOpenIcon } from '@heroicons/react/24/outline'
+import { useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
 import type { AgentLearningSettings, Bot, OAIAgent } from '@/api/types'
@@ -41,7 +42,8 @@ export function MemoryPage() {
   const botsOn = useFeature('bots')
   const [choices, setChoices] = useCachedState<Choice[]>('memory.choices')
   const [error, setError] = useState<string | null>(null)
-  const [selected, setSelected] = useState<string | undefined>(undefined)
+  const asked = useSearchParams().get('agent') ?? undefined
+  const [selected, setSelected] = useState<string | undefined>(asked)
   const [saving, setSaving] = useState(false)
   const scope = usePageScope()
 

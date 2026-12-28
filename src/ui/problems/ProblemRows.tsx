@@ -20,6 +20,10 @@ import { announceProblemsChanged } from '@/problems/use-problems'
 import { goToLogin } from '@/chat/use-conversation'
 import { showSettings } from '@/ui/settings/settings-index'
 
+/** The Memory page of an agent that cannot learn; it is no matter of one chat. */
+const memoryHref = (problem: Problem): string | null =>
+  problem.kind === 'learning_failed' && problem.agent_id !== null ? `${problem.bot_id === null ? '' : '/bots'}/memory?agent=${encodeURIComponent(problem.agent_id)}` : null
+
 /** Where "Open" goes: a chat, else the scheduled tasks. */
 export function defaultProblemHref(problem: Problem): string | null {
   if (problem.session_id !== null) return `/c/${encodeURIComponent(problem.session_id)}`
@@ -54,7 +58,7 @@ export function ProblemRows({ problems, label = 'Problems', hrefFor = defaultPro
   }
 
   const buttons = (problem: Problem) => {
-    const href = hrefFor(problem)
+    const href = memoryHref(problem) ?? hrefFor(problem)
     const disabled = busy === problem.id
     return (
       <HStack gap={1} wrap="wrap">

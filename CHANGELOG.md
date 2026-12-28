@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-28: **Memory says when learning fails**: how many tries in a row, since when and why. After three it is also in the Inbox and a notification; Open goes to that agent's Memory.
 - 2026-12-28: **Memory shows how full it is**: a bar for the notes about you and one for your work (`312 of 1,375 characters`). Add a note counts against the same limit, so a note that does not fit is stopped before you save.
 - 2026-12-28: Fix: with the whole screen of your computer open beside a bot's chat, it stays open when the bot goes on with one window there.
 - 2026-12-28: **Model for side jobs** in Settings, Models: pick a cheap one for chat titles and learning, or keep each chat's own.

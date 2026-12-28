@@ -298,6 +298,8 @@ export interface AgentLearning {
   notes: AgentNote[]
   /** Characters all active notes of a kind may hold together; an older API does not say. */
   note_limits?: Record<AgentNote['kind'], number>
+  /** Learning that fails now; null or absent (an older API): it works, or was never tried. Times are unix seconds. */
+  trouble?: { failures: number; since: number; last: number; reason: string } | null
   skills: LearnedSkill[]
   /** Skills the curator archived; restore one to use it again. */
   archived?: LearnedSkill[]
@@ -2104,7 +2106,7 @@ export interface UsageLimits {
   warn_at: number
 }
 
-export type ProblemKind = 'turn_failed' | 'stalled' | 'waiting_long' | 'schedule_failed' | 'limit_reached' | 'limit_warning'
+export type ProblemKind = 'turn_failed' | 'stalled' | 'waiting_long' | 'schedule_failed' | 'limit_reached' | 'limit_warning' | 'learning_failed'
 export type ProblemAction = 'retry' | 'open' | 'stop' | 'run_now' | 'change_limit' | 'dismiss'
 
 export interface Problem {

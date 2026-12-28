@@ -18,8 +18,8 @@ const { LearningSection } = await import('@/ui/agents/LearningSection')
 afterEach(cleanup)
 
 const settings = { enabled: true, memory: true, auto_approve: false }
-const open = (notes: unknown[]) => {
-  getLearning.mockResolvedValue({ object: 'agent.learning', agent_id: 'a', settings, notes, note_limits: { user: 20, work: 40 }, skills: [] })
+const open = (notes: unknown[], over: object = {}) => {
+  getLearning.mockResolvedValue({ object: 'agent.learning', agent_id: 'a', settings, notes, note_limits: { user: 20, work: 40 }, skills: [], ...over })
   render(<LearningSection layout="page" agentId="a" value={settings} onChange={vi.fn()} />)
 }
 
@@ -47,6 +47,13 @@ describe('Memory page layout', () => {
     expect(screen.getByRole('button', { name: 'Save note' })).not.toHaveAttribute('aria-disabled', 'true')
     await userEvent.type(field, ' too')
     expect(screen.getByRole('button', { name: 'Save note' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('says when learning fails, and why', async () => {
+    open([], { trouble: { failures: 12, since: 1_797_120_000, last: 1_798_300_000, reason: 'the reviewer model reported an error: 401 no key' } })
+    expect(await screen.findByText('Learning fails: 12 tries in a row')).toBeInTheDocument()
+    expect(screen.getByText(/401 no key/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Model for learning' })).toBeInTheDocument()
   })
 
   it('opens on what waits for review when something does', async () => {

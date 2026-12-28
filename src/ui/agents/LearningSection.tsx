@@ -34,6 +34,7 @@ import { goToLogin } from '@/chat/use-conversation'
 import { Markdown } from '@/ui/chat/Markdown'
 import { SkillEditorDialog, type SkillDraft } from '@/ui/plugins/SkillDialogs'
 import { ago } from '@/ui/sandboxes/overview'
+import { showSettings } from '@/ui/settings/settings-index'
 import { FormDialog } from '@/ui/shared/FormDialog'
 import { LearningActivityList } from './LearningActivity'
 import { LearnDialog, PatchDialog, VersionsDialog } from './LearningDialogs'
@@ -326,6 +327,15 @@ export function LearningSection({ agentId, value, onChange, onPending, hasForced
                 />
               </SettingList>
   )
+  const trouble = value.enabled ? data?.trouble : null
+  const troubleBanner = trouble && (
+    <Banner
+      status="warning"
+      title={trouble.failures === 1 ? 'The last try to learn failed' : `Learning fails: ${String(trouble.failures)} tries in a row`}
+      description={[`Since ${new Date(trouble.since * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, last ${when(trouble.last)}.`, trouble.reason].filter(Boolean).join(' ')}
+      endContent={<Button label="Model for learning" size="sm" variant="secondary" onClick={() => showSettings('models')} />}
+    />
+  )
   const errorBanner = error && <Banner status="error" title={error} isDismissable dismissLabel="Hide" onDismiss={() => setError(null)} />
   const unavailable = data === null && error && <EmptyState title="Learning is not available right now." description="Try again in a moment." headingLevel={3} />
 
@@ -340,6 +350,7 @@ export function LearningSection({ agentId, value, onChange, onPending, hasForced
           ) : (
             <>
               {errorBanner}
+              {troubleBanner}
               {!data && !error && <Skeleton height={120} />}
               {reviewBlock}
               {notesBlock}
@@ -354,6 +365,7 @@ export function LearningSection({ agentId, value, onChange, onPending, hasForced
       ) : (
         <>
           {errorBanner}
+          {troubleBanner}
           {!data && !error && <Skeleton height={240} />}
           {unavailable}
           {data && (
