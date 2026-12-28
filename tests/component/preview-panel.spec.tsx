@@ -92,7 +92,7 @@ describe('PreviewPanel start page and terminals', () => {
     expect(screen.getAllByTestId('fake-terminal')).toHaveLength(1)
   })
 
-  it('opens the Changes tab from the Start page, and says changes are kept until a restart', async () => {
+  it('opens the Changes tab from the Start page', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('hello')))
     render(
       <PreviewPanelProvider sessionId="s1">
@@ -103,6 +103,5 @@ describe('PreviewPanel start page and terminals', () => {
     act(() => controls!.showStart())
     await userEvent.click(await screen.findByRole('button', { name: /Changes/ }))
     expect(await screen.findByText('No changes yet')).toBeInTheDocument()
-    expect(screen.getAllByText(/kept until the server restarts/).length).toBeGreaterThan(0)
   })
 })

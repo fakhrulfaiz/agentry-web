@@ -10,6 +10,14 @@ Rules:
 
 Checked line by line against the code on 2026-12-26. The older, longer text of an item is in git before that date.
 
+## Undo for files: left out (2026-12-28)
+
+- A sandbox chat's changes are still lost when the API restarts (chats without a sandbox keep theirs).
+- Not tried on a real sandbox, on Windows or macOS, with a Claude Code or Codex brain, or in a bot chat.
+- A turn does not list files outside Git's view (gitignored) that DSH's own summary would have shown.
+- A file a person or another program changed while the answer ran counts as the answer's.
+- A restored deleted file gets default permissions; owners, hard links and extended attributes are not kept.
+
 ## Next, in this order
 
 Agreed with the user 2026-12-27. Each one is described in its section below.
