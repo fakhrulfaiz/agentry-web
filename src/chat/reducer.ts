@@ -844,7 +844,12 @@ function applyItem(s: ConversationState, item: OAISessionItem, done: boolean, ev
       // A finished step never streams again; `settleReasoning` ends the current one.
       const current = find(s.items, item.id)
       const streaming = turn !== undefined && turn === s.openTurn && (current?.kind !== 'reasoning' || current.streaming)
-      return place(s, { kind: 'reasoning', id: item.id, text, streaming }, turn)
+      const placed = place(s, { kind: 'reasoning', id: item.id, text, streaming }, turn)
+      // It is saved when its step ends, while the words of that step already stand here: the thought came before them.
+      const at = placed.items.findIndex((v) => v.id === item.id)
+      const words = placed.items[at - 1]
+      if (current !== undefined || words?.kind !== 'assistant' || !words.streaming || placed.turnOf.get(words.id) !== turn) return placed
+      return { ...placed, items: [...placed.items.slice(0, at - 1), placed.items[at]!, words, ...placed.items.slice(at + 1)] }
     }
     case 'function_call':
       return placeTool(s, {

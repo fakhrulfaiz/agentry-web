@@ -6,6 +6,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## 0.14.0 - 2026-12-28
 
+- 2026-12-28: Fix: the last thought of an answer stood under the answer until the chat was opened again.
 - 2026-12-28: A web page an agent made is shown in the chat as a picture of the page itself, with Open, Download and Full screen: HTML files it hands over, and those an answer wrote without saying so (one card for a site, none when more than three pages changed).
 - 2026-12-28: Apps that Claude Code or Codex show as a chat's brain appear in the chat. Before, their call was only a step.
 - 2026-12-28: The preview of an HTML file runs the page with its own styles, scripts and pictures beside it, locked away from Agentry; links to other pages of the site work. The Run scripts switch is gone.
