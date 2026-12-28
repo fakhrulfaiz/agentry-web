@@ -12,13 +12,9 @@ import { ChevronRightIcon } from '@heroicons/react/24/outline'
 import { Fragment, useId, type ReactNode } from 'react'
 import { toolWords } from '@/chat/tool-words'
 import type { MessageView } from '@/chat/reducer'
-import { browserToolTitle } from '@/chat/browser-tools'
-import { screenToolTitle, shownToolName } from '@/chat/screen-tools'
-import { familyToolTitle } from '@/chat/family-tools'
-import { computerToolTitle } from '@/chat/computer-tools'
 import type { ChatEntry } from './group-turns'
 import { formatDuration } from './group-turns'
-import { summarizeArgs } from './ToolCard'
+import { stepTitle } from './ToolCard'
 import { ToolImages } from './ToolImages'
 import { useNow } from './use-now'
 
@@ -32,6 +28,8 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-element'],
     outlineStyle: { default: 'none', ':focus-visible': 'solid' }, outlineWidth: 2, outlineColor: colorVars['--color-accent'], outlineOffset: 2,
   },
+  // Never cut off, on a phone either.
+  failed: { flexShrink: 0, color: colorVars['--color-text-error'] },
   name: { color: colorVars['--color-text-primary'] },
   arrow: { display: 'inline-flex', flexShrink: 0, transitionProperty: 'transform', transitionDuration: { default: '150ms', '@media (prefers-reduced-motion: reduce)': '0s' } },
   arrowOpen: { transform: 'rotate(90deg)' },
@@ -90,6 +88,8 @@ export function groupParts(g: Pick<Group, 'views' | 'seconds'>): Said[] {
   return time === '' ? said : [...said.slice(0, -1), said.at(-1)!, { text: `· ${time}` }]
 }
 
+const isFailed = (part: Said): boolean => / failed$/.test(part.text)
+
 const joint = (parts: readonly Said[], i: number): string => (i === 0 ? '' : parts[i]!.text.startsWith('·') ? ' ' : ', ')
 
 export function groupLabel(g: Pick<Group, 'views' | 'seconds'>): string {
@@ -97,23 +97,20 @@ export function groupLabel(g: Pick<Group, 'views' | 'seconds'>): string {
   return parts.map((part, i) => `${joint(parts, i)}${part.text}${part.name === undefined ? '' : ` ${part.name}`}`).join('')
 }
 
-/** What a running turn is doing right now, in a few words: "Thinking…", "command pnpm test", "Subagent: research". */
+/** What a running turn is doing right now, in a few words: "Thinking…", "Run the tests", "Subagent: research". */
 export function currentStepLabel(view: MessageView | undefined): string {
   if (!view) return 'Working…'
   if (view.kind === 'reasoning') return view.streaming ? 'Thinking…' : 'Thought'
   if (view.kind === 'subagent') return `Subagent: ${view.name}`
   if (view.kind === 'tool') {
     if (view.name === 'wait_agent') return 'Waiting for its subagents'
-    const title = browserToolTitle(view.name, view.args) ?? screenToolTitle(view.name, view.args) ?? computerToolTitle(view.name, view.output, view.args) ?? familyToolTitle(view.name, view.args)
-    if (title) return title
-    const args = summarizeArgs(view.args)
-    const name = shownToolName(view.name)
-    return args ? `${name} ${args}` : name
+    const { text, detail } = stepTitle(view)
+    return detail === undefined ? text : `${text} ${detail}`
   }
   return 'Working…'
 }
 
-/** "command pnpm test · 4 steps · 1 failed · 12s" for a running group; `now` is epoch seconds. */
+/** "Run the tests · 4 steps · 1 failed · 12s" for a running group; `now` is epoch seconds. */
 export function runningLabel(group: Pick<Group, 'current' | 'steps' | 'startedAt'> & Partial<Pick<Group, 'views'>>, now: number): string {
   const parts = [currentStepLabel(group.current)]
   if (group.steps > 1) parts.push(`${String(group.steps)} steps`)
@@ -131,7 +128,8 @@ export function TurnGroup({ group, open, onOpenChange, children }: { group: Grou
   const now = useNow(group.running === true)
   const content = useId()
   const images = group.views.flatMap((v) => (v.kind === 'tool' ? v.images ?? [] : []))
-  const parts = group.running ? [] : groupParts(group)
+  const failed = failedIn(group.views)
+  const parts = group.running ? [] : groupParts(group).filter((part) => !isFailed(part))
   return (
     <VStack gap={2} data-testid="turn-group" data-running={group.running ? '' : undefined}>
       <HStack gap={3} vAlign="center">
@@ -146,6 +144,7 @@ export function TurnGroup({ group, open, onOpenChange, children }: { group: Grou
                 </Fragment>
               ))}
             </Text>
+            {!group.running && failed > 0 && <span {...stylex.props(styles.failed)}>{`${String(failed)} failed`}</span>}
             <span {...stylex.props(styles.arrow, open && styles.arrowOpen)}><Icon icon={ChevronRightIcon} size="xsm" color="inherit" /></span>
           </button>
         </StackItem>

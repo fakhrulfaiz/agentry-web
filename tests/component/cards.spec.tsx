@@ -154,12 +154,9 @@ describe('views', () => {
     const s = applyItems(initialState('s'), (live as unknown as { items: StoredSessionItem[] }).items)
     const tools = s.items.filter((v) => v.kind === 'tool')
     render(<>{tools.map((v) => <Message key={v.id} view={v} answer={noAnswer} />)}</>)
-    expect(screen.getByText('web_search')).toBeInTheDocument()
-    expect(screen.getByText('web_fetch')).toBeInTheDocument()
-    expect(screen.getByText(/^latest stable Node\.js release version/)).toBeInTheDocument()
-    expect(screen.getByText('https://nodejs.org/dist/index.json')).toBeInTheDocument()
+    expect(screen.getByText(/^Searched the web for latest stable Node\.js release version/)).toBeInTheDocument()
     expect(screen.queryAllByRole('status', { name: /running/i })).toHaveLength(0)
-    await user.click(screen.getByRole('button', { name: /web_fetch/ }))
+    await user.click(screen.getByRole('button', { name: /Read nodejs\.org/ }))
     expect(document.body).toHaveTextContent(/more characters\)/)
   })
 
@@ -181,7 +178,7 @@ describe('views', () => {
     const user = userEvent.setup()
     const base = { kind: 'tool', id: 't2', callId: 'c2', name: 'command', args: { command: 'sleep 90' } } as const
     const { rerender } = render(<Message view={{ ...base, status: 'running' }} answer={noAnswer} />)
-    await user.click(screen.getByRole('button', { name: /command/ }))
+    await user.click(screen.getByRole('button', { name: /Running sleep 90/ }))
     expect(await screen.findByText(/Running… 0s/)).toBeInTheDocument()
     expect(screen.queryByText('No output')).not.toBeInTheDocument()
     rerender(<Message view={{ ...base, status: 'done' }} answer={noAnswer} />)

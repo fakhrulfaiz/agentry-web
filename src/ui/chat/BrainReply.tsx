@@ -54,9 +54,10 @@ function useNewestWords(writing: Writing | undefined, views: readonly MessageVie
  * The brain's work and answer. Its words and steps look as in any chat: what it says stays in sight, the steps between
  * fold into one line for each stretch.
  *
+ * @param rows - draws steps after each other (`renderRows`).
  * @param row - draws one step (given in, as the message rows draw this component themselves).
  */
-export function BrainReply({ sessionId, runId, running, startedAt, pages = [], row }: { sessionId: string; runId: string; running: boolean; /** Unix seconds. */ startedAt: number | undefined; /** Web pages it wrote. */ pages?: readonly string[] | undefined; row: (view: MessageView) => ReactNode }) {
+export function BrainReply({ sessionId, runId, running, startedAt, pages = [], row, rows }: { sessionId: string; runId: string; running: boolean; /** Unix seconds. */ startedAt: number | undefined; /** Web pages it wrote. */ pages?: readonly string[] | undefined; row: (view: MessageView) => ReactNode; rows: (views: readonly MessageView[], row: (view: MessageView) => ReactNode) => ReactNode }) {
   const { writing: now } = usePanelConversation()
   const writing = running ? now : undefined
   // A step is over when its words stop growing: read at once what became of them.
@@ -87,7 +88,7 @@ export function BrainReply({ sessionId, runId, running, startedAt, pages = [], r
         const isOpen = turned.has(entry.id) !== showSteps
         return (
           <TurnGroup key={entry.id} group={entry} open={isOpen} onOpenChange={() => setTurned((cur) => { const next = new Set(cur); if (!next.delete(entry.id)) next.add(entry.id); return next })}>
-            {entry.views.map((view) => <Fragment key={view.id}>{row(view)}</Fragment>)}
+            {rows(entry.views, row)}
           </TurnGroup>
         )
       })}

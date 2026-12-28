@@ -32,7 +32,7 @@ import { Notice } from './Notice'
 import { QuestionCard } from './QuestionCard'
 import { ReasoningBlock } from './ReasoningBlock'
 import { SubagentCard } from './SubagentCard'
-import { ToolCard } from './ToolCard'
+import { ToolCard, ToolRows } from './ToolCard'
 import { UserMessage, type Rewinding } from './UserMessage'
 import { usePrefersReducedMotion } from './use-reduced-motion'
 
@@ -54,7 +54,7 @@ export function renderRows(views: readonly MessageView[], row: (view: MessageVie
       const first = run[0]!
       out.push(
         <AssistantRow key={`tools-${first.id}`}>
-          <VStack gap={0}>{run.map((view) => <ToolCard key={view.id} view={view} anchor={view.id} />)}</VStack>
+          <ToolRows>{run.map((view) => <ToolCard key={view.id} view={view} anchor={view.id} />)}</ToolRows>
         </AssistantRow>,
       )
     }
@@ -201,7 +201,7 @@ export function Message({
       }
       return (
         <AssistantRow anchor={anchor} highlighted={highlighted}>
-          <ToolCard view={view} />
+          <ToolRows><ToolCard view={view} /></ToolRows>
         </AssistantRow>
       )
     }
@@ -210,7 +210,7 @@ export function Message({
       if (view.brain === true && view.status !== 'failed' && view.status !== 'cancelled') {
         return (
           <AssistantRow anchor={anchor} highlighted={highlighted}>
-            <BrainReply pages={view.pages} sessionId={view.sessionId} runId={view.subagentId} startedAt={view.startedAt} running={view.status === 'in_progress' || view.status === 'queued'} row={(step) => <Message view={step} answer={answer} depth={depth + 1} />} />
+            <BrainReply rows={renderRows} pages={view.pages} sessionId={view.sessionId} runId={view.subagentId} startedAt={view.startedAt} running={view.status === 'in_progress' || view.status === 'queued'} row={(step) => <Message view={step} answer={answer} depth={depth + 1} />} />
           </AssistantRow>
         )
       }

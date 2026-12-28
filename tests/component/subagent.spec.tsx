@@ -150,7 +150,7 @@ describe('SubagentCard', () => {
     expect(fetchMock).toHaveBeenCalledWith(itemsUrl, expect.objectContaining({ method: 'GET' }))
     const activity = await screen.findByTestId('subagent-activity')
     expect(await within(activity).findAllByRole('button', { name: /glob/ })).not.toHaveLength(0)
-    expect(within(activity).getAllByRole('button', { name: /command/ })).toHaveLength(2)
+    expect(within(activity).getAllByRole('button', { name: /^Ran / })).toHaveLength(2)
     expect(within(activity).getAllByRole('button', { name: /^Thought/ }).length).toBeGreaterThan(0)
     expect(within(activity).getAllByTestId('assistant-message').at(-1)).toHaveTextContent(/couldn.t complete the requested commands/)
     // The child's prompt shows as the user message it received.

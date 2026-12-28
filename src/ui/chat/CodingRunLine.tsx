@@ -17,7 +17,7 @@ import { applySubagents, initialState, type MessageView } from '@/chat/reducer'
 import { usePreviewPanel } from '@/preview/store'
 import { formatDuration, SubagentCard } from './SubagentCard'
 import { BrainReply } from './BrainReply'
-import { Message } from './Message'
+import { Message, renderRows } from './Message'
 
 /** `Claude Code · 3 files · 4m`; the parts that are unknown are left out. */
 export function runSummary(run: OAISubagent): string {
@@ -34,7 +34,7 @@ export function runSummary(run: OAISubagent): string {
 const answer = async () => {}
 
 export function BrainWorking({ sessionId, run }: { sessionId: string; run: OAISubagent }) {
-  return <BrainReply sessionId={sessionId} runId={run.id} startedAt={run.created_at} running row={(step) => <Message view={step} answer={answer} />} />
+  return <BrainReply rows={renderRows} sessionId={sessionId} runId={run.id} startedAt={run.created_at} running row={(step) => <Message view={step} answer={answer} />} />
 }
 
 /** Whether a run is the reply of the chat's brain. Runs stored before the mark existed carry the person's message as their task. */

@@ -128,7 +128,7 @@ describe('live running turns', () => {
   })
 
   it('describes the step in progress', () => {
-    expect(currentStepLabel({ kind: 'tool', id: 't', callId: 't', name: 'command', args: { command: 'pnpm test' }, status: 'running' })).toBe('command pnpm test')
+    expect(currentStepLabel({ kind: 'tool', id: 't', callId: 't', name: 'command', args: { command: 'pnpm test' }, status: 'running' })).toBe('Running pnpm test')
     expect(currentStepLabel({ kind: 'reasoning', id: 'r', text: '', streaming: true })).toBe('Thinking…')
     expect(currentStepLabel(undefined)).toBe('Working…')
     expect(runningLabel({ current: undefined, steps: 4, startedAt: 100 }, 112)).toBe('Working… · 4 steps · 12s')
@@ -139,6 +139,6 @@ describe('live running turns', () => {
     const group = groupTurns(running, of, [turn('in_progress')], { live: true }).find((e) => e.type === 'group')!
     render(<TurnGroup group={group as never} open={false} onOpenChange={() => {}}><p>steps</p></TurnGroup>)
     expect(screen.getByTestId('turn-group')).toHaveAttribute('data-running')
-    expect(screen.getByText(/^command pnpm test · 3 steps/)).toBeInTheDocument()
+    expect(screen.getByText(/^Running pnpm test · 3 steps/)).toBeInTheDocument()
   })
 })
