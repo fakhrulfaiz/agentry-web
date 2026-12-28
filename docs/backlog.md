@@ -27,7 +27,7 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 - Files of a message sent while the answer ran are not counted on their own.
 - The agent's to-do list is not wound back.
 - A bot chat with several sessions puts its files back one session at a time: a refusal at the second leaves the first put back.
-- Not tried with a real model, on a sandbox, or with a Claude Code or Codex brain.
+- Tried with Claude Code as brain on a sandbox (files too) and in a bot chat without files. Not tried: Codex, a real DeepSeek chat, Windows, a real phone, a bot chat with files.
 
 ## Next, in this order
 
