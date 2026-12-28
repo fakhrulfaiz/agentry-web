@@ -163,6 +163,8 @@ export interface ConversationState {
   status: SessionStatus
   items: MessageView[]
   liveCalls: LiveCall[]
+  /** What the agent writes or does now, before that is an item (live `writing` events). */
+  writing?: Writing | undefined
   lastEventId: string | null
   seen: ReadonlySet<string>
   /** View id → turn id, for chronological insertion. */
@@ -186,6 +188,9 @@ export interface ConversationState {
   /** Call id → who allowed it without asking (live `approval.auto` events; kept for cards that show later). */
   autoAllowed: ReadonlyMap<string, AutoAllowed>
 }
+
+/** `doing`: what it does that is not a step yet. */
+export interface Writing { text: string; doing?: { kind: 'thinking' } | { kind: 'tool'; name: string } }
 
 type ToolView = Extract<MessageView, { kind: 'tool' }>
 type ActionView = Extract<MessageView, { kind: 'action' }>
@@ -420,7 +425,22 @@ export function applyEvent(s: ConversationState, e: { id?: string; event: OAISes
     seen.add(e.id)
     next = { ...s, seen, lastEventId: e.id }
   }
-  return settleReasoning(actionsLast(reduce(next, e.event, e.id === undefined)))
+  const after = settleReasoning(actionsLast(reduce(next, e.event, e.id === undefined)))
+  return after.writing !== undefined && endsWriting(e.event) ? { ...after, writing: undefined } : after
+}
+
+/** The words themselves are here now, or the turn is over. */
+function endsWriting(event: OAISessionEvent): boolean {
+  switch (event.type) {
+    case 'agent.session.idle': case 'agent.session.failed':
+    case 'agent.session.turn.completed': case 'agent.session.turn.failed': case 'agent.session.turn.cancelled':
+    case 'agent.session.turn.output_text.delta': case 'agent.session.turn.output_text.done':
+      return true
+    case 'agent.session.turn.item.added': case 'agent.session.turn.item.done':
+      return event.item.type === 'message' && event.item.role === 'assistant'
+    default:
+      return false
+  }
 }
 
 /**
@@ -574,6 +594,8 @@ function reduce(s: ConversationState, event: OAISessionEvent, ephemeral: boolean
     case 'agent.session.learning.proposed':
       if (s.learning.some((n) => n.id === event.event_id)) return s
       return { ...s, learning: [...s.learning, { id: event.event_id, agentId: event.agent_id, kind: event.kind, name: event.name, preview: event.preview, status: event.status }] }
+    case 'agent.session.writing':
+      return { ...s, writing: event.text === '' && event.doing === undefined ? undefined : { text: event.text, ...(event.doing ? { doing: event.doing } : {}) } }
     case 'agent.session.tool_call.delta':
       return applyCallDelta(s, event)
     case 'agent.session.approval.auto':

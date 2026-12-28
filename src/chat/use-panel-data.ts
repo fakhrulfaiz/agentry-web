@@ -42,8 +42,9 @@ export function usePanelData(agentName: string | undefined, state: Conversation[
       actions: split.bySubagent,
       answer: onAnswer,
       canvas,
+      ...(state.writing === undefined ? {} : { writing: state.writing }),
     }),
-    [agentName, state.items, subagents, history, jobs, split.bySubagent, subagentItems, onAnswer, canvas],
+    [agentName, state.items, subagents, history, jobs, split.bySubagent, subagentItems, onAnswer, canvas, state.writing],
   )
   return { panel, split, subagentItems, onAnswer }
 }

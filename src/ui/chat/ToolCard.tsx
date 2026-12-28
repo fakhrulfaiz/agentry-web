@@ -1,5 +1,6 @@
 "use client";
 
+import { listOf, todoCount } from '@/chat/todos'
 import { ChatToolCalls } from "@astryxdesign/core/Chat";
 import { CodeBlock } from "@astryxdesign/core/CodeBlock";
 import { Text } from "@astryxdesign/core/Text";
@@ -40,6 +41,9 @@ export function formatValue(value: unknown): string {
 
 /** A one-line hint of the arguments: the first string value, else the first list of strings, else compact JSON; cut to 60 characters. */
 export function summarizeArgs(args: unknown): string {
+  // A to-do list in words: what is being done, else how many are done.
+  const todos = listOf(args)
+  if (todos.length > 0) return todos.find((todo) => todo.status === 'in_progress')?.content ?? todoCount(todos) ?? ''
   let source: unknown = args;
   if (typeof args === "string") {
     try {

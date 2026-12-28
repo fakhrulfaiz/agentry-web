@@ -25,6 +25,7 @@ import { BROWSER_TITLE, BROWSER_VIEW } from '@/ui/preview/BrowserView'
 import { SCREEN_TITLE, SCREEN_VIEW } from '@/ui/preview/ScreenView'
 import { useInDesktopApp } from '@/ui/shared/choose-folder'
 import { useLocations } from '@/sandboxes/use-locations'
+import { ChecklistIcon } from '@/ui/icons/ChecklistIcon'
 import { PanelRightIcon } from '@/ui/icons/PanelRightIcon'
 import { useIsPhone } from '@/ui/shell/use-is-phone'
 import { ChatSwitcher } from './ChatSwitcher'
@@ -109,6 +110,7 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
   const phoneItems: DropdownMenuOption[] = [
     ...(bot !== undefined ? [{ label: inPanel || ownScreen ? 'Screen' : 'Its browser', icon: <Icon icon={ComputerDesktopIcon} />, isDisabled: !canWatch, onClick: toggleComputer }] : []),
     { label: 'Files', icon: <Icon icon={PanelRightIcon} />, isDisabled: !hasSession, onClick: toggleFiles },
+    { label: 'About this chat', icon: <Icon icon={ChecklistIcon} />, isDisabled: !hasSession, onClick: () => botPanel.toggle('about') },
     { label: 'Inbox', icon: <Icon icon={InboxIcon} />, onClick: () => botPanel.toggle('inbox') },
     { type: 'divider' },
     ...items,
@@ -143,6 +145,16 @@ export function RoomHeader({ room, bots, status, queuedCount, chatBrain, hasSess
         aria-pressed={panelView === 'inbox'}
         icon={<Icon icon={InboxIcon} />}
         onClick={() => botPanel.toggle('inbox')}
+      />
+      <IconButton
+        label={panelView === 'about' ? 'Hide about this chat' : 'About this chat'}
+        tooltip={hasSession ? 'To-do, helpers and changes' : 'Send a message first'}
+        size="sm"
+        variant={panelView === 'about' ? 'secondary' : 'ghost'}
+        aria-pressed={panelView === 'about'}
+        isDisabled={!hasSession}
+        icon={<Icon icon={ChecklistIcon} size="sm" />}
+        onClick={() => botPanel.toggle('about')}
       />
       {bot !== undefined && (
         <IconButton

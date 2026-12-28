@@ -64,6 +64,8 @@ import { UserMessage, type Rewinding } from '@/ui/chat/UserMessage'
 import { QuestionCard, isApprovalQuestion, typedAnswer } from '@/ui/chat/QuestionCard'
 import { ToNewest } from '@/ui/chat/StreamScrollButton'
 import { Thinking } from '@/ui/chat/Thinking'
+import { TurnRoom } from '@/ui/chat/TurnRoom'
+import { WritingNow } from '@/ui/chat/WritingNow'
 import { activityWords } from '@/chat/activity-words'
 import { useStoredChoice } from '@/ui/shared/FilterChips'
 import { FormDialog } from '@/ui/shared/FormDialog'
@@ -119,7 +121,7 @@ function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive, onQu
         ? <QuestionCard key={view.id} action={view.action} answer={answer} />
         : <ApprovalCard key={view.id} action={view.action} answer={answer} ownerName={agentName} />)}
       {state.status === 'in_progress' && actions.length === 0 && (
-        <Thinking label={activityWords(state.items[state.items.length - 1])} />
+        state.writing ? <WritingNow writing={state.writing} /> : <Thinking label={activityWords(state.items[state.items.length - 1])} />
       )}
     </SignInHandoffContext.Provider>
   )
@@ -732,6 +734,7 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
               queuedNote={state.approvals.length > 0 ? 'Queued · runs after you answer the card above' : 'Queued · runs when this turn ends'}
             />,
           ])}
+          {!compact && <TurnRoom at={sentCount} />}
         </ChatMessageList>
         </ReplacedApps.Provider>
       </ChatLayout>

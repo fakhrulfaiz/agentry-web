@@ -115,7 +115,7 @@ test('a sent message shows a thinking row until the reply starts', async ({ page
   await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0)
 
   await sendInChat(page, 'slow reply please')
-  await expect(page.getByTestId('thinking')).toContainText('Agentry is thinking…')
+  await expect(page.getByTestId('thinking')).toContainText('Thinking…')
   await expect(assistantMessages(page).last()).toContainText('word1')
   await expect(page.getByTestId('thinking')).toHaveCount(0)
 })

@@ -1300,6 +1300,8 @@ export type OAISessionEvent =
   | { type: 'agent.session.subagent.closed'; event_id: string; session_id: string; subagent: OAISubagent }
   | { type: 'agent.session.subagent.item.added'; event_id: string; session_id: string; subagent_id: string; turn_id: string; item: StoredSessionItem }
   | { type: 'agent.session.subagent.item.done'; event_id: string; session_id: string; subagent_id: string; turn_id: string; item: StoredSessionItem }
+  // Live only: what the agent that answers the chat (Claude Code) writes or does now, before that is an item. Whole each time; empty once it is saved.
+  | { type: 'agent.session.writing'; event_id: string; session_id: string; text: string; doing?: { kind: 'thinking' } | { kind: 'tool'; name: string } }
   | { type: 'agent.session.job.updated'; event_id: string; session_id: string; job: OAIJob }
   | { type: 'agent.session.job.removed'; event_id: string; session_id: string; job_id: string }
   // Live only: an agent with learning on proposed (or saved) a skill or note after a turn.

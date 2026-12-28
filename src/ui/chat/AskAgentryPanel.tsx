@@ -37,6 +37,7 @@ import { withSettings, useChatSettings } from './chat-settings'
 import { Composer, type EffortChoice } from './Composer'
 import { ConnectionPill } from './ConnectionPill'
 import { groupTurns } from './group-turns'
+import { WritingNow } from './WritingNow'
 import { Message, renderRows } from './Message'
 import { TurnGroup } from './TurnGroup'
 import { StreamScrollButton } from './StreamScrollButton'
@@ -319,14 +320,14 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
                   if (entry.type === 'view') return row(entry.view, true)
                   return (
                     <TurnGroup
-                      key={`group-${entry.turnId}`}
+                      key={`group-${entry.id}`}
                       group={entry}
-                      open={expanded.has(entry.turnId)}
+                      open={expanded.has(entry.id)}
                       onOpenChange={(open) =>
                         setExpanded((cur) => {
                           const next = new Set(cur)
-                          if (open) next.add(entry.turnId)
-                          else next.delete(entry.turnId)
+                          if (open) next.add(entry.id)
+                          else next.delete(entry.id)
                           return next
                         })
                       }
@@ -335,6 +336,7 @@ function HelperChat({ sessionId, onNewChat }: { sessionId: string; onNewChat(): 
                     </TurnGroup>
                   )
                 })}
+                {!waiting && state.writing && running && <WritingNow writing={state.writing} />}
                 {waiting && <Thinking label={waitingLabel(!loaded || !ready, state.status, firstSend, ready)} />}
               </ChatMessageList>
             </SubagentActions.Provider>

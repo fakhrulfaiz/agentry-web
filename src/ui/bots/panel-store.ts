@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 
 import type { BotReplay } from '@/api/types'
 
-export type BotPanelView = 'details' | 'inbox' | 'watch' | 'replay' | null
+export type BotPanelView = 'details' | 'inbox' | 'watch' | 'replay' | 'about' | null
 
 /** The replay the docked player shows, with the bot it belongs to. */
 export interface OpenReplay { botId: string; botName: string; replay: BotReplay }

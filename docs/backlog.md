@@ -10,6 +10,13 @@ Rules:
 
 Checked line by line against the code on 2026-12-26. The older, longer text of an item is in git before that date.
 
+## Live chats: left out (2026-12-28)
+
+- How full the model's memory is, in the About panel: the API does not know each model's window (S).
+- DSH's goals (`packages/goal`): a chat that works until a goal is met. Not loaded in Agentry (M).
+- Tried with a stand-in for Claude Code only; not yet with a real one, a real Codex, or a laptop that slept.
+- Pictures an outside agent looked at before 2026-12-28 were not kept.
+
 ## Undo for files: left out (2026-12-28)
 
 - A sandbox chat's changes are still lost when the API restarts (chats without a sandbox keep theirs).
@@ -26,6 +33,7 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 
 ## Rewind: left out (2026-12-28)
 
+- On a very busy computer the copy of the files before an answer can take more than 3 seconds. That answer's files are then not recorded and cannot be put back; nothing says so. Nobody's file is overwritten. `tests/rewind.spec.ts` in the API fails for the same reason under load.
 - Bringing a taken-back part back.
 - Picking single files to put back.
 - Rewinding from the Trajectory view.

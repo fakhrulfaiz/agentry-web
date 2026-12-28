@@ -4,13 +4,13 @@ import { isPublishSite, publishResultOf } from '@/chat/publish-site'
 import type { MessageView } from '@/chat/reducer'
 
 /**
- * A top-level row: one view, or a turn's process rows folded into one summary. A `running` group belongs to a turn
- * still at work (live mode): `current` is the step in progress (or the latest one) and `startedAt` the turn's start
+ * A top-level row: one view, or a stretch of a turn's work (the steps between two things it said) folded into one
+ * summary. A `running` group belongs to a turn still at work (live mode): `current` is the step in progress (or the latest one) and `startedAt` the turn's start
  * in epoch seconds, for the live line.
  */
 export type ChatEntry =
   | { type: 'view'; view: MessageView }
-  | { type: 'group'; turnId: string; views: MessageView[]; thinking: boolean; commands: number; edits: number; subagents: number; tools: number; steps: number; seconds?: number; running?: boolean; current?: MessageView; startedAt?: number }
+  | { type: 'group'; /** Its first row's id. */ id: string; turnId: string; views: MessageView[]; steps: number; /** The turn's time, when this is all of its work. */ seconds?: number; running?: boolean; current?: MessageView; startedAt?: number }
 
 const FINISHED = new Set<OAITurn['status']>(['completed', 'failed', 'cancelled'])
 
@@ -27,12 +27,8 @@ function isProcess(v: MessageView, waiting?: ReadonlySet<string>, hidden?: Reado
   if (v.kind === 'subagent' && waiting?.has(v.subagentId)) return false
   // A failed tool call stays visible as its own row; it is never folded away. So does a mini app or a published site (the person is meant to see them). So does a call that carries a
   // Connect button: the user has to act on it, so it must not hide inside a collapsed group.
-  return v.kind === 'reasoning' || (v.kind === 'tool' && v.status !== 'failed' && !v.connect && !isMiniApp(v) && !(isCardEdit(v) && !hidden?.has(id)) && !(isPublishSite(v) && publishResultOf(v) !== null)) || v.kind === 'subagent' || (v.kind === 'assistant' && v.text.trim() !== '')
+  return v.kind === 'reasoning' || (v.kind === 'tool' && v.status !== 'failed' && !v.connect && !isMiniApp(v) && !(isCardEdit(v) && !hidden?.has(id)) && !(isPublishSite(v) && publishResultOf(v) !== null)) || v.kind === 'subagent'
 }
-
-const COMMANDS = new Set(['command', 'bash', 'shell', 'sandbox_exec', 'run_code'])
-const EDITS = new Set(['write', 'edit', 'multi_edit', 'multiedit', 'apply_patch', 'sandbox_push'])
-const toolsOf = (views: MessageView[], names: Set<string>) => views.filter((v) => v.kind === 'tool' && names.has(v.name.toLowerCase())).length
 
 function isRunning(v: MessageView): boolean {
   return (
@@ -43,63 +39,71 @@ function isRunning(v: MessageView): boolean {
 }
 
 /**
- * Folds each finished turn's reasoning, tool calls and interim assistant text into one group placed where the
- * first of them was; the turn's last assistant text stays outside, after it. A turn that is still open, has a
- * running row, or has a pending action is left as it is, unless `live` is set: then it is folded too, as a
- * `running` group, while actions (approvals, questions), failed tools and the newest assistant text stay outside.
+ * Folds the steps of a turn (reasoning, tool calls, subagents) into a group for each stretch between two things the
+ * person is meant to see: what the agent said, a failed tool, an app, an approval. A turn that is still at work is left
+ * as it is, unless `live` is set: then its steps are folded too, and its newest stretch is the `running` group.
  */
 export function groupTurns(items: MessageView[], turnOf: ReadonlyMap<string, string>, turns: OAITurn[], options: { live?: boolean; waitingSubagents?: ReadonlySet<string> } = {}): ChatEntry[] {
   const turnById = new Map(turns.map((t) => [t.id, t]))
   const hiddenEdits = hiddenEditCards(items, turnOf)
-  const byTurn = new Map<string, MessageView[]>()
+  const busy = new Set<string>()
   for (const v of items) {
     const id = turnOf.get(v.id)
-    if (id && v.kind !== 'user') byTurn.set(id, [...(byTurn.get(id) ?? []), v])
+    if (id !== undefined && v.kind !== 'user' && (isRunning(v) || v.kind === 'action')) busy.add(id)
   }
-  const grouped = new Map<string, { views: MessageView[]; first: MessageView; running: boolean }>()
-  for (const [id, views] of byTurn) {
-    const turn = turnById.get(id)
-    if (!turn) continue
-    const busy = !FINISHED.has(turn.status) || views.some((v) => isRunning(v) || v.kind === 'action')
-    if (busy && !options.live) continue
-    const lastAnswer = views.findLast((v) => v.kind === 'assistant' && v.text.trim() !== '')
-    const process = views.filter((v) => isProcess(v, options.waitingSubagents, hiddenEdits) && v !== lastAnswer)
-    const steps = process.filter((v) => v.kind !== 'assistant')
-    // One quick tool call and nothing else is just that line, not a block.
-    const single = steps.length === 1 && steps[0]!.kind === 'tool' && process.length === 1
-    if (steps.length > 0 && !single && process[0]) grouped.set(id, { views: process, first: process[0], running: busy })
-  }
-  const out: ChatEntry[] = []
+  const isBusy = (turn: OAITurn) => busy.has(turn.id) || !FINISHED.has(turn.status)
+  const rows: (MessageView | { turn: OAITurn; views: MessageView[] })[] = []
+  /** The stretch each turn is in; steps of two turns can come between each other. */
+  const open = new Map<string, MessageView[]>()
   for (const v of items) {
     // A turn that a helper's report woke can end without a word: an empty reply is not shown.
-    if (v.kind === 'assistant' && !v.streaming && v.text.trim() === '') continue
-    const id = turnOf.get(v.id)
-    const g = id ? grouped.get(id) : undefined
-    if (!g || !id || !g.views.includes(v)) {
-      out.push({ type: 'view', view: v })
+    if (v.kind === 'assistant' && v.text.trim() === '') {
+      if (v.streaming) rows.push(v)
       continue
     }
-    if (v !== g.first) continue
-    const turn = turnById.get(id)
-    const start = turn?.started_at ?? turn?.created_at
-    const end = turn?.completed_at
-    out.push({
-      type: 'group',
-      turnId: id,
-      views: g.views,
-      thinking: g.views.some((x) => x.kind === 'reasoning'),
-      commands: toolsOf(g.views, COMMANDS),
-      edits: toolsOf(g.views, EDITS),
-      subagents: g.views.filter((x) => x.kind === 'subagent').length,
-      tools: g.views.filter((x) => x.kind === 'tool' && !COMMANDS.has(x.name) && !EDITS.has(x.name)).length,
-      steps: g.views.filter((x) => x.kind !== 'assistant').length,
-      ...(typeof start === 'number' && typeof end === 'number' && end >= start ? { seconds: end - start } : {}),
-      ...(g.running
-        ? { running: true, current: g.views.findLast((x) => isRunning(x)) ?? g.views.findLast((x) => x.kind !== 'assistant'), ...(typeof start === 'number' ? { startedAt: start } : {}) }
-        : {}),
-    })
+    const id = turnOf.get(v.id)
+    const turn = id === undefined ? undefined : turnById.get(id)
+    if (turn === undefined || v.kind === 'user' || (isBusy(turn) && !options.live) || !isProcess(v, options.waitingSubagents, hiddenEdits)) {
+      if (id !== undefined && v.kind !== 'user') open.delete(id)
+      rows.push(v)
+      continue
+    }
+    const views = open.get(turn.id)
+    if (views !== undefined) {
+      views.push(v)
+      continue
+    }
+    const started = [v]
+    open.set(turn.id, started)
+    rows.push({ turn, views: started })
   }
-  return out
+  const stretches = new Map<string, number>()
+  for (const row of rows) if ('views' in row) stretches.set(row.turn.id, (stretches.get(row.turn.id) ?? 0) + 1)
+  return rows.flatMap((row): ChatEntry[] => {
+    if (!('views' in row)) return [{ type: 'view', view: row }]
+    const { turn, views } = row
+    // One quick tool call and nothing else is just that line, not a block.
+    if (views.length === 1 && views[0]!.kind === 'tool') return [{ type: 'view', view: views[0]! }]
+    const running = isBusy(turn) && (open.get(turn.id) === views || views.some(isRunning))
+    const start = turn.started_at ?? turn.created_at
+    const end = turn.completed_at
+    return [{
+      type: 'group',
+      id: views[0]!.id,
+      turnId: turn.id,
+      views,
+      steps: views.length,
+      ...(stretches.get(turn.id) === 1 && typeof start === 'number' && typeof end === 'number' && end >= start ? { seconds: end - start } : {}),
+      ...(running ? { running: true, current: views.findLast((x) => isRunning(x)) ?? views.at(-1)!, ...(typeof start === 'number' ? { startedAt: start } : {}) } : {}),
+    }]
+  })
+}
+
+/** Whether nothing on the screen moves although the turn goes on: the agent thinks after what it said or did last. */
+export function isQuiet(entries: readonly ChatEntry[]): boolean {
+  const last = entries.at(-1)
+  if (last === undefined || (last.type === 'group' ? last.running : last.view.kind === 'action' || isRunning(last.view))) return false
+  return !entries.some((entry) => entry.type === 'view' && entry.view.kind === 'action')
 }
 
 /** "2m 5s" / "40s"; under a second is "1s". */

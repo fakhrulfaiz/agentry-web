@@ -1,11 +1,16 @@
 'use client'
 
-import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { StackItem } from '@astryxdesign/core/Layout'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import type { ReactNode } from 'react'
+import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex'
+import * as stylex from '@stylexjs/stylex'
+import { ChevronRightIcon } from '@heroicons/react/24/outline'
+import { Fragment, useId, type ReactNode } from 'react'
+import { toolWords } from '@/chat/tool-words'
 import type { MessageView } from '@/chat/reducer'
 import { browserToolTitle } from '@/chat/browser-tools'
 import { screenToolTitle, shownToolName } from '@/chat/screen-tools'
@@ -14,22 +19,78 @@ import { computerToolTitle } from '@/chat/computer-tools'
 import type { ChatEntry } from './group-turns'
 import { formatDuration } from './group-turns'
 import { summarizeArgs } from './ToolCard'
+import { ToolImages } from './ToolImages'
 import { useNow } from './use-now'
+
+const styles = stylex.create({
+  // Quiet, so that what the agent says stands out; the whole line can be pressed.
+  line: {
+    appearance: 'none', borderStyle: 'none', backgroundColor: 'transparent', padding: 0, margin: 0, font: 'inherit', textAlign: 'start', cursor: 'pointer',
+    display: 'inline-flex', alignItems: 'center', gap: 6, minBlockSize: 32, maxInlineSize: '100%',
+    color: { default: colorVars['--color-text-secondary'], ':hover': colorVars['--color-text-primary'] },
+    transitionProperty: 'color', transitionDuration: '120ms',
+    borderRadius: radiusVars['--radius-element'],
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' }, outlineWidth: 2, outlineColor: colorVars['--color-accent'], outlineOffset: 2,
+  },
+  name: { color: colorVars['--color-text-primary'] },
+  arrow: { display: 'inline-flex', flexShrink: 0, transitionProperty: 'transform', transitionDuration: { default: '150ms', '@media (prefers-reduced-motion: reduce)': '0s' } },
+  arrowOpen: { transform: 'rotate(90deg)' },
+})
 
 type Group = Extract<ChatEntry, { type: 'group' }>
 
-/** The summary says what the turn did: "Worked for 48s · 6 commands · 3 files edited · 2 subagents"; a turn that only reasoned reads "Thought for 12s". */
-export function groupLabel(g: Pick<Group, 'thinking' | 'commands' | 'edits' | 'subagents' | 'tools' | 'steps' | 'seconds'>): string {
-  const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n === 1 ? one : many}`
-  const time = g.seconds === undefined ? '' : ` for ${formatDuration(g.seconds)}`
-  const parts = [
-    g.commands > 0 && plural(g.commands, 'command'),
-    g.edits > 0 && `${plural(g.edits, 'file')} edited`,
-    g.subagents > 0 && plural(g.subagents, 'subagent'),
-    g.tools > 0 && plural(g.tools, 'tool'),
-  ].filter((p): p is string => typeof p === 'string')
-  if (parts.length === 0) return `Thought${time}`
-  return [`Worked${time}`, ...parts].join(' · ')
+/** Kinds of work in the past, by how many (see `toolWords`). The others are counted as tools. */
+const DID: Record<string, (n: number) => string> = {
+  command: (n) => (n === 1 ? 'ran a command' : `ran ${n} commands`),
+  code: () => 'ran code',
+  edit: (n) => (n === 1 ? 'edited a file' : `edited ${n} files`),
+  read: (n) => (n === 1 ? 'read a file' : `read ${n} files`),
+  find: () => 'searched files',
+  search: () => 'searched the web',
+  page: (n) => (n === 1 ? 'read a page' : `read ${n} pages`),
+  browser: () => 'used the browser',
+  screen: () => 'used a computer',
+  skill: (n) => (n === 1 ? 'loaded a skill' : `loaded ${n} skills`),
+  plan: () => 'updated its to-do list',
+  present: () => 'handed over files',
+  subagent: (n) => (n === 1 ? 'used a helper' : `used ${n} helpers`),
+  tool: (n) => (n === 1 ? 'used a tool' : `used ${n} tools`),
+}
+
+/** The parts of a line; `name` is a file, when there is only one. */
+interface Said { text: string; name?: string }
+
+/** What a stretch of work did, in the order it began: "Ran 3 commands, read notes.md"; with nothing but thoughts, "Thought for 12s". */
+export function groupParts(g: Pick<Group, 'views' | 'seconds'>): Said[] {
+  const time = g.seconds === undefined ? '' : formatDuration(g.seconds)
+  const counts = new Map<string, Set<string>>()
+  const names = new Map<string, string>()
+  // The list itself is in the panel about the chat; here it is named only when there is nothing else.
+  const isList = (v: MessageView) => v.kind === 'tool' && toolWords(v.name, v.args).kind === 'plan'
+  const hasOther = g.views.some((v) => v.kind === 'subagent' || (v.kind === 'tool' && !isList(v)))
+  for (const v of g.views) {
+    if ((v.kind !== 'tool' && v.kind !== 'subagent') || (hasOther && isList(v))) continue
+    const words = v.kind === 'tool' ? toolWords(v.name, v.args) : undefined
+    const kind = v.kind === 'subagent' ? 'subagent' : words!.kind in DID ? words!.kind : 'tool'
+    const file = (kind === 'edit' || kind === 'read') && words?.chip && words.chip !== 'a file' ? words.chip : undefined
+    if (file !== undefined) names.set(kind, file)
+    // The same file read or changed twice is one file.
+    counts.set(kind, (counts.get(kind) ?? new Set()).add(file ?? v.id))
+  }
+  if (counts.size === 0) return [{ text: time === '' ? 'Thought' : `Thought for ${time}` }]
+  const said = [...counts].map(([kind, of]): Said => {
+    const name = of.size === 1 ? names.get(kind) : undefined
+    return name === undefined ? { text: DID[kind]!(of.size) } : { text: kind === 'edit' ? 'edited' : 'read', name }
+  })
+  said[0] = { ...said[0]!, text: `${said[0]!.text[0]!.toUpperCase()}${said[0]!.text.slice(1)}` }
+  return time === '' ? said : [...said.slice(0, -1), said.at(-1)!, { text: `· ${time}` }]
+}
+
+const joint = (parts: readonly Said[], i: number): string => (i === 0 ? '' : parts[i]!.text.startsWith('·') ? ' ' : ', ')
+
+export function groupLabel(g: Pick<Group, 'views' | 'seconds'>): string {
+  const parts = groupParts(g)
+  return parts.map((part, i) => `${joint(parts, i)}${part.text}${part.name === undefined ? '' : ` ${part.name}`}`).join('')
 }
 
 /** What a running turn is doing right now, in a few words: "Thinking…", "command pnpm test", "Subagent: research". */
@@ -57,34 +118,34 @@ export function runningLabel(group: Pick<Group, 'current' | 'steps' | 'startedAt
 }
 
 /**
- * A turn's process rows behind one summary row; `children` is the full timeline. A finished turn reads
- * "Worked for 48s · …"; a running one shows a spinner and what it is doing now, with a live timer.
+ * A stretch of a turn's steps behind one summary row; `children` is the full timeline. A finished one reads
+ * "Ran 3 commands, read 2 files"; a running one shows a spinner and what it is doing now, with a live timer.
  */
 export function TurnGroup({ group, open, onOpenChange, children }: { group: Group; open: boolean; onOpenChange(open: boolean): void; children: ReactNode }) {
   const now = useNow(group.running === true)
+  const content = useId()
+  const images = group.views.flatMap((v) => (v.kind === 'tool' ? v.images ?? [] : []))
+  const parts = group.running ? [] : groupParts(group)
   return (
-    <Collapsible
-      isOpen={open}
-      onOpenChange={onOpenChange}
-      chevronPosition="start"
-      data-testid="turn-group"
-      data-running={group.running ? '' : undefined}
-      trigger={
-        group.running ? (
-          <HStack gap={2} vAlign="center">
-            <Spinner size="sm" />
-            <Text type="supporting" weight="medium" maxLines={1}>
-              {runningLabel(group, now)}
+    <VStack gap={2} data-testid="turn-group" data-running={group.running ? '' : undefined}>
+      <HStack gap={3} vAlign="center">
+        <StackItem size="fill">
+          <button type="button" aria-expanded={open} aria-controls={open ? content : undefined} onClick={() => onOpenChange(!open)} {...stylex.props(styles.line)}>
+            {group.running && <Spinner size="sm" />}
+            <Text color="inherit" maxLines={1}>
+              {group.running ? runningLabel(group, now) : parts.map((part, i) => (
+                <Fragment key={i}>
+                  {joint(parts, i)}{part.text}
+                  {part.name !== undefined && <span {...stylex.props(styles.name)}>{` ${part.name}`}</span>}
+                </Fragment>
+              ))}
             </Text>
-          </HStack>
-        ) : (
-          <Text type="supporting" weight="medium">
-            {groupLabel(group)}
-          </Text>
-        )
-      }
-    >
-      <VStack gap={2}>{children}</VStack>
-    </Collapsible>
+            <span {...stylex.props(styles.arrow, open && styles.arrowOpen)}><Icon icon={ChevronRightIcon} size="xsm" color="inherit" /></span>
+          </button>
+        </StackItem>
+        {!open && images.length > 0 && <ToolImages images={images} isSmall />}
+      </HStack>
+      {open && <VStack id={content} gap={2}>{children}</VStack>}
+    </VStack>
   )
 }
