@@ -18,6 +18,12 @@ Checked line by line against the code on 2026-12-26. The older, longer text of a
 - A file a person or another program changed while the answer ran counts as the answer's.
 - A restored deleted file gets default permissions; owners, hard links and extended attributes are not kept.
 
+## Buttons in notifications: left out (2026-12-28)
+
+- Not tried with a real system notification: whether Android asks to unlock the phone first, and how much of the text a device shows above Approve.
+- A notification of a question answered elsewhere stays; pressing it then says it is no longer waiting.
+- Some tools shorten their own approval sentence (long arguments) without saying so. Approve is offered for it, and the chat's card shows the same sentence.
+
 ## Rewind: left out (2026-12-28)
 
 - Bringing a taken-back part back.
@@ -35,7 +41,6 @@ Agreed with the user 2026-12-27. Each one is described in its section below.
 
 First, before release 0.14 (agreed 2026-12-28; the user wants development first, 0.14 later on their word):
 
-- [ ] **Approve and Reject in the notification** (`public/sw.js`). Chrome, Edge and Android; an iPhone probably shows no buttons, so there the tap opens the question. A button must act only for the signed-in person. M.
 - [ ] **Agentry Link: WebRTC for the whole screen**, as an extra path; today's way through the service stays as the backup. First measure the delay on the real laptop with the iPhone, on Wi-Fi and on mobile data (never measured). Then Windows (Link is Electron, so WebRTC is in it); measure again; Linux and single windows only if it is clearly better. Agentry only introduces the two sides to each other; asking at the computer, the number to compare and Stop stay as they are. Only ideas from `LewisOrton/tailremote`: it is AGPL. L.
 - [ ] **Kanban: labels, due dates and search.** M.
 
@@ -231,7 +236,6 @@ Built and tested, but not yet tried for real.
 - [ ] Reading aloud in the Linux desktop app (`enable-speech-dispatcher`). S.
 
 **Phone**
-- [ ] Notifications: Approve and Deny on the notification itself (Android and computers; an iPhone has no buttons there). S.
 - [ ] Notifications of the desktop app itself; its window has no push service, so the shell must show them. S.
 
 

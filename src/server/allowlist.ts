@@ -261,6 +261,7 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', AGENT, 'learning', 'skills', SKILL, 'move-to-library'] },
   // Notifier: what to message the owner about, where, and a test message.
   { methods: ['GET', 'PUT'], segments: ['agents', 'notifications'] },
+  { methods: ['POST'], segments: ['agents', 'notifications', 'press'] },
   { methods: ['POST'], segments: ['agents', 'notifications', 'test'] },
   { methods: ['POST'], segments: ['agents', 'notifications', 'devices'] },
   { methods: ['DELETE'], segments: ['agents', 'notifications', 'devices', { id: 'browser' }] },

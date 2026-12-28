@@ -11,11 +11,43 @@ self.addEventListener('push', (event) => {
     icon: '/icons/192.png',
     badge: '/icons/badge.png',
     data: { link: message.link },
+    actions: message.actions,
   }))
 })
 
+/** Does what a button of a notification says, as the signed-in person. @returns why it could not, or nothing when it did. */
+async function press(value) {
+  const signedOut = 'Sign in to Agentry first.'
+  const unreachable = 'Agentry could not be reached.'
+  try {
+    const signal = AbortSignal.timeout(20_000)
+    // There is no page here to hold the CSRF token.
+    const asked = await fetch('/api/auth/csrf-token', { cache: 'no-store', signal })
+    if (asked.status === 401) return signedOut
+    if (!asked.ok) return unreachable
+    const answer = await fetch('/api/agentry/agents/notifications/press', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-agentry-csrf': (await asked.json()).token },
+      body: JSON.stringify({ value }),
+      signal,
+    })
+    if (answer.status === 401) return signedOut
+    const body = await answer.json()
+    if (answer.ok) return body.done ? undefined : body.message
+    return body.error?.message ?? unreachable
+  } catch {
+    return unreachable
+  }
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  if (event.action) {
+    const { title, tag, data } = event.notification
+    event.waitUntil(press(event.action).then((problem) => problem === undefined ? undefined
+      : self.registration.showNotification(title, { body: problem, tag, icon: '/icons/192.png', badge: '/icons/badge.png', data })))
+    return
+  }
   // Only a page of this Agentry.
   const url = new URL(event.notification.data?.link ?? '/', self.location.origin)
   const link = url.origin === self.location.origin ? url.pathname + url.search : '/'

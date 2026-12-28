@@ -77,6 +77,14 @@ describe('Notifications settings', () => {
     expect(apiMock.removeNotificationDevice).toHaveBeenCalledWith('phone')
   })
 
+  it('switches the buttons of notifications off', async () => {
+    apiMock.getNotifications.mockResolvedValue({ ...base, devices: [{ id: 'phone', name: 'iPhone', added_at: 1 }], buttons: true })
+    const user = userEvent.setup()
+    render(<NotificationsPage onOpenChannels={vi.fn()} />)
+    await user.click(await screen.findByRole('switch', { name: 'Buttons in notifications' }))
+    expect(apiMock.saveNotifications).toHaveBeenCalledWith({ buttons: false })
+  })
+
   it('says what an iPhone needs first', async () => {
     push.pushAbility.mockReturnValue('install')
     apiMock.getNotifications.mockResolvedValue({ ...base, destinations: [], devices: [], push_key: 'key' })
