@@ -72,7 +72,7 @@ Built and tested, but not yet tried for real.
 **Your computers and Agentry Link** (designs: `2026-12-25-your-computers-design.md`; in agentry-sandbox `2026-12-24-agentry-link-design.md`, `2026-12-24-agentry-link-control-design.md`, `2026-12-25-agentry-link-linux-design.md`)
 - [ ] Live video and control by hand of a shared window of a Linux computer. M.
 - [ ] Tell the agent which window the person looks at in a chat that is not a bot's (a bot gets it as `screen` with each message). S.
-- [ ] The brain plugin on its own (repo `dsh-brains`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
+- [ ] The plugin with which Claude Code answers a chat (repo `dsh-cli-agents`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
 - [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; in the desktop app a bot asked by another bot still answers with its Agentry model; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
 - [ ] The locked room can reach services on the server's own localhost, and has no memory limit. M.
 - [ ] Pick a screen for a chat that Claude Code or Codex runs: they get the note, but only Claude Code on This computer has the tools for your computers. S.

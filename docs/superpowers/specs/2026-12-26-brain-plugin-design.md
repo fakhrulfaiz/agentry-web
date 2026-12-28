@@ -204,7 +204,7 @@ Each step works by itself, sits behind the same `brain` setting, and is shown in
 
 - 2026-12-27: bots too (server): asking another bot and telling its answer, a desktop with pictures, an approval, Stop, and changing the brain away and back were tried with the real Claude Code.
 
-- 2026-12-27: **the plugin works in any DeepSeek Harness**, without Agentry: a Claude Code connector (`@agentry/brains/claude-code`,
+- 2026-12-27: **the plugin works in any DeepSeek Harness**, without Agentry: a Claude Code connector (`@agentry/brains/claude-code`, (Called `dsh-cli-agents` since 2026-12-28.)
   this computer's program and sign-in) and a web part that draws the steps with DSH's own rows. Tried with the real Claude Code in
   a plain profile: web page (model menu, steps, helper, approval, question, Stop, reopening), terminal (all three access modes,
   going on in a chat) and the TypeScript SDK with an approval. GitHub: `fakhrulfaiz/agentry-brains`, private for now.

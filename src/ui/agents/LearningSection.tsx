@@ -19,6 +19,7 @@ import { Grid } from '@astryxdesign/core/Grid'
 import { StackItem } from '@astryxdesign/core/Layout'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
@@ -39,8 +40,14 @@ import { LearnDialog, PatchDialog, VersionsDialog } from './LearningDialogs'
 import { SettingList, SettingRow } from '@/ui/shared/SettingList'
 import { EntryCard, EntryList } from '@/ui/shared/EntryCards'
 
-/** Longest a note may be (the API's limit). */
-export const NOTE_MAX = 2200
+/** For an API that does not say how much the notes of a kind may hold together. */
+const NOTE_LIMITS = { user: 1375, work: 2200 } as const
+const ALMOST_FULL = 0.8
+
+/** Characters the notes in use of one kind hold; `except` is the one being changed. */
+const usedBy = (notes: readonly AgentNote[], kind: AgentNote['kind'], except?: string): number =>
+  notes.reduce((sum, n) => (n.status === 'active' && n.kind === kind && n.id !== except ? sum + n.content.length : sum), 0)
+const ofLimit = (used: number, limit: number): string => `${used.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} characters`
 
 export const NO_LEARNING: AgentLearningSettings = { enabled: false, memory: false, auto_approve: false }
 
@@ -121,6 +128,7 @@ export function LearningSection({ agentId, value, onChange, onPending, hasForced
   }
 
   const set = (patch: Partial<AgentLearningSettings>) => onChange({ ...value, ...patch })
+  const noteLimits = data?.note_limits ?? NOTE_LIMITS
   const pendingSkills = data?.skills.filter((k) => k.status === 'pending_review') ?? []
   const pendingNotes = data?.notes.filter((n) => n.status === 'pending_review') ?? []
   const activeNotes = data?.notes.filter((n) => n.status === 'active') ?? []
@@ -354,11 +362,15 @@ export function LearningSection({ agentId, value, onChange, onPending, hasForced
                 {(['user', 'work'] as const).map((kind) => {
                   const mine = activeNotes.filter((n) => n.kind === kind)
                   const latest = Math.max(0, ...mine.map((n) => n.updated_at))
+                  const used = usedBy(activeNotes, kind)
+                  const limit = noteLimits[kind]
                   return (
                     <Card key={kind} padding={4}>
                       <VStack gap={1}>
                         <Text weight="semibold">{KIND_LABEL[kind]}</Text>
                         <Text type="supporting" color="secondary">{`${plural(mine.length, 'note')}${latest > 0 ? ` · updated ${when(latest)}` : ''}`}</Text>
+                        <ProgressBar label={`${KIND_LABEL[kind]}: how full`} isLabelHidden value={Math.min(used, limit)} max={limit} variant={used >= limit ? 'error' : used >= limit * ALMOST_FULL ? 'warning' : 'accent'} />
+                        <Text type="supporting" color="secondary">{`${ofLimit(used, limit)}${used >= limit ? ' · full' : used >= limit * ALMOST_FULL ? ' · almost full' : ''}`}</Text>
                       </VStack>
                     </Card>
                   )
@@ -408,6 +420,8 @@ export function LearningSection({ agentId, value, onChange, onPending, hasForced
       {learning && agentId && <LearnDialog agentId={agentId} onClose={() => setLearning(false)} onStarted={loadUsage} />}
       {noteDialog && agentId && (
         <NoteDialog
+          notes={data?.notes ?? []}
+          limits={noteLimits}
           key={noteDialog.note?.id ?? 'new'}
           note={noteDialog.note}
           busy={busy === 'note'}
@@ -446,8 +460,10 @@ export function LearningSection({ agentId, value, onChange, onPending, hasForced
 }
 
 /** Add a note, or edit one (a waiting note is approved when saved). */
-function NoteDialog({ note, busy, error, onSave, onClose }: {
+function NoteDialog({ note, notes, limits, busy, error, onSave, onClose }: {
   note?: AgentNote
+  notes: readonly AgentNote[]
+  limits: Record<AgentNote['kind'], number>
   busy: boolean
   error: string | null
   onSave(input: { kind: 'user' | 'work'; content: string }): void
@@ -456,6 +472,7 @@ function NoteDialog({ note, busy, error, onSave, onClose }: {
   const [kind, setKind] = useState<'user' | 'work'>(note?.kind ?? 'user')
   const [content, setContent] = useState(note?.content ?? '')
   const text = content.trim()
+  const total = usedBy(notes, kind, note?.id) + text.length
   return (
     <FormDialog
       isOpen
@@ -463,7 +480,7 @@ function NoteDialog({ note, busy, error, onSave, onClose }: {
       width={520}
       title={note ? 'Edit note' : 'Add a note'}
       isBusy={busy}
-      action={{ label: note?.status === 'pending_review' ? 'Save and approve' : 'Save note', isLoading: busy, isDisabled: text === '' || text.length > NOTE_MAX, onClick: () => onSave({ kind, content: text }) }}
+      action={{ label: note?.status === 'pending_review' ? 'Save and approve' : 'Save note', isLoading: busy, isDisabled: text === '' || total > limits[kind], onClick: () => onSave({ kind, content: text }) }}
     >
       {error && <Banner status="error" title={error} />}
       {!note && (
@@ -472,7 +489,7 @@ function NoteDialog({ note, busy, error, onSave, onClose }: {
           <SegmentedControlItem value="work" label={KIND_LABEL.work} />
         </SegmentedControl>
       )}
-      <TextArea label="Note" description={`${String(text.length)} of ${String(NOTE_MAX)} characters`} rows={5} value={content} onChange={setContent} isRequired />
+      <TextArea label="Note" description={ofLimit(total, limits[kind])} rows={5} value={content} onChange={setContent} isRequired />
     </FormDialog>
   )
 }

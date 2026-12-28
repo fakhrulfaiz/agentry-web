@@ -296,6 +296,8 @@ export interface AgentLearning {
   agent_id: string
   settings: AgentLearningSettings
   notes: AgentNote[]
+  /** Characters all active notes of a kind may hold together; an older API does not say. */
+  note_limits?: Record<AgentNote['kind'], number>
   skills: LearnedSkill[]
   /** Skills the curator archived; restore one to use it again. */
   archived?: LearnedSkill[]
