@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-29: the steps of a chat, opened, are one thin box of rows in words (the agent's own description of a command, else "Read notes.md"), with a red Failed. A row opens to the command, the change to a file or the arguments, and what came back. Always show steps opens them by itself.
 - 2026-12-29: Every step of a chat is shown in the quiet line. A step that stands alone, or one that failed, was still a row of the old look; a failed one is now counted ("Ran 3 commands, 1 failed"), also while the work goes on.
 - 2026-12-28: Fix: a screenshot by the desktop app's browser could show the page as it was before the last scroll or key.
 - 2026-12-28: The desktop app's own browser opens HTML files, pictures and PDFs from the folder a chat works in (`browser-files.mjs`), so an agent can look at a page it made. Files outside that folder, hidden ones and a home folder stay closed, also for the page itself.
