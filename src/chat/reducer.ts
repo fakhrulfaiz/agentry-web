@@ -125,6 +125,8 @@ export type MessageView =
     usage?: RunUsage | null
     plan?: PlanWindow[]
     changes?: ChangedFile[]
+    /** Web pages (HTML files) the run wrote. */
+    pages?: string[]
     /** The task as given, when the call or a direct send carries it (cards of `delegate` and coding runs show its first line). */
     titled?: boolean
     /** The run was sent straight to the tool with `@`: no call of the model started it. */
@@ -714,6 +716,7 @@ function runExtras(subagent: OAISubagent): Pick<SubagentView, 'runStatus' | 'fai
     ...(subagent.usage === undefined ? {} : { usage: subagent.usage }),
     ...(subagent.plan === undefined ? {} : { plan: subagent.plan }),
     ...(subagent.changes === undefined ? {} : { changes: subagent.changes }),
+    ...(subagent.pages === undefined ? {} : { pages: subagent.pages }),
   }
 }
 
@@ -770,6 +773,7 @@ function placeSubagentView(
     ...(previous?.usage === undefined ? {} : { usage: previous.usage }),
     ...(previous?.plan === undefined ? {} : { plan: previous.plan }),
     ...(previous?.changes === undefined ? {} : { changes: previous.changes }),
+    ...(previous?.pages === undefined ? {} : { pages: previous.pages }),
     ...update.extra,
     ...(titled ? { titled } : {}),
     ...(direct ? { direct } : {}),

@@ -27,7 +27,7 @@ export function FileFocus({ sessionId, path }: { sessionId: string; path: string
     <div {...stylex.props(styles.root)}>
       {sheet
         ? <FileCanvas sessionId={sessionId} path={path} />
-        : <RendererBody id={renderersFor(path.slice(path.lastIndexOf('/') + 1)).default} sessionId={sessionId} path={path} reloadKey={changed + (isWorking ? 0 : 1)} wrap runScripts={false} />}
+        : <RendererBody id={renderersFor(path.slice(path.lastIndexOf('/') + 1)).default} sessionId={sessionId} path={path} reloadKey={changed + (isWorking ? 0 : 1)} wrap />}
     </div>
   )
 }

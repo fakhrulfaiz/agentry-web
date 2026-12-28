@@ -739,7 +739,7 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
                   const changes = changesAt.get(entryIndex)
                   const turnFiles = changes ? deliverables.byTurn.get(changes.turnId) : undefined
                   const files = turnFiles ? <DeliveredFiles key={`files-${changes!.turnId}`} files={turnFiles} label="Files from this reply" /> : null
-                  const changesCard = changes && sessionId && ready ? <ChangesCard key={`changes-${changes.turnId}`} sessionId={sessionId} turnId={changes.turnId} completed={changes.completed} isWorking={running || sent || (firstSend !== null && !turnEnded)} /> : null
+                  const changesCard = changes && sessionId && ready ? <ChangesCard key={`changes-${changes.turnId}`} shownPages={turnFiles?.map((f) => f.path) ?? []} sessionId={sessionId} turnId={changes.turnId} completed={changes.completed} isWorking={running || sent || (firstSend !== null && !turnEnded)} /> : null
                   const card = files || changesCard ? [files, changesCard].filter(Boolean) : null
                   const row = (view: MessageView, hasActions = false) => {
                     const retryText = retries.get(view.id)

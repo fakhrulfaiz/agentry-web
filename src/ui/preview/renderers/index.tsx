@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { RendererId } from '@/preview/renderers'
 import { fileUrl, useFileText } from '@/preview/use-file-bytes'
 import { Markdown } from '@/ui/chat/Markdown'
+import { HtmlPage } from '../HtmlPage'
 import { OfficePdfView } from './OfficePdfView'
 import { SheetView } from './SheetView'
 import { VideoView } from './VideoView'
@@ -27,10 +28,11 @@ export interface RendererProps {
   path: string
   reloadKey: number
   wrap: boolean
-  runScripts: boolean
   /** Called when the file is gone (404), so the panel can refresh its tree. */
   onMissing?: () => void
   onRetry?: () => void
+  /** Opens another page that a page links to. */
+  onLink?: (path: string) => void
 }
 
 const preBox = { margin: 0, padding: 16, fontSize: 13, lineHeight: 1.6 } as const
@@ -194,7 +196,7 @@ function DownloadCard({ sessionId, path }: { sessionId: string; path: string }) 
 }
 
 function TextBased({ props }: { props: RendererProps }) {
-  const { id, sessionId, path, reloadKey, wrap, runScripts, onMissing, onRetry } = props
+  const { id, sessionId, path, reloadKey, wrap, onMissing, onRetry } = props
   const file = useFileText(sessionId, path, reloadKey)
   useEffect(() => {
     if (file.status === 'missing') onMissing?.()
@@ -209,9 +211,6 @@ function TextBased({ props }: { props: RendererProps }) {
   switch (id) {
     case 'markdown':
       body = <div style={{ padding: '20px 24px' }}><Markdown text={text} /></div>
-      break
-    case 'html':
-      body = <iframe title={path} sandbox={runScripts ? 'allow-scripts' : ''} srcDoc={text} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0, background: 'white' }} />
       break
     case 'table':
       body = <div style={{ padding: 16 }}><Table text={text} path={path} /></div>
@@ -241,6 +240,8 @@ function TextBased({ props }: { props: RendererProps }) {
 export function RendererBody(props: RendererProps) {
   const { id, sessionId, path } = props
   switch (id) {
+    case 'html':
+      return <div style={{ position: 'absolute', inset: 0 }}><HtmlPage sessionId={sessionId} path={path} reloadKey={props.reloadKey} onLink={props.onLink} onMissing={props.onMissing} onRetry={props.onRetry} /></div>
     case 'image':
       // eslint-disable-next-line @next/next/no-img-element -- BFF bytes of unknown size; next/image does not apply
       return <img src={fileUrl(sessionId, path)} alt={path} style={{ maxWidth: '100%', objectFit: 'contain', display: 'block', margin: '0 auto', padding: 16 }} />

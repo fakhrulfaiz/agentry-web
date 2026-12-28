@@ -587,6 +587,8 @@ export interface OAISubagent {
   plan?: PlanWindow[]
   /** Coding runs only: files the run changed. */
   changes?: ChangedFile[]
+  /** Coding runs only: web pages (HTML files) it wrote and did not hand over itself, relative to the workspace. */
+  pages?: string[]
 }
 
 export type CodingRunStatus = 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted'

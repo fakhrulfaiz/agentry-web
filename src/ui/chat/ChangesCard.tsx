@@ -23,7 +23,9 @@ import { goToLogin } from '@/chat/use-conversation'
 import type { ChatEntry } from '@/ui/chat/group-turns'
 import { diffViewKey } from '@/preview/diff'
 import { usePreviewPanel } from '@/preview/store'
+import { isPageFile } from '@/preview/html-page'
 import { FilesChangedDialog } from './FilesChangedDialog'
+import { PageCards } from './PageCards'
 
 const styles = stylex.create({
   card: {
@@ -105,7 +107,7 @@ export function ChangedFiles({ turnId, files }: { turnId: string; files: TurnCha
 const restored = new Set<(sessionId: string, changes: TurnChanges | null) => void>()
 
 /** Shows when `turnId`'s changes once `completed`; in history, waits until the card is near the viewport. */
-export function ChangesCard({ sessionId, turnId, completed, defaultOpen = false, isWorking = false }: { sessionId: string; turnId: string; completed: boolean; defaultOpen?: boolean; isWorking?: boolean }) {
+export function ChangesCard({ sessionId, turnId, completed, defaultOpen = false, isWorking = false, shownPages }: { sessionId: string; turnId: string; completed: boolean; defaultOpen?: boolean; isWorking?: boolean; /** Shows the web pages it made as pictures, but for these, which are shown already. */ shownPages?: readonly string[] }) {
   const [changes, setChanges] = useState<TurnChanges | null>(null)
   const [visible, setVisible] = useState(typeof IntersectionObserver === 'undefined')
   const [busy, setBusy] = useState(false)
@@ -162,7 +164,10 @@ export function ChangesCard({ sessionId, turnId, completed, defaultOpen = false,
       setBusy(false)
     }
   }
+  const pages = shownPages === undefined || undone ? [] : changes.files.filter((f) => isPageFile(f.path) && !shownPages.includes(f.path)).map((f) => f.path)
   return (
+    <VStack gap={2}>
+    <PageCards sessionId={sessionId} paths={pages} />
     <VStack xstyle={styles.card} data-testid="changes-card">
       <Collapsible
         defaultIsOpen={defaultOpen}
@@ -188,6 +193,7 @@ export function ChangesCard({ sessionId, turnId, completed, defaultOpen = false,
       )}
       {error !== null && <span role="alert" {...stylex.props(styles.deleted)}><Text type="supporting" color="inherit">{error}</Text></span>}
       <FilesChangedDialog files={conflicts} answers={answers} isBusy={busy} onCancel={() => setConflicts(null)} onConfirm={() => void restore(true)} />
+    </VStack>
     </VStack>
   )
 }

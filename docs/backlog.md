@@ -10,6 +10,12 @@ Rules:
 
 Checked line by line against the code on 2026-12-26. The older, longer text of an item is in git before that date.
 
+## Pages in the chat: left out (2026-12-28)
+
+- S: A page that an agent brain makes with a shell command, not its file tools, is not noticed (`src/coding/pages.ts` in the API).
+- S: A page that asks for files from its own script (`fetch`, `import` of a file beside it) does not get them in the locked preview.
+- S: In a bot's chat, a page the bot wrote but did not hand over is not shown.
+
 ## Live chats: left out (2026-12-28)
 
 - How full the model's memory is, in the About panel: the API does not know each model's window (S).

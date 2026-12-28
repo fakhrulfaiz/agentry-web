@@ -43,6 +43,13 @@ export function isMiniApp(view: MessageView): view is ToolView {
   return view.kind === 'tool' && view.name === SHOW_APP
 }
 
+/** The id of an app that an agent brain showed (`mcp__agentry__show_app`), once the call has answered. */
+export function brainAppId(view: MessageView): string | undefined {
+  if (view.kind !== 'tool' || view.name !== `mcp__agentry__${SHOW_APP}` || view.status !== 'done') return undefined
+  const id = object(view.output)?.app_id
+  return typeof id === 'string' ? id : undefined
+}
+
 /** The app of a finished or running call, or null when the arguments carry no usable HTML (show the normal tool card). */
 export function miniAppOf(view: ToolView): MiniApp | null {
   if (view.status === 'failed') return null
