@@ -52,7 +52,7 @@ Built and tested, but not yet tried for real.
 
 ## 2. Before other people use it
 
-- [ ] **Release.** The last releases are web 0.12.0, API 0.9.0 and sandbox 0.7.0 (2026-12-27); everything since is only on `develop`. Order: sandbox, API, web. S.
+- [ ] **Release.** The last releases are web and desktop 0.13.0, API 0.10.0 and sandbox 0.8.0 (2026-12-27); everything since is only on `develop`. Order: sandbox, API, web. S.
 - [ ] Publish the images of Tracepage (`0.2.0`) and Agent dock (`0.1.0`): Install in the desktop app works only then. S.
 - [ ] **Switch off the stored Claude sign-in** where anyone but the owner uses a deployment: Anthropic does not allow developers to store or pass on other people's Claude credentials. Each person signs in in their own sandbox's Terminal, or uses an API key. S.
 - [ ] **A separate user for coding agents in a sandbox**, so that they can work beside Vault secrets without reading them (today they do not start there, unless Run beside Vault secrets is on). M.
@@ -72,7 +72,7 @@ Built and tested, but not yet tried for real.
 **Your computers and Agentry Link** (designs: `2026-12-25-your-computers-design.md`; in agentry-sandbox `2026-12-24-agentry-link-design.md`, `2026-12-24-agentry-link-control-design.md`, `2026-12-25-agentry-link-linux-design.md`)
 - [ ] Live video and control by hand of a shared window of a Linux computer. M.
 - [ ] Tell the agent which window the person looks at in a chat that is not a bot's (a bot gets it as `screen` with each message). S.
-- [ ] The plugin with which Claude Code answers a chat (repo `dsh-cli-agents`; works in any DeepSeek Harness since 2026-12-27): the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
+- [ ] The plugin with which Claude Code answers a chat (repo `dsh-cli-agents`; its page Settings > CLI agents since 2026-12-28): Codex on that page, then OpenCode, Gemini, Hermes and Pi; a real sign-in from another computer; then the answer word by word, attached pictures, DSH's own tools and MCP servers for Claude Code, a try on Windows and macOS. M.
 - [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; in the desktop app a bot asked by another bot still answers with its Agentry model; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
 - [ ] The locked room can reach services on the server's own localhost, and has no memory limit. M.
 - [ ] Pick a screen for a chat that Claude Code or Codex runs: they get the note, but only Claude Code on This computer has the tools for your computers. S.
