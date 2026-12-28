@@ -4,6 +4,13 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-28: Fix: a screenshot by the desktop app's browser could show the page as it was before the last scroll or key.
+- 2026-12-28: The desktop app's own browser opens HTML files, pictures and PDFs from the folder a chat works in (`browser-files.mjs`), so an agent can look at a page it made. Files outside that folder, hidden ones and a home folder stay closed, also for the page itself.
+- 2026-12-28: A new message in a chat is added below the ones before it, about 70% down the screen, and no longer moves to the top.
+- 2026-12-28: Agents can be updated. Connect agents shows the version of each one and Update when a newer one is out, and a line above the message box says so for the agent that answers (closing it lasts for that version). On this computer (desktop app) Claude Code, Codex, OpenCode and Gemini CLI are updated the way they were installed: by their own updater, npm, pnpm, Bun, or in the app's own folder; one installed another way is left alone. On a server an admin updates the Claude Code that answers there. The list of models is read again after it.
+- 2026-12-28: The desktop app uses the person's own Claude Code (`~/.local/bin`) before the copy it installed itself, also when the PATH it got does not name that folder, and Install takes the newest version (before, a fixed older one, so new models were missing).
+- 2026-12-28: The desktop app changes between this computer and a server without restarting its web server: no "Starting" page, and the old window stays until the other one is ready.
+- 2026-12-28: With a server open in the desktop app, Connect agents shows that server's agents and what can be done there, not this computer's.
 - 2026-12-28: A project in the side panel no longer flickers under the pointer. Its arrow stays at the end of the row, and the whole row shows the buttons (`HoverRow` in `Sidebar.tsx`).
 
 ## 0.14.0 - 2026-12-28

@@ -29,6 +29,9 @@ export function findProgram(command, path, platform = process.platform, exists =
   return undefined
 }
 
+/** Where agents' own installers put them, for a PATH that does not name the folder: before the copies this app installs. */
+export const ownPrograms = (home) => [join(home, '.local', 'bin'), join(home, '.opencode', 'bin')]
+
 /** The PATH of the person's own programs, with the app's agent folders last. */
 export function hostPathOf(platform, extra = [], system = process.env) {
   const sep = platform === 'win32' ? ';' : ':'

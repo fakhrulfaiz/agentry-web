@@ -56,7 +56,7 @@ import { createSharing } from './sharing.mjs'
 import { createAgentSetup, prepareAgentPaths } from './agent-setup.mjs'
 import { CAPTURE_KEY_WORDS, createCapture } from './capture.mjs'
 import { agentEnv } from './env.mjs'
-import { findProgram, hostPathOf } from './shell-path.mjs'
+import { findProgram, hostPathOf, ownPrograms } from './shell-path.mjs'
 import { nodeBinaryFor, screenDriverFor, resolvePaths } from './paths.mjs'
 import { createGnomeHelper } from './gnome-helper.mjs'
 import { createScreenEscape, stopKeyAction } from './screen-escape.mjs'
@@ -328,13 +328,13 @@ function run() {
       browserHost = createBrowserHost({ BrowserWindow, session })
       browserServer = await startBrowserServer(browserHost)
       const nodeFile = nodeBinaryFor(resources)
-      const hostPath = hostPathOf(process.platform, prepareAgentPaths({ userData, runtime: process.execPath, ...(nodeFile ? { nodeDir: dirname(nodeFile) } : {}) }))
+      const hostPath = hostPathOf(process.platform, [...ownPrograms(homedir()), ...prepareAgentPaths({ userData, runtime: process.execPath, ...(nodeFile ? { nodeDir: dirname(nodeFile) } : {}) })])
       const npmCli = join(resources, 'dsh', 'plugin', 'node_modules', 'npm', 'bin', 'npm-cli.js')
       agentSetup = createAgentSetup({
         userData, npm: fs.existsSync(npmCli) ? { command: nodeFile ?? process.execPath, args: [npmCli] } : undefined,
         env: () => agentEnv(process.platform, { home: homedir(), path: hostPath }), find: (command) => findProgram(command, hostPath),
         openExternal: (url) => { void shell.openExternal(url) },
-        changed: () => { if (handle) void listBrains({ apiUrl: handle.apiUrl, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } }, { refresh: true }) },
+        changed: async () => { if (handle) await listBrains({ apiUrl: handle.apiUrl, headers: { authorization: `Bearer ${handle.key}`, 'openai-beta': 'agents=v1', [HEADER]: handle.launchToken } }, { refresh: true }) },
       })
       handle = await startAgentry({ asleep: !home.startsAwake(), deviceId: shareWindows.deviceId(), trustedHosts, hostPath, cuaDriver: screenDriverFor(resources), browser: { url: browserServer.url, token: browserServer.token }, workspaceRoot, resources, userData, dev, features: settings.features, ui: settings.ui, modelKey: secrets.get('model-key'), secrets, onState })
     } catch (error) {
@@ -372,7 +372,7 @@ function run() {
       return
     }
 
-    // Connections: This computer plus saved servers. The web child points at the active one; the window lives in
+    // Connections: This computer plus saved servers. The web child serves them all; the window lives in
     // that connection's own browser session.
     const ports = [Number(new URL(handle.webUrl).port), Number(new URL(handle.apiUrl).port)]
     guard = createSessionGuard({ app, session, ports, token: handle.launchToken, share: process.platform === 'linux' ? { partition: partitionFor(LOCAL_ID), desktopCapturer } : undefined })
@@ -384,7 +384,7 @@ function run() {
     const isDown = home.isServer() && !(await reachable(start.connection).catch(() => false))
     if (start.fellBack || home.isServer()) connections.setActive(start.connection.id)
     await handle.switchApi(start.connection.kind === 'server' ? start.connection.url : null)
-    guard.own(partitionFor(start.connection.id))
+    guard.own(partitionFor(start.connection.id), start.connection.kind === 'server' ? start.connection.url : handle.apiUrl)
 
     windows = createWindowController({
       BrowserWindow, shell, webUrl: handle.webUrl, preload: join(here, 'preload.cjs'), pagesDir: join(here, 'pages'), icon: join(here, 'assets', 'icon.png'),
@@ -398,7 +398,7 @@ function run() {
     manager = createManager({
       connections, handle, windows,
       cookies: (partition) => guard.own(partition).cookies,
-      prepare: (partition) => guard.own(partition),
+      prepare: (partition, place) => guard.own(partition, place),
       clearPartition: async (partition) => { const sess = session.fromPartition(partition); await sess.clearStorageData(); await sess.clearCache() },
       wake: () => home.wake(), isAwake: () => handle.isAwake(),
       onActivated: (c) => {
@@ -482,7 +482,7 @@ function run() {
         'move-start': async () => { const done = await move.start(); return done.ok ? changeHome(done.server) : done }, 'move-undo': async () => { const done = await move.undo(); return done.ok ? changeHome(LOCAL_ID) : done },
         'home-set': (id) => changeHome(id),
         // Sharing is this computer's own: a server's settings do not show it.
-        'share-state': () => (connections.active().id === LOCAL_ID ? shareControl.state() : null), 'share-set': async (on) => { await home.wake(); const done = await shareControl.set(on === true); home.consider(); return done }, places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), 'sandbox-setup': (input) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : setupAction(sandboxSetup, input?.action, hosted, input)), agent: (input) => agentAction(agentSetup, input?.action, input?.id, input?.value), 'ui-state': () => ({ ui: settings.ui ?? 'both' }),
+        'share-state': () => (connections.active().id === LOCAL_ID ? shareControl.state() : null), 'share-set': async (on) => { await home.wake(); const done = await shareControl.set(on === true); home.consider(); return done }, places: () => manager.places(), 'open-place': (id) => manager.select(String(id ?? '')), 'sandbox-setup': (input) => (connections.active().id !== LOCAL_ID ? { error: 'elsewhere' } : setupAction(sandboxSetup, input?.action, hosted, input)), agent: (input) => (connections.active().id !== LOCAL_ID ? (['state', 'versions'].includes(input?.action) ? {} : { error: 'elsewhere' }) : agentAction(agentSetup, input?.action, input?.id, input?.value)), 'ui-state': () => ({ ui: settings.ui ?? 'both' }),
         // This computer's screen for its view beside a bot's chat: one picture of the main screen, only to the app's own local page (checked by origin in folder-dialog.mjs). Wayland asks through a system dialog each time, so there it is not offered.
         'screen-frame': async () => {
           if (process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland') return { error: 'unsupported' }

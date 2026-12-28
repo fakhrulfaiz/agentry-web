@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isAllowed } from '@/server/allowlist'
@@ -78,6 +78,63 @@ describe('Claude Code on a server', () => {
     expect(await screen.findByRole('button', { name: 'Install Claude Code' })).toBeInTheDocument()
     for (const method of ['POST', 'DELETE']) expect(isAllowed(method, '/agents/coding-tools/claude-code/install')).toBe(true)
   }, 15_000)
+})
+
+describe('Updating an agent', () => {
+  it('is offered for the server\'s program when a newer one is out, and says when it is done', async () => {
+    const user = userEvent.setup()
+    let program: Record<string, unknown> = { state: 'installed', can_install: true, version: '2.1.353', latest: '2.1.358' }
+    let asked = 0
+    const changed = vi.fn()
+    window.addEventListener('agentry:host-agents-changed', changed)
+    const claude = () => tool({ id: 'claude-code', name: 'Claude Code', sign_in: 'code', signed_in: true, updated_at: 1_795_000_000, server_program: program })
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url, 'http://x').pathname.replace('/api/agentry/agents/coding-tools', '')
+      if (path === '/claude-code/install' && init?.method === 'POST') { program = { ...program, updating: true }; return Response.json(claude()) }
+      if (path !== '') return Response.json({ error: { code: 'nope', message: 'nope' } }, { status: 404 })
+      if (program['updating'] === true && (asked += 1) > 1) program = { state: 'installed', can_install: true, version: '2.1.358' }
+      return Response.json(list([claude()]))
+    }))
+    render(<CodingTools />)
+    expect(await screen.findByText(/2\.1\.353 → 2\.1\.358/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Update Claude Code' }))
+    expect(await screen.findByText(/^Updating/)).toBeInTheDocument()
+    expect(await screen.findByText(/· 2\.1\.358/, {}, { timeout: 8000 })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Update Claude Code' })).toBeNull()
+    expect(changed).toHaveBeenCalled()
+    window.removeEventListener('agentry:host-agents-changed', changed)
+  }, 15_000)
+
+  it('is offered above the message box for the one on this computer, and "Not now" lasts for that version', async () => {
+    const { AgentUpdateBanner } = await import('@/ui/shared/AgentUpdateBanner')
+    localStorage.clear()
+    const user = userEvent.setup()
+    const calls: string[] = []
+    let doing: string | undefined
+    vi.stubGlobal('agentryHost', { chooseFolder: async () => ({}), call: async (_name: string, input: { action: string }) => {
+      calls.push(input.action)
+      if (input.action === 'versions') return { 'claude-code': { version: '2.1.353', latest: '2.1.358', canUpdate: true } }
+      if (input.action === 'update') doing = 'updating'
+      return input.action === 'state' ? { 'claude-code': { installed: true, signIn: 'here', ...(doing === undefined ? {} : { doing }) } } : { ok: true }
+    } })
+    const line = () => <AgentUpdateBanner id="claude-code" name="Claude Code" isHere />
+    const first = render(line())
+    expect(await screen.findByText('Claude Code 2.1.358 is out')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /dismiss|close/i }))
+    expect(screen.queryByText(/is out/)).toBeNull()
+    first.unmount()
+    render(line())
+    await act(async () => { await new Promise((done) => setTimeout(done, 50)) })
+    expect(screen.queryByText(/is out/)).toBeNull()
+    cleanup(); localStorage.clear(); render(line())
+    await user.click(await screen.findByRole('button', { name: 'Update Claude Code' }))
+    expect(await screen.findByText('Updating Claude Code')).toBeInTheDocument()
+    expect(calls).toContain('update')
+    // The versions are kept for a while: the next test starts without them.
+    vi.stubGlobal('agentryHost', { call: async () => undefined })
+    await act(async () => { window.dispatchEvent(new Event('agentry:host-agents-changed')); await Promise.resolve() })
+    vi.unstubAllGlobals()
+  })
 })
 
 describe('Codex sign-in', () => {

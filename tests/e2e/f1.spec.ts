@@ -408,6 +408,25 @@ test('reconnect after background shows completed turn', async ({ page, request }
   await expect(card).toHaveCount(0)
 })
 
+test('the next message is added at the end, about 70% down the screen', async ({ page }) => {
+  await signIn(page)
+  await startChat(page, 'Use a tool please')
+  for (let i = 1; i <= 3; i++) {
+    await expect(assistantMessages(page)).toHaveCount(i)
+    await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0)
+    if (i < 3) await sendInChat(page, `Use a tool please number ${i}`)
+  }
+  const place = async () => {
+    const [message, box] = [await page.locator('[data-user-message]').last().boundingBox(), await composer(page).boundingBox()]
+    return message!.y / box!.y
+  }
+  await sendInChat(page, 'slow please')
+  await expect(assistantMessages(page).last()).toContainText('word1')
+  await expect.poll(place).toBeGreaterThan(0.55)
+  expect(await place()).toBeLessThan(0.8)
+  if (process.env.CHAT_SHOT) await page.screenshot({ path: process.env.CHAT_SHOT })
+})
+
 test('sign-out returns to /login and ends the session', async ({ page }) => {
   await signIn(page)
   // The first click can land before the shell hydrates; retry until the menu is open.

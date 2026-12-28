@@ -262,10 +262,13 @@ export async function startAgentry(opts, deps = {}) {
 
   return {
     webUrl, apiUrl, key, ready, launchToken,
-    /** Points the web server at another API (a hosted server's address) or back at the local one (null); only the web child restarts. */
+    /**
+     * The API the window shows: a server's address, or the local one (null). The built web server serves every place at
+     * once (each request says which, capability.mjs); only `next dev` has one address and starts again.
+     */
     async switchApi(address) {
       upstreamUrl = address ?? apiUrl
-      if (webSup) await webSup.restart({ env: webEnvFor(upstreamUrl) })
+      if (webSup && !paths.webStandalone) await webSup.restart({ env: webEnvFor(upstreamUrl) })
     },
     upstream: () => upstreamUrl,
     isAwake: () => awake,

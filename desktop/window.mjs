@@ -30,6 +30,8 @@ const NOTICE = (text) => `(() => {
   setTimeout(() => el.remove(), 8000)
 })()`
 export const DOT_COLORS = { gray: '#6b7280', blue: '#2563eb', green: '#16a34a', orange: '#ea580c', purple: '#9333ea', pink: '#db2777', teal: '#0d9488' }
+/** The longest the window waits for the other place's page before it is shown anyway. */
+const SWAP_MS = 10_000
 const REMOVE_OVERLAY = "document.getElementById('agentry-reconnect')?.remove()"
 
 /**
@@ -82,9 +84,9 @@ export function createWindowController(deps) {
     if (notice) { const text = notice; notice = ''; wc.executeJavaScript(NOTICE(text)).catch(() => {}) }
   }
 
-  function create() {
+  function create({ isHidden = false } = {}) {
     win = new deps.BrowserWindow({
-      width: 1280, height: 860, minWidth: 720, minHeight: 520, show: deps.show !== false, title: identity.title,
+      width: 1280, height: 860, minWidth: 720, minHeight: 520, show: !isHidden && deps.show !== false, title: identity.title,
       icon: deps.icon,
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: deps.preload, spellcheck: false, ...(partition ? { partition } : {}) },
     })
@@ -135,23 +137,38 @@ export function createWindowController(deps) {
     /** Leaves the first-run page for the status page or the app. */
     leaveWelcome() { mode = 'status'; if (win) win.webContents.loadFile(join(deps.pagesDir, 'status.html')) },
     pageUrl,
-    /** The window for another connection: a new window in that connection's session, in the same place, replacing the old. */
-    rebuild(next) {
+    /**
+     * The window for another connection: a new window in that connection's session, in the same place, replacing the old.
+     * The old one stays in view until the new one has its page, so switching shows no start page in between.
+     */
+    async rebuild(next) {
       partition = next.partition
       identity = { title: next.title, color: next.color ?? null }
       if (next.notice) notice = next.notice
       if (!win) return
       const old = win
-      const bounds = old.getBounds()
-      const visible = old.isVisible()
       old.removeAllListeners('close')
       old.removeAllListeners('closed')
       win = null
       mode = mode === 'connections' ? 'connections' : 'status'
-      create()
-      win.setBounds(bounds)
-      if (!visible) win.hide()
-      old.destroy()
+      const fresh = create({ isHidden: true })
+      if (mode === 'app') {
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, SWAP_MS)
+          const done = () => { clearTimeout(timer); resolve() }
+          fresh.webContents.once('did-finish-load', done)
+          fresh.webContents.once('did-fail-load', done)
+          fresh.once('closed', done)
+        })
+      }
+      // Closed or hidden while waiting: the new one stays out of view too.
+      const visible = !old.isDestroyed() && old.isVisible()
+      if (!fresh.isDestroyed() && !old.isDestroyed()) {
+        fresh.setBounds(old.getNormalBounds?.() ?? old.getBounds())
+        if (visible && old.isMaximized?.()) fresh.maximize()
+        if (visible) fresh.show()
+      }
+      if (!old.isDestroyed()) old.destroy()
     },
     setNotice(text) { notice = text },
     /** The manage-servers page instead of the app; `leaveConnections` goes back. */

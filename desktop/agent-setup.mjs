@@ -1,20 +1,23 @@
-// Installing an agent (Claude Code, Codex, OpenCode, Gemini CLI) and signing it in, from a button in the app. Nothing runs
+// Installing an agent (Claude Code, Codex, OpenCode, Gemini CLI), updating it and signing it in, from a button in the app. Nothing runs
 // unless the person presses it. An agent is installed into the app's own folder (`<userData>/agents`), with the npm the app
 // ships on the app's own runtime, so the computer needs no Node.js and no administrator. Signing in is the agent's own
 // sign-in: its page opens in the person's browser and the login stays where the agent keeps it, in their home folder.
 import { spawn as nodeSpawn } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { createLatest, installedBy, isNewer, versionIn } from './agent-versions.mjs'
 
 /**
  * The agents this app can set up. `signIn` are the arguments of a sign-in that works without a terminal; an agent
- * without one asks in a terminal of its own. Versions are pinned: a new one is tried here before people get it.
+ * without one asks in a terminal of its own. The newest version is installed. `ownPath` is where its own installer puts it and
+ * `update` what its own updater is called.
  */
 export const AGENTS = {
-  'claude-code': { name: 'Claude Code', command: 'claude', pkg: '@anthropic-ai/claude-code@2.1.353', signIn: ['auth', 'login'], check: ['auth', 'status'], hosts: ['claude.ai', 'claude.com', 'console.anthropic.com', 'platform.claude.com'] },
-  codex: { name: 'Codex', command: 'codex', pkg: '@openai/codex@0.179.0', signIn: ['login'], check: ['login', 'status'], hosts: ['auth.openai.com', 'chatgpt.com'] },
-  opencode: { name: 'OpenCode', command: 'opencode', pkg: 'opencode-ai@1.19.6', terminal: ['auth', 'login'] },
-  gemini: { name: 'Gemini CLI', command: 'gemini', pkg: '@google/gemini-cli@0.74.1', terminal: [] },
+  'claude-code': { name: 'Claude Code', command: 'claude', pkg: '@anthropic-ai/claude-code', ownPath: /\/\.local\/bin\/claude\.exe$|\/\.local\/share\/claude\/|\/claude\/versions\//iu, update: ['update'], signIn: ['auth', 'login'], check: ['auth', 'status'], hosts: ['claude.ai', 'claude.com', 'console.anthropic.com', 'platform.claude.com'] },
+  codex: { name: 'Codex', command: 'codex', pkg: '@openai/codex', ownPath: /\/\.codex\/packages\/standalone\//iu, update: ['update'], signIn: ['login'], check: ['login', 'status'], hosts: ['auth.openai.com', 'chatgpt.com'] },
+  opencode: { name: 'OpenCode', command: 'opencode', pkg: 'opencode-ai', ownPath: /\/\.opencode\/bin\//iu, update: ['upgrade'], terminal: ['auth', 'login'] },
+  gemini: { name: 'Gemini CLI', command: 'gemini', pkg: '@google/gemini-cli', terminal: [] },
 }
 
 const SIGN_IN_MS = 10 * 60_000
@@ -62,13 +65,14 @@ export function terminalCommand(platform, file, args, exists = existsSync) {
 
 /**
  * @param {{ userData: string, npm: { command: string, args: string[] } | undefined, env(): Record<string, string>, find(command: string): string | undefined,
- *   openExternal(url: string): void, changed(): void, platform?: NodeJS.Platform, spawn?: typeof nodeSpawn }} deps
+ *   openExternal(url: string): void, changed(): void | Promise<unknown>, home?: string, fetch?: typeof fetch, platform?: NodeJS.Platform, spawn?: typeof nodeSpawn }} deps
  *   `env` is what an agent runs with (the person's home and PATH, nothing of Agentry's); `changed` tells the API to look again.
  */
 export function createAgentSetup(deps) {
   const platform = deps.platform ?? process.platform
   const spawn = deps.spawn ?? nodeSpawn
-  /** @type {Map<string, { doing: 'installing' | 'signing-in', link?: string, wantsCode?: boolean, child?: any }>} */
+  const latest = createLatest({ home: deps.home ?? homedir(), ...(deps.fetch ? { fetch: deps.fetch } : {}) })
+  /** @type {Map<string, { doing: 'installing' | 'updating' | 'signing-in', link?: string, wantsCode?: boolean, child?: any }>} */
   const busy = new Map()
   const problems = new Map()
   const known = (id) => (Object.hasOwn(AGENTS, id) ? AGENTS[id] : undefined)
@@ -100,11 +104,72 @@ export function createAgentSetup(deps) {
     if (busy.has(id)) return { ok: true } // already going: the page follows it
     problems.delete(id)
     busy.set(id, { doing })
-    Promise.resolve().then(fn).then((problem) => { if (problem) problems.set(id, problem) }, () => problems.set(id, 'Something went wrong. Try again.')).finally(() => { busy.delete(id); deps.changed() })
+    Promise.resolve().then(fn).then((problem) => { if (problem) problems.set(id, problem) }, () => problems.set(id, 'Something went wrong. Try again.')).finally(async () => { try { await deps.changed() } catch { /* the lists are read again later */ } busy.delete(id) })
     return { ok: true }
   }
 
+  /** The agent as it is now: its program, how it came here and its version. */
+  async function found(id) {
+    const file = deps.find(AGENTS[id].command)
+    if (file === undefined) return undefined
+    const { text } = await run(undefined, file, ['--version'], { env: deps.env(), limitMs: 15_000 })
+    return { file, version: versionIn(text), ...installedBy(AGENTS[id], file, { prefix: agentPaths(deps.userData, platform).prefix }) }
+  }
+
+  /** Puts the newest version of a package into `prefix`, with the npm this app ships. @returns what went wrong, for a person */
+  async function npmInstall(id, prefix, words) {
+    if (deps.npm === undefined) return 'This build cannot install agents.'
+    const { name, pkg } = AGENTS[id]
+    const cache = join(agentPaths(deps.userData, platform).prefix, 'cache')
+    const env = { ...deps.env(), npm_config_cache: cache, npm_config_update_notifier: 'false', ELECTRON_RUN_AS_NODE: '1' }
+    const result = await run(id, deps.npm.command, [...deps.npm.args, 'install', '-g', '--prefix', prefix, '--no-fund', '--no-audit', '--loglevel=error', `--allow-scripts=${pkg}`, `${pkg}@latest`], { env, limitMs: INSTALL_MS })
+    if (result.code === 0 && deps.find(AGENTS[id].command)) return undefined
+    return problemOf(result.text, name, words)
+  }
+
+  function problemOf(text, name, words) {
+    if (/ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ECONNRESET/u.test(text)) return 'No connection to the download server. Check the internet, then try again.'
+    if (/ENOSPC/u.test(text)) return 'There is not enough free space on this computer.'
+    if (/EBUSY|ETXTBSY/u.test(text) || (platform === 'win32' && /EPERM/u.test(text))) return `${name} is in use. Close it, then try again.`
+    if (/EACCES|EPERM/u.test(text)) return `${name} was installed by an administrator. Update it the same way.`
+    return `${name} could not be ${words}. Try again.`
+  }
+
   return {
+    /**
+     * The version of every agent that is here and the newest one: `{ [id]: { version, latest?, canUpdate? } }`. `latest` only when
+     * it is newer; `canUpdate` when Update can do it.
+     */
+    async versions() {
+      const all = await Promise.all(Object.keys(AGENTS).map(async (id) => {
+        const now = await found(id)
+        if (now?.version === undefined) return undefined
+        const newest = await latest.of(id, AGENTS[id], now.by)
+        const isOld = newest !== undefined && isNewer(newest, now.version)
+        return [id, { version: now.version, ...(isOld ? { latest: newest, canUpdate: now.by !== 'other' } : {}) }]
+      }))
+      return Object.fromEntries(all.filter((one) => one !== undefined))
+    },
+    /** Brings an agent to its newest version, the way it was installed. */
+    update: (id) => work(id, 'updating', async () => {
+      const agent = known(id)
+      const before = await found(id)
+      if (before === undefined) return `${agent.name} is not installed.`
+      latest.forget()
+      const { prefix } = agentPaths(deps.userData, platform)
+      let problem
+      if (before.by === 'app') problem = await npmInstall(id, prefix, 'updated')
+      else if (before.by === 'npm') problem = await npmInstall(id, before.prefix, 'updated')
+      else {
+        const [file, args] = before.by === 'own' ? [before.file, agent.update] : before.by === 'other' ? [] : [deps.find(before.by), ['add', '-g', `${agent.pkg}@latest`]]
+        if (file === undefined) return `Update ${agent.name} the way you installed it.`
+        const result = await run(id, file, args, { env: deps.env(), limitMs: INSTALL_MS })
+        if (result.code !== 0) problem = problemOf(result.text, agent.name, 'updated')
+      }
+      if (problem !== undefined) return problem
+      const [after, newest] = [await found(id), await latest.of(id, agent, before.by)]
+      return after?.version !== undefined && newest !== undefined && isNewer(newest, after.version) ? `${agent.name} is still ${after.version}. Close it everywhere, then try again.` : undefined
+    }),
     /** What is going on with each agent: `{ [id]: { doing?, link?, wantsCode?, problem?, can: { signIn } } }`. Never a credential. */
     state() {
       return Object.fromEntries(Object.entries(AGENTS).map(([id, agent]) => {
@@ -113,15 +178,9 @@ export function createAgentSetup(deps) {
       }))
     },
     install: (id) => work(id, 'installing', async () => {
-      if (deps.npm === undefined) return 'This build cannot install agents.'
       const { prefix } = agentPaths(deps.userData, platform)
       mkdirSync(prefix, { recursive: true })
-      const env = { ...deps.env(), npm_config_cache: join(prefix, 'cache'), npm_config_update_notifier: 'false' }
-      const result = await run(id, deps.npm.command, [...deps.npm.args, 'install', '-g', '--prefix', prefix, '--no-fund', '--no-audit', '--loglevel=error', known(id).pkg], { env: { ...env, ELECTRON_RUN_AS_NODE: '1' }, limitMs: INSTALL_MS })
-      if (result.code === 0 && deps.find(known(id).command)) return undefined
-      if (/ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ECONNRESET/u.test(result.text)) return 'No connection to the download server. Check the internet, then try again.'
-      if (/ENOSPC/u.test(result.text)) return 'There is not enough free space on this computer.'
-      return `${known(id).name} could not be installed. Try again.`
+      return npmInstall(id, prefix, 'installed')
     }),
     /** Its own sign-in. Without a terminal where it can; else a terminal window opens with it. */
     signIn(id) {

@@ -1,6 +1,6 @@
 // Ties the pieces of Task 7 together: the saved connections, their health, switching, the window per connection,
 // and the key hand-over. No Electron import here (everything comes in through `deps`), so it is tested directly.
-import { HEADER } from './capability.mjs'
+import { HEADER, PLACE_HEADER } from './capability.mjs'
 import { LOCAL_ID, connectionMessage, partitionFor, versionBehind } from './connections.mjs'
 import { redeemCode } from './pairing.mjs'
 import { createMonitor } from './server-status.mjs'
@@ -14,8 +14,8 @@ export const titleFor = (c) => (c.kind === 'server' ? `Agentry - ${c.name} (${ho
 /**
  * @param {{ connections: ReturnType<typeof import('./connections.mjs').createConnections>,
  *   handle: { webUrl: string, apiUrl: string, key: string, launchToken: string, switchApi(url: string | null): Promise<void> },
- *   windows: { rebuild(next: object): void, showConnections(): void, leaveConnections(): void },
- *   cookies(partition: string): { set(c: object): Promise<void> }, clearPartition(partition: string): Promise<void>, prepare(partition: string): void,
+ *   windows: { rebuild(next: object): Promise<void>, showConnections(): void, leaveConnections(): void },
+ *   cookies(partition: string): { set(c: object): Promise<void> }, clearPartition(partition: string): Promise<void>, prepare(partition: string, place: string): void,
  *   wake?(): Promise<void>, isAwake?(): boolean, onActivated?(connection: object): void, onRemoved?(id: string): void,
  *   signIn: Function, appVersion: string, colors: Record<string, string>, fetch?: typeof fetch, onChange(): void }} deps
  */
@@ -39,6 +39,8 @@ export function createManager(deps) {
     onChange: () => deps.onChange(),
   })
 
+  /** The address of a connection's API. */
+  const placeOf = (c) => (c.kind === 'server' ? c.url : handle.apiUrl)
   const switcher = createSwitcher({
     get: (id) => connections.get(id),
     reachable: async (c) => {
@@ -50,8 +52,8 @@ export function createManager(deps) {
       if (c.kind === 'local') await deps.wake?.()
       await handle.switchApi(c.kind === 'server' ? c.url : null)
       connections.setActive(c.id)
-      deps.prepare(partitionFor(c.id))
-      windows.rebuild({ partition: partitionFor(c.id), title: titleFor(c), color: c.kind === 'server' ? deps.colors[c.color] : null })
+      deps.prepare(partitionFor(c.id), placeOf(c))
+      await windows.rebuild({ partition: partitionFor(c.id), title: titleFor(c), color: c.kind === 'server' ? deps.colors[c.color] : null })
       deps.onActivated?.(c)
     },
     onEvent: (event) => {
@@ -65,7 +67,7 @@ export function createManager(deps) {
     const c = connections.active()
     const key = c.kind === 'local' ? handle.key : connections.key(c.id)
     try {
-      await deps.signIn({ webUrl: handle.webUrl, key, cookies: deps.cookies(partitionFor(c.id)), headers: { [HEADER]: handle.launchToken } })
+      await deps.signIn({ webUrl: handle.webUrl, key, cookies: deps.cookies(partitionFor(c.id)), headers: { [HEADER]: handle.launchToken, [PLACE_HEADER]: placeOf(c) } })
       return true
     } catch (error) {
       if (error instanceof SignInError && error.kind === 'key-rejected' && c.kind === 'server') {

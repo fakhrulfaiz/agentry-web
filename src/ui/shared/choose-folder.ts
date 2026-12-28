@@ -4,7 +4,7 @@
  * checks (a drive, the home folder, a system folder or Agentry's own data folder answer 422 with a reason). Choosing in
  * the dialog is the person's approval of a new folder. Generic: no bot imports.
  */
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { api, ApiError } from '@/api/client'
 import type { SandboxEnvironment } from '@/api/types'
 
@@ -21,6 +21,22 @@ export const inDesktopApp = (): boolean => bridge() !== undefined
 const never = () => () => {}
 /** The same for rendering: the server does not know the app, so the first paint says no and the page follows at once (no mismatch). */
 export const useInDesktopApp = (): boolean => useSyncExternalStore(never, inDesktopApp, () => false)
+
+/** Whether the page shows the Agentry of the computer it runs on: in the desktop app, and not one of its servers. */
+export function useOnThisComputer(): boolean {
+  const inApp = useInDesktopApp()
+  const [isElsewhere, setIsElsewhere] = useState(false)
+  useEffect(() => {
+    if (!inApp) return
+    let live = true
+    desktopCall<{ id: string; active?: boolean }[]>('places').then((places) => {
+      const active = Array.isArray(places) ? places.find((place) => place.active) : undefined
+      if (live) setIsElsewhere(active !== undefined && active.id !== 'local')
+    }, () => undefined)
+    return () => { live = false }
+  }, [inApp])
+  return inApp && !isElsewhere
+}
 
 /** What the desktop app can open for the web app's Settings: its servers window, the model key page, the workspace folder. */
 export type DesktopAction = 'servers' | 'model-key' | 'workspace-folder' | 'share-windows' | 'share-old-versions'

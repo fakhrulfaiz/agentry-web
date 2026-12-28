@@ -73,9 +73,10 @@ export function useCodingMentions(input: {
         : !(onHost === true && tool.signed_in_here !== undefined ? tool.signed_in_here : tool.signed_in) ? 'Sign in first'
           : isAcp(tool) && (!sandbox || onHost === false) ? ONLY_THIS_COMPUTER
             : !sandbox ? 'Needs a sandbox' : busy ? 'Busy' : undefined
+      const own = onHost === true ? { isHere: true } : tool.without_sandbox === true && noPlace && tool.server_program !== undefined ? { program: tool.server_program } : {}
       const alone = tool.without_sandbox === true && tool.signed_in && noPlace ? { withoutSandbox: true } : {}
-      if (reason !== undefined && canHaveSandbox && !isAcp(tool) && tool.signed_in) return { id: tool.id, name: tool.name, hasSession: false, model: tool.model, needsSandbox: true, ...alone }
-      return { id: tool.id, name: tool.name, hasSession: last !== undefined, model: tool.model, ...(reason === undefined ? {} : { reason }), ...alone, ...(notice === undefined ? {} : { notice }) }
+      if (reason !== undefined && canHaveSandbox && !isAcp(tool) && tool.signed_in) return { id: tool.id, name: tool.name, hasSession: false, model: tool.model, needsSandbox: true, ...own, ...alone }
+      return { id: tool.id, name: tool.name, hasSession: last !== undefined, model: tool.model, ...(reason === undefined ? {} : { reason }), ...own, ...alone, ...(notice === undefined ? {} : { notice }) }
     })
   }, [tools, sandbox, runs, environmentId, hostIds, canHaveSandbox, noPlace])
 }

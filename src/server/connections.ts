@@ -1,6 +1,7 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
 import type { IronSession } from 'iron-session'
+import { agentryPlace } from './agentry'
 import { createConnectionCache } from './connection-cache'
 import { getCatalog } from './connector-catalog'
 import { loadConnections, type ConnectorKeyStatus } from './connector-key-upstream'
@@ -11,12 +12,13 @@ export const connections = createConnectionCache({ load: loadConnections })
 
 /**
  * The cache slot of a signed-in user: the owner id, or for apikey sign-ins (no owner id) a hash
- * of the key, so two API keys never share an entry.
+ * of the key, so two API keys never share an entry. Each Agentry has its own: owners on two of them can have one name.
  */
 export function cacheOwner(session: Pick<IronSession<SessionData>, 'identity' | 'credential'>): string {
-  if (session.identity?.owner) return session.identity.owner
+  const place = agentryPlace()
+  if (session.identity?.owner) return `${place} ${session.identity.owner}`
   const key = session.credential?.kind === 'apikey' ? session.credential.key : ''
-  return `apikey:${createHash('sha256').update(key).digest('hex').slice(0, 16)}`
+  return `${place} apikey:${createHash('sha256').update(key).digest('hex').slice(0, 16)}`
 }
 
 /** Which stored key a status describes; a new key starts a new cache entry. */

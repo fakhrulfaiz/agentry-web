@@ -116,3 +116,19 @@ test('another computer gets in under the shared name only, and only to the API p
   // With nothing shared the gate is as strict as before.
   assert.equal(sharedRequest({ headers: { host: 'box.ts.net' }, url: '/v1/agents/server' }, []), false)
 })
+
+test('two windows of two places are answered at the same time, each for its own place', async () => {
+  const undo = installGate(http, 'T'.repeat(20))
+  const store = globalThis[Symbol.for('agentry.place')]
+  const server = http.createServer(async (req, res) => {
+    const before = store.getStore()
+    await new Promise((r) => setTimeout(r, 30))
+    res.end(JSON.stringify([before ?? null, store.getStore() ?? null, req.headers['x-agentry-place'] ?? null]))
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const ask = (place) => fetch(`http://127.0.0.1:${server.address().port}/`, { headers: { 'x-agentry-launch': 'T'.repeat(20), ...(place ? { 'x-agentry-place': place } : {}) } }).then((r) => r.json())
+  try {
+    const [a, b] = ['https://a.example.com', 'http://127.0.0.1:9']
+    assert.deepEqual(await Promise.all([ask(a), ask(b), ask(), ask('file:///etc')]), [[a, a, null], [b, b, null], [null, null, null], [null, null, null]])
+  } finally { undo(); server.closeAllConnections(); server.close() }
+})

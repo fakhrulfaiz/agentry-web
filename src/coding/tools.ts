@@ -32,7 +32,7 @@ export interface CodingTool {
   /** What is saved is an API key, not a sign-in. */
   has_key?: boolean
   /** Its program on the server, where it can be put there; `error` is why the last download failed. */
-  server_program?: { state: 'absent' | 'installing' | 'installed'; error?: string; can_install: boolean }
+  server_program?: ServerProgram
   updated_at: number | null
   /** The default model; null is the tool's own. */
   model: string | null
@@ -56,6 +56,9 @@ export const isAcp = (tool: Pick<CodingTool, 'protocol'>): boolean => tool.proto
 
 /** An ACP tool that is not installed here: listed on Connect agents, never offered to run. */
 export const isMissingAcp = (tool: Pick<CodingTool, 'protocol' | 'installed'>): boolean => tool.protocol === 'acp' && tool.installed !== true
+
+/** `latest` only when it is newer than `version`; `updating` while that one is downloaded. */
+export interface ServerProgram { state: 'absent' | 'installing' | 'installed'; error?: string; can_install: boolean; version?: string; latest?: string; updating?: boolean }
 
 export interface CodingToolList {
   object: 'list'
@@ -192,7 +195,7 @@ export const customAgents = {
 
 /** The harness list: Agentry and every coding tool, with where each runs and its models. */
 export const harnesses = {
-  list: () => request<{ object: 'list'; data: Harness[] }>('GET', '/api/agentry/agents/harnesses'),
+  list: (refresh = false) => request<{ object: 'list'; data: Harness[] }>('GET', `/api/agentry/agents/harnesses${refresh ? '?refresh=1' : ''}`),
 }
 
 /** The arguments a person types one per line, as a list (empty lines dropped). */

@@ -38,14 +38,14 @@ function rig({ signIn } = {}) {
   const cleared = []
   const manager = createManager({
     connections, handle, windows, fetch: hosted, colors: { gray: '#666', blue: '#00f' },
-    cookies: (p) => ({ set: async () => {}, p }), prepare: (p) => log.push(['prepare', p]), clearPartition: async (p) => { cleared.push(p) },
-    signIn: signIn ?? (async (args) => { log.push(['signin', args.key, args.headers['x-agentry-launch']]) }), appVersion: '0.9.0', onChange: () => log.push(['change']),
+    cookies: (p) => ({ set: async () => {}, p }), prepare: (p, place) => log.push(['prepare', p, place]), clearPartition: async (p) => { cleared.push(p) },
+    signIn: signIn ?? (async (args) => { log.push(['signin', args.key, args.headers['x-agentry-launch'], args.headers['x-agentry-place']]) }), appVersion: '0.9.0', onChange: () => log.push(['change']),
   })
   managers.push(manager)
   return { manager, connections, log, cleared }
 }
 
-test('switching to a server restarts only the web child on its address, opens its own session and titles the window with it', async () => {
+test('switching to a server gives its window the server\'s address, opens its own session and titles the window with it', async () => {
   keys = [KEY]; down = false
   const { manager, connections, log } = rig()
   const added = await manager.add({ name: 'Work', url: 'https://s.example.com', key: KEY })
@@ -53,14 +53,14 @@ test('switching to a server restarts only the web child on its address, opens it
   const result = await manager.select(added.id)
   assert.equal(result.result, 'switched')
   assert.deepEqual(log.filter((l) => ['api', 'window', 'prepare'].includes(l[0])), [
-    ['api', 'https://s.example.com'], ['prepare', `persist:conn-${added.id}`], ['window', `persist:conn-${added.id}`, 'Agentry - Work (s.example.com)', '#00f'],
+    ['api', 'https://s.example.com'], ['prepare', `persist:conn-${added.id}`, 'https://s.example.com'], ['window', `persist:conn-${added.id}`, 'Agentry - Work (s.example.com)', '#00f'],
   ])
   assert.equal(connections.active().id, added.id)
   assert.equal(manager.tooltip(), 'Agentry - Work (s.example.com)')
   // The window signs in with that connection's key, over the capability header, never the local key.
   log.length = 0
   assert.equal(await manager.signInActive(), true)
-  assert.deepEqual(log, [['signin', KEY, 'tok']])
+  assert.deepEqual(log, [['signin', KEY, 'tok', 'https://s.example.com']])
   const back = await manager.select(LOCAL_ID)
   assert.equal(back.result, 'switched')
   assert.deepEqual(log.filter((l) => l[0] === 'api').at(-1), ['api', null])
@@ -142,8 +142,12 @@ test('sessions: our partitions add the capability header and may reach the ports
   const ours = guard.own('persist:conn-c1')
   ours.before.at(-1)[1]({}, (v) => { verdict = v })
   assert.deepEqual(verdict, {})
+  // The page cannot name another place: whatever it sends under our names is replaced.
+  guard.own('persist:conn-c1', 'https://one.example.com')
+  ours.send.at(-1)[1]({ requestHeaders: { a: 'b', 'X-Agentry-Place': 'https://evil.example.com' } }, (v) => { verdict = v })
+  assert.deepEqual(verdict, { requestHeaders: { a: 'b', 'x-agentry-launch': 'T', 'x-agentry-place': 'https://one.example.com' } })
   ours.send[0][1]({ requestHeaders: { a: 'b' } }, (v) => { verdict = v })
-  assert.deepEqual(verdict, { requestHeaders: { a: 'b', 'x-agentry-launch': 'T' } })
+  assert.deepEqual(verdict, { requestHeaders: { a: 'b', 'x-agentry-launch': 'T', 'x-agentry-place': 'https://one.example.com' } })
   assert.deepEqual(ours.send[0][0].urls, ['http://127.0.0.1:4000/*', 'ws://127.0.0.1:4000/*'])
   const answers = {}
   for (const p of ['media', 'geolocation', 'usb', 'hid', 'notifications', 'clipboard-read', 'fullscreen']) ours.perms.request(null, p, (ok) => { answers[p] = ok })
