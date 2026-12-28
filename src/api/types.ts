@@ -2179,6 +2179,8 @@ export interface NotificationSettings {
   devices?: Array<{ id: string; name: string; added_at: number }>
   /** What a browser subscribes with. */
   push_key?: string
+  /** Whether a browser's notification has buttons. An older API leaves it out. */
+  buttons?: boolean
 }
 
 /** Body for `PUT /v1/agents/notifications`; every part is optional. */
@@ -2186,6 +2188,7 @@ export interface NotificationSettingsPatch {
   kinds?: Partial<Record<NotificationKind, boolean>>
   quiet_hours?: QuietHours | null
   destinations?: Array<{ binding_id: string; enabled: boolean }>
+  buttons?: boolean
 }
 
 export type PublishDestination = 'netlify' | 'vercel' | 'agentry'
