@@ -170,6 +170,8 @@ Built and tested, but not yet tried for real.
 
 **Learning**
 - [ ] The Memory page could show each lesson's proof: the quote and its chat (`dsh-self-learning` keeps both). S.
+- [ ] A bot with Claude Code as its brain cannot learn while Side jobs is on "Same model as the chat": the brain answers chat messages only, so each review fails. Say so beside the Learning switch, or offer to pick a model there. S.
+- [ ] Failed learning runs are only visible in the activity list; every run of one bot failed for two weeks unseen (found 2026-12-28). Show it on the Memory page. S.
 - [ ] In a chat of an agent that learns, `skill_create` still saves to the library; it should become one of that agent's learned skills. S.
 - [ ] Model calls for learning and helpers are missing in Usage and in the limits; chats from before 29 November are not searched; a correction cannot change a skill's extra files. M.
 - [ ] Later: a cheap model asks first whether a review is worth it; a new skill is tried in a sandbox before it is trusted; skills are scored by their results; good ones are proposed to the team.
