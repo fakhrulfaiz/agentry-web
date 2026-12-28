@@ -476,3 +476,30 @@ test('settings: theme and default model are remembered', async ({ page, context 
   await page.goto('/')
   await expect(page.getByRole('combobox', { name: 'Model' })).toContainText('mock-large')
 })
+
+test('a project row keeps still under the pointer, also on its arrow', async ({ page, request }) => {
+  await request.post(`${MOCK}/v1/agents/projects`, { headers: { authorization: `Bearer ${KEY}`, 'openai-beta': 'agents=v1' }, data: { name: 'Website work' } })
+  await signIn(page)
+  const arrow = page.getByRole('button', { name: /^(Expand|Collapse) Website work$/ })
+  await expect(arrow).toBeVisible()
+  const rest = (await arrow.boundingBox())!
+  await page.getByRole('link', { name: 'Website work' }).hover()
+  await page.waitForTimeout(200)
+  const at = (await arrow.boundingBox())!
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 5 })
+  // Where the arrow is, frame by frame: it must not run from the pointer.
+  const places = await arrow.evaluate(async (el) => {
+    const seen = new Set<number>()
+    const end = performance.now() + 1200
+    while (performance.now() < end) {
+      seen.add(Math.round(el.getBoundingClientRect().x))
+      await new Promise(requestAnimationFrame)
+    }
+    return [...seen]
+  })
+  expect(places).toEqual([Math.round(rest.x)])
+  await expect(page.getByRole('button', { name: 'Options for Website work' })).toBeVisible()
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page.getByText('No chats yet.')).toBeVisible()
+})
