@@ -119,7 +119,7 @@ Built and tested, but not yet tried for real.
 - [ ] Live video and control by hand of a shared window of a Linux computer. M.
 - [ ] Tell the agent which window the person looks at in a chat that is not a bot's (a bot gets it as `screen` with each message). S.
 - [ ] The plugin with which Claude Code and Codex answer a chat (repo `dsh-cli-agents`; both on its page Settings > CLI agents since 2026-12-28, words live and pictures): OpenCode, Gemini, Hermes and Pi through ACP (then most ACP agents work); a real answer of Codex with a real sign-in, and a sign-in from another computer; DSH's own tools and MCP servers for them; a try on Windows and macOS. M.
-- [ ] Claude Code as brain in Agentry: its words live as it writes (the plugin tells them by `out.words` since 2026-12-28, the API's `src/coding/chat-brain.ts` does not pass them on), and pictures given to it directly (today it gets them as files). S to M.
+- [ ] Claude Code as brain in Agentry: pictures given to it directly (today it gets them as files). S.
 - [ ] The rest of the brain plugin in Agentry: the desktop app (This computer), Codex, the ACP agents and own agents; in the desktop app a bot asked by another bot still answers with its Agentry model; then remove `BrainReply`, `isBrainRun` and the bots' direct path. L.
 - [ ] The locked room can reach services on the server's own localhost, and has no memory limit. M.
 - [ ] Pick a screen for a chat that Claude Code or Codex runs: they get the note, but only Claude Code on This computer has the tools for your computers. S.
@@ -140,15 +140,13 @@ Built and tested, but not yet tried for real.
 - [ ] Keys in tool output: learning covers and refuses them, but a chat still shows and keeps what a tool prints. DSH's web page covers them on screen (`ui-secret-mask`). M.
 - [ ] In a normal chat the window or computer picked beside it is not told to the agent, as it is for a bot (`screen` of a room message). S.
 - [ ] Search in chats: accents count in messages (cafe does not find café; in titles it does), and what tools gave back and the thinking are not searched. S to M.
-- [ ] Bots say what they found while they work: DSH's `progress-updates` guidance, left out of our preset for now. Try it with one bot first. S.
-- [ ] At the next release: `desktop/sandbox-setup/compose.yaml` to the new helper image together with `SERVICE_TAG`. S.
 - [ ] Very long chats on OpenRouter or a custom endpoint can get answers of one token (DSH discussion 16720): a lower `thresholdRatio` for those models, tried with a long chat. S.
 
 **Agents and brains** (`docs/brain.md`)
 - [ ] The locked room of a chat without a sandbox (API `src/coding/room.ts`): in Docker (its defaults do not allow bubblewrap; such a chat gets a sandbox today), Codex and the other agents in it, no way to services on the server itself, and a limit on memory. M.
 - [ ] Change the brain in the middle of a chat, with what was said so far. L.
 - [ ] A backup model or brain when the main one is down, and a line that says who answered. S to M.
-- [ ] Cheaper models for side jobs: titles, summaries, finding tools, learning. S to M.
+- [ ] The model for side jobs also for finding tools (titles and learning have it; the default of "Ask AI" and long summaries are above). S.
 - [ ] **Coding work:** a branch and a copy of the repo per card, so that several runs go on at once; a bot plans the board, the owner approves; another agent reviews first; one bot runs several agents in different repos. L.
 - [ ] Gemini CLI, OpenCode, Hermes and Pi on a server: their list of models, a desktop's screen (they cannot hide typed secrets), and subscriptions if a maker allows it. M. Pi on This computer does not get Agentry's tools. S.
 - [ ] Plan usage for more agents than Claude Code and Codex; install agents from the ACP registry; a brain for each routine. M.
@@ -170,7 +168,7 @@ Built and tested, but not yet tried for real.
 - [ ] The page a message comes from: also with bots off, and with the open dialog or drawer. S.
 - [ ] Only the 200 newest bot chats of a person are listed; "Only some bots" has no search. S.
 - [ ] Move bots: Kanban cards, workflows, tool presets and add-ons stay behind; moving again after Undo makes a second copy. M.
-- [ ] Pause for agents (bots have it); Retry in bot chats and with attachments; the raw error behind Details on a problem. S to M.
+- [ ] Pause for agents (bots have it); the raw error behind Details on a problem. S.
 - [ ] Your own pictures as icons for bots and agents, with size limits, no outside addresses. M.
 
 **Add-ons and workflows** (`2026-12-24-add-ons-design.md`; API `docs/add-ons.md`)
@@ -190,7 +188,7 @@ Built and tested, but not yet tried for real.
 - [ ] Mini apps: a switch between versions on the card, and pointing at a part to change it. S to M.
 - [ ] Word files open in the document editor and save back (loses some layout) M; PowerPoint files in the slide editor, not researched L.
 - [ ] Office previews in the desktop app: LibreOffice as a download at first use (190 to 250 MB); fonts such as Arial in the Docker image. M.
-- [ ] Changed files and background jobs are forgotten when the API restarts. M.
+- [ ] Background jobs are forgotten when the API restarts, and so are the changed files of a sandbox chat. M.
 - [ ] Pictures in the result of a shell command (needs a change in the API's contract and DSH). M.
 - [ ] A notification when something snoozed in the Inbox is back; a problem cannot be snoozed yet. S.
 - [ ] In the Ask Agentry button, a click on a helper's bar does nothing: there is no panel to open there. S.
@@ -238,7 +236,7 @@ Built and tested, but not yet tried for real.
 - [ ] The computer stays awake while bots work, with a rule for the battery. S. Schedules missed during sleep run once afterwards (check DSH first). S to M.
 - [ ] A copy of a connected folder that works while the PC sleeps. L.
 - [ ] Capture a window into a chat (Ctrl+Shift+Space, Windows, built 2026-12-27): also the text the window offers, with a switch to leave it out; a box around a part of the screen; your own keys; then Linux, where Wayland asks before each picture and the keys must go through GNOME. M.
-- [ ] Undo for bots that change real folders, through a hidden git copy. For any file, also documents and sheets, and folders that are no git project. In a sandbox the same button could use a workspace snapshot made before the work. T3 Code (MIT) does it for git projects: read `apps/server/src/checkpointing` and `apps/server/src/vcs` there for the difficult cases, and write our own small version. M to L.
+- [ ] Undo of an answer's files is there (0.14.0); what is left of it stands at the top, under "Undo for files". In a sandbox the same button could use a workspace snapshot made before the work. M.
 - [ ] A fence that also stops reading and the network on Windows, with Microsoft MXC (recent Windows 11 only, sends telemetry). Try it first. M.
 - [ ] Bot rooms and replays are not in the shared tests for SQLite; Settings still offers channels that cannot work there. S.
 - [ ] `agentry://` links to chats, a check of itself, and a word when an agent goes silent or repeats the same call. M.
@@ -266,7 +264,6 @@ Built and tested, but not yet tried for real.
 - [ ] Agentry Sandbox for people who use T3 Code: try its MCP address with an agent there, then a page in the sandbox docs. Later perhaps T3 Code itself inside a sandbox, as a template. S, then M.
 - [ ] Add-ons made by others: a review, permissions, a catalog, Install with one click from any address. L.
 - [ ] Trace inspector (`2026-11-26-f4-trace-inspector.md`, 5 open questions); check first what Trajectory and Tracing already give. L.
-- [ ] Checkpoints of a chat: go back to a point and try again. The API has no such call yet. L.
 - [ ] Checkpoints of a sandbox that survive a restart (CRIU). L. Firecracker or Modal as places. L each.
 - [ ] Ideas for the sandbox service, each needs a design: images built from a Dockerfile with versions and logs, events of setup and failures, big files that go on after a break, limits for disk space, several copies of the service, signed images with a list of their parts.
 - [ ] Built-in agents for a kind of work: Research, Personal tasks (morning summary, inbox, meetings) and Data first; then Writing, Browser, Planning.
