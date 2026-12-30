@@ -55,6 +55,7 @@ import { SignInHandoffContext } from '@/ui/chat/sign-in-handoff'
 import { screenControlRequest } from '@/ui/shared/screen-control-request'
 import { BrainWorking, CodingRunEntry, isBrainRun } from '@/ui/chat/CodingRunLine'
 import { useCodingMentions } from '@/ui/chat/use-coding-mentions'
+import { useSkillCommands, useSkillsLoader } from '@/skills/skills-store'
 import { botPanel, type OpenReplay } from './panel-store'
 import { Composer } from '@/ui/chat/Composer'
 import { Markdown } from '@/ui/chat/Markdown'
@@ -86,6 +87,8 @@ import { approvalPrompt, approvalsIn, roomStatus } from './room-status'
 /** Subscribes to only the current responder's session and folds its live items into the transcript. */
 /** The bot's open question and how to answer it, while one waits. */
 type OpenQuestion = { action: OAIApprovalAction; answer: (actionId: string, a: ActionAnswer) => Promise<void> }
+
+const NO_SKILLS: never[] = []
 
 function LiveTurn({ sessionId, botId, agentName, onLive, onPanel, onActive, onQuestion, onTakeControl }: {
   sessionId: string
@@ -557,6 +560,12 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
   const replacedLines = replacedAppLines(lines)
   const replayByLine = useMemo(() => matchReplays(lines, replays), [lines, replays])
   const dmBot = state.bots.find((bot) => bot.id === state.room?.member_bot_ids[0])
+  const botBrain = dmBot === undefined ? null : brainOf(dmBot) ?? null
+  const isOutsideChat = isOutside(chatBrain ?? undefined) || isOutside(botBrain ?? undefined)
+  const ownBrain = isOutsideChat || botBrain === null || isOutside(botBrain) ? null : botBrain.tool
+  useSkillsLoader(sessionId ?? undefined)
+  const sessionSkills = useSkillCommands(sessionId ?? undefined)
+  const skills = sessionId === null || isOutsideChat ? NO_SKILLS : sessionSkills
   // The recordings of this bot's turns; read again when a turn ends so a fresh one shows at once.
   const dmBotId = dmBot?.id
   const roomBusy = state.room?.busy === true
@@ -665,9 +674,11 @@ export function BotRoom({ roomId, compact = false, page, composerTop }: {
               isRunning={state.room?.busy === true}
               density="compact"
               slim
-              canAttach={!isOutside(chatBrain ?? undefined) && !(dmBot !== undefined && isOutside(brainOf(dmBot)))}
+              canAttach={!isOutsideChat}
               {...(compact ? { autoFocus: true, onStop: () => void stop() } : isPhone ? { onStop: () => setConfirmStop(true) } : {})}
               placeholder={dmBot !== undefined ? `Message ${dmBot.name}` : 'Message your bot…'}
+              commands={skills}
+              brainTool={ownBrain}
               coding={{ tools: codingMentions, botHandles: state.bots.map((bot) => bot.handle), lead: mention }}
             />
           </VStack>

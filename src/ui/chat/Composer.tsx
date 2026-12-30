@@ -65,6 +65,8 @@ import { directRunProblem } from '@/coding/tools'
 import { AgentUpdateBanner } from '@/ui/shared/AgentUpdateBanner'
 import { ToolStatusBanner } from '@/ui/shared/ToolStatusBanner'
 import { brainReason, codingTrigger, leadingCodingMention, leadingTool, ONLY_THIS_COMPUTER, type CodingMentionTool } from './coding-mention'
+import { useBrainCommands } from '@/commands/brain-commands'
+import { codingToolName } from '@/chat/delegation'
 import { buildSlashItems, SKILL_GROUPS, slashSource, type SlashItemData } from './slash-menu'
 import { DEFAULT_FOLDER } from '@/ui/shared/choose-folder'
 import { brainName, isOutside, type Brain, type OutsideBrain } from '@/coding/brain'
@@ -266,6 +268,7 @@ function PhoneSettings({ label, icon, isOpen, onOpenChange, children }: { label:
 
 /** How long a send runs before Stop is offered. */
 const SLOW_SEND_MS = 1_500
+const NO_BACKEND: AgentCommand[] = []
 
 export function Composer({
   onSend,
@@ -281,6 +284,7 @@ export function Composer({
   dshCommands = [],
   appHandlers,
   onRunCommand,
+  brainTool,
   initialValue = '',
   status,
   autoFocus = false,
@@ -310,6 +314,8 @@ export function Composer({
   commands?: SlashCommand[]
   /** Backend commands for the Commands group. */
   dshCommands?: AgentCommand[]
+  /** The agent that is the brain here, for its own commands in the `/` menu (default: the one in `coding.brain`). */
+  brainTool?: string | null
   /** App commands this page can run; others are not offered. */
   appHandlers?: AppCommandHandlers
   /** Runs a backend command (`input` is the text after the name); a rejection keeps the text. */
@@ -344,7 +350,7 @@ export function Composer({
     lead?: ChatComposerTrigger | null
     /** `asBrain`: the message named no tool and went to the chat's brain, so the run is the chat's own reply. */
     run?(toolId: string, task: string, newSession: boolean, asBrain: boolean): Promise<void>
-    /** The chat's brain: with a tool chosen, a message that names no tool goes to it (a `/` command stays a command). `model` is the one chosen with that brain. */
+    /** The chat's brain: with a tool chosen, a message that names no tool goes to it (but not a `/` command of Agentry itself). `model` is the one chosen with that brain. */
     brain?: ToolChoice
   }
 }) {
@@ -391,8 +397,12 @@ export function Composer({
   const submitRef = useRef<(text: string) => Promise<void>>(async () => {})
   const deliverRef = useRef<(text: string) => Promise<void>>(async () => {})
   const app = useMemo(() => APP_COMMANDS.filter((c) => appHandlers?.[c.name]), [appHandlers])
+  const commandTool = brainTool ?? coding?.brain?.tool ?? null
+  const brainCommands = useBrainCommands(commandTool)
+  // Agentry's own `/compact` and the like work on its copy of the chat; a brain keeps its own, so there they are the brain's.
+  const backend = useMemo(() => (onRunCommand === undefined ? NO_BACKEND : commandTool === null ? dshCommands : dshCommands.filter((c) => c.name === 'export' && coding?.brain?.inChat === true)), [onRunCommand, commandTool, dshCommands, coding?.brain?.inChat])
   const slash = useMemo<ChatComposerTrigger | null>(() => {
-    const items = buildSlashItems({ commands: onRunCommand ? dshCommands : [], app, skills: commands, busy: isRunning })
+    const items = buildSlashItems({ commands: backend, app, skills: commands, brain: commandTool === null ? undefined : { name: codingToolName(commandTool), commands: brainCommands }, busy: isRunning })
     if (items.length === 0) return null
     return {
       character: '/',
@@ -423,7 +433,7 @@ export function Composer({
         return `/${data.name} `
       },
     }
-  }, [commands, dshCommands, app, onRunCommand, isRunning])
+  }, [commands, backend, app, commandTool, brainCommands, isRunning])
   // Only at the start of the message: a `/` later in the text is just text.
   const codingMenu = useMemo(
     () => (coding === undefined ? null : codingTrigger({ tools: coding.tools, lead: coding.lead ?? null, plain: coding.run === undefined, onPick: (tool, newSession) => { picked.current = { tool: tool.id, newSession } } })),
@@ -444,7 +454,7 @@ export function Composer({
   async function runSlash(text: string): Promise<boolean> {
     const parsed = parseSlashLine(text)
     if (!parsed) return false
-    if (onRunCommand && dshCommands.some((c) => c.name === parsed.name)) {
+    if (onRunCommand && backend.some((c) => c.name === parsed.name)) {
       if (isRunning) throw new AppCommandError('Wait for the current turn to finish')
       await onRunCommand(parsed.name, parsed.arg)
       return true
@@ -491,13 +501,19 @@ export function Composer({
     }
   }
 
+  /** Whether Agentry itself does this `/` line. Any other goes where a message goes: a skill, or a command of the brain. */
+  const isOwnCommand = (text: string): boolean => {
+    const name = parseSlashLine(text)?.name
+    return name !== undefined && (backend.some((c) => c.name === name) || app.some((c) => c.name === name))
+  }
+
   /** Sends `text` where it belongs: a coding tool, a slash command, or the chat. */
   async function deliver(text: string): Promise<void> {
     const files = attachments.files()
     // The list of agents can still be loading; the brain that is set gets the message all the same, never another model.
     const brainTool = coding?.brain?.tool == null || coding.brain.inChat === true ? undefined : (coding.tools.find((candidate) => candidate.id === coding.brain!.tool) ?? { id: coding.brain.tool, name: coding.brain.tool, hasSession: false, model: null })
     const named = coding?.run === undefined ? undefined : leadingCodingMention(text, coding.tools, coding.botHandles)
-    const direct = coding?.run === undefined ? undefined : named ?? (brainTool === undefined || text.trimStart().startsWith('/') ? undefined : { tool: brainTool, task: text.trim() })
+    const direct = coding?.run === undefined ? undefined : named ?? (brainTool === undefined || isOwnCommand(text) ? undefined : { tool: brainTool, task: text.trim() })
     if (direct !== undefined && coding?.run !== undefined) {
       const reason = named === undefined ? brainReason(direct.tool) : direct.tool.reason
       if (reason !== undefined) throw new AppCommandError(`${direct.tool.name}: ${reason}`)

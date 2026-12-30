@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import '../helpers/dom'
+import { setBrainCommands } from '@/commands/brain-commands'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -350,7 +351,7 @@ describe('Composer @ coding tools', () => {
 
 describe('Composer brain', () => {
   const tools = [{ id: 'codex', name: 'Codex', hasSession: true, model: null }]
-  it('with a coding tool as the brain a plain message goes to it; a slash command stays a command', async () => {
+  it('with an agent as the brain a plain message goes to it', async () => {
     const user = userEvent.setup()
     const run = vi.fn(async () => {})
     const onSend = vi.fn(async () => {})
@@ -359,6 +360,21 @@ describe('Composer brain', () => {
     await user.keyboard('fix it{Enter}')
     await waitFor(() => expect(run).toHaveBeenCalledWith('codex', 'fix it', false, true))
     expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('offers the brain\'s own commands and sends them to it; Agentry\'s /compact is not used', async () => {
+    const user = userEvent.setup()
+    setBrainCommands([{ name: 'compact', description: 'Free up context', input_hint: 'instructions', source: 'builtin' }], 'codex')
+    const run = vi.fn(async () => {})
+    const onRunCommand = vi.fn(async () => {})
+    render(<Composer onSend={vi.fn(async () => {})} onRunCommand={onRunCommand} dshCommands={[{ name: 'compact', description: 'Agentry', accepts_attachments: false }]} coding={{ tools, run, brain: { tool: 'codex', onChange: vi.fn() } }} />)
+    await user.click(screen.getByRole('combobox', { name: 'Message input' }))
+    await user.keyboard('/')
+    const list = await screen.findByRole('listbox')
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['/compactFree up contextinstructions'])
+    await user.keyboard('{Escape}compact keep the names{Enter}')
+    await waitFor(() => expect(run).toHaveBeenCalledWith('codex', '/compact keep the names', false, true))
+    expect(onRunCommand).not.toHaveBeenCalled()
   })
 })
 

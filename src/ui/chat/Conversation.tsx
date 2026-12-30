@@ -553,20 +553,22 @@ export function Conversation({ sessionId, canvasFocus = false, canvasApp, canvas
       clear: () => router.push('/'),
       ...(runsOn !== null ? {} : {
       model: (arg, { openMenu }) => {
+        if (brain !== null) return openMenu('model') ? undefined : `Model: ${brainLabel({ tool: brain, model: brainModel }, harnessList)}`
         if (!arg) return openMenu('model') ? undefined : `Model: ${settings.model}`
         setModel(chooseModel(arg, modelOptions === null ? null : availableIds(modelOptions)))
         return `Model set to ${arg}. It applies from your next message.`
       },
-      effort: (arg, { openMenu }) => {
+      // An agent as the brain has its own; Agentry sets none for it.
+      ...(brain !== null ? {} : { effort: (arg, { openMenu }) => {
         if (!arg) return openMenu('effort') ? undefined : `Reasoning effort: ${settings.effort}`
         const effort = chooseEffort(arg, undefined)
         setEffort(effort)
         return `Reasoning effort set to ${effort}. It applies from your next message.`
-      },
+      } } satisfies AppCommandHandlers),
       } satisfies AppCommandHandlers),
       rename: () => setRenaming({ id: sessionId, metadata: session?.metadata }),
     }
-  }, [router, settings.model, settings.effort, setModel, setEffort, modelOptions, sessionId, session?.metadata, runsOn, ownModel])
+  }, [router, settings.model, settings.effort, setModel, setEffort, modelOptions, sessionId, session?.metadata, runsOn, ownModel, brain, brainModel, harnessList])
   const onStop = useCallback(() => void run(stop).catch(() => {}), [run, stop])
   const { panel: panelData, split, subagentItems, onAnswer } = usePanelData(session?.agent.name ?? undefined, state, answer)
 

@@ -36,6 +36,16 @@ describe('buildSlashItems', () => {
     expect(items.filter((i) => i.label === 'model').map(group)).toEqual(['App'])
   })
 
+  it('puts the commands of the brain last, under its name, and the person\'s own of this computer after them', () => {
+    const brain = { name: 'Claude Code', commands: [
+      { name: 'compact', description: 'Free up context', source: 'builtin' as const },
+      { name: 'plan', description: 'A plan', source: 'builtin' as const },
+      { name: 'my-notes', description: '', source: 'user' as const },
+    ] }
+    const items = buildSlashItems({ commands: [], app: APP_COMMANDS, skills: [{ name: 'plan' }], brain, busy: false })
+    expect(items.slice(-3).map((i) => [group(i), i.label])).toEqual([['Built-in', 'plan'], ['Claude Code', 'compact'], ['On this computer', 'my-notes']])
+  })
+
   it('greys the commands out while a turn runs, not the other groups', () => {
     const items = buildSlashItems({ commands, app: APP_COMMANDS, skills, busy: true })
     expect(items.map((i) => [group(i), (i.auxiliaryData as { disabled: boolean }).disabled]).filter(([g]) => g === 'Commands').every(([, d]) => d)).toBe(true)

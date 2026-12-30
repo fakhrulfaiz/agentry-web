@@ -291,6 +291,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET', 'POST'], segments: ['agents', 'coding-tools'] },
   { methods: ['POST', 'DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL] },
   { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'models'] },
+  { methods: ['GET'], segments: ['agents', 'coding-tools', CODING_TOOL, 'commands'] },
   { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'key'] },
   { methods: ['POST', 'DELETE'], segments: ['agents', 'coding-tools', CODING_TOOL, 'install'] },
   { methods: ['POST'], segments: ['agents', 'coding-tools', CODING_TOOL, 'sign-in'] },
@@ -368,6 +369,9 @@ const RULES: readonly Rule[] = [
   { methods: ['POST'], segments: ['agents', 'schedules', SCHEDULE, 'run'] },
   { methods: ['GET'], segments: ['agents', 'schedules', SCHEDULE, 'runs'] },
   { methods: ['GET'], segments: ['agents', 'skills', 'installed'] },
+  // The person's own skills on this computer (desktop app), and copying one into the library.
+  { methods: ['GET'], segments: ['agents', 'skills', 'computer'] },
+  { methods: ['POST'], segments: ['agents', 'skills', 'computer', { id: 'agent' }] },
   { methods: ['GET'], segments: ['agents', 'skills', 'view', { id: 'agent' }] },
   { methods: ['POST'], segments: ['agents', 'skills'] },
   { methods: ['POST'], segments: ['agents', 'skills', 'import'] },

@@ -63,7 +63,7 @@ import type {
   SendBackKanbanResult,
   UpdateKanbanCardParams,
   OAIJob,
-  InstalledSkill,
+  ComputerSkill, InstalledSkill,
   EnvironmentSkill,
   SkillManifest,
   SkillView,
@@ -517,6 +517,15 @@ export const api = {
   importSkill(input: { repo: string; path: string; ref?: string; scope: 'library' | 'agent' | 'project'; agentId?: string; projectId?: string }): Promise<InstalledSkill> {
     const { agentId, projectId, ref, ...rest } = input
     return request('POST', `${AGENTRY}/agents/skills/import`, { ...rest, ...(ref ? { ref } : {}), ...(agentId ? { agent_id: agentId } : {}), ...(projectId ? { project_id: projectId } : {}) })
+  },
+
+  /** The person's own skills where Agentry runs on their computer; empty anywhere else. */
+  computerSkills(): Promise<ComputerSkill[]> {
+    return request<{ data: ComputerSkill[] }>('GET', `${AGENTRY}/agents/skills/computer`).then((r) => r.data)
+  },
+
+  addComputerSkill(name: string): Promise<InstalledSkill> {
+    return request('POST', `${AGENTRY}/agents/skills/computer/${seg(name)}`, {})
   },
 
   activateSkill(id: string): Promise<InstalledSkill> {

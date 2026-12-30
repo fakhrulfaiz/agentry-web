@@ -440,11 +440,12 @@ function NewChatInner({ inside }: { inside?: NewChatPlace }) {
       new: (arg) => (arg ? start(arg) : undefined),
       clear: () => undefined,
       model: (arg, { openMenu }) => {
-        if (!arg) return openMenu('model') ? undefined : `Model: ${outside === null ? model : brainLabel(outside, harnessList)}`
+        const agent = outside ?? toolBrain
+        if (!arg || agent !== null) return openMenu('model') ? undefined : `Model: ${agent === null ? model : brainLabel(agent, harnessList)}`
         chooseModel(checkModel(arg, models === null ? null : availableIds(models)))
         return `Model set to ${arg}.`
       },
-      ...(outside !== null ? {} : { effort: (arg, { openMenu }) => {
+      ...(outside !== null || toolBrain !== null ? {} : { effort: (arg, { openMenu }) => {
         if (!arg) return openMenu('effort') ? undefined : `Reasoning effort: ${effort}`
         const chosen = chooseEffort(arg, undefined)
         setEffort(chosen)
@@ -453,7 +454,7 @@ function NewChatInner({ inside }: { inside?: NewChatPlace }) {
     }),
     // `start` reads the model and effort chosen at call time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [model, models, effort, outside, harnessList],
+    [model, models, effort, outside, toolBrain, harnessList],
   )
   const noModels = outside === null && models !== null && availableIds(models).length === 0 && !failure
   const selection = useCanvasSelection()

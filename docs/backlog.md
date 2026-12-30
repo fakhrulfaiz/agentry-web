@@ -271,6 +271,7 @@ Built and tested, but not yet tried for real.
 - [ ] More parts that can be switched off like bots (Kanban, workflows, connectors, publishing), only where they separate cleanly; measure each first. Loading and unloading one while the API runs. Features fall back to all on when the page's token has expired. M.
 - [ ] An `agentry` command: start, stop, update, health. M.
 - [ ] Talk mode, then a realtime model. L. Malay, a wake word, a voice for each bot, a mark on the screen where the agent will click.
+- [ ] Commands of a brain, what is left: those a repository brings (`.claude/commands`) in the `/` menu; the ones of an agent added by hand after a restart of the API; Codex names none; a real try on Windows. S.
 
 ## 5. Needs a decision
 

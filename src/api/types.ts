@@ -47,6 +47,14 @@ export interface AgentSkill {
   enabled?: boolean
 }
 
+/** One of the person's own skills on this computer; `in_library`: the library has one with this name. */
+export interface ComputerSkill {
+  name: string
+  description: string
+  folder: string
+  in_library: boolean
+}
+
 /** A library or agent-private skill, as `GET /v1/agents/skills/installed` lists it. */
 export interface InstalledSkill {
   id: string

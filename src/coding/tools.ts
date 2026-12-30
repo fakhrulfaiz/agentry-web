@@ -88,6 +88,9 @@ export interface SignInStart {
 
 export type SignInResult = { tool: CodingTool } | { pending: true }
 
+/** A command of an agent's own program: typed as the start of a message, the program does it. `user`: the person's own, on this computer. */
+export interface BrainCommand { name: string; description: string; input_hint?: string; source: 'builtin' | 'user' }
+
 const enc = encodeURIComponent
 
 export const codingTools = {
@@ -99,6 +102,8 @@ export const codingTools = {
   setModel: (tool: string, model: string | null) => request<CodingTool>('POST', `${BASE}/${enc(tool)}`, { model }),
   /** The models an agent offers (found by starting it once, without a prompt; kept by the API, `refresh` looks again). Never throws for a tool that fails: `ok` is false with `error`. */
   models: (tool: string, refresh = false) => request<AgentCheck>('POST', `${BASE}/${enc(tool)}/models${refresh ? '?refresh=1' : ''}`),
+  /** The commands of the agent's own program (`BrainCommand`); empty when it tells none. */
+  commands: (tool: string) => request<{ data: BrainCommand[] }>('GET', `${BASE}/${enc(tool)}/commands`),
   setKey: (tool: string, input: { name: string; key: string; model?: string }) => request<CodingTool>('POST', `${BASE}/${enc(tool)}/key`, input),
   /** Downloads its program to the server; answers at once, the list says when it is there. */
   install: (tool: string) => request<CodingTool>('POST', `${BASE}/${enc(tool)}/install`),

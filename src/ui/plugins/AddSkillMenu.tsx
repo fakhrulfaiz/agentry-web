@@ -1,8 +1,9 @@
 'use client'
 
 /**
- * The three ways to add a skill from the web: upload a .zip, import a GitHub
- * folder, or write one. Uploads and imports end in review (`onStaged`);
+ * The ways to add a skill from the web: upload a .zip, import a GitHub
+ * folder, or write one; in the desktop app also take one the person has on this
+ * computer (into the library). Uploads and imports end in review (`onStaged`);
  * written skills are active at once (`onCreated`).
  */
 import { Banner } from '@astryxdesign/core/Banner'
@@ -11,10 +12,12 @@ import { FileInput } from '@astryxdesign/core/FileInput'
 import { HStack } from '@astryxdesign/core/HStack'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import { FormDialog } from '@/ui/shared/FormDialog'
-import type { InstalledSkill } from '@/api/types'
+import type { ComputerSkill, InstalledSkill } from '@/api/types'
+import { useOnThisComputer } from '@/ui/shared/choose-folder'
+import { ComputerSkills } from './ComputerSkills'
 import { SkillEditorDialog, type SkillDraft } from './SkillDialogs'
 
 export interface AddSkillTarget {
@@ -36,6 +39,16 @@ export function AddSkillMenu({ target, onStaged, onCreated }: {
   const [github, setGithub] = useState<{ repo: string; path: string; ref: string } | null>(null)
   const [editing, setEditing] = useState(false)
   const [editorError, setEditorError] = useState<string | null>(null)
+
+  const isHere = useOnThisComputer() && target.scope === 'library'
+  const [own, setOwn] = useState<ComputerSkill[]>([])
+  const [isPicking, setIsPicking] = useState(false)
+  useEffect(() => {
+    if (!isHere) return
+    let live = true
+    api.computerSkills().then((list) => { if (live) setOwn(list) }, () => {})
+    return () => { live = false }
+  }, [isHere, isPicking])
 
   const upload = async (picked: File | null) => {
     setFile(picked)
@@ -86,6 +99,7 @@ export function AddSkillMenu({ target, onStaged, onCreated }: {
         <FileInput label="Skill .zip" description="A folder with SKILL.md, zipped. Up to 5 MB." accept=".zip,application/zip" value={file} onChange={(v) => void upload(Array.isArray(v) ? (v[0] ?? null) : v)} isDisabled={busy} />
         <Button label="Import from GitHub" variant="secondary" onClick={() => setGithub({ repo: '', path: '', ref: '' })} />
         <Button label="Write a skill" variant="secondary" onClick={() => { setEditorError(null); setEditing(true) }} />
+        {isHere && own.length > 0 && <Button label="From this computer" variant="secondary" onClick={() => setIsPicking(true)} />}
       </HStack>
       <FormDialog
         isOpen={github !== null}
@@ -102,6 +116,7 @@ export function AddSkillMenu({ target, onStaged, onCreated }: {
           </>
         )}
       </FormDialog>
+      {isPicking && <ComputerSkills skills={own} onAdded={onCreated} onClose={() => setIsPicking(false)} />}
       {editing && <SkillEditorDialog isOpen onSave={(d) => void save(d)} onClose={() => setEditing(false)} error={editorError} busy={busy} />}
     </VStack>
   )
