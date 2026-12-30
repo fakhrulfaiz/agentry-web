@@ -4,6 +4,7 @@ All notable changes to Agentry Web are recorded here.
 
 ## Unreleased
 
+- 2026-12-30: **Your own domain for a published site.** Published, the @ button of a site on Netlify or Vercel: type the domain, add the DNS records it shows where you bought it, and it says when it is live. From then on Open and Copy link use it. In the browser and in the desktop app (needs the API of the same day).
 - 2026-12-30: The `/` menu has the commands of the agent that answers the chat, under its name (Claude Code's `/compact`, `/context`, `/code-review`), and in the desktop app the person's own skills under On this computer. The same in a bot's chat, which had no skills in its menu before. Needs the API of the same day.
 - 2026-12-30: Desktop app: Plugins, Skills, Library, From this computer copies your own skills (`~/.claude/skills`, `~/.agents/skills`, `~/.codex/skills`) into the library, where every agent and a server can use them.
 - 2026-12-30: Fix: without a DeepSeek key the message box of a new chat stayed locked, also when Claude Code or another agent answers, which needs none.

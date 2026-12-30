@@ -225,6 +225,7 @@ Built and tested, but not yet tried for real.
 - [ ] A key pasted into a chat is masked, also for the model, with Save to Vault. S to M.
 - [ ] Infisical and Bitwarden Secrets Manager as sources. M each.
 - [ ] Uploads and published sites can be kept in S3 too, and the Docker image gets the S3 client. M.
+- [ ] Own domains (2026-12-30): try with a real Netlify and a real Vercel account; an own domain for an Agentry link; adding the records at the domain company by itself (Cloudflare has an API for everybody). S each.
 - [ ] Publish to Cloudflare Pages M, and full apps through Coolify L.
 - [ ] Delete `src/server/connectors-store.ts` once no old Composio keys are left in files. S.
 - [ ] Backup and restore from Settings, with schedules paused after a restore. M.

@@ -269,6 +269,7 @@ const RULES: readonly Rule[] = [
   { methods: ['GET'], segments: ['agents', 'published'] },
   { methods: ['GET'], segments: ['agents', 'published', 'destinations'] },
   { methods: ['DELETE'], segments: ['agents', 'published', { id: 'published' }] },
+  { methods: ['GET', 'PUT'], segments: ['agents', 'published', { id: 'published' }, 'domain'] },
   // Usage (ledger report, prices, limits) and Problems (list, dismiss, retry).
   { methods: ['GET'], segments: ['agents', 'usage'] },
   { methods: ['GET', 'PUT'], segments: ['agents', 'usage', 'prices'] },

@@ -149,6 +149,7 @@ import type {
   NotificationSettings,
   NotificationSettingsPatch,
   PublishDestinationList,
+  PublishedDomain,
   PublishedSiteList,
   PublishDestination,
   PublishSiteResult,
@@ -1726,6 +1727,16 @@ export const api = {
   /** The destinations the canvas Publish route accepts for this owner now. */
   publishDestinations(): Promise<PublishDestinationList> {
     return request('GET', `${AGENTRY}/agents/published/destinations`)
+  },
+
+  /** Looks at the DNS and asks the host again. */
+  publishedDomain(id: string): Promise<PublishedDomain> {
+    return request('GET', `${AGENTRY}/agents/published/${seg(id)}/domain`)
+  },
+
+  /** `null` takes the domain away. */
+  setPublishedDomain(id: string, domain: string | null): Promise<PublishedDomain> {
+    return request('PUT', `${AGENTRY}/agents/published/${seg(id)}/domain`, { domain })
   },
 
   async unpublish(id: string): Promise<void> {

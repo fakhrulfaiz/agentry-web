@@ -19,7 +19,7 @@ import { pixel, Table, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { Timestamp } from '@astryxdesign/core/Timestamp'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ArrowTopRightOnSquareIcon, GlobeAltIcon } from '@heroicons/react/24/outline'
+import { ArrowTopRightOnSquareIcon, AtSymbolIcon, GlobeAltIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { api, ApiError, isSignedOut } from '@/api/client'
@@ -35,11 +35,15 @@ import { useChatHref, usePageScope } from '@/ui/shared/page-scope'
 import { PageTitle, PAGE_PADDING } from '@/ui/shared/PageTitle'
 import { SourcePicker } from '@/ui/shared/SourcePicker'
 import { useCachedState } from '@/ui/page-cache'
+import { DomainDialog } from './DomainDialog'
 import { PublishHosts } from './PublishHosts'
 import { PublishSite, type SiteBuilders } from './PublishSite'
 
 /** A site as a table row (a mapped type, so it has the index signature `Table` asks for). */
 type SiteRow = { [K in keyof PublishedSite]: PublishedSite[K] }
+
+/** Where people find it: the person's own domain once that works. */
+const addressOf = (site: Pick<PublishedSite, 'url' | 'domain' | 'domain_live'>): string => site.domain && site.domain_live === true ? `https://${site.domain}/` : site.url
 
 /** Below this width the table keeps to name, address and actions. */
 const WIDE_QUERY = '(min-width: 720px)'
@@ -73,6 +77,7 @@ export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
   const [error, setError] = useState<string | null>(null)
   const [from, setFrom] = useState('')
   const [asking, setAsking] = useState<PublishedSite | null>(null)
+  const [domainOf, setDomainOf] = useState<PublishedSite | null>(null)
   const [busy, setBusy] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
 
@@ -125,16 +130,18 @@ export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
         <Text type="supporting" color="secondary">{siteSize(site.files, site.size_bytes)}</Text>
       </VStack>
     ) },
-    { key: 'url', header: 'Address', renderCell: (site) => <Link href={site.url} target="_blank" rel="noopener noreferrer"><Text maxLines={1}>{site.url.replace(/^https?:\/\//u, '')}</Text></Link> },
-    { key: 'where', header: 'Where', width: pixel(120), renderCell: (site) => <Text type="supporting">{destinationLabel(site.destination)}</Text> },
-    { key: 'when', header: 'Last published', width: pixel(140), renderCell: (site) => <Timestamp value={new Date(site.updated_at * 1000).toISOString()} format="relative" type="supporting" /> },
-    { key: 'by', header: 'By', width: pixel(140), renderCell: (site) => <Text type="supporting" color="secondary" maxLines={1}>{byWhom(site) || '—'}</Text> },
-    { key: 'actions', header: '', width: pixel(300), align: 'end', renderCell: (site) => (
+    { key: 'url', header: 'Address', renderCell: (site) => <Link href={addressOf(site)} target="_blank" rel="noopener noreferrer"><Text maxLines={1}>{addressOf(site).replace(/^https?:\/\//u, '')}</Text></Link> },
+    { key: 'where', header: 'Where', width: pixel(100), renderCell: (site) => <Text type="supporting">{destinationLabel(site.destination)}</Text> },
+    { key: 'when', header: 'Last published', width: pixel(125), renderCell: (site) => <Timestamp value={new Date(site.updated_at * 1000).toISOString()} format="relative" type="supporting" /> },
+    { key: 'by', header: 'By', width: pixel(105), renderCell: (site) => <Text type="supporting" color="secondary" maxLines={1}>{byWhom(site) || '—'}</Text> },
+    { key: 'actions', header: '', width: pixel(330), align: 'end', renderCell: (site) => (
       <HStack gap={1} wrap="wrap" vAlign="center" hAlign="end">
-        <IconButton label="Open" tooltip="Open" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" variant="ghost" href={site.url} target="_blank" rel="noopener noreferrer" />
+        <IconButton label="Open" tooltip="Open" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} size="sm" variant="ghost" href={addressOf(site)} target="_blank" rel="noopener noreferrer" />
         {/* Its chat is where to ask for changes; publishing the same name updates the same address. */}
         {site.session_id !== null && (site.bot_id === null || scope !== null) && <Button label="Change" size="sm" variant="ghost" href={chatHref(site.session_id)} />}
-        <CopyButton text={site.url} label={`Copy link to ${site.name}`} />
+        <CopyButton text={addressOf(site)} label={`Copy link to ${site.name}`} />
+        {/* An older API does not know domains; an Agentry link has none. */}
+        {site.domain !== undefined && site.destination !== 'agentry' && <IconButton label={`Domain of ${site.name}`} tooltip={site.domain === null || site.domain_live === true ? 'Your own domain' : `${site.domain} does not work yet`} icon={<Icon icon={AtSymbolIcon} size="sm" />} size="sm" variant="ghost" onClick={() => setDomainOf(site)} />}
         <Button label="Unpublish" size="sm" variant="ghost" onClick={() => { setRemoveError(null); setAsking(site) }} />
       </HStack>
     ) },
@@ -185,6 +192,7 @@ export function PublishedPage({ builders }: { builders?: SiteBuilders }) {
           </VStack>
         )}
       </VStack>
+      {domainOf !== null && <DomainDialog key={domainOf.id} site={domainOf} onClose={() => { setDomainOf(null); void load() }} />}
       <FormDialog
         isOpen={asking !== null}
         onClose={() => setAsking(null)}

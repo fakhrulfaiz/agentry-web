@@ -25,6 +25,24 @@ Tried locally without Netlify or Vercel? Use an Agentry link with `AGENTRY_PUBLI
 
 You can also just ask in any chat: "Build a one-page site about … and publish it."
 
+## Your own domain
+
+For sites on Netlify and Vercel. In **Published**, press **@** beside the site and type the domain, such as `shop.example.com`.
+Agentry shows one or two DNS records. Add them where you bought the domain:
+
+| Where | Page |
+|---|---|
+| GoDaddy | My Products → the domain → DNS → Add New Record |
+| Others | Usually DNS, DNS records or Zone editor |
+
+Copy **Name** and **Value** as they are shown. The window looks again every 15 seconds and says **Live** when the domain works. New records can take up to a day.
+Agentry never needs the sign-in of your domain company.
+
+- For the domain alone (`example.com`) the record has the name `@` and the type A. Remove an older A record with the name `@` first: it would send some visitors to the old place.
+- On Netlify a domain also needs a TXT record that shows it is yours.
+- Publishing the site again keeps its domain. **Remove** takes the domain away; delete the records yourself.
+- An Agentry link cannot have its own domain.
+
 ## From the canvas
 
 **Publish** in a slide or page's canvas header opens a confirmation: choose where (only hosts you have set up are listed), a name, and **Publish**. Nothing goes online until you press it. The page is uploaded as it is shown (slides as a standalone deck). Afterwards a **Live** chip shows the address with Open and Copy, and the button reads **Update**: publishing again with the same name updates the same address. An Agentry link is offered once a site has been published to one.

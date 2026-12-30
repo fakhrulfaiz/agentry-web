@@ -2220,6 +2220,21 @@ export interface PublishedSite {
   app_id?: string | null
   agent_id: string | null
   bot_id: string | null
+  /** The person's own domain for it. An older API leaves both out. */
+  domain?: string | null
+  domain_live?: boolean
+}
+
+/** `GET/PUT /agents/published/{id}/domain`: where the site's own domain stands. */
+export interface PublishedDomain {
+  object: 'agent.published.domain'
+  site_id: string
+  domain: string | null
+  state: 'waiting' | 'securing' | 'live' | null
+  /** What to add where the domain was bought; `host` is `@` for the domain alone. */
+  records: { type: string; host: string; value: string; found: boolean }[]
+  /** What the host says is still wrong. */
+  reason: string | null
 }
 
 export interface PublishedSiteList {

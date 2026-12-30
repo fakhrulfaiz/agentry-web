@@ -377,6 +377,8 @@ describe('bot and room routes', () => {
     expect(isAllowed('GET', '/agents/published')).toBe(true)
     expect(isAllowed('DELETE', '/agents/published/site_1')).toBe(true)
     expect(isAllowed('GET', '/agents/published/destinations')).toBe(true)
+    expect(isAllowed('PUT', '/agents/published/site_1/domain')).toBe(true)
+    expect(isAllowed('DELETE', '/agents/published/site_1/domain')).toBe(false)
     expect(isAllowed('POST', '/agents/published')).toBe(false)
     expect(isAllowed('GET', '/agents/bots/bot_1/replays')).toBe(true)
     expect(isAllowed('GET', '/agents/bots/bot_1/replays/rp_1/video')).toBe(true)
