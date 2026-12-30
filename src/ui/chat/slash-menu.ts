@@ -45,6 +45,9 @@ export interface SlashInputs {
   busy: boolean
 }
 
+/** A program may name every option of a command, which would fill the row. */
+const short = (hint: string): string => (hint.length > 40 ? `${hint.slice(0, 39)}…` : hint)
+
 /** The menu rows in group order: Commands, App, skills as Built-in, Library, This agent, then the brain's. */
 export function buildSlashItems({ commands, app, skills, brain, busy }: SlashInputs): SlashItem[] {
   const taken = new Set<string>()
@@ -63,7 +66,7 @@ export function buildSlashItems({ commands, app, skills, brain, busy }: SlashInp
         .sort((a, b) => Number(a.kind === 'bundled') - Number(b.kind === 'bundled'))
         .map((s) => row(g, s.name, s.description ?? '', undefined))),
     ...(['builtin', 'user'] as const).flatMap((source) =>
-      (brain?.commands ?? []).filter((c) => c.source === source).map((c) => row(source === 'user' ? OWN_GROUP : brain!.name, c.name, c.description, c.input_hint))),
+      (brain?.commands ?? []).filter((c) => c.source === source).map((c) => row(source === 'user' ? OWN_GROUP : brain!.name, c.name, c.description, c.input_hint && short(c.input_hint)))),
   ]
   return rows.filter((item): item is SlashItem => item !== null)
 }
