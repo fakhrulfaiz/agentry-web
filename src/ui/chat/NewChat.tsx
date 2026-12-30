@@ -173,7 +173,7 @@ function NewChatInner({ inside }: { inside?: NewChatPlace }) {
   /** Who answers the new chat. A followed choice is left to the API, so the chat gets what is saved now. */
   const answering = (sent: EffortChoice = effort) => outside !== null
     ? pickedOutside === undefined ? {} : { runsOn: outside.runs_on, model: outside.model ?? null }
-    : { model, ...(isOutside(savedBrain) ? { runsOn: null } : {}), ...(toolBrain !== null ? { brain: toolBrain } : pickedTool === null && following != null ? { brain: null } : {}), ...(sent === 'auto' ? {} : { effort: sent }) }
+    : { ...(model === '' ? {} : { model }), ...(isOutside(savedBrain) ? { runsOn: null } : {}), ...(toolBrain !== null ? { brain: toolBrain } : pickedTool === null && following != null ? { brain: null } : {}), ...(sent === 'auto' ? {} : { effort: sent }) }
   // Each menu loads on its own, so a slow sandbox provider cannot delay the environment chooser.
   const [agentsLoaded, setAgentsLoaded] = useState(false)
   const [environmentsLoaded, setEnvironmentsLoaded] = useState(false)
@@ -493,7 +493,7 @@ function NewChatInner({ inside }: { inside?: NewChatPlace }) {
       autoFocus={draftKind === null && !(inside !== undefined && isPhone)}
       tucked={floating}
       density={draftKind === null && !pending ? 'spacious' : 'balanced'}
-      isDisabled={outside === null && (!model || (!needsAgentry && defaultBrain === undefined))}
+      isDisabled={outside === null && ((!model && toolBrain === null) || (!needsAgentry && defaultBrain === undefined))}
       commands={outside === null ? commands : NO_COMMANDS}
       appHandlers={appHandlers}
       key={filled?.n ?? 0}
@@ -502,7 +502,7 @@ function NewChatInner({ inside }: { inside?: NewChatPlace }) {
       status={
         failure && !failure.unavailable && !failure.limit
           ? { type: 'error', message: failure.message }
-          : noModels
+          : noModels && toolBrain === null
             ? { type: 'warning', message: models?.find((m) => m.reason)?.reason ?? 'No models are configured.' }
             : undefined
       }

@@ -6,6 +6,7 @@ All notable changes to Agentry Web are recorded here.
 
 - 2026-12-30: The `/` menu has the commands of the agent that answers the chat, under its name (Claude Code's `/compact`, `/context`, `/code-review`), and in the desktop app the person's own skills under On this computer. The same in a bot's chat, which had no skills in its menu before. Needs the API of the same day.
 - 2026-12-30: Desktop app: Plugins, Skills, Add, From this computer copies your own skills (`~/.claude/skills`, `~/.agents/skills`, `~/.codex/skills`) into the library, where every agent and a server can use them.
+- 2026-12-30: Fix: without a DeepSeek key the message box of a new chat stayed locked, also when Claude Code or another agent answers, which needs none.
 - 2026-12-30: Fix: with Claude Code or another agent as the brain, `/compact` and Agentry's skills did nothing, as the program did not get the line at the start of its message.
 - 2026-12-29: Every chat shows the words of its agent while they are written, and the step an agent of Agent dock is on (needs the API of the same day). Fix: the card of slides or a page that Claude Code was making stood above the first message; it is at the end of the chat until its step shows it.
 - 2026-12-29: while an agent of Agent dock works, the line of its steps names the one it is on ("executor › tools") instead of Thinking…. That line has our own moving dots.

@@ -416,7 +416,7 @@ export function Composer({
             <VStack>
               <Text type={data.disabled ? 'supporting' : undefined}>/{item.label}</Text>
               {(data.description || data.disabled) && (
-                <Text type="supporting">{data.disabled ? 'Available when the turn finishes' : data.description}</Text>
+                <Text type="supporting" maxLines={1}>{data.disabled ? 'Available when the turn finishes' : data.description}</Text>
               )}
             </VStack>
             {data.hint && <Text type="supporting">{data.hint}</Text>}
